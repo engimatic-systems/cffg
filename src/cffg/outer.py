@@ -76,15 +76,26 @@ def _finite(arrays: OuterArrays) -> bool:
     )
 
 
+@jax.jit
+def _field_deltas(left, right):
+    return tuple(jnp.max(jnp.abs(a - b)) for a, b in zip(left, right, strict=True) if a.size)
+
+
 def _array_delta(left: OuterArrays, right: OuterArrays) -> float:
-    return max(
-        (
-            float(jnp.max(jnp.abs(a - b)))
-            for a, b in zip(left, right)
-            if a.size
-        ),
-        default=0.0,
-    )
+    return max(map(float, _field_deltas(left, right)), default=0.0)
+
+
+@jax.jit
+def _initial_distances(coordinates, mapped):
+    residual = mapped - coordinates
+    return residual, jnp.linalg.norm(residual), jnp.linalg.norm(coordinates)
+
+
+@jax.jit
+def _coordinate_distance(coordinates, mapped):
+    residual = mapped - coordinates
+    distance = jnp.max(jnp.abs(residual) / (1.0 + jnp.abs(coordinates)), initial=0.0)
+    return residual, distance
 
 
 def solve_outer(*args, stage_kernel=None, **kwargs):
@@ -230,15 +241,15 @@ def outer_phases(
         break
 
     residual_fn = lambda value: evaluate(value)[0] - value
-    initial_residual = mapped_coordinates - coordinates
+    initial_residual, initial_norm, coordinate_norm = _initial_distances(coordinates, mapped_coordinates)
     residual_scale = chart.residual_scale(initial_residual)
     if adaptive_gaussian:
         # Gaussian whitening already fixes units; initial residuals must not reweight equations.
         residual_scale = jnp.ones_like(initial_residual)
-    radius = max(float(jnp.linalg.norm(initial_residual)), 1.0)
+    radius = max(float(initial_norm), 1.0)
     radius_ceiling = (
         max(
-            float(jnp.linalg.norm(coordinates)),
+            float(coordinate_norm),
             radius,
             np.sqrt(max(chart.size, 1)),
         )
@@ -288,13 +299,8 @@ def outer_phases(
         if raw_residual <= effective_tol:
             coordinates = chart_coordinates(chart, current)
             mapped_coordinates = chart_coordinates(chart, mapped)
-            residual = mapped_coordinates - coordinates
-            outer_residual = float(
-                jnp.max(
-                    jnp.abs(residual) / (1.0 + jnp.abs(coordinates)),
-                    initial=0.0,
-                )
-            )
+            _, distance = _coordinate_distance(coordinates, mapped_coordinates)
+            outer_residual = float(distance)
             current_energy = energy(current)
             mapped_energy = energy(mapped)
             ledger_stationary = (
@@ -431,15 +437,15 @@ def outer_phases(
     mapped_coordinates, mapped, local_residual, local_code, fact = evaluate(coordinates)
     inner_residual = float(local_residual)
     inner_code = int(local_code)
-    initial_residual = mapped_coordinates - coordinates
+    initial_residual, initial_norm, coordinate_norm = _initial_distances(coordinates, mapped_coordinates)
     residual_scale = chart.residual_scale(initial_residual)
     if adaptive_gaussian:
         # Whitened coordinates are dimensionless; initially exact rows retain unit weight.
         residual_scale = jnp.maximum(residual_scale, 1.0)
-    radius = max(float(jnp.linalg.norm(initial_residual)), 1.0)
+    radius = max(float(initial_norm), 1.0)
     radius_ceiling = (
         max(
-            float(jnp.linalg.norm(coordinates)),
+            float(coordinate_norm),
             radius,
             np.sqrt(max(chart.size, 1)),
         )
@@ -570,13 +576,8 @@ def outer_phases(
                 solver_compilations + restarted.solver_compilations,
                 offset_failure(restarted.failure, candidate_iterations + iteration),
             )
-        residual = mapped_coordinates - coordinates
-        outer_residual = float(
-            jnp.max(
-                jnp.abs(residual) / (1.0 + jnp.abs(coordinates)),
-                initial=0.0,
-            )
-        )
+        residual, distance = _coordinate_distance(coordinates, mapped_coordinates)
+        outer_residual = float(distance)
         current_energy = energy(current)
         mapped_energy = energy(mapped)
         ledger_stationary = (
