@@ -85,6 +85,25 @@ def lower_mixtures(claims: SpecializedClaims) -> tuple[PlanDraft[MixGroupPlan], 
     )
 
 
+def _recurrence_groups(topology, buckets):
+    """Group equal branch maps; each table is shared by all rows in a group."""
+    for (card, dim), members in sorted(buckets.items()):
+        groups = {}
+        for member in members:
+            tree = topology.factors[member].recurrence_tree
+            children = ()
+            if tree is not None and not tree.is_decision_list():
+                nodes = {gate.name: i for i, gate in enumerate(tree.gates)}
+                nodes.update({j: card - 1 + j for j in range(card)})
+                children = tuple((nodes[g.accept], nodes[g.reject]) for g in tree.gates)
+            groups.setdefault(children, []).append(member)
+        for index, (children, rows) in enumerate(sorted(groups.items())):
+            name = f"recurrence:{card}:{dim}"
+            if children:
+                name += f":tree{index}"
+            yield name, card, dim, rows, np.array(children, np.int32) if children else None
+
+
 def lower_recurrence(
     claims: SpecializedClaims, ordinary: OrdinaryMembership
 ) -> tuple[tuple[PlanDraft[RecurrencePlan], ...], tuple[RecurrenceComponentPlan, ...]]:
@@ -112,8 +131,7 @@ def lower_recurrence(
         for member in component.members
     }
     recurrence_groups: list[RecurrencePlan] = []
-    for (card, drive_dim), members in sorted(recurrence_buckets.items()):
-        gname = f"recurrence:{card}:{drive_dim}"
+    for gname, card, drive_dim, members, children in _recurrence_groups(t, recurrence_buckets):
         d_scatter = np.array(
             [[slot_of[(member, role)] for role in ("out", "in")] for member in members],
             dtype=np.int64,
@@ -159,6 +177,7 @@ def lower_recurrence(
                     [component_of[member] for member in members],
                     dtype=np.int64,
                 ),
+                children,
             )
         )
         requirements.append(

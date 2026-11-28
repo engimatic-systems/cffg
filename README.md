@@ -572,10 +572,11 @@ custom = RecurrenceTree((Gate("choice", 2, "rest"), Gate("rest", 0, 1)))
 ```
 
 Supply the tree as the `recurrence_tree` argument to `FactorSpec`, or set it
-with `dataclasses.replace` when editing a factor. The runtime executes decision lists in the original label order. Other valid
-trees can be edited and saved as JSON or as fixed-parameter source bundles.
-Loading a source-only bundle yields its template and arrays for inspection.
-Compilation reports the pending tree-execution capability. When loading
+with `dataclasses.replace` when editing a factor. Fixed ordered trees support
+ordinary sum-product, including categorical pair smoothing and the Gaussian
+drive update. For each source regime, supply one coefficient vector and
+offset per gate in preorder. The reported Bethe ledger uses the PG/JJ bound
+for uncertain drives. JSON and CFFGZ preserve the topology. When loading
 an older model, the codec reconstructs its decision list from the regime count.
 New recurrence documents use template schema 1.2. Their structure hashes
 include the gates, so an external checkpoint keyed to the old hash can require

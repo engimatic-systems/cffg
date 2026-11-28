@@ -124,6 +124,12 @@ def resolve_learnables(
         targets: list[LearnTarget] = []
         sources: list[str] = []
         for r in readers:
+            tree = t.factors[r].recurrence_tree
+            if tree is not None and not tree.is_decision_list():
+                raise CompileError(
+                    f"learnable {name!r}: factor {r!r} needs fixed recurrence "
+                    "coefficients for this tree until cff-4c7t"
+                )
             if r not in member_of:
                 raise CompileError(
                     f"learnable {name!r}: factor {r!r} ({t.factors[r].type}) has no "

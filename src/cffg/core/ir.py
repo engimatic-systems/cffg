@@ -421,7 +421,7 @@ register_factor_type(
     )
 )
 # `recurrence_link` couples consecutive regimes through source-specific
-# stick-breaking logits driven by a Gaussian state (DERIVATIONS.md D8).
+# binary gate logits driven by a Gaussian state (DERIVATIONS.md D8.6 and D9).
 register_factor_type(
     FactorType(
         "recurrence_link",

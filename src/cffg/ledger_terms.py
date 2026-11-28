@@ -108,6 +108,7 @@ def recurrence_energy(arena, messages, g_eta, g_lam, params):
                 drive_precision,
                 params[group.name + ":weights"],
                 params[group.name + ":offsets"],
+                children=group.children,
             ).sum()
         )
     return total

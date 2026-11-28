@@ -2009,7 +2009,7 @@ gives the root one acceptance and the left child one rejection. It gives the
 right child zero trials. With uncertain regimes, each path carries its
 posterior probability instead of a whole trial. This section derives that
 extension for D8's independent regimes and D9's structured regime pair.
-The shipped recurrence implements the decision list.
+The native fixed-coefficient recurrence implements the D9 structured pair on these trees.
 
 **Model and labels.** Fix one rooted, connected, acyclic full binary tree for
 all sources. Each non-root node has one parent. The two children of every
@@ -2127,6 +2127,18 @@ uncertain-drive bound against Gaussian quadrature, tied-owner curvature,
 chain entropy against direct enumeration, literal-zero support, and a balanced
 `K=32,d=16` case. Numerical comparisons allow 32 machine epsilons in absolute
 and relative error at the tested dtype. Structural zeros are tested exactly.
+
+Production checks in `tests/test_tree_recurrence_runtime.py` compare
+the native pair potential, both categorical messages, the Gaussian message,
+and node energy with that path oracle. For unequal odd halves, the pinned
+pypolyagamma 1.2.2 tree places the smaller subtree on the left. Mirroring
+the tree swaps leaf order, permutes gate rows and negates the logits.
+The five-leaf reference gives probabilities (0.24, 0.56, 0.12, 0.016, 0.064)
+in its original label order. [Pinned tree constructor](https://github.com/slinderman/pypolyagamma/blob/0003d1be823972505427c1532adb8c71f5192e99/pypolyagamma/binary_trees.py#L29-L43) and [branch probabilities](https://github.com/slinderman/pypolyagamma/blob/0003d1be823972505427c1532adb8c71f5192e99/pypolyagamma/distributions.py#L356-L425).
+
+The independent fixed-point tests in
+`tests/test_tree_recurrence_posterior.py` distinguish exact evidence on a
+constant-logit model from the two variational gaps under uncertain drives.
 
 ---
 

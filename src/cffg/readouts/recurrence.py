@@ -53,6 +53,7 @@ def recurrence_pair_beliefs(
             drive_precision,
             state.params[group.name + ":weights"],
             state.params[group.name + ":offsets"],
+            children=group.children,
         )
         for index, name in enumerate(group.members):
             out[name] = {
@@ -96,6 +97,7 @@ def recurrence_weight_stats(
             jnp.stack([jnp.asarray(row["drive_covariance"]) for row in rows]),
             state.params[group.name + ":weights"],
             state.params[group.name + ":offsets"],
+            children=group.children,
         )
         for index, name in enumerate(group.members):
             out[name] = {

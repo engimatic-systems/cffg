@@ -1,6 +1,6 @@
 ---
 id: cff-lv65
-status: open
+status: in_progress
 deps: [cff-602p]
 links: []
 created: 2026-08-10T02:58:17Z
@@ -130,3 +130,11 @@ Intelligible-ticket review: complete.
 Classification-note additions: check=the named oracle, quadrature, or execution
 pair; intended=the contextual assignments in this note; deferred=parameter
 learning and public integration owned by cff-4c7t/cff-9vab.
+
+**2026-11-28T13:49:44Z**
+
+New factor or rule family and Runtime numerical or status invariant rows. Both schedules use the D9 structured pair. Derive fixed tree path scores and subtree statistics for all message, objective and readout consumers. Preserve zero support; reject empty support, nonfinite and materially improper inputs. Qualify float32/64, K=32,d=16, host/JIT, vmap and both schedules, constant-logit enumeration and uncertain-drive quadrature with separate variational gap. Compiler grouping, admission, bundle, learned targets, ledger, readouts and source docs change; max/GFE/learned tree coefficients remain unsupported. Source #240, D8.6 #215; verify compact lowering #238/#239 separately.
+
+**2026-11-28T15:26:23Z**
+
+Both schedules call the same tree-aware pair, Gaussian, ledger and readout rules. Child column 0 accepts, column 1 rejects. Preorder indexes internal gates and K-1+j indexes destination j. Two child indices per gate encode every path and sign, with 248 bytes at K=32. The memory estimator counts live State and parameter arrays, which keep the same shapes, and the test accounts for the separate static plan table. Viz keeps one recurrence node with the original three factor ports. Public sum-product APIs and parameter blobs keep their signatures. Constant logits qualify by exact enumeration. Under uncertain nonzero logits, independent Gaussian quadrature measures the JJ gap separately from the Gaussian/pair factorization gap. The K=4/K=5 pypolyagamma comparison uses the pinned authors’ binary tree and pi routine at 0003d1be823972505427c1532adb8c71f5192e99.

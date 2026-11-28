@@ -64,6 +64,8 @@ def structured_readout(
     drive_precision,
     weights,
     offsets,
+    *,
+    children=None,
 ) -> StructuredRecurrenceReadout:
     """Batched public readout of the factor-local D9 recurrence belief.
 
@@ -88,7 +90,7 @@ def structured_readout(
         mean = gauss._pd_solve(safe_precision, eta)
         second = covariance + jnp.outer(mean, mean)
         potential = structured_pair_potential(
-            mean, covariance, row_weights, row_offsets
+            mean, covariance, row_weights, row_offsets, children=children
         )
         pair = structured_pair_belief(
             source, destination, potential.log_potential
@@ -98,6 +100,7 @@ def structured_readout(
             potential.omega,
             row_weights,
             row_offsets,
+            children=children,
         )
         proper = (
             precision_ok
@@ -146,6 +149,8 @@ def weight_stats(
     drive_covariance,
     weights,
     offsets,
+    *,
+    children=None,
 ) -> RecurrenceWeightStats:
     """Build D9.12--D9.14 coefficient statistics from normalized pairs."""
 
@@ -255,12 +260,14 @@ def weight_stats(
             symmetric_covariance,
             row_weights,
             row_offsets,
+            children=children,
         )
         gaussian = structured_gaussian_message(
             pair,
             potential.omega,
             row_weights,
             row_offsets,
+            children=children,
         )
         linear = gaussian.signed_success[..., None] * feature_mean
         quadratic = (

@@ -175,7 +175,7 @@ class MixGroupPlan(ImmutableRecord):
 
 @dataclass(frozen=True)
 class RecurrencePlan(ImmutableRecord):
-    """Source-specific stick-breaking transitions across two arenas.
+    """Source-specific logistic gate trees across the categorical and Gaussian arenas.
 
     The two discrete roles read their facing cavities for structured
     sum-product. The Gaussian drive reads its complete edge marginal for the
@@ -192,6 +192,7 @@ class RecurrencePlan(ImmutableRecord):
     drive_gather_both: FrozenArray  # [M, 2 edge slots]
     drive_scatter: FrozenArray  # [M]
     component_ids: FrozenArray  # [M] rows into Arena.recurrence_components
+    children: FrozenArray | None = None  # [K-1,2] preorder gates, then leaves by label
 
 
 @dataclass(frozen=True)

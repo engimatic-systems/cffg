@@ -612,6 +612,15 @@ decision list on read. Stored bundle hashes are checked against the original
 document before migration. Topology-aware factor edit tags let older edit
 readers reject unsupported instructions. Programmatic defaults and the
 corresponding explicit trees share the same Colony structure key.
+Recurrence groups share their ordered child indices across factors with the
+same regime size, drive dimension and branch map. A preorder pass accumulates
+bounded log scores at each leaf. A reverse pass sums the joint regime mass in
+each subtree to recover gate exposure and signed success. Both passes use
+quadratic scratch in the number of regimes. The table adds two 32-bit node
+indices per gate to the compiled plan. Decision lists use the original prefix
+sums. Internal gates add no message slots, parameters beyond the supplied
+coefficients, or Bethe edge entropies. The resource estimator counts the
+resulting state and parameter buffers. The child table is static plan data.
 The categorical component classification around a recurrence is separate
 from this within-factor tree.
 

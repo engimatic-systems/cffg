@@ -5,6 +5,7 @@ from dataclasses import replace
 
 import jax
 import numpy as np
+import pytest
 
 from cffg.colony import Colony
 from cffg.compiler import NEG, compile_template
@@ -20,6 +21,7 @@ from cffg.experiments.recurrence_smoothing import (
 )
 from test_engine_contracts import record_compiled_batches
 from test_recurrence_link import _template
+from tree_recurrence_oracle import leaf_paths, log_transition
 
 
 def _tree_variants(template, card):
@@ -116,7 +118,8 @@ def test_decision_list_reconstruction_matches_uncertain_drive():
     np.testing.assert_allclose(actual.free_energies, expected.free_energies, atol=atol, rtol=atol)
 
 
-def test_decision_list_float32_chain_preserves_support_in_flood_and_colony(monkeypatch):
+@pytest.mark.parametrize("mixed_trees", [False, True], ids=["decision-list", "mixed-trees"])
+def test_float32_chain_preserves_support_in_flood_and_colony(monkeypatch, mixed_trees):
     dtype = np.float32
     initial, evidence, drives, weights, offsets = _case(3, dtype=dtype)
     initial[:] = [1.0, 0.0, 0.0]
@@ -124,7 +127,14 @@ def test_decision_list_float32_chain_preserves_support_in_flood_and_colony(monke
     template, arrays, observations = recurrence_chain_template(
         initial, evidence, drives, weights, offsets, dtype=dtype,
     )
-    explicit, migrated = _tree_variants(template, 3)
+    if mixed_trees:
+        # Two routings in one shape bucket must consume their own parameters.
+        for name in ("switch0", "switch2"):
+            template.factors[name] = replace(template.factors[name], recurrence_tree=RecurrenceTree.balanced(3))
+        explicit = from_json(to_json(template))
+        migrated = template
+    else:
+        explicit, migrated = _tree_variants(template, 3)
     alternate = {**observations, "drive1": observations["drive1"] - dtype(0.8)}
     atol = probability_tolerance(dtype, 3)
     with jax.enable_x64(False):
@@ -155,6 +165,11 @@ def test_decision_list_float32_chain_preserves_support_in_flood_and_colony(monke
             np.testing.assert_array_equal(pairs["switch0"]["pair_probability"][1:], 0.0)
             np.testing.assert_array_equal(pairs["switch2"]["pair_support"][:, 1], False)
             transitions = np.stack([stick_transition(obs[f"drive{i}"], weights, offsets) for i in range(3)])
+            if mixed_trees:
+                assert len(reference.arena.recurrence_groups) == 2
+                paths = leaf_paths(((0, 1), 2))
+                for i in (0, 2):
+                    transitions[i] = np.exp(log_transition(paths, weights, offsets, obs[f"drive{i}"]))
             oracle, _ = forward_backward(initial, evidence, transitions)
             np.testing.assert_allclose(
                 np.stack([pairs[f"switch{i}"]["pair_probability"] for i in range(3)]),
