@@ -1,6 +1,6 @@
 ---
 id: cff-lv65
-status: in_progress
+status: closed
 deps: [cff-602p]
 links: []
 created: 2026-08-10T02:58:17Z
@@ -138,3 +138,7 @@ New factor or rule family and Runtime numerical or status invariant rows. Both s
 **2026-11-28T15:26:23Z**
 
 Both schedules call the same tree-aware pair, Gaussian, ledger and readout rules. Child column 0 accepts, column 1 rejects. Preorder indexes internal gates and K-1+j indexes destination j. Two child indices per gate encode every path and sign, with 248 bytes at K=32. The memory estimator counts live State and parameter arrays, which keep the same shapes, and the test accounts for the separate static plan table. Viz keeps one recurrence node with the original three factor ports. Public sum-product APIs and parameter blobs keep their signatures. Constant logits qualify by exact enumeration. Under uncertain nonzero logits, independent Gaussian quadrature measures the JJ gap separately from the Gaussian/pair factorization gap. The K=4/K=5 pypolyagamma comparison uses the pinned authors’ binary tree and pi routine at 0003d1be823972505427c1532adb8c71f5192e99.
+
+**2026-11-28T16:39:00Z**
+
+Qualified runtime head 08cf0a3. All 17 distinct focused tests passed across four files, covering sparse host/JIT and batched public run, statuses, archives and independent quadrature. Canonical dashboard suite passed 2911 (16 warnings), 442.97s pytest / 443.479s wall. Raw gate and dated board: ~/agent-share/cff-lv65-runtime-gate-08cf0a3-Q9TSws. Separate scratch merge of candidate runtime and nested compact b879aa5 passed all 22 archive, lowering and two-depth reconstruction checks. The 3×2 test supplies outer-coordinate scoped numeric blobs and verifies the shared branch table after CFFGZ. Resolution script, test, merged source and results: ~/agent-share/cff-lv65-compact-check-AJxB0f. Forward this merge recipe if integrating #238/#239. Shared coefficient learning continues in cff-4c7t.
