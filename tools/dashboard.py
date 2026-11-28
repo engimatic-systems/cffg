@@ -212,6 +212,8 @@ EPIC_FILES = {
         "test_tree_recurrence_posterior.py",
         "test_recurrence_gate_owners.py",
         "test_rslds_gate_owners.py",
+        "test_rslds_topology_workflow.py",
+        "test_rslds_topology_scores.py",
         "test_structured_recurrence.py",
         "test_regime_pair_derivation.py",
         "test_hybrid_separator_derivation.py",
