@@ -1,6 +1,6 @@
 ---
 id: cff-wt1c
-status: open
+status: in_progress
 deps: [cff-toqa, cff-iplr, cff-fl7h, cff-wdhj, cff-csmz, cff-4yr6, cff-qtub, cff-21vm, cff-qu2j, cff-3kdk, cff-wbhu, cff-c5qf, cff-d8jj, opt-ewtf, cfp-lsxw]
 links: [cff-d63w, opt-ewtf, cpt-ydse, cpt-j81k, cpc-7tbv, cpcc-2dc3]
 created: 2026-09-25T03:46:26Z
@@ -75,3 +75,11 @@ The cpc-4ntg learner passed its fresh validation at the 1% stationary tracking a
 **2026-11-23T01:34:03Z**
 
 cpcc-2dc3 completed the matched changing-reactor comparison. CFFG and RxInfer produced matching changed-period concentration RMSE on ten fresh seeds using the shared q=0.003 estimator. Both had 1.16% lower mean error than NumPyro or GTSAM. RxInfer warmed decisions were about 15× faster than CFFG. All four learned conditions stayed within the 1% stationary allowance and held zero actions. ~/agent-share/pcgym-continual-comparison/index.html has the full results, including eight GTSAM holds in fixed/informed comparisons and startup cost. This is evidence about four planners consuming the same online estimates, with separate native learning algorithms outside this experiment.
+
+**2026-11-28T14:09:49Z**
+
+Pre-measurement review plan. Runtime numerical and status invariants and Learnable/checkpoint consumer validation apply. Isolated local integration a6466c5 combines published PR #251 7a4c171, #242 e706dec, #223 8ef879b, #217 00c2f7e and #218 94b8709; #212 17c6d51 is ancestral. Resolve only competing historical runtime tables (keep the particle receipt) and union the README catalogue and independent recipes. Host/scheduled affine results and Engine/Colony/facade controls share one declared contract. Reuse matched historical archives as separate comparisons. No fresh held-out seeds. Use one archived seed-1 tick-20 window reduced to H2 for adaptive vs fixed tangent with the same inputs and an independent affine Kalman oracle, fixed-versus-particle static UA using a five-reading named tape and 64-node Gaussian likelihood integration, one coupled H2 bounded readout vs clipping and independent rectangle mass, and an affine one-step public RollingAgent/Engine/Colony checkpoint smoke. Public adaptive inference still requires its same root, inner and energy certificate. Run deterministic f32/f64 smoke and record setup/bind/inference/readout/learning wall separately inside a reserved clock. No claims of closed-loop or library ranking from these component checks.
+
+**2026-11-28T14:20:09Z**
+
+Focused consumer checks passed together with all five README checks. A separate float32 correctness check passed the exact affine, static-grid/particle and restored facade controls. Its adaptive solve attempted the directed route once then reached the generic root (outer residual 1.7545e-6), so the bounded region reports unavailable and emits no command. The float64 route used the expected directed certificate and passed the correlated box oracle. This keeps the existing certificate boundary. The measured serial two-precision receipt and default suite are pending.
