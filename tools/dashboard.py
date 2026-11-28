@@ -124,7 +124,7 @@ EPIC_FILES = {
         "test_gaussian_agent.py",
         "test_hybrid_rolling_agent.py",
         "test_constraint_flip.py",
-        "test_colony.py",
+        "test_colony.py", "test_colony_spawn.py",
         "test_public_api.py",
         "test_runtime_status.py",
     ],
