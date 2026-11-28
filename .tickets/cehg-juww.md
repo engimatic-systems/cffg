@@ -1,6 +1,6 @@
 ---
 id: cehg-juww
-status: open
+status: in_progress
 deps: [cpgh-tday]
 links: [cpgh-81gw]
 created: 2026-11-28T21:32:42Z
@@ -47,3 +47,9 @@ The supported geometry and observed errors will determine which broader hybrid m
 - A **partial goal** specifies some aspects of a future state, such as position with arrival velocity free.
 - A **sweep** updates the messages across the planning horizon once.
 - **Exact goal evidence** is the total probability density of the observed goals under the specified model.
+
+## Notes
+
+**2026-11-28T21:43:21Z**
+
+First research check, before scoring. Use the retained model with shared dynamics matrices/noise across actions and different pushes. Keep the continuous conditional given actions and goals exact, approximate the action distribution by one categorical marginal per step, and compute the variational free energy for that distribution. Primary screen: both two-step destinations produce the correct first choice and maximum absolute first-action probability discrepancy under 0.05. This is an engineering screening choice. Independently check absolute free energy by summing over the nine paths, monotonic coordinate sweeps, exact zero support and singleton behavior. Compare the 15-step energy gap and action probabilities to the frozen reference and report convergence at 150 steps without enumerating paths. A passing screen qualifies a candidate for later integration. This phase only adds an isolated research calculation, with no engine, test selection or dependency changes.
