@@ -646,6 +646,87 @@ point can vary. A fixed point can be a poor fit to a correlated action
 posterior. The compact candidate's objective belongs to this variational
 family. Ordinary `Engine.run` continues to use the D3 mixture ledger.
 
+### D3.6 Adjacent action pairs for shared affine dynamics (research)
+
+**In plain English.** A plan can call for a left push followed by a right push,
+or a right push followed by a left push. Reporting only the odds of each push
+loses that instruction. Give each action a distribution conditional on the
+preceding action. Overlapping pairs then agree about their shared action.
+The calculation in `tools/paired_goal_score.py` uses the same observed affine
+Gaussian model as D3.5. It can encode any two-step action distribution.
+
+Write $K_t(k\mid j)$ for an action conditional, using a single dummy
+predecessor at the first step. The joint approximation is
+$q(x,u)=p(x\mid u,y)\prod_t K_t(u_t\mid u_{t-1})$. Let $f(u)=-\log p(y\mid u)$
+include all Gaussian normalizers. Its variational free energy is
+
+$$
+F=E_q\!\left[f(u)+\sum_t\log\frac{K_t(u_t\mid u_{t-1})}{\pi_t(u_t)}\right],
+\qquad F+\log p(y)=D_{\rm KL}(q(u)\Vert p(u\mid y)).
+$$
+
+For a forward evaluation, propagate the mean and covariance of the predicted
+Kalman mean across action histories conditional on the last action. When paths
+meet at an action, use the law of total covariance. The innovation score then
+has the usual squared residual at the conditional mean plus a trace term for
+its spread. The Kalman innovation covariance already integrates process,
+measurement and initial-state uncertainty. The extra spread accounts for
+uncertainty in the action history. This procedure retains cross-time action
+covariances in the score.
+
+For a backward update, subtract a reference predicted trajectory obtained
+using prior-mean pushes. Write $z_t$ for the resulting predicted-mean
+displacement and $d_k$ for the centered push. With $D_t=A(I-G_t C)$ and
+Kalman gain $G_t$, the next displacement is $z_{t+1}=D_t z_t+d_k$ when the
+next action is $k$. Conditional on the current action $j$, future expected
+cost starting at the current observation has the form
+
+$$
+V_{tj}(z)=\tfrac12 z^\top J_t z+\ell_{tj}^\top z+c_{tj}.
+$$
+
+At the last step this is the local innovation cost. For earlier steps add to
+the local innovation cost the following expectation over the next action:
+
+$$
+\sum_k K_{t+1}(k\mid j)
+  \left[V_{t+1,k}(D_t z+d_k)+\log\frac{K_{t+1}(k\mid j)}{\pi_{t+1}(k)}\right].
+$$
+
+The curvature $J_t$ is shared by all actions, as in D3.5. In a forward pass
+let $\mu_j=E[D_{t-1}z_{t-1}\mid u_{t-1}=j]$, using the updated prefix.
+The best response is $K_t(k\mid j)\propto\pi_t(k)\exp[-V_{tk}(\mu_j+d_k)]$.
+Averaging the quadratic over the prefix adds a covariance term common to
+every choice in that row, which cancels in normalization. The first row has
+$\mu=0$. The algorithm keeps the old suffix while updating successive rows
+in time order. Each coordinate minimizes the declared objective conditional
+on the others. At fixed state and observation dimensions a sweep and score
+take $O(TK^2)$ work for $T$ steps and $K$ live actions. A fixed point
+certifies neither a global minimum nor a bound on the required sweep count.
+The research solver reports budget exhaustion and raises on unrepresentable
+positive conditional or adjacent probabilities.
+
+**Bad news for delayed coordination.** In a three-step example the transition
+swaps two state coordinates and each push adds $3s_t$ to the first, where
+$s_t=\pm1$ has equal prior odds. The initial mean is zero, all three goals
+observe zero on the first coordinate, and the initial, process and observation
+covariances are identity. The joint observation mean is
+$3(s_1,s_2,s_1+s_3)$. Its covariance has diagonal $(3,4,5)$ and only the
+first and last observations have nonzero cross-covariance, equal to 2.
+Consequently the exact action posterior is proportional to
+$\exp[-\beta s_1s_3]$, with $\beta=9/11$. Every adjacent pair is uniform.
+The exact chance of opposite endpoint pushes is $1/(1+e^{-2\beta})=0.83704$.
+
+Even the *best* first-order Markov approximation here is fully uniform.
+Conditional on the middle action the endpoints are independent. For each
+endpoint with conditional mean $m_i$, its divergence from uniform is at
+least $m_i^2/2$ (Pinsker's inequality). The sum of these two bounds plus
+$\beta m_1m_3$ is nonnegative since $\beta<1$. A uniform middle action and
+uniform endpoints attain equality. The resulting endpoint-opposition probability
+is 0.5 and the unavoidable free-energy gap is $\log\cosh(\beta)=0.30292$ nat.
+The dense checks in `tools/paired_goal_score_check.py` cover this case, the
+adjacent opposite-push case, arbitrary action conditionals and row optima.
+
 ---
 
 ## D4 — Gaussian conjugate learning: sufficient stats, NIW/MNIW/Gamma, gaussian_prec (cff-7c5o)
