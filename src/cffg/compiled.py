@@ -193,6 +193,10 @@ class RecurrencePlan(ImmutableRecord):
     drive_scatter: FrozenArray  # [M]
     component_ids: FrozenArray  # [M] rows into Arena.recurrence_components
     children: FrozenArray | None = None  # [K-1,2] preorder gates, then leaves by label
+    owner_indices: FrozenArray | None = None  # [K,K-1] uses of compact coefficient rows
+    owner_count: int = 0
+    parameter_rows: FrozenArray | None = None  # [2,M] packed row for each role and member
+    parameter_keys: tuple[str, str] = ()  # packed weights and offsets
 
 
 @dataclass(frozen=True)
@@ -377,6 +381,7 @@ class LearnPlan(ImmutableRecord):
     sources: tuple[str, ...]  # factor names, sorted
     targets: tuple[LearnTarget, ...]
     semantic_identity: str
+    recurrence_layout: tuple = ()
 
 
 @dataclass(frozen=True)

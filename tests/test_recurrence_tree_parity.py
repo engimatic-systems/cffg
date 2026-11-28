@@ -36,6 +36,7 @@ def _tree_variants(template, card):
     old_document["schema_version"] = "1"
     for factor in old_document["factors"].values():
         factor.pop("recurrence_tree", None)
+        factor.pop("recurrence_owners", None)
     return round_trip, from_dict(old_document)
 
 
@@ -44,8 +45,9 @@ def _assert_stacks(expected, actual):
         assert (a.name, a.members, a.cards, a.dim) == (b.name, b.members, b.cards, b.dim)
         for field in ("d_gather_both", "d_scatter", "drive_gather_both", "drive_scatter", "component_ids"):
             np.testing.assert_array_equal(getattr(b, field), getattr(a, field))
-        for suffix in ("weights", "offsets"):
-            key = f"{a.name}:{suffix}"
+        assert a.parameter_keys == b.parameter_keys
+        np.testing.assert_array_equal(a.parameter_rows, b.parameter_rows)
+        for key in a.parameter_keys:
             np.testing.assert_array_equal(actual.log_params[key], expected.log_params[key])
 
 

@@ -12,8 +12,9 @@ import numpy as np
 
 from cffg._immutable import ImmutableRecord, freeze
 from cffg.compiled import EdgeInfo
-from cffg.core.recurrence_tree import RecurrenceTree
+from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
 from cffg.core.ir import (
+    RecurrenceDeclaration,
     ConstraintSpec,
     PortRole,
     PortSpec,
@@ -25,7 +26,7 @@ Endpoint = tuple[str, str]
 
 
 @dataclass(frozen=True)
-class FactorDeclaration(ImmutableRecord):
+class FactorDeclaration(ImmutableRecord, RecurrenceDeclaration):
     """Read-only role bindings copied from a core FactorSpec, not a new type."""
 
     name: str
@@ -35,6 +36,7 @@ class FactorDeclaration(ImmutableRecord):
     param_blobs: Mapping[str, str]
     function: object = None
     recurrence_tree: RecurrenceTree | None = None
+    recurrence_owners: RecurrenceOwners | None = None
 
     def all_edges(self) -> dict[str, str]:
         return {**self.edges, **self.param_edges}
@@ -96,7 +98,7 @@ def build_topology(template: Template) -> TopologyLayout:
     factors = {
         name: FactorDeclaration(
             factor.name, factor.type, factor.edges, factor.param_edges, factor.param_blobs,
-            factor.function, factor.recurrence_tree,
+            factor.function, factor.recurrence_tree, factor.recurrence_owners,
         )
         for name, factor in template.factors.items()
     }

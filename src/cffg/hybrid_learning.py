@@ -300,11 +300,11 @@ class PGWeightsFamily:
     parameter_forms = ("expected",)
 
     def persistent_parameters(self, role_shapes):
-        regimes, sticks, dimension = role_shapes["weights"]
+        *rows, dimension = role_shapes["weights"]
         augmented = dimension + 1
         return (
-            PersistentParameter("eta", (regimes, sticks, augmented)),
-            PersistentParameter("precision", (regimes, sticks, augmented, augmented)),
+            PersistentParameter("eta", (*rows, augmented)),
+            PersistentParameter("precision", (*rows, augmented, augmented)),
         )
 
     def check(self, learnable, ftype, shapes, roles) -> None:
@@ -321,22 +321,13 @@ class PGWeightsFamily:
             )
         by_role = {role: shapes[blob] for blob, role in roles.items()}
         weights_shape = by_role["weights"]
-        if len(weights_shape) != 3:
-            raise ValueError(
-                f"learnable {learnable!r}: recurrence weights must have shape "
-                f"[K,K-1,d], got {weights_shape}"
-            )
-        regimes, sticks, dimension = weights_shape
         if (
-            regimes < 2
-            or sticks != regimes - 1
-            or dimension < 1
-            or by_role["offsets"] != (regimes, sticks)
+            len(weights_shape) not in (2, 3)
+            or any(n < 1 for n in weights_shape)
+            or (len(weights_shape) == 3 and weights_shape[1] != weights_shape[0] - 1)
+            or by_role["offsets"] != weights_shape[:-1]
         ):
-            raise ValueError(
-                f"learnable {learnable!r}: incompatible Pólya–Gamma blob "
-                f"shapes {by_role}"
-            )
+            raise ValueError(f"learnable {learnable!r}: incompatible Pólya–Gamma blob shapes {by_role}")
 
     def stats(self, ftype, readout) -> dict[str, np.ndarray]:
         if "proper" not in readout or np.shape(readout["proper"]) != ():
@@ -379,7 +370,7 @@ class PGWeightsFamily:
 
     def pool(self, records) -> dict[str, np.ndarray]:
         return {
-            key: np.sum(np.stack([record[key] for record in records]), axis=0)
+            key: np.sum(np.stack([record[key] for record in records]), axis=0, dtype=np.float64)
             for key in ("linear", "quadratic")
         }
 
@@ -387,7 +378,7 @@ class PGWeightsFamily:
         posterior = self._posterior("posterior", params).update(
             np.asarray(stats["linear"]), np.asarray(stats["quadratic"])
         )
-        return self.as_params(posterior)
+        return {"eta": posterior.eta.copy(), "precision": posterior.precision.copy()}
 
     def rollover(self, params, ftype) -> dict[str, np.ndarray]:
         weights, offsets = self._posterior("posterior", params).rollover()
@@ -416,8 +407,8 @@ class PGWeightsFamily:
     def validate_prior(self, learnable, params, shapes) -> None:
         posterior = self._posterior(learnable, params)
         required = {
-            (posterior.regimes, posterior.regimes - 1, posterior.dimension),
-            (posterior.regimes, posterior.regimes - 1),
+            (*posterior.eta.shape[:-1], posterior.dimension),
+            posterior.eta.shape[:-1],
         }
         if not required <= set(shapes.values()):
             raise ValueError(
@@ -426,8 +417,8 @@ class PGWeightsFamily:
                 f"{sorted(shapes.values())}"
             )
 
-    def _posterior(self, learnable, params) -> conj.PGWeights:
+    def _posterior(self, learnable, params) -> conj._GateGaussian:
         _require_keys(learnable, params, self._PARAMS, "Pólya–Gamma")
         eta = np.asarray(params["eta"])
         precision = np.asarray(params["precision"])
-        return conj.PGWeights(eta.copy(), precision.copy())
+        return conj._GateGaussian(eta, precision)

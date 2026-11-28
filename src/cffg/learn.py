@@ -56,7 +56,7 @@ from urllib.parse import quote, unquote
 
 import numpy as np
 
-from cffg import ef, efrules
+from cffg import conj, ef, efrules
 from cffg.core.learning_identity import LEARNING_IDENTITIES
 from cffg.learning_schema import (
     PERSISTENT_MANIFEST_KEY,
@@ -408,6 +408,11 @@ class Learnables:
             given = (
                 priors[name] if name in priors else self._from_compiled(engine, plan)
             )
+            if isinstance(given, conj.PGWeights) and plan.recurrence_layout:
+                if all(
+                    given.owners != owners for _, _, owners in plan.recurrence_layout
+                ):
+                    raise ValueError(f"learnable {name!r}: prior has incompatible recurrence owners")
             params = family.as_params(given)
             family.validate_prior(name, params, plan.shapes)
             initial = {}
@@ -529,6 +534,19 @@ class Learnables:
                 raise KeyError(
                     f"engine declares {plan.name!r}, which this Learnables lacks"
                 )
+            if plan.recurrence_layout or original.recurrence_layout:
+                old = {
+                    name: (tree, owners)
+                    for name, tree, owners in original.recurrence_layout
+                }
+                new = {
+                    name: (tree, owners)
+                    for name, tree, owners in plan.recurrence_layout
+                }
+                if set(old.values()) != set(new.values()) or any(
+                    old[n] != new[n] for n in old.keys() & new.keys()
+                ):
+                    raise ValueError(f"learnable {plan.name!r}: incompatible recurrence layout")
             if (plan.family, plan.ftype, plan.semantic_identity) != (
                 original.family, original.ftype, original.semantic_identity
             ):

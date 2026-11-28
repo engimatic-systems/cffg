@@ -38,11 +38,12 @@ from cffg.core.ir import (
     VariableSpec,
 )
 
-from cffg.core.recurrence_tree import RecurrenceTree
+from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
 
 SCHEMA_VERSION = "1"
 _SCOPED_PLATE_VERSION = "1.1"
 _TREE_VERSION = "1.2"
+_OWNER_VERSION = "1.3"
 
 
 def _bond_to_dict(rule: Any) -> dict[str, Any]:
@@ -105,11 +106,13 @@ def to_dict(t: Template) -> dict[str, Any]:
             + "\n  - ".join(conflicts)
         )
     trees = {f.name: f.resolved_recurrence_tree(t.variables) for f in t.factors.values()
-             if f.type == "recurrence_link" or f.recurrence_tree is not None}
+             if f.type == "recurrence_link" or f.recurrence_tree is not None or f.recurrence_owners is not None}
     plates = {name: _plate_to_dict(t.plates[name]) for name in sorted(t.plates)}
     version = SCHEMA_VERSION
-    if trees or any(p["fragment"]["schema_version"] == _TREE_VERSION for p in plates.values()):
-        version = _TREE_VERSION
+    if trees or any(
+        p["fragment"]["schema_version"] == _OWNER_VERSION for p in plates.values()
+    ):
+        version = _OWNER_VERSION
     elif any(plate.shared_scope for plate in t.plates.values()):
         version = _SCOPED_PLATE_VERSION
     d: dict[str, Any] = {
@@ -119,18 +122,31 @@ def to_dict(t: Template) -> dict[str, Any]:
             v.name: (
                 {"dim": v.dim}
                 if v.dim
-                else {"ef": v.ef} if v.ef else {"cardinality": v.cardinality}
+                else {"ef": v.ef}
+                if v.ef
+                else {"cardinality": v.cardinality}
             )
             for v in _sorted(t.variables)
         },
         "factors": {
             f.name: {
                 "type": f.type,
-                **({"recurrence_tree": trees[f.name].to_dict()} if f.name in trees else {}),
+                **(
+                    {
+                        "recurrence_tree": trees[f.name].to_dict(),
+                        "recurrence_owners": f.resolved_recurrence_owners(
+                            t.variables
+                        ).to_dict(),
+                    }
+                    if f.name in trees
+                    else {}
+                ),
                 "edges": dict(sorted(f.edges.items())),
                 "param_edges": dict(sorted(f.param_edges.items())),
                 "param_blobs": dict(sorted(f.param_blobs.items())),
-                **({"function": f.function.to_dict()} if f.function is not None else {}),
+                **(
+                    {"function": f.function.to_dict()} if f.function is not None else {}
+                ),
             }
             for f in _sorted(t.factors)
         },
@@ -142,10 +158,13 @@ def to_dict(t: Template) -> dict[str, Any]:
             key=lambda d: (d["kind"], d["target"], sorted(d["detail"].items())),
         ),
         "ports": {
-            p.name: {"variable": p.variable, "role": p.role.value} for p in _sorted(t.ports)
+            p.name: {"variable": p.variable, "role": p.role.value}
+            for p in _sorted(t.ports)
         },
         "blobs": {
-            b.name: ({"path": b.path, "init": dict(b.init)} if b.init else {"path": b.path})
+            b.name: (
+                {"path": b.path, "init": dict(b.init)} if b.init else {"path": b.path}
+            )
             for b in _sorted(t.blobs)
         },
     }
@@ -251,19 +270,27 @@ def from_dict(d: dict[str, Any]) -> Template:
     if learning_version not in (None, "1"):
         raise ValueError(f"unknown learning schema version {learning_version!r}")
     version = d.get("schema_version")
-    if version not in (SCHEMA_VERSION, _SCOPED_PLATE_VERSION, _TREE_VERSION):
+    if version not in (SCHEMA_VERSION, _SCOPED_PLATE_VERSION, _TREE_VERSION, _OWNER_VERSION):
         raise ValueError(f"unsupported schema version {version!r}")
     scoped_plates = any(plate.get("shared_scope") for plate in d.get("plates", {}).values())
     has_recurrence = any(f["type"] == "recurrence_link" for f in d["factors"].values())
-    nested_tree = any(p["fragment"].get("schema_version") == _TREE_VERSION for p in d.get("plates", {}).values())
-    if nested_tree and version != _TREE_VERSION:
+    nested_versions = {
+        p["fragment"].get("schema_version") for p in d.get("plates", {}).values()
+    }
+    tree_versions = {_TREE_VERSION, _OWNER_VERSION}
+    nested_tree = bool(nested_versions & tree_versions)
+    if _OWNER_VERSION in nested_versions and version != _OWNER_VERSION:
+        raise ValueError("a plate containing recurrence owners requires schema 1.3")
+    if nested_tree and version not in tree_versions:
         raise ValueError("a plate containing a recurrence tree requires schema 1.2")
-    if version == _TREE_VERSION and not (has_recurrence or nested_tree):
+    if version in tree_versions and not (has_recurrence or nested_tree):
         raise ValueError("schema version 1.2 requires a recurrence tree")
-    if version != _TREE_VERSION and scoped_plates != (version == _SCOPED_PLATE_VERSION):
+    if version not in tree_versions and scoped_plates != (version == _SCOPED_PLATE_VERSION):
         raise ValueError("a shared plate scope requires schema version 1.1")
     for name, factor in d.get("factors", {}).items():
-        explicit = version == _TREE_VERSION and factor["type"] == "recurrence_link"
+        explicit = version in tree_versions and factor["type"] == "recurrence_link"
+        if ("recurrence_owners" in factor) != (version == _OWNER_VERSION and explicit):
+            raise ValueError(f"factor {name!r}: recurrence owners require schema 1.3 and recurrence_link")
         if ("recurrence_tree" in factor) != explicit:
             raise ValueError(f"factor {name!r}: explicit recurrence trees require schema 1.2 and recurrence_link")
         if "function" in factor:
@@ -280,10 +307,15 @@ def from_dict(d: dict[str, Any]) -> Template:
             param_edges=dict(spec.get("param_edges", {})),
             param_blobs=dict(spec.get("param_blobs", {})),
             function=FunctionSpec.from_dict(spec["function"]) if "function" in spec else None,
+            recurrence_owners=RecurrenceOwners.from_dict(spec["recurrence_owners"]) if "recurrence_owners" in spec else None,
             recurrence_tree=RecurrenceTree.from_dict(spec["recurrence_tree"]) if "recurrence_tree" in spec else None,
         )
         if factor.type == "recurrence_link":
-            factor = replace(factor, recurrence_tree=factor.resolved_recurrence_tree(variables))
+            factor = replace(
+                factor,
+                recurrence_tree=factor.resolved_recurrence_tree(variables),
+                recurrence_owners=factor.resolved_recurrence_owners(variables),
+            )
         factors[name] = factor
     return Template(
         name=d["name"],

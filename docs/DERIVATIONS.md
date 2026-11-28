@@ -3244,7 +3244,30 @@ Let the proper input cavity be `N(m,P)`. Write the approximate normalized
 conditional as `f_c(y|x)=N(y; Ax+b, Omega)`, where `c=(A,b,Omega)`.
 Taylor sets
 
+```
+
+For a serialized owner map `o(i,l)`, define the augmented drive feature
+`φ=[x;1]` and its moment `M_t=E[φ φᵀ]`. The quadratic and linear
+contributions of a shared coefficient add in Gaussian natural coordinates:
+
 ```text
+η_u = η_prior,u + Σ_t Σ_{i,l : o(i,l)=u} κ_til E_t[φ]
+Λ_u = Λ_prior,u + Σ_t Σ_{i,l : o(i,l)=u} E_til ω_bar_til M_t.
+```
+
+Each trial contributes once and each owner has one prior. When a gate is
+unvisited its exposure and signed count are both zero. If the coefficients
+depend only on the gate, summing over source regimes leaves exactly the
+gate-wise likelihood of a source-free decision list. The four observed
+transitions in `tests/test_recurrence_gate_owners.py` check this conditional
+with independently enumerated branches and fixed expected PG auxiliaries.
+They also reproduce the coefficient conditional of the pinned
+`pypolyagamma` 1.2.2 decision-list regression at those auxiliaries.
+The corresponding conditional call uses the authors’ `InputOnlyHMMTransitions`
+at recurrent-slds commit `383ddac2472cdf3248c6e871baede9ecda6f14cb`
+and pypolyagamma commit `0003d1be823972505427c1532adb8c71f5192e99`.
+No posterior sample or full fitted trajectory enters that equality.
+text
 A = Dg_theta(m),    b = g_theta(m) - A m,    Omega = V.       (D13.1)
 ```
 

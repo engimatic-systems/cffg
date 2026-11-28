@@ -150,3 +150,81 @@ class RecurrenceTree:
                 )
             gates.append(Gate(**row))
         return cls(tuple(gates))
+
+
+@dataclass(frozen=True)
+class RecurrenceOwners:
+    """Coefficient row for each (source regime, preorder gate) use.
+
+    Owner numbers are persistent indices. Relabeling two owners changes the
+    layout even when their current coefficients happen to have equal values.
+    """
+
+    indices: tuple[tuple[int, ...], ...]
+
+    def __post_init__(self) -> None:
+        try:
+            rows = tuple(tuple(row) for row in self.indices)
+        except TypeError as error:
+            raise ValueError(
+                "recurrence owners require a rectangular array of indices"
+            ) from error
+        k = len(rows)
+        _check_size(k)
+        if any(len(row) != k - 1 for row in rows):
+            raise ValueError("recurrence owners require K rows with K-1 gates each")
+        if any(type(i) is not int or not 0 <= i < k * (k - 1) for row in rows for i in row):
+            raise ValueError("recurrence owner indices must be integers in [0,K*(K-1))")
+        used = {i for row in rows for i in row}
+        if used != set(range(len(used))):
+            raise ValueError(
+                "recurrence owner indices must be consecutive with no unused owners"
+            )
+        object.__setattr__(self, "indices", rows)
+
+    @property
+    def count(self) -> int:
+        return 1 + max(max(row) for row in self.indices)
+
+    @classmethod
+    def source_specific(cls, k: int) -> RecurrenceOwners:
+        _check_size(k)
+        return cls(
+            tuple(tuple(range(i * (k - 1), (i + 1) * (k - 1))) for i in range(k))
+        )
+
+    @classmethod
+    def source_tied(cls, k: int) -> RecurrenceOwners:
+        _check_size(k)
+        return cls((tuple(range(k - 1)),) * k)
+
+    def is_source_specific(self) -> bool:
+        return all(
+            i == j for i, j in enumerate(index for row in self.indices for index in row)
+        )
+
+    @property
+    def coefficient_shape(self) -> tuple[int, ...]:
+        k = len(self.indices)
+        return (k, k - 1) if self.is_source_specific() else (self.count,)
+
+    def to_dict(self) -> dict:
+        return {"indices": [list(row) for row in self.indices]}
+
+    @classmethod
+    def from_dict(cls, record: dict) -> RecurrenceOwners:
+        if not isinstance(record, dict) or set(record) != {"indices"}:
+            raise ValueError("recurrence owners require an indices array")
+        return cls(record["indices"])
+
+
+def recurrence_layout(template, readers):
+    """Describe all readers of one learned gate block using source names only."""
+    layout = []
+    for name in sorted(readers):
+        factor = template.factors[name]
+        if factor.type == "recurrence_link":
+            tree = factor.resolved_recurrence_tree(template.variables)
+            owners = factor.resolved_recurrence_owners(template.variables)
+            layout.append((name, tree, owners))
+    return tuple(layout)

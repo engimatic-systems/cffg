@@ -36,7 +36,7 @@ class AddressBuilder:
                             role,
                             blob,
                             runtime.key,
-                            intent.index,
+                            intent.index if intent.role_indices is None else intent.role_indices[role],
                             runtime.transform,
                             runtime.probability_axis,
                             runtime.permutation,
@@ -66,6 +66,7 @@ def resolve_learnables(
     readers can supply statistics; an explicit source list can narrow that
     selection. GFE composites are write-only in declared learning because they
     own their parameter-message updates separately."""
+    from cffg.core.recurrence_tree import recurrence_layout
     from cffg.learn import FAMILIES
     from cffg.learning_schema import persistent_schema
 
@@ -123,13 +124,8 @@ def resolve_learnables(
 
         targets: list[LearnTarget] = []
         sources: list[str] = []
+        layout = recurrence_layout(t, readers) if ftype == "recurrence_link" else ()
         for r in readers:
-            tree = t.factors[r].recurrence_tree
-            if tree is not None and not tree.is_decision_list():
-                raise CompileError(
-                    f"learnable {name!r}: factor {r!r} needs fixed recurrence "
-                    "coefficients for this tree until cff-4c7t"
-                )
             if r not in member_of:
                 raise CompileError(
                     f"learnable {name!r}: factor {r!r} ({t.factors[r].type}) has no "
@@ -167,7 +163,7 @@ def resolve_learnables(
         # Statistics come from the perception template, parameters flow back.
         plan = LearnPlan(
             name, spec.family, ftype, shapes, tuple(sources), tuple(targets),
-            spec.semantic_identity,
+            spec.semantic_identity, layout,
         )
         try:
             persistent_schema(plan, family)

@@ -1,6 +1,6 @@
 ---
 id: cff-4c7t
-status: open
+status: in_progress
 deps: [cff-lv65, cff-4apw, cff-y4nx, cff-xabn]
 links: []
 created: 2026-08-10T02:58:17Z
@@ -145,3 +145,7 @@ named_ticket_handoff=cff-9vab as the integration/benchmark owner.
 **2026-08-31T03:23:06Z**
 
 Roadmap refinement cff-av5o adds cff-xabn as a prerequisite. cff-xabn owns the family-independent versioned semantic descriptor. This ticket still owns recurrence coefficient-owner identity, pooled owner statistics, and tree-gate learning; it extends that descriptor instead of adding another recurrence-only persistence schema.
+
+**2026-11-28T16:39:34Z**
+
+Change-path rows: New IR field, Learnable or checkpoint feature. Gate ownership is serialized generative identity. Thread it through source validation, JSON/hash, plates and edit reconstruction, shape resolution and copy addressing, both native schedules, node ledger, readouts and installed parameters, Learnables, fit_rslds and between-trial snapshots. No max/GFE rule change. Preserve exact-zero exposure, reject invalid maps, moments and posterior precision before mutation. Qualify f32 and f64, source-specific versus tied and partial, K=32,d=16, host/JIT, vmap, legacy schema migration and equal-value/different-map refusal. AC10 separate direct scalar and pinned authors four-record conditional witness; do not rely on cff-64ri closure. Continue #265 on separate review PR.

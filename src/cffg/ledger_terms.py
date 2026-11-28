@@ -8,6 +8,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from cffg.execution.parameters import recurrence_parameters
 from cffg import csp, efrules, gauss, hybrid_gfe, kernels, mixg, recurrence
 from cffg.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.compiled import Arena
@@ -106,8 +107,7 @@ def recurrence_energy(arena, messages, g_eta, g_lam, params):
                 in_cavity,
                 drive_eta,
                 drive_precision,
-                params[group.name + ":weights"],
-                params[group.name + ":offsets"],
+                *recurrence_parameters(group, params),
                 children=group.children,
             ).sum()
         )

@@ -68,7 +68,7 @@ def test_repeated_tree_bundle_keeps_both_branch_maps(tmp_path):
     group, = arena.recurrence_groups
     assert group.members == ("p/0/recurrence", "p/1/recurrence")
     np.testing.assert_array_equal(group.children, [[1, 2], [3, 4], [5, 6]])
-    assert arena.log_params[group.name + ":weights"].shape == (2, 4, 3, 2)
+    assert arena.log_params[group.name + ":weights"].shape == (1, 4, 3, 2)
 
 
 def test_balanced_bundle_checks_parameters_before_replacing_archive(tmp_path):
@@ -120,10 +120,11 @@ def test_legacy_model_hash_checked_before_migrating_learning_state(tmp_path):
     contents = _zip_contents(path)
     document = json.loads(contents["model.json"])
     expected_hash = document_structure_hash(document)
-    assert document["schema_version"] == "1.2"
+    assert document["schema_version"] == "1.3"
     document["schema_version"] = "1"
     for factor in document["factors"].values():
         factor.pop("recurrence_tree", None)
+        factor.pop("recurrence_owners", None)
     contents["model.json"] = json.dumps(document)
     _write_zip(path, contents)
     with pytest.raises(BundleError, match="structure hash mismatch"):
@@ -143,7 +144,7 @@ def test_legacy_model_hash_checked_before_migrating_learning_state(tmp_path):
                if f.type == "recurrence_link")
     assert migrated.learnables.persistent_descriptors() == learning.persistent_descriptors()
     save_bundle(path, migrated.template, migrated.arrays, learnables=migrated.learnables)
-    assert json.loads(_zip_contents(path)["model.json"])["schema_version"] == "1.2"
+    assert json.loads(_zip_contents(path)["model.json"])["schema_version"] == "1.3"
     assert load_bundle(path).manifest["structure_hash"] == expected_hash
 
     saved = _zip_contents(path)
@@ -152,7 +153,7 @@ def test_legacy_model_hash_checked_before_migrating_learning_state(tmp_path):
     changed = json.loads(saved["manifest.json"])
     changed["structure_hash"] = document_structure_hash(alternate)
     _write_zip(path, {**saved, "manifest.json": json.dumps(changed), "model.json": json.dumps(alternate)})
-    with pytest.raises(BundleError, match="cff-4c7t"):
+    with pytest.raises(BundleError, match="layout|ownership|incompatible|manifest"):
         load_bundle(path)
 
     manifest["learning"]["learnables"][0]["semantic_identity"] = "unrecognized"

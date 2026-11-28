@@ -16,10 +16,12 @@ from types import SimpleNamespace
 import numpy as np
 
 from cffg.core.learning_identity import check_identity, check_scoped_name
+from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree, recurrence_layout
 
 
 PERSISTENT_MANIFEST_KEY = "__cffg_learning_manifest__"
-PERSISTENT_SCHEMA_VERSION = "1.0.0"
+PERSISTENT_SCHEMA_VERSION = "1.1.0"
+_PRE_LAYOUT_VERSION = "1.0.0"
 
 
 @dataclass(frozen=True)
@@ -63,14 +65,46 @@ class PersistentStateDescriptor:
     parameter_blobs: tuple[tuple[str, tuple[int, ...]], ...]
     targets: tuple[PersistentTarget, ...]
     arrays: tuple[PersistentArray, ...]
+    recurrence_layout: tuple[tuple[str, RecurrenceTree, RecurrenceOwners], ...] = ()
 
     def to_dict(self) -> dict:
         """Return JSON-native metadata, without references to mutable state."""
-        return json.loads(json.dumps(asdict(self)))
+        record = asdict(self)
+        layout = record.pop("recurrence_layout")
+        if layout:
+            record["recurrence_layout"] = [
+                {"factor": factor, "tree": tree, "owners": owners}
+                for factor, tree, owners in layout
+            ]
+        return json.loads(json.dumps(record))
 
 
-def _array_name(name: str, role: str, key: str) -> str:
-    return f"learning/{quote(name, safe='')}/{role}/{quote(key, safe='')}.npy"
+def _layout_directory(layout) -> str:
+    """Bind numeric members to every reader's gate and owner identities."""
+    if not layout:
+        return ""
+    rows = [
+        {"factor": factor, "tree": tree.to_dict(), "owners": owners.to_dict()}
+        for factor, tree, owners in layout
+    ]
+    encoded = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest() + "/"
+
+
+def _array_name(name: str, role: str, key: str, layout_directory: str = "") -> str:
+    return f"learning/{quote(name, safe='')}/{layout_directory}{role}/{quote(key, safe='')}.npy"
+
+
+def require_legacy_recurrence_layout(name, layout):
+    """Pre-map D9 writers used one row per source and decision-list position."""
+    if not layout or any(
+        tree != RecurrenceTree.decision_list(tree.cardinality) or not owners.is_source_specific()
+        for _, tree, owners in layout
+    ):
+        raise ValueError(
+            f"learnable {name!r}: a legacy recurrence checkpoint requires the "
+            "canonical decision list and source-specific owners"
+        )
 
 
 def _digest(value) -> str:
@@ -111,6 +145,21 @@ def persistent_schema(plan, family) -> tuple[PersistentParameter, ...]:
         if len(set(plan.sources)) != len(plan.sources):
             raise ValueError("duplicate statistic sources")
         family.check(plan.name, plan.ftype, dict(plan.shapes), roles)
+        layout = getattr(plan, "recurrence_layout", ())
+        if getattr(plan, "family", None) == "pg_weights":
+            readers = tuple(sorted({target.factor for target in plan.targets}))
+            if tuple(factor for factor, _, _ in layout) != readers:
+                raise ValueError("recurrence layout must identify every parameter reader")
+            for _, tree, owners in layout:
+                if not isinstance(tree, RecurrenceTree) or not isinstance(owners, RecurrenceOwners):
+                    raise ValueError("invalid recurrence tree or owner map")
+                if (
+                    tree.cardinality != len(owners.indices)
+                    or owners.coefficient_shape != role_shapes["offsets"]
+                ):
+                    raise ValueError("recurrence layout disagrees with gate or coefficient shape")
+        elif layout:
+            raise ValueError("unexpected recurrence layout")
         schema = tuple(family.persistent_parameters(role_shapes))
         if not schema or len({item.key for item in schema}) != len(schema):
             raise ValueError("missing or duplicate persistent keys")
@@ -128,6 +177,8 @@ def persistent_schema(plan, family) -> tuple[PersistentParameter, ...]:
 def resolve_persistent_state(plan, family, prior, posterior) -> PersistentStateDescriptor:
     """Validate both complete states without casting; bind their immutable metadata."""
     schema = persistent_schema(plan, family)
+    layout = getattr(plan, "recurrence_layout", ())
+    directory = _layout_directory(layout)
     arrays = []
     for role, state in (("prior", prior), ("posterior", posterior)):
         expected = {item.key for item in schema}
@@ -145,7 +196,7 @@ def resolve_persistent_state(plan, family, prior, posterior) -> PersistentStateD
                     f"{item.shape}/real floating dtype"
                 )
             arrays.append(PersistentArray(
-                _array_name(plan.name, role, item.key), item.key, role,
+                _array_name(plan.name, role, item.key, directory), item.key, role,
                 value.shape, value.dtype.str, _digest(value),
             ))
         try:
@@ -157,7 +208,7 @@ def resolve_persistent_state(plan, family, prior, posterior) -> PersistentStateD
         tuple(plan.sources), tuple(sorted(plan.shapes.items())),
         tuple(sorted({PersistentTarget(
             t.blob, t.role, t.form, t.layout, t.transform, t.factor
-        ) for t in plan.targets})), tuple(arrays),
+        ) for t in plan.targets})), tuple(arrays), layout,
     )
 
 
@@ -181,17 +232,20 @@ def encode_persistent_manifest(descriptors) -> np.ndarray:
         schema = persistent_schema(SimpleNamespace(
             name=descriptor.name, semantic_identity=descriptor.semantic_identity,
             shapes=dict(descriptor.parameter_blobs), ftype=descriptor.factor_type,
-            targets=descriptor.targets, sources=descriptor.sources,
+            targets=descriptor.targets, sources=descriptor.sources, family=descriptor.family,
+            recurrence_layout=descriptor.recurrence_layout,
         ), family)
         required = {(role, item.key): item.shape for role in ("prior", "posterior") for item in schema}
         present = {(row.role, row.key): row.shape for row in descriptor.arrays}
         if present != required:
             raise ValueError(f"learnable {descriptor.name!r}: incomplete or invalid persistent array schema")
+        directory = _layout_directory(descriptor.recurrence_layout)
         for row in descriptor.arrays:
-            if row.name != _array_name(descriptor.name, row.role, row.key):
+            if row.name != _array_name(descriptor.name, row.role, row.key, directory):
                 raise ValueError(f"learnable {descriptor.name!r}: unsafe persistent array name")
+    version = PERSISTENT_SCHEMA_VERSION if any(d.recurrence_layout for d in descriptors) else _PRE_LAYOUT_VERSION
     encoded = np.asarray(json.dumps({
-        "schema_version": PERSISTENT_SCHEMA_VERSION,
+        "schema_version": version,
         "learnables": [d.to_dict() for d in descriptors],
     }, sort_keys=True, separators=(",", ":")))
     validate_persistent_manifest(encoded, descriptors)
@@ -215,9 +269,10 @@ def validate_persistent_manifest(value, descriptors, *, exact: bool = True) -> d
         raise ValueError("learning manifest must be valid JSON") from error
     if not isinstance(document, dict) or set(document) != {"schema_version", "learnables"}:
         raise ValueError("invalid learning manifest fields")
-    if document["schema_version"] != PERSISTENT_SCHEMA_VERSION:
+    version = document["schema_version"]
+    if version not in (_PRE_LAYOUT_VERSION, PERSISTENT_SCHEMA_VERSION):
         raise ValueError(f"unknown learning manifest version {document['schema_version']!r}")
-    expected = {d.name: d.to_dict() for d in descriptors}
+    expected = {d.name: d for d in descriptors}
     records = document["learnables"]
     if not isinstance(records, list):
         raise ValueError("learning manifest learnables must be a list")
@@ -232,7 +287,13 @@ def validate_persistent_manifest(value, descriptors, *, exact: bool = True) -> d
         if name not in expected or name in seen:
             raise ValueError(f"{label}: unknown or duplicate persistent descriptor")
         seen.add(name)
-        want = expected[name]
+        descriptor = expected[name]
+        want = descriptor.to_dict()
+        if version == _PRE_LAYOUT_VERSION and descriptor.recurrence_layout:
+            require_legacy_recurrence_layout(name, descriptor.recurrence_layout)
+            del want["recurrence_layout"]
+            for row in want["arrays"]:
+                row["name"] = _array_name(name, row["role"], row["key"])
         ownership = {key: value for key, value in record.items() if key != "arrays"}
         expected_ownership = {key: value for key, value in want.items() if key != "arrays"}
         if set(record) != set(want) or json.dumps(ownership, sort_keys=True) != json.dumps(
@@ -305,8 +366,10 @@ def validate_learning_declarations(template, arrays) -> None:
             for f in readers for role, blob in f.param_blobs.items() if blob in spec.blobs
         )
         shapes = {target.blob: tuple(np.shape(arrays[target.blob])) for target in targets}
+        layout = recurrence_layout(template, (f.name for f in readers)) if spec.family == "pg_weights" else ()
         persistent_schema(SimpleNamespace(
             name=name, family=spec.family, ftype=next(iter(ftypes)), shapes=shapes,
             semantic_identity=spec.semantic_identity, targets=targets,
             sources=tuple(f.name for f in readers if spec.sources is None or f.name in spec.sources),
+            recurrence_layout=layout,
         ), family)

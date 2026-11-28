@@ -314,10 +314,10 @@ def _restore_learning(document, values, arena):
     learning = Learnables.from_persistent_state(SimpleNamespace(arena=arena), priors, posteriors)
     descriptors = learning.persistent_descriptors()
     validate_persistent_manifest(np.asarray(json.dumps(document)), descriptors)
-    expected = {row.name: row for d in descriptors for row in d.arrays}
+    expected = {(d.name, row.role, row.key): row for d in descriptors for row in d.arrays}
     for record in records:
         for row in record["arrays"]:
-            actual = expected[row["name"]]
+            actual = expected[record["name"], row["role"], row["key"]]
             if row["dtype"] != actual.dtype or row["sha256"] != actual.sha256:
                 raise BundleError(f"learning array {row['name']!r}: dtype or value digest mismatch")
     return learning

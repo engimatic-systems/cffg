@@ -578,9 +578,32 @@ drive update. For each source regime, supply one coefficient vector and
 offset per gate in preorder. The reported Bethe ledger uses the PG/JJ bound
 for uncertain drives. JSON and CFFGZ preserve the topology. When loading
 an older model, the codec reconstructs its decision list from the regime count.
-New recurrence documents use template schema 1.2. Their structure hashes
-include the gates, so an external checkpoint keyed to the old hash can require
-its original software or a dedicated migration.
+Schema 1.3 records the gate tree and an integer coefficient owner for each
+(source regime, gate) use. Earlier schemas reconstruct independent owners in
+source-major order. External checkpoints keyed to a previous model hash
+retain their own compatibility requirements.
+
+`rslds` and `fit_rslds` accept `recurrence_tree` and `recurrence_owners`.
+For example, to share each of three gate coefficients across four regimes:
+
+```python
+from cffg import conj
+from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
+
+tree = RecurrenceTree.balanced(4)
+owners = RecurrenceOwners.source_tied(4)
+prior = conj.vague_pg_weights(4, 2, owners=owners)
+```
+
+The point weights here have shape `(3, 2)` and offsets have shape `(3,)`.
+Use `RecurrenceOwners(indices)` for a partial map. Each integer from zero to
+the largest owner must occur. The default source-specific map retains
+`(K, K-1, d)` weights and `(K, K-1)` offsets. The coefficient posterior
+stores one Gaussian over the augmented slope and intercept per owner.
+`Learnables.accumulate(engine, result)` adds the converged trial's statistics
+to the current posterior. `Learnables.replace` starts from the immutable
+prior. Use `state_dict` and `load_state_dict` to carry a learned posterior into
+a compatible graph. The next inference run uses its installed mean coefficients.
 
 ## Nonlinear and neural Gaussian models
 

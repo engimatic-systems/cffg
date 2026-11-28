@@ -107,11 +107,12 @@ def test_source_hash_and_branch_orientation():
 def test_legacy_source_migrates_only_from_a_topology_free_document():
     implicit = graph(4)
     document = to_dict(implicit)
-    assert document["schema_version"] == "1.2"
+    assert document["schema_version"] == "1.3"
     legacy = deepcopy(document)
     legacy["schema_version"] = "1"
-    with pytest.raises(ValueError, match="1.2"):
+    with pytest.raises(ValueError, match="recurrence owners"):
         from_dict(legacy)
+    del legacy["factors"]["rec"]["recurrence_owners"]
     del legacy["factors"]["rec"]["recurrence_tree"]
     restored = from_dict(legacy)
     assert restored.factors["rec"].recurrence_tree == RecurrenceTree.decision_list(4)
@@ -149,7 +150,7 @@ def test_edit_scope_and_compact_plate_preserve_gate_identity():
     assert scoped(result, "p").factors["p/rec"].recurrence_tree == tree
     host = Template(name="host", plates={"grid": PlateSpec(result, (3,))})
     wire = to_dict(host)
-    assert wire["schema_version"] == wire["plates"]["grid"]["fragment"]["schema_version"] == "1.2"
+    assert wire["schema_version"] == wire["plates"]["grid"]["fragment"]["schema_version"] == "1.3"
     with pytest.raises(ValueError, match="plate"):
         from_dict({**wire, "schema_version": "1"})
     grounded = expand_plates(from_dict(wire))

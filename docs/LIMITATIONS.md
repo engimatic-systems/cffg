@@ -569,9 +569,13 @@ Fixed coefficients support any validated ordered binary destination tree in
 ordinary sum mode. Gate visits can couple regime labels to the drive. An
 uncertain drive therefore admits both a PG/JJ gap and a posterior
 factorization gap even on a single transition. The constant-logit case admits
-exact finite enumeration. Non-decision-list coefficient learning requires
-the ownership contract in cff-4c7t. P-substitution and max-product on a
-recurrence factor remain unsupported.
+exact finite enumeration. The PG update supports independent, source-tied and partially shared gate
+coefficients on a declared binary tree. The coefficient posterior is Gaussian
+in natural form, with literal zero increments for unvisited gates. Installing
+point means for the next trial omits coefficient uncertainty from the ensuing
+transition messages. P-substitution and max-product on recurrence factors
+remain unsupported. A legacy learning checkpoint without recoverable D9
+identity or a compatible canonical source-specific layout cannot be restored.
 On a compiler-classified acyclic ordinary categorical component, this is exact
 sum-product for the bounded transition tables. On a categorical loop, the
 same time-local rules are Bethe pseudomarginals and do not define one exact
