@@ -1,6 +1,6 @@
 ---
 id: cmvc-hbpd
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-11-28T16:37:13Z
@@ -34,3 +34,9 @@ cff-g7rc retains its historical 2x and wider controls. A larger redesign or API 
 
 A field delta is the largest absolute change across a message array. A residual is the discrepancy between the current coordinates and a complete model update. BFE is Bethe free energy. A JIT compiler translates an array operation at its first execution.
 
+
+## Notes
+
+**2026-11-28T16:49:21Z**
+
+Qualified code 4e83264, registered beforehand at e74ecd3. Public host cold medians at cc6b66b and the candidate were T-maze 2.6447 to 2.5531 s and D1 2.0881 to 1.9981 s. Warm medians were 83.62 to 80.56 ms and 31.86 to 30.78 ms. The public geometric-mean reductions were 3.89% cold (required 2.5%) and 3.53% warm (maximum allowed regression 5%). Separately measured cold value spans fell by 97.70 and 88.39 ms (required 50 ms each). Remaining candidate spans are 66.61 and 62.89 ms, including arithmetic and possible upstream waits. Counts, masks, native status, solver fields, stationarity diagnostics, energies and state hashes match exactly across both revisions in all 24 main processes, host and compiled. Timing uses five interleaved fresh process pairs per host fixture and five synchronized warm calls; two additional instrumented cold pairs per fixture measure the source spans. Original trust derivative, BFE, actual map and midpoint calculation stay on their respective established paths. The broader 2x goals still need 1.042 s for T-maze and .696 s for D1. Changed-input reuse, singular/nonfinite diagnostics, support and formalism tests remain active. Focused checks: 63 passed with 9 slow deselected, and the explicit slow outer formalism selection passed 3. Canonical uv run python tools/dashboard.py --run-suite: 2847 passed, 0 failing, 426.417 s on the qualified source. Full receipts, exact harnesses, spans and output hashes: ~/agent-share/cffg-g7rc/values-4e83264/. Default behavior and public API require no decision for this bounded change. Further improvements toward the strict target must attack larger compilation components. The rejected disjoint-write trial is recorded separately in PR #258.
