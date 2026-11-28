@@ -544,10 +544,12 @@ exact switching-trajectory inference. The deferred D12 research path described
 in `DERIVATIONS.md` is not a production capability. See
 [examples/hybrid_rslds.py](examples/hybrid_rslds.py).
 
-For a short switching affine chain, `Engine.plan_hybrid` computes the exact
-probability of each action given all bound goals. A goal can specify position
-and leave velocity free. Use the same compiled model, independent categorical
-action priors and Gaussian DATA ports as in ordinary inference.
+`Engine.run` is the ordinary approximate inference workflow for hybrid chains.
+Its compact backward messages can lose the influence of a goal that specifies
+position and leaves velocity free. To check that effect on a short switching
+affine chain, `Engine.plan_hybrid` computes exact action probabilities using
+the same compiled model, independent categorical action priors and bound
+Gaussian DATA ports.
 
 ```python
 state = engine.bind_data(engine.init_state(), {"g1": [0.0], "g2": [2.0]})
@@ -563,8 +565,7 @@ The planner uses the current state parameters, sums all positive-prior action
 sequences on the host, and returns the exact log evidence and action marginals
 in both probability and log form. The default budget is 4,096 paths. Exceeding
 it raises an error before enumeration. Work grows exponentially with the
-number of uncertain actions. `Engine.run` retains the local mixture
-approximation, whose backward messages can lose partial goals.
+number of uncertain actions.
 [Derivation and scope](docs/DERIVATIONS.md#d34-exact-backward-likelihoods-for-switching-affine-chains)
 
 ## Nonlinear and neural Gaussian models
