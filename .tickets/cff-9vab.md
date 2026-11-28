@@ -1,6 +1,6 @@
 ---
 id: cff-9vab
-status: open
+status: in_progress
 deps: [cff-4c7t, cff-cz6v]
 links: []
 created: 2026-08-10T02:58:17Z
@@ -130,3 +130,11 @@ failures; deferred=larger or different topology families.
 **2026-08-31T03:23:06Z**
 
 Roadmap refinement cff-av5o adds epic cff-cz6v as a prerequisite. The builder and CFFGZ round trips in outcomes 3 and 4 must use the completed declared-learning bundle contract. This ticket still owns balanced-tree rSLDS integration and measured topology comparisons.
+
+**2026-11-28T17:24:08Z**
+
+Stacked on the qualified gate-owner PR #269 at 707371d. The architecture change path is the public rSLDS model and fit workflow, readouts, serialization and benchmark/dashboard consumers. The published prerequisite owns the runtime, conjugate update and shared ownership. This integration uses those public APIs. No schedule, factor rule, Colony or objective changes are planned. The fixed K=4/8/16/32 comparison will freeze topology, independent owner budget, paired observations/seeds, leaf distribution, budgets and failure handling before scoring.
+
+**2026-11-28T17:25:34Z**
+
+Registered comparison in tools/rslds_topology_protocol.json. Two disjoint synthetic seeds are paired across arms; fitted and generating K match at 4/8/16/32. The historical four-mode NASCAR generator is a separate K=4 condition. Every fit receives only a 64-step observation prefix, the same observation-based initializer, source-tied owner count and uniform starting leaves. A four-cell cost screen and 720-second total guard precede any larger workload. Sparse support, improper data, K=32 and float32 remain covered by the prerequisite numerical contract; times below apply to x64. Out-of-budget learned points and converged fits are distinguished.
