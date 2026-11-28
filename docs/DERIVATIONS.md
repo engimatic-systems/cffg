@@ -589,6 +589,65 @@ public planner. [Planning tests](../tests/test_hybrid_goal_planning.py)
 
 ---
 
+### D3.5 Compact action marginals for shared affine dynamics (research)
+
+**In plain English.** Keep track of how likely each push is at each step.
+Given a choice of pushes, keep the full uncertainty about position and
+velocity. This saves work by giving up the ability to say that two pushes
+are individually plausible but unlikely to occur together. We can measure
+the cost of that assumption on a short chain. The candidate is an offline
+calculation in `tools/compact_goal_score.py`.
+
+Use independent priors $\pi_t(u_t)$ and the D3.3 dynamics. Actions can
+change the additive offset $b_t$; the state transition matrix, noise and
+goal measurement model are shared across choices. With fixed observations
+$y$, use the variational family
+$q(x,u)=p(x\mid u,y)\prod_t q_t(u_t)$. Integrating out $x$ for a given
+sequence gives a joint Gaussian for $y$ whose mean is affine in the
+stacked offsets and whose covariance is independent of them. Thus its
+negative log density $f(b)$ is quadratic in $b$. Write $J_{tt}$ for the
+diagonal time block of its Hessian. Independence across times under $q$
+gives the following exact free energy **for the approximation**:
+
+$$
+F(q)= f(E_q[b])+\tfrac12\sum_t\operatorname{tr}
+  \big(J_{tt}\operatorname{Cov}_{q_t}(b_t)\big)
+  +\sum_t D_{\rm KL}(q_t\Vert\pi_t).
+$$
+
+The gap $F(q)+\log p(y)$ equals
+$D_{\rm KL}(\prod_t q_t\Vert p(u\mid y))$. An independent test evaluates
+the same objective directly from the joint Gaussian densities of the goal
+observations for every two-step path.
+
+The implementation uses Kalman innovations to avoid storing the stacked
+covariance. Let $z_t=y_t-d_t$ be the goal minus its measurement offset,
+$S_t$ the innovation covariance, $K_t$ the Kalman gain and
+$D_t=A_{t+1}(I-K_t C_t)$. Using the suffix mean offsets, accumulate the
+quadratic and linear terms of the future cost on the predicted state:
+
+$$
+\begin{aligned}
+J_{tt} &= C_t^T S_t^{-1}C_t+D_t^T J_{t+1,t+1}D_t,\\
+h_t &= C_t^T S_t^{-1}z_t+
+D_t^T\big[h_{t+1}-J_{t+1,t+1}(A_{t+1}K_t z_t+E[b_{t+1}])\big].
+\end{aligned}
+$$
+
+At the terminal step the suffix terms vanish. Go forward, using the
+updated filtered mean $m_{t-1}$ for the prefix. The log weight for choice
+$k$ is $\log\pi_t(k)+b_{tk}^T(h_t-J_{tt}A_t m_{t-1})
+-\tfrac12 b_{tk}^T J_{tt}b_{tk}$. Normalize on the declared support and
+advance the filter with the updated mean offset. Each coordinate update
+minimizes $F$ with the other action marginals held fixed. One sweep needs
+one backward and one forward pass with fixed-size work per step at fixed
+state, observation and action dimensions. The number of sweeps to a fixed
+point can vary. A fixed point can be a poor fit to a correlated action
+posterior. The compact candidate's objective belongs to this variational
+family. Ordinary `Engine.run` continues to use the D3 mixture ledger.
+
+---
+
 ## D4 — Gaussian conjugate learning: sufficient stats, NIW/MNIW/Gamma, gaussian_prec (cff-7c5o)
 
 ### D4.1 The plain-English version
