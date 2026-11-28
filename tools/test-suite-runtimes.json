@@ -1,29 +1,17 @@
 {
   "latest": {
-    "case_seconds": 1693.917,
-    "commit": "224faee",
-    "completed_at": "2026-11-28T17:18:08.880355+00:00",
+    "case_seconds": 1735.613,
+    "commit": "d982767",
+    "completed_at": "2026-11-28T17:44:04.343963+00:00",
     "failed": 0,
     "pytest_exit_code": 0,
     "result": "passed",
     "selection": "not slow",
-    "test_count": 2926,
-    "wall_seconds": 446.246,
+    "test_count": 2941,
+    "wall_seconds": 463.017,
     "workers": 4
   },
   "previous-3": [
-    {
-      "case_seconds": 1634.792,
-      "commit": "08cf0a3",
-      "completed_at": "2026-11-28T16:36:03.658571+00:00",
-      "failed": 0,
-      "pytest_exit_code": 0,
-      "result": "passed",
-      "selection": "not slow",
-      "test_count": 2911,
-      "wall_seconds": 443.479,
-      "workers": 4
-    },
     {
       "case_seconds": 1714.762,
       "commit": "c71b5b9",
@@ -46,6 +34,18 @@
       "selection": "not slow",
       "test_count": 2926,
       "wall_seconds": 446.246,
+      "workers": 4
+    },
+    {
+      "case_seconds": 1735.613,
+      "commit": "d982767",
+      "completed_at": "2026-11-28T17:44:04.343963+00:00",
+      "failed": 0,
+      "pytest_exit_code": 0,
+      "result": "passed",
+      "selection": "not slow",
+      "test_count": 2941,
+      "wall_seconds": 463.017,
       "workers": 4
     }
   ],
