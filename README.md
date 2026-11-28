@@ -605,6 +605,14 @@ to the current posterior. `Learnables.replace` starts from the immutable
 prior. Use `state_dict` and `load_state_dict` to carry a learned posterior into
 a compatible graph. The next inference run uses its installed mean coefficients.
 
+Choose a balanced tree when its branch groups express the transitions you want
+to model. In a two-seed CPU comparison, balancing 32 regimes shortened the
+longest path from 31 to 5 gates. Mean cold fit time increased from 17.98 to
+19.98 seconds and aligned regime accuracy fell from 14.1% to 3.1%. Both arms
+learned 31 gate vectors and exhausted the same four-update budget. Held-out
+log likelihood rose by 0.013 nats per observation vector at this size.
+[All sizes, both generators and calibration limits](docs/LIMITATIONS.md#measured-recurrence-topology-tradeoffs).
+
 ## Nonlinear and neural Gaussian models
 
 A `gaussian_nonlinear` factor references a serialized `FunctionSpec`.

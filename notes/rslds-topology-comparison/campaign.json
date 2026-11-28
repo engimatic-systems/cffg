@@ -1,0 +1,176 @@
+{
+  "status": "complete",
+  "reason": null,
+  "attempted": 20,
+  "registered": 20,
+  "paired": [
+    {
+      "family": "matched",
+      "k": 4,
+      "registered_pairs": 2,
+      "timed_pairs": 2,
+      "scored_pairs": 2,
+      "balanced_minus_list": {
+        "nats_per_observation": 0.008280075227231842,
+        "latent_rmse": 0.0003832549947039854,
+        "regime_accuracy": -0.0625
+      },
+      "per_seed": [
+        {
+          "seed": 48371,
+          "both_outer_converged": false,
+          "nats_per_observation": 0.013180966604046773,
+          "latent_rmse": 0.0010297943347385707,
+          "regime_accuracy": -0.125
+        },
+        {
+          "seed": 48372,
+          "both_outer_converged": false,
+          "nats_per_observation": 0.0033791838504169114,
+          "latent_rmse": -0.00026328434533059997,
+          "regime_accuracy": 0.0
+        }
+      ],
+      "balanced_over_list_fit_s": 1.093209040120895
+    },
+    {
+      "family": "matched",
+      "k": 32,
+      "registered_pairs": 2,
+      "timed_pairs": 2,
+      "scored_pairs": 2,
+      "balanced_minus_list": {
+        "nats_per_observation": 0.012957500818220558,
+        "latent_rmse": -0.001345230877732917,
+        "regime_accuracy": -0.109375
+      },
+      "per_seed": [
+        {
+          "seed": 48371,
+          "both_outer_converged": false,
+          "nats_per_observation": 0.015921191156191394,
+          "latent_rmse": -0.0023500587369777726,
+          "regime_accuracy": -0.125
+        },
+        {
+          "seed": 48372,
+          "both_outer_converged": false,
+          "nats_per_observation": 0.00999381048024972,
+          "latent_rmse": -0.0003404030184880613,
+          "regime_accuracy": -0.09375
+        }
+      ],
+      "balanced_over_list_fit_s": 1.1113725342214682
+    },
+    {
+      "family": "matched",
+      "k": 8,
+      "registered_pairs": 2,
+      "timed_pairs": 2,
+      "scored_pairs": 2,
+      "balanced_minus_list": {
+        "nats_per_observation": -0.0013194502002699116,
+        "latent_rmse": -0.00034746332634619237,
+        "regime_accuracy": -0.03125
+      },
+      "per_seed": [
+        {
+          "seed": 48371,
+          "both_outer_converged": false,
+          "nats_per_observation": 0.02819938708732539,
+          "latent_rmse": 0.00034074282040230663,
+          "regime_accuracy": -0.03125
+        },
+        {
+          "seed": 48372,
+          "both_outer_converged": false,
+          "nats_per_observation": -0.030838287487865212,
+          "latent_rmse": -0.0010356694730946914,
+          "regime_accuracy": -0.03125
+        }
+      ],
+      "balanced_over_list_fit_s": 1.0783177976796425
+    },
+    {
+      "family": "matched",
+      "k": 16,
+      "registered_pairs": 2,
+      "timed_pairs": 2,
+      "scored_pairs": 2,
+      "balanced_minus_list": {
+        "nats_per_observation": 0.013189485246997923,
+        "latent_rmse": 0.0010711261095664448,
+        "regime_accuracy": 0.0
+      },
+      "per_seed": [
+        {
+          "seed": 48371,
+          "both_outer_converged": false,
+          "nats_per_observation": 0.017788704156423085,
+          "latent_rmse": -0.0004992694932652308,
+          "regime_accuracy": -0.03125
+        },
+        {
+          "seed": 48372,
+          "both_outer_converged": false,
+          "nats_per_observation": 0.00859026633757276,
+          "latent_rmse": 0.0026415217123981205,
+          "regime_accuracy": 0.03125
+        }
+      ],
+      "balanced_over_list_fit_s": 1.117464524272524
+    },
+    {
+      "family": "nascar",
+      "k": 4,
+      "registered_pairs": 2,
+      "timed_pairs": 2,
+      "scored_pairs": 2,
+      "balanced_minus_list": {
+        "nats_per_observation": 0.20905703601753955,
+        "latent_rmse": -0.013828405433110112,
+        "regime_accuracy": -0.234375
+      },
+      "per_seed": [
+        {
+          "seed": 48371,
+          "both_outer_converged": false,
+          "nats_per_observation": 0.04387093706118583,
+          "latent_rmse": -0.0005906224559533643,
+          "regime_accuracy": 0.03125
+        },
+        {
+          "seed": 48372,
+          "both_outer_converged": false,
+          "nats_per_observation": 0.3742431349738933,
+          "latent_rmse": -0.02706618841026686,
+          "regime_accuracy": -0.5
+        }
+      ],
+      "balanced_over_list_fit_s": 1.1175280444232158
+    }
+  ],
+  "worker_seconds": 353.31312749895733,
+  "receipts": {
+    "matched-4-48371-list": "d02bdf7e621ebe889bf3efd778afdf1af02a2e6c7ccdb6854135982e55e07d01",
+    "matched-4-48371-balanced": "60a1289f0536bf1bfedf94d46fb29b93c8133a5b32eb0b166d794ba0ce8f7075",
+    "matched-32-48371-balanced": "56ae6be20545c6d2ddd332e9e24b5d7ffb257c016aa5e585e9cb0ee3329df70f",
+    "matched-32-48371-list": "dd306e5d1474d42b3718cc4237caa0793ea3122cbd7a569f3a08d91e96cff20f",
+    "matched-4-48372-balanced": "1a3d72a20f8e0050265e295d992e6d4e961e1473be01c591f2efea627b887cd7",
+    "matched-4-48372-list": "b5b198344ba5e967919da00642a38e846a9856ebab72306b03ca5dedc86ae970",
+    "matched-8-48371-balanced": "a811ec5aa2eda7f852a36b0b07f00998f8f7eb35272347a187d20344ba919346",
+    "matched-8-48371-list": "7f0f96129593a74d2bdf61c6403f4572252edb9a5ad2d161c287badfb678ec0c",
+    "matched-8-48372-list": "1af132b71e718b6a52a6e4439549223f62b8c62fbb8330d896235247e9ff37e6",
+    "matched-8-48372-balanced": "8559d48add3b678f05f3ccb4ca8b1992082e4935aa51b1422643fd5e9c803f2d",
+    "matched-16-48371-list": "047f7894289446128e27be5f85e1824b1ba3cbf04d945f5e83e10319ad08794e",
+    "matched-16-48371-balanced": "a6d083ef006ab64faf6d55b0609dfb08c64e98e64243737cafb9f65eeb01e9c9",
+    "matched-16-48372-balanced": "f0ad85fdd6b7250781c5c304f512f6d91155b611fa74e80faa5719304674ce82",
+    "matched-16-48372-list": "e24453eb736735b3ff84269768f3af55c27506503ed322f93e0fc4eeac96447a",
+    "matched-32-48372-list": "48b8ec24f850b3f42e469721787d7da1077c321e94e01c34ec7b3d11b4fd0e54",
+    "matched-32-48372-balanced": "8db6aeade3ec9402329b785e5a257f93261033bcdb1bb169a6390e6bc339b4e3",
+    "nascar-4-48371-list": "c4a71371fefbc1d67a9651964169bf2032131025ef0087d86efead85a316afd9",
+    "nascar-4-48371-balanced": "a52fd18fafebdfe8cfc56b14a66f4e1c8c73ff25d024a3f40ccaf94b7e6f93db",
+    "nascar-4-48372-balanced": "21c40a3b2624a012b3bc7d7b823e80d969c2db41a831c22fc52b1f783cc586f4",
+    "nascar-4-48372-list": "fc0f5ca7aab5d691a246f088df0beb3247d3fdb944667844b446068435d75a1d"
+  }
+}

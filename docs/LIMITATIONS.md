@@ -682,6 +682,46 @@ snapshot and an observation-derived transition-function residual remain
 diagnostic only. A finite outer budget stays `budget_exhausted`, even when each
 inner engine run converged and the returned point parameters are useful.
 
+#### Measured recurrence topology tradeoffs
+
+On an Apple M2 Max CPU with JAX 0.10.2 and float64, balanced trees shortened
+the path to a leaf and took longer to fit at every registered size. Both arms
+started from identical observations and uniform transition probabilities.
+Each learned one two-dimensional slope plus an intercept per gate, shared
+across source regimes. At K=32 both stored 31 such vectors and 17,152 bytes
+of numeric priors and posteriors across all four learned families.
+
+The table gives equal-weight means over two paired seeds. Fit times include
+cold JAX compilation. Differences are balanced minus decision list. A positive
+log-likelihood difference, negative latent RMSE difference or positive regime
+accuracy difference favors balanced.
+
+| Generating family | Fitted K | Fit seconds, list / balanced | Peak fit RSS MiB, list / balanced | Δ nats per held-out observation | Δ latent RMSE | Δ regime accuracy, percentage points |
+|---|---:|---:|---:|---:|---:|---:|
+| Matched K | 4 | 14.24 / 15.57 | 1,615 / 1,728 | +0.0083 | +0.00038 | −6.25 |
+| Matched K | 8 | 15.35 / 16.55 | 1,644 / 1,727 | −0.0013 | −0.00035 | −3.13 |
+| Matched K | 16 | 15.96 / 17.84 | 1,635 / 1,722 | +0.0132 | +0.00107 | 0 |
+| Matched K | 32 | 17.98 / 19.98 | 1,667 / 1,759 | +0.0130 | −0.00135 | −10.94 |
+| Four-mode NASCAR | 4 | 14.56 / 16.27 | 1,621 / 1,692 | +0.2091 | −0.01383 | −23.44 |
+
+Each fit used 64 training observations, four parameter updates and a 32-step
+test suffix. All 20 terminal inner solves converged and all 20 outer fits
+exhausted the budget. The predictive scores describe these returned points.
+They integrate regime and state uncertainty using four paired 512-particle
+replicates. The matched-K differences are small relative to the particle
+variability on several individual seeds. Recovery uses a training-only affine
+state map and a training-only regime assignment applied to filtered suffix
+estimates. At K=32 each training prefix visited 26 of the 32 true regimes.
+Unmapped predictions count as incorrect. The separate NASCAR generator has
+four regimes and a decision-list law. These short cold fits leave long-horizon
+and warm-throughput tradeoffs unresolved.
+
+[Registered settings](../tools/rslds_topology_protocol.json) ·
+[Paired results and per-seed differences](../notes/rslds-topology-comparison/campaign.json) ·
+[Full receipts, input arrays, work, phase times and particle replicates](../notes/rslds-topology-comparison/receipts.zip)
+
+#### Earlier decision-list NASCAR comparison
+
 The learned NASCAR comparison reports held-out prediction, aligned recovery,
 and bounded long-rollout periodicity against same-`K` and closest-budget SLDS
 controls. On the single preregistered `T=10,000` seed, the rSLDS passed only

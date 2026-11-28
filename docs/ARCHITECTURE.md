@@ -850,8 +850,19 @@ singleton-product fallback. Its diagnostic scalars identify the failed
 predicate and its dtype-scaled bound. The generic
 `pg_weights/recurrence_link` learning pairing pools those statistics into
 `conj.PGWeights` outside JIT and rolls its posterior mean into the next trial.
-Its arrays retain source-regime, stick, and augmented drive-coordinate axes;
-role-bearing addresses write separate weights and offsets.
+The default coefficient arrays have source, gate and augmented drive-coordinate
+axes. A shared or permuted owner layout stores one vector per owner. The
+serialized mapping assigns each source and gate to its coefficient vector.
+Role-bearing addresses write separate weights and offsets.
+
+The public `rslds` builder passes its declared `RecurrenceTree` and
+`RecurrenceOwners` to the recurrence factors. `fit_rslds` checks this layout
+against the initializer and prior. JSON preserves signed branch roles and leaf
+labels, and the learned bundle restores the same parameter owners and state.
+`test_rslds_topology_workflow.py` exercises the public fixed model, serialized
+models and observation-only fit. The independent benchmark scorer replays
+training observations with the fitted point parameters in a particle filter,
+then scores each new observation before conditioning on it.
 
 `cffg.models.rslds` is the end-to-end composition boundary. Its serialized
 template uses one `recurrence_link(z[t+1], z[t], x[t])`, a
