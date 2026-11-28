@@ -1,6 +1,6 @@
 ---
 id: cff-6s31
-status: open
+status: in_progress
 deps: [cff-cpxj, cff-d56d, cff-j7mm, ccpr-m0bu, ccpr-u190, cpsa-kghq]
 links: [cff-9xmq]
 created: 2026-07-09T22:04:18Z
@@ -244,3 +244,7 @@ Prerequisite --> dependent. The parent still owns every numbered acceptance item
                               cff-j7mm (#206)
 
 The address ticket covers 2.4–2.10, 2.15–2.16 and 7.10–7.14 together with later compiler integration. One-level compilation covers sections 2–4, applicable items of 7–8 and the compile-time measurement in 6.11–6.14. Nesting covers section 5 and the related persistence checks. Storage estimation covers 6.1–6.10, including the nested case at integration. The parent verifies documentation, final timing and the full matrix before closure.
+
+**2026-11-28T13:55:44Z**
+
+Integration verification is in progress on 8b826f9. The running code includes the estimator from 560767f, the #235 grid-index implementation, #238 one-level compiler, #239 nested scopes, source-based storage estimates, and cpsa-kghq slot validation. Copied the exact missing ticket closeouts from their reviewed refs 0774e6a, 54b8fa1, and 1a79bb0. The one-level 64-by-64 comparison recorded 1.478744 s for public expansion and 0.759358 s for direct compilation. The baseline allocated 8,192 variables, 8,192 factors and 4,096 ports as source objects. Direct compilation allocated zero of these. The final joined measurement repeats five warm public calls, checks bit-identical index tables, and accounts separately for validation, planning, numerical packing and assembly; it will be reported after completion. The full suite and compiled byte-accounting comparisons are owned by the combined estimator branch.
