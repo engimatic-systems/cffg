@@ -1,6 +1,6 @@
 ---
 id: clr-xtni
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-11-28T13:52:20Z
@@ -46,3 +46,7 @@ Candidate 561ba37 changes only the primal coordinate to the additive cavity corr
 Both captured H25 cavities passed the compiled composite and isolated production rule in one iteration at their original 64-step cap and 512*eps floor. Float64 residual was 6.217248937900877e-15 and float32 was 1.6689300537109375e-6. Their materialized log posteriors matched the previously qualified diagnostic. Float32 retained the original 57 semantic supports while 56 physical probabilities underflowed. The default focused selection across five GFE, hybrid, neural, dynamics-epistemic and outer solver files passed 41 cases; 13 opt-in cases were deselected.
 
 The bounded public H25 test used the historical model at ec51aea, seed 0/start 47, unchanged Engine control path, cap 400 and requested tolerance 1e-10. Both solver certificates passed, both decisions actually applied forward, both received reading 2, and both left MAP RNG unchanged. Float64 used 194 iterations, outer residual 3.55e-11 and local residual 4.55e-14, taking 57.85 seconds in the first decision. Float32 used 166 iterations, outer residual 2.72e-6 and local residual 5.77e-5, taking 27.94 seconds. The float32 generic residual is a stored free-energy difference, separate from the certified outer root. Raw records under /Users/ravd/agent-share/cffg-5edo-envelope/production-correction include FE, timing, status and resource receipts. H20 warm parity and continuation cost remain with cff-5edo. No trajectory campaign was launched.
+
+**2026-11-28T16:28:58Z**
+
+Final canonical short suite at b9e4fd2 passed 2,840 tests with zero failures in 421.430 seconds measured wall time. Receipt: /Users/ravd/agent-share/gfe-cavity-final-vTYWDH. The gate integrates published #208 suite tooling and #249 evidence. The solver's source bytes match 561ba37, the head used for cavity and H25 qualification. Only the ticket and runtime receipt changed after this passing gate. cff-5edo remains in progress and owns decisions about changed-feedback warm equivalence and continuation resources.
