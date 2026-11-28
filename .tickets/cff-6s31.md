@@ -1,6 +1,6 @@
 ---
 id: cff-6s31
-status: in_progress
+status: closed
 deps: [cff-cpxj, cff-d56d, cff-j7mm, ccpr-m0bu, ccpr-u190, cpsa-kghq]
 links: [cff-9xmq]
 created: 2026-07-09T22:04:18Z
@@ -200,7 +200,7 @@ These suggestions are optional. Another method is acceptable if it satisfies the
 - **Compile benchmark:** Five timed `compile_template` calls after imports in one dedicated process, with no JIT execution included; the reported result is the median total wall time.
 - **Compact grounding view:** A compiler input that represents repeated scoped graph items by a fragment and index ranges instead of copied Python graph objects.
 - **Copy ordinal:** One integer position assigned to a multidimensional plate index in row-major order.
-- **Equality chain:** The phase-1 sequence of ternary equality factors synthesized to connect `Broadcast` branches to one hub.
+- **Balanced equality tree:** A `Broadcast` connects N branch edges to one hub with N−1 ternary equality factors. A single branch aliases the hub.
 - **Grounding:** Resolving a reusable template into concrete names, connections, parameters, constraints, and compiler rows.
 - **Host/JIT pair:** Direct Python-host execution compared with JAX-compiled execution of the same rule path.
 - **Index table:** A static integer array that tells compiled rules which arena slots to gather or scatter.
@@ -252,3 +252,27 @@ Integration verification is in progress on 8b826f9. The running code includes th
 **2026-11-28T14:55:15Z**
 
 Compile-time outcome 6.11–6.14 passed at 8b826f9022b602bd10372aa28e8706a3404a08a8 on the Apple M2 Max CPU, JAX 0.10.2 with x64 enabled. One initial call took 0.764830 s. Five subsequent complete calls took 0.731539, 0.733316, 0.742244, 0.737124 and 0.738400 s, for a 0.737124 s median against the 1.5 s target. The earlier expansion baseline was 1.478744 s. All six layouts produced the same prefix/gather/scatter digest 51c73e7c3f69de4c3526cb02f493957ac61a10de671876eec914816a25ebf26e. A separate instrumented call counted zero copied VariableSpec, FactorSpec, PortSpec and ConstraintSpec objects. It measured 36.3 ms of model validation, 5.1 ms of generated-slot validation, 220.0 ms of additional compact planning, 232.8 ms of array resolution and 8.4 ms of arena assembly. Other compiler work includes group discovery and lowering. The output contains 8,192 edges, 8,192 factors, 4,096 DATA ports, 16,384 slots and 40,960 message values. Commands, all times and the probe are at ~/agent-share/plate-release-8b826f9-2gik0n. The joined suite and remaining section 7–8 checks have separate receipts.
+
+**2026-11-28T16:38:05Z**
+
+Release review, qualified engine 8b826f9 on #256.
+
+1. Phase-1 semantics (cff-cpxj), sealed schedules (cff-d56d) and compiled State storage (cff-j7mm) are closed. All five implementation children are closed.
+
+2. #235 and #238 implement checked row-major addressing and compact lowering. tests/test_plate_grid.py covers neighbor arithmetic and overflow. tests/test_plate_lowering.py traps public expansion and copy constructors on the built-in cold compile and cached Colony spawn. tests/test_plates.py covers balanced Broadcast, boundary names and collision diagnostics. Tied/private learner and source owners follow lexical scope. External pack/configuration callbacks that require concrete source records can allocate them.
+
+3. The direct-versus-expanded arena oracle compares each represented field, including raw array bytes, prefixes, groups, members, parameters and schedule. The release probe exercises populated hard-constraint, Dirichlet-edge, discrete GFE, Gaussian-mixture and hybrid-GFE plans. It also compares schedule fingerprints and checks that compilation preserves the input JSON and structure hash.
+
+4. The pixel grid, resized grid, private mixture bank, sensor array and homogeneous HMM chain have direct public compact/expanded comparisons for bound data, status, posterior and BFE.
+
+5. tests/test_nested_plates.py and tests/test_nested_plate_bundle.py cover depth-two independent flat references, 3D/multi-axis grids, inner and outer wiring, missing/corrupt members, path tokens, owner identities, learned counts, bundle restore and JSON identity. The complete host owns the agent interface.
+
+6. The joined estimator compared every named initialized State leaf in both precisions, including the 64×64 grid and three nested ownership cases. At f64 the grid has 622,592 persistent bytes and 72 bytes of logical source data. Five timed post-first compiles had median 0.737124 s on M2 Max CPU/x64, below 1.5 s. Six calls produced the same index digest. The separately instrumented build created zero copied variable/factor/port/constraint IR records. The full arrays and public name tables scale with copy count. Receipt: ~/agent-share/plate-release-8b826f9-2gik0n/result-64.json.
+
+Sections 3 and 4 were also executed on the release worktree with identical production and test files to 8b826f9. All ten comparisons converged. The maximum observed differences in the stated readouts and BFE were both zero. Source and per-case results are in ~/agent-share/plate-final-acceptance-8b826f9/sections3_4.py and sections3_4.json (result SHA256 5a4479d7011ba8746b2b7b95ac00e739ddbe1d5d3aaacb6bb2b63db14a12c684).
+
+7. In the independent float32 checks, excluded categories retained NEG, vacuous Gaussian information remained exactly zero and an improper Gaussian marginal returned the established NaNs. A nonfinite BFE with all messages finite reported DIVERGED with nonfinite_objective. Invalid external DATA slot 9 for p/0/x failed at compile time on the joined head. The pre-fix/corrected receipts preserve the original reproduction. Retained tests cover empty support, message divergence, hostile grid size, invalid axes/offsets and signed-width overflow.
+
+8. Eager and JIT messages agreed exactly on the tested discrete and Gaussian plates. Distinct observations went through a real two-member batch with maximum scaled State difference 3.902e-8 versus sequential solves. Exact Learnables restore reproduced the next updated posterior. Retained checks cover scheduled/flooding execution, sum/max, legacy checkpoint decode, JSON and plateless bundle loading. Dependency files are byte-identical to the compact-roadmap base. The 31-item execution and robustness coverage map is ~/agent-share/plate-qualification-07b7c37/coverage-before-spot-checks.tsv. Read it with the six completed witnesses in spot-checks-8b826f9.json (SHA256 314b827d9f11f48128a2ec1935571e0ddd0adf71bafb538a824b59cf2fb23aa3). Structural claims about dependency/schema changes are checked by source comparison.
+
+9. README documents the modeling API, nested ownership, estimator and matched benchmark. ARCHITECTURE documents direct planning from PlateSpec; LIMITATIONS records scaled storage, balanced Broadcast and fallback boundaries. The focused lowerer run passed 114 checks, the joined estimator run passed 40 (one deselected), and all five README checks passed. The canonical dashboard gate passed 2,918 tests in 435.25 s at 8b826f9. This docs/ticket-only review on #256 reuses its verified result. The parent release criteria are complete. cff-ahps owns the downstream library roadmap.
