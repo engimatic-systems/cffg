@@ -1,6 +1,6 @@
 ---
 id: clr-xtni
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-11-28T13:52:20Z
@@ -32,3 +32,9 @@ cff-5edo owns rollout budgeting, action-equivalent shifted initialization and th
 1. Replay both saved cavities at the original precision, threshold and 64-step cap. Verify stable certified residuals against an independent log-space stationary reference. Preserve literal support, with extreme finite logits represented separately from exact exclusion.
 2. Exercise binary and 60-state cases, vacuous and empty support, both supported dtypes, current globalization and implicit derivatives. Keep categorical and hybrid local callers covered. Nonfinite, budget and support failures remain explicit.
 3. Check the public Engine H25 witness and document any subsequent bottleneck as independent of the local fix. A larger outer cap, an unqualified action or a looser tolerance cannot replace the witness. Leave the long campaign to the parent ticket.
+
+## Notes
+
+**2026-11-28T13:54:46Z**
+
+The fix branch retains the exact published a774a54 solver bytes below the evidence-only commits. Change path: Runtime numerical or status invariant, specifically the shared local simplex solver. Discrete, learned-channel and hybrid GFE share the primal, while discrete and hybrid implicit derivatives have separate owners. Verify JIT and eager, current exact-support/failure status, both dtypes, and existing first-order/implicit-gradient oracles. Schedules, atomically admitted actions, objective reconstruction and checkpoint contracts still exercise the unchanged owners. Single/Colony behavior shares the local primitive. No new convergence rule, budget, support rule or workspace contract.
