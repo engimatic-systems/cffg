@@ -1892,10 +1892,13 @@ from the dimensions and integer strides. Expansion and per-copy parameter
 binding stream coordinates in that same order. The shape must fit a signed
 64-bit copy count before expansion or compilation begins.
 
-The compiler resolves the inner fragment’s Chain aliases and Broadcast
-equality addresses once before binding them in each enclosing copy.
-It then lays out final slots in the
-same lexical order as the public expansion. Copies share their fragment's
+The serialized `PlateSpec` declares the dimensions, fragment and wiring.
+After validating that source, the compiler resolves the inner fragment’s
+Chain aliases and Broadcast equality addresses once, then binds them in each
+enclosing copy. It lays out slots in the same lexical order as the public
+expansion and checks the generated addresses against the slot tables before
+packing numerical parameters and assembling the arena. Loading the model
+rebuilds these tables from its declarations. Copies share their fragment's
 domain and constraint declarations until the compiler assigns concrete
 addresses. Priming, energy accounting, status and learning use the existing
 compiled factor groups. A cached Colony spawn reuses these addresses and

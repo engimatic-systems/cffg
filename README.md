@@ -239,6 +239,16 @@ For reusable structure:
   36.2 images/s singly or 47.7 images/s in batches of 128. For an acyclic
   ordinary BP model, the exact two-pass schedule is also available. It
   processed 263.9 and 273.1 images/s on this classifier.
+
+  You can pass a plate directly to `compile_template`. A 64-by-64 grid with
+  one latent variable and one observed variable per pixel compiled in
+  **0.737 seconds** on an Apple M2 Max CPU with JAX x64 enabled. This was
+  the median of five calls after the first, with a range of 0.732–0.742
+  seconds. The earlier expansion-based compiler took 1.479 seconds on the
+  same fixture. It constructed 8,192 variable records, 8,192 factor records
+  and 4,096 port records. Direct compilation built the 4,096 named DATA
+  ports and 16,384 message slots from the shared pixel declaration, with
+  zero copies of those records.
 - `cffg.core.fan_out(template, edge, branch_count)` returns a validated
   template and ordered GLUE ports for attaching new factors. Its endpoints
   keep their roles. `observe_interior(template, edge)` returns a template and

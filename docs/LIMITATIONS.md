@@ -863,7 +863,11 @@ ordinary optimization work, unbounded appetite.
 Nested plates compile to concrete slot and parameter arrays. Memory for those
 arrays grows with the product of the active dimensions. An agent declaration
 belongs on the outer model. An outer bond can use an inner Broadcast hub or
-a surviving boundary port.
+a surviving boundary port. A Broadcast connects its copies through a balanced
+tree of equality factors. Doubling the number of copies adds at most one
+equality hop from the hub to the farthest copy. Each copy still has its own
+message slots. The 64-by-64 compile benchmark in the README measures setup
+for a grid of independent observed pixels.
 Scoping and disjoint merging preserve compact storage. When declared names
 overlap another operand's plate prefix, collision checking can temporarily
 materialize the copies. Distinct top-level scopes avoid that cost.
