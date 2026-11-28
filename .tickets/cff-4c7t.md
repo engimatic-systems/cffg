@@ -1,6 +1,6 @@
 ---
 id: cff-4c7t
-status: in_progress
+status: closed
 deps: [cff-lv65, cff-4apw, cff-y4nx, cff-xabn]
 links: []
 created: 2026-08-10T02:58:17Z
@@ -149,3 +149,15 @@ Roadmap refinement cff-av5o adds cff-xabn as a prerequisite. cff-xabn owns the f
 **2026-11-28T16:39:34Z**
 
 Change-path rows: New IR field, Learnable or checkpoint feature. Gate ownership is serialized generative identity. Thread it through source validation, JSON/hash, plates and edit reconstruction, shape resolution and copy addressing, both native schedules, node ledger, readouts and installed parameters, Learnables, fit_rslds and between-trial snapshots. No max/GFE rule change. Preserve exact-zero exposure, reject invalid maps, moments and posterior precision before mutation. Qualify f32 and f64, source-specific versus tied and partial, K=32,d=16, host/JIT, vmap, legacy schema migration and equal-value/different-map refusal. AC10 separate direct scalar and pinned authors four-record conditional witness; do not rely on cff-64ri closure. Continue #265 on separate review PR.
+
+**2026-11-28T17:21:20Z**
+
+Users can pool evidence for the same logistic gate across source regimes, declare a partial map, or keep the existing independent gates. With 32 regimes and 16 drive coordinates the source-tied fixture stores 31 coefficient Gaussians versus 992, including one shared slope/offset pair per gate across time. This count covers the parameter bank. Pair beliefs still describe all source and destination combinations.
+
+Implementation c71b5b9 and 224faee threads the serialized owner map through fixed inference, both gate topologies, observed-data fitting, point installation, repeated learning and persistence. The public field is recurrence_owners. Scope is a fixed binary tree and a static map of jointly owned slopes and intercepts. Predictions use coefficient posterior means. cff-9vab owns the predictive and recovery comparison.
+
+AC10 now has an independent executable scalar decision-list reconstruction and a separately captured authors' conditional on the same four observed transitions. At common PG means, the scalar coefficient precision and natural vector agree exactly with pypolyagamma 0003d1be and its recurrent-slds 383ddac2 InputOnly counterpart. The drive conditional agrees within 5.56e-17. Source, inputs, arrays, hashes and provenance are under ~/agent-share/cff-4c7t-collapse/{oracle,legacy}. Tests cover the native compact update in both dtypes plus a sparse soft example. These are conditional comparisons. The older cff-64ri did not publish the previously proposed executable.
+
+A real ce9eab8 source-specific bundle retained the original float64 prior and float32 posterior bytes. Equal-sized shared banks with swapped reader assignments reject across flat and bundled checkpoints. Other evidence includes K=32,d=16, eager/JIT and mapped statistics, exact-zero exposure, user-defined partial sharing, different target addresses per role, legacy schema 1 and 1.2 structure hashes, and two observed-only fits with continual installation.
+
+Final canonical short suite at 224faee8f3747adff508f7d454737255635821f5 passed all 2,926 tests in 446.246 s, with 16 dependency deprecation warnings. Command: uv run python tools/dashboard.py --run-suite through the shared CPU queue. Sealed result: ~/agent-share/cff-4c7t-gate-KsUV9X. The prior run found a duplicated compiler classifier and an obsolete test assumption of time-duplicated coefficient arrays. Both were corrected without changing the existing message assertions; 20 focused checks passed before the final suite. Gate and ticket closure follow the tested code. Review base is #265. Downstream owner is Gauss.

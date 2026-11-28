@@ -1,41 +1,17 @@
 {
   "latest": {
-    "case_seconds": 1634.792,
-    "commit": "08cf0a3",
-    "completed_at": "2026-11-28T16:36:03.658571+00:00",
+    "case_seconds": 1693.917,
+    "commit": "224faee",
+    "completed_at": "2026-11-28T17:18:08.880355+00:00",
     "failed": 0,
     "pytest_exit_code": 0,
     "result": "passed",
     "selection": "not slow",
-    "test_count": 2911,
-    "wall_seconds": 443.479,
+    "test_count": 2926,
+    "wall_seconds": 446.246,
     "workers": 4
   },
   "previous-3": [
-    {
-      "case_seconds": 1616.907,
-      "commit": "a354676",
-      "completed_at": "2026-11-28T07:20:28.894315+00:00",
-      "failed": 2,
-      "pytest_exit_code": 1,
-      "result": "failed",
-      "selection": "not slow",
-      "test_count": 2891,
-      "wall_seconds": 438.275,
-      "workers": 4
-    },
-    {
-      "case_seconds": 1576.944,
-      "commit": "8e549c4",
-      "completed_at": "2026-11-28T10:22:39.971312+00:00",
-      "failed": 0,
-      "pytest_exit_code": 0,
-      "result": "passed",
-      "selection": "not slow",
-      "test_count": 2893,
-      "wall_seconds": 412.484,
-      "workers": 4
-    },
     {
       "case_seconds": 1634.792,
       "commit": "08cf0a3",
@@ -47,8 +23,32 @@
       "test_count": 2911,
       "wall_seconds": 443.479,
       "workers": 4
+    },
+    {
+      "case_seconds": 1714.762,
+      "commit": "c71b5b9",
+      "completed_at": "2026-11-28T17:07:50.633784+00:00",
+      "failed": 2,
+      "pytest_exit_code": 1,
+      "result": "failed",
+      "selection": "not slow",
+      "test_count": 2926,
+      "wall_seconds": 461.001,
+      "workers": 4
+    },
+    {
+      "case_seconds": 1693.917,
+      "commit": "224faee",
+      "completed_at": "2026-11-28T17:18:08.880355+00:00",
+      "failed": 0,
+      "pytest_exit_code": 0,
+      "result": "passed",
+      "selection": "not slow",
+      "test_count": 2926,
+      "wall_seconds": 446.246,
+      "workers": 4
     }
   ],
   "schema_version": 2,
-  "suggested_wait_seconds": 570
+  "suggested_wait_seconds": 600
 }
