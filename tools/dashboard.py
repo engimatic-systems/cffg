@@ -207,6 +207,7 @@ EPIC_FILES = {
         "test_recurrence_tree_source.py",
         "test_recurrence_tree_parity.py",
         "test_recurrence_tree_bundle.py",
+        "test_tree_recurrence.py",
         "test_structured_recurrence.py",
         "test_regime_pair_derivation.py",
         "test_hybrid_separator_derivation.py",
