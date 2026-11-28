@@ -1,6 +1,6 @@
 ---
 id: csfw-o8xf
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-11-28T14:43:25Z
@@ -39,3 +39,7 @@ A table factor forbids every pair absent from its list. A bundle contains a decl
 **2026-11-28T14:54:08Z**
 
 Final fixture has a tanh hidden unit with a proper input cavity. The two allowed regimes have opposite slopes and the same predictive density at the goal. Independent conditioning gives P(input)=(0.4,0.6,0), P(regime)=(0.6,0.4,0) and frozen Taylor Bethe energy 1.9874988598379297 nats. The 1e-8 absolute tolerance matches the requested solver residual on a scalar unit-scale problem with positive noise and moderate innovation variance. Compare the registered metadata, blob values/types, arena offsets, group membership, packed parameters and three Gaussian marginals after reload. Max-product rejects Gaussian/hybrid groups. Both auto and flood passed in 30.37 s via uv run --frozen --no-sync pytest -q -o addopts="" tests/test_serialized_factor_workflow.py. The auto path stays in the short suite and the explicit flood duplicate stays opt-in. Implementation changes are confined to the witness, its dashboard registration, and the user-guide link.
+
+**2026-11-28T16:21:14Z**
+
+The canonical four-worker dashboard gate on c6521cb passed all 2,839 selected tests. Dashboard wall time was 430.488 s. The log and HTML are preserved in ~/agent-share/cffg-backlog-gates/csfw-o8xf/. This closes the bounded AC2 witness; cff-ahps stays open.
