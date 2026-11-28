@@ -124,7 +124,7 @@ def resolve_learnables(
 
         targets: list[LearnTarget] = []
         sources: list[str] = []
-        layout = recurrence_layout(t, readers) if ftype == "recurrence_link" else ()
+        layout = recurrence_layout(t, readers) if spec.family == "pg_weights" else ()
         for r in readers:
             if r not in member_of:
                 raise CompileError(
