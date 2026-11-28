@@ -43,3 +43,7 @@ Replay the original generation in clean checkouts with CPU/x64: v1 298943d, v2 5
 **2026-11-28T14:10:13Z**
 
 Terminal disposition — stopped, readiness failed. Cooper decided: “Keep the requirement that curiosity settle first. Publish the failed readiness checks and stop this comparison.” V1 passed 2/6 and V2 passed 8/12 development cells. Zero of 36 formal cells opened, with all six held-out seeds sealed. The changing learner implementation is qualified. The required precondition failed on frozen development evidence, the formal demonstration was not established, and no post-change effect was measured. No follow-on protocol or tuning is authorized. Exact development archives, original qualification receipts and independently recomputed readiness reports are published under notes/changing-corridor-readiness/v1 and v2. To replay, copy one version directory, unzip development.zip into it, and run tools/changing_corridor_study.py readiness on that directory with uv run python from this review branch.
+
+**2026-11-28T16:05:31Z**
+
+The already-reserved software gate completed on published evidence head 0f32803: 2,871 tests passed, zero failed, four workers, 446.012 seconds dashboard wall and 446.192 seconds command wall. Receipt ~/agent-share/changing-corridor-v2-hZmyRk/review-gate/runtime.json. The study remains stopped and the six formal seeds remain sealed.
