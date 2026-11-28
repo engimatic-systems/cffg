@@ -531,6 +531,62 @@ checks run with `uv run pytest -q tools/partial_goal_comparison_check.py`.
 The fixture measures inference for specified goals. Closed-loop control
 performance needs a separate experiment.
 
+### D3.4 Exact backward likelihoods for switching affine chains
+
+**In plain English.** A destination can tell us something about an earlier
+state even when it leaves some coordinates entirely free. For each possible
+sequence of pushes, carry a function that scores the future goals for each
+possible present state. An unconstrained direction simply leaves the score
+unchanged along that direction. Keep the constants in that function so that
+scores from different sequences can be compared. At the start, average each
+score over the initial state belief and weight it by the probability of the
+sequence. Summing the weights with a given first push gives its posterior
+probability after normalization.
+
+For a fixed suffix of actions write the likelihood as
+$\ell(x)=\exp(c-\tfrac12\|Bx-v\|^2)$. The terminal likelihood before adding
+any goals is one (zero rows and $c=0$). For an observed goal
+$y\sim N(Hx+d,R)$, let $S$ be the lower Cholesky factor of $R$.
+Append $S^{-1}H$ to $B$ and $S^{-1}(y-d)$ to $v$. Subtract
+$\sum_i\log S_{ii}+\tfrac{\dim y}{2}\log(2\pi)$ from $c$.
+This also works when $H=0$, in which case the goal contributes only a
+constant density. A missing goal integrates to one.
+
+For action $s$, the transition is $x'\sim N(A_s x+b_s,Q_s)$.
+Under this law $Bx'-v$ is Gaussian with mean $BA_s x+Bb_s-v$ and
+covariance $BQ_s B^T$. Integrating the exponential quadratic is a
+convolution with a unit-covariance Gaussian. With
+$T T^T=I+BQ_s B^T$, the pullback has residual parameters
+
+$$
+B'=T^{-1}BA_s,\qquad v'=T^{-1}(v-Bb_s),\qquad
+c'=c-\sum_i\log T_{ii}.
+$$
+
+This integrates the normalized transition over its *output*. It applies to
+rectangular or singular $A_s$ and to goal maps with different null spaces.
+Combining another goal stacks its residual rows. Integrating the final
+likelihood over the proper Gaussian initial belief gives the normalized
+goal density $L_s$ for each complete path $s$. Here $s$ denotes a whole
+sequence when it indexes $L_s$ and its prior $\pi_s$.
+
+The path posterior is $q_s=\pi_sL_s/Z$, with $Z=\sum_s\pi_s L_s$. For each
+path the continuous posterior is exact, so its conditional variational
+free energy is $-\log L_s$. Keeping the discrete entropy gives the complete
+energy in nats,
+
+$$
+F=E_q[-\log L_s]+E_q[-\log\pi_s]-H(q)=-\log Z.
+$$
+
+The entropy here is that of the **joint action sequence**. Observing a goal
+can make neighboring actions dependent even with independent action priors.
+The public result exposes all three terms. The implementation works in log
+space across supported paths and counts those paths before expanding them.
+The two-step test independently integrates a joint Gaussian over the observed
+goals for each of the nine paths and compares both destinations through the
+public planner. [Planning tests](../tests/test_hybrid_goal_planning.py)
+
 ---
 
 ## D4 — Gaussian conjugate learning: sufficient stats, NIW/MNIW/Gamma, gaussian_prec (cff-7c5o)

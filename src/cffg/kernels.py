@@ -36,6 +36,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from types import MappingProxyType
 
 import numpy as np
 
@@ -718,3 +719,7 @@ _install_nonlinear(
         scale="Only incident Gaussian matrices and member-batched parameters are stored; no whole-graph Jacobian.",
     ),
 )
+
+# Specialized inference methods can check the executable that a compiled
+# model captured, even if the registry has since been overridden or restored.
+BUILTIN_KERNELS = MappingProxyType(dict(KERNELS))

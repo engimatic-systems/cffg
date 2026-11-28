@@ -723,6 +723,22 @@ exhaustive regime-sequence enumeration (measured gap with headroom — never
 pretending assumed-density equals exact). Observed mixture outputs are a
 compile error in v1; emissions route through plain `gaussian_linear` nodes.
 
+`Engine.plan_hybrid(state)` conditions an entire supported switching affine
+chain. `hybrid_goal_chain` identifies factors and edges from the compiled
+plan and reads the live point parameters and bound Gaussian DATA. The
+host-side `hybrid_goal_likelihood` carries a square-root residual and a log
+scale through each normalized affine transition. It combines independent
+goal readings at a state and can carry zero precision along any unconstrained
+direction. `hybrid_goal_planning` expands supported suffixes in reverse time,
+integrates over the initial belief, then sums complete path log weights to
+obtain each action marginal, the observed log evidence and its energy terms.
+The explicit path budget bounds enumeration before allocating the path
+frontier. Both ordinary Engine schedules use this same planning method on
+the current single-instance State. Its result owns the exact path readouts
+separately from the existing iterative Gaussian message arrays and ledger.
+Model bundles carry the ordinary factors and parameters.
+[Derivation](DERIVATIONS.md#d34-exact-backward-likelihoods-for-switching-affine-chains)
+
 `mixg._collapse` owns an internal `CollapseResult` with numerical validity.
 It checks supported weights, actual computed component moments, the collapsed
 covariance and the final information-form output. Exact-zero components are

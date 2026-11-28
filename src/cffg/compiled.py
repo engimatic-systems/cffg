@@ -516,6 +516,7 @@ class Arena(ImmutableRecord):
     learn_plans: tuple[LearnPlan, ...] = field(default_factory=tuple)
     # Declared learnables resolved to stat sources and write targets (cff-x0sv).
     gaussian_taps: Mapping[str, int] = field(default_factory=dict)  # equality leg -> observation row
+    has_declared_constraints: bool = False  # Includes beads without a separate runtime group.
 
     @property
     def interior_slot_pairs(self) -> np.ndarray:

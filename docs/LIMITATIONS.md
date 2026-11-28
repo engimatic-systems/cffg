@@ -397,8 +397,17 @@ to 2 switches the exact first choice from action 0 (98.87%) to action 2
 At 15 steps the exact first choice stays the same for these goals. The
 research comparison includes exact path enumeration and a Gaussian
 approximation that recovers the two-step action switch but overstates the
-15-step log evidence by 67.785 nats for final goal 2. The public planning
-contract remains D3. See [the derivation and executable comparison](DERIVATIONS.md#d33-when-the-goal-specifies-only-position).
+15-step log evidence by 67.785 nats for final goal 2. For a short chain,
+`Engine.plan_hybrid` preserves the partial likelihood and gives the exact
+action probabilities and goal evidence. It requires a proper initial Gaussian,
+independent categorical selectors, affine Gaussian transitions with proper
+noise, and Gaussian observation goals. Its host-side cost grows with the
+product of the live action counts. The default budget of 4,096 admits the
+nine-path example. The 15-step example has 14,348,907 paths. Unsupported
+models and budgets raise errors at the planner entry point. The planner also
+reports a numerical failure when the stored covariance cannot resolve its
+directions or when absolute path densities cannot resolve relative action odds.
+[Exact and approximate planning derivations](DERIVATIONS.md#d33-when-the-goal-specifies-only-position)
 Numerical moment collapse checks its computed covariances and output, not just
 the input precisions. If an admitted component calculation overflows or loses
 propriety, it emits nonfinite messages and the run fails with local attribution;
