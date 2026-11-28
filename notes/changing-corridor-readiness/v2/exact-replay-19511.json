@@ -1,0 +1,2604 @@
+{
+  "archive_member": "development/cells/19511/changing-change.jsonl",
+  "trace_sha256": "eea5eb9562eab326b5c464c91baf0eeec37a4c5385a668f58f7b1c00da11992e",
+  "protocol_sha256": "df84b1a8996c9f45c2d8a16e1a2b50bf70b4780c4afcada60eb35a7dba013f67",
+  "readiness_sha256": "4a65c5bd215bb470088abf35fb80231e7bf639dc2ab27b2392e95a70c7d8f5a1",
+  "scope": "Pre-action scores on one fixed development warmup, seed 19511",
+  "target_column_mode_action_source": [
+    0,
+    2,
+    0
+  ],
+  "hazard_per_tick": 0.005,
+  "min_visits": 16,
+  "actual_visits": 45,
+  "final_window_ticks": [
+    120,
+    127
+  ],
+  "ceiling_nats": 0.08,
+  "final_window": {
+    "archived_change": {
+      "peak_nats": 0.14708964523441748,
+      "ticks_above_ceiling": [
+        127
+      ],
+      "meets_readiness": false
+    },
+    "exact_change": {
+      "peak_nats": 0.08227648292503587,
+      "ticks_above_ceiling": [
+        127
+      ],
+      "meets_readiness": false
+    },
+    "exact_stationary": {
+      "peak_nats": 0.011141732494437728,
+      "ticks_above_ceiling": [],
+      "meets_readiness": true
+    }
+  },
+  "max_native_score_reconstruction_error_nats": 1.5543122344752192e-15,
+  "ticks": [
+    {
+      "t": 0,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.5,
+        "novelty_nats": 0.1931471805599453
+      },
+      "exact_stationary": {
+        "p_move": 0.5,
+        "novelty_nats": 0.1931471805599453
+      },
+      "archived_change": {
+        "p_move": 0.5,
+        "novelty_nats": 0.1931471805599453
+      },
+      "reconstructed_change": {
+        "p_move": 0.5,
+        "novelty_nats": 0.1931471805599453
+      }
+    },
+    {
+      "t": 1,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.6658333333333333,
+        "novelty_nats": 0.13709022909510205
+      },
+      "exact_stationary": {
+        "p_move": 0.6666666666666666,
+        "novelty_nats": 0.1365141682948129
+      },
+      "archived_change": {
+        "p_move": 0.6658333333333334,
+        "novelty_nats": 0.13710215500084766
+      },
+      "reconstructed_change": {
+        "p_move": 0.6658333333333333,
+        "novelty_nats": 0.13710215500084744
+      }
+    },
+    {
+      "t": 2,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.6650041666666666,
+        "novelty_nats": 0.13766031184351113
+      },
+      "exact_stationary": {
+        "p_move": 0.6666666666666666,
+        "novelty_nats": 0.1365141682948129
+      },
+      "archived_change": {
+        "p_move": 0.6650041666666666,
+        "novelty_nats": 0.13768373294192604
+      },
+      "reconstructed_change": {
+        "p_move": 0.6650041666666665,
+        "novelty_nats": 0.13768373294192604
+      }
+    },
+    {
+      "t": 3,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.6641791458333332,
+        "novelty_nats": 0.13822448110690216
+      },
+      "exact_stationary": {
+        "p_move": 0.6666666666666666,
+        "novelty_nats": 0.1365141682948129
+      },
+      "archived_change": {
+        "p_move": 0.6641791458333333,
+        "novelty_nats": 0.13825897991689962
+      },
+      "reconstructed_change": {
+        "p_move": 0.6641791458333332,
+        "novelty_nats": 0.1382589799168995
+      }
+    },
+    {
+      "t": 4,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.7478183676065812,
+        "novelty_nats": 0.10571176234725693
+      },
+      "exact_stationary": {
+        "p_move": 0.75,
+        "novelty_nats": 0.10400181128547503
+      },
+      "archived_change": {
+        "p_move": 0.7478183676065809,
+        "novelty_nats": 0.10610684712940077
+      },
+      "reconstructed_change": {
+        "p_move": 0.7478183676065809,
+        "novelty_nats": 0.10610684712940077
+      }
+    },
+    {
+      "t": 5,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.7465792757685481,
+        "novelty_nats": 0.10684963936282432
+      },
+      "exact_stationary": {
+        "p_move": 0.75,
+        "novelty_nats": 0.10400181128547503
+      },
+      "archived_change": {
+        "p_move": 0.746579275768548,
+        "novelty_nats": 0.10733053763808675
+      },
+      "reconstructed_change": {
+        "p_move": 0.7465792757685479,
+        "novelty_nats": 0.10733053763808686
+      }
+    },
+    {
+      "t": 6,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.7971195561843627,
+        "novelty_nats": 0.08632066877254374
+      },
+      "exact_stationary": {
+        "p_move": 0.8,
+        "novelty_nats": 0.08373575687152113
+      },
+      "archived_change": {
+        "p_move": 0.7972485315364211,
+        "novelty_nats": 0.0873047260604164
+      },
+      "reconstructed_change": {
+        "p_move": 0.7972485315364211,
+        "novelty_nats": 0.0873047260604164
+      }
+    },
+    {
+      "t": 7,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.7956339584034406,
+        "novelty_nats": 0.08793697682941964
+      },
+      "exact_stationary": {
+        "p_move": 0.8,
+        "novelty_nats": 0.08373575687152113
+      },
+      "archived_change": {
+        "p_move": 0.795762288878739,
+        "novelty_nats": 0.08914308200980059
+      },
+      "reconstructed_change": {
+        "p_move": 0.7957622888787389,
+        "novelty_nats": 0.08914308200980026
+      }
+    },
+    {
+      "t": 8,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8298601687222145,
+        "novelty_nats": 0.07344813746263662
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.07000565331074932
+      },
+      "archived_change": {
+        "p_move": 0.8302343985896283,
+        "novelty_nats": 0.07542094411667727
+      },
+      "reconstructed_change": {
+        "p_move": 0.8302343985896282,
+        "novelty_nats": 0.0754209441166771
+      }
+    },
+    {
+      "t": 9,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8282108678786033,
+        "novelty_nats": 0.07546537022211591
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.07000565331074932
+      },
+      "archived_change": {
+        "p_move": 0.82858322659668,
+        "novelty_nats": 0.07783621167555588
+      },
+      "reconstructed_change": {
+        "p_move": 0.8285832265966802,
+        "novelty_nats": 0.07783621167555632
+      }
+    },
+    {
+      "t": 10,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8531907651806535,
+        "novelty_nats": 0.0643478716879618
+      },
+      "exact_stationary": {
+        "p_move": 0.8571428571428571,
+        "novelty_nats": 0.06011631828840891
+      },
+      "archived_change": {
+        "p_move": 0.8539911427002859,
+        "novelty_nats": 0.06768383481863832
+      },
+      "reconstructed_change": {
+        "p_move": 0.8539911427002859,
+        "novelty_nats": 0.06768383481863832
+      }
+    },
+    {
+      "t": 11,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8514248113547503,
+        "novelty_nats": 0.06670720798576646
+      },
+      "exact_stationary": {
+        "p_move": 0.8571428571428571,
+        "novelty_nats": 0.06011631828840891
+      },
+      "archived_change": {
+        "p_move": 0.8522211869867845,
+        "novelty_nats": 0.07063952450612349
+      },
+      "reconstructed_change": {
+        "p_move": 0.8522211869867845,
+        "novelty_nats": 0.07063952450612349
+      }
+    },
+    {
+      "t": 12,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8706607691316276,
+        "novelty_nats": 0.05761129290048461
+      },
+      "exact_stationary": {
+        "p_move": 0.875,
+        "novelty_nats": 0.052663018399293826
+      },
+      "archived_change": {
+        "p_move": 0.8721051294064165,
+        "novelty_nats": 0.06262936852776879
+      },
+      "reconstructed_change": {
+        "p_move": 0.8721051294064166,
+        "novelty_nats": 0.0626293685277679
+      }
+    },
+    {
+      "t": 13,
+      "observed_target_outcome": 0,
+      "exact_change": {
+        "p_move": 0.8688074652859696,
+        "novelty_nats": 0.0602675962083955
+      },
+      "exact_stationary": {
+        "p_move": 0.875,
+        "novelty_nats": 0.052663018399293826
+      },
+      "archived_change": {
+        "p_move": 0.8702446037593844,
+        "novelty_nats": 0.06608953039731741
+      },
+      "reconstructed_change": {
+        "p_move": 0.8702446037593845,
+        "novelty_nats": 0.06608953039731713
+      }
+    },
+    {
+      "t": 14,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.7525965113182127,
+        "novelty_nats": 0.0760559139924028
+      },
+      "exact_stationary": {
+        "p_move": 0.7777777777777778,
+        "novelty_nats": 0.05073794508940066
+      },
+      "archived_change": {
+        "p_move": 0.7466008849783479,
+        "novelty_nats": 0.07172144901597055
+      },
+      "reconstructed_change": {
+        "p_move": 0.7466008849783479,
+        "novelty_nats": 0.07172144901597055
+      }
+    },
+    {
+      "t": 15,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.7892227016385205,
+        "novelty_nats": 0.05484231801742262
+      },
+      "exact_stationary": {
+        "p_move": 0.8,
+        "novelty_nats": 0.04571988385564785
+      },
+      "archived_change": {
+        "p_move": 0.780415912988596,
+        "novelty_nats": 0.06314692684170453
+      },
+      "reconstructed_change": {
+        "p_move": 0.780415912988596,
+        "novelty_nats": 0.06314692684170387
+      }
+    },
+    {
+      "t": 16,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.7877765881303279,
+        "novelty_nats": 0.0565459810086662
+      },
+      "exact_stationary": {
+        "p_move": 0.8,
+        "novelty_nats": 0.04571988385564785
+      },
+      "archived_change": {
+        "p_move": 0.7790138334236529,
+        "novelty_nats": 0.06498654115201186
+      },
+      "reconstructed_change": {
+        "p_move": 0.779013833423653,
+        "novelty_nats": 0.06498654115201163
+      }
+    },
+    {
+      "t": 17,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8107265399118038,
+        "novelty_nats": 0.047874526277122686
+      },
+      "exact_stationary": {
+        "p_move": 0.8181818181818182,
+        "novelty_nats": 0.04159963051815457
+      },
+      "archived_change": {
+        "p_move": 0.8057285716436481,
+        "novelty_nats": 0.05817729922859721
+      },
+      "reconstructed_change": {
+        "p_move": 0.8057285716436482,
+        "novelty_nats": 0.058177299228597934
+      }
+    },
+    {
+      "t": 18,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8091729072122447,
+        "novelty_nats": 0.04981327225267013
+      },
+      "exact_stationary": {
+        "p_move": 0.8181818181818182,
+        "novelty_nats": 0.04159963051815457
+      },
+      "archived_change": {
+        "p_move": 0.8041999287854298,
+        "novelty_nats": 0.06039407267065178
+      },
+      "reconstructed_change": {
+        "p_move": 0.8041999287854299,
+        "novelty_nats": 0.060394072670652055
+      }
+    },
+    {
+      "t": 19,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8271566197413548,
+        "novelty_nats": 0.043703629924564946
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.038157408962505135
+      },
+      "archived_change": {
+        "p_move": 0.8261274440365269,
+        "novelty_nats": 0.05475832059892283
+      },
+      "reconstructed_change": {
+        "p_move": 0.826127444036527,
+        "novelty_nats": 0.05475832059892205
+      }
+    },
+    {
+      "t": 20,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8255208366426481,
+        "novelty_nats": 0.045838603631288166
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.038157408962505135
+      },
+      "archived_change": {
+        "p_move": 0.8244968068163443,
+        "novelty_nats": 0.05734513464547897
+      },
+      "reconstructed_change": {
+        "p_move": 0.8244968068163444,
+        "novelty_nats": 0.057345134645478746
+      }
+    },
+    {
+      "t": 21,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8238932324594349,
+        "novelty_nats": 0.047944463933458414
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.038157408962505135
+      },
+      "archived_change": {
+        "p_move": 0.8228743227822626,
+        "novelty_nats": 0.05987254617841331
+      },
+      "reconstructed_change": {
+        "p_move": 0.8228743227822626,
+        "novelty_nats": 0.05987254617841309
+      }
+    },
+    {
+      "t": 22,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8222737662971378,
+        "novelty_nats": 0.050021673315886306
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.038157408962505135
+      },
+      "archived_change": {
+        "p_move": 0.8212599511683512,
+        "novelty_nats": 0.06234298619300627
+      },
+      "reconstructed_change": {
+        "p_move": 0.8212599511683512,
+        "novelty_nats": 0.062342986193006045
+      }
+    },
+    {
+      "t": 23,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8206623974656521,
+        "novelty_nats": 0.052070684273262446
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.038157408962505135
+      },
+      "archived_change": {
+        "p_move": 0.8196536514125095,
+        "novelty_nats": 0.06475872866268262
+      },
+      "reconstructed_change": {
+        "p_move": 0.8196536514125092,
+        "novelty_nats": 0.0647587286626824
+      }
+    },
+    {
+      "t": 24,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8190590854783237,
+        "novelty_nats": 0.05409193962078862
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.038157408962505135
+      },
+      "archived_change": {
+        "p_move": 0.8180553831554469,
+        "novelty_nats": 0.06712190299591769
+      },
+      "reconstructed_change": {
+        "p_move": 0.8180553831554467,
+        "novelty_nats": 0.06712190299591775
+      }
+    },
+    {
+      "t": 25,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8174637900509321,
+        "novelty_nats": 0.056085872791628244
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.038157408962505135
+      },
+      "archived_change": {
+        "p_move": 0.8164651062396696,
+        "novelty_nats": 0.06943450547457614
+      },
+      "reconstructed_change": {
+        "p_move": 0.8164651062396694,
+        "novelty_nats": 0.06943450547457647
+      }
+    },
+    {
+      "t": 26,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8158764711006775,
+        "novelty_nats": 0.05805290812188102
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.038157408962505135
+      },
+      "archived_change": {
+        "p_move": 0.8148827807084713,
+        "novelty_nats": 0.07169840973615349
+      },
+      "reconstructed_change": {
+        "p_move": 0.814882780708471,
+        "novelty_nats": 0.07169840973615327
+      }
+    },
+    {
+      "t": 27,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.814297088745174,
+        "novelty_nats": 0.05999346112374737
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.038157408962505135
+      },
+      "archived_change": {
+        "p_move": 0.8133083668049289,
+        "novelty_nats": 0.0739153763666145
+      },
+      "reconstructed_change": {
+        "p_move": 0.8133083668049286,
+        "novelty_nats": 0.07391537636661427
+      }
+    },
+    {
+      "t": 28,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8127256033014484,
+        "novelty_nats": 0.06190793874749623
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.038157408962505135
+      },
+      "archived_change": {
+        "p_move": 0.8117418249709043,
+        "novelty_nats": 0.0760870616714
+      },
+      "reconstructed_change": {
+        "p_move": 0.811741824970904,
+        "novelty_nats": 0.07608706167140006
+      }
+    },
+    {
+      "t": 29,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8111619752849409,
+        "novelty_nats": 0.0637967396328259
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.038157408962505135
+      },
+      "archived_change": {
+        "p_move": 0.8101831158460497,
+        "novelty_nats": 0.0782150256908386
+      },
+      "reconstructed_change": {
+        "p_move": 0.8101831158460494,
+        "novelty_nats": 0.0782150256908386
+      }
+    },
+    {
+      "t": 30,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8096061654085163,
+        "novelty_nats": 0.06566025435015249
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.038157408962505135
+      },
+      "archived_change": {
+        "p_move": 0.8086322002668195,
+        "novelty_nats": 0.08030073952346706
+      },
+      "reconstructed_change": {
+        "p_move": 0.8086322002668191,
+        "novelty_nats": 0.08030073952346761
+      }
+    },
+    {
+      "t": 31,
+      "observed_target_outcome": 0,
+      "exact_change": {
+        "p_move": 0.8080581345814737,
+        "novelty_nats": 0.06749886563234658
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.038157408962505135
+      },
+      "archived_change": {
+        "p_move": 0.8070890392654855,
+        "novelty_nats": 0.08234559201718905
+      },
+      "reconstructed_change": {
+        "p_move": 0.8070890392654849,
+        "novelty_nats": 0.08234559201718838
+      }
+    },
+    {
+      "t": 32,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.6875902420775624,
+        "novelty_nats": 0.11287480341136524
+      },
+      "exact_stationary": {
+        "p_move": 0.7692307692307693,
+        "novelty_nats": 0.03619981338453249
+      },
+      "archived_change": {
+        "p_move": 0.6732244468225835,
+        "novelty_nats": 0.07795379209685582
+      },
+      "reconstructed_change": {
+        "p_move": 0.6732244468225833,
+        "novelty_nats": 0.07795379209685604
+      }
+    },
+    {
+      "t": 33,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.7554652269979714,
+        "novelty_nats": 0.05821731166501115
+      },
+      "exact_stationary": {
+        "p_move": 0.7857142857142857,
+        "novelty_nats": 0.03363542640038897
+      },
+      "archived_change": {
+        "p_move": 0.7203642627720953,
+        "novelty_nats": 0.06766284235410569
+      },
+      "reconstructed_change": {
+        "p_move": 0.7203642627720951,
+        "novelty_nats": 0.06766284235410591
+      }
+    },
+    {
+      "t": 34,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.7541879008629814,
+        "novelty_nats": 0.05964386260882237
+      },
+      "exact_stationary": {
+        "p_move": 0.7857142857142857,
+        "novelty_nats": 0.03363542640038897
+      },
+      "archived_change": {
+        "p_move": 0.7192624414582348,
+        "novelty_nats": 0.06891648416279716
+      },
+      "reconstructed_change": {
+        "p_move": 0.7192624414582346,
+        "novelty_nats": 0.06891648416279739
+      }
+    },
+    {
+      "t": 35,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.7831187438730052,
+        "novelty_nats": 0.04418016095094268
+      },
+      "exact_stationary": {
+        "p_move": 0.8,
+        "novelty_nats": 0.03140863954440354
+      },
+      "archived_change": {
+        "p_move": 0.7551994992250228,
+        "novelty_nats": 0.06100346839908721
+      },
+      "reconstructed_change": {
+        "p_move": 0.7551994992250227,
+        "novelty_nats": 0.061003468399087546
+      }
+    },
+    {
+      "t": 36,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.7817031501536401,
+        "novelty_nats": 0.04588556069212757
+      },
+      "exact_stationary": {
+        "p_move": 0.8,
+        "novelty_nats": 0.03140863954440354
+      },
+      "archived_change": {
+        "p_move": 0.7539235017288978,
+        "novelty_nats": 0.06259037654924993
+      },
+      "reconstructed_change": {
+        "p_move": 0.7539235017288975,
+        "novelty_nats": 0.06259037654925015
+      }
+    },
+    {
+      "t": 37,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8010148088975378,
+        "novelty_nats": 0.038298193460343244
+      },
+      "exact_stationary": {
+        "p_move": 0.8125,
+        "novelty_nats": 0.029457247994194524
+      },
+      "archived_change": {
+        "p_move": 0.7825204294912268,
+        "novelty_nats": 0.05625737839410627
+      },
+      "reconstructed_change": {
+        "p_move": 0.7825204294912268,
+        "novelty_nats": 0.05625737839410627
+      }
+    },
+    {
+      "t": 38,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.7995097348530502,
+        "novelty_nats": 0.04019061171027083
+      },
+      "exact_stationary": {
+        "p_move": 0.8125,
+        "novelty_nats": 0.029457247994194524
+      },
+      "archived_change": {
+        "p_move": 0.7811078273437706,
+        "novelty_nats": 0.05817805049548208
+      },
+      "reconstructed_change": {
+        "p_move": 0.7811078273437706,
+        "novelty_nats": 0.058178050495482414
+      }
+    },
+    {
+      "t": 39,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8147557549283172,
+        "novelty_nats": 0.03501315980752984
+      },
+      "exact_stationary": {
+        "p_move": 0.8235294117647058,
+        "novelty_nats": 0.027733356195141723
+      },
+      "archived_change": {
+        "p_move": 0.8046761280838018,
+        "novelty_nats": 0.05291968441372186
+      },
+      "reconstructed_change": {
+        "p_move": 0.8046761280838018,
+        "novelty_nats": 0.05291968441372186
+      }
+    },
+    {
+      "t": 40,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8131819761536754,
+        "novelty_nats": 0.03705727420268207
+      },
+      "exact_stationary": {
+        "p_move": 0.8235294117647058,
+        "novelty_nats": 0.027733356195141723
+      },
+      "archived_change": {
+        "p_move": 0.8031527474433828,
+        "novelty_nats": 0.05517227860723373
+      },
+      "reconstructed_change": {
+        "p_move": 0.8031527474433828,
+        "novelty_nats": 0.05517227860723373
+      }
+    },
+    {
+      "t": 41,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8261204518417282,
+        "novelty_nats": 0.03282701344507366
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.026199513916374373
+      },
+      "archived_change": {
+        "p_move": 0.8231554024524794,
+        "novelty_nats": 0.050653262224099604
+      },
+      "reconstructed_change": {
+        "p_move": 0.8231554024524794,
+        "novelty_nats": 0.050653262224099826
+      }
+    },
+    {
+      "t": 42,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8244898495825196,
+        "novelty_nats": 0.035004664058867596
+      },
+      "exact_stationary": {
+        "p_move": 0.8333333333333334,
+        "novelty_nats": 0.026199513916374373
+      },
+      "archived_change": {
+        "p_move": 0.8215396254402171,
+        "novelty_nats": 0.05323504790490441
+      },
+      "reconstructed_change": {
+        "p_move": 0.821539625440217,
+        "novelty_nats": 0.05323504790490374
+      }
+    },
+    {
+      "t": 43,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8358789921378367,
+        "novelty_nats": 0.031208922085859625
+      },
+      "exact_stationary": {
+        "p_move": 0.8421052631578947,
+        "novelty_nats": 0.024826030960814705
+      },
+      "archived_change": {
+        "p_move": 0.8389431379957748,
+        "novelty_nats": 0.04922213330220582
+      },
+      "reconstructed_change": {
+        "p_move": 0.8389431379957747,
+        "novelty_nats": 0.04922213330220593
+      }
+    },
+    {
+      "t": 44,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8341995971771475,
+        "novelty_nats": 0.03350868282738112
+      },
+      "exact_stationary": {
+        "p_move": 0.8421052631578947,
+        "novelty_nats": 0.024826030960814705
+      },
+      "archived_change": {
+        "p_move": 0.8372484223057959,
+        "novelty_nats": 0.05213004306385971
+      },
+      "reconstructed_change": {
+        "p_move": 0.8372484223057958,
+        "novelty_nats": 0.05213004306385949
+      }
+    },
+    {
+      "t": 45,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.844442377084039,
+        "novelty_nats": 0.029930664521280348
+      },
+      "exact_stationary": {
+        "p_move": 0.85,
+        "novelty_nats": 0.023589074906952667
+      },
+      "archived_change": {
+        "p_move": 0.8527124932091794,
+        "novelty_nats": 0.04845308774739504
+      },
+      "reconstructed_change": {
+        "p_move": 0.8527124932091793,
+        "novelty_nats": 0.04845308774739521
+      }
+    },
+    {
+      "t": 46,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8427201651986187,
+        "novelty_nats": 0.03234429987900034
+      },
+      "exact_stationary": {
+        "p_move": 0.85,
+        "novelty_nats": 0.023589074906952667
+      },
+      "archived_change": {
+        "p_move": 0.8509489307431334,
+        "novelty_nats": 0.0516838329763184
+      },
+      "reconstructed_change": {
+        "p_move": 0.8509489307431334,
+        "novelty_nats": 0.05168383297631829
+      }
+    },
+    {
+      "t": 47,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.852063913577059,
+        "novelty_nats": 0.02887859962820022
+      },
+      "exact_stationary": {
+        "p_move": 0.8571428571428571,
+        "novelty_nats": 0.022469299598710024
+      },
+      "archived_change": {
+        "p_move": 0.8649348815259199,
+        "novelty_nats": 0.048212727654018295
+      },
+      "reconstructed_change": {
+        "p_move": 0.8649348815259199,
+        "novelty_nats": 0.04821272765401785
+      }
+    },
+    {
+      "t": 48,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.850303594009174,
+        "novelty_nats": 0.03139962683452979
+      },
+      "exact_stationary": {
+        "p_move": 0.8571428571428571,
+        "novelty_nats": 0.022469299598710024
+      },
+      "archived_change": {
+        "p_move": 0.8631102071182903,
+        "novelty_nats": 0.05176266026693077
+      },
+      "reconstructed_change": {
+        "p_move": 0.8631102071182902,
+        "novelty_nats": 0.051762660266930216
+      }
+    },
+    {
+      "t": 49,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8589158639339227,
+        "novelty_nats": 0.027989181648312433
+      },
+      "exact_stationary": {
+        "p_move": 0.8636363636363636,
+        "novelty_nats": 0.0214508402120982
+      },
+      "archived_change": {
+        "p_move": 0.8759461243878598,
+        "novelty_nats": 0.0483932076251648
+      },
+      "reconstructed_change": {
+        "p_move": 0.8759461243878598,
+        "novelty_nats": 0.04839320762516436
+      }
+    },
+    {
+      "t": 50,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8571212846142533,
+        "novelty_nats": 0.030612202222360385
+      },
+      "exact_stationary": {
+        "p_move": 0.8636363636363636,
+        "novelty_nats": 0.0214508402120982
+      },
+      "archived_change": {
+        "p_move": 0.8740663937659204,
+        "novelty_nats": 0.05225801784907541
+      },
+      "reconstructed_change": {
+        "p_move": 0.8740663937659204,
+        "novelty_nats": 0.05225801784907452
+      }
+    },
+    {
+      "t": 51,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8651235354784211,
+        "novelty_nats": 0.027223417393281657
+      },
+      "exact_stationary": {
+        "p_move": 0.8695652173913043,
+        "novelty_nats": 0.02052056596359153
+      },
+      "archived_change": {
+        "p_move": 0.8859880082219989,
+        "novelty_nats": 0.04890308181255193
+      },
+      "reconstructed_change": {
+        "p_move": 0.8859880082219991,
+        "novelty_nats": 0.04890308181255221
+      }
+    },
+    {
+      "t": 52,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8632979178010289,
+        "novelty_nats": 0.029943770179333418
+      },
+      "exact_stationary": {
+        "p_move": 0.8695652173913043,
+        "novelty_nats": 0.02052056596359153
+      },
+      "archived_change": {
+        "p_move": 0.884058068180889,
+        "novelty_nats": 0.05307739434748743
+      },
+      "reconstructed_change": {
+        "p_move": 0.8840580681808891,
+        "novelty_nats": 0.05307739434748715
+      }
+    },
+    {
+      "t": 53,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8707824386459385,
+        "novelty_nats": 0.02655553160133378
+      },
+      "exact_stationary": {
+        "p_move": 0.875,
+        "novelty_nats": 0.019667516836984922
+      },
+      "archived_change": {
+        "p_move": 0.8952354313131707,
+        "novelty_nats": 0.04966129482238818
+      },
+      "reconstructed_change": {
+        "p_move": 0.8952354313131706,
+        "novelty_nats": 0.049661294822388236
+      }
+    },
+    {
+      "t": 54,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8689285264527083,
+        "novelty_nats": 0.029369095170024728
+      },
+      "exact_stationary": {
+        "p_move": 0.875,
+        "novelty_nats": 0.019667516836984922
+      },
+      "archived_change": {
+        "p_move": 0.8932592541566049,
+        "novelty_nats": 0.054138223148001874
+      },
+      "reconstructed_change": {
+        "p_move": 0.8932592541566047,
+        "novelty_nats": 0.054138223148001374
+      }
+    },
+    {
+      "t": 55,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8759678316308933,
+        "novelty_nats": 0.025967446896299318
+      },
+      "exact_stationary": {
+        "p_move": 0.88,
+        "novelty_nats": 0.018882473710404635
+      },
+      "archived_change": {
+        "p_move": 0.9038147887113459,
+        "novelty_nats": 0.05059322806904398
+      },
+      "reconstructed_change": {
+        "p_move": 0.9038147887113458,
+        "novelty_nats": 0.05059322806904365
+      }
+    },
+    {
+      "t": 56,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.874087992472739,
+        "novelty_nats": 0.028870517674244867
+      },
+      "exact_stationary": {
+        "p_move": 0.88,
+        "novelty_nats": 0.018882473710404635
+      },
+      "archived_change": {
+        "p_move": 0.9017957147677892,
+        "novelty_nats": 0.055363953133613086
+      },
+      "reconstructed_change": {
+        "p_move": 0.901795714767789,
+        "novelty_nats": 0.0553639531336132
+      }
+    },
+    {
+      "t": 57,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.880740477712779,
+        "novelty_nats": 0.02544587648099883
+      },
+      "exact_stationary": {
+        "p_move": 0.8846153846153846,
+        "novelty_nats": 0.018157626522688708
+      },
+      "archived_change": {
+        "p_move": 0.9118168479969996,
+        "novelty_nats": 0.051628199196329716
+      },
+      "reconstructed_change": {
+        "p_move": 0.9118168479969994,
+        "novelty_nats": 0.05162819919632933
+      }
+    },
+    {
+      "t": 58,
+      "observed_target_outcome": 0,
+      "exact_change": {
+        "p_move": 0.8788367753242148,
+        "novelty_nats": 0.028435088248411178
+      },
+      "exact_stationary": {
+        "p_move": 0.8846153846153846,
+        "novelty_nats": 0.018157626522688708
+      },
+      "archived_change": {
+        "p_move": 0.9097577637570144,
+        "novelty_nats": 0.0566816457651097
+      },
+      "reconstructed_change": {
+        "p_move": 0.9097577637570143,
+        "novelty_nats": 0.05668164576511009
+      }
+    },
+    {
+      "t": 59,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8174090002603314,
+        "novelty_nats": 0.06086642604386944
+      },
+      "exact_stationary": {
+        "p_move": 0.8518518518518519,
+        "novelty_nats": 0.017731730436715387
+      },
+      "archived_change": {
+        "p_move": 0.7907955643289812,
+        "novelty_nats": 0.07397147921422453
+      },
+      "reconstructed_change": {
+        "p_move": 0.7907955643289812,
+        "novelty_nats": 0.07397147921422442
+      }
+    },
+    {
+      "t": 60,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8158219552590298,
+        "novelty_nats": 0.06280898074924918
+      },
+      "exact_stationary": {
+        "p_move": 0.8518518518518519,
+        "novelty_nats": 0.017731730436715387
+      },
+      "archived_change": {
+        "p_move": 0.7893415865073364,
+        "novelty_nats": 0.07584552096087194
+      },
+      "reconstructed_change": {
+        "p_move": 0.7893415865073363,
+        "novelty_nats": 0.07584552096087205
+      }
+    },
+    {
+      "t": 61,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.814242845482735,
+        "novelty_nats": 0.06472518508934932
+      },
+      "exact_stationary": {
+        "p_move": 0.8518518518518519,
+        "novelty_nats": 0.017731730436715387
+      },
+      "archived_change": {
+        "p_move": 0.7878948785747998,
+        "novelty_nats": 0.07768650095748575
+      },
+      "reconstructed_change": {
+        "p_move": 0.7878948785747996,
+        "novelty_nats": 0.07768650095748575
+      }
+    },
+    {
+      "t": 62,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.812671631255321,
+        "novelty_nats": 0.06661544513510909
+      },
+      "exact_stationary": {
+        "p_move": 0.8518518518518519,
+        "novelty_nats": 0.017731730436715387
+      },
+      "archived_change": {
+        "p_move": 0.7864554041819256,
+        "novelty_nats": 0.07949533287766675
+      },
+      "reconstructed_change": {
+        "p_move": 0.7864554041819256,
+        "novelty_nats": 0.07949533287766708
+      }
+    },
+    {
+      "t": 63,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8111082730990444,
+        "novelty_nats": 0.06848015865831225
+      },
+      "exact_stationary": {
+        "p_move": 0.8518518518518519,
+        "novelty_nats": 0.017731730436715387
+      },
+      "archived_change": {
+        "p_move": 0.7850231271610161,
+        "novelty_nats": 0.081272889065095
+      },
+      "reconstructed_change": {
+        "p_move": 0.7850231271610161,
+        "novelty_nats": 0.08127288906509533
+      }
+    },
+    {
+      "t": 64,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8095527317335491,
+        "novelty_nats": 0.07031971537252946
+      },
+      "exact_stationary": {
+        "p_move": 0.8518518518518519,
+        "novelty_nats": 0.017731730436715387
+      },
+      "archived_change": {
+        "p_move": 0.7835980115252109,
+        "novelty_nats": 0.08302000305400525
+      },
+      "reconstructed_change": {
+        "p_move": 0.7835980115252109,
+        "novelty_nats": 0.08302000305400481
+      }
+    },
+    {
+      "t": 65,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8080049680748816,
+        "novelty_nats": 0.07213449716451475
+      },
+      "exact_stationary": {
+        "p_move": 0.8518518518518519,
+        "novelty_nats": 0.017731730436715387
+      },
+      "archived_change": {
+        "p_move": 0.7821800214675849,
+        "novelty_nats": 0.08473747191224201
+      },
+      "reconstructed_change": {
+        "p_move": 0.7821800214675848,
+        "novelty_nats": 0.0847374719122419
+      }
+    },
+    {
+      "t": 66,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8064649432345069,
+        "novelty_nats": 0.07392487831654798
+      },
+      "exact_stationary": {
+        "p_move": 0.8518518518518519,
+        "novelty_nats": 0.017731730436715387
+      },
+      "archived_change": {
+        "p_move": 0.780769121360247,
+        "novelty_nats": 0.08642605841986628
+      },
+      "reconstructed_change": {
+        "p_move": 0.7807691213602468,
+        "novelty_nats": 0.08642605841986606
+      }
+    },
+    {
+      "t": 67,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8387411407904921,
+        "novelty_nats": 0.03696719537749116
+      },
+      "exact_stationary": {
+        "p_move": 0.8571428571428571,
+        "novelty_nats": 0.017099907872665132
+      },
+      "archived_change": {
+        "p_move": 0.816395722194085,
+        "novelty_nats": 0.07362319287350044
+      },
+      "reconstructed_change": {
+        "p_move": 0.816395722194085,
+        "novelty_nats": 0.07362319287350072
+      }
+    },
+    {
+      "t": 68,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8370474350865396,
+        "novelty_nats": 0.03927327846640205
+      },
+      "exact_stationary": {
+        "p_move": 0.8571428571428571,
+        "novelty_nats": 0.017099907872665132
+      },
+      "archived_change": {
+        "p_move": 0.8148137435831144,
+        "novelty_nats": 0.07584287495742559
+      },
+      "reconstructed_change": {
+        "p_move": 0.8148137435831145,
+        "novelty_nats": 0.07584287495742564
+      }
+    },
+    {
+      "t": 69,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8505531649544301,
+        "novelty_nats": 0.02863896814232031
+      },
+      "exact_stationary": {
+        "p_move": 0.8620689655172413,
+        "novelty_nats": 0.01651150519205119
+      },
+      "archived_change": {
+        "p_move": 0.8413491666407892,
+        "novelty_nats": 0.06626929273141902
+      },
+      "reconstructed_change": {
+        "p_move": 0.8413491666407892,
+        "novelty_nats": 0.06626929273141924
+      }
+    },
+    {
+      "t": 70,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8488003991296583,
+        "novelty_nats": 0.031140434800186134
+      },
+      "exact_stationary": {
+        "p_move": 0.8620689655172413,
+        "novelty_nats": 0.01651150519205119
+      },
+      "archived_change": {
+        "p_move": 0.8396424208075852,
+        "novelty_nats": 0.06899296719799392
+      },
+      "reconstructed_change": {
+        "p_move": 0.8396424208075852,
+        "novelty_nats": 0.06899296719799414
+      }
+    },
+    {
+      "t": 71,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8580697794673318,
+        "novelty_nats": 0.025448687528507152
+      },
+      "exact_stationary": {
+        "p_move": 0.8666666666666667,
+        "novelty_nats": 0.01596220147131122
+      },
+      "archived_change": {
+        "p_move": 0.8605370533182124,
+        "novelty_nats": 0.06139835659369319
+      },
+      "reconstructed_change": {
+        "p_move": 0.8605370533182125,
+        "novelty_nats": 0.06139835659369319
+      }
+    },
+    {
+      "t": 72,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8562794305699951,
+        "novelty_nats": 0.028072054220547926
+      },
+      "exact_stationary": {
+        "p_move": 0.8666666666666667,
+        "novelty_nats": 0.01596220147131122
+      },
+      "archived_change": {
+        "p_move": 0.8587343680516214,
+        "novelty_nats": 0.06459879018271453
+      },
+      "reconstructed_change": {
+        "p_move": 0.8587343680516214,
+        "novelty_nats": 0.0645987901827143
+      }
+    },
+    {
+      "t": 73,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8639228709995412,
+        "novelty_nats": 0.023850357890734974
+      },
+      "exact_stationary": {
+        "p_move": 0.8709677419354839,
+        "novelty_nats": 0.015448229840339223
+      },
+      "archived_change": {
+        "p_move": 0.8759272663324988,
+        "novelty_nats": 0.05824951438599424
+      },
+      "reconstructed_change": {
+        "p_move": 0.8759272663324988,
+        "novelty_nats": 0.05824951438599402
+      }
+    },
+    {
+      "t": 74,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8621032566445436,
+        "novelty_nats": 0.026569089515787403
+      },
+      "exact_stationary": {
+        "p_move": 0.8709677419354839,
+        "novelty_nats": 0.015448229840339223
+      },
+      "archived_change": {
+        "p_move": 0.8740476300008364,
+        "novelty_nats": 0.06189917076965101
+      },
+      "reconstructed_change": {
+        "p_move": 0.8740476300008364,
+        "novelty_nats": 0.061899170769651346
+      }
+    },
+    {
+      "t": 75,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8689064060927436,
+        "novelty_nats": 0.02289599200822695
+      },
+      "exact_stationary": {
+        "p_move": 0.875,
+        "novelty_nats": 0.014966291582155622
+      },
+      "archived_change": {
+        "p_move": 0.8887049154205737,
+        "novelty_nats": 0.056330778908311674
+      },
+      "reconstructed_change": {
+        "p_move": 0.8887049154205737,
+        "novelty_nats": 0.05633077890831173
+      }
+    },
+    {
+      "t": 76,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8670618740622801,
+        "novelty_nats": 0.025697545733292082
+      },
+      "exact_stationary": {
+        "p_move": 0.875,
+        "novelty_nats": 0.014966291582155622
+      },
+      "archived_change": {
+        "p_move": 0.8867613908434708,
+        "novelty_nats": 0.060401596367414045
+      },
+      "reconstructed_change": {
+        "p_move": 0.8867613908434708,
+        "novelty_nats": 0.06040159636741427
+      }
+    },
+    {
+      "t": 77,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8733384123142175,
+        "novelty_nats": 0.022252972312597097
+      },
+      "exact_stationary": {
+        "p_move": 0.8787878787878788,
+        "novelty_nats": 0.014513485704829576
+      },
+      "archived_change": {
+        "p_move": 0.899619135984959,
+        "novelty_nats": 0.0552994222003953
+      },
+      "reconstructed_change": {
+        "p_move": 0.8996191359849591,
+        "novelty_nats": 0.055299422200395354
+      }
+    },
+    {
+      "t": 78,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8714717202526462,
+        "novelty_nats": 0.025130194263379257
+      },
+      "exact_stationary": {
+        "p_move": 0.8787878787878788,
+        "novelty_nats": 0.014513485704829576
+      },
+      "archived_change": {
+        "p_move": 0.8976210403050342,
+        "novelty_nats": 0.059762673879695416
+      },
+      "reconstructed_change": {
+        "p_move": 0.8976210403050343,
+        "novelty_nats": 0.05976267387969525
+      }
+    },
+    {
+      "t": 79,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8696143616513831,
+        "novelty_nats": 0.027962151931239076
+      },
+      "exact_stationary": {
+        "p_move": 0.8787878787878788,
+        "novelty_nats": 0.014513485704829576
+      },
+      "archived_change": {
+        "p_move": 0.895632935103509,
+        "novelty_nats": 0.06402731494139291
+      },
+      "reconstructed_change": {
+        "p_move": 0.895632935103509,
+        "novelty_nats": 0.06402731494139274
+      }
+    },
+    {
+      "t": 80,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8677662898431262,
+        "novelty_nats": 0.030749750810525167
+      },
+      "exact_stationary": {
+        "p_move": 0.8787878787878788,
+        "novelty_nats": 0.014513485704829576
+      },
+      "archived_change": {
+        "p_move": 0.8936547704279916,
+        "novelty_nats": 0.06811326158950165
+      },
+      "reconstructed_change": {
+        "p_move": 0.8936547704279915,
+        "novelty_nats": 0.06811326158950132
+      }
+    },
+    {
+      "t": 81,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8659274583939104,
+        "novelty_nats": 0.03349386903942364
+      },
+      "exact_stationary": {
+        "p_move": 0.8787878787878788,
+        "novelty_nats": 0.014513485704829576
+      },
+      "archived_change": {
+        "p_move": 0.8916864965758515,
+        "novelty_nats": 0.07203736055192905
+      },
+      "reconstructed_change": {
+        "p_move": 0.8916864965758514,
+        "novelty_nats": 0.07203736055192927
+      }
+    },
+    {
+      "t": 82,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8640978211019409,
+        "novelty_nats": 0.03619535863738765
+      },
+      "exact_stationary": {
+        "p_move": 0.8787878787878788,
+        "novelty_nats": 0.014513485704829576
+      },
+      "archived_change": {
+        "p_move": 0.8897280640929722,
+        "novelty_nats": 0.07581397028000614
+      },
+      "reconstructed_change": {
+        "p_move": 0.8897280640929722,
+        "novelty_nats": 0.07581397028000658
+      }
+    },
+    {
+      "t": 83,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8622773319964308,
+        "novelty_nats": 0.03885504666680356
+      },
+      "exact_stationary": {
+        "p_move": 0.8787878787878788,
+        "novelty_nats": 0.014513485704829576
+      },
+      "archived_change": {
+        "p_move": 0.8877794237725074,
+        "novelty_nats": 0.07945541714526999
+      },
+      "reconstructed_change": {
+        "p_move": 0.8877794237725073,
+        "novelty_nats": 0.07945541714526999
+      }
+    },
+    {
+      "t": 84,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.860465945336449,
+        "novelty_nats": 0.041473736324681154
+      },
+      "exact_stationary": {
+        "p_move": 0.8787878787878788,
+        "novelty_nats": 0.014513485704829576
+      },
+      "archived_change": {
+        "p_move": 0.8858405266536449,
+        "novelty_nats": 0.08297235579042256
+      },
+      "reconstructed_change": {
+        "p_move": 0.8858405266536447,
+        "novelty_nats": 0.08297235579042206
+      }
+    },
+    {
+      "t": 85,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8586636156097666,
+        "novelty_nats": 0.044052207969641155
+      },
+      "exact_stationary": {
+        "p_move": 0.8787878787878788,
+        "novelty_nats": 0.014513485704829576
+      },
+      "archived_change": {
+        "p_move": 0.8839113240203766,
+        "novelty_nats": 0.08637405574116486
+      },
+      "reconstructed_change": {
+        "p_move": 0.8839113240203764,
+        "novelty_nats": 0.08637405574116441
+      }
+    },
+    {
+      "t": 86,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.856870297531718,
+        "novelty_nats": 0.046591220088983976
+      },
+      "exact_stationary": {
+        "p_move": 0.8787878787878788,
+        "novelty_nats": 0.014513485704829576
+      },
+      "archived_change": {
+        "p_move": 0.8819917674002747,
+        "novelty_nats": 0.08966863098818445
+      },
+      "reconstructed_change": {
+        "p_move": 0.8819917674002745,
+        "novelty_nats": 0.08966863098818473
+      }
+    },
+    {
+      "t": 87,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8725214194734372,
+        "novelty_nats": 0.027788655420874997
+      },
+      "exact_stationary": {
+        "p_move": 0.8823529411764706,
+        "novelty_nats": 0.014087250835458975
+      },
+      "archived_change": {
+        "p_move": 0.9037377005407041,
+        "novelty_nats": 0.07496172003403723
+      },
+      "reconstructed_change": {
+        "p_move": 0.9037377005407039,
+        "novelty_nats": 0.07496172003403723
+      }
+    },
+    {
+      "t": 88,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8706588123760699,
+        "novelty_nats": 0.030624618524792036
+      },
+      "exact_stationary": {
+        "p_move": 0.8823529411764706,
+        "novelty_nats": 0.014087250835458975
+      },
+      "archived_change": {
+        "p_move": 0.9017190120380006,
+        "novelty_nats": 0.07899898859434562
+      },
+      "reconstructed_change": {
+        "p_move": 0.9017190120380003,
+        "novelty_nats": 0.07899898859434568
+      }
+    },
+    {
+      "t": 89,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.878768578832672,
+        "novelty_nats": 0.024031587240979757
+      },
+      "exact_stationary": {
+        "p_move": 0.8857142857142857,
+        "novelty_nats": 0.013685316996734531
+      },
+      "archived_change": {
+        "p_move": 0.9177885054424656,
+        "novelty_nats": 0.06802489308291187
+      },
+      "reconstructed_change": {
+        "p_move": 0.9177885054424653,
+        "novelty_nats": 0.06802489308291199
+      }
+    },
+    {
+      "t": 90,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8768747359385085,
+        "novelty_nats": 0.02699289021650597
+      },
+      "exact_stationary": {
+        "p_move": 0.8857142857142857,
+        "novelty_nats": 0.013685316996734531
+      },
+      "archived_change": {
+        "p_move": 0.9156995629152532,
+        "novelty_nats": 0.07269495653497793
+      },
+      "reconstructed_change": {
+        "p_move": 0.915699562915253,
+        "novelty_nats": 0.07269495653497793
+      }
+    },
+    {
+      "t": 91,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.874990362258816,
+        "novelty_nats": 0.029906413279100097
+      },
+      "exact_stationary": {
+        "p_move": 0.8857142857142857,
+        "novelty_nats": 0.013685316996734531
+      },
+      "archived_change": {
+        "p_move": 0.913621065100677,
+        "novelty_nats": 0.07714643422356149
+      },
+      "reconstructed_change": {
+        "p_move": 0.9136210651006766,
+        "novelty_nats": 0.07714643422356132
+      }
+    },
+    {
+      "t": 92,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.873115410447522,
+        "novelty_nats": 0.03277314713447632
+      },
+      "exact_stationary": {
+        "p_move": 0.8857142857142857,
+        "novelty_nats": 0.013685316996734531
+      },
+      "archived_change": {
+        "p_move": 0.9115529597751736,
+        "novelty_nats": 0.08140428837286928
+      },
+      "reconstructed_change": {
+        "p_move": 0.9115529597751733,
+        "novelty_nats": 0.081404288372869
+      }
+    },
+    {
+      "t": 93,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8712498333952843,
+        "novelty_nats": 0.035594051089408274
+      },
+      "exact_stationary": {
+        "p_move": 0.8857142857142857,
+        "novelty_nats": 0.013685316996734531
+      },
+      "archived_change": {
+        "p_move": 0.9094951949762976,
+        "novelty_nats": 0.08548891332327946
+      },
+      "reconstructed_change": {
+        "p_move": 0.9094951949762974,
+        "novelty_nats": 0.08548891332327957
+      }
+    },
+    {
+      "t": 94,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8693935842283078,
+        "novelty_nats": 0.03837005454544429
+      },
+      "exact_stationary": {
+        "p_move": 0.8857142857142857,
+        "novelty_nats": 0.013685316996734531
+      },
+      "archived_change": {
+        "p_move": 0.9074477190014162,
+        "novelty_nats": 0.0894171814443101
+      },
+      "reconstructed_change": {
+        "p_move": 0.907447719001416,
+        "novelty_nats": 0.0894171814443096
+      }
+    },
+    {
+      "t": 95,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8675466163071661,
+        "novelty_nats": 0.04110205839661668
+      },
+      "exact_stationary": {
+        "p_move": 0.8857142857142857,
+        "novelty_nats": 0.013685316996734531
+      },
+      "archived_change": {
+        "p_move": 0.9054104804064091,
+        "novelty_nats": 0.09320321132389664
+      },
+      "reconstructed_change": {
+        "p_move": 0.9054104804064088,
+        "novelty_nats": 0.0932032113238962
+      }
+    },
+    {
+      "t": 96,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8657088832256304,
+        "novelty_nats": 0.04379093633883829
+      },
+      "exact_stationary": {
+        "p_move": 0.8857142857142857,
+        "novelty_nats": 0.013685316996734531
+      },
+      "archived_change": {
+        "p_move": 0.903383428004377,
+        "novelty_nats": 0.09685894081968865
+      },
+      "reconstructed_change": {
+        "p_move": 0.9033834280043768,
+        "novelty_nats": 0.09685894081968854
+      }
+    },
+    {
+      "t": 97,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8638803388095024,
+        "novelty_nats": 0.046437536097946874
+      },
+      "exact_stationary": {
+        "p_move": 0.8857142857142857,
+        "novelty_nats": 0.013685316996734531
+      },
+      "archived_change": {
+        "p_move": 0.9013665108643552,
+        "novelty_nats": 0.1003945606699585
+      },
+      "reconstructed_change": {
+        "p_move": 0.9013665108643547,
+        "novelty_nats": 0.10039456066995839
+      }
+    },
+    {
+      "t": 98,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8789254118901647,
+        "novelty_nats": 0.028004821166949467
+      },
+      "exact_stationary": {
+        "p_move": 0.8888888888888888,
+        "novelty_nats": 0.013305665362336627
+      },
+      "archived_change": {
+        "p_move": 0.9234355637038285,
+        "novelty_nats": 0.079922133010433
+      },
+      "reconstructed_change": {
+        "p_move": 0.9234355637038282,
+        "novelty_nats": 0.07992213301043283
+      }
+    },
+    {
+      "t": 99,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8770307848307136,
+        "novelty_nats": 0.03094901563583896
+      },
+      "exact_stationary": {
+        "p_move": 0.8888888888888888,
+        "novelty_nats": 0.013305665362336627
+      },
+      "archived_change": {
+        "p_move": 0.9213183858853092,
+        "novelty_nats": 0.0843763474557736
+      },
+      "reconstructed_change": {
+        "p_move": 0.921318385885309,
+        "novelty_nats": 0.08437634745577399
+      }
+    },
+    {
+      "t": 100,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8751456309065602,
+        "novelty_nats": 0.03384545241835646
+      },
+      "exact_stationary": {
+        "p_move": 0.8888888888888888,
+        "novelty_nats": 0.013305665362336627
+      },
+      "archived_change": {
+        "p_move": 0.9192117939558827,
+        "novelty_nats": 0.0886432014032918
+      },
+      "reconstructed_change": {
+        "p_move": 0.9192117939558824,
+        "novelty_nats": 0.08864320140329174
+      }
+    },
+    {
+      "t": 101,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8732699027520272,
+        "novelty_nats": 0.03669512435584371
+      },
+      "exact_stationary": {
+        "p_move": 0.8888888888888888,
+        "novelty_nats": 0.013305665362336627
+      },
+      "archived_change": {
+        "p_move": 0.9171157349861033,
+        "novelty_nats": 0.09274231460971794
+      },
+      "reconstructed_change": {
+        "p_move": 0.9171157349861029,
+        "novelty_nats": 0.09274231460971794
+      }
+    },
+    {
+      "t": 102,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8714035532382669,
+        "novelty_nats": 0.0394989927654264
+      },
+      "exact_stationary": {
+        "p_move": 0.8888888888888888,
+        "novelty_nats": 0.013305665362336627
+      },
+      "archived_change": {
+        "p_move": 0.9150301563111728,
+        "novelty_nats": 0.09668980294932894
+      },
+      "reconstructed_change": {
+        "p_move": 0.9150301563111723,
+        "novelty_nats": 0.09668980294932883
+      }
+    },
+    {
+      "t": 103,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8830595951063889,
+        "novelty_nats": 0.026530144390337962
+      },
+      "exact_stationary": {
+        "p_move": 0.8918918918918919,
+        "novelty_nats": 0.012946494494587901
+      },
+      "archived_change": {
+        "p_move": 0.9341487331856061,
+        "novelty_nats": 0.07698783705796974
+      },
+      "reconstructed_change": {
+        "p_move": 0.9341487331856058,
+        "novelty_nats": 0.07698783705796983
+      }
+    },
+    {
+      "t": 104,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8811442971308577,
+        "novelty_nats": 0.029555948812486077
+      },
+      "exact_stationary": {
+        "p_move": 0.8918918918918919,
+        "novelty_nats": 0.012946494494587901
+      },
+      "archived_change": {
+        "p_move": 0.9319779895196781,
+        "novelty_nats": 0.08184478880592944
+      },
+      "reconstructed_change": {
+        "p_move": 0.9319779895196777,
+        "novelty_nats": 0.08184478880592988
+      }
+    },
+    {
+      "t": 105,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8882990136280808,
+        "novelty_nats": 0.023624237188350272
+      },
+      "exact_stationary": {
+        "p_move": 0.8947368421052632,
+        "novelty_nats": 0.012606191879693696
+      },
+      "archived_change": {
+        "p_move": 0.9451446343831329,
+        "novelty_nats": 0.0681553176962787
+      },
+      "reconstructed_change": {
+        "p_move": 0.9451446343831326,
+        "novelty_nats": 0.06815531769627886
+      }
+    },
+    {
+      "t": 106,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8863575185599405,
+        "novelty_nats": 0.026763158454368052
+      },
+      "exact_stationary": {
+        "p_move": 0.8947368421052632,
+        "novelty_nats": 0.012606191879693696
+      },
+      "archived_change": {
+        "p_move": 0.9429189112112172,
+        "novelty_nats": 0.07370759461935039
+      },
+      "reconstructed_change": {
+        "p_move": 0.9429189112112168,
+        "novelty_nats": 0.07370759461935045
+      }
+    },
+    {
+      "t": 107,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.884425730967141,
+        "novelty_nats": 0.029849241138703853
+      },
+      "exact_stationary": {
+        "p_move": 0.8947368421052632,
+        "novelty_nats": 0.012606191879693696
+      },
+      "archived_change": {
+        "p_move": 0.9407043166551612,
+        "novelty_nats": 0.0789434111381227
+      },
+      "reconstructed_change": {
+        "p_move": 0.9407043166551607,
+        "novelty_nats": 0.0789434111381224
+      }
+    },
+    {
+      "t": 108,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8915991399602368,
+        "novelty_nats": 0.02317769098545469
+      },
+      "exact_stationary": {
+        "p_move": 0.8974358974358975,
+        "novelty_nats": 0.012283309816718047
+      },
+      "archived_change": {
+        "p_move": 0.9522573887328657,
+        "novelty_nats": 0.06575307294125982
+      },
+      "reconstructed_change": {
+        "p_move": 0.9522573887328654,
+        "novelty_nats": 0.0657530729412596
+      }
+    },
+    {
+      "t": 109,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8896411442604357,
+        "novelty_nats": 0.026383718094070308
+      },
+      "exact_stationary": {
+        "p_move": 0.8974358974358975,
+        "novelty_nats": 0.012283309816718047
+      },
+      "archived_change": {
+        "p_move": 0.9499961017892015,
+        "novelty_nats": 0.0716349955822482
+      },
+      "reconstructed_change": {
+        "p_move": 0.949996101789201,
+        "novelty_nats": 0.07163499558224834
+      }
+    },
+    {
+      "t": 110,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8952677391996271,
+        "novelty_nats": 0.02199033745495027
+      },
+      "exact_stationary": {
+        "p_move": 0.9,
+        "novelty_nats": 0.011976544903580466
+      },
+      "archived_change": {
+        "p_move": 0.959006038356174,
+        "novelty_nats": 0.06097777526678033
+      },
+      "reconstructed_change": {
+        "p_move": 0.9590060383561736,
+        "novelty_nats": 0.060977775266779916
+      }
+    },
+    {
+      "t": 111,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8932914005036288,
+        "novelty_nats": 0.025277123139855584
+      },
+      "exact_stationary": {
+        "p_move": 0.9,
+        "novelty_nats": 0.011976544903580466
+      },
+      "archived_change": {
+        "p_move": 0.9567110081643931,
+        "novelty_nats": 0.06732235417671906
+      },
+      "reconstructed_change": {
+        "p_move": 0.9567110081643926,
+        "novelty_nats": 0.06732235417671925
+      }
+    },
+    {
+      "t": 112,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8983847043404335,
+        "novelty_nats": 0.021378911654176658
+      },
+      "exact_stationary": {
+        "p_move": 0.9024390243902439,
+        "novelty_nats": 0.011684720509861801
+      },
+      "archived_change": {
+        "p_move": 0.9642606487847987,
+        "novelty_nats": 0.057847113367869546
+      },
+      "reconstructed_change": {
+        "p_move": 0.9642606487847981,
+        "novelty_nats": 0.057847113367869935
+      }
+    },
+    {
+      "t": 113,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8963927808187311,
+        "novelty_nats": 0.024734705357934428
+      },
+      "exact_stationary": {
+        "p_move": 0.9024390243902439,
+        "novelty_nats": 0.011684720509861801
+      },
+      "archived_change": {
+        "p_move": 0.9619393455408746,
+        "novelty_nats": 0.0645203649095803
+      },
+      "reconstructed_change": {
+        "p_move": 0.961939345540874,
+        "novelty_nats": 0.06452036490958046
+      }
+    },
+    {
+      "t": 114,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.9011898913511545,
+        "novelty_nats": 0.02099968970221061
+      },
+      "exact_stationary": {
+        "p_move": 0.9047619047619048,
+        "novelty_nats": 0.011406771741563126
+      },
+      "archived_change": {
+        "p_move": 0.9685701858982357,
+        "novelty_nats": 0.055522852422123625
+      },
+      "reconstructed_change": {
+        "p_move": 0.9685701858982353,
+        "novelty_nats": 0.0555228524221241
+      }
+    },
+    {
+      "t": 115,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8991839418943981,
+        "novelty_nats": 0.02441871867481954
+      },
+      "exact_stationary": {
+        "p_move": 0.9047619047619048,
+        "novelty_nats": 0.011406771741563126
+      },
+      "archived_change": {
+        "p_move": 0.9662273349687445,
+        "novelty_nats": 0.06243638916360597
+      },
+      "reconstructed_change": {
+        "p_move": 0.966227334968744,
+        "novelty_nats": 0.062436389163605915
+      }
+    },
+    {
+      "t": 116,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8971880221849263,
+        "novelty_nats": 0.027776593346952094
+      },
+      "exact_stationary": {
+        "p_move": 0.9047619047619048,
+        "novelty_nats": 0.011406771741563126
+      },
+      "archived_change": {
+        "p_move": 0.9638961982939007,
+        "novelty_nats": 0.06882683654288124
+      },
+      "reconstructed_change": {
+        "p_move": 0.9638961982939003,
+        "novelty_nats": 0.06882683654288124
+      }
+    },
+    {
+      "t": 117,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8952020820740016,
+        "novelty_nats": 0.03107481078866947
+      },
+      "exact_stationary": {
+        "p_move": 0.9047619047619048,
+        "novelty_nats": 0.011406771741563126
+      },
+      "archived_change": {
+        "p_move": 0.9615767173024312,
+        "novelty_nats": 0.07481928045257522
+      },
+      "reconstructed_change": {
+        "p_move": 0.9615767173024306,
+        "novelty_nats": 0.07481928045257552
+      }
+    },
+    {
+      "t": 118,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.8932260716636322,
+        "novelty_nats": 0.03431480892426353
+      },
+      "exact_stationary": {
+        "p_move": 0.9047619047619048,
+        "novelty_nats": 0.011406771741563126
+      },
+      "archived_change": {
+        "p_move": 0.959268833715919,
+        "novelty_nats": 0.0804916374236542
+      },
+      "reconstructed_change": {
+        "p_move": 0.9592688337159183,
+        "novelty_nats": 0.08049163742365453
+      }
+    },
+    {
+      "t": 119,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8912599413053136,
+        "novelty_nats": 0.03749797006359018
+      },
+      "exact_stationary": {
+        "p_move": 0.9047619047619048,
+        "novelty_nats": 0.011406771741563126
+      },
+      "archived_change": {
+        "p_move": 0.9569724895473395,
+        "novelty_nats": 0.08589600023182162
+      },
+      "reconstructed_change": {
+        "p_move": 0.9569724895473387,
+        "novelty_nats": 0.08589600023182181
+      }
+    },
+    {
+      "t": 120,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.9011290697611406,
+        "novelty_nats": 0.024362411050387833
+      },
+      "exact_stationary": {
+        "p_move": 0.9069767441860465,
+        "novelty_nats": 0.011141732494437728
+      },
+      "archived_change": {
+        "p_move": 0.9690471549141906,
+        "novelty_nats": 0.06380144733655879
+      },
+      "reconstructed_change": {
+        "p_move": 0.9690471549141897,
+        "novelty_nats": 0.06380144733655935
+      }
+    },
+    {
+      "t": 121,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8991234244123347,
+        "novelty_nats": 0.027763275763857065
+      },
+      "exact_stationary": {
+        "p_move": 0.9069767441860465,
+        "novelty_nats": 0.011141732494437728
+      },
+      "archived_change": {
+        "p_move": 0.9667019191396196,
+        "novelty_nats": 0.07016047571258746
+      },
+      "reconstructed_change": {
+        "p_move": 0.9667019191396188,
+        "novelty_nats": 0.07016047571258804
+      }
+    },
+    {
+      "t": 122,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.9048987298433802,
+        "novelty_nats": 0.022106977091797375
+      },
+      "exact_stationary": {
+        "p_move": 0.9090909090909091,
+        "novelty_nats": 0.010888724265328387
+      },
+      "archived_change": {
+        "p_move": 0.9744981636294071,
+        "novelty_nats": 0.05573869528674619
+      },
+      "reconstructed_change": {
+        "p_move": 0.9744981636294063,
+        "novelty_nats": 0.05573869528674681
+      }
+    },
+    {
+      "t": 123,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.9028742361941623,
+        "novelty_nats": 0.02560464167084009
+      },
+      "exact_stationary": {
+        "p_move": 0.9090909090909091,
+        "novelty_nats": 0.010888724265328387
+      },
+      "archived_change": {
+        "p_move": 0.97212567281126,
+        "novelty_nats": 0.06267755714989584
+      },
+      "reconstructed_change": {
+        "p_move": 0.9721256728112593,
+        "novelty_nats": 0.0626775571498964
+      }
+    },
+    {
+      "t": 124,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.9008598650131919,
+        "novelty_nats": 0.02903842530978923
+      },
+      "exact_stationary": {
+        "p_move": 0.9090909090909091,
+        "novelty_nats": 0.010888724265328387
+      },
+      "archived_change": {
+        "p_move": 0.9697650444472038,
+        "novelty_nats": 0.06915651344935242
+      },
+      "reconstructed_change": {
+        "p_move": 0.9697650444472029,
+        "novelty_nats": 0.06915651344935306
+      }
+    },
+    {
+      "t": 125,
+      "observed_target_outcome": null,
+      "exact_change": {
+        "p_move": 0.9070557380558412,
+        "novelty_nats": 0.022178156755967127
+      },
+      "exact_stationary": {
+        "p_move": 0.9111111111111111,
+        "novelty_nats": 0.010646946449410388
+      },
+      "archived_change": {
+        "p_move": 0.9773192889317548,
+        "novelty_nats": 0.05378813018125608
+      },
+      "reconstructed_change": {
+        "p_move": 0.9773192889317541,
+        "novelty_nats": 0.05378813018125711
+      }
+    },
+    {
+      "t": 126,
+      "observed_target_outcome": 0,
+      "exact_change": {
+        "p_move": 0.9050204593655619,
+        "novelty_nats": 0.02572612434065663
+      },
+      "exact_stationary": {
+        "p_move": 0.9111111111111111,
+        "novelty_nats": 0.010646946449410388
+      },
+      "archived_change": {
+        "p_move": 0.9749326924870961,
+        "novelty_nats": 0.06088451705851192
+      },
+      "reconstructed_change": {
+        "p_move": 0.9749326924870954,
+        "novelty_nats": 0.060884517058512624
+      }
+    },
+    {
+      "t": 127,
+      "observed_target_outcome": 1,
+      "exact_change": {
+        "p_move": 0.8378047842369077,
+        "novelty_nats": 0.08227648292503587
+      },
+      "exact_stationary": {
+        "p_move": 0.8913043478260869,
+        "novelty_nats": 0.010503867155402025
+      },
+      "archived_change": {
+        "p_move": 0.6604463030835392,
+        "novelty_nats": 0.14708964523441748
+      },
+      "reconstructed_change": {
+        "p_move": 0.660446303083544,
+        "novelty_nats": 0.14708964523441592
+      }
+    }
+  ]
+}

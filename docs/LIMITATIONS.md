@@ -137,6 +137,20 @@ sustained-settling requirement and stopped this comparison. The frozen
 development tapes and receipts are in `notes/changing-corridor-readiness`.
 Ticket ctcp-qodi records the source versions and replay commands.
 
+An offline replay of seed 19511 compared the stored forecasts with an exact
+learner that keeps every possible time of the last reset. Both used the same
+0.005 reset probability on every tick and saw the same 45 probe outcomes.
+Immediately before the probe stayed put, the library gave that outcome a
+2.51% chance. The exact learner gave it a 9.50% chance. At the next decision,
+forecast novelty reached 0.14709 nat in the library and 0.08228 nat in the
+exact learner. Both crossed the 0.08 ceiling on that tick alone in the final
+eight. With a fixed movement rule, the exact learner peaked at 0.01114 nat
+in that window. Compressing the reset histories into a single Beta distribution
+amplified the spike. Retaining the full history still leaves this seed short
+of readiness. The frequency of such spikes across trajectories remains unknown.
+The [replay tool](../tools/changing_corridor_exact_replay.py) reproduces the
+[128 pre-action forecasts](../notes/changing-corridor-readiness/v2/exact-replay-19511.json).
+
 **H8. Factors must have tractable local expectations.** Every node needs its
 average energy and entropy contributions computable (closed form, quadrature, or
 low-variance sampling) for the FE ledger to be exact. Factors without that —
