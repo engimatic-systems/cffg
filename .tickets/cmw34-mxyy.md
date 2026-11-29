@@ -34,3 +34,9 @@ This ticket owns the remaining interactive worker and profiling support for inte
 ## Definitions
 
 A cell is one interval of a coordinate with a declared local potential. A forest consists of acyclic connected components. Persistent storage counts the arrays belonging to the state between solver steps.
+
+## Notes
+
+**2026-11-29T05:21:55Z**
+
+The merge integration now qualifies import, preview, edit, native export and interval state byte counts. Studio worker requests return HTTP 422 with a native Engine alternative. This ticket tracks the outstanding interactive execution, interval observation and executable profiling features.

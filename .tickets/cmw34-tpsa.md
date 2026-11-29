@@ -34,3 +34,9 @@ The paused rollout qualification remains with cmw2-jc7i. The AXIOM evaluation re
 ## Definitions
 
 A PR head is the reviewed revision of a branch. Recurrence owners identify which transition gates share learned parameters.
+
+## Notes
+
+**2026-11-29T05:21:55Z**
+
+At 5d08e76 the first combined suite had 3406 passes and one failing published compiler record assertion in 607.373 seconds. ExteriorPort is now an immutable compiled record and compiler compatibility export. The compiler/compact/recurrence focus passed 103 checks. Interval Studio import, editing and export passed focused checks; outstanding worker support is cmw34-mxyy. The earlier failure remains in the runtime history.
