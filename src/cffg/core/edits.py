@@ -393,8 +393,7 @@ def action_from_dict(d: dict) -> EditAction:
             return FanOut(d["target"], d["branch_count"])
         return ObserveInterior(d["target"])
     if cls is AddVariable:
-        s = d["spec"]
-        return cls(VS(s["name"], s.get("cardinality", 0), s.get("dim", 0), s.get("ef", "")))
+        return cls(VS(**d["spec"]))
     if cls in (AddFactor, ReplaceFactor):
         from cffg.core.functions import FunctionSpec
 
