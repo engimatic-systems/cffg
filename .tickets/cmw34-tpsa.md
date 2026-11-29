@@ -1,6 +1,6 @@
 ---
 id: cmw34-tpsa
-status: in_progress
+status: closed
 deps: []
 links: [cmw34-mxyy]
 created: 2026-11-29T04:55:13Z
@@ -40,3 +40,7 @@ A PR head is the reviewed revision of a branch. Recurrence owners identify which
 **2026-11-29T05:21:55Z**
 
 At 5d08e76 the first combined suite had 3406 passes and one failing published compiler record assertion in 607.373 seconds. ExteriorPort is now an immutable compiled record and compiler compatibility export. The compiler/compact/recurrence focus passed 103 checks. Interval Studio import, editing and export passed focused checks; outstanding worker support is cmw34-mxyy. The earlier failure remains in the runtime history.
+
+**2026-11-29T05:32:19Z**
+
+Corrective integrated short suite at 9929139 passed all 3,409 selected tests with four workers, zero failures and 18 warnings. Dashboard wall was 587.936 seconds. All 44 original heads are ancestors, and the 73 tickets closed by the constituent PR diffs remain closed. cpgh-81gw, cff-5edo and clr-xtni retain their selected PR ticket bytes. cmw2-jc7i remains open on both downstream dependency lists. tk dep cycle and cumulative git diff --check passed. Nested plate fixed/shared/partial recurrence, bundle continuation, scope/codec replay, actual H4097 paired planning, overlay/caption geometry and public Studio interval edit/export have focused evidence. cmw34-mxyy owns interval worker execution.
