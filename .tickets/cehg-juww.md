@@ -1,6 +1,6 @@
 ---
 id: cehg-juww
-status: in_progress
+status: closed
 deps: [cpgh-tday]
 links: [cpgh-81gw]
 created: 2026-11-28T21:32:42Z
@@ -75,3 +75,13 @@ Cooper approved promoting the first-order Markov action approximation to Engine.
 **2026-11-29T01:50:48Z**
 
 Cooper clarified the default. Count action steps: H > 15 selects paired, even for a single live path. Through H = 15, preserve bounded exact inference when the path count fits; otherwise use paired on eligible chains. A path budget by itself retains the previous explicit exact request, and a sweep budget requests paired. Refuse unsupported paired geometry without launching enumeration. Exercise H15/H16 as well as dense support on the short side.
+
+**2026-11-29T02:06:11Z**
+
+Completed the production promotion at 6327bd3. Engine.plan_hybrid(state) now chooses paired variational inference whenever the chain has more than 15 action steps. Up to 15 steps the default is exact if at most 4096 live paths fit, otherwise paired. Explicit mode="paired" uses the same implementation at any horizon. A supplied path budget requests exact enumeration. At a paired step the matrix and covariance must agree across live actions. They can vary by step along with state dimension, action cardinality and goal geometry. Unsupported paired geometry raises at admission. The research harness now delegates to src/cffg.
+
+The public result exposes named marginals, all adjacent pairs, the absolute variational score, expected goal and action costs, joint path entropy and convergence or exhaustion. The score follows D3.6. The host implementation can refuse unresolved probabilities and Gaussian projections. Tests exercise translated observations, conflicting duplicate readings, rotated flat directions, real float32/64 source, scoped selectors, changing dimensions, DATA rebinding, multiple/root/missing goals, serialized reload and both Engine schedules. The destination switch at H2 and the separated endpoint limitation from the research ticket were reproduced through the public API.
+
+H15 and H16 with precisely four supported paths choose exact and paired respectively. H13 with 8192 paths chooses paired. Long horizon with action-dependent A/Q refused in auto and returned the correct analytic marginals with explicit exact inference. The opt-in 4097-step binary chain returned all 4096 adjacent pairs and a terminal-goal-dependent first action in two sweeps, matching an analytic reference. This fixture qualifies propagation and scaling; the delayed dependence limitation remains. Independent validation of the opposing-row numerical case now rejects unresolved odds. Normal translated controls preserved both action probabilities and the objective components.
+
+Validation at 6327bd3: canonical dashboard short suite 2888 passed, zero failures, four workers, 426.833 s. Separate opt-in H4097 passed. Focused API/legacy research checks passed. The checked-in runtime entry identifies the tested commit. No follow-on research requested.
