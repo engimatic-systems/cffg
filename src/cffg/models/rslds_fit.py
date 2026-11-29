@@ -10,7 +10,7 @@ posteriors.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 import time
 
@@ -20,6 +20,7 @@ import numpy as np
 from cffg import conj
 from cffg.compiler import compile_template
 from cffg.core import Template
+from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
 from cffg.engine import Engine, RunResult, RunStatus, State, _replace
 from cffg.learn import Learnables
 from cffg.models.coordinate_fit import (
@@ -51,6 +52,7 @@ from cffg.models.rslds_init import (
     _validate_initialization,
     _validate_observations,
 )
+from cffg.models.rslds_recurrence import coefficient_shape
 
 
 @dataclass(frozen=True)
@@ -61,9 +63,13 @@ class RSLDSFitPriors:
     dynamics: tuple[conj.MNIW, ...]
     recurrence: conj.PGWeights
     emission: conj.MNIW
+    recurrence_tree: RecurrenceTree | None = field(default=None, kw_only=True)
 
     def model_prior(self) -> RSLDSLearning:
-        return RSLDSLearning(self.initial_alpha, self.dynamics, self.recurrence)
+        return RSLDSLearning(
+            self.initial_alpha, self.dynamics, self.recurrence,
+            recurrence_tree=self.recurrence_tree,
+        )
 
     def learning_priors(self) -> dict[str, object]:
         return {
@@ -83,10 +89,13 @@ def vague_rslds_fit_priors(
     dynamics_scale: float = 1.0,
     recurrence_strength: float = 1e-3,
     emission_scale: float = 1.0,
+    recurrence_tree: RecurrenceTree | None = None,
+    recurrence_owners: RecurrenceOwners | None = None,
 ) -> RSLDSFitPriors:
     """Construct proper weak priors for all fitted parameter families."""
     if not np.isfinite(initial_strength) or initial_strength <= 0:
         raise ValueError("initial_strength must be finite and positive")
+    coefficient_shape(regimes, recurrence_tree, recurrence_owners)
     return RSLDSFitPriors(
         initial_alpha=np.full(regimes, initial_strength, dtype=np.float64),
         dynamics=tuple(
@@ -94,11 +103,12 @@ def vague_rslds_fit_priors(
             for _ in range(regimes)
         ),
         recurrence=conj.vague_pg_weights(
-            regimes, latent_dimension, strength=recurrence_strength
+            regimes, latent_dimension, strength=recurrence_strength, owners=recurrence_owners
         ),
         emission=conj.vague_mniw(
             observation_dimension, latent_dimension, scale=emission_scale
         ),
+        recurrence_tree=recurrence_tree,
     )
 
 
@@ -201,10 +211,19 @@ def _validate_priors(
     regimes: int,
     latent_dimension: int,
     observation_dimension: int,
+    recurrence_tree: RecurrenceTree | None = None,
+    recurrence_owners: RecurrenceOwners | None = None,
 ) -> RSLDSLearning:
     model = priors.model_prior()
     if model.regimes != regimes or model.dimension != latent_dimension:
         raise ValueError("model priors do not match the requested regimes and dimension")
+    owners = recurrence_owners or RecurrenceOwners.source_specific(regimes)
+    if model.recurrence.owners != owners:
+        raise ValueError("recurrence prior ownership differs from the requested model")
+    if model.recurrence_tree is not None and model.recurrence_tree != (
+        recurrence_tree or RecurrenceTree.decision_list(regimes)
+    ):
+        raise ValueError("recurrence prior tree differs from the requested model")
     if priors.emission.m.shape != (
         observation_dimension,
         latent_dimension + 1,
@@ -412,6 +431,8 @@ def fit_rslds(
     schedule: str = "auto",
     damp: float = 0.0,
     max_inner_retries: int = 2,
+    recurrence_tree: RecurrenceTree | None = None,
+    recurrence_owners: RecurrenceOwners | None = None,
 ) -> RSLDSFitResult:
     """Fit one rSLDS sequence without receiving generating variables.
 
@@ -425,6 +446,9 @@ def fit_rslds(
     A finite exhausted inner solve may restart from the same state with a
     larger convex update step, up to ``max_inner_retries`` times. The terminal
     state is inferred once after the last parameter replacement.
+
+    Explicit recurrence tree and owner arguments are passed to the initializer.
+    The recurrence prior must use the same ownership as the fitted model.
     """
     observations = _validate_observations(observations)
     if max_outer_iterations <= 0 or max_inner_iterations <= 0:
@@ -440,40 +464,38 @@ def fit_rslds(
     if not np.isfinite(outer_tolerance) or outer_tolerance <= 0:
         raise ValueError("outer_tolerance must be finite and positive")
 
+    coefficient_shape(regimes, recurrence_tree, recurrence_owners)
     _validate_priors(
         priors,
         regimes=regimes,
         latent_dimension=latent_dimension,
         observation_dimension=observations.shape[1],
+        recurrence_tree=recurrence_tree,
+        recurrence_owners=recurrence_owners,
     )
     started = time.perf_counter()
+    # The default decision list also accepts initializers with the original signature.
+    layout = {}
+    if recurrence_tree is not None:
+        layout["recurrence_tree"] = recurrence_tree
+    if recurrence_owners is not None:
+        layout["recurrence_owners"] = recurrence_owners
     initialization = _validate_initialization(
         initializer(
             observations.copy(),
             regimes=regimes,
             latent_dimension=latent_dimension,
             key=key,
+            **layout,
         ),
         regimes=regimes,
         latent_dimension=latent_dimension,
         observation_dimension=observations.shape[1],
+        **layout,
     )
     initialization_seconds = time.perf_counter() - started
     arrays = initialization.arrays()
-    template, model_arrays = rslds(
-        n_steps=observations.shape[0],
-        dynamics_matrix=arrays["dynamics_matrix"],
-        dynamics_offset=arrays["dynamics_offset"],
-        dynamics_covariance=arrays["dynamics_covariance"],
-        recurrence_weights=arrays["recurrence_weights"],
-        recurrence_offsets=arrays["recurrence_offsets"],
-        emission_matrix=arrays["emission_matrix"],
-        emission_covariance=arrays["emission_covariance"],
-        initial_state_mean=arrays["initial_state_mean"],
-        initial_state_covariance=arrays["initial_state_covariance"],
-        initial_regime_probability=arrays["initial_regime_probability"],
-        emission_offset=arrays["emission_offset"],
-    )
+    template, model_arrays = rslds(n_steps=observations.shape[0], **arrays, **layout)
     started = time.perf_counter()
     engine = Engine(compile_template(template, arrays=model_arrays), schedule=schedule)
     compile_seconds = time.perf_counter() - started
@@ -624,7 +646,7 @@ def fit_rslds(
             )
             residual = runtime_residual.maximum
             functional_residual = transition_residual(
-                current_points, candidate_points, probe_states
+                current_points, candidate_points, probe_states, **layout
             )
             candidate_scales = _parameter_scales(candidate_points)
             decision = coordinate_decision(

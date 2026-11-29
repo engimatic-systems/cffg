@@ -667,6 +667,35 @@ edge binding. Neither pass serializes those indexes or rescans the complete
 template for each variable. The incidence work is therefore `O(V + I + P)` in
 variables, factor endpoints, and ports.
 
+The generative destination tree lives on `FactorSpec.recurrence_tree` and the
+source-regime by preorder-gate map on `FactorSpec.recurrence_owners`. Schema
+1.3 stores each gate's identity and ordered children, every destination label,
+and every owner index. Schema 1.2 restores its declared tree with independent
+source-specific coefficients. Earlier recurrence documents restore an ordered
+decision list with the same independent owners. The bundle verifies its stored
+source document hash before migration. Topology- and owner-aware edit tags
+preserve both declarations through scoping, plate grounding and edits.
+
+Each recurrence parameter bank resolves a role and point shape to a stack of
+distinct named blobs. Two readers of a shared blob address the same stack row.
+A factor gathers the coefficient row for each use from its ordered map.
+Numerical equality never establishes parameter sharing. Learning reduces
+signed gate counts and curvature by owner before forming outer products.
+The generic learner adds factor contributions in float64 and installs each
+owner's posterior mean. The learning descriptor binds the tree and ordered
+owner map to the named readers and stored prior/posterior arrays.
+Recurrence groups share their ordered child indices across factors with the
+same regime size, drive dimension and branch map. A preorder pass accumulates
+bounded log scores at each leaf. A reverse pass sums the joint regime mass in
+each subtree to recover gate exposure and signed success. Both passes use
+quadratic scratch in the number of regimes. The table adds two 32-bit node
+indices per gate to the compiled plan. Decision lists use the original prefix
+sums. Internal gates add no message slots, parameters beyond the supplied
+coefficients, or Bethe edge entropies. The resource estimator counts the
+resulting state and parameter buffers. The child table is static plan data.
+The categorical component classification around a recurrence is separate
+from this within-factor tree.
+
 The repeated rSLDS slice has no private IR or rule path. Ordinary arena grouping
 lowers its `recurrence_link`, `gaussian_mixture_linear`, `gaussian_linear`, and
 equality members into a constant number of shape-batched operation bodies as
@@ -914,8 +943,19 @@ singleton-product fallback. Its diagnostic scalars identify the failed
 predicate and its dtype-scaled bound. The generic
 `pg_weights/recurrence_link` learning pairing pools those statistics into
 `conj.PGWeights` outside JIT and rolls its posterior mean into the next trial.
-Its arrays retain source-regime, stick, and augmented drive-coordinate axes;
-role-bearing addresses write separate weights and offsets.
+The default coefficient arrays have source, gate and augmented drive-coordinate
+axes. A shared or permuted owner layout stores one vector per owner. The
+serialized mapping assigns each source and gate to its coefficient vector.
+Role-bearing addresses write separate weights and offsets.
+
+The public `rslds` builder passes its declared `RecurrenceTree` and
+`RecurrenceOwners` to the recurrence factors. `fit_rslds` checks this layout
+against the initializer and prior. JSON preserves signed branch roles and leaf
+labels, and the learned bundle restores the same parameter owners and state.
+`test_rslds_topology_workflow.py` exercises the public fixed model, serialized
+models and observation-only fit. The independent benchmark scorer replays
+training observations with the fitted point parameters in a particle filter,
+then scores each new observation before conditioning on it.
 
 `cffg.models.rslds` is the end-to-end composition boundary. Its serialized
 template uses one `recurrence_link(z[t+1], z[t], x[t])`, a

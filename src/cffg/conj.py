@@ -14,6 +14,8 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from cffg.core.recurrence_tree import RecurrenceOwners
+
 from cffg import ef
 from cffg._column_precision import dense_precision, scaled_root
 from cffg._conj_sampling import sample_joint as _sample_joint
@@ -548,27 +550,24 @@ def _batched_psd(name: str, matrices: np.ndarray) -> np.ndarray:
 
 
 @dataclass(frozen=True)
-class PGWeights:
-    """Independent Gaussian posteriors over recurrence coefficients.
+class _GateGaussian:
+    """Gaussian natural rows, after a learner has validated their identity."""
 
-    The final coefficient axis is augmented as ``[R_il; r_il]`` for source
-    regime ``i`` and stick ``l``. Parameters are stored in Gaussian natural
-    form so independent factor occurrences add without an intermediate solve.
-    """
-
-    eta: np.ndarray  # [K, K-1, d+1]
-    precision: np.ndarray  # [K, K-1, d+1, d+1]
+    eta: np.ndarray
+    precision: np.ndarray
 
     def __post_init__(self):
         eta = np.asarray(self.eta, dtype=np.float64)
         precision = np.asarray(self.precision, dtype=np.float64)
-        if eta.ndim != 3:
-            raise ValueError(f"eta must have shape [K,K-1,d+1], got {eta.shape}")
-        regimes, sticks, augmented_dimension = eta.shape
-        if regimes < 2 or sticks != regimes - 1 or augmented_dimension < 2:
+        if (
+            eta.ndim not in (2, 3)
+            or eta.shape[-1] < 2
+            or any(n == 0 for n in eta.shape)
+        ):
             raise ValueError(
-                "eta must have K>=2, K-1 sticks, and a positive drive dimension"
+                "eta must contain gate rows with a positive augmented drive dimension"
             )
+        augmented_dimension = eta.shape[-1]
         if precision.shape != eta.shape + (augmented_dimension,):
             raise ValueError(
                 f"precision shape {precision.shape} != {eta.shape + (augmented_dimension,)}"
@@ -579,10 +578,6 @@ class PGWeights:
         object.__setattr__(
             self, "precision", _batched_spd("precision", precision).copy()
         )
-
-    @property
-    def regimes(self) -> int:
-        return self.eta.shape[0]
 
     @property
     def dimension(self) -> int:
@@ -620,7 +615,7 @@ class PGWeights:
         axes = tuple(range(len(linear_batch)))
         linear_increment = linear.sum(axis=axes) if axes else linear
         quadratic_increment = quadratic.sum(axis=axes) if axes else quadratic
-        return PGWeights(
+        return replace(self,
             eta=self.eta + linear_increment,
             precision=self.precision + quadratic_increment,
         )
@@ -638,6 +633,39 @@ class PGWeights:
         """Point weights and offsets consumed by the next inference state."""
         mean = self.mean()
         return mean[..., :-1].copy(), mean[..., -1].copy()
+
+
+@dataclass(frozen=True)
+class PGWeights(_GateGaussian):
+    """Gaussian coefficient priors or posteriors with explicit row identity.
+
+    Canonical source-specific storage uses [K, K-1, d+1]. Shared or permuted
+    coefficient owners use [O, d+1]; the final coordinate is the intercept.
+    """
+
+    owners: RecurrenceOwners | None = None
+
+    def __post_init__(self):
+        super().__post_init__()
+        owners = self.owners
+        if owners is None:
+            if self.eta.ndim != 3:
+                raise ValueError(
+                    "compact coefficients require an explicit recurrence owner map"
+                )
+            owners = RecurrenceOwners.source_specific(self.eta.shape[0])
+        if (
+            not isinstance(owners, RecurrenceOwners)
+            or self.eta.shape[:-1] != owners.coefficient_shape
+        ):
+            raise ValueError(
+                "PG coefficient shape must agree with the recurrence owners"
+            )
+        object.__setattr__(self, "owners", owners)
+
+    @property
+    def regimes(self) -> int:
+        return len(self.owners.indices)
 
 
 def vague_niw(d: int, scale: float = 1.0) -> NIW:
@@ -658,6 +686,7 @@ def vague_pg_weights(
     regimes: int,
     dimension: int,
     strength: float = 1e-3,
+    *, owners: RecurrenceOwners | None = None,
 ) -> PGWeights:
     """Proper weak zero-mean prior for recurrence stick coefficients.
 
@@ -669,9 +698,13 @@ def vague_pg_weights(
     if not np.isfinite(strength) or strength <= 0:
         raise ValueError("PG prior strength must be finite and positive")
     augmented_dimension = dimension + 1
-    eta = np.zeros((regimes, regimes - 1, augmented_dimension))
+    if owners is None:
+        owners = RecurrenceOwners.source_specific(regimes)
+    if not isinstance(owners, RecurrenceOwners) or len(owners.indices) != regimes:
+        raise ValueError("PG owner map must match the regime count")
+    eta = np.zeros((*owners.coefficient_shape, augmented_dimension))
     precision = np.broadcast_to(
         strength * np.eye(augmented_dimension),
-        (regimes, regimes - 1, augmented_dimension, augmented_dimension),
+        (*eta.shape, augmented_dimension),
     ).copy()
-    return PGWeights(eta=eta, precision=precision)
+    return PGWeights(eta=eta, precision=precision, owners=owners)

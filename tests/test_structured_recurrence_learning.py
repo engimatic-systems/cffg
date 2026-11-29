@@ -95,7 +95,7 @@ def test_public_pair_and_learning_match_independent_chain_oracle(card):
 
 
 def test_gaussian_message_and_learning_share_pair_masses_bit_for_bit():
-    engine, result, _exact, _weights, _offsets, tolerance = _run_chain(
+    engine, result, _exact, weights, offsets, tolerance = _run_chain(
         3, np.float64
     )
     pairs = engine.recurrence_pair_beliefs(result.state)
@@ -112,15 +112,13 @@ def test_gaussian_message_and_learning_share_pair_masses_bit_for_bit():
                 engine.arena.g_lam_indices(group.drive_scatter, group.dim)
             ]
         )
-        weights = np.asarray(result.state.params[group.name + ":weights"])
-        offsets = np.asarray(result.state.params[group.name + ":offsets"])
         for index, name in enumerate(group.members):
             pair = pairs[name]
             expected = recurrence.structured_gaussian_message(
                 pair["pair_probability"],
                 pair["omega"],
-                weights[index],
-                offsets[index],
+                weights,
+                offsets,
             )
             np.testing.assert_allclose(
                 actual_eta[index], expected.eta, atol=tolerance

@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from typing import NamedTuple
 
 import jax
+import jax.numpy as jnp
 
 from cffg.compiled import (
     ConstraintPlan,
@@ -80,9 +81,14 @@ def hybrid_parameters(plan: HybridGfePlan, values: Parameters) -> HybridParamete
 def recurrence_parameters(
     plan: RecurrencePlan, values: Parameters
 ) -> RecurrenceParameters:
-    return RecurrenceParameters(
-        values[plan.name + ":weights"], values[plan.name + ":offsets"]
-    )
+    weights, offsets = (values[key] for key in plan.parameter_keys)
+    if plan.parameter_rows is not None:
+        w_rows, b_rows = jnp.asarray(plan.parameter_rows)
+        weights, offsets = weights[w_rows], offsets[b_rows]
+    if plan.owner_indices is not None:
+        owners = jnp.asarray(plan.owner_indices)
+        weights, offsets = weights[:, owners], offsets[:, owners]
+    return RecurrenceParameters(weights, offsets)
 
 
 def precision_mean(plan: PrecGroupPlan, values: Parameters) -> jax.Array:

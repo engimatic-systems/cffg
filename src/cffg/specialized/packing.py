@@ -155,16 +155,53 @@ def pack_mixture(template, draft, resolved):
     return declared_parameters(draft.arrays, packed)
 
 
-def pack_recurrence(template, draft, resolved):
-    group = draft.plan
-    packed = _stack_recurrence_params(
-        template,
-        group.cards[0],
-        group.dim,
-        group.members,
-        requirement_arrays(draft.arrays, resolved),
-    )
-    return declared_parameters(draft.arrays, packed)
+def _recurrence_value(member, value, shape):
+    _expect(member, value, shape)
+    if not np.all(np.isfinite(value)):
+        raise CompileError(
+            f"factor {member!r}: recurrence weights and offsets must be finite"
+        )
+    return value
+
+
+def _stack_recurrence_params(template, card, drive_dim, members, resolved):
+    """Collect source rows per member for the historical compiler helper."""
+    result = {"weights": [], "offsets": []}
+    for name in members:
+        f = template.factors[name]
+        shape = (
+            (card, card - 1)
+            if f.recurrence_owners is None
+            else f.recurrence_owners.coefficient_shape
+        )
+        for role, dims in (("weights", (*shape, drive_dim)), ("offsets", shape)):
+            result[role].append(
+                _recurrence_value(name, resolved[f.param_blobs[role]], dims)
+            )
+    return {role: np.stack(values) for role, values in result.items()}
+
+
+def pack_recurrences(drafts, resolved):
+    """Fill the coefficient banks declared by all recurrence readers."""
+    blocks = {}
+    for draft in drafts:
+        group = draft.plan
+        shape = (
+            (group.owner_count,)
+            if group.owner_count
+            else (group.cards[0], group.cards[0] - 1)
+        )
+        shapes = {"weights": (*shape, group.dim), "offsets": shape}
+        sources = {(item.factor, item.role): item.blob for item in draft.arrays.inputs}
+        for member in draft.arrays.members:
+            for role, runtime in member.runtime.items():
+                rows = blocks.setdefault(runtime.key, {})
+                row = member.role_indices[role]
+                if row in rows:
+                    continue
+                value = resolved[sources[member.member, role]]
+                rows[row] = _recurrence_value(member.member, value, shapes[role])
+    return {key: np.stack([rows[i] for i in range(len(rows))]) for key, rows in blocks.items()}
 
 
 def pack_precision(template, draft, resolved):
@@ -240,33 +277,6 @@ def _stack_prec_means(
             )
         means.append(arr.reshape(1))
     return np.stack(means)
-
-
-def _stack_recurrence_params(
-    t: Template,
-    card: int,
-    drive_dim: int,
-    members: list[str],
-    resolved: dict[str, np.ndarray],
-) -> dict[str, np.ndarray]:
-    """Stack source-specific stick weights and offsets for one plan."""
-    weights = []
-    offsets = []
-    for member in members:
-        factor = t.factors[member]
-        member_weights = resolved[factor.param_blobs["weights"]]
-        member_offsets = resolved[factor.param_blobs["offsets"]]
-        _expect(member, member_weights, (card, card - 1, drive_dim))
-        _expect(member, member_offsets, (card, card - 1))
-        if not (
-            np.all(np.isfinite(member_weights)) and np.all(np.isfinite(member_offsets))
-        ):
-            raise CompileError(
-                f"factor {member!r}: recurrence weights and offsets must be finite"
-            )
-        weights.append(member_weights)
-        offsets.append(member_offsets)
-    return {"weights": np.stack(weights), "offsets": np.stack(offsets)}
 
 
 def _log_of(arr: np.ndarray) -> np.ndarray:

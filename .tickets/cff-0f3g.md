@@ -1,6 +1,6 @@
 ---
 id: cff-0f3g
-status: open
+status: closed
 deps: [cff-9vab]
 links: [cff-dlrj, cff-nkbj]
 created: 2026-08-10T02:58:08Z
@@ -134,3 +134,7 @@ speed=whole-model runtime rather than path depth alone; intended=the contextual
 assignments in this note; explicit_owner=the named child capability owner;
 only=the epic's joint-milestone scope; deferred=softmax and uncommitted roadmap
 expansion.
+
+**2026-11-28T17:50:09Z**
+
+Audited all eight outcomes against the stacked review sources. cff-4sor supplies the derivation and independent signed-path oracle; 796c4a1 carries its previously reviewed closure from 3947849. cff-602p supplies explicit serialized topology and decision-list migration, cff-lv65 the fixed-parameter D9 message/ledger path, cff-4c7t the source/gate ownership, conjugate statistics and restart. cff-9vab added public end-to-end and empirical comparison checks. Builders keep tree and owner identity in the generative model; list compatibility, literal support and failure handling retain their tested contracts. Destination-softmax remains separate. The capability and its comparison are complete for review. Bounded data support neither a cold throughput benefit nor a general gain in state or regime recovery from balancing. Qualification and raw costs are in cff-9vab.

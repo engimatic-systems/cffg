@@ -8,6 +8,9 @@ from typing import Protocol
 import jax
 import numpy as np
 
+from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
+from cffg.models.rslds_recurrence import coefficient_shape, initial_offsets
+
 
 @dataclass(frozen=True)
 class RSLDSInitialization:
@@ -42,6 +45,8 @@ class RSLDSInitializer(Protocol):
         regimes: int,
         latent_dimension: int,
         key: jax.Array,
+        recurrence_tree: RecurrenceTree | None = None,
+        recurrence_owners: RecurrenceOwners | None = None,
     ) -> RSLDSInitialization: ...
 
 
@@ -155,7 +160,9 @@ class PCAARHMMInitializer:
 
     PCA fixes an observation-derived latent coordinate system. K-means on
     consecutive latent pairs assigns regime labels, after which regularized
-    local autoregressions initialize the switching dynamics. The emission
+    local autoregressions initialize the switching dynamics. Each ordered pair
+    of regime labels receives the transition pseudocount. Gate offsets are the
+    log odds of their owners' pooled accept and reject counts. The emission
     covariance uses the probabilistic-PCA isotropic residual variance, because
     the raw PCA residual covariance is singular in the retained directions.
     The explicit JAX key selects the initial cluster centers and is the only
@@ -187,6 +194,8 @@ class PCAARHMMInitializer:
         regimes: int,
         latent_dimension: int,
         key: jax.Array,
+        recurrence_tree: RecurrenceTree | None = None,
+        recurrence_owners: RecurrenceOwners | None = None,
     ) -> RSLDSInitialization:
         observations = _validate_observations(observations)
         steps, observation_dimension = observations.shape
@@ -198,6 +207,7 @@ class PCAARHMMInitializer:
             )
         if steps - 1 < regimes:
             raise ValueError("initializer needs at least one transition per regime")
+        gate_shape = coefficient_shape(regimes, recurrence_tree, recurrence_owners)
 
         observation_mean = np.mean(observations, axis=0)
         centered = observations - observation_mean
@@ -255,13 +265,7 @@ class PCAARHMMInitializer:
             dtype=states.dtype,
         )
         np.add.at(counts, (labels[:-1], labels[1:]), 1.0)
-        transition = counts / np.sum(counts, axis=1, keepdims=True)
-        recurrence_offsets = np.empty((regimes, regimes - 1), dtype=states.dtype)
-        for source in range(regimes):
-            for stick in range(regimes - 1):
-                remaining = np.sum(transition[source, stick:])
-                accept = transition[source, stick] / remaining
-                recurrence_offsets[source, stick] = np.log(accept) - np.log1p(-accept)
+        recurrence_offsets = initial_offsets(counts, recurrence_tree, recurrence_owners)
 
         initial_counts = np.full(
             regimes, self.transition_pseudocount, dtype=states.dtype
@@ -294,7 +298,7 @@ class PCAARHMMInitializer:
             dynamics_offset=dynamics_offset,
             dynamics_covariance=dynamics_covariance,
             recurrence_weights=np.zeros(
-                (regimes, regimes - 1, dimension), dtype=states.dtype
+                (*gate_shape, dimension), dtype=states.dtype
             ),
             recurrence_offsets=recurrence_offsets,
             emission_matrix=components.T,
@@ -312,16 +316,19 @@ def _validate_initialization(
     regimes: int,
     latent_dimension: int,
     observation_dimension: int,
+    recurrence_tree: RecurrenceTree | None = None,
+    recurrence_owners: RecurrenceOwners | None = None,
 ) -> RSLDSInitialization:
     if not isinstance(initialization, RSLDSInitialization):
         raise TypeError("initializer must return RSLDSInitialization")
     arrays = initialization.arrays()
+    gate_shape = coefficient_shape(regimes, recurrence_tree, recurrence_owners)
     expected = {
         "dynamics_matrix": (regimes, latent_dimension, latent_dimension),
         "dynamics_offset": (regimes, latent_dimension),
         "dynamics_covariance": (regimes, latent_dimension, latent_dimension),
-        "recurrence_weights": (regimes, regimes - 1, latent_dimension),
-        "recurrence_offsets": (regimes, regimes - 1),
+        "recurrence_weights": (*gate_shape, latent_dimension),
+        "recurrence_offsets": gate_shape,
         "emission_matrix": (observation_dimension, latent_dimension),
         "emission_offset": (observation_dimension,),
         "emission_covariance": (observation_dimension, observation_dimension),

@@ -36,7 +36,7 @@ class AddressBuilder:
                             role,
                             blob,
                             runtime.key,
-                            intent.index,
+                            intent.index if intent.role_indices is None else intent.role_indices[role],
                             runtime.transform,
                             runtime.probability_axis,
                             runtime.permutation,
@@ -66,6 +66,7 @@ def resolve_learnables(
     readers can supply statistics; an explicit source list can narrow that
     selection. GFE composites are write-only in declared learning because they
     own their parameter-message updates separately."""
+    from cffg.core.recurrence_tree import recurrence_layout
     from cffg.learn import FAMILIES
     from cffg.learning_schema import persistent_schema
 
@@ -123,6 +124,7 @@ def resolve_learnables(
 
         targets: list[LearnTarget] = []
         sources: list[str] = []
+        layout = recurrence_layout(t, readers) if spec.family == "pg_weights" else ()
         for r in readers:
             if r not in member_of:
                 raise CompileError(
@@ -176,7 +178,8 @@ def resolve_learnables(
                 raise CompileError(f"learnable {name!r}: incompatible or empty transition support")
         plan = LearnPlan(
             name, spec.family, ftype, shapes, tuple(sources), tuple(targets),
-            spec.semantic_identity, spec.change_hazard, support,
+            spec.semantic_identity, change_hazard=spec.change_hazard,
+            transition_support=support, recurrence_layout=layout,
         )
         try:
             persistent_schema(plan, family)

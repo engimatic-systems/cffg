@@ -19,7 +19,7 @@ from cffg.specialized.packing import (
     pack_hybrid_gfe,
     pack_mixture,
     pack_precision,
-    pack_recurrence,
+    pack_recurrences,
     pack_transition_gfe,
     parameter_priors,
 )
@@ -118,8 +118,8 @@ def resolve_compile_data(
     for draft in specialized.mixtures:
         parameters.update(pack_mixture(template, draft, resolved))
         add(draft.arrays)
+    parameters.update(pack_recurrences(specialized.recurrence, resolved))
     for draft in specialized.recurrence:
-        parameters.update(pack_recurrence(template, draft, resolved))
         add(draft.arrays)
     for draft in specialized.precision:
         parameters.update(pack_precision(template, draft, resolved))
