@@ -1,6 +1,6 @@
 ---
 id: cmw2-3up1
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-11-29T04:40:46Z
@@ -32,3 +32,9 @@ The separate rollout qualification remains paused in cmw2-jc7i. The frozen AXIOM
 ## Definitions
 
 A pull request head identifies the reviewed revision. A merge commit preserves that revision in the history of the target branch.
+
+## Notes
+
+**2026-11-29T04:50:25Z**
+
+Integrated all 23 requested heads in dependency order from main at 150e49b. The source at 44d81d8 passed 3,025 selected tests, with 17 warnings and zero failures. The four-worker dashboard and its runtime history record the combined run. The ledger, schedule and import checks passed 61 focused cases, and the interval public API passed 11 focused cases. The original stopped cff-g7rc ticket from #267 and rejected candidate receipt from #258 are byte-identical in the integrated tree. tk dep cycle passed.
