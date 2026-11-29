@@ -2,7 +2,7 @@
 id: cmw34-tpsa
 status: in_progress
 deps: []
-links: []
+links: [cmw34-mxyy]
 created: 2026-11-29T04:55:13Z
 type: chore
 priority: 1
