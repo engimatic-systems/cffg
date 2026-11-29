@@ -85,8 +85,14 @@ def test_signed_ledger_public_schedules_and_bundle(tmp_path, d, dtype):
             run = engine.run(state, 5, tol=tol)
             got = run.require_converged()
             signed = engine.interval_ledger(got)
+            breakdown = engine.fe_breakdown(got)
+            assert {(row.owner_kind, row.owner_name): row.total for row in breakdown.entries} == {
+                (kind, name): total
+                for kind, group in (("factor", "nodes"), ("boundary", "boundaries"), ("edge_entropy", "edges"))
+                for name, total in signed[group].items()
+            }
             np.testing.assert_allclose(
-                [engine.bfe(got), run.fe_trace[-1], signed["total"]],
+                [engine.bfe(got), run.fe_trace[-1], signed["total"], breakdown.total],
                 expected,
                 atol=tol,
                 rtol=0,
@@ -135,6 +141,8 @@ def test_capacity_improper_and_zero_normalizers_are_distinct():
         and bad.failure.reason == "interval_improper"
         and not bad.fe_trace
     )
+    with pytest.raises(ValueError, match="IMPROPER"):
+        engine.fe_breakdown(bad.state)
     got = engine.run(engine.bind_data(state, {"read": obs}), 1, tol=1e-8)
     np.testing.assert_allclose(got.fe_trace, [-np.log(1.5)])
     zero = obs._replace(count=np.zeros(1, np.int32))
@@ -142,6 +150,30 @@ def test_capacity_improper_and_zero_normalizers_are_distinct():
     assert impossible.status == RunStatus.INFEASIBLE and impossible.fe_trace == (
         np.inf,
     )
+    proof = engine.fe_breakdown(impossible.state)
+    assert proof.total == np.inf
+    assert [(row.owner_kind, row.owner_name) for row in proof.entries] == [
+        ("support", "empty_exact_support")
+    ]
+
+
+def test_interval_lint_and_categorical_sensing(monkeypatch):
+    from cffg import compiler
+    from cffg.core.model_lint import LintFinding
+
+    def findings(template):
+        assert template.name == "piecewise_sensor"
+        return (LintFinding("fixture", "sensor", "post-assembly finding"),)
+
+    monkeypatch.setattr(compiler, "_lint_validated", findings)
+    template, arrays, _ = fixture()
+    with pytest.warns(UserWarning, match="post-assembly finding"):
+        engine = Engine(compile_template(template, arrays=arrays, lint=True))
+    state = engine.init_state()
+    with pytest.raises(ValueError, match="must be a categorical edge"):
+        engine.eig(state, "x", ["read"])
+    with pytest.raises(KeyError, match="unknown query edge"):
+        engine.eig(state, "typo", ["read"])
 
 
 def test_colony_updates_keep_member_parameters_evidence_and_status_separate():

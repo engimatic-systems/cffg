@@ -11,6 +11,7 @@ from cffg import intervals as iv
 from cffg.engine import Engine
 from cffg.interval_execution import IntervalState, edge_belief, ledger, propagate
 from cffg.interval_plan import check_boundaries, host_cells
+from cffg.readouts import energy
 from cffg.readouts.selection import selected_edges
 from cffg.runtime_types import FailureDiagnostic, RunResult, RunStatus
 from cffg.schedule import Schedule
@@ -303,27 +304,37 @@ class IntervalEngine(Engine):
 
     objective = bfe
 
-    def interval_ledger(self, state):
+    def fe_breakdown(self, state):
         factors, edges, value, code, _ = self._terms(state._replace(sources={}))
+        if code == iv.IntervalStatus.INFEASIBLE:
+            return energy.infeasible()
         if code != iv.IntervalStatus.OK:
             raise ValueError(
                 f"undefined interval ledger: {iv.IntervalStatus(int(code)).name}"
             )
-        n = len(self.arena.nodes)
-        return {
-            "nodes": dict(
-                zip(
-                    (node.name for node in self.arena.nodes),
-                    map(float, factors[:n]),
-                    strict=True,
-                )
-            ),
-            "boundaries": dict(
-                zip(self.arena.ports, map(float, factors[n:]), strict=True)
-            ),
-            "edges": dict(zip(self.arena.edges, map(float, edges), strict=True)),
-            "total": float(value),
+        nodes = tuple(node.name for node in self.arena.nodes)
+        n = len(nodes)
+        blocks = {
+            (0, "factor", nodes, ""): (factors[:n], {}),
+            (1, "boundary", tuple(self.arena.ports), ""): (factors[n:], {}),
+            (2, "edge_entropy", tuple(self.arena.edges), ""): (edges, {}),
         }
+        return energy.unpack(value, blocks)
+
+    def interval_ledger(self, state):
+        breakdown = self.fe_breakdown(state)
+        if breakdown.total == np.inf:
+            raise ValueError("undefined interval ledger: INFEASIBLE")
+        owners = {"factor": "nodes", "boundary": "boundaries", "edge_entropy": "edges"}
+        ledger = {name: {} for name in owners.values()}
+        for row in breakdown.entries:
+            ledger[owners[row.owner_kind]][row.owner_name] = row.total
+        return {**ledger, "total": breakdown.total}
+
+    def eig(self, state, query_edge, ports):
+        if query_edge not in self.arena.edges:
+            raise KeyError(f"unknown query edge {query_edge!r}")
+        raise ValueError(f"query {query_edge!r} must be a categorical edge")
 
     def interval_marginals(self, state, edges=None):
         names = (

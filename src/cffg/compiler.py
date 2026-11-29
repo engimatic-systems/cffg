@@ -126,19 +126,20 @@ def compile_template(
     t = expand_plates(t)
     validate(t)
     if any(v.interval_dim for v in t.variables.values()):
-        return compile_interval_forest(t, arrays, root, semiring)
-    topology = build_topology(t)
-    try:
-        registry = snapshot_registry(t)
-    except (ValueError, TypeError, KeyError) as error:
-        raise CompileError(str(error)) from error
-    claims = discover_specialized(t, topology, semiring, registry)
-    validate_admission(t.name, claims)
-    registered = lower_registered(t, topology, claims, semiring, registry)
-    drafts = complete_specialized(claims, OrdinaryMembership(registered.bp_members))
-    data = resolve_compile_data(t, arrays, root, topology, registered, drafts)
+        arena = compile_interval_forest(t, arrays, root, semiring)
+    else:
+        topology = build_topology(t)
+        try:
+            registry = snapshot_registry(t)
+        except (ValueError, TypeError, KeyError) as error:
+            raise CompileError(str(error)) from error
+        claims = discover_specialized(t, topology, semiring, registry)
+        validate_admission(t.name, claims)
+        registered = lower_registered(t, topology, claims, semiring, registry)
+        drafts = complete_specialized(claims, OrdinaryMembership(registered.bp_members))
+        data = resolve_compile_data(t, arrays, root, topology, registered, drafts)
 
-    arena = assemble_arena(topology, registered, drafts, data, semiring)
+        arena = assemble_arena(topology, registered, drafts, data, semiring)
     if lint:
         import warnings
 
