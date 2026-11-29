@@ -24,7 +24,7 @@ from cffg.agent import RollingAgent as CanonicalRollingAgent
 from cffg.bundle import load_bundle as canonical_load_bundle
 from cffg.bundle import save_bundle as canonical_save_bundle
 from cffg.compiler import compile_template as canonical_compile_template
-from cffg.conj import MNIW, NIW
+from cffg.conj import MNIW, NIW, SquareRootMNIW
 from cffg.core import BlobRef, FactorSpec, PlateSpec, Template, VariableSpec
 from cffg.engine import Engine as CanonicalEngine
 from cffg.engine import RunStatus as CanonicalRunStatus
@@ -173,6 +173,7 @@ def test_top_level_facade_reexports_only_canonical_owners():
         "HostileInputs": cffg.kernels.HostileInputs,
         "LoadedBundle": cffg.bundle.LoadedBundle,
         "MNIW": MNIW,
+        "SquareRootMNIW": SquareRootMNIW,
         "MeanImplementation": cffg.MeanImplementation,
         "MeanTrainer": CanonicalMeanTrainer,
         "NIW": NIW,
