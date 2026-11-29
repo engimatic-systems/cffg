@@ -1,6 +1,7 @@
 """Persistent experiment requests and replayable events from isolated worker processes."""
 
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,10 @@ import sys
 from threading import Lock
 import time
 from uuid import uuid4
+from zipfile import ZipFile
+
+from cffg.compiler import _has_interval_variables
+from cffg.core.serialize import from_json
 
 from .library import identifier
 from .models import json_bytes
@@ -74,12 +79,18 @@ class Jobs:
             revision = self.library.revision(spec["model"], spec["revision"])
             if spec["revision"] != revision:
                 raise ValueError("Select the model's own revision")
+            bundle = self.library.bundle(spec["model"], revision)
+            with ZipFile(BytesIO(bundle)) as archive:
+                template = from_json(archive.read("model.json"))
+            if _has_interval_variables(template):
+                raise ValueError(
+                    f"Studio {spec['kind']} jobs do not support interval forests. "
+                    "Use the native Engine for interval observations and beliefs."
+                )
             if spec.get("tape"):
                 other = self.folder(spec["tape"]) / "tape.json"
                 (folder / "tape.json").write_bytes(other.read_bytes())
-            (folder / "model.cffgz").write_bytes(
-                self.library.bundle(spec["model"], revision)
-            )
+            (folder / "model.cffgz").write_bytes(bundle)
             write(folder / "request.json", spec)
             write(
                 folder / "control.json",

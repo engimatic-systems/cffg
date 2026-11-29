@@ -292,7 +292,7 @@ class Document:
             schedule=engine.schedule.kind,
             declared_work={
                 g.name: {"members": len(g.members), **g.kernel.binding.work}
-                for g in engine.arena.gauss_groups
+                for g in getattr(engine.arena, "gauss_groups", ())
                 if g.kernel and g.kernel.binding.work
             },
         )

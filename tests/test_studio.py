@@ -407,3 +407,65 @@ def test_existing_positions_follow_the_new_time_grid_unless_they_collide():
     scene, version = doc.layout_scene()
     assert version == 1
     assert len(scene.boxes()) == len(doc.template.factors)
+
+
+def test_interval_storage_counts_message_cells_host_endpoints_and_parameters():
+    import jax
+    from test_interval_forest import fixture
+
+    from cffg import Engine, compile_template
+    from cffg.estimate import estimate
+    from cffg.resource_analysis import state_storage
+
+    template, arrays, _ = fixture(dtype=np.float32)
+    engine = Engine(compile_template(template, arrays=arrays))
+    state = engine.init_state()
+    report = state_storage(state)
+    assert report["arenas"] == {
+        "interval_messages": sum(field.nbytes for message in state.messages for field in message),
+        "interval_source_endpoints": sum(field.nbytes for field in state.sources.values()),
+    }
+    assert report["parameter_bytes"] == sum(field.nbytes for field in state.params.values())
+    assert report["state_bytes"] == sum(field.nbytes for field in jax.tree.leaves(state))
+    batch = jax.tree.map(lambda field: np.stack([field, field]), state)
+    assert state_storage(batch) == state_storage(state, 2)
+    with pytest.raises(ValueError, match="Executable cost reports do not support interval"):
+        estimate(engine, calibrate=False)
+
+
+def test_studio_interval_import_edit_export_and_job_admission(tmp_path):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from test_interval_forest import fixture
+
+    from cffg.studio.server import create_app
+
+    template, arrays, _ = fixture(dtype=np.float32)
+    doc = Document(template, arrays)
+    app = create_app(tmp_path / "home", tmp_path / "repo", roots=[])
+    client = TestClient(app)
+    token = app.state.access.manage("issue", "Interval editor")["token"]
+    client.headers["authorization"] = "Bearer " + token
+    created = client.post("/v1/import/bundle", content=doc.bundle())
+    assert created.status_code == 200, created.text
+    model, rev = created.json()["id"], created.json()["revision"]
+    path = "/v1/models/" + model
+    resources = client.get(path).json()["resources"]
+    assert resources["state_bytes"] > 0 and resources["schedule"] == "two_pass"
+    edit = {"base": rev, "commands": [{"action": "rename_variable", "name": "x", "to": "latent"}]}
+    preview = client.post(path + "/transactions/preview", json=edit)
+    assert preview.status_code == 200 and preview.json()["resources"] == resources
+    saved = client.post(path + "/transactions", json=edit)
+    assert saved.status_code == 200 and saved.json()["revision"] != rev
+    exported = Document.load(client.get(path + "/export").content)
+    assert exported.template.variables["latent"].interval_dim == 1
+    for name, value in arrays.items():
+        np.testing.assert_array_equal(exported.arrays[name], value)
+
+    for kind in ("run", "trace", "profile", "simulate", "generate"):
+        request = {"model": model, "revision": rev, "kind": kind, "prompt": "test", "source": "pass"}
+        refused = client.post("/v1/runs", json=request)
+        assert refused.status_code == 422
+        assert f"{kind} jobs do not support interval forests" in refused.json()["detail"]
+    assert client.get("/v1/runs", params={"model": model}).json() == []

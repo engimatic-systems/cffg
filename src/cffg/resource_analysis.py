@@ -9,6 +9,8 @@ from time import perf_counter
 
 import jax
 
+from cffg.interval_execution import IntervalState
+
 
 STATE_ARRAYS = (
     "messages",
@@ -23,17 +25,28 @@ STATE_ARRAYS = (
 
 
 def state_storage(state, batch_size=None):
-    actual_batch = state.messages.shape[0] if state.messages.ndim > 1 else 1
+    if isinstance(state, IntervalState):
+        # Each unbatched lower-endpoint array is (dimension, capacity).
+        sample = state.messages[0].lower
+        batched = sample.ndim > 2
+        arrays = {
+            "interval_messages": sum(int(a.nbytes) for a in jax.tree.leaves(state.messages)),
+            "interval_source_endpoints": sum(int(a.nbytes) for a in state.sources.values()),
+        }
+    else:
+        sample = state.messages
+        batched = sample.ndim > 1
+        arrays = {name: int(getattr(state, name).nbytes) for name in STATE_ARRAYS}
+    actual_batch = sample.shape[0] if batched else 1
     if actual_batch < 1:
         raise ValueError("An initialized batch must contain at least one state")
-    arrays = {name: int(getattr(state, name).nbytes) for name in STATE_ARRAYS}
     parameters = {
         jax.tree_util.keystr(path): int(leaf.nbytes)
         for path, leaf in jax.tree_util.tree_flatten_with_path(state.params)[0]
     }
     if batch_size is not None:
         batch_size = operator.index(batch_size)
-        if batch_size < 1 or state.messages.ndim != 1:
+        if batch_size < 1 or batched:
             raise ValueError("Supply a positive batch size with one unbatched state")
         for group in (arrays, parameters):
             for category, nbytes in group.items():
@@ -129,6 +142,8 @@ def _backend_result(method, parse):
 def executable_reports(
     engine, state, *, damp=0.0, harden=False, batch_size=None, time_units=False
 ):
+    if isinstance(state, IntervalState):
+        raise ValueError("Executable cost reports do not support interval forests")
     sweep_args = tuple(getattr(state, k) for k in STATE_ARRAYS) + (state.params,)
     priming_args = (
         state.messages,
