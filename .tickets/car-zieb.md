@@ -1,7 +1,7 @@
 ---
 id: car-zieb
 status: open
-deps: [car-kwjj, car-mps6, car-ne0a, cff-wdhj, cao-36dd, cao-lxmq]
+deps: [car-kwjj, car-mps6, car-ne0a, cff-wdhj, cao-36dd, cao-lxmq, cao-srin]
 links: [cff-xa6z, cff-cynx]
 created: 2026-11-23T21:48:38Z
 type: epic

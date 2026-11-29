@@ -1,7 +1,7 @@
 ---
 id: cff-t2g3
 status: open
-deps: [cff-5edo, cff-x0sv]
+deps: [cff-5edo, cff-x0sv, cmw2-jc7i]
 links: [cff-cz6v]
 created: 2026-07-05T23:57:38Z
 type: task
