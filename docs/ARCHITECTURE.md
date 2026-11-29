@@ -129,7 +129,8 @@ and review context proportional to the change.
 | Derived component coordinate | Serialized explicit region/constraint semantics and approximation identity; D12 equations in `docs/DERIVATIONS.md` (production protocol deferred) | New IR field validation/JSON/hash/scoping/edits/composition; topology and specialized/registered ownership; compiler grouping, slots, parameter packing, resolution, assembly, `Arena` and `member_of`; component/boundary indexes and schedule stages; synchronous and scheduled local/batch/scan execution; lifecycle and host/JIT support/status checks; ledger region/separator/adapter ownership; readouts and `Learnables.replace`; learnable/executable/checkpoint/CFFGZ semantic identity and legacy rejection/migration; estimator and public exports | `tests/test_hybrid_separator_derivation.py` mathematical oracle; affected IR/serialize/plates/edits/topology/resolution/assembly, kernel/ledger/runtime/schedule, learnable/readout/checkpoint/bundle tests from the rows below; public composition fixtures and host/JIT, synchronous/scheduled, single/vmap, current/legacy parity | D12 derivation and anchors; ownership here; construction/migration in README; approximation and unsupported compositions in LIMITATIONS |
 | New IR field | `src/cffg/core/ir.py` (`Template` or its spec dataclass) | `src/cffg/core/validate.py`; `src/cffg/core/serialize.py` (`to_dict`, `from_dict`, `structure_hash`); `src/cffg/core/plates.py` scoping; `src/cffg/core/compose.py` and `src/cffg/core/edits.py` when editable; `src/cffg/topology.py` declaration snapshots/layout, `src/cffg/specialized/` semantic claims/drafts, `src/cffg/registered/` same-arena drafts, `src/cffg/resolution/` arrays/addresses, `src/cffg/assembly.py` arena assembly, and `src/cffg/compiled.py` values when executable; bundle and agent state when persisted | `tests/test_ir.py`, `tests/test_serialize.py`, `tests/test_plates.py`, `tests/test_topology.py`, `tests/test_registered.py`, `tests/test_resolution.py`, `tests/test_assembly.py`; add `tests/test_edit_codec.py`, `tests/test_edits.py`, `tests/test_agent_spec.py`, or `tests/test_bundle.py` only for the affected boundary | Contract in this document; public construction and migration in `README.md`; unsupported cases in `LIMITATIONS.md` |
 | New factor or rule family | `src/cffg/kernels.py:FactorKernel`, `kernel_bindings.py`, its `src/cffg/core/ir.py:FactorType`, and the family rule module; formal equations are authoritative in code docstrings and `DERIVATIONS.md` | `topology.py` declared role/slot facts; `specialized/` named family discovery/completion; `registered/` binding capabilities and same-arena structural lowering; common declarations in `array_requirements.py`; `registered/packing.py` and `specialized/packing.py` family adapters; `resolution/` parameter/observation resolution; `assembly.py`, `Arena`, and `member_of`; typed local updates in `execution/` and `ExecutionDelta`; registered mathematics/readouts/energy in `kernel_runtime.py`; objective assembly in `ledger.py` and specialized local terms in `ledger_terms.py`; `execution/synchronous.py:make_sweep`; `execution/transport.py` and `schedule_program.py` batch/registerized/flat scans; `lifecycle.py` observation binding and `mu3_lifecycle.py` functional state; `ledger.make_belief_energy`; support checks, assignment scoring, `readouts/` posterior/statistic adapters, schedule classification, serialization manifest, estimator, and public exports as applicable | `tests/test_kernels.py`, `tests/test_execution.py`, `tests/test_registered.py`, `tests/test_resolution.py`, `tests/test_assembly.py`, `tests/test_discrete_kernels.py`, `tests/test_gaussian_kernels.py`, `tests/test_gaussian_kernel_schedules.py`; `tests/test_ledger.py`, `tests/test_readout_owners.py`; family rule and engine-oracle tests; `tests/test_schedule.py`, `tests/test_schedule_program.py`; sparse-support, float32, and uncomfortable-scale cases | Derivation in `DERIVATIONS.md`; integration contract here; approximations in `LIMITATIONS.md`; public modeling API in `README.md` |
-| Runtime numerical or status invariant | `AGENTS.md` numerical contract and `src/cffg/runtime_types.py` (state/result/status values) and `src/cffg/compiled_iteration.py` (deterministic iteration) and `iteration.py` (functional updates and host reference), `exact_strategy.py` and `outer_strategy.py` (distinct run control), and `run_results.py` (public results), plus `ledger.py` and `ledger_terms.py` (objectives) and `readouts/` (posteriors/statistics) | Flooding, colored/mixed, and exact schedules; host `runtime_checks.StateChecks` and `schedule_program.make_support_check`; `execution.synchronous.make_sweep`, `ScheduleProgram`, `make_exact_unit`, `make_propagate`, and `ledger.make_belief_energy`; `StateLifecycle`/`Mu3Lifecycle` initialization, preparation and status forwarding; inner-solver status; `RollingAgent`, `Colony`, estimator, benchmark, and dashboard consumers | `tests/test_runtime_status.py`, `tests/test_schedule.py`, `tests/test_schedule_program.py`, `tests/test_engine_contracts.py`, `tests/test_lifecycle.py`, `tests/test_iteration.py`, `tests/test_compiled_iteration.py`, `tests/test_iteration_checks.py`, `tests/test_iteration_tolerance.py`, `tests/test_ledger.py`, `tests/test_readout_owners.py`, `tests/test_run_strategies.py`, `tests/test_colony.py`, `tests/test_colony_failures.py`, `tests/test_constraint_data.py`, `tests/test_constraint_reconstruction.py`, plus the changed rule family's hostile-input tests | Runtime contract here and in `README.md`; any accepted failure mode or approximation in `LIMITATIONS.md` |
+| Studio model editing and experiments | Native template, bundle, learning-state and engine contracts | Browser and agent commands share compiler admission, revision checks, stable anchors and Git history. File imports and runs bind exact snapshots. The inspector distinguishes planned resources from process measurements. | `tests/test_studio.py`, `tests/test_estimate.py`, `tests/test_edit_codec.py`, `tests/test_viz_layout.py` | [Studio model workstation](#studio-model-workstation), README workstation and host guide |
+| Runtime numerical or status invariant | `AGENTS.md` numerical contract and `src/cffg/runtime_types.py` (state/result/status values) and `src/cffg/compiled_iteration.py` (deterministic iteration) and `iteration.py` (functional updates and host reference), `exact_strategy.py` and `outer_strategy.py` (distinct run control), and `run_results.py` (public results), plus `ledger.py` and `ledger_terms.py` (objectives) and `readouts/` (posteriors/statistics) | Flooding, colored/mixed, and exact schedules; host `runtime_checks.StateChecks` and `schedule_program.make_support_check`; `execution.synchronous.make_sweep`, `ScheduleProgram`, `make_exact_unit`, `make_propagate`, and `ledger.make_belief_energy`; `StateLifecycle`/`Mu3Lifecycle` initialization, preparation and status forwarding; inner-solver status; `RollingAgent`, `Colony`, estimator, benchmark, and dashboard consumers | `tests/test_runtime_status.py`, `tests/test_schedule.py`, `tests/test_schedule_program.py`, `tests/test_engine_contracts.py`, `tests/test_lifecycle.py`, `tests/test_iteration.py`, `tests/test_compiled_iteration.py`, `tests/test_iteration_checks.py`, `tests/test_iteration_tolerance.py`, `tests/test_ledger.py`, `tests/test_readout_owners.py`, `tests/test_run_strategies.py`, `tests/test_colony.py`, `tests/test_colony_failures.py`, `tests/test_colony_mu3.py`, `tests/test_constraint_data.py`, `tests/test_constraint_reconstruction.py`, plus the changed rule family's hostile-input tests | Runtime contract here and in `README.md`; any accepted failure mode or approximation in `LIMITATIONS.md` |
 | Learnable or checkpoint feature | `src/cffg/core/ir.py` (`LearnableSpec`, `AgentSpec`, `BeliefBinding`) and `src/cffg/learn.py` (`Family`, `Learnables`); neural point training in `training.py` and recognition in `amortization.py` | Validation, JSON/hash, plate scoping, specialized parameter/objective ownership, `resolution/addresses.py:resolve_learnables` and declared member/parameter requirements, `Arena.learn_plans`, `member_of`, `StateLifecycle` initial arrays and binding, `Mu3Lifecycle` functional parameter state, `readouts/` adapters and `StateLifecycle.with_goal_priors`, agent cadence, checkpoint encode/decode and legacy migration, and bundles | `tests/test_learnables.py`, `tests/test_readout_owners.py`, `tests/test_lifecycle.py`, `tests/test_constraint_reconstruction.py`, `tests/test_resolution.py`, `tests/test_assembly.py`, `tests/test_agent_spec.py`, `tests/test_agent.py`, and `tests/test_bundle.py`; add the contributing factor family's statistic test | Conjugate contract here; statistics beyond the papers in `DERIVATIONS.md`; public cadence/checkpoint API in `README.md`; remaining family gaps in `LIMITATIONS.md` |
 
 Duplicated execution surfaces are deliberate review pairs: host/JIT,
@@ -187,6 +188,33 @@ A pure-Python (dataclass) representation, independent of JAX:
   variable, boundary factorization, and optional episode-scale learnable.
   These names are model structure, round-trip through JSON/`.cffgz`, and
   participate in the structure hash; the compiled arena remains derived.
+- **Structure proposal replay.** `cffg.structure_proposals` verifies the
+  retained source and fragment models, applies ordered edit bundles and
+  typed-port compositions on host copies, and scopes the arrays with their
+  owning factors. Its versioned JSON record identifies the parent candidate,
+  proposal producer, model artifacts, input blobs and result. The candidate
+  ID hashes the whole recipe, including the order of operations. Each model
+  has a structure hash and a separate digest over its named blob shapes,
+  dtypes and exact C-order bytes. This permits relocating saved bundles.
+  Added and rebound blobs require explicit values, so replay never depends
+  on a file that happens to exist at execution time. Numerical admission
+  and scoring use the resulting Template and arrays through the usual
+  compiler and inference APIs.
+  The local operators in `structure_operators.py` identify the owner of a
+  hidden selector, resize its categorical or Gaussian emission parameters
+  alongside the selector, and compile both sides of the edit. Deleting a
+  Gaussian predictor removes its input prior and retires unreferenced blobs.
+  A rejected edit returns its reason before the incumbent model changes.
+  Fitting and held-out evaluation consume independent replayed models.
+- **Fragment archives.** `cffg.structure_fragments` stores the canonical
+  Template document alongside source, declared observation meanings, typed
+  ports and a numeric content digest in a versioned NPZ. Numbered array
+  members address sorted logical blob names. The fragment ID covers the
+  manifest, including category order. The loader re-derives the port
+  inventory and verifies exact array contents. A fragment attaches through
+  the existing proposal composition step, preserving all DATA ports.
+  Contact and agency inputs are recorded external conditions. Their
+  exogenous frequencies are supplied by the application.
 - **Serialization**: versioned JSON is the canonical structure and constraint
   schema. Array data (A matrices, Dirichlet counts, goal statistics) stays
   outside JSON and is referenced by relative `.npy` or `.safetensors` paths.
@@ -219,7 +247,7 @@ A pure-Python (dataclass) representation, independent of JAX:
   owner and key are encoded independently, including scoped slash characters.
   Blob members use reversible per-segment encoding under `blobs/`, a separate
   namespace. Plate fragments stay compact in `model.json`; grounding resolves
-  the `{index}` marker in per-copy blob paths and enumerates every concrete
+  per-level index markers in nested bundle paths and enumerates every concrete
   learnable and point array. Compiler plans reconstruct logical ownership;
   no arena address or executable callback is serialized.
   `load_bundle` returns a `LoadedBundle` with template, point arrays, manifest,
@@ -640,6 +668,35 @@ edge binding. Neither pass serializes those indexes or rescans the complete
 template for each variable. The incidence work is therefore `O(V + I + P)` in
 variables, factor endpoints, and ports.
 
+The generative destination tree lives on `FactorSpec.recurrence_tree` and the
+source-regime by preorder-gate map on `FactorSpec.recurrence_owners`. Schema
+1.3 stores each gate's identity and ordered children, every destination label,
+and every owner index. Schema 1.2 restores its declared tree with independent
+source-specific coefficients. Earlier recurrence documents restore an ordered
+decision list with the same independent owners. The bundle verifies its stored
+source document hash before migration. Topology- and owner-aware edit tags
+preserve both declarations through scoping, plate grounding and edits.
+
+Each recurrence parameter bank resolves a role and point shape to a stack of
+distinct named blobs. Two readers of a shared blob address the same stack row.
+A factor gathers the coefficient row for each use from its ordered map.
+Numerical equality never establishes parameter sharing. Learning reduces
+signed gate counts and curvature by owner before forming outer products.
+The generic learner adds factor contributions in float64 and installs each
+owner's posterior mean. The learning descriptor binds the tree and ordered
+owner map to the named readers and stored prior/posterior arrays.
+Recurrence groups share their ordered child indices across factors with the
+same regime size, drive dimension and branch map. A preorder pass accumulates
+bounded log scores at each leaf. A reverse pass sums the joint regime mass in
+each subtree to recover gate exposure and signed success. Both passes use
+quadratic scratch in the number of regimes. The table adds two 32-bit node
+indices per gate to the compiled plan. Decision lists use the original prefix
+sums. Internal gates add no message slots, parameters beyond the supplied
+coefficients, or Bethe edge entropies. The resource estimator counts the
+resulting state and parameter buffers. The child table is static plan data.
+The categorical component classification around a recurrence is separate
+from this within-factor tree.
+
 The repeated rSLDS slice has no private IR or rule path. Ordinary arena grouping
 lowers its `recurrence_link`, `gaussian_mixture_linear`, `gaussian_linear`, and
 equality members into a constant number of shape-batched operation bodies as
@@ -765,6 +822,30 @@ exhaustive regime-sequence enumeration (measured gap with headroom — never
 pretending assumed-density equals exact). Observed mixture outputs are a
 compile error in v1; emissions route through plain `gaussian_linear` nodes.
 
+`Engine.plan_hybrid(state)` reads one supported chain from live parameters
+and bound Gaussian DATA via `hybrid_goal_chain`. Both ordinary Engine
+schedules use this host planning API. The serialized template supplies the
+factors, selectors and observation roles. The automatic dispatcher counts supported paths from the live
+selector priors and stops counting once the enumeration cap is exceeded.
+It enumerates up to 64 paths when they fit the budget. Above this threshold
+it uses the paired solver for shared dynamics and exact enumeration for
+switching dynamics within the path budget (default 4,096). Dispatch and
+paired admission use the same live-label comparison of A and Q.
+
+For shared per-stage transition matrices and covariances, `hybrid_goal_innovations`
+prepares Gaussian innovation terms and `hybrid_goal_paired` minimizes the
+D3.6 variational objective with a first-order Markov distribution over actions.
+It returns named marginals, adjacent pairs, an absolute variational score and
+a convergence status. Work per sweep is linear in horizon at fixed dimensions.
+Paired admission rejects action-dependent A or Q within a stage. The exact
+method also handles those dynamics. `hybrid_goal_likelihood` carries square-root
+residuals and their log scales through normalized transitions. `hybrid_goal_planning` sums supported
+path weights under an explicit cap and returns exact marginals and log evidence.
+Both methods produce detached host readouts. Engine state and its iterative
+message ledger are separate from these planning results.
+[Paired derivation](DERIVATIONS.md#d36-adjacent-action-pairs-for-shared-affine-dynamics)
+and [exact derivation](DERIVATIONS.md#d34-exact-backward-likelihoods-for-switching-affine-chains).
+
 `mixg._collapse` owns an internal `CollapseResult` with numerical validity.
 It checks supported weights, actual computed component moments, the collapsed
 covariance and the final information-form output. Exact-zero components are
@@ -863,8 +944,19 @@ singleton-product fallback. Its diagnostic scalars identify the failed
 predicate and its dtype-scaled bound. The generic
 `pg_weights/recurrence_link` learning pairing pools those statistics into
 `conj.PGWeights` outside JIT and rolls its posterior mean into the next trial.
-Its arrays retain source-regime, stick, and augmented drive-coordinate axes;
-role-bearing addresses write separate weights and offsets.
+The default coefficient arrays have source, gate and augmented drive-coordinate
+axes. A shared or permuted owner layout stores one vector per owner. The
+serialized mapping assigns each source and gate to its coefficient vector.
+Role-bearing addresses write separate weights and offsets.
+
+The public `rslds` builder passes its declared `RecurrenceTree` and
+`RecurrenceOwners` to the recurrence factors. `fit_rslds` checks this layout
+against the initializer and prior. JSON preserves signed branch roles and leaf
+labels, and the learned bundle restores the same parameter owners and state.
+`test_rslds_topology_workflow.py` exercises the public fixed model, serialized
+models and observation-only fit. The independent benchmark scorer replays
+training observations with the fitted point parameters in a particle filter,
+then scores each new observation before conditioning on it.
 
 `cffg.models.rslds` is the end-to-end composition boundary. Its serialized
 template uses one `recurrence_link(z[t+1], z[t], x[t])`, a
@@ -1064,8 +1156,15 @@ dynamic. `OuterKernelProvider` builds its cached trust and diagnostic kernels
 from this program, so training uses the same equations.
 `implicit.py` differentiates the complete root and raw energy with a matrix-free
 transposed solve (DERIVATIONS D14). Its result exposes a gradient only after
-fresh root and original-adjoint residual certificates. `trainable.py` owns
-canonical weight coordinates and differentiable injection into all tied readers.
+fresh root and original-adjoint residual certificates. A `MeanImplementation`
+advertises differentiable point parameters with `point_trainable=True`. The
+configured Gaussian binding carries this declaration into factor selection.
+`trainable.py` owns one coordinate per parameter blob element and differentiable
+injection into all tied readers. Each packed parameter group receives its tied
+rows in one operation. The forward solver builds the current Gaussian chart
+metrics in equal-dimension batches, preserving the edge and slot order.
+`MeanTrainer` and its compatible
+`NeuralTrainer` name share the version 1 optimizer checkpoint.
 `FixedPointDifferentiator` reuses a fixed coordinate metric across training
 updates while passing all numerical context dynamically. `training.py` owns
 full-batch Adam state and applies only certified gradients. Its versioned
@@ -1601,7 +1700,7 @@ reuse it. Change it only when the new declaration actually requires new behavior
 | Learning addresses and statistics | Existing learning-family compatibility still applies; binding statistics do not create a new learning family. EF conjugate adapters are distinct from declared `LearnableSpec` families. | Recurrence uses its existing Pólya–Gamma weight statistics/addresses. The fixed-goal hybrid representative and hard-constraint representative have no learned parameter owner; new learning behavior needs its own derivation and address contract. |
 | Objectives and ownership | One registered factor term, plus existing edge-entropy correction. Assignment potential is a distinct max capability. | Recurrence owns its pair-region term; hybrid absorbs its goal and excludes the substituted output entropy; constraint contributes once. The ownership map below identifies shared-parameter overlays. |
 | Flooding and scheduling | Shared registered executors; `schedule.py` classifies topology and `schedule_program.py` transports local blocks. Keep direct/flat/registerized paths on one callback. | Explicit synchronous owners also serve the iterative phase of mixed schedules. These representatives are not automatically directed BP scan nodes. |
-| Colony | Deterministic distinct-input instances share compiled structure; current arrays and active masks remain per instance. Exercise invalid/stopped-neighbor isolation. | The same deterministic batching contract applies. Functional mu3 is a separate overlay that Colony still rejects; per-instance stochastic keys/status batching remains future work. |
+| Colony | Deterministic distinct-input instances share compiled structure; current arrays and active masks remain per instance. Exercise invalid/stopped-neighbor isolation. | The same deterministic batching contract applies. Functional mu3 uses an explicit key and fixed particles per instance; the host runs each stochastic solve and records its own status. |
 | Persistent bytes and traces | Exact flat slots and declared parameter arrays; estimator counts State leaves. Existing discrete/Gaussian scan tests check bounded local carry, one final scatter and unchanged-shape trace reuse. | Multi-arena shapes remain explicit; constraint values are dynamic State leaves. No speedup or corrected XLA cost-analysis claim follows from this matrix; resource-estimator work remains separate. |
 | Manifest and reconstruction | `kernels.manifest` stores external `(impl, version)` identities; trusted Python callbacks are installed locally, never serialized. JSON/CFFGZ reconstruct through sources and packers. | Shipped specialized plans reconstruct from the template and data, not a serialized callback or arena. A new serialized feature requires the IR/codec change path; there is no general multi-arena plugin ABI. |
 | Checkpoint consumers | Existing runtime-State schemas and `_agent_checkpoint.py` remain the boundary. No schema change is required just for an additional factor under an existing binding; new state/learning fields do require one. | Existing recurrence/hybrid/constraint restoration and supported legacy decoders remain required evidence. `_constraint_checkpoint.py` owns the narrow legacy constraint-data reconstruction; general learning-resume support remains a separate roadmap. |
@@ -1781,6 +1880,11 @@ them. Four rules define the contract:
    `niw/gaussian`; ordinary `MNIW` serves `mniw/gaussian_linear`, including the
    conditioned runtime group used by observed outputs. The rSLDS declares its
    shared emission this way and pools every tied time slice.
+   The public `cffg.NIW` and `cffg.MNIW` value objects can also draw joint
+   parameters on the host. Each call uses its explicit JAX key to seed a local
+   NumPy PCG64 generator and uses the same sampled covariance factor to
+   generate its paired conditional mean or regression coefficients. The caller
+   owns the keys and the sampled values. D4.2 gives the factorization.
    `component_mniw/gaussian_mixture_linear` adds one MNIW posterior per
    selector state, and `pg_weights/recurrence_link` adds one Gaussian natural-
    parameter posterior per source regime and stick. Precision and EF factors
@@ -1854,7 +1958,39 @@ them. Four rules define the contract:
    records for its reset prior and posterior. The optional exact lifecycle v1
    envelope retains the original pair of v3 mixed records. Both codecs validate
    identity metadata and require dormant parameters to match the reset prior.
-   Device-to-host conversion uses the exact codec.
+   Device-to-host conversion uses the exact codec. Compiled component merges
+   subtract the donor's reset statistics in receiver-centered coordinates.
+   When both donor mean words equal their prior words, the shared Gaussian
+   moments use the excess count directly. A host-boundary retry on
+   `NUMERICAL_RANGE` transfers three selected rows for rational arithmetic,
+   validates the rounded posterior, and updates the two slots on device.
+   The caller scores the resulting candidate before adopting it.
+
+   `finite_hypotheses.FiniteHypotheses` updates a categorical distribution
+   over fixed parameter vectors. Its conditional template attaches a DATA
+   equality tap to a Gaussian prediction. Given a reading, only the
+   normalized Gaussian point density contributes to that template's ledger.
+   The facade evaluates that same node energy across candidates and readings.
+   With previous normalized log weights `w` and a row of log likelihoods
+   `l`, the increment is `z = logsumexp(w + l)` and the new log weights are
+   `w + l - z`. Removing common offsets before addition preserves prior odds.
+   A missing row contributes zero log evidence. The host commits the whole
+   batch after validation. A versioned numeric checkpoint binds the conditional
+   template, candidate order, covariance, reset prior, posterior, support,
+   number of observed readings and accumulated log evidence.
+
+   `static_parameter_particles.StaticParameterParticles` owns the bounded
+   continuous beta–Gaussian target in D6d. A compiled vectorized call
+   evaluates the registered mean with each physical parameter and uses the
+   same observed Gaussian density as the finite bank. The host owns the
+   normalized log weights, evidence, stratified ancestry, and transaction.
+   The fixed Metropolis kernel runs on both ESS branches and replays applied
+   inputs and readings in chronological order. The replay uses dynamic length
+   inside a geometrically growing history buffer so each new reading can
+   reuse the compiled kernel. The versioned numeric checkpoint binds the
+   registered implementation and exact version, prior, covariance, precision,
+   policy, history, and transformed carry. The callback and compiled kernel
+   are reconstructed locally.
 
    Frame-local appearance regression is owned by `frame_regression.py`.
    `score_pixels` evaluates the expected log likelihood for each pixel
@@ -1914,6 +2050,11 @@ them. Four rules define the contract:
    Motion and interaction writes use the current tracking mask. An observation
    with learning disabled advances the carry and closes both write masks. The
    scene integrator owns the learned banks and checkpoint envelope.
+   `Scene.identity_beliefs()` recomputes a probability for each observed
+   slot and type from the carried appearance and identity bank. Hidden slots
+   use their last stored appearance. All unused types share equal probability
+   when the bank is empty. Invalid evidence yields zero rows and a false
+   validity flag. Reading the probabilities takes no learning step.
 
    Reading is not evidence, so a learnable may restrict which instances
    supply statistics: `LearnableSpec.sources` is `None` for every reader, a
@@ -1942,6 +2083,18 @@ them. Four rules define the contract:
    outside JIT; inference in the next run consumes point parameters rather
    than joint parameter uncertainty.
 
+   Declared `sqrt_mniw` and `component_sqrt_mniw` use the same centered
+   Gaussian readouts and point rollovers. Each has its own family identity
+   and stores the canonical upper QR root under `lam_root` with the same
+   square shape as a dense column precision. Root validation equilibrates
+   the columns and checks numerical rank at the root's stored dtype. The
+   centered fold fits in float64 and retains a float64 root. Dense readout
+   checks the rounded Gram in correlation units and tests its Cholesky
+   factor against the original root. The relative quadratic-form error
+   budget is the square root of the stored dtype epsilon. Joint sampling
+   solves with that root. The standard rSLDS model uses its original dense
+   families.
+
 Cadence is deliberately not part of `LearnableSpec`. `Learnables` keeps a
 read-only validated copy of every initial prior. `accumulate(engine, result)`
 starts from the current posterior and adds a distinct trial;
@@ -1961,9 +2114,70 @@ these defaults. An unknown identity is rejected on JSON loading, validation,
 or compilation; numeric prior, posterior, and point values remain outside
 the structure hash. Scoping transports the identity unchanged, and compiling
 reconstructs its resolved descriptor from the scoped declarations.
-Composition currently requires flat operands: call `expand_plates` before
-`scoped` or `merge`. Compact operands are rejected with affected learnable
-names; `cff-b2fz` owns preserving compact plates through composition.
+Plate expansion uses row-major copy numbers, with the last coordinate varying
+fastest. `PlateGrid` computes a coordinate, copy number or chain neighbor
+from the dimensions and integer strides. Expansion and per-copy parameter
+binding stream coordinates in that same order. The shape must fit a signed
+64-bit copy count before expansion or compilation begins.
+
+The serialized `PlateSpec` declares the dimensions, fragment and wiring.
+After validating that source, the compiler resolves the inner fragment’s
+Chain aliases and Broadcast equality addresses once, then binds them in each
+enclosing copy. It lays out slots in the same lexical order as the public
+expansion and checks the generated addresses against the slot tables before
+packing numerical parameters and assembling the arena. Loading the model
+rebuilds these tables from its declarations. Copies share their fragment's
+domain and constraint declarations until the compiler assigns concrete
+addresses. Priming, energy accounting, status and learning use the existing
+compiled factor groups. A cached Colony spawn reuses these addresses and
+resolves the caller's current blob values and paths. A registered third-party
+packer or configuration callback can inspect concrete `Template` and
+`FactorSpec` objects. The compiler reconstructs those callback arguments
+when the model uses such an extension.
+
+Within a nested plate, an inner tied blob and its posterior belong to
+the enclosing copy. A direct declaration of that blob on the enclosing
+fragment applies the enclosing plate's tying rule. A private inner owner
+has all enclosing plate names and coordinates in its identity. On disk,
+`{index}` addresses the full numeric coordinate of a private source file.
+A nested bundle records `{index:0}`, `{index:1}`, and subsequent levels
+separately so that plate names can appear between coordinates.
+
+The preallocation estimator counts the host once and each fragment by its grid
+multiplicity. On an axis of length L and offset k, a Chain makes
+`(N // L) * max(L - k, 0)` connections, each consuming two ports and one edge.
+Broadcast ties N copies to a hub with N−1 ternary equality factors and N−1
+additional edges, replacing N exposed ports with one. N=1 is a rename.
+Enclosing copy counts multiply these topology changes. An outer bond to a
+generated child port resolves through its explicit coordinates to the leaf's
+domain. If it consumes a Gaussian DATA port, only the affected members move
+from the conditioned parameter group to the ordinary group.
+
+Logical source shapes and ownership determine the source inventory.
+Each source name moves outward through its enclosing plate scopes. Private
+owners use the indexed namespace and multiply the owner count. A source
+introduced by a child also becomes private to each enclosing copy unless it
+matches a direct enclosing declaration. Shared sources are deduplicated
+after scoping. The
+compiled parameter inventory uses the native packer's per-member row shape
+and its actual group address. Its keys and arena names match
+`resource_analysis.state_storage`. The estimator refuses a replacement
+registration even if it reuses a native factor name. Size-dependent packers
+can legally change trailing dimensions after reading the numerical sources.
+
+Scoping prefixes the plate key and records the enclosing `PlateSpec.shared_scope`.
+Fragment names, wiring rules, initializer specs, file paths and per-copy source
+restrictions stay local. Grounding puts tied blobs and their posterior owners
+under the shared scope, private owners under the plate key and copy index, and
+Broadcast hubs under the plate key. A disjoint merge preserves each declaration.
+When another operand declares names under a plate prefix, merge checks generated
+names by grounding the union before returning the compact result.
+
+Template JSON uses version `1.1` when a plate carries a nonempty shared scope.
+Schema-1 readers reject that version before loading it. Unscoped declarations
+retain their schema-1 bytes and hashes. Serialize `expand_plates(model)` to
+give an older reader the equivalent flat model. Bundle schema 2 includes the
+compact template and encodes each expanded owner in its own archive path.
 
 `cffg.learning_schema.PersistentStateDescriptor`, returned by
 `Learnables.persistent_descriptors()`, binds each learnable's name, family,
@@ -2055,16 +2269,14 @@ joint-boundary case. It does not turn the two immutable templates into a
 literal mutable graph or establish the transformation for mean-field,
 continuous, hybrid, or hierarchical boundaries.
 
-##### Continuous and hybrid rolling boundaries (design for `cff-wdhj`)
+##### Continuous and hybrid rolling boundaries
 
-The first extension carries **one joint Gaussian** between a planning template
-and a one-transition perception template. The implemented slice is
-`RollingAgent.from_gaussian_bundles` for fixed affine Gaussian windows, a
-deterministic mean command and raise-on-failure planning. Its declarations
-are `GaussianPlanSpec` and `GaussianFilterSpec`. Their JSON names the window
-and orders the state coordinates, command components and first-action indices.
-The known-selector hybrid, marked hold policy and online learning below are
-the remaining design for `cff-wdhj`.
+`RollingAgent.from_gaussian_bundles` carries **one joint Gaussian** between
+a planning template and a one-transition perception template.
+`GaussianPlanSpec` and `GaussianFilterSpec` declare affine vector commands
+with deterministic mean selection. `HybridPlanSpec` and `HybridFilterSpec`
+declare a categorical command that selects a Gaussian transition. The
+controller owns its selection RNG and the configured failure policy.
 
 **Model declaration.** Opt in with `agent.version = 2`. Both templates name
 the same logical state coordinates in the same order and units. Each binds
@@ -2113,11 +2325,17 @@ and new sensor value, check convergence and the complete boundary, and stage
 the declared per-transition learning from that filter result. Planning goals
 and model-generated observations supply no learning statistics. A fully
 missing sensor tick advances the prediction and skips the learning update.
+The filter's bundle supplies the starting learner. A shared planning
+declaration must have the same immutable prior and compatible learned parameter
+roles and shapes. Affine command injection owns the effective transition offset.
+A sensor with independent parameters can learn from the filtered state. In the
+hybrid case the transition itself can teach component MNIW because its actual
+selector is bound before filtering.
 Advance belief, learning, last applied command and tick together. Reject
-duplicate or out-of-order feedback. A filter or learning failure leaves the transition pending for
-retry with the same evidence. An episode starts from its declared initial
-belief, clears pending work and the previous command, and retains the declared
-learning history. The legacy categorical episode and learned-goal cadence
+duplicate or out-of-order feedback. A filter or learning failure leaves the
+transition pending for retry with the same evidence. Reset an episode after
+resolving any outstanding decision. Reset restores the initial belief and
+clears the previous command while retaining the learning history. The legacy categorical episode and learned-goal cadence
 continue to use their existing rules.
 
 **Reconstruction and restart.** Store each template and its numeric blobs in
@@ -2129,6 +2347,12 @@ with a checked inventory of typed arrays. It stores the joint moments,
 current learning state, global and episode ticks, last applied command and
 owned RNG state. Between proposal and feedback it also stores the pending
 tick, preview identity, proposed command, status and objective/diagnostic.
+If the filter or learner failed after valid feedback arrived, the pending
+record also binds that feedback to the same tick. The base fixed-affine v2
+inventory remains readable and is used for default fixed-affine checkpoints
+unless a submitted feedback needs to be saved. The extended v2 inventory
+contains a controller mode, typed action and belief arrays, selection RNG,
+and versioned learner state.
 Resuming this phase returns the recorded decision without drawing again or
 repeating an external action. The caller owns the plant, observation stream
 and the record of whether a physical command actually ran. Restore validates
@@ -2432,18 +2656,64 @@ statistics and clocks after a successful joint certificate. A supplied budget
 of zero returns the corresponding unfinished stage. See DERIVATIONS D16 for
 the region entropy correction and its path-enumeration oracle.
 
+### AXIOM observation and restart boundary
+
+`cffg.axiom_agent.AxiomAgent` owns the observed scene, sampled proposal,
+pending action, planning key and scheduled reduction history. A proposed
+action carries its tick and key. The feedback boundary validates that token
+and stages both the actual transition and optional reset before publication.
+The executable Gameworld tools delegate to this installed implementation.
+
+`cffg.axiom_checkpoint` binds the version-2 actor file to an independent
+trace prefix, selected scene settings, planner and key configuration, and a
+digest of the fixed priors reconstructed at initialization. Exact is the
+default. Compact saves use the factory's zero-remainder priors and omit
+only posterior low words in the two component banks. Both modes validate
+complete inventory, layout, lifecycle IDs, numeric state, keys, clock and
+reduction tape before replacing live state. The original version-1 evaluation
+reader and writer preserve the historical exact format. The simulator has
+its own restart contract.
+
+### Held-out comparison of explicit candidates
+
+`structure_scoring.compare_candidates` fits declared conjugate parameters in
+training artifact order through `Learnables.accumulate` and `write`. It then
+reuses the fitted parameters and fresh message state for each independent
+held-out binding. Each candidate receives the same observations. The report
+retains partition and artifact IDs, template and fitted parameter hashes,
+the schedule, and the native status and raw energy sequence for each run.
+The grouped path uses Colony. The single path uses Engine with the same
+schedule and hardening budget. Both preserve the underlying ledger. Only
+complete, finite ordinary Bethe results enter the ranking. Loops carry an
+explicit approximation notice. Template and checkpoint formats are unchanged.
+
+`structure_search.search_round` checks that each child names the current
+incumbent and starts from its retained graph and numeric values. Built-in
+operations and external edit records enter the same replay and scoring path.
+Selection reads the ranks produced by the ordinary scorer. A failed edit
+retains its proposal index and reason. A failed model run retains its status.
+`ProposalTrigger` counts consecutive completed monitoring totals above a
+caller-supplied threshold and fires once per streak. An acting D5 composite
+may select the measurement before a round. Its policy score belongs to the
+acting graph. Each candidate scores the recorded measurement through its
+own ordinary observation model.
+
 ### 5b. Colony execution (many small graphs, one machine)
 
-`Colony` owns an instance table of `(structure_hash, State)` pairs and caches one
-`Engine` per structure hash. Each `State` is an Equinox pytree containing
-messages, parameters, and conditioned observations; structure remains in the
-cached engine. Ordinary iterative instances are grouped by structure plus State
-pytree layout, array shapes and dtypes before stacking. Each compatible batch
-vectorizes the compiled controller with `jax.vmap`. Distinct structures or
-numeric layouts run as separate groups. Different allowed-tuple table lengths
-therefore cannot enter one stack, while same-shaped tables with different
-contents retain vectorized execution. One cached Engine can have several JAX
-shape/dtype specializations; numeric contents do not define its identity.
+`Colony` keeps each member's `State` separate and caches the Engine and
+lowered compiler plan for compatible declarations, executable registry
+bindings and the active JAX precision setting. Each spawn resolves the
+incoming template's current blob sources, validates and packs the arrays,
+and binds that member's observations. The cached plan supplies wiring,
+parameter addresses and observation rows. The compile-time abstract kernel
+checks run again when a packed parameter layout changes. A new learning
+schema uses its own Engine.
+
+Ordinary iterative instances are grouped by executable plan, State pytree
+layout, array shapes and dtypes before stacking. Each compatible batch
+vectorizes the compiled controller with `jax.vmap`. Different allowed-tuple
+table lengths therefore use separate batches. Same-shaped tables with
+different contents retain vectorized execution.
 Exact-eligible instances reuse `Engine.run` propagation and certification
 individually, including initial failure checks. Engine and Colony share the
 exact-dispatch predicate. A valid hardening request has no effect when there
@@ -2503,9 +2773,15 @@ states before returning any trace or status. The scalar Engine and other
 schedules continue to use their existing rules. The matched public runtime
 probe is `tools/probe_sparse_transition.py`.
 
-Stochastic `mu3` evaluators are rejected by `Colony`: explicit PRNG preparation,
-particle state, and stochastic statuses exist on `Engine`, but Colony does not
-yet carry them per instance. Per-instance structure changes also fragment
+For functional `mu3`, Colony initializes each member from its own resolved
+parameters and calls `Engine.prepare_mu3` with its explicit key. The member
+holds the returned cursor and the particles in its runtime state. Only an
+explicit refresh consumes more randomness. The host controller returns each
+member's FE trace, ESS, log normalizers and evaluator statuses. The compiled
+trust-region controller accepts deterministic mixed GFE only. PRNG cursors,
+particle draws and weighted moments are runtime values outside the serialized
+template. `PortRole.GLUE` retains its domain-neutral composition semantics.
+Per-instance structure changes also fragment
 batching because each distinct hash owns a compiled engine.
 
 ### Closed Gaussian actuator planning
@@ -2676,11 +2952,68 @@ and the environment/profile/raw-artifact manifest SHA-256 is
 
 ## Resource estimator
 
-Because shapes are static post-compile, memory is computable analytically from
-arena sizes. The estimator reports exact named byte counts for every persistent
-State arena (`messages`, Gaussian eta/Lambda/observations/masks, and EF
-messages/observations/masks) plus parameters. It does not currently provide a
-trustworthy XLA cost analysis; cff-j7mm records that limitation.
+The initialized State pytree owns persistent storage. `resource_analysis.state_storage`
+counts each named arena and parameter leaf in its actual dtype. A requested
+batch size scales integer byte counts with overflow checks before allocation.
+`executable_reports` lowers the full arguments for the flooding step, active
+two-pass/colored/mixed units and any priming executable. Backend cost and memory
+reports identify their units and availability. Planned device and host peak
+buffers use argument + output − alias + temporary bytes. `estimate` times
+completed, synchronized calls and distinguishes exact runs from iterative work.
+Empirical profiles and planned buffers answer separate resource questions.
+
+## Studio model workstation
+
+`cffg.studio.library.Library` publishes a fully staged Git tree using a
+conditional update of the central bare repository's main ref. Models occupy
+`models/<id>/`. A revision is the latest commit touching that model. Source
+JSON, array and learner members reconstruct a current-format bundle. Persistent
+identity covers model data and learning. The Studio sidecar owns stable
+selection anchors, annotations, review threads, recipe hints, guided tours and
+grid offsets. A tour stop can frame its whole scope, a single anchor, or an
+ordered group of anchors from one model or plate fragment. The browser measures
+the surviving targets' SVG geometry, including offscreen marks and labels,
+then fits and highlights them together. During animated playback the camera
+sizes the pullback to include the departure and destination, pans at that scale
+and zooms into the destination. A plate box connects the parent and fragment
+coordinate systems. Motion is a viewer preference stored in the browser.
+Paging cancels pending camera movement and plate loads from the previous stop.
+Native bundles retain the numerical model while Studio project
+exchange and revision history carry its tours.
+Agents and the browser issue the same revision-checked commands. Metadata edits
+retain the accepted model bytes. Model edits serialize, reload and pass compiler
+admission before publication. Workspace archives contain the native bundle and a
+digest-bound sidecar. Git LFS hydrates large arrays on export.
+
+The server owns model snapshots, revision events and role-based local tokens.
+Tailscale Serve supplies the owner identity to a loopback listener. The file
+index is a rebuildable SQLite FTS5 projection of explicitly selected roots.
+Host search, subprocess jobs and solver execution run independently of browser
+drawing. The browser renders domain-colored `cffg.viz` scene items, culls large
+viewports, and uses the same element references in its outline and inspector.
+The scene places identifiable unrolled recurrences in chronological columns.
+Spring forces relax vertical lanes, then orthogonal corridors keep wires clear
+of unrelated boxes. Existing hand-positioned diagrams keep their offsets on the chronological
+grid, with the original grid available when those positions would collide. Hover uses the topology of equality factors and shared blobs
+to find related marks in the visible scope.
+
+Outside the canvas, controls and measurement readouts reference stable help IDs
+in `static/tooltips.json`. Each entry keeps its factual draft, Gemini Carbon's
+wording and its review decision. The browser loads the catalog once and displays
+approved entries on Option-hover or keyboard focus with Option held. The
+controller also reads Option from pointer events when the page missed the
+initial key press. The footer toggle keeps help available across controls and
+dialogs. Studio gives the shell's asset URLs a content-derived version and
+revalidates them on navigation. Model names, values and observations stay
+out of tooltip authoring.
+
+Each experiment directory pins a bundle, input contract and observations.
+Append-only events and job results survive browser disconnections. Fresh workers
+report JAX compilation durations, exact schedule status, backend-planned buffers,
+process peak RSS and synchronized warm samples. Budget traces replay the same
+input for each budget, keeping the engine's normal solver boundary. Generated
+simulators execute in a separate network-free, read-only, resource-limited OCI
+container. Their outputs must match declared DATA ports and pass engine binding.
 
 ## Diagram rendering (`cffg.viz`)
 
@@ -2699,22 +3032,53 @@ four-stage pipeline, each stage importable on its own:
    pointmass edge keeps its beads at every level (the f_d case).
 3. **`layout.layout`** — deterministic rectilinear grid: glue-anchored rail
    left→right (time), selector branches above, obs/goal stacks below,
-   terminals on the first free side. Placement is a pure function of names
-   and topology, so edits move only the rows/columns they touch — the
-   stability property a template editor needs within a connected component.
+   with chronological columns for indexed recurrence chains. Factor-to-factor
+   wires claim facing sides along the dominant grid axis (horizontal on a tie).
+   Ports take free sides next, then blob terminals. Shared sides space their
+   anchors evenly in far-end coordinate order, with natural wire names breaking
+   ties. External wires leave each anchor perpendicularly and follow clear grid
+   lanes around factor interiors. The renderer limits bend rounding to the lane
+   clearance. Internal bead and dome leaders meet the same boundary anchors.
    Disconnected components use the same independent rail layout, ordered by
    natural factor name and stacked using their framed scene extents (including
    terminals and composite boxes). Component growth can move later components
    down; it does not change their internal layout. Empty diagrams produce an
-   empty margin-sized scene. Connected-model golden output is unchanged.
+   empty margin-sized scene.
 4. **`scene` / `svg`** — the layout emits a typed scene graph whose
    primitives carry template refs (`factor:`/`var:`/`port:`/`blob:`/`gfe:`)
    for GUI hit-testing; `svg.to_svg` serialises it dependency-free. PNG goes
    through the optional `viz` extra (cairosvg). Golden SVGs pin the pipeline
-   for the canonical models.
+   for the canonical models. Each variable wire owns its name and each
+   point-mass terminal owns its parameter name. The layout reserves structural
+   captions first. Terminals on one side receive successive extensions sized
+   from their caption widths and clearance. Where a box blocks an extension,
+   the terminal wire follows an open grid corridor. Captions move across the
+   wire direction to resolve collisions while retaining their position along
+   the extension. `Scene.labels()` exposes the same baseline, anchor, font
+   role and conservative text extent used to place and frame the captions.
 
-Message-schedule overlays (Figs 23/24/27 arrows) are not implemented; the
-current renderer stops at the typed scene graph.
+`VariableSpec.dim` supplies Gaussian wire dimensions. The semantic diagram
+keeps the variable name and dimension distinct. Layout places a second
+`ℝᵈ` caption outside the wire stroke and factor boxes, and forwards the
+dimension to DATA and OPEN terminals. SVG and the Studio scene show an outer
+ring around these terminals. The dimension caption describes the variable's
+domain. Part I's Gaussian form-constraint bead describes a constraint on
+its marginal distribution.
+
+An optional `derive_schedule_overlay(template, engine)` bridges the sealed
+arena and schedule to the diagram. It checks each compiled scatter slot
+against the template incidence in its own arena. Ordered `MessageEvent`s
+expand staged batches and scans, identify one-time priming, and include the
+simultaneous writes of a flooding sweep or a mixed iteration before its island
+refresh. A DATA binding or hardening step supplies no factor-owned write.
+The full scene coalesces repeated writes into one `MessageArrow` per
+direction, retaining their step numbers. `select_step(i)` restricts the scene
+to one batch. GFE color and titles follow the compiled composite that writes
+the slot. The Figure 23 companion selects actual forward prediction writes with a
+fixed control prior. Figure 24 shows the synchronous GFE step with one past
+and one future slice. Figure 27 shows the full T-maze plan. EFE policy
+comparison, convergence and alternative solver dispatch require separate
+runtime evidence.
 
 ## Dependency policy
 
@@ -2755,8 +3119,6 @@ source of truth for readiness, scope, and status.
 - **Colony runtime (cff-wbhu, cff-rqqc).** Measure throughput across grouped
   controllers and extend stochastic evaluators with per-instance PRNG streams
   and particle state.
-- **Resource analysis (cff-j7mm).** Restore correct XLA lowering and calibrated
-  FLOP/byte reporting on top of the existing exact arena-byte estimate.
 - **Visualization clients (cff-jude).** Use the edit API as the model-editor
   boundary and add message-schedule overlays to the scene graph's wire
   references.

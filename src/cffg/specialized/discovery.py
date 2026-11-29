@@ -476,7 +476,8 @@ def specialized_initializer_shape(t, factor, role, layouts=None, *, composite=Fa
         declared = {"matrix": (k, do, di), "offset": (k, do), "cov": (k, do, do)}
     elif factor.type == "recurrence_link":
         k, d = cards["out"], dims["drive"]
-        declared = {"weights": (k, k - 1, d), "offsets": (k, k - 1)}
+        shape = (k, k - 1) if factor.recurrence_owners is None else factor.recurrence_owners.coefficient_shape
+        declared = {"weights": (*shape, d), "offsets": shape}
     elif factor.type == "gaussian_prec":
         declared = {"mean": (dims["out"],)}
     return declared.get(role)

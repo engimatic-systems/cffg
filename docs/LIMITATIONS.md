@@ -53,12 +53,10 @@ variables, symmetric modes) cannot be represented, only projected onto the
 chosen executable family. Richer constraints widen the mathematical family,
 but each needs its own syntax, update, and ledger before the runtime can use it.
 
-**H3. No structure learning inside the objective.** Continual learning updates
-*parameters* (conjugate posterior → next prior). The graph topology, state-space
-cardinalities, and factorization are fixed by the template. The framework has no
-gradient that adds a latent variable, splits a state, or discovers a new factor.
-(An outer loop scoring candidate structures by free energy is possible — see S6 —
-but that is model *comparison* wrapped around the engine, not learning within it.)
+**H3. Fixed structure during inference.** Each engine works on one template
+with a fixed graph, state count and factorization. Continual learning updates
+its parameters. The host-side search in S6 can propose a different template
+and compare both models on held-out observations.
 
 **H4. Tabular representation → combinatorial state walls.** Discrete variables are
 one-hot; joint states are Kronecker products. The T-maze is 4 positions × 2 reward
@@ -179,7 +177,7 @@ The implemented surface includes discrete BP/VMP/GFE, linear Gaussian and
 exponential-family inference, hard constraints and discrete MAP, assumed-density
 hybrid and recurrent models, positive-noise nonlinear/neural Gaussian factors,
 declared between-trial learning, current-schema persistence, rolling agents,
-ordinary Colony batching, graph rendering, and a partial resource estimator.
+ordinary Colony batching, graph rendering, and compiled resource estimates.
 The sections below state the exactness, objective, persistence, input, and scale
 boundaries for those capabilities.
 
@@ -347,6 +345,14 @@ most one such observation per equality-connected variable. Distinct latent
 variables can be observed at both ends of an affine factor. Partial-coordinate
 or noisy measurements use an affine emission with positive-definite noise.
 Nonlinear, hybrid and external endpoints have no interior-tap rule.
+When the applied command is known and the preceding state remains uncertain,
+an affine filter can place the command in the transition offset `b + B @ u`.
+Whole-vector taps after execution suit records where every coordinate of
+`[state; action]` is known. The hybrid learning recipe centers an input prior
+on the known regressor with a small positive covariance. The outcome can
+still move that regressor and alter the fitted coefficients. The exact
+categorical selector gates component responsibilities independently.
+[Continuous](../examples/continuous_control.py) · [Hybrid](../examples/hybrid_control.py)
 Gaussian mean-field and nonlinear rules are not delivered by this interface. Structural
 equality, hard constraints, Dirichlet parameter-edge composites, GFE
 composites and multi-arena factors remain separate plans. Registration alone
@@ -449,16 +455,43 @@ mixture-Bethe value at the same moments (bound direction pinned in
 are rejected at compile time in v1 — route observations through a plain
 `gaussian_linear` emission node; (5) rank-deficient per-regime backward
 messages have no well-defined normalized collapse and fall back to vacuous.
+The known-selector rolling agent carries a full Gaussian state after binding
+the applied categorical selector. A persistent hidden regime would need a
+joint regime/state boundary. For affine vector commands, the runtime owns
+the effective transition offset `b + B @ applied` and requires its own blob.
+Configure a separately parameterized filter source, such as the observation
+model, when learning in that affine controller.
 Full-rank A_s alone is not sufficient: each supported backward component must
 inform every input direction. In the retained PCGym position/velocity model,
 scalar position goals leave rank-one messages. The first action is exactly
 unchanged between horizons 1 and 15 and when only the distant goal changes,
 despite convergence and a changed terminal posterior/energy. This is a
-planning limitation, not a remaining damping problem. The retained NumPy
-moment/ledger oracle in `tests/hybrid_planning_fixture.py` and
-`tests/test_hybrid_planning.py` make that distinction executable. The deferred
-full-tilt EC work is not an available remedy; changing objectives to add
-artificial full-state preferences would change the experiment.
+planning limitation. In the two-step version, changing the final goal from 0
+to 2 switches the exact first choice from action 0 (98.87%) to action 2
+(97.02%). The converged solver gives action 0 78.69% in both cases.
+At 15 steps the exact first choice stays the same for these goals. The
+research comparison includes exact path enumeration and a Gaussian
+approximation that recovers the two-step action switch but overstates the
+15-step log evidence by 67.785 nats for final goal 2. `Engine.plan_hybrid` uses exact
+inference for up to 64 supported paths with the default budgets. Above this
+cutoff it uses paired variational inference when A and Q agree across live
+actions within each step. Its variational score includes the joint entropy of adjacent action choices.
+It recovers the two-step switch. The method can still miss dependence across
+an intervening action. In the D3.6 example the best Markov approximation gives
+opposite first and third pushes 50% probability against an exact 83.7%.
+Convergence establishes stationarity within the declared approximation.
+At fixed dimensions a sweep scales linearly with horizon. The number of sweeps
+depends on the model. The host solver exposes numerical range failures.
+
+The planner requires a proper initial Gaussian, independent categorical
+selectors, affine transitions with proper noise and Gaussian observation
+goals. Exact mode enumerates all supported paths. Auto also uses exact
+inference for switching matrices or covariances up to the chosen
+`max_paths` (default 4,096) and raises above that cap. Path count bounds the
+number of sequences. Wall time also depends on horizon and continuous
+dimensions. The paired route admits the shared-dynamics
+15-step example with 14,348,907 paths.
+[Exact and approximate planning derivations](DERIVATIONS.md#d33-when-the-goal-specifies-only-position)
 Numerical moment collapse checks its computed covariances and output, not just
 the input precisions. If an admitted component calculation overflows or loses
 propriety, it emits nonfinite messages and the run fails with local attribution;
@@ -489,12 +522,15 @@ repair the partial-goal planning limitation above.
 
 Default raw Gaussian statistics can round different conditional variances
 to the same second moment. Declared NIW, ordinary MNIW and component MNIW
-consume centered statistics. MNIW stores a dense coefficient precision.
-Even in float64, two unit-variance predictors both centered at 2²⁷ can
-lose the small variance of their difference in that matrix. The centered update raises a precision error
-before committing it. Center input coordinates at a fixed origin when the
-stored precision would otherwise be unresolved. `cad-1bat` tracks a
-representation that retains this information across checkpoints.
+consume centered statistics. Default MNIW families store dense coefficient
+precision. With two unit-variance predictors at 2²⁷ and identity prior,
+rounding the updated diagonal loses the precision of their difference.
+The dense centered fold raises before committing. The opt-in square-root
+families retain that contrast at 4, and at 6 within 4 × 10⁻¹⁵ after
+checkpoint recovery and a second update. A dense float64 accessor still
+fails on that example. The root can itself become numerically rank
+deficient, particularly when stored in float32. Raw second moments and
+legacy checkpoints cannot recover information lost before conversion.
 
 The mixed learner carries a second word for means, counts and Gaussian scale
 in the caller's dtype. In the translated float32 test (1,024 observations at
@@ -507,6 +543,36 @@ later updates. Choose exact checkpoints when restart frequency or a future
 decision makes the discarded precision material. Two finite words also
 have a finite range. The declared `component_niw` family uses a separate
 float64 host accumulator.
+
+A compiled component merge can report `NUMERICAL_RANGE` at ordinary scales.
+For example, a scalar donor with prior mean 1, mean weight 2 and scale 1
+receives one point at zero. The stored two-word approximations to its mean
+2/3 and scale 5/3 imply tiny nonzero changes to a receiver centered at
+zero with unit weight and scale. In float32 the exact mean transfer is
+about −8.88 × 10⁻¹⁶. The device guard checks the estimated arithmetic error
+against both the resulting value and the change. A host caller can retry
+that pair with `propose_merge_exact`, then apply its usual score. This retry
+synchronizes the selected rows and can still refuse an unrepresentable
+posterior.
+
+The finite parameter bank in `cffg.finite_hypotheses` sums normalized
+conditional likelihoods over its declared candidates. Exactness applies to
+that discrete model and the supplied predictions. A continuous parameter
+posterior needs a justified approximation, and moving or jittering candidates
+requires a separate inference rule. The Gaussian update takes one complete
+reading or an explicitly missing row. Correlated readings need a joint
+likelihood or the correct sequential conditional densities.
+
+The continuous static particle implementation in
+`cffg.static_parameter_particles` supports independent beta priors on finite
+intervals and a registered, deterministic Gaussian conditional with known
+covariance. The posterior and single-run evidence are finite-population
+estimates. Sensor ambiguities persist and low effective sample size can
+require more particles. Each fixed Metropolis move replays all readings.
+An arithmetic overflow or a parameter that rounds onto a bound rejects
+initialization or leaves the last committed update intact. This can occur
+with a prior concentrated very close to an interval endpoint. The Gaussian
+conditional has positive density throughout the target's support.
 
 **S1e. Gaussian parameter learning is EM-rollover; flooding VMP is not
 strictly monotone.** Continuous conjugate learning (cff-7c5o, DERIVATIONS.md
@@ -522,9 +588,12 @@ independent trial to the current posterior; `replace` recomputes one sequence
 coordinate from the immutable initial prior. Neither operation turns point-
 parameter inference into full joint VB. Generic registration also supports
 component-NIW/`gaussian_mixture`, component-MNIW/`gaussian_mixture_linear` and
-PG-weights/`recurrence_link`. Exact-zero mixture responsibilities retain the
-component prior; exact-zero structured recurrence exposure likewise retains
-the source/stick prior. The recurrence posterior keeps source-regime, stick,
+PG-weights/`recurrence_link`. A missing downstream sensor can leave a valid
+dynamics prediction and valid local statistics. Skip such records and
+goal-conditioned plans when accumulating observed transitions. Exact-zero
+mixture responsibilities retain the component prior. Exact-zero structured
+recurrence exposure likewise retains the source/stick prior. The recurrence
+posterior keeps source-regime, stick,
 and augmented drive-coordinate axes. Gamma precision and external EF-kernel
 adapters remain outside the declared-learning registry. (2) "VMP monotonically
 decreases free energy" holds for sequential coordinate updates; this engine
@@ -628,6 +697,17 @@ the exact-transition variational VFE at the same Gaussian belief; dense
 one-dimensional quadrature measures this gap in
 `tests/test_recurrence_link.py`. D9 preserves the source/destination pair and
 uses it for categorical and Gaussian messages plus the pair-region entropy.
+Fixed coefficients support any validated ordered binary destination tree in
+ordinary sum mode. Gate visits can couple regime labels to the drive. An
+uncertain drive therefore admits both a PG/JJ gap and a posterior
+factorization gap even on a single transition. The constant-logit case admits
+exact finite enumeration. The PG update supports independent, source-tied and partially shared gate
+coefficients on a declared binary tree. The coefficient posterior is Gaussian
+in natural form, with literal zero increments for unvisited gates. Installing
+point means for the next trial omits coefficient uncertainty from the ensuing
+transition messages. P-substitution and max-product on recurrence factors
+remain unsupported. A legacy learning checkpoint without recoverable D9
+identity or a compatible canonical source-specific layout cannot be restored.
 On a compiler-classified acyclic ordinary categorical component, this is exact
 sum-product for the bounded transition tables. On a categorical loop, the
 same time-local rules are Bethe pseudomarginals and do not define one exact
@@ -704,9 +784,12 @@ and any pending child goal counts. Load it with `Hierarchy.load_bundle`.
 The four unchanged nonrecurrence families
 have deterministic legacy posterior migration; unidentified recurrence
 posteriors have none.
-Scoping or merging a template with compact plates requires `expand_plates`
-first; direct compact composition is rejected to prevent declaration loss
-(`cff-b2fz`).
+Compact plate composition supports bonds between declared host ports.
+Bonding a generated copy port or Broadcast hub requires `expand_plates` on
+that operand first. Built-in factors compile directly to slot addresses.
+A model with a third-party parameter packer or configuration callback may
+also allocate concrete graph records for that callback. Compiled state,
+parameter arrays and public named slot tables still grow with copy count.
 
 The recurrence learning readout carries the Gaussian covariance computed
 directly from precision; it does not reconstruct covariance as
@@ -742,6 +825,46 @@ a derived scalar variational objective. The historical posterior/reporting
 snapshot and an observation-derived transition-function residual remain
 diagnostic only. A finite outer budget stays `budget_exhausted`, even when each
 inner engine run converged and the returned point parameters are useful.
+
+#### Measured recurrence topology tradeoffs
+
+On an Apple M2 Max CPU with JAX 0.10.2 and float64, balanced trees shortened
+the path to a leaf and took longer to fit at every registered size. Both arms
+started from identical observations and uniform transition probabilities.
+Each learned one two-dimensional slope plus an intercept per gate, shared
+across source regimes. At K=32 both stored 31 such vectors and 17,152 bytes
+of numeric priors and posteriors across all four learned families.
+
+The table gives equal-weight means over two paired seeds. Fit times include
+cold JAX compilation. Differences are balanced minus decision list. A positive
+log-likelihood difference, negative latent RMSE difference or positive regime
+accuracy difference favors balanced.
+
+| Generating family | Fitted K | Fit seconds, list / balanced | Peak fit RSS MiB, list / balanced | Δ nats per held-out observation | Δ latent RMSE | Δ regime accuracy, percentage points |
+|---|---:|---:|---:|---:|---:|---:|
+| Matched K | 4 | 14.24 / 15.57 | 1,615 / 1,728 | +0.0083 | +0.00038 | −6.25 |
+| Matched K | 8 | 15.35 / 16.55 | 1,644 / 1,727 | −0.0013 | −0.00035 | −3.13 |
+| Matched K | 16 | 15.96 / 17.84 | 1,635 / 1,722 | +0.0132 | +0.00107 | 0 |
+| Matched K | 32 | 17.98 / 19.98 | 1,667 / 1,759 | +0.0130 | −0.00135 | −10.94 |
+| Four-mode NASCAR | 4 | 14.56 / 16.27 | 1,621 / 1,692 | +0.2091 | −0.01383 | −23.44 |
+
+Each fit used 64 training observations, four parameter updates and a 32-step
+test suffix. All 20 terminal inner solves converged and all 20 outer fits
+exhausted the budget. The predictive scores describe these returned points.
+They integrate regime and state uncertainty using four paired 512-particle
+replicates. The matched-K differences are small relative to the particle
+variability on several individual seeds. Recovery uses a training-only affine
+state map and a training-only regime assignment applied to filtered suffix
+estimates. At K=32 each training prefix visited 26 of the 32 true regimes.
+Unmapped predictions count as incorrect. The separate NASCAR generator has
+four regimes and a decision-list law. These short cold fits leave long-horizon
+and warm-throughput tradeoffs unresolved.
+
+[Registered settings](../tools/rslds_topology_protocol.json) ·
+[Paired results and per-seed differences](../notes/rslds-topology-comparison/campaign.json) ·
+[Full receipts, input arrays, work, phase times and particle replicates](../notes/rslds-topology-comparison/receipts.zip)
+
+#### Earlier decision-list NASCAR comparison
 
 The learned NASCAR comparison reports held-out prediction, aligned recovery,
 and bounded long-rollout periodicity against same-`K` and closest-budget SLDS
@@ -837,9 +960,9 @@ score epochs still vary and therefore support burn-in averaging. Low ESS is
 reported as budget exhaustion rather than silently accepted. Better estimators
 (Laplace approximation of the message, quadrature, reparameterized control
 variates) are incremental research that would directly improve learning
-stability. Colony batching does not yet accept `mu3` models because it has no
-per-instance explicit-key interface; `Colony.spawn` rejects them rather than
-running the analytic base moments as though the functional update had fired.
+stability. Colony runs functional `mu3` through the host controller once per
+member. Keys, particle sets and outcomes are member-local. Large populations
+therefore pay for one sampling allocation and solve per member.
 `RollingAgent` supports one functional evaluator lifecycle with explicit keys,
 fixed epochs, loud status, posterior rollover, and exact checkpoint replay.
 Its default `learn_a` workflow remains an analytic Dirichlet-moment
@@ -847,7 +970,7 @@ approximation; only a planning template whose serialized constraints compile
 to `cffg.mu3_is.v1` is evidence that `mu3(A)` ran. The agent does not average
 multiple refreshed policy-score epochs automatically: callers may explicitly
 refresh, while `Engine.score_mu3_epochs` remains the averaging API. Arbitrary
-stochastic factor families and batched per-agent keys remain future work.
+stochastic factor families and vectorized stochastic solves remain future work.
 
 Fixed mu3 particles must contain finite, nonnegative probabilities. Preparation,
 the importance rule, and checkpoint restore require each outcome column to sum
@@ -920,14 +1043,23 @@ need not make the total reported energy stationary, and that energy has no
 established nonlinear evidence bound. Exact zero noise remains cff-u06e;
 arbitrary nonlinear P-substitution and Gaussian-only GFE are unsupported.
 
-Neural training differentiates the complete adaptive root and approximate
-ledger under a local isolated differentiable-root assumption (D14). Root and
+Point training for registered physical and neural means differentiates the
+complete adaptive root and approximate ledger under a local isolated
+differentiable-root assumption (D14). Root and
 original-adjoint residual checks detect failed or exhausted numerical solves;
 they do not prove nonsingularity in every direction, global uniqueness or a
 minimum. Stochastic mu3 and discrete point-mass decisions are rejected.
 Adam continuation is deterministic and full-batch; it binds the original
 training initialization and data. It does not provide weight uncertainty,
-minibatch scheduling or conjugate posterior learning.
+minibatch scheduling or conjugate posterior learning. Each changed weight vector
+still requires a forward solve, a fresh root certificate and an adjoint solve.
+The first step also pays the compilation cost of those derivative programs.
+
+A converged step can have a zero gradient for every value of a physical
+constant. For example, a temperature reading at zero elapsed time carries no
+information about the cooling rate. The trainer reports a point estimate and
+Adam moments. The separate finite parameter bank computes posterior weights
+over the supplied candidates using their declared likelihoods.
 
 The learned initializer is an affine recognition output layer over declared
 polynomial features of scalar Gaussian observations. It predicts Gaussian
@@ -937,28 +1069,49 @@ checks matching roots and a positive work-reduction confidence interval;
 there is no universal speedup or same-root theorem for multiple-root models.
 This deterministic API has no particles or importance sampling.
 
-**S6. Structure search is not a library capability.** Free energy can be used by
-application code to compare explicitly constructed candidate models, but the
-library exposes no topology-search algorithm, candidate generator, or validated
-search workflow. Earlier roadmap discussion of propose-and-score loops is a
-design possibility, not delivered structure learning.
+**S6. Scope of structural search.** The host can try the supplied mixture
+and affine edits or replay an externally proposed edit or fragment. Each
+candidate explains the same held-out data through an ordinary Bethe ledger.
+Loops use the Bethe approximation, and constraints such as mean-field
+factorization can also affect evidence accuracy on trees. A high score
+can reflect noisy data, parameter error or a poor model structure. The
+threshold only requests a comparison of the proposed alternatives. Their
+ranking uses the evaluation partition for selection. A claim about future
+performance requires independently reserved data.
 
 **S7. Scale engineering.** Sparse A/B matrices, factored transition tensors,
 GPU-resident arenas, incremental recompilation, smarter (residual) schedules —
 ordinary optimization work, unbounded appetite.
-Plate fragments may not themselves declare plates in phase 1; validation rejects
-that unsupported grounding shape until recursive/index-table expansion in cff-6s31.
-Scoping or merging a compact plate is also rejected; call `expand_plates` before
-composition until cff-b2fz lands.
+Nested plates compile to concrete slot and parameter arrays. Memory for those
+arrays grows with the product of the active dimensions. An agent declaration
+belongs on the outer model. An outer bond can use an inner Broadcast hub or
+a surviving boundary port. A Broadcast connects its copies through a balanced
+tree of equality factors. Doubling the number of copies adds at most one
+equality hop from the hub to the farthest copy. Each copy still has its own
+message slots. The 64-by-64 compile benchmark in the README measures setup
+for a grid of independent observed pixels.
+Scoping and disjoint merging preserve compact storage. When declared names
+overlap another operand's plate prefix, collision checking can temporarily
+materialize the copies. Distinct top-level scopes avoid that cost.
 
-`cffg.estimate.estimate` is only a partial planning aid. Its named persistent
-arena byte counts come from the initialized JAX state, and calibration is an
-approximate extrapolation for the selected run. The XLA cost path still calls an
-obsolete step signature and silently returns no FLOP or byte-traffic figures;
-parameter detail, backend temporary storage, compilation, first execution, and
-scheduled work units are not a trustworthy complete report. Ticket cff-j7mm
-owns that repair. Do not use the current summary as a memory limit, process-RSS
-measurement, or cross-model performance prediction.
+Resource estimates use the initialized array dtype and the selected backend.
+XLA executable reports are backend-dependent. An unavailable cost model or a
+malformed result carries a diagnostic. Planned temporary buffers omit runtime
+allocator overhead and other applications. Measure peak process RSS and device
+memory on the intended host. The Studio trace replays increasing iteration
+budgets with hardening disabled and has different timing overhead from the
+synchronized benchmark. Profiles apply to the model revision, seed, cache and
+hardware they record.
+
+Studio indexes supported template JSON, native bundles and Studio projects in
+enabled roots. Learning models require a complete bundle for portable import.
+Open a compact plate to edit its shared fragment. The inspector displays the
+first copy’s values. Resizing a fragment with declared learning owners requires
+a replacement bundle containing the updated learning state.
+Explicit coordinate maps and reinitialization work for supported parameter
+roles. Families with additional shape or learning constraints can require a
+user-supplied complete learning state or a replacement model. Private simulator
+execution uses the pinned arm64 Linux runtime on the Studio host.
 
 **S8. Goal-specification ergonomics.** Goals are prior distributions over future
 observations; translating task intent into calibrated `c` vectors (the softmax

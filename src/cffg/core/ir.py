@@ -17,7 +17,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 from cffg.core.functions import FunctionSpec
-from cffg.core.gaussian_agent import GaussianFilterSpec, GaussianPlanSpec
+from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
+from cffg.core.gaussian_agent import (
+    GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec,
+)
 
 
 class PortRole(str, Enum):
@@ -29,8 +32,35 @@ class PortRole(str, Enum):
     GLUE = "glue"  # bonds to another template instance (unrolling, composition)
 
 
+class VariableDomain:
+    """Domain facts shared by source variables and compiled edge addresses."""
+
+    cardinality: int
+    dim: int
+    ef: str
+
+    interval_dim: int = 0
+    interval_capacity: int = 0
+
+    @property
+    def family(self) -> str:
+        if self.interval_dim:
+            return "interval"
+        return "gaussian" if self.dim else "ef" if self.ef else "discrete"
+
+    @property
+    def domain_key(self) -> tuple[str, int] | tuple[str, int, int]:
+        """Hashable domain identity: what must match across an equality node
+        or a glue bond. EF domains are scalar; the family name is the key."""
+        if self.interval_dim:
+            return ("interval", self.interval_dim, self.interval_capacity)
+        if self.ef:
+            return (f"ef:{self.ef}", 1)
+        return (self.family, self.dim or self.cardinality)
+
+
 @dataclass(frozen=True)
-class VariableSpec:
+class VariableSpec(VariableDomain):
     """An edge in the FFG: a named random variable.
 
     Domain families are tagged by the field set (exactly one):
@@ -81,21 +111,6 @@ class VariableSpec:
                 f"dim ({self.dim}), ef ({self.ef!r}), and interval_dim ({self.interval_dim}) must be set"
             )
 
-    @property
-    def family(self) -> str:
-        if self.interval_dim:
-            return "interval"
-        return "gaussian" if self.dim else "ef" if self.ef else "discrete"
-
-    @property
-    def domain_key(self) -> tuple[str, int] | tuple[str, int, int]:
-        """Hashable domain identity: what must match across an equality node
-        or a glue bond. EF domains are scalar; the family name is the key."""
-        if self.interval_dim:
-            return ("interval", self.interval_dim, self.interval_capacity)
-        if self.ef:
-            return (f"ef:{self.ef}", 1)
-        return (self.family, self.dim or self.cardinality)
 
 
 @dataclass(frozen=True)
@@ -220,8 +235,56 @@ class AgentSpec:
     observation_port: str | None = None
 
 
+class RecurrenceDeclaration:
+    def resolved_recurrence_tree(
+        self, variables: dict[str, VariableSpec]
+    ) -> RecurrenceTree | None:
+        """Resolve the legacy decision list and validate its regime edge sizes."""
+        if self.type != "recurrence_link":
+            if self.recurrence_owners is not None:
+                raise ValueError(
+                    f"factor {self.name!r} does not accept recurrence owners"
+                )
+            if self.recurrence_tree is not None:
+                raise ValueError(
+                    f"factor {self.name!r} does not accept a recurrence tree"
+                )
+            return None
+        source = variables.get(self.edges.get("in"))
+        dest = variables.get(self.edges.get("out"))
+        if source is None or dest is None or source.cardinality != dest.cardinality:
+            raise ValueError(
+                f"factor {self.name!r}: recurrence tree requires equal categorical edge sizes"
+            )
+        tree = self.recurrence_tree
+        if tree is None:
+            return RecurrenceTree.decision_list(dest.cardinality)
+        if not isinstance(tree, RecurrenceTree) or tree.cardinality != dest.cardinality:
+            raise ValueError(
+                f"factor {self.name!r}: recurrence tree disagrees with the edge cardinality"
+            )
+        return tree
+
+    def resolved_recurrence_owners(self, variables):
+        """Resolve the coefficient storage layout for the labeled gate uses."""
+        tree = self.resolved_recurrence_tree(variables)
+        if tree is None:
+            return None
+        owners = self.recurrence_owners
+        if owners is None:
+            return RecurrenceOwners.source_specific(tree.cardinality)
+        if (
+            not isinstance(owners, RecurrenceOwners)
+            or len(owners.indices) != tree.cardinality
+        ):
+            raise ValueError(
+                f"factor {self.name!r}: recurrence owner map disagrees with the tree"
+            )
+        return owners
+
+
 @dataclass(frozen=True)
-class FactorSpec:
+class FactorSpec(RecurrenceDeclaration):
     """A node in the FFG.
 
     `edges` maps the factor type's structural roles to variable names.
@@ -238,6 +301,8 @@ class FactorSpec:
     param_edges: dict[str, str] = field(default_factory=dict)  # role -> variable
     param_blobs: dict[str, str] = field(default_factory=dict)  # role -> blob name
     function: FunctionSpec | None = None
+    recurrence_tree: RecurrenceTree | None = None
+    recurrence_owners: RecurrenceOwners | None = None
 
     def all_edges(self) -> dict[str, str]:
         """All connected variables by role, structural and parameter alike."""
@@ -442,7 +507,7 @@ register_factor_type(
     )
 )
 # `recurrence_link` couples consecutive regimes through source-specific
-# stick-breaking logits driven by a Gaussian state (DERIVATIONS.md D8).
+# binary gate logits driven by a Gaussian state (DERIVATIONS.md D8.6 and D9).
 register_factor_type(
     FactorType(
         "recurrence_link",
@@ -529,7 +594,7 @@ WiringRule = Chain | Broadcast | Expose
 
 @dataclass(frozen=True)
 class PlateSpec:
-    """A replicated fragment: `dims` copies (1-D or 2-D in phase 1) of
+    """A replicated fragment: a row-major grid of `dims` copies of
     `fragment`, wired by `bonds`. Parameters are TIED by default (copies share
     the fragment's blob names); `per_copy_blobs` opts specific blobs out into
     per-copy indexed names."""
@@ -538,6 +603,16 @@ class PlateSpec:
     dims: tuple[int, ...]
     bonds: tuple[WiringRule, ...] = ()
     per_copy_blobs: tuple[str, ...] = ()
+    shared_scope: str = ""  # enclosing scope of tied blobs and learnables
+
+    def __post_init__(self):
+        if self.shared_scope != "":
+            from cffg.core.learning_identity import check_scoped_name
+
+            check_scoped_name(self.shared_scope)
+
+    def shared_name(self, name: str) -> str:
+        return f"{self.shared_scope}/{name}" if self.shared_scope else name
 
 
 @dataclass
@@ -552,7 +627,7 @@ class Template:
     blobs: dict[str, BlobRef] = field(default_factory=dict)
     plates: dict[str, PlateSpec] = field(default_factory=dict)
     learnables: dict[str, LearnableSpec] = field(default_factory=dict)
-    agent: AgentSpec | GaussianPlanSpec | GaussianFilterSpec | None = None
+    agent: AgentSpec | GaussianPlanSpec | GaussianFilterSpec | HybridPlanSpec | HybridFilterSpec | None = None
     schema_version: str = "1"
 
     def degree(self, variable: str) -> int:

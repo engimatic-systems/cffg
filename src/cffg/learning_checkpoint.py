@@ -15,6 +15,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from cffg.learning_schema import require_legacy_recurrence_layout
+
 
 CHECKPOINT_MANIFEST_KEY = "__cffg_learnables_recurrence_manifest__"
 RECURRENCE_CHECKPOINT_VERSION = "1.0.0"
@@ -88,6 +90,8 @@ def manifest_document(
     recurrence = _recurrence_plans(plans)
     if not recurrence:
         return None
+    for plan in recurrence:
+        require_legacy_recurrence_layout(plan.name, plan.recurrence_layout)
     return {
         "checkpoint_version": RECURRENCE_CHECKPOINT_VERSION,
         "statistic_identity": RECURRENCE_STATISTIC_IDENTITY,

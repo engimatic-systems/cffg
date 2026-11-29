@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from cffg import kernels
+from cffg.core.ir import VariableDomain
 from cffg._immutable import FrozenArray, ImmutableRecord
 from cffg.core import ir as _ir
 
@@ -20,7 +21,16 @@ NEG = -1.0e30  # Reserved log-space zero sentinel.
 
 
 @dataclass(frozen=True)
-class EdgeInfo(ImmutableRecord):
+class ExteriorPort(ImmutableRecord):
+    """Published boundary name, connected variable and external role."""
+
+    name: str
+    variable: str
+    role: _ir.PortRole
+
+
+@dataclass(frozen=True)
+class EdgeInfo(ImmutableRecord, VariableDomain):
     name: str
     card: int
     slot0: int  # side-0 message: into the edge from its first endpoint
@@ -37,6 +47,10 @@ class EdgeInfo(ImmutableRecord):
     # categorical log messages and are excluded from discrete normalization,
     # exact-support checks, decoding and the ordinary edge-entropy ledger.
     param_axis: int = 0  # output/concentration axis inside param_shape
+
+    @property
+    def cardinality(self) -> int:
+        return self.card
 
 
 @dataclass(frozen=True)
@@ -176,7 +190,7 @@ class MixGroupPlan(ImmutableRecord):
 
 @dataclass(frozen=True)
 class RecurrencePlan(ImmutableRecord):
-    """Source-specific stick-breaking transitions across two arenas.
+    """Source-specific logistic gate trees across the categorical and Gaussian arenas.
 
     The two discrete roles read their facing cavities for structured
     sum-product. The Gaussian drive reads its complete edge marginal for the
@@ -193,6 +207,11 @@ class RecurrencePlan(ImmutableRecord):
     drive_gather_both: FrozenArray  # [M, 2 edge slots]
     drive_scatter: FrozenArray  # [M]
     component_ids: FrozenArray  # [M] rows into Arena.recurrence_components
+    children: FrozenArray | None = None  # [K-1,2] preorder gates, then leaves by label
+    owner_indices: FrozenArray | None = None  # [K,K-1] uses of compact coefficient rows
+    owner_count: int = 0
+    parameter_rows: FrozenArray | None = None  # [2,M] packed row for each role and member
+    parameter_keys: tuple[str, str] = ()  # packed weights and offsets
 
 
 @dataclass(frozen=True)
@@ -379,6 +398,7 @@ class LearnPlan(ImmutableRecord):
     semantic_identity: str
     change_hazard: float | None = None
     transition_support: FrozenArray | None = None
+    recurrence_layout: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -519,10 +539,11 @@ class Arena(ImmutableRecord):
     learn_plans: tuple[LearnPlan, ...] = field(default_factory=tuple)
     # Declared learnables resolved to stat sources and write targets (cff-x0sv).
     gaussian_taps: Mapping[str, int] = field(default_factory=dict)  # equality leg -> observation row
+    has_declared_constraints: bool = False  # Includes beads without a separate runtime group.
 
     # Share immutable source incidence and boundary names with host readouts.
     endpoints: Mapping[str, tuple[tuple[str, str], ...]] = field(default_factory=dict)
-    ports: Mapping[str, _ir.PortSpec] = field(default_factory=dict)
+    ports: Mapping[str, ExteriorPort] = field(default_factory=dict)
 
     @property
     def interior_slot_pairs(self) -> np.ndarray:

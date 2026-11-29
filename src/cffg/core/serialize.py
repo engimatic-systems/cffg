@@ -11,6 +11,7 @@ wire, a bead — changes the hash.
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import replace
 import hashlib
 import json
 from pathlib import Path
@@ -37,7 +38,12 @@ from cffg.core.ir import (
     VariableSpec,
 )
 
+from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
+
 SCHEMA_VERSION = "1"
+_SCOPED_PLATE_VERSION = "1.1"
+_TREE_VERSION = "1.2"
+_OWNER_VERSION = "1.3"
 
 
 def _bond_to_dict(rule: Any) -> dict[str, Any]:
@@ -67,12 +73,13 @@ def _bond_from_dict(d: dict[str, Any]) -> Any:
     raise ValueError(f"unknown wiring rule kind {kind!r}")
 
 
-def _plate_to_dict(spec: PlateSpec) -> dict[str, Any]:
+def _plate_to_dict(spec: PlateSpec, ancestors: frozenset[int]) -> dict[str, Any]:
     return {
-        "fragment": to_dict(spec.fragment),
+        "fragment": _template_to_dict(spec.fragment, ancestors),
         "dims": list(spec.dims),
         "bonds": [_bond_to_dict(b) for b in spec.bonds],
         "per_copy_blobs": list(spec.per_copy_blobs),
+        **({"shared_scope": spec.shared_scope} if spec.shared_scope else {}),
     }
 
 
@@ -82,6 +89,7 @@ def _plate_from_dict(d: dict[str, Any]) -> PlateSpec:
         dims=tuple(d["dims"]),
         bonds=tuple(_bond_from_dict(b) for b in d.get("bonds", [])),
         per_copy_blobs=tuple(d.get("per_copy_blobs", [])),
+        shared_scope=d.get("shared_scope", ""),
     )
 
 
@@ -96,6 +104,10 @@ def _variable_domain(v: VariableSpec):
 
 
 def to_dict(t: Template) -> dict[str, Any]:
+    return _template_to_dict(t, frozenset())
+
+
+def _template_to_dict(t: Template, ancestors: frozenset[int]) -> dict[str, Any]:
     from cffg.core.moment_matching import moment_matching_problems
 
     problems = moment_matching_problems(t)
@@ -107,17 +119,42 @@ def to_dict(t: Template) -> dict[str, Any]:
             f"cannot serialize {t.name!r}: P-substitution conflicts:\n  - "
             + "\n  - ".join(conflicts)
         )
+    trees = {f.name: f.resolved_recurrence_tree(t.variables) for f in t.factors.values()
+             if f.type == "recurrence_link" or f.recurrence_tree is not None or f.recurrence_owners is not None}
+    if id(t) in ancestors:
+        raise ValueError(f"cyclic plate fragment reference to {t.name!r}")
+    parents = ancestors | {id(t)}
+    plates = {name: _plate_to_dict(t.plates[name], parents) for name in sorted(t.plates)}
+    version = SCHEMA_VERSION
+    if trees or any(
+        p["fragment"]["schema_version"] == _OWNER_VERSION for p in plates.values()
+    ):
+        version = _OWNER_VERSION
+    elif any(plate.shared_scope for plate in t.plates.values()):
+        version = _SCOPED_PLATE_VERSION
     d: dict[str, Any] = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": version,
         "name": t.name,
         "variables": {v.name: _variable_domain(v) for v in _sorted(t.variables)},
         "factors": {
             f.name: {
                 "type": f.type,
+                **(
+                    {
+                        "recurrence_tree": trees[f.name].to_dict(),
+                        "recurrence_owners": f.resolved_recurrence_owners(
+                            t.variables
+                        ).to_dict(),
+                    }
+                    if f.name in trees
+                    else {}
+                ),
                 "edges": dict(sorted(f.edges.items())),
                 "param_edges": dict(sorted(f.param_edges.items())),
                 "param_blobs": dict(sorted(f.param_blobs.items())),
-                **({"function": f.function.to_dict()} if f.function is not None else {}),
+                **(
+                    {"function": f.function.to_dict()} if f.function is not None else {}
+                ),
             }
             for f in _sorted(t.factors)
         },
@@ -129,16 +166,19 @@ def to_dict(t: Template) -> dict[str, Any]:
             key=lambda d: (d["kind"], d["target"], sorted(d["detail"].items())),
         ),
         "ports": {
-            p.name: {"variable": p.variable, "role": p.role.value} for p in _sorted(t.ports)
+            p.name: {"variable": p.variable, "role": p.role.value}
+            for p in _sorted(t.ports)
         },
         "blobs": {
-            b.name: ({"path": b.path, "init": dict(b.init)} if b.init else {"path": b.path})
+            b.name: (
+                {"path": b.path, "init": dict(b.init)} if b.init else {"path": b.path}
+            )
             for b in _sorted(t.blobs)
         },
     }
     # Additive: templates without plates serialize byte-identically to before.
-    if t.plates:
-        d["plates"] = {name: _plate_to_dict(t.plates[name]) for name in sorted(t.plates)}
+    if plates:
+        d["plates"] = plates
     # Additive (cff-x0sv): declared learnables. Structure, not blob data — a
     # model that learns its transitions is a different model from one that
     # does not, so this participates in the structure hash.
@@ -158,7 +198,7 @@ def to_dict(t: Template) -> dict[str, Any]:
     # Additive (cff-nhxf): the serialized model/runtime interface. These are
     # structural names and variational-family declarations, so changing any
     # binding changes the structure hash.
-    if isinstance(t.agent, (gaussian_agent.GaussianPlanSpec, gaussian_agent.GaussianFilterSpec)):
+    if isinstance(t.agent, gaussian_agent.GAUSSIAN_WINDOW_SPECS):
         d["agent"] = gaussian_agent.to_document(t.agent)
     elif t.agent is not None:
         belief_names = [belief.name for belief in t.agent.beliefs]
@@ -238,34 +278,61 @@ def from_dict(d: dict[str, Any]) -> Template:
     learning_version = d.get("learning_schema_version")
     if learning_version not in (None, "1"):
         raise ValueError(f"unknown learning schema version {learning_version!r}")
-    if d.get("schema_version") != SCHEMA_VERSION:
-        raise ValueError(
-            f"schema version {d.get('schema_version')!r} != supported {SCHEMA_VERSION!r}"
-        )
-    for factor in d.get("factors", {}).values():
+    version = d.get("schema_version")
+    if version not in (SCHEMA_VERSION, _SCOPED_PLATE_VERSION, _TREE_VERSION, _OWNER_VERSION):
+        raise ValueError(f"unsupported schema version {version!r}")
+    scoped_plates = any(plate.get("shared_scope") for plate in d.get("plates", {}).values())
+    has_recurrence = any(f["type"] == "recurrence_link" for f in d["factors"].values())
+    nested_versions = {
+        p["fragment"].get("schema_version") for p in d.get("plates", {}).values()
+    }
+    tree_versions = {_TREE_VERSION, _OWNER_VERSION}
+    nested_tree = bool(nested_versions & tree_versions)
+    if _OWNER_VERSION in nested_versions and version != _OWNER_VERSION:
+        raise ValueError("a plate containing recurrence owners requires schema 1.3")
+    if nested_tree and version not in tree_versions:
+        raise ValueError("a plate containing a recurrence tree requires schema 1.2")
+    if version in tree_versions and not (has_recurrence or nested_tree):
+        raise ValueError("schema version 1.2 requires a recurrence tree")
+    if version not in tree_versions and scoped_plates != (version == _SCOPED_PLATE_VERSION):
+        raise ValueError("a shared plate scope requires schema version 1.1")
+    for name, factor in d.get("factors", {}).items():
+        explicit = version in tree_versions and factor["type"] == "recurrence_link"
+        if ("recurrence_owners" in factor) != (version == _OWNER_VERSION and explicit):
+            raise ValueError(f"factor {name!r}: recurrence owners require schema 1.3 and recurrence_link")
+        if ("recurrence_tree" in factor) != explicit:
+            raise ValueError(f"factor {name!r}: explicit recurrence trees require schema 1.2 and recurrence_link")
         if "function" in factor:
             resolve_mean_function(FunctionSpec.from_dict(factor["function"]))
     _check_kernel_requirements(d)
+    variables = {
+        name: VariableSpec(
+            name, spec.get("cardinality", 0), spec.get("dim", 0), spec.get("ef", ""),
+            spec.get("interval_dim", 0), spec.get("interval_capacity", 0),
+        )
+        for name, spec in d["variables"].items()
+    }
+    factors = {}
+    for name, spec in d["factors"].items():
+        factor = FactorSpec(
+            name, spec["type"], edges=dict(spec["edges"]),
+            param_edges=dict(spec.get("param_edges", {})),
+            param_blobs=dict(spec.get("param_blobs", {})),
+            function=FunctionSpec.from_dict(spec["function"]) if "function" in spec else None,
+            recurrence_owners=RecurrenceOwners.from_dict(spec["recurrence_owners"]) if "recurrence_owners" in spec else None,
+            recurrence_tree=RecurrenceTree.from_dict(spec["recurrence_tree"]) if "recurrence_tree" in spec else None,
+        )
+        if factor.type == "recurrence_link":
+            factor = replace(
+                factor,
+                recurrence_tree=factor.resolved_recurrence_tree(variables),
+                recurrence_owners=factor.resolved_recurrence_owners(variables),
+            )
+        factors[name] = factor
     return Template(
         name=d["name"],
-        variables={
-            name: VariableSpec(
-                name, spec.get("cardinality", 0), spec.get("dim", 0), spec.get("ef", ""),
-                spec.get("interval_dim", 0), spec.get("interval_capacity", 0),
-            )
-            for name, spec in d["variables"].items()
-        },
-        factors={
-            name: FactorSpec(
-                name,
-                spec["type"],
-                edges=dict(spec["edges"]),
-                param_edges=dict(spec.get("param_edges", {})),
-                param_blobs=dict(spec.get("param_blobs", {})),
-                function=FunctionSpec.from_dict(spec["function"]) if "function" in spec else None,
-            )
-            for name, spec in d["factors"].items()
-        },
+        variables=variables,
+        factors=factors,
         constraints=[
             ConstraintSpec(
                 ConstraintKind(c["kind"]),
@@ -299,7 +366,6 @@ def from_dict(d: dict[str, Any]) -> Template:
             for name, spec in d.get("learnables", {}).items()
         },
         agent=_load_agent(d.get("agent")),
-        schema_version=d["schema_version"],
     )
 
 

@@ -1,7 +1,7 @@
 ---
 id: cff-5edo
-status: open
-deps: [cff-wbhu]
+status: closed
+deps: [cff-wbhu, clr-xtni]
 links: [cff-fxmj, cff-j4mu, cff-i45j, cff-wbhu, cff-d56d]
 created: 2026-07-10T03:31:09Z
 type: feature
@@ -10,6 +10,8 @@ assignee: coopwilliams
 parent: cff-ahps
 ---
 # Long-rollout planning: cost and stability beyond ~20 slices
+
+**Closed-stopped.** The rollout feature remains undelivered. The final closeout lists the unmet checks.
 
 ## Background in Plain English
 
@@ -82,7 +84,7 @@ The implementer may choose another sound method. The following approach is a sta
 
 Open ticket `cff-yl0a` owns slice-fused chain kernels for the remaining strict specialized-smoother performance gap. This feature owns reuse and convergence at the agent layer, not that kernel-lowering target.
 
-After this feature closes, `cff-t2g3` owns use of the long-horizon planner in the glucose controller, and parent epic `cff-ahps` owns the roadmap-level closure record. No other future work is identified.
+`cff-t2g3` owns the glucose benchmark. Its assumed long-horizon speed remains unverified. The rollout prerequisite for parent epic `cff-ahps` remains unmet. Administrative closure leaves both outcomes pending.
 
 ## Definitions
 
@@ -125,3 +127,59 @@ DIAGNOSIS LANDED (evaluation round): the H=25 success drop is PURE UNDER-CONVERG
 Bounded scan classifications: fixed=historical_finite_budget; reusable=artifact_reuse; expose=public_api; implement=planned_work; support=probability_support_or_hostile_numeric_survival; land=historical_component_landed; remaining=unfinished_work_or_residual_quantity_or_continued_property; approximate=named_mathematical_method; close=work_item_completion; certify=runtime_certificate; check=automated_check; converge=runtime_status_criterion_or_historical_under_convergence; estimate=empirical_measurement; exact=literal_zero_or_support; fixed_point=runtime_convergence_state; parity=behavioral_equality; pass=message_data_flow; robust=hostile_numeric_survival; sound=optional_method_choice; stable=numerical_or_convergence_stability; test=automated_execution_or_scientific_experiment; validate=input_or_artifact_or_scientific_validation; infer=state_or_policy_posterior_or_logical_deduction; learn=integrated_learning_workflow; performance=runtime_latency; scale=dtype_numeric_magnitude_or_horizon_size; small=horizon_size; may=permission_or_optional_requirement; should=historical_design_intent; explicit_owner=current_or_named_ticket_owner; named_ticket_handoff=concrete_current_or_future_owner; at_least=inclusive_lower_bound; every=temporal_frequency_or_named_cache_block; existing=historical_predating_artifact; complete=component_complete.
 
 Intelligible-ticket review: complete.
+
+**2026-11-28T05:40:31Z**
+
+Assessment starts from published a774a54. The governing architecture row is Runtime numerical or status invariant. Preserve the public Engine run/status path for host and compiled execution, observe the actual action via the perception DATA port, and leave categorical checkpoint and action-RNG ownership unchanged. Ordinary/BFE, Colony selection and general vmapped ownership are unaffected by this corridor-only probe. The frozen Hallway environment and Phase A build are in the sibling long-horizon-pomdp repository at ec51aea. Its archived Phase A uses L=15, max_steps=30, open-loop GFE rollout for known dynamics, and MAP (historical first-index tie law). Current default proof-backed GFE does not run the historical damped sweeps.
+
+What can shift today? The fixed categorical GFE composite stores backward state and predictive observation messages in State.messages at scatter_z and scatter_x. The mixed solver re-primes ordinary BP, rebuilds exact support and chart gauges, and has no persistent inner Newton vector. Use numeric member identities and compiler addressing. Keep fresh runtime parameters, prior, terminal, and external rows. The feasibility check runs before priming, so copying old sparse BP cavities can cause artificial infeasibility. Sources are specialized/composites.py, execution/synchronous.py, rules.py and outer_strategy.py. Confidence is high from static ownership and exact-support tracing. A production interface for other layouts requires separate proof of ownership.
+
+What drives budgets and selection? Schedule.rounds measures inward forest path length, not general cyclic or iterative depth. The trust controller gates on reconstructed chart root, local solve, unchanged support and ledger agreement with the max(requested_tol, 64*dtype_eps) threshold. Source is schedule.py, outer.py and run_results.py. engine/agent public gating remains authoritative. The unmerged model-lint e6ad56d tie law samples uniformly over exact maxima with the checkpointed action RNG and no draw for a unique maximum. Probe records exact ties and applies only the current published action to the shared feedback history. A budget change needs care with n_sweeps checkpoint compatibility. Static findings by two independent reviewers are high confidence.
+
+**2026-11-28T07:24:44Z**
+
+Bounded resource assessment on a774a54 with the ec51aea Hallway Phase A builder, M2 Max CPU, JAX 0.10.2, one frozen start (state 47, seed 0), and the published tol=1e-10. All calls retain the normal convergence gate and apply the proposed command through the real simulated transition only after certification. Full status, FE/delta traces, native readout timings, hashes and RSS are in /Users/ravd/agent-share/cffg-5edo-envelope/resource-envelope.json and baseline-a774a54. No continuation study has started.
+
+H5 float64 certified three actions and used 0.39 seconds at each of the two follow-up decisions. H20 float64 certified three actions in 168, 166 and 172 iterations. First action took 51.48 seconds and follow-up decisions took 32.24 and 22.84 seconds. Peak RSS was 1.50 GiB. An independent paired probe's cold follow-ups spent 31.95 and 20.69 seconds in the solver with zero solver compilations. An arithmetic extrapolation from the public follow-ups is about 63–90 hours of planning for 10,000 decisions on this CPU. This is a resource warning from two observations, not a steady-state estimate.
+
+H25 float64 at caps 120 and 400 repeatedly failed with local_budget at obs21 on soft iteration 4. Reported local residual was 1.7053025658242404e-13 against 512*eps=1.1368683772161603e-13. H25 float32 at cap 400 failed at obs14, soft iteration 73, with 6.151199340820312e-5 against 6.103515625e-5. H50 float64 at cap 400 failed local_budget at obs12 on soft iteration 4. All three returned budget_exhausted without an action and leave the exact tolerance unchanged. The stop is inside one GFE composite before any certified outer root, independently of the H25 outer cap.
+
+The H20 shifted prototype copied only the 1,463 overlapping GFE scatter values and verified each copy element for element. The two matched cold trials certified and each shifted trial failed the local solver. A third shifted rejection was recorded before its cold mate reached the 115-second process deadline. No timing result can establish the 3x success criterion. The 100-seed behavior and 10,000-decision storage studies remain open. A bounded separate replay extracts the actual H25 failing cavity, holds the local threshold fixed, and checks whether solving the algebraically equivalent correction from the cavity removes roundoff independently of the outer solver.
+
+**2026-11-28T13:52:20Z**
+
+Bounded actual-cavity replay is complete. Both 57/60 support cases hit the same above-threshold residual at local caps 64 and 256. In the diagnostic, solving for the correction relative to the incoming cavity gave 6.22e-15 float64 and 1.67e-6 float32 in one update at unchanged 512*eps. Decimal recomputation of the centered active KKT residual on the returned float64 posterior gave 1.43e-14. An independent Decimal log-space root matched the materialized float64 log probabilities within 2.85e-14. Float32 materialized only one of 57 supported probabilities at this cavity, so preserve finite log support in future checks and report underflow independently. Source and evidence: /Users/ravd/agent-share/cffg-5edo-envelope/{cavity.py,cavity-f64.json,cavity-f32.json,cavity-oracle.py,independent-cavity-oracle.json}. This is an isolated local diagnostic. The full H25 planner and warm speed remain unqualified.
+
+Legend: prerequisite --> dependent
+[ ] clr-xtni local GFE residual (ready) --> [ ] cff-5edo public rollout budget and shifted start --> [ ] cff-t2g3 control benchmark
+
+**2026-11-28T15:18:58Z**
+
+Local-fix candidate 561ba37 now certifies the bounded H25 startup witness, where published a774a54 withheld action. The same frozen ec51aea corridor, seed 0 and start 47 were used. At cap 400 and requested tol=1e-10, float64 took 57.85 seconds for the first decision and certified the outer root in 194 iterations (outer 3.55e-11, local 4.55e-14). Float32 took 27.94 seconds and certified in 166 iterations (outer 2.72e-6, local 5.77e-5). Both chose and actually applied action 1, observed 2, and left the MAP RNG untouched. The separate raw-precision cavity witness has 57/60 semantic support in both dtypes; 56 supported probabilities underflow in float32. Raw records: /Users/ravd/agent-share/cffg-5edo-envelope/production-correction. The branch has a separate local-solver review. One startup per dtype establishes neither warm equivalence nor a per-step latency distribution. Keep the horizon-20/25 behavioral comparison and 10,000-decision continuation pending a resource decision and a stable matched pilot.
+
+**2026-11-28T16:40:57Z**
+
+The bounded matched H20 cost replay used the qualified 561ba3772c3e7e0974a33fec0dce372f1751f04d solver on Apple M2 Max CPU, float64, cap 400, requested tolerance 1e-10, and the original seed 0/start 47 tape (first two applied action/observation pairs 1/2 and 1/10). Each shifted start copied the 1,463 overlapping GFE message values from the preceding certified cold solution. The fresh prior, runtime parameters, terminal initialization, and ordinary priming came from the next window. The same exact-MAP tie and RNG checks were applied to both plans. The initial cold solve took 44.60 seconds and is outside the comparison.
+
+The first paired decision certified both solves with zero solver compilations. Cold took 30.1191 seconds and shifted took 20.5272 seconds, including synchronized readout and a 0.119 ms warmed shift in the latter. The single measured ratio was 1.467× against the required 3× median ratio. Both returned action 1 with identical exact tie sets, PCG state, and message support. The largest categorical probability difference was 6.30e-12 and the scaled free-energy difference was 2.69e-12, both within the 1.6e-9 comparison bound. Cold and shifted outer residuals were 5.00e-11 and 4.59e-11 at 167 and 171 iterations.
+
+The second pair entered its cold solve but reached the unchanged 115-second process deadline without another returned result. The process was stopped at 115.03 seconds. Use `process.json` for the terminal status and `matched.json` for per-arm checkpoints. One valid pair establishes feasibility at that decision. The two-pair cost pilot and the 3× requirement remain unqualified.
+
+The paired solve counts were 410 cold and 413 shifted root-map evaluations with 161 and 152 trust-region trials. Copy cost was negligible and the shift did not reduce the map count on this decision. Changing the cap changes where this path stops. A cap below the observed 171 iterations would withhold the shifted action and a higher cap preserves the same solve. The current shift can reuse messages, and the solver rebuilds ordinary cavities and local Newton corrections. This trace provides no evidence that expanding the existing agent cache or tuning the cap can supply the remaining speedup. The next bounded engineering comparison could separate residual/map, derivative, and trust-region costs, then qualify a cheaper map evaluation or a continuation strategy that reduces the number of evaluations. Keep the reconstructed root, support, free-energy, and action gates unchanged. A 3× result against this cold sample would need a shifted stop within about 10.04 seconds. A possible production cold fallback after a failed warm attempt adds cost and should count in any later end-to-end measurement. The 100-pair validation and 10,000-decision continuation remain pending a resource decision.
+
+Evidence is under `/Users/ravd/agent-share/cffg-5edo-envelope/matched-cost-561ba37`. SHA-256 of `matched.json` is `b42be2ac557b6ac4a8e858ea05e24e1499b152ead3facff528922c92a2aac00b`. SHA-256 of `process.json` is `4d7ed5a239d3e6d442db1a54850186785255c32fc31e65bb2b1b0765d3b90c03`. The runner and comparison source are `run-cost-pilot.py` and `cost-pilot.py` in the parent evidence directory.
+
+**2026-11-28T16:53:11Z**
+
+## Final closeout
+
+Cooper chose “Record the limit and stop here”. The final bounded H20 replay completed one certified pair at 30.1191 seconds cold and 20.5272 seconds shifted. The 1.467× single-pair speedup fell below the 3× target. The second pair reached the existing 115-second wall cap during its cold solve. The larger trials were never started.
+
+- Criteria 1, 5, and 8 remain unmet. The prototype did not ship a depth-derived default planning cap, a production shifted cache with inner-solver state, or its reset and checkpoint lifecycle.
+- Criteria 3 and 6 have bounded evidence. The one matched pair agreed on action, exact support, ties, and RNG, and matched beliefs and free energy within tolerance. The artifacts cover the recorded corridor actions and timings. They do not establish a full behavioral or steady-state evaluation.
+- Criteria 4.1 and 4.2 remain unmet. The 100 paired H20/H25 episodes were unrun, so neither the success difference nor its paired confidence interval was measured.
+- Criteria 7.1 and 7.5 remain unmet. The 3× median target is unqualified, and the 100-pair steady-state benchmark was unrun.
+- Criterion 9 remains unmet. The 10,000-decision continuation and its storage check were unrun.
+- Criteria 10 and 12 remain incomplete. The record includes a matched H20 message-support check, truthful H50 baseline exhaustion, and an H25 cold startup in each dtype after the local fix. It lacks the remaining warm-cache stress checks and documentation for a shipped rollout lifecycle. The existing convergence and action gates were preserved during the pilot.
+
+`clr-xtni` retains its independent successful qualification and review in [PR #264](https://github.com/engimatic-systems/cffg/pull/264). The administrative `closed` status on `cff-5edo` means stopped. It does not satisfy the rollout prerequisite for `cff-ahps` or establish the long-horizon speed assumed by `cff-t2g3`. Both downstream outcomes remain unmet.

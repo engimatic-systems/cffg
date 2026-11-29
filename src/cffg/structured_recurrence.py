@@ -1,11 +1,13 @@
-"""Structured categorical authority for recurrent stick-breaking factors.
+"""Structured categorical and Gaussian messages for recurrent logistic gate trees.
 
 These pure functions implement D9 in ``docs/DERIVATIONS.md`` for one
 time-local recurrence factor. The engine dispatches them for recurrence
 messages, node energy, the public pair readout, and pair-derived learning.
 
 The source regime indexes pair rows and the destination regime indexes pair
-columns.  Incoming categorical cavities are log potentials.  Numerical
+columns. The optional compiler-owned child table indexes gates in preorder
+followed by leaves in label order. Its first column accepts and its second
+rejects. Omitting the table selects the ordered decision list.  Incoming categorical cavities are log potentials.  Numerical
 failures return ``proper=False`` with NaN-valued messages or statistics, while
 energy functions return positive infinity.  This keeps the functions usable
 under ``jit`` and ``vmap`` without letting invalid results look successful.
@@ -77,11 +79,53 @@ def _pg_mean(xi: jax.Array) -> jax.Array:
     return jnp.where(xi > threshold, direct, series)
 
 
+def _leaf_scores(success, failure, children):
+    """Accumulate signed branch scores from root to leaf for every source."""
+    card, gates = success.shape
+    if children is None:
+        prefix = jnp.concatenate(
+            (jnp.zeros((card, 1), success.dtype), jnp.cumsum(failure, axis=1)), axis=1
+        )
+        return jnp.concatenate((prefix[:, :-1] + success, prefix[:, -1:]), axis=1)
+    children = jnp.asarray(children)
+    paths = jnp.zeros((card, gates + card), success.dtype)
+
+    def visit(gate, scores):
+        parent = scores[:, gate]
+        accept, reject = children[gate]
+        scores = scores.at[:, accept].set(parent + success[:, gate])
+        return scores.at[:, reject].set(parent + failure[:, gate])
+
+    return jax.lax.fori_loop(0, gates, visit, paths)[:, gates:]
+
+
+def _gate_statistics(pair, children):
+    """Sum posterior mass up the tree, keeping impossible subtrees exactly zero."""
+    card = pair.shape[1]
+    gates = card - 1
+    if children is None:
+        exposure = jnp.cumsum(pair[:, ::-1], axis=1)[:, ::-1][:, :-1]
+        return exposure, pair[:, :-1] - 0.5 * exposure
+    children = jnp.asarray(children)
+    masses = jnp.concatenate((jnp.zeros((card, gates), pair.dtype), pair), axis=1)
+
+    def collect(index, mass):
+        gate = gates - 1 - index
+        accept, reject = children[gate]
+        return mass.at[:, gate].set(mass[:, accept] + mass[:, reject])
+
+    masses = jax.lax.fori_loop(0, gates, collect, masses)
+    signed = 0.5 * (masses[:, children[:, 0]] - masses[:, children[:, 1]])
+    return masses[:, :gates], signed
+
+
 def structured_pair_potential(
     drive_mean,
     drive_covariance,
     weights,
     offsets,
+    *,
+    children=None,
 ) -> StructuredPairPotential:
     """Return the D9 JJ expected-log table for one recurrence factor.
 
@@ -164,20 +208,7 @@ def structured_pair_potential(
     common = jax.nn.log_sigmoid(xi) - 0.5 * xi
     success = common + 0.5 * logit_mean
     failure = common - 0.5 * logit_mean
-    failure_prefix = jnp.concatenate(
-        [
-            jnp.zeros((card, 1), dtype=dtype),
-            jnp.cumsum(failure, axis=-1),
-        ],
-        axis=-1,
-    )
-    log_potential = jnp.concatenate(
-        [
-            failure_prefix[:, :-1] + success,
-            failure_prefix[:, -1:],
-        ],
-        axis=-1,
-    )
+    log_potential = _leaf_scores(success, failure, children)
     finite_output = (
         jnp.all(jnp.isfinite(omega))
         & jnp.all(jnp.isfinite(log_potential))
@@ -303,6 +334,8 @@ def structured_gaussian_message(
     omega,
     weights,
     offsets,
+    *,
+    children=None,
 ) -> StructuredGaussianMessage:
     """Build D9's Gaussian message directly from a joint pair belief."""
     pair = jnp.asarray(pair_probability)
@@ -328,8 +361,7 @@ def structured_gaussian_message(
     omega = omega.astype(dtype)
     weights = weights.astype(dtype)
     offsets = offsets.astype(dtype)
-    exposure = jnp.cumsum(pair[:, ::-1], axis=1)[:, ::-1][:, :-1]
-    signed_success = pair[:, :-1] - 0.5 * exposure
+    exposure, signed_success = _gate_statistics(pair, children)
     precision_weight = exposure * omega
     linear_weight = signed_success - precision_weight * offsets
     eta = jnp.einsum("il,ild->d", linear_weight, weights)
@@ -445,6 +477,8 @@ def structured_recurrence_update(
     drive_precision,
     weights,
     offsets,
+    *,
+    children=None,
 ) -> StructuredRecurrenceUpdate:
     """Batched D9 update from categorical cavities and a Gaussian belief.
 
@@ -497,13 +531,13 @@ def structured_recurrence_update(
             covariance = gauss._pd_inverse(safe_precision)
             mean = gauss._pd_solve(safe_precision, eta)
             potential = structured_pair_potential(
-                mean, covariance, row_weights, row_offsets
+                mean, covariance, row_weights, row_offsets, children=children
             )
             pair = structured_pair_belief(
                 in_cavity, out_cavity, potential.log_potential
             )
             gaussian = structured_gaussian_message(
-                pair.probability, potential.omega, row_weights, row_offsets
+                pair.probability, potential.omega, row_weights, row_offsets, children=children
             )
             proper = (
                 precision_ok
@@ -547,6 +581,8 @@ def structured_recurrence_energy(
     drive_precision,
     weights,
     offsets,
+    *,
+    children=None,
 ) -> jax.Array:
     """Batched D9 node energy from the current factor cavities."""
 
@@ -561,7 +597,7 @@ def structured_recurrence_energy(
         covariance = gauss._pd_inverse(safe_precision)
         mean = gauss._pd_solve(safe_precision, eta)
         potential = structured_pair_potential(
-            mean, covariance, row_weights, row_offsets
+            mean, covariance, row_weights, row_offsets, children=children
         )
         pair = structured_pair_belief(
             in_cavity, out_cavity, potential.log_potential

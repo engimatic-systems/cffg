@@ -1,4 +1,8 @@
-"""Variational messages for a recurrent stick-breaking transition.
+"""Legacy product-belief recurrence coordinates and structured D9 rule exports.
+
+The product-belief functions below implement the ordered decision list.
+The public Engine uses the structured functions from structured_recurrence
+for fixed decision lists and other ordered gate trees.
 
 For previous regime ``i``, destination ``j``, and stick ``l < K - 1``,
 

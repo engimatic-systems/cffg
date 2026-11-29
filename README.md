@@ -14,6 +14,147 @@ use [Known Limitations](docs/LIMITATIONS.md) to qualify experiment claims.
 
 CFFG is currently version 0.1 and requires Python 3.12 or newer.
 
+## CFFG Studio
+
+Open the **CFFG Studio** launcher in agent-share from a computer signed into the
+owner’s Tailscale account. Start with **Switching dynamics** to inspect an rSLDS,
+**Linear Gaussian tracker** for a Kalman model, or **New model → Blank graph**.
+Factors are boxes and variables are wires. Mint terminals mark observations,
+constraint beads carry their mathematical symbols, and selection has a separate
+outline. The inspector lists the roles and dimensions behind each mark.
+Hover a wire to highlight all occurrences of that quantity, including equality
+branches. Unrolled recurrences with identifiable time steps read left to right.
+Choose **Open selected plate** to enter a repeated fragment. Edits there apply
+to every copy, and annotations follow their variables through renames.
+
+Press **⌘K** on macOS or **Ctrl+K** elsewhere to find any command. **F6** moves
+between panels. From the outline, press **F2** to rename a variable or **Shift+R**
+to resize it. The preview lists affected arrays, shapes, learning owners and
+the factors sharing them. **Commit change** publishes a revision. Shift-drag a
+factor or use **Position selected factor** to change its grid offset. **Keyboard
+shortcuts** edits bindings, checks conflicts, supports chords, and imports or
+exports a profile. Panel sizes persist in the browser.
+
+Hold **Option** (**Alt** on other keyboards) and hover over a control or value
+outside the canvas to read its explanation. Try the number beside **Persistent
+state** in **Profile**. You can also Tab to a control and hold Option.
+Click **Hover help** in the bottom bar to keep explanations on as you move
+or Tab between controls. Click it again or press **Esc** to turn it off.
+
+**Open** searches saved models and indexed directories on the host. The same
+dialog accepts file uploads and changes search roots. **Hide incompatible files**
+remembers your preference; turn it off to inspect schema diagnostics. **Export** writes a portable
+`.cffgz` with graph data and learning state. **Export graph with Studio annotations**
+writes a `.cffgstudio` project including layout, notes and review threads.
+**Save as a new model** forks a named revision. Use **History** to inspect changes
+or restore an earlier graph as a new revision.
+
+**Run** binds seeded observations or a saved tape. **Step through inference**
+plays progressively larger solver budgets from the same initial state and can
+pause after each sample. **Resource profile** distinguishes initialized-state
+storage from measured peak RSS, first execution and synchronized warm latency.
+Experiment history retains solver statuses and inputs by revision. **Simulator**
+can generate editable Python/NumPy source from a prompt or run supplied source.
+The isolated process returns one observation per named DATA port and optionally
+its hidden ground truth. Reuse the resulting tape to compare model revisions.
+
+### Guided tours
+
+To have a coding agent guide you through a model, open the model, choose
+**Tours → Copy agent prompt**, and paste it into the agent. Add what you want
+explained, such as “trace one observation back to the hidden state.” The prompt
+includes the model ID, its link, and instructions for publishing. A remote
+agent needs the Studio endpoint and its own edit token (see **Coding agents**
+below). Open the playback link the agent returns, or select its tour under
+**Tours**.
+
+Use **←** and **→** to page through stops and **Escape** to leave. With
+**Animations** on, the camera pulls back to show both stops, pans across the
+graph, then zooms in on the next highlighted group. Crossing into or out of a
+plate takes you through its box on the parent graph. Turn **Animations** off to
+jump directly to each stop. Studio remembers your choice in this browser.
+Animations start on unless your system requests reduced motion.
+**Copy link** shares the tour. For a walkthrough
+of the editor itself, choose **Tours → Getting started with CFFG Studio**.
+
+For example, an agent can save this command array as `tour.json` for the
+canonical rSLDS.
+
+```json
+[{
+  "action": "set_tour",
+  "id": "switching-dynamics",
+  "title": "Follow one switching transition",
+  "steps": [
+    {"title": "The switching model", "text": "Follow how a discrete regime changes the continuous state and its next observation."},
+    {"title": "Initial regime", "ref": "factor:z0_prior", "text": "This categorical prior supplies the starting regime."},
+    {"title": "One transition", "refs": ["factor:dynamics1", "var:x0_dynamics", "factor:switch1"], "text": "Trace the previous state and the new regime into the first continuous transition."},
+    {"title": "Next observation", "ref": "factor:emission1", "text": "The emission factor maps x1 to observation y1."}
+  ]
+}]
+```
+
+Run `uv run --extra studio cffg-studio show MODEL_ID` to get the current
+`revision` and valid reference names under `metadata.anchors`.
+Run `uv run --extra studio cffg-studio preview MODEL_ID --base REVISION --commands tour.json`,
+then substitute `apply` for `preview` with the same base revision to publish. Reuse the tour ID to revise
+its steps or send `{"action":"remove_tour","id":"switching-dynamics"}` in a
+command array to remove it. For an overview, omit both `ref` and `refs`.
+A group accepts up to 64 distinct references. The inspector opens on the first
+surviving member. Set `"plate":"name"` to frame that plate's contents and use
+reference keys from `GET /v1/models/MODEL_ID?plate=name`. Published stops follow
+renamed elements. If a member disappears, playback identifies it and still
+frames the surviving marks. Studio
+project exports include tours, and `/v1/capabilities` exposes the authoring schema.
+
+### Coding agents
+
+The application exposes OpenAPI at `/openapi.json`. The CLI reads the local owner
+credential on the Studio host. Issue a separate token for each remote agent and
+supply its private HTTPS endpoint in `CFFG_STUDIO_URL` and its token in
+`CFFG_STUDIO_TOKEN`. Treat issued token output as a secret.
+
+```sh
+uv run --extra studio cffg-studio models
+uv run --extra studio cffg-studio capabilities
+uv run --extra studio cffg-studio show MODEL_ID
+uv run --extra studio cffg-studio preview MODEL_ID --base REVISION --commands edits.json
+uv run --extra studio cffg-studio apply MODEL_ID --base REVISION --commands edits.json
+uv run --extra studio cffg-studio critique MODEL_ID --base REVISION --ref var:x1 --text "Check process noise against the observed trajectory."
+uv run --extra studio cffg-studio events MODEL_ID
+```
+
+`edits.json` contains an ordered array such as
+`[{"action":"rename_variable","name":"x1","to":"position_1"}]`.
+Reuse a transaction's `--request-id` when retrying. A concurrent edit returns
+HTTP 409 with the current revision. `propose` accepts a comment and a command
+file for human review. `token issue NAME --scope read`, `token list`, and
+`token revoke ID` manage access on the host.
+
+### Host installation
+
+`uv run --extra studio python tools/install_studio.py --login OWNER_LOGIN`
+installs a wheel into a private release environment, starts a launchd agent,
+routes private Tailscale HTTPS to its loopback listener, and writes
+`~/agent-share/cffg-studio/index.html`. The launcher opens HTTPS port **8098**,
+within this host’s 8080–8100 Tailscale access rule for the owner's devices.
+On a different host, use `--https-port` to select a free port that its
+Tailscale policy permits from the intended clients. The central model repository is
+`~/projects/cffg-models`. Clone it to inspect ordinary Git history.
+Studio uses Git LFS when a model contains an array at least 1 MiB in size.
+Back up the repository including its LFS object store and the experiment data in
+`~/.local/share/cffg-studio/runs`. Publishing an edit goes through the Studio API.
+
+The simulator uses a configured OpenAI API key or the signed-in host Codex CLI.
+Executing generated source requires Docker with the `colima` context and the
+Studio NumPy image. The pinned arm64 image can be built from the repository root:
+
+```sh
+cd tools/studio-simulator
+uv pip install --target packages --python-version 3.12 --python-platform aarch64-manylinux_2_28 --only-binary :all: --no-deps --require-hashes --link-mode copy -r requirements.txt
+docker --context colima build --network=none -t cffg-studio-simulator:py312-numpy2.5.1-arm64 .
+```
+
 ## Install from a sibling experiment
 
 The repository is not published as a package yet. From an experiment project
@@ -79,7 +220,7 @@ example.
 
 | Task | Import or entry point | Model and mode | Primary result | Objective or approximation | Runnable example | Main limit |
 |---|---|---|---|---|---|---|
-| [Build the graph IR, compose, plate, and edit](#build-and-compose-models) | `cffg.core`; `cffg.core.compose`; `cffg.core.edits` | Typed variables, factors, ports, constraints, compact plates, transactions | Validated `Template` plus external arrays | Declaration only; compilation selects executable rules | [discrete_agent.py](examples/discrete_agent.py) | **Ready:** only registered factor/constraint combinations execute; expand compact plates before composition |
+| [Build the graph IR, compose, plate, and edit](#build-and-compose-models) | `cffg.core`; `cffg.core.compose`; `cffg.core.edits` | Typed variables, factors, ports, constraints, compact plates, transactions | Validated `Template` plus external arrays | Declaration only; compilation selects executable rules | [discrete_agent.py](examples/discrete_agent.py) | **Ready:** compact plates support scoping and merging. Expand to bond a generated copy or hub port. |
 | [Build a corridor agent](#discrete-planning-and-rolling-agents) | `cffg.build_gridworld`; `CorridorEnv` | Tabular discrete BP/GFE | State/action marginals, BFE/GFE, actions | Exact on eligible ordinary trees; declared GFE for P-substituted planning | [discrete_agent.py](examples/discrete_agent.py) | **Ready:** finite horizon, designed state space, fixed factorization |
 | [Build a general discrete rollout](#discrete-planning-and-rolling-agents) | `cffg.models.build_rollout`; `build_tmaze` | Finite-horizon POMDP/LAIF, fixed or learned A/C/B | `marginals`, `node_beliefs`, goal/parameter readouts | Bethe or declared GFE by construction | [discrete_rollout.py](examples/discrete_rollout.py) | **Ready/bounded:** functional mu3 and transition novelty require their diagnostics |
 | [Build a factored rollout](#discrete-planning-and-rolling-agents) | `build_factored_rollout`; `StateBlockSpec`; `CouplingSpec` | Mean-field state blocks with declared couplings | Per-block and joint-boundary marginals | Same BP/GFE contracts as the selected rollout | [discrete_rollout.py](examples/discrete_rollout.py) | **Ready:** couplings and joint sensors can still scale as Cartesian products |
@@ -87,20 +228,21 @@ example.
 | [Use GFE and parameter epistemics](#discrete-planning-and-rolling-agents) | `ConstraintKind.P_SUBSTITUTION`; `prepare_mu3`; `score_mu3_epochs`; builder flags | Observation epistemics, learned goals, finite-sample mu3(A), transition novelty | Policy posterior, ESS/support facts, specialized diagnostics | GFE; transition novelty is an optimistic bound | [discrete_rollout.py](examples/discrete_rollout.py) | **Bounded:** explicit PRNG keys; open validation defects are listed in `LIMITATIONS.md` |
 | [Run a receding-horizon agent](#discrete-planning-and-rolling-agents) | `RollingAgent` | Plan, act, observe, learn, roll a fixed-memory boundary | Action, beliefs, learning state, checkpoint | Replans a finite-horizon factorized policy each tick | [discrete_agent.py](examples/discrete_agent.py) | **Ready:** environment state is external; deep plans need status/trace checks |
 | [Run the costly-cue behavioral oracle](#discrete-planning-and-rolling-agents) | `cffg.experiments.behavioral_epistemics.run_benchmark` | Fixed active-inference versus BFE-ablation task | `BehavioralReport` | Bounded scientific regression, not a general inference objective | [API pattern](#discrete-planning-and-rolling-agents) | **Research-only:** fixed task and no supported package facade or reuse guarantee |
-| [Learn declared parameters](#learn-and-swap-parameters) | `cffg.learn.Learnables`; `cffg.conj`; `LearnableSpec` | Dirichlet, NIW, MNIW, component-NIW, component-MNIW, Pólya–Gamma | `expected`, `rollover`, persistent posterior state | Between-trial conjugate or empirical-Bayes updates | [learning_bundle.py](examples/learning_bundle.py) | **Ready:** `accumulate` and `replace` have different trial semantics; not full joint VB |
+| [Learn declared parameters](#learn-and-swap-parameters) | `cffg.learn.Learnables`; `cffg.conj`; `LearnableSpec` | Dirichlet, NIW, MNIW, component-NIW, component-MNIW, Pólya–Gamma | `expected`, `rollover`, persistent posterior state | Between-trial conjugate or empirical-Bayes updates | [Bundle](examples/learning_bundle.py), [tied affine](examples/continuous_control.py), [per-arm](examples/hybrid_control.py) | **Ready:** `accumulate` and `replace` have different trial semantics; not full joint VB |
+| [Update a finite parameter bank](#finite-parameter-hypotheses) | `cffg.finite_hypotheses.FiniteHypotheses` | Fixed candidate rows and observed Gaussian factors | Posterior log weights and cumulative log evidence | Exact sum over the declared candidates | [finite_hypotheses.py](examples/finite_hypotheses.py) | **Ready:** requires a conditional likelihood for each candidate |
 | [Persist and continue](#persist-and-resume) | `save_bundle`; `load_bundle`; agent checkpoints | Template, arrays, declared learning, or rolling-agent runtime | `LoadedBundle`, restored agent | Serialization preserves declared identity; no inference objective | [learning_bundle.py](examples/learning_bundle.py) | **Ready/current schema:** a bundle is not a mid-run snapshot; stable historical migration is open |
-| [Run linear-Gaussian inference](#continuous-exponential-family-and-hybrid-models) | `cffg.models.lgssm` | Gaussian and linear-Gaussian BP with missing observations | `gaussian_marginals`, node statistics, BFE | Exact Kalman/RTS marginals and evidence identity on a tree | [linear_gaussian.py](examples/linear_gaussian.py) | **Ready:** positive-definite covariance contract; scaled readout is still host-loop bound |
+| [Run linear-Gaussian inference](#continuous-exponential-family-and-hybrid-models) | `cffg.models.lgssm` | Gaussian and linear-Gaussian BP with missing observations | `gaussian_marginals`, node statistics, BFE | Exact Kalman/RTS marginals and evidence identity on a tree | [Kalman/RTS](examples/linear_gaussian.py), [continuous control](examples/continuous_control.py) | **Ready:** positive-definite covariance contract; scaled readout is still host-loop bound |
 | [Run scalar exponential-family inference](#continuous-exponential-family-and-hybrid-models) | `gamma`, `beta`, `poisson_obs`, `bernoulli_obs`; `ef_marginals` | Conjugate Gamma–Poisson and Beta–Bernoulli BP | Standard parameters, mean, `proper`, BFE | Exact registered tree messages and ledger | [exponential_family.py](examples/exponential_family.py) | **Ready:** conditioned observations only; predictive outputs leave the shipped family |
-| [Run hybrid mixture and recurrence inference](#continuous-exponential-family-and-hybrid-models) | `gaussian_mixture(_linear)`; `recurrence_link`; `gaussian_prec` | Assumed-density mixtures, structured recurrence, Gamma precision | Mixture predictives, pair beliefs, sufficient statistics | Mixture moment collapse and recurrence JJ bound are explicit approximations | [hybrid_rslds.py](examples/hybrid_rslds.py) | **Bounded:** no exact switching trajectory posterior; partial goals can lose backward influence |
+| [Run hybrid mixture and recurrence inference](#continuous-exponential-family-and-hybrid-models) | `gaussian_mixture(_linear)`; `recurrence_link`; `gaussian_prec` | Assumed-density mixtures, structured recurrence, Gamma precision | Mixture predictives, pair beliefs, sufficient statistics | Mixture moment collapse and recurrence JJ bound are explicit approximations | [rSLDS](examples/hybrid_rslds.py), [hybrid control](examples/hybrid_control.py) | **Bounded:** `Engine.plan_hybrid` carries partial goals backward on supported switching affine chains |
 | [Build or fit an rSLDS](#continuous-exponential-family-and-hybrid-models) | `rslds`; `fit_rslds`; `PCAARHMMInitializer`; rSLDS learning classes | Recurrent switching LDS inference, learning, observed-only fitting | Fit status, attempts, marginals, FE/residual traces | Empirical-Bayes variational fit with declared hybrid/JJ approximations | [hybrid_rslds.py](examples/hybrid_rslds.py) | **Bounded:** budget exhaustion is preserved; no broad recovery-superiority claim |
 | [Use nonlinear Gaussian factors](#nonlinear-and-neural-gaussian-models) | `FunctionSpec`; `register_mean_function`; `moment_matching` | Taylor or fixed sigma-point positive-noise Gaussian factors | Gaussian marginals, `objective_metadata`, `objective_contract` | Frozen-Gaussian surrogate; adaptive consistency is not an evidence bound | [Sensor](examples/nonlinear_gaussian.py), [reactor planning](examples/cstr_planning.py) | **Bounded:** declared reactor inputs; zero noise, nonlinear GFE, and continuous-to-discrete means are unsupported |
 | [Use neural means and fixed-point gradients](#nonlinear-and-neural-gaussian-models) | `neural_mean`; `initialize_neural_parameters`; `FixedPointDifferentiator`; `fixed_point_gradient` | Dense MLP mean inside a positive-noise nonlinear Gaussian factor | Gradient status, adjoint/root residuals, parameter gradient | Local derivative of the certified adaptive root and surrogate ledger | [API pattern](#nonlinear-and-neural-gaussian-models) | **Bounded:** local isolated-root assumption; no weight uncertainty or stochastic mu3 |
-| [Train or amortize neural inference](#nonlinear-and-neural-gaussian-models) | `NeuralTrainer`; `TrainingConfig`; `GaussianAmortizer`; `PolynomialFeatures` | Deterministic full-batch Adam and Gaussian recognition initialization | Training/continuation state and proposed Gaussian messages | Optimizes the same approximate adaptive objective | [API pattern](#nonlinear-and-neural-gaussian-models) | **Bounded:** no minibatching, discrete point decisions, or universal speedup claim |
+| [Train physical or neural means and amortize inference](#nonlinear-and-neural-gaussian-models) | `MeanTrainer`, `NeuralTrainer`, `TrainingConfig`, `GaussianAmortizer`, `PolynomialFeatures` | Full-batch Adam point training and Gaussian recognition initialization | Fitted values, optimizer state and proposed Gaussian messages | Differentiates the certified adaptive objective | [Cooling rate](examples/physical_mean_training.py) | **Bounded:** deterministic point estimates and local gradient certificates |
 | [Use hard constraints or MAP](#hard-constraints-and-map) | Constraint factors; `compile_template(..., semiring="max")`; `cffg.csp` | Sum-product CSP marginals or discrete max-product | Marginals/BFE, or `decode` and `objective` | Exact tree partition/MAP identities; loopy max-product is bounded | [hard_constraint.py](examples/hard_constraint.py) | **Ready:** max mode is discrete-only; `alldifferent` is capped at `n, K <= 10` |
-| [Batch matching structures](#batch-extend-render-and-estimate) | `cffg.colony.Colony` | Vmapped iterative states; per-instance exact schedules | One `RunResult` per instance | Each instance keeps its normal engine objective/status | [API pattern](#batch-extend-render-and-estimate) | **Ready/partial:** functional mu3 rejected; exact schedules are per-instance; deterministic mixed GFE offers compiled batching |
+| [Batch matching structures](#batch-extend-render-and-estimate) | `cffg.colony.Colony` | Vmapped iterative states; per-instance exact schedules | One `RunResult` per instance | Each instance keeps its normal engine objective/status | [API pattern](#batch-extend-render-and-estimate) | **Ready/partial:** explicit-key functional mu3 and exact schedules run per member; deterministic mixed GFE offers compiled batching |
 | [Register an ordinary custom factor](#batch-extend-render-and-estimate) | `FactorKernel`; binding classes; `register_kernel` | Single-arena discrete BP/VMP, Gaussian, or scalar EF | Generic marginals, energy, optional `kernel_readouts` | Extension author supplies mathematically valid messages and ledger | [API pattern](#batch-extend-render-and-estimate) | **Pre-1.0 unstable:** specialized/multi-arena variational objects need dedicated engine paths |
 | [Render a model](#batch-extend-render-and-estimate) | `cffg.viz` | Deterministic scene, SVG, or PNG from a template | `Scene`, SVG text, image file | Visualization only; no compile or inference certificate | [API pattern](#batch-extend-render-and-estimate) | **Ready:** PNG needs the `viz` extra; legacy moment syntax is rejected |
-| [Estimate resources](#batch-extend-render-and-estimate) | `cffg.estimate.estimate` | Static state bytes, optional cost analysis and calibration | `Estimate`, summary, predicted seconds | Measurement/planning aid, not a probabilistic objective | [API pattern](#batch-extend-render-and-estimate) | **Partial:** persistent arena bytes are useful; current XLA FLOP/traffic analysis is defective |
+| [Estimate resources](#batch-extend-render-and-estimate) | `cffg.estimate.estimate` | Named state bytes, optional cost analysis and calibration | `Estimate`, summary, predicted seconds | Measurement/planning aid, not a probabilistic objective | [API pattern](#batch-extend-render-and-estimate) | Exact persistent bytes, backend-reported executable costs, and empirical schedule timing |
 
 ## The mental model
 
@@ -134,13 +276,13 @@ as `cffg.learn`, `cffg.conj`, `cffg.colony`, `cffg.csp`, and `cffg.estimate`
 expose the specialized workflows named in the capability map.
 
 <details>
-<summary><code>cffg</code> — daily workflow and extension primitives (38)</summary>
+<summary><code>cffg</code> — daily workflow and extension primitives (41)</summary>
 
 <!-- facade-cffg:start -->
 `CorridorEnv`, `DiscreteBinding`, `DiscreteMode`, `EFBinding`, `Engine`,
 `FactorKernel`, `FailureDiagnostic`, `FixedPointDifferentiator`, `FixedPointGradient`, `FunctionSpec`,
 `GaussianAmortizer`, `GaussianBinding`, `GaussianConditioning`, `GradientStatus`,
-`HostileInputs`, `LoadedBundle`, `MeanImplementation`, `NeuralTrainer`,
+`HostileInputs`, `LoadedBundle`, `MNIW`, `SquareRootMNIW`, `MeanImplementation`, `MeanTrainer`, `NIW`, `NeuralTrainer`,
 `ParameterSpec`, `PersistentArray`, `PersistentParameter`,
 `PersistentStateDescriptor`, `PersistentTarget`, `PolynomialFeatures`,
 `RollingAgent`, `RunStatus`, `TrainingConfig`, `build_gridworld`,
@@ -158,7 +300,7 @@ expose the specialized workflows named in the capability map.
 `FACTOR_TYPES`, `AgentSpec`, `BeliefBinding`, `BlobRef`, `BoundaryFactorization`,
 `Broadcast`, `Chain`, `ConstraintKind`, `ConstraintSpec`, `Expose`, `FactorSpec`,
 `FactorType`, `FanOut`, `ObserveInterior`, `FunctionSpec`, `GaussianFilterSpec`,
-`GaussianPlanSpec`, `LearnableSpec`, `LintFinding`, `ModelError`,
+`GaussianPlanSpec`, `HybridFilterSpec`, `HybridPlanSpec`, `LearnableSpec`, `LintFinding`, `ModelError`,
 `MomentMatchingEndpoint`, `MomentProjection`, `PlateSpec`, `PortRole`, `PortSpec`,
 `Template`, `VariableSpec`, `expand_plates`, `fan_out`, `lint`, `observe_interior`, `plate_observations`,
 `migrate_moment_matching`, `moment_matching`, `moment_matching_endpoint`,
@@ -186,8 +328,8 @@ expose the specialized workflows named in the capability map.
 
 <!-- facade-viz:start -->
 `BeadGroup`, `BeadShape`, `CompositeView`, `Diagram`, `FULL_COMPRESSION`,
-`LayoutStyle`, `NodeEnd`, `NodeView`, `Presentation`, `Scene`, `SvgStyle`,
-`TerminalEnd`, `TerminalKind`, `WireView`, `build_scene`, `derive`, `layout`,
+`LayoutStyle`, `MessageArrow`, `MessageEvent`, `NodeEnd`, `NodeView`, `Presentation`, `Scene`, `ScheduleOverlay`, `SvgStyle`,
+`TerminalEnd`, `TerminalKind`, `WireView`, `build_scene`, `derive`, `derive_schedule_overlay`, `layout`,
 `present`, `render_svg`, `save_png`, `save_svg`, `to_svg`
 <!-- facade-viz:end -->
 
@@ -219,8 +361,19 @@ For reusable structure:
 
 - `cffg.core.compose` scopes, merges, and chains templates.
 - `PlateSpec`, `expand_plates`, and `plate_observations` declare repeated
-  fragments. Plate fragments cannot nest, and compact plates must be expanded
-  before scoping or merging. For a hub shared by 49 copies, the outer
+  fragments. Scoping and merging retain the compact declaration. For example,
+  scoping plate `cell` under `left` gives its tied blob `A` the name `left/A`
+  and its private blob `B` in copy zero the name `left/cell/0/B`.
+  Compose through declared host ports directly. Call `expand_plates` on the
+  relevant operand first to bond a generated port such as `cell/0/head`
+  or a Broadcast hub. A plate may contain another plate. For example,
+  `room/2/sensor/4/x` is the reading from sensor 4 in room 2. Sensors
+  in room 2 can share one calibration (`room/2/A`) and each have a
+  private prior (`room/2/sensor/4/d`). A calibration declared on the
+  room fragment itself follows the room plate’s tying rule.
+  Each level accepts a tuple of positive dimensions. Its `Chain` axis
+  refers to that tuple, and its `Broadcast` hub can feed an outer bond.
+  For a hub shared by 49 copies, the outer
   `Broadcast` has at most six equality factors from hub to copy and at most
   twelve between copies. Factors inside each copy add to the distance that
   evidence must travel under synchronous flooding. On an Apple M2 Max CPU,
@@ -228,6 +381,16 @@ For reusable structure:
   36.2 images/s singly or 47.7 images/s in batches of 128. For an acyclic
   ordinary BP model, the exact two-pass schedule is also available. It
   processed 263.9 and 273.1 images/s on this classifier.
+
+  You can pass a plate directly to `compile_template`. A 64-by-64 grid with
+  one latent variable and one observed variable per pixel compiled in
+  **0.737 seconds** on an Apple M2 Max CPU with JAX x64 enabled. This was
+  the median of five calls after the first, with a range of 0.732–0.742
+  seconds. The earlier expansion-based compiler took 1.479 seconds on the
+  same fixture. It constructed 8,192 variable records, 8,192 factor records
+  and 4,096 port records. Direct compilation built the 4,096 named DATA
+  ports and 16,384 message slots from the shared pixel declaration, with
+  zero copies of those records.
 - The exact schedule recognizes repeated discrete HMM slices with square transition
   and emission matrices, ternary state equalities, and DATA emission ports. Its
   forward and backward scans return every directed message for the usual
@@ -245,6 +408,108 @@ For reusable structure:
 - `validate(template)` reports structural problems before compilation, while
   compilation additionally checks executable factor/constraint ownership and
   numeric arrays.
+
+### Replay a proposed graph change
+
+Save the source and fragment models with their numeric arrays. Give each a
+stable artifact ID. An external proposer and a built-in operator can both
+emit the same JSON record. For example, given two loaded model bundles with
+compatible ports:
+
+```python
+from cffg.structure_proposals import compose_step, record_proposal, replay_proposal
+
+models = {"base": (base.template, base.arrays), "sensor": (sensor.template, sensor.arrays)}
+step = compose_step("sensor", {"attach": "state"}, name="with_sensor")
+record = record_proposal(source_id="base", parent_id=None, proposal_source="sensor-library",
+                         steps=[step], models=models)
+template, arrays = replay_proposal(record, models)
+```
+
+Keep the record as JSON and its `candidate_id` with the score. On reload, pass
+that ID as `expected_id` to verify the record and the retained inputs.
+`edit_step(actions, parameters={"A": "trained-A"})` refers to ordinary
+serialized edit actions and an externally stored replacement array. Pass
+`inputs={"trained-A": matrix}` when recording and replaying that step.
+Every declared blob needs an explicit value, including initializer-backed
+blobs. Replay returns independent arrays for fitting.
+
+### Propose an edit to a hidden state
+
+Suppose two hidden room types produce the same signs. You can try merging them,
+run the resulting model on the same recorded signs, and compare its predictions.
+The sign alphabet stays fixed. The edit changes the hidden states and their
+connections to those observations.
+
+```python
+from cffg.structure_operators import MergeStates, RejectedEdit, propose_operator
+from cffg.structure_proposals import replay_proposal
+
+models = {"training-fit": (template, fitted_arrays)}
+edit = MergeStates(selector="place", recipient=0, donor=2)
+proposal = propose_operator("training-fit", models, edit)
+if isinstance(proposal, RejectedEdit):
+    print(proposal.code, proposal.detail)
+else:
+    candidate, arrays = replay_proposal(proposal.record, models, inputs=proposal.inputs)
+```
+
+For this operator, the hidden state has a categorical prior and one fixed
+categorical emission table. The prior may instead receive its mixing weights
+from an in-graph Dirichlet. A merge adds the two masses and averages the
+emission columns in proportion to those masses. Identical columns preserve
+the observable law. Distinct columns can preserve the prediction for a single
+draw while changing the probability of repeated observations with common
+uncertain weights. Compare both models on held-out observations after the edit.
+
+`SplitState` divides the chosen mass and accepts two optional emission
+columns. `PruneState` removes a state and its emission, including a component
+of a Gaussian mixture. Fixed probabilities are renormalized. A Dirichlet
+keeps the surviving concentrations. `AddRegime` tests a training observation
+against the occupied fixed Gaussian components. When their best log density
+falls strictly below the supplied log base density plus log concentration, it
+appends a Gaussian centered at the observation with the supplied covariance.
+An optional capacity bounds the number of components. The concentration gives the new component's mass relative to the previous
+mixing masses (total one for a fixed probability vector).
+
+`PruneGaussianInput` removes an affine factor's input and its independent
+Gaussian prior. The output keeps its offset and noise covariance. This is the
+graph for a zero slope. A finite shrinkage of a regression prior leaves the
+original edge in place and answers a different evidence question. The
+operators consume fixed parameter arrays or the explicit Dirichlet mixing
+prior. An affected external learner requires an explicit fitted point-model
+snapshot before editing. Save the returned record together with its numeric
+inputs to replay the candidate.
+
+### Reuse a typed fragment
+
+`cffg.structure_fragments` supplies three binary conditional models. Each
+has `previous` and `current` GLUE ports for its latent state.
+
+| Builder | Observed DATA | Assumption |
+| --- | --- | --- |
+| `object_persistence()` | `detection` (miss, hit) | An object can persist through a detector miss. A missing reading supplies no detection evidence. |
+| `contact_causality()` | `contact` (absent, present), `motion` (still, moving) | Recorded contact selects a motion transition. Motion is observed with sensor error. |
+| `agency()` | `applied_action` (left, right), `position_reading` (left, right) | The executed command selects a stochastic position transition. The position sensor can be wrong. |
+
+```python
+from cffg.structure_fragments import load_fragment, object_persistence, save_fragment
+
+key = save_fragment("persistence.npz", object_persistence())
+fragment = load_fragment("persistence.npz", expected_id=key)
+models = {"base": (base.template, base.arrays), key: (fragment.template, fragment.arrays)}
+step = fragment.compose_step(base.template, {"latent": "previous"}, name="with_detection")
+record = record_proposal(source_id="base", parent_id=None, proposal_source="fragment-library",
+                         steps=[step], models=models)
+```
+
+Here `base` supplies a binary `latent` GLUE port ordered absent, present.
+Check `fragment.ports` for the role, domain and ordered labels of every port.
+The fragment helper checks label order when both operands carry fragment
+metadata. A plain Template supplies the role and domain. Standard composition
+scopes existing host readings as `a/<name>` and fragment readings as
+`b/<name>`. Compare candidates using identical physical readings under
+the same scoped names and category order.
 
 ## Filter a slow regime and a fast state
 
@@ -578,7 +843,9 @@ supplied two-object world model.
 The experimental Gameworld loop starts with `initialize_scene` and feeds
 `observe_scene` each new RGB frame, the action actually applied and its
 reward. The agent tracks objects and learns their identities, motions and
-interactions. Its planner queries a read-only snapshot of those learned
+interactions. Read `weights, valid = scene.identity_beliefs()` for the
+probability of each learned type per slot. A hidden slot uses its last
+observed appearance. The planner queries a read-only snapshot of the learned
 rules. The [fixed-action replay](tools/axiom/scene_replay.py) checks learning
 and restart on shared pixels. The [closed-loop smoke test](tools/axiom/acted_smoke.py)
 lets the model select the actions. Its 24-step Explode run used a reduced
@@ -618,6 +885,51 @@ raises before advancing the tick. A checkpoint taken after `propose` also
 retains the outstanding decision. The numerical fixture includes both bundle
 declarations. [Gaussian agent fixture](tests/test_gaussian_agent.py)
 
+A manual one-step planner puts the uncertain current state and free command
+in one Gaussian vector. Binding a future target to an affine goal emission
+changes the command marginal. Read it only after convergence. After acting,
+build the learning record from the measured state, **applied** command and
+measured successor. The recipe binds both endpoints of an ordinary affine
+transition and pools the executed occurrences into one tied matrix-normal
+inverse-Wishart (MNIW) posterior.
+Use `expected(name, role)` to report a posterior mean and `rollover(name, role)`
+to construct the next plan's parameters. [Continuous control recipe](examples/continuous_control.py)
+
+With an executed categorical command and a continuous state, use the same
+factory with `cffg.core.HybridPlanSpec` and `cffg.core.HybridFilterSpec`.
+The plan names a categorical action edge. The filter puts the applied selector
+on a categorical DATA port of one switching Gaussian transition. Its sensor
+uses a separate affine DATA emission.
+
+```python
+from cffg import RollingAgent
+
+agent = RollingAgent.from_gaussian_bundles(
+    "hybrid-plan.cffgz", "hybrid-filter.cffgz", select="sample", seed=17,
+    on_failure="hold", initial_command=0,
+)
+decision = agent.propose({"goal": [0.4]})
+# Send the proposed command to the plant and read back what it actually applied.
+applied, reading = plant_step(decision.command)
+agent.observe(applied, reading, tick=decision.tick)
+agent.checkpoint("hybrid-controller.npz")
+```
+
+A held decision carries its failure status and diagnostic in `decision.failure`
+and uses the last applied command. The default failure policy raises. A
+repeated proposal with the same preview returns the outstanding decision.
+Restore on a controller opened with the same bundles and settings, then
+resume the pending action or continue the committed tick. The caller tracks
+physical execution. A retry after a failed filter or learning step uses the
+same applied command and reading. [Hybrid agent fixture](tests/test_hybrid_rolling_agent.py)
+
+The filter bundle owns the starting learning posterior. Its observed sources
+update once per committed transition. A missing reading advances the state
+prediction and skips learning. Compatible declarations in the planning bundle
+use the current learning posterior. The hybrid filter carries one joint
+Gaussian after the executed selector is observed. A hidden regime coupled to
+the state across ticks requires a different boundary.
+
 An exact-tree certificate checks message consistency, not posterior accuracy.
 Choose float64 for tight moment or evidence comparisons, especially with widely
 different variances. The retained PCGym first-order controller certifies in both
@@ -639,11 +951,121 @@ exact switching-trajectory inference. The deferred D12 research path described
 in `DERIVATIONS.md` is not a production capability. See
 [examples/hybrid_rslds.py](examples/hybrid_rslds.py).
 
-For hybrid control, test that a distant goal actually changes the first action.
-Rank-deficient backward mixture messages currently become vacuous. A goal on
-position alone in a position/velocity model can therefore produce a converged
-result whose first action ignores later goals. Convergence certifies the
-declared approximate updates, not useful lookahead; see LIMITATIONS S1d.
+A finite menu of in-range commands gives a bounded alternative. Bind each
+command's categorical selector, leave the sensor reading missing, and score
+the target under the resulting predictive Gaussian. For learning, bind only
+the applied selector and the new reading at a plain affine DATA emission
+downstream of the mixture. Supply one MNIW prior per component. Exact-zero
+responsibility leaves the unused priors unchanged. The recipe varies the
+positive input-prior variance and checks how the posterior regressor and
+learned slope change. [Hybrid control recipe](examples/hybrid_control.py)
+
+In `Engine.run`, rank-deficient backward mixture messages become vacuous. A
+goal on position alone in a position/velocity model can therefore produce a
+converged result whose first action ignores later goals. See LIMITATIONS S1d.
+
+For a switching affine chain with independent categorical action priors, use
+`Engine.plan_hybrid` to plan from goals bound to Gaussian DATA ports. The default
+`mode="auto"` counts the supported action sequences by multiplying the
+number of positive-prior choices at each step.
+
+| Live action paths | A and Q shared across live actions at each step | Action-specific A or Q |
+| --- | --- | --- |
+| Up to 64 | Exact | Exact |
+| 65 to 4,096 | Paired variational | Exact |
+| Above 4,096 | Paired variational | Raises a path-budget error |
+
+These are the default budgets. With three live actions per step, a shared
+chain uses exact inference at three steps (27 paths) and paired inference at
+four (81 paths). With shared dynamics, each action can have a different push.
+Matrices, covariances and action sets may vary between steps.
+The host planner reads the supplied state's parameters and observations.
+Binding a goal to `None` removes that reading.
+
+```python
+state = engine.bind_data(engine.init_state(), {"g1": [0.0], "g2": [2.0]})
+plan = engine.plan_hybrid(state, mode="paired", max_sweeps=128)
+if plan.converged:
+    first_push = plan.action_probabilities["z0"]
+    first_two = plan.pair_probabilities["z0", "z1"]  # rows z0, columns z1
+    score = plan.free_energy
+```
+
+On the two-step position/velocity example, a final target of 0 favors action
+0 with probability 98.87%. A final target of 2 favors action 2 with probability
+97.02%. The paired planner returns a distribution over adjacent actions, its
+variational free energy in nats, and the sweep count and status. A sweep costs
+O(T K²) for T steps and up to K live actions at fixed continuous dimensions.
+Paired mode has a sweep budget (default 128) and no path-count limit. On
+budget exhaustion the result describes the last scored distribution.
+`plan.log_evidence` is `None` for paired inference.
+
+Use `mode="exact"` for reference evidence, with an explicit `max_paths` if
+the model exceeds the default enumeration budget of 4,096. Set
+`mode="paired"` to request paired inference even on a small shared chain.
+In auto, `max_paths` caps exact enumeration and `max_sweeps` limits the
+paired solver. Lowering `max_paths` below 64 also lowers the exact-first
+cutoff. Increasing it lets auto enumerate larger switching models.
+`Engine.run` uses its ordinary factor messages and ledger.
+[Approximation and scope](docs/DERIVATIONS.md#d36-adjacent-action-pairs-for-shared-affine-dynamics)
+
+#### Choosing a recurrence tree
+
+A `recurrence_link` chooses a destination by following binary logistic gates.
+Each gate has a name, an accepted child and a rejected child. An integer child
+selects a destination label. A string child points to another gate. Coefficient
+rows follow the root first, then its accepted subtree, then its rejected subtree.
+
+```python
+from cffg.core.recurrence_tree import Gate, RecurrenceTree
+
+# Accept label 0 at the first gate, label 1 at the second, and so on.
+decision_list = RecurrenceTree.decision_list(4)
+balanced = RecurrenceTree.balanced(4)
+custom = RecurrenceTree((Gate("choice", 2, "rest"), Gate("rest", 0, 1)))
+```
+
+Supply the tree as the `recurrence_tree` argument to `FactorSpec`, or set it
+with `dataclasses.replace` when editing a factor. Fixed ordered trees support
+ordinary sum-product, including categorical pair smoothing and the Gaussian
+drive update. For each source regime, supply one coefficient vector and
+offset per gate in preorder. The reported Bethe ledger uses the PG/JJ bound
+for uncertain drives. JSON and CFFGZ preserve the topology. When loading
+an older model, the codec reconstructs its decision list from the regime count.
+Schema 1.3 records the gate tree and an integer coefficient owner for each
+(source regime, gate) use. Earlier schemas reconstruct independent owners in
+source-major order. External checkpoints keyed to a previous model hash
+retain their own compatibility requirements.
+
+`rslds` and `fit_rslds` accept `recurrence_tree` and `recurrence_owners`.
+For example, to share each of three gate coefficients across four regimes:
+
+```python
+from cffg import conj
+from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
+
+tree = RecurrenceTree.balanced(4)
+owners = RecurrenceOwners.source_tied(4)
+prior = conj.vague_pg_weights(4, 2, owners=owners)
+```
+
+The point weights here have shape `(3, 2)` and offsets have shape `(3,)`.
+Use `RecurrenceOwners(indices)` for a partial map. Each integer from zero to
+the largest owner must occur. The default source-specific map retains
+`(K, K-1, d)` weights and `(K, K-1)` offsets. The coefficient posterior
+stores one Gaussian over the augmented slope and intercept per owner.
+`Learnables.accumulate(engine, result)` adds the converged trial's statistics
+to the current posterior. `Learnables.replace` starts from the immutable
+prior. Use `state_dict` and `load_state_dict` to carry a learned posterior into
+a compatible graph. The next inference run uses its installed mean coefficients.
+
+Choose a balanced tree when its branch groups express the transitions you want
+to model. In a two-seed CPU comparison, balancing 32 regimes shortened the
+longest path from 31 to 5 gates. Mean cold fit time increased from 17.98 to
+19.98 seconds and aligned regime accuracy fell from 14.1% to 3.1%. Both arms
+learned 31 gate vectors and exhausted the same four-update budget. Held-out
+log likelihood rose by 0.013 nats per observation vector at this size.
+[All sizes, both generators and calibration limits](docs/LIMITATIONS.md#measured-recurrence-topology-tradeoffs).
 
 ## Nonlinear and neural Gaussian models
 
@@ -654,6 +1076,24 @@ moment matching. Noise covariance must be positive definite. The runtime checks
 the complete adaptive residual and energy change, while
 `objective_metadata` labels the surrogate's narrower meaning. See
 [examples/nonlinear_gaussian.py](examples/nonlinear_gaussian.py).
+
+To fit physical constants, register a mean with
+`MeanImplementation(id, version, parameter_shape, evaluate, point_trainable=True)`.
+`parameter_shape(input_dim, output_dim, config)` declares a nonempty flat
+parameter vector. `evaluate(x, parameters, config)` must support JAX
+differentiation in both array arguments. Pass `point_trainable=False` to
+exclude a mean from training-target selection. Existing mean registrations that omit
+the flag retain their legacy `network_parameters` work declaration behavior.
+
+`MeanTrainer(template, arrays, observations)` fits one point value per
+selected parameter coordinate. Repeated factors reading the same blob share
+one update. Call `trainer.step(state).require_applied()` to advance only
+after inference and its derivative certify. The step reports the objective
+at the input parameters. Evaluate the updated state with `trainer.infer(state)`.
+`save_checkpoint` and `load_checkpoint` resume deterministic Adam from
+the original model, initial arrays, data, and configuration. The checkpoint
+moments summarize gradients. For posterior probabilities over a declared
+set of candidate constants, see [finite parameter hypotheses](#finite-parameter-hypotheses).
 
 For a CPU Taylor chain with a Gaussian prior and a linear DATA emission at
 each time, the default engine can solve both message directions in one pass
@@ -861,6 +1301,60 @@ the continuous/hybrid cadence is empirical Bayes rather than full joint
 variational Bayes. See
 [examples/learning_bundle.py](examples/learning_bundle.py).
 
+For highly correlated or translated predictors, opt in to square-root
+regression. The upper triangular root represents the physical column
+precision as `R.T @ R`. Learn, draw, and evaluate contrasts directly
+from this root.
+
+```python
+import numpy as np
+from cffg import SquareRootMNIW
+from cffg.conj import vague_mniw
+
+prior = SquareRootMNIW.from_dense(vague_mniw(dy=1, dx=2))
+means = np.array([[0., 2.**27, 2.**27]])  # output followed by its predictors
+post = prior.update_centered(means, np.eye(3)[None, :, :], [1.])
+precision = post.precision_quadratic([1., -1., 0.])
+```
+
+For a declared linear factor use `family="sqrt_mniw"` and supply a
+`SquareRootMNIW` prior. For a linear mixture use
+`family="component_sqrt_mniw"` and supply one such prior per component.
+These families persist `m, lam_root, psi, nu`. Their `rollover` and
+`sample` methods use the usual physical matrix, offset, and noise units.
+`solve_precision(rhs)` solves a column-precision system without forming
+the dense Gram matrix. Reading `post.lam` raises `ValueError` when
+forming a dense array loses a resolved direction. Use centered observations
+for this case. A nonempty raw-moment `update` requires both prior and
+updated dense precisions to be representable.
+
+Existing `mniw` and `component_mniw` declarations continue to store
+`lam`. To migrate an existing run, load the original checkpoint under its
+original declaration and convert each resolved dense prior and posterior
+with `SquareRootMNIW.from_dense`. Preserve both when resuming a learner
+that uses `replace`. A legacy file can recover only the precision present
+in its stored words.
+
+`NIW.sample(key)` returns one mean vector and its covariance.
+`MNIW.sample(key)` returns the full regression matrix `[A b]` and its
+noise covariance. The location or coefficients are conditional on the same
+covariance draw. Pass `sample_shape=20` or a tuple such as `(4, 5)` to
+prepend batch dimensions to both arrays. A single draw retains every event
+axis, including a one-dimensional covariance's `(1, 1)` shape.
+
+Use a scalar JAX random key, splitting it for independent calls. The same
+key, posterior, batch shape, and software environment reproduce the same
+pair of NumPy arrays. Call the method outside `jax.jit` and `jax.vmap`,
+using `sample_shape` for a batch. Sampling runs between trials with
+float64 working arithmetic and the common dtype of the location and scale
+matrices for both outputs. A proper inverse-Wishart law requires
+`nu > d - 1`. Its average covariance exists for `nu > d + 1`.
+If a draw overflows
+or loses covariance rank at output precision, the call raises
+`FloatingPointError`. The example compares a draw with the covariance used
+by `rollover()` and the posterior average reported by `mean_cov()`.
+[Joint Gaussian draws](examples/joint_gaussian_draws.py)
+
 A declared `component_niw` learns the means and full covariances of a
 `gaussian_mixture` from its centered conditional moments. When a record
 also contains categorical evidence, use `cffg.mixed_learning` to update all
@@ -967,10 +1461,72 @@ occupancy. Pass `exact=True` when later updates or merges must reproduce the
 uninterrupted result. `ComponentBank.from_state_dict(snapshot)` also reads
 exact lifecycle snapshots created before the compact option was introduced.
 
+For a model-requested merge, a compiled `component_bank_device.propose_merge`
+can return `NUMERICAL_RANGE` when cancellation obscures a tiny change.
+At the host boundary, call `component_bank_device.propose_merge_exact` with
+the same bank and references. It transfers the two learned rows and the
+donor reset row, computes their exact rational combination, and returns a
+two-word candidate if the result is representable. Apply the model's usual
+acceptance score to an `OK` candidate.
+
 For fixed-structure parameter sweeps that are not declared learning,
 `set_params` updates named runtime parameters without recompiling. Shapes,
 factor roles, probability normalization, covariance validity, and tied blobs
 are validated.
+
+### Finite parameter hypotheses
+
+`cffg.finite_hypotheses.FiniteHypotheses(candidates, covariance, prior=masses)`
+assigns mass to each row of a fixed `[K,P]` parameter array. Each reading has
+`D` coordinates. Supply total observation covariance `[D,D]` or a covariance
+per candidate `[K,D,D]`. The bank owns both arrays. For each reading, compute a
+predicted mean under every candidate and call `bank.update(means, reading)`
+with shapes `[K,D]` and `[D]`. A batch adds a leading observation axis to both.
+Use `observed=boolean_mask` to omit entire readings, or pass `None` for a
+wholly missing batch. Each call consumes its observed readings once.
+
+The return value is the conditional log evidence for that call.
+`bank.log_evidence` accumulates the evidence in log units.
+`bank.log_weights` and `bank.support` preserve live hypotheses even when
+`bank.weights` rounds their probabilities to zero. For another sensor model,
+`update_log_likelihood` accepts absolute log likelihoods in candidate order.
+Exact zero likelihood is `-inf`. An observation that excludes every live
+candidate raises `ImpossibleEvidence` and leaves the batch uncommitted.
+
+`reset()` restores the prior and clears accumulated evidence.
+`reset(prior=masses)` starts with a replacement prior. `save(path)` and
+`FiniteHypotheses.load(path)` round-trip the fixed model and its carry in one
+versioned NPZ. Supply future means in the restored `candidates` row order.
+`conditional_model(index, mean)` returns a template and arrays for inspecting
+or bundling one candidate's Gaussian density. The pendulum example computes
+fresh means from measured angles and candidate lengths.
+[Runnable example](examples/finite_hypotheses.py)
+
+### Continuous static parameter particles
+
+`cffg.static_parameter_particles.StaticParameterParticles` approximates a
+posterior over a static parameter vector. Give it a registered `FunctionSpec`,
+one `[lower, upper]` interval and two positive beta shape parameters per
+coefficient, a known positive-definite Gaussian sensor covariance, and a
+typed JAX key. The registered mean takes the applied input and a candidate
+parameter. Call `update(applied_input, reading)` once for each real reading.
+Use `reading=None` for a missing observation. The model conditions on the
+applied inputs and assumes independent sensor noise across readings.
+
+The update reports the log predictive density estimate, the effective
+sample size before any resampling, ancestry when resampled, and move accept
+counts. Use `particles` and `exp(log_weights)` together for posterior summaries.
+The weighted samples and the per-run evidence estimate have Monte Carlo
+error. Posterior rank checks on simulated data with known parameters can
+assess calibration. Distinct parameter values that predict the same readings
+remain indistinguishable, as the squared-gain example illustrates.
+
+`save(path)` and `StaticParameterParticles.load(path)` retain the target,
+applied history, particles, log weights, evidence, and random key. Restoration
+requires the same registered mean version. Each Metropolis move reevaluates
+the entire observed history. Memory grows with the number of particles and
+readings, and the work per move grows with their product.
+[Runnable example](examples/static_parameter_particles.py)
 
 ## Persist and resume
 
@@ -1020,6 +1576,131 @@ is the exact MAP/Viterbi identity. On loops it retains the usual max-product
 caveats; `cffg.csp.decimate` is the explicit feasibility-oriented helper. See
 [examples/hard_constraint.py](examples/hard_constraint.py).
 
+A hard table can also restrict the categorical selector of a Gaussian mixture
+in sum-product mode. The [mixed-family bundle test](tests/test_serialized_factor_workflow.py)
+loads one such graph with Gaussian priors and a positive-noise neural mean.
+It checks forbidden regimes, posterior moments and the frozen Taylor Bethe
+objective against a scalar conditioning calculation.
+
+## Restart the RGB world-model agent
+
+`cffg.axiom_agent.AxiomAgent` takes a 210 × 160 RGB reset frame, a game name,
+an action count and a model seed. Supply `SceneSettings` to choose capacities
+and tracking parameters. The standard scene has 32 slots and up to 5,000
+interaction components. The actor accepts the actual applied command and
+native integer reward for each proposed move.
+
+```python
+from cffg.axiom_agent import AxiomAgent
+
+actor = AxiomAgent(initial_rgb, "Explode", 3, 88101)
+plan = actor.propose()
+receipt = actor.observe_applied(plan, next_rgb, applied_action, native_reward)
+actor.checkpoint(path, metadata)
+resumed = AxiomAgent(initial_rgb, "Explode", 3, 88101)
+resumed.restore(path, metadata)
+```
+
+`metadata` contains `stage`, `game`, `model_seed`, `game_seed`, `goal_steps`,
+`tick`, `source_sha256` and `trace_sha256`. Supply the expected source and
+action-trace prefix independently when restoring. The file binds the frame
+encoding, scene settings, search and reduction settings, key implementations
+and regenerated priors. Use the same reset image and configuration in the
+restoring process. The loader also reads the original version-1 exact pilot
+files with their original factory. A simulator resumes from its own state or
+its retained action tape.
+
+A repeated `propose()` returns the pending decision. `abandon(plan)` discards
+it and keeps the planner's advanced key. `observe_applied` consumes the
+decision once. Pass `reset_rgb=` with terminal feedback to install the next
+reset image while preserving the learned banks and real-action clock.
+
+Exact files retain all learner remainders for bitwise continuation on a
+matching runtime. Explicit `exact=False` drops the two posterior banks'
+small floating-point remainders at this boundary. The next update resumes
+compensated arithmetic. Subsequent beliefs, threshold decisions and sampled
+policies can diverge after rounding. Both modes preserve the pending action,
+planner and reduction keys, row identities and accumulated reduction records.
+
+At action 9,500 of the retained Explode pilot, the interaction bank had 339
+live rows out of 5,000. Original exact, public exact and public compact files
+used 1,275,968, 1,227,185 and 1,183,171 bytes. Across six balanced warm
+comparisons on one CPU, median restore times were 94.9, 87.4 and 79.7 ms.
+Public exact reproduced the full sampled plan and its next key. Compact
+selected the same recorded action while changing the plan digest. The
+`tools/axiom/checkpoint_cost.py` probe checks both retained pilot snapshots.
+
+## Compare fitted candidates on held-out evidence
+
+Use stable IDs for the original data artifacts. Choose a common observed
+alphabet and measurement units for every candidate. Each binding below
+represents an independent inference problem. To score observations jointly,
+put them on different DATA ports of one unrolled graph in a single binding.
+
+```python
+from cffg.structure_scoring import Candidate, Partition, compare_candidates
+
+candidates = [Candidate("small", small_template, small_arrays, small_priors),
+              Candidate("split", split_template, split_arrays, split_priors)]
+fit = Partition("train", {"episode-4": [{"sensor": 0}, {"sensor": 1}]})
+heldout = Partition("test", {"episode-9": [{"sensor": 1}]})
+reports = compare_candidates(candidates, fit, heldout)
+for name, row in reports.items():
+    print(name, row.status, row.total_bfe, row.rank)
+```
+
+Each declared learnable updates only during fitting. A fixed candidate can
+omit priors. Dirichlet rollover uses the engine's expected log parameters.
+The total is the sum of the final ordinary Bethe ledger values in nats.
+Raw traces and per-event statuses are available in `row.evaluation_events`.
+Only a complete set of converged, finite scores earns a rank. Lower totals
+rank first. At working precision, totals tie when their difference fits
+within the two candidates' combined rounding allowances. Each allowance is
+eight machine epsilons times the sum of `max(1, abs(event_energy))`. The
+raw totals keep their original values. Loopy models carry an approximation
+notice. A planning graph with goal ports or P-substitution needs a separate
+ordinary evaluation graph. Use `grouped=False` for the single-Engine path.
+
+### Decide when to try a different model
+
+A search round tests a specific change to the current model. For example,
+suppose a model has three hidden room types. You suspect it could explain
+the same readings with two. Fit both versions on the same training records,
+then ask which one better predicts a separate set of readings. A tie lets
+you keep the current model.
+
+```python
+from cffg.structure_operators import PruneState
+from cffg.structure_search import search_round
+
+models = {"rooms": (template, fitted_arrays)}
+result = search_round("rooms", models, [PruneState("place", 2)], fit, heldout)
+for key, row in result.scores.items():
+    print(key, row.status, row.total_bfe, row.rank)
+print(result.reason, result.selected_id)
+```
+
+Each proposal records its parent and its edits. `result.failures` lists edits
+that could not produce a candidate. A model that ran and failed inference
+has its own status in `result.scores`. A unique best challenger wins. The
+incumbent wins a tie for first. Tied challengers ahead of the incumbent, or
+a round with no usable scores, leave `selected_id` empty.
+
+To request a round only after repeated poor predictions, keep one
+`trigger = ProposalTrigger(threshold=3.0, consecutive=2)` from
+`cffg.structure_search`. Call `trigger.observe(score)` once per completed
+monitoring evaluation of the incumbent. It returns true on the second
+consecutive total above three nats. Changing the model, recovering to the
+threshold or below, or failing inference resets the count. Use comparable
+amounts of data per evaluation since the threshold applies to a sum.
+
+An external proposer can use `source_candidate("rooms", models)` to get the
+incumbent's record, then pass a `StructuralCandidate` identifying that parent
+alongside the built-in edits. Keep the selected record, its numeric inputs,
+and all referenced models. For another round, replay that record, register
+the resulting source under a new key, and supply the record as `incumbent`.
+Keep the training data and priors to reproduce a fitted score.
+
 ## Batch, extend, render, and estimate
 
 `cffg.colony.Colony` caches one engine per structure hash and vmaps matching
@@ -1028,8 +1709,26 @@ inside a compiled sweep loop and returns its own state, status and traces in a
 `RunResult`. A member that stops early keeps its final state while peers continue.
 Exact schedules use the same per-instance propagation and certification as
 `Engine.run`; they do not fall back to flooding just because they are in a colony.
-Different parameters do not create different structures. Functional mu3 is
-rejected because Colony does not yet own per-instance PRNG streams.
+For a template with a functional `mu3` evaluator, supply a JAX key at spawn.
+The member keeps one fixed set of particles across runs until you refresh it:
+
+```python
+import jax
+from cffg.engine import RunStatus
+
+iid = colony.spawn(template, arrays, mu3_key=jax.random.key(13))
+result = colony.run(80, tol=1e-7)[iid]
+diagnostics = colony.mu3_diagnostics(iid)  # ESS, weighted moments and status per group
+if result.status is RunStatus.CONVERGED:
+    marginals = colony.marginals(iid)
+next_key = colony.refresh_mu3(iid)  # begin a new particle epoch for this member
+```
+
+`mu3_key_cursor(iid)` returns the key available for the next refresh. Equal
+inputs and keys reproduce the draws. Give independent members distinct keys.
+The host runs each stochastic member through its own `Engine.run`. Inspect its
+status before using the result, since poor effective sample size (ESS) can
+exhaust the sampling budget and incompatible support can cause divergence.
 
 Mixed GFE uses the host trust controller by default. For repeated solves or a
 batch of deterministic GFE members, select the compiled controller explicitly:
@@ -1112,6 +1811,14 @@ implementation failure are supported.
 `cffg.viz` derives a deterministic scene and renders SVG directly; PNG uses the
 optional `viz` dependencies. Rendering explains declared structure and
 constraints but does not compile or validate numerical inference.
+External wires follow deterministic routes around factor boxes. At crowded
+factors, ports and parameter terminals use the free sides before sharing one.
+A variable name sits beside its wire. A parameter name sits at its square terminal.
+Terminals that share a side extend different distances so each caption has room.
+Gaussian wires also show `ℝᵈ`, where `d` is the variable's declared dimension.
+The extra ring distinguishes a continuous boundary while keeping the filled
+observation bead for DATA and the empty bead for an open port. GLUE stays an
+ellipsis and fixed parameters stay square terminals.
 Disconnected components are laid out independently and stacked without overlap.
 Use `render_svg` for a template, or `to_svg` after constructing a scene:
 
@@ -1121,14 +1828,74 @@ from cffg.viz import build_scene, render_svg, to_svg
 svg_text = render_svg(template)       # Template -> SVG string
 scene = build_scene(template)        # Template -> positioned Scene
 assert to_svg(scene) == svg_text     # Scene -> SVG string
+for label in scene.labels():
+    print(label.ref, label.text, label.bounds)
 ```
 
-`cffg.estimate.estimate(engine)` reports persistent arena bytes, a parameter
-total, optional backend cost analysis, and a short calibration extrapolation.
-Use the persistent byte inventory as a planning aid only. The current XLA
-analysis calls an obsolete execution signature, so FLOP and traffic fields may
-be absent; the summary is not peak RSS, compile time, or a reliable cross-model
-performance forecast.
+Each caption gives its template reference, baseline in pixels, horizontal anchor,
+font role, and bounding box as `(left, top, right, bottom)`. Bounds use a
+deterministic estimate that works without installed fonts. `render_svg` lays out
+captions using the requested SVG font sizes.
+
+To inspect the message-passing plan for a compiled engine, add a schedule overlay.
+
+```python
+from cffg.viz import derive_schedule_overlay
+
+overlay = derive_schedule_overlay(template, engine)
+full_svg = render_svg(template, overlay=overlay)
+first_batch_svg = render_svg(template, overlay=overlay.select_step(0))
+```
+
+Each arrow points from the factor that writes a message toward its recipient.
+Its title lists the zero-based steps in which the same write occurs. Red arrows
+identify compiled GFE updates. For an iterative schedule, the plan shows
+priming followed by one repeatable iteration. Actual iteration counts, solver
+shortcuts and convergence belong to the run result. For a compact plate,
+pass `expand_plates(template)` to both overlay derivation and rendering to see
+the individual copies. If custom spacing leaves no straight segment clear of
+a bead, label or terminal, increase the layout pitch to make room for the arrow.
+
+`cffg.estimate.estimate(engine)` reports exact bytes per persistent arena and parameter
+leaf. Its named XLA executables expose backend-reported FLOPs, byte traffic and
+planned buffers where supported. For example, `report.executables["flooding_step"]["cost_diagnostic"]`
+gives the backend, exception type and message when cost analysis is unavailable.
+Each compiled unit has separate lowering, compilation and first-execution times.
+Calibration also times the first end-to-end run, including any lazy controller
+compilation, and at least five synchronized warm runs. `report.prediction_unit`
+identifies the active schedule used by `predict_seconds`. Exact two-pass solves have a
+one-run timing. Studio's fresh-process profile also measures startup, compilation
+events and peak resident memory.
+
+For a compact plate, inventory the expected array payloads before building the engine.
+
+```python
+from cffg.estimate import estimate_plate_storage
+
+storage = estimate_plate_storage(template, dtype="float32", source_dtype="float64")
+print(storage["state_bytes"], storage["arenas"], storage["parameter_leaves"])
+print(storage["source_bytes"], storage["source_blobs"], storage["topology"])
+```
+
+A tied source vector appears once under its logical owner. If 4,096 categorical
+factors use it, their compiled parameter group holds 4,096 rows. Specify
+`dtype` for the intended JAX execution precision and `source_dtype` for the
+common logical source representation. Both totals count numerical payloads
+in bytes. The estimate requires neither source files nor an expanded model.
+Optional `batch_size` multiplies every State leaf.
+
+For nested plates a child source belongs to each enclosing copy unless the
+enclosing fragment declares that source directly. A matching declaration then
+follows the enclosing plate's tying rule. For example, two cameras in each
+of four rooms can use eight private priors, four room-specific calibrations,
+or one calibration shared across rooms.
+
+The source estimator supports fixed-layout categorical, affine Gaussian and
+scalar conjugate factors with equality, Chain and Broadcast at each level.
+A packer without a known native layout raises `UnknownStorageLayout`. For a
+compiled instance, `cffg.estimate.estimate(engine)` can inventory actual State
+leaf shapes and request the backend's cost analysis or a timing calibration.
+Peak memory during compilation and executable runtime require separate measurements.
 
 ## Experiment checklist
 
@@ -1160,11 +1927,16 @@ unfinished result and asserts the quantity an experiment should inspect.
 | [discrete_agent.py](examples/discrete_agent.py) | Bundle, compile/bind/run/read, rolling agent, checkpoint restore | Exact conditioned tree plus registered fixed-A planning |
 | [discrete_rollout.py](examples/discrete_rollout.py) | Generic finite-horizon discrete GFE planning | Supported one-step P-substituted objective |
 | [linear_gaussian.py](examples/linear_gaussian.py) | LGSSM with a missing observation | Exact tree Gaussian marginals and evidence identity |
+| [continuous_control.py](examples/continuous_control.py) | Augmented Gaussian command planning, exact affine DATA taps, tied MNIW from executed transitions | Fixed affine tree and positive-noise goal emission. The actuator clips the proposed mean. |
+| [hybrid_control.py](examples/hybrid_control.py) | Finite bounded command selection and one component-MNIW update | Exact categorical selector, positive-variance regressor approximation, and ordinary affine sensor. |
 | [exponential_family.py](examples/exponential_family.py) | Gamma–Poisson conjugate inference | Exact registered tree posterior and BFE |
 | [hard_constraint.py](examples/hard_constraint.py) | All-different marginals and max-product MAP | Exact bounded tree CSP identities |
 | [nonlinear_gaussian.py](examples/nonlinear_gaussian.py) | Sigma-point nonlinear Gaussian inference | Declared approximate objective metadata |
+| [physical_mean_training.py](examples/physical_mean_training.py) | Fit one cooling rate across repeated measurements | Certified point updates and objective before and after training |
 | [cstr_planning.py](examples/cstr_planning.py) | Registered reactor physics, partial goals, status-bearing plans, portable source bundle | Declared short-horizon Gaussian approximation; no hard actuator bounds |
 | [learning_bundle.py](examples/learning_bundle.py) | Declared learning, save/load, later-trial continuation | Current-schema immutable prior plus posterior state |
+| [finite_hypotheses.py](examples/finite_hypotheses.py) | Pendulum length inference from noisy velocity readings | Exact posterior on three specified lengths |
+| [static_parameter_particles.py](examples/static_parameter_particles.py) | Nonlinear gain inference with an ambiguous sign | Finite-particle posterior and evidence estimate |
 | [hybrid_rslds.py](examples/hybrid_rslds.py) | Small recurrent switching LDS | Declared mixture/JJ approximation |
 
 Run one from the repository checkout with, for example:
@@ -1172,6 +1944,45 @@ Run one from the repository checkout with, for example:
 ```sh
 uv run python examples/linear_gaussian.py
 ```
+
+### Replay the learned-place navigation test
+
+This pilot compares two assignments of observed map tiles to places. A CFFG
+scores each assignment on reserved movements. You can replay both place-based
+policies and a planner using the observed tile map. Run the study from the
+repository into a new directory, then verify its tapes and scores.
+
+```sh
+JAX_PLATFORMS=cpu JAX_ENABLE_X64=1 uv run --frozen python tools/navigation/study.py navigation-run
+uv run --frozen python tools/navigation/audit.py --root navigation-run
+```
+
+Open `navigation-run/index.html` for the standalone guide. The adjacent
+`study.json` contains every recorded step and both candidates' scores.
+
+### Predict movement sequences on new layouts
+
+The movement-history study fits three models to the same 4,128 exploration
+actions. One pools tiles by their current symbol. Another also learns
+two-transition observation and displacement histories. The tile-map baseline
+retains the links visited during exploration. All three receive exact achieved
+movement, including blocked attempts.
+
+```sh
+uv run --frozen python tools/navigation/history_study.py fit movement-run
+JAX_PLATFORMS=cpu uv run --frozen python tools/navigation/history_study.py evaluate movement-run
+uv run --frozen python tools/navigation/history_audit.py movement-run
+uv run --frozen python tools/navigation/history_guide.py movement-run
+```
+
+Open `movement-run/index.html` to replay the forecasts and the actions each
+planner took. The fit stage requires an empty output directory and seals the
+models before evaluation. On two previously unseen layouts, the history model
+used a matching fitted row for 93 of 764 three-command predictions. Mean
+endpoint surprise was 1.857 nats with history, 1.842 with appearance, and
+0.761 with the tile map. Both learned place models reached 2 of 12 goals,
+and the map reached 8. These results describe two designed layout changes
+with a shared origin and fixed training maps.
 
 ## Reference map
 

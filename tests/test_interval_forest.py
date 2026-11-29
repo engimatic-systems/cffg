@@ -12,7 +12,9 @@ from cffg import Engine, compile_template, load_bundle, save_bundle
 from cffg import intervals as iv
 from cffg.compiler import CompileError
 from cffg.core import BlobRef, FactorSpec, PortRole, PortSpec, Template, VariableSpec
+from cffg.core import PlateSpec, expand_plates
 from cffg.core.serialize import from_json, structure_hash, to_json
+from cffg.interval_plan import IntervalForest
 from cffg.runtime_types import RunStatus
 from test_neural_delta_derivation import Unit, interval_tree
 
@@ -204,6 +206,42 @@ def test_colony_updates_keep_member_parameters_evidence_and_status_separate():
         )
 
 
+def test_interval_plate_expansion_and_independent_colony_support():
+    fragment, arrays, window = fixture(dtype=np.float32)
+    plate = Template("paired_sensor", plates={"s": PlateSpec(fragment, (2,))})
+    readings = {"s/0/read": window, "s/1/read": window}
+    expected = -2 * np.log(3 / 8)
+    tol = 16 * np.finfo(np.float32).eps
+
+    with jax.enable_x64(False):
+        for template in (plate, expand_plates(plate)):
+            arena = compile_template(template, arrays=arrays)
+            assert isinstance(arena, IntervalForest)
+            assert set(arena.ports) == set(readings)
+            engine = Engine(arena)
+            result = engine.run(engine.bind_data(engine.init_state(), readings), 1, tol=tol)
+            assert result.status is RunStatus.CONVERGED
+            np.testing.assert_allclose(result.fe_trace, [expected], atol=tol, rtol=0)
+
+        colony = Colony()
+        positive = colony.spawn(plate, arrays, observations=readings)
+        impossible = colony.spawn(plate, arrays, observations=readings)
+        colony.bind(impossible, {"s/1/read": window._replace(count=np.zeros(1, np.int32))})
+        results = colony.run(1, tol=tol)
+        assert len(colony.engines) == 1
+        assert results[positive].status is RunStatus.CONVERGED
+        np.testing.assert_allclose(results[positive].fe_trace, [expected], atol=tol, rtol=0)
+        assert results[impossible].status is RunStatus.INFEASIBLE
+        assert results[impossible].fe_trace == (np.inf,)
+
+
+def test_hybrid_planning_rejects_interval_forests():
+    template, arrays, _ = fixture()
+    engine = Engine(compile_template(template, arrays=arrays))
+    with pytest.raises(ValueError, match="hybrid planning requires.*arena"):
+        engine.plan_hybrid(engine.init_state())
+
+
 def test_shape_domain_dtype_and_numeric_failures_are_explicit():
     t, a, obs = fixture()
     with pytest.raises(CompileError, match="sum-product"):
@@ -310,3 +348,29 @@ def test_repeated_single_flood_updates_certify_the_same_static_messages():
     assert run.status is RunStatus.CONVERGED
     np.testing.assert_allclose(engine.bfe(state), -np.log(3 / 8))
     assert engine.marginals(state) == {} and engine.gaussian_marginals(state) == {}
+
+
+def test_nested_interval_plate_spawns_keep_member_specific_chart():
+    from cffg.core import Expose, PlateSpec, expand_plates
+
+    sensor, arrays, observation = fixture(dtype=np.float32)
+    pair = Template("pair", blobs=dict(sensor.blobs),
+                    plates={"sensor": PlateSpec(sensor, (2,), (Expose(),))})
+    source = Template("nested", plates={"module": PlateSpec(pair, (1,), (Expose(),))})
+    flat = expand_plates(source)
+    observations = {name: observation for name in flat.ports}
+    assert len(observations) == 2
+    colony = Colony()
+    parameters = [arrays, {**arrays, "left": np.ones(1, np.float32),
+                          "right": np.full(1, 2., np.float32)}]
+    ids = [colony.spawn(source, a, observations=observations) for a in parameters]
+    results = colony.run(2, tol=1e-6)
+    assert len(colony.engines) == 1
+    expected = []
+    for member, a in zip(ids, parameters):
+        ref = Engine(compile_template(flat, arrays=a))
+        state = ref.run(ref.bind_data(ref.init_state(), observations), 2, tol=1e-6).require_converged()
+        results[member].require_converged()
+        expected.append(ref.bfe(state))
+        np.testing.assert_allclose(results[member].fe_trace[-1], expected[-1], atol=1e-6)
+    assert abs(expected[0] - expected[1]) > .1

@@ -14,6 +14,7 @@ from cffg.core import (
 from cffg.core.edits import (
     AddConstraint,
     RemoveVariable,
+    RemoveBlob,
     AddFactor,
     AddVariable,
     DeclarePort,
@@ -22,6 +23,7 @@ from cffg.core.edits import (
     RemoveFactor,
     ReplaceFactor,
     action_from_dict,
+    action_to_dict,
     apply_edits,
     bundle_from_json,
     bundle_to_json,
@@ -49,6 +51,18 @@ def test_bundle_round_trips_through_json(hmm_slice):
     direct = apply_edits(hmm_slice, bundle)
     via_json = apply_edits(hmm_slice, revived)
     assert to_dict(direct) == to_dict(via_json)
+
+
+@pytest.mark.parametrize("domain", [
+    {"cardinality": 3},
+    {"dim": 2},
+    {"ef": "gamma"},
+    {"interval_dim": 2, "interval_capacity": 8},
+])
+def test_add_variable_preserves_its_domain_in_the_edit_bundle(domain):
+    action = AddVariable(VariableSpec("x", **domain))
+    assert action_to_dict(action) == {"action": "add_variable", "spec": {"name": "x", **domain}}
+    assert bundle_from_json(bundle_to_json([action])) == [action]
 
 
 def test_check_edits_reports_without_raising(hmm_slice):
@@ -85,6 +99,14 @@ def test_replace_missing_factor_refused(hmm_slice):
         )
 
 
+def test_remove_blob_roundtrip_rejects_surviving_reader(hmm_slice):
+    actions = [RemoveBlob("A")]
+    assert bundle_from_json(bundle_to_json(actions)) == actions
+    assert check_edits(hmm_slice, actions)
+    assert "A" in hmm_slice.blobs
+    assert check_edits(hmm_slice, [RemoveBlob("missing")])
+
+
 def test_unknown_action_name_refused():
     with pytest.raises(EditError, match="unknown edit action"):
         action_from_dict({"action": "transmogrify", "name": "z"})
@@ -104,3 +126,10 @@ def test_branch_edit_codec_is_strict():
     ):
         with pytest.raises(EditError):
             action_from_dict(bad)
+
+
+def test_scalar_family_variable_survives_action_codec():
+    from cffg.core.edits import action_from_dict, action_to_dict
+
+    action = {"action": "add_variable", "spec": {"name": "rate", "ef": "gamma"}}
+    assert action_to_dict(action_from_dict(action)) == action

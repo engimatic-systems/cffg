@@ -25,6 +25,7 @@ from urllib.parse import quote
 
 import numpy as np
 
+from cffg.array_identity import array_descriptor
 from cffg.core.ir import Template
 from cffg.core.plates import PLATE_INDEX_TOKEN, expand_plates
 from cffg.core.serialize import (
@@ -56,7 +57,12 @@ class LoadedBundle:
     template: Template
     arrays: dict[str, np.ndarray]
     manifest: dict
-    learnables: Learnables
+    learnables: Learnables | None
+
+    @property
+    def source_only(self) -> bool:
+        """The model is validated for storage and has no executable learning state."""
+        return self.learnables is None
 
     @property
     def resumable(self) -> bool:
@@ -79,48 +85,49 @@ def _path_segment(value: str) -> str:
     return quote(value, safe="-_")
 
 
-def _blob_member(name: str) -> str:
-    """Collision-free member path for an expanded blob/array key."""
-    return "blobs/" + "/".join(_path_segment(p) for p in name.split("/")) + ".npy"
+def _path_segments(name: str) -> tuple[str, ...]:
+    return tuple(_path_segment(part) for part in name.split("/"))
 
 
-def _per_copy_pattern(plate_name: str, blob_name: str) -> str:
-    plate = "/".join(_path_segment(p) for p in plate_name.split("/"))
-    blob = "/".join(_path_segment(p) for p in blob_name.split("/"))
-    return f"blobs/{plate}/{PLATE_INDEX_TOKEN}/{blob}.npy"
+def _blob_member(name: str, *, prefix: tuple[str, ...] = ()) -> str:
+    """Collision-free member path, with optional encoded plate scope."""
+    return "blobs/" + "/".join((*prefix, *_path_segments(name))) + ".npy"
 
 
 def _rewrite_blob_paths(
     template: Template,
     *,
-    enclosing_plate: str | None = None,
-    per_copy: frozenset[str] = frozenset(),
+    prefix: tuple[str, ...] = (),
+    paths: dict[str, str] | None = None,
+    depth: int = 0,
 ) -> Template:
     """Copy a template hierarchy and point every declaration into the ZIP.
 
-    A tied fragment blob resolves to its expanded array name.  A per-copy
-    declaration retains one compact path containing ``{index}``; plate
-    grounding replaces that marker with the concrete 1-D/2-D copy index.
+    A tied blob uses a direct parent declaration when one exists, otherwise
+    its file lives in the parent copy. A private blob adds its own plate
+    index. A shallow plate keeps the original ``{index}`` spelling.
     """
-    blobs = {}
-    for name, ref in template.blobs.items():
-        if enclosing_plate is not None and name in per_copy:
-            path = _per_copy_pattern(enclosing_plate, name)
-        else:
-            path = _blob_member(name)
-        blobs[name] = replace(ref, path=path)
-
-    plates = {
-        name: replace(
-            spec,
-            fragment=_rewrite_blob_paths(
-                spec.fragment,
-                enclosing_plate=name,
-                per_copy=frozenset(spec.per_copy_blobs),
-            ),
-        )
-        for name, spec in template.plates.items()
+    blobs = {
+        name: replace(ref, path=_blob_member(name) if paths is None else paths[name])
+        for name, ref in template.blobs.items()
     }
+    plates = {}
+    for name, spec in template.plates.items():
+        token = PLATE_INDEX_TOKEN if depth == 0 and not spec.fragment.plates else f"{{index:{depth}}}"
+        child_prefix = (*prefix, *_path_segments(name), token)
+        child_paths = {}
+        private = set(spec.per_copy_blobs)
+        for blob in spec.fragment.blobs:
+            if blob in private:
+                child_paths[blob] = _blob_member(blob, prefix=child_prefix)
+                continue
+            shared_name = spec.shared_name(blob)
+            binding = blobs.get(shared_name)
+            child_paths[blob] = binding.path if binding else _blob_member(shared_name, prefix=prefix)
+        fragment = _rewrite_blob_paths(
+            spec.fragment, prefix=child_prefix, paths=child_paths, depth=depth + 1,
+        )
+        plates[name] = replace(spec, fragment=fragment)
     return Template(
         name=template.name,
         variables=dict(template.variables),
@@ -139,11 +146,6 @@ def _npy(value):
     buffer = io.BytesIO()
     np.save(buffer, value, allow_pickle=False)
     return buffer.getvalue()
-
-
-def _array_descriptor(value):
-    return {"shape": list(value.shape), "dtype": value.dtype.str,
-            "sha256": hashlib.sha256(value.tobytes(order="C")).hexdigest()}
 
 
 def _point_arrays(template, arrays):
@@ -170,7 +172,7 @@ def _learning_snapshot(learning):
         for row in descriptor.arrays:
             state = learning.initial_params if row.role == "prior" else learning.params
             value = np.asarray(state[descriptor.name][row.key]).copy()
-            if _array_descriptor(value) != {
+            if array_descriptor(value) != {
                 "shape": list(row.shape), "dtype": row.dtype, "sha256": row.sha256,
             }:
                 raise BundleError("learning state changed while taking its snapshot")
@@ -211,7 +213,7 @@ def save_bundle(
         "structure_hash": structure_hash(bundled),
         "blob_sha256": {name: hashlib.sha256(raw).hexdigest() for name, raw in raw_blobs.items()},
         "blob_paths": blob_paths,
-        "blob_arrays": {name: _array_descriptor(value) for name, value in arrays.items()},
+        "blob_arrays": {name: array_descriptor(value) for name, value in arrays.items()},
         "learning": learning,
         "created": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "generator": "cffg",
@@ -309,10 +311,10 @@ def _restore_learning(document, values, arena):
     learning = Learnables.from_persistent_state(SimpleNamespace(arena=arena), priors, posteriors)
     descriptors = learning.persistent_descriptors()
     validate_persistent_manifest(np.asarray(json.dumps(document)), descriptors)
-    expected = {row.name: row for d in descriptors for row in d.arrays}
+    expected = {(d.name, row.role, row.key): row for d in descriptors for row in d.arrays}
     for record in records:
         for row in record["arrays"]:
-            actual = expected[row["name"]]
+            actual = expected[record["name"], row["role"], row["key"]]
             if row["dtype"] != actual.dtype or row["sha256"] != actual.sha256:
                 raise BundleError(f"learning array {row['name']!r}: dtype or value digest mismatch")
     return learning
@@ -321,8 +323,8 @@ def _restore_learning(document, values, arena):
 def load_bundle(path: str | Path) -> LoadedBundle:
     """Validate and load a complete schema-2 archive.
 
-    No caller-supplied priors are needed for schema 2. Compilation validates
-    point shapes and reconstructs logical learning plans; no inference runs.
+    Validate point parameters and restore the declared learning state from
+    the archive. Fixed recurrence trees reconstruct the same executable plan.
     """
     try:
         with zipfile.ZipFile(path) as archive:
@@ -372,7 +374,7 @@ def _load_archive(archive):
             raise BundleError(f"blob {name!r} sha256 mismatch")
         arrays[name] = _read_array(archive, member)
     _point_arrays(expanded, arrays)
-    if manifest.get("blob_arrays") != {name: _array_descriptor(value) for name, value in arrays.items()}:
+    if manifest.get("blob_arrays") != {name: array_descriptor(value) for name, value in arrays.items()}:
         raise BundleError("point array shape, dtype or value digest mismatch")
     learning_members = set()
     inventory = manifest["learning"]

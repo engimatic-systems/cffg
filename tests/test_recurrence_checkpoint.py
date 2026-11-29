@@ -2,6 +2,7 @@
 
 import dataclasses
 import hashlib
+import io
 import json
 from pathlib import Path
 import zipfile
@@ -11,6 +12,7 @@ import pytest
 
 from cffg.bundle import BundleError, load_bundle, save_bundle
 from cffg.compiler import compile_template
+from cffg.core.recurrence_tree import Gate, RecurrenceOwners, RecurrenceTree
 from cffg.core.serialize import structure_hash, to_json
 from cffg.engine import Engine, RunStatus
 from cffg.learn import Learnables
@@ -25,6 +27,7 @@ from cffg.learning_checkpoint import (
 from cffg.models.rslds import RSLDSLearning, rslds, vague_rslds_learning
 from cffg.models.rslds_coordinate import legacy_snapshot
 from cffg.models.rslds_fit import vague_rslds_fit_priors
+from test_hybrid_learnables import _recurrence_template
 
 
 def _model(dtype=np.float64):
@@ -315,3 +318,129 @@ def test_fit_legacy_numeric_snapshot_excludes_checkpoint_manifest():
     assert PERSISTENT_MANIFEST_KEY in checkpoint
     assert all(np.issubdtype(value.dtype, np.number) for value in snapshot.values())
     assert not any(CHECKPOINT_MANIFEST_KEY in key for key in snapshot)
+
+
+def _gate_model(tree, owners, second_owners=None):
+    template, arrays, readers = _recurrence_template()
+    layouts = (owners, owners if second_owners is None else second_owners)
+    for name, reader_owners in zip(readers, layouts, strict=True):
+        template.factors[name] = dataclasses.replace(
+            template.factors[name], recurrence_tree=tree, recurrence_owners=reader_owners
+        )
+    shape = owners.coefficient_shape
+    arrays["weights"] = np.zeros((*shape, 2))
+    arrays["offsets"] = np.zeros(shape)
+    engine = Engine(compile_template(template, arrays=arrays))
+    prior = {
+        "eta": np.zeros((*shape, 3)),
+        "precision": np.broadcast_to(np.eye(3), (*shape, 3, 3)).copy(),
+    }
+    return template, arrays, Learnables(engine, priors={"neutral_recurrence": prior})
+
+
+@pytest.mark.parametrize("swap_readers", [False, True], ids=["replace-map", "swap-reader-bindings"])
+def test_equal_size_and_values_cannot_substitute_a_different_owner_map(tmp_path, swap_readers):
+    tree = RecurrenceTree.balanced(3)
+    a = RecurrenceOwners(((0, 1), (0, 2), (0, 2)))
+    b = RecurrenceOwners(((1, 0), (0, 2), (0, 2)))
+    source_maps = (a, b) if swap_readers else (a, a)
+    target_maps = (b, a) if swap_readers else (b, b)
+    ta, aa, source = _gate_model(tree, *source_maps)
+    tb, ab, destination = _gate_model(tree, *target_maps)
+    checkpoint = source.state_dict()
+    current = destination.state_dict()
+    for key in source.hyperparameter_snapshot():
+        np.testing.assert_array_equal(checkpoint[key], current[key])
+    doc = json.loads(checkpoint[PERSISTENT_MANIFEST_KEY].item())
+    other = json.loads(current[PERSISTENT_MANIFEST_KEY].item())
+    record = doc["learnables"][0]
+    readers = ("branch/alpha", "branch/beta")
+    assert record["recurrence_layout"] == [
+        {"factor": factor, "tree": tree.to_dict(), "owners": layout.to_dict()}
+        for factor, layout in zip(readers, source_maps, strict=True)
+    ]
+    assert len(source.params) == 1
+    assert source.params["neutral_recurrence"]["eta"].shape == (3, 3)
+    _, _, same = _gate_model(tree, *source_maps)
+    same.params["neutral_recurrence"]["eta"].fill(0.5)
+    same.load_state_dict(checkpoint, exact=True)
+    assert same.persistent_descriptors() == source.persistent_descriptors()
+    with pytest.raises(ValueError, match="ownership"):
+        destination.load_state_dict(checkpoint)
+
+    # Even the correct destination layout cannot relabel the saved numeric members.
+    record["recurrence_layout"] = other["learnables"][0]["recurrence_layout"]
+    checkpoint[PERSISTENT_MANIFEST_KEY] = np.asarray(json.dumps(doc))
+    with pytest.raises(ValueError, match="array name"):
+        destination.load_state_dict(checkpoint)
+    after = destination.state_dict()
+    for key, value in current.items():
+        np.testing.assert_array_equal(after[key], value)
+
+    path = tmp_path / "model.cffgz"
+    save_bundle(path, ta, aa, learnables=source)
+    restored = load_bundle(path).learnables
+    assert restored.persistent_descriptors() == source.persistent_descriptors()
+    original = path.read_bytes()
+    with pytest.raises(BundleError, match="ownership"):
+        save_bundle(path, tb, ab, learnables=source)
+    assert path.read_bytes() == original
+
+
+def test_stripping_map_cannot_downgrade_a_new_source_specific_checkpoint():
+    _, _, learner = _gate_model(RecurrenceTree.decision_list(3), RecurrenceOwners.source_specific(3))
+    checkpoint = learner.state_dict()
+    doc = json.loads(checkpoint[PERSISTENT_MANIFEST_KEY].item())
+    del doc["learnables"][0]["recurrence_layout"]
+    checkpoint[PERSISTENT_MANIFEST_KEY] = np.asarray(json.dumps(doc))
+    with pytest.raises(ValueError, match="ownership"):
+        learner.load_state_dict(checkpoint, exact=True)
+    doc["schema_version"] = "1.0.0"
+    checkpoint[PERSISTENT_MANIFEST_KEY] = np.asarray(json.dumps(doc))
+    with pytest.raises(ValueError, match="array name"):
+        learner.load_state_dict(checkpoint, exact=True)
+
+
+def test_pre_map_producer_restores_source_specific_rows_and_refuses_ambiguous_destinations():
+    # Real schema-2 bundle from the last writer without an owner map.
+    path = Path(__file__).parent / "fixtures" / "recurrence-pre-owners-ce9eab8.cffgz"
+    owner = "neutral_recurrence"
+    loaded = load_bundle(path)
+    with zipfile.ZipFile(path) as archive:
+        document = json.loads(archive.read("manifest.json"))["learning"]
+        text = json.dumps(document, sort_keys=True, separators=(",", ":"))
+        # Digest returned by ce9eab8's public Learnables.state_dict() on this fixture.
+        assert hashlib.sha256(text.encode()).hexdigest() == (
+            "7dc8e7d66b1e95623dafd531276990f6b7d08e75218420c047e14c3e50ce11d4"
+        )
+        checkpoint = {PERSISTENT_MANIFEST_KEY: np.asarray(text)}
+        for row in document["learnables"][0]["arrays"]:
+            if row["role"] == "posterior":
+                checkpoint[f"v2:{owner}:{row['key']}"] = np.load(io.BytesIO(archive.read(row["name"])))
+
+    _, _, destination = _gate_model(RecurrenceTree.decision_list(3), RecurrenceOwners.source_specific(3))
+    destination.load_state_dict(checkpoint, exact=True)
+    legacy_d9 = _legacy_checkpoint(destination)
+    identity = np.broadcast_to(np.eye(3), (3, 2, 3, 3))
+    prior = {"eta": np.zeros((3, 2, 3)), "precision": identity}
+    posterior = {
+        "eta": np.arange(18, dtype=np.float32).reshape(3, 2, 3) / 8,
+        "precision": (2 * identity).astype(np.float32),
+    }
+    for restored in (loaded.learnables, destination):
+        for state, expected in ((restored.initial_params, prior), (restored.params, posterior)):
+            for key, value in expected.items():
+                assert state[owner][key].dtype == value.dtype
+                np.testing.assert_array_equal(state[owner][key], value)
+        assert restored.state_dict()[PERSISTENT_MANIFEST_KEY].item() != text
+
+    renamed = RecurrenceTree((Gate("first", 0, "second"), Gate("second", 1, 2)))
+    for tree, owners in (
+        (renamed, RecurrenceOwners.source_specific(3)),
+        (RecurrenceTree.balanced(3), RecurrenceOwners.source_specific(3)),
+        (RecurrenceTree.decision_list(3), RecurrenceOwners.source_tied(3)),
+    ):
+        _, _, ambiguous = _gate_model(tree, owners)
+        for old_checkpoint in (checkpoint, legacy_d9):
+            with pytest.raises(ValueError, match="canonical decision list and source-specific"):
+                ambiguous.load_state_dict(old_checkpoint)

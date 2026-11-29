@@ -89,6 +89,7 @@ def execute_recurrence(
         drive_precision_both.sum(axis=1),
         params.weights,
         params.offsets,
+        children=plan.children,
     )
     return ExecutionDelta(
         RecurrenceMessages(

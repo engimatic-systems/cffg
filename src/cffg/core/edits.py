@@ -24,6 +24,7 @@ from cffg.core.ir import (
     Template,
     VariableSpec,
 )
+from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
 from cffg.core.validate import validate
 
 
@@ -121,6 +122,18 @@ class AddBlob:
         if self.ref.name in t.blobs:
             raise EditError(f"blob {self.ref.name!r} already exists")
         t.blobs[self.ref.name] = self.ref
+
+
+@dataclass(frozen=True)
+class RemoveBlob:
+    """Drop a parameter declaration. Final template validation checks surviving readers."""
+
+    name: str
+
+    def apply(self, t: Template) -> None:
+        if self.name not in t.blobs:
+            raise EditError(f"blob {self.name!r} does not exist")
+        del t.blobs[self.name]
 
 
 @dataclass(frozen=True)
@@ -264,6 +277,7 @@ EditAction = (
     | DeclarePort
     | RemovePort
     | AddBlob
+    | RemoveBlob
     | RebindBlobPath
     | SetPlateDims
     | FanOut
@@ -311,6 +325,7 @@ _ACTIONS: dict[str, type] = {
     "declare_port": DeclarePort,
     "remove_port": RemovePort,
     "add_blob": AddBlob,
+    "remove_blob": RemoveBlob,
     "rebind_blob_path": RebindBlobPath,
     "set_plate_dims": SetPlateDims,
     "fan_out": FanOut,
@@ -323,9 +338,9 @@ def _spec_to_dict(spec) -> dict:
     from cffg.core.ir import ConstraintSpec, PortSpec, VariableSpec as VS
 
     if isinstance(spec, VS):
-        if spec.dim:
-            return {"name": spec.name, "dim": spec.dim}
-        return {"name": spec.name, "cardinality": spec.cardinality}
+        from cffg.core.serialize import _variable_domain
+
+        return {"name": spec.name, **_variable_domain(spec)}
     if isinstance(spec, FactorSpec):
         return {
             "name": spec.name,
@@ -334,6 +349,8 @@ def _spec_to_dict(spec) -> dict:
             "param_edges": dict(spec.param_edges),
             "param_blobs": dict(spec.param_blobs),
             **({"function": spec.function.to_dict()} if spec.function is not None else {}),
+            **({"recurrence_owners": spec.recurrence_owners.to_dict()} if spec.recurrence_owners is not None else {}),
+            **({"recurrence_tree": spec.recurrence_tree.to_dict()} if spec.recurrence_tree is not None else {}),
         }
     if isinstance(spec, ConstraintSpec):
         return {"kind": spec.kind.value, "target": spec.target, "detail": dict(spec.detail)}
@@ -350,6 +367,17 @@ def action_to_dict(action: EditAction) -> dict:
     name = _ACTION_NAMES[type(action)]
     if isinstance(action, (FanOut, ObserveInterior)):
         return {"action": name, **dataclasses.asdict(action)}
+    if (
+        isinstance(action, (AddFactor, ReplaceFactor))
+        and action.spec.recurrence_owners is not None
+    ):
+        name = (
+            "add_owned_recurrence_factor"
+            if isinstance(action, AddFactor)
+            else "replace_owned_recurrence_factor"
+        )
+    elif isinstance(action, (AddFactor, ReplaceFactor)) and action.spec.recurrence_tree is not None:
+        name = "add_recurrence_factor" if isinstance(action, AddFactor) else "replace_recurrence_factor"
     if hasattr(action, "spec"):
         return {"action": name, "spec": _spec_to_dict(action.spec)}
     if hasattr(action, "ref"):
@@ -364,7 +392,13 @@ def action_to_dict(action: EditAction) -> dict:
 def action_from_dict(d: dict) -> EditAction:
     from cffg.core.ir import ConstraintKind, ConstraintSpec, PortRole, PortSpec, VariableSpec as VS
 
-    cls = _ACTIONS.get(d.get("action", ""))
+    tag = d.get("action", "")
+    tree_actions = {"add_recurrence_factor": AddFactor, "replace_recurrence_factor": ReplaceFactor}
+    owner_actions = {
+        "add_owned_recurrence_factor": AddFactor,
+        "replace_owned_recurrence_factor": ReplaceFactor,
+    }
+    cls = owner_actions.get(tag) or tree_actions.get(tag) or _ACTIONS.get(tag)
     if cls is None:
         raise EditError(f"unknown edit action {d.get('action')!r}")
     if cls in (FanOut, ObserveInterior):
@@ -377,18 +411,33 @@ def action_from_dict(d: dict) -> EditAction:
             return FanOut(d["target"], d["branch_count"])
         return ObserveInterior(d["target"])
     if cls is AddVariable:
-        return cls(VS(d["spec"]["name"], d["spec"].get("cardinality", 0), d["spec"].get("dim", 0)))
+        return cls(VS(**d["spec"]))
     if cls in (AddFactor, ReplaceFactor):
         from cffg.core.functions import FunctionSpec
 
         s = d["spec"]
+        if ("recurrence_owners" in s) != (tag in owner_actions):
+            raise EditError(
+                "explicit recurrence owners require an owner-aware factor action"
+            )
+        if tag not in owner_actions and ("recurrence_tree" in s) != (tag in tree_actions):
+            raise EditError("explicit recurrence trees require a topology-aware factor action")
         return cls(
             FactorSpec(
-                s["name"], s["type"],
+                s["name"],
+                s["type"],
                 edges=dict(s.get("edges", {})),
                 param_edges=dict(s.get("param_edges", {})),
                 param_blobs=dict(s.get("param_blobs", {})),
-                function=FunctionSpec.from_dict(s["function"]) if "function" in s else None,
+                function=FunctionSpec.from_dict(s["function"])
+                if "function" in s
+                else None,
+                recurrence_tree=RecurrenceTree.from_dict(s["recurrence_tree"])
+                if "recurrence_tree" in s
+                else None,
+                recurrence_owners=RecurrenceOwners.from_dict(s["recurrence_owners"])
+                if tag in owner_actions
+                else None,
             )
         )
     if cls in (AddConstraint, RemoveConstraint):
