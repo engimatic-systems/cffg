@@ -1113,15 +1113,6 @@ roles. Families with additional shape or learning constraints can require a
 user-supplied complete learning state or a replacement model. Private simulator
 execution uses the pinned arm64 Linux runtime on the Studio host.
 
-**S8. Goal specification.** [GoalSpec](../README.md#categorical-goals-in-nats)
-converts explicit utilities, bands and forbidden observation labels to a fixed
-categorical preference. Modelers choose the utilities. Numeric lint bounds the
-epistemic contribution of one observation channel. Action rankings also depend
-on predictive probabilities, other channels and future steps. A hard goal zero
-alone provides no guarantee of avoiding a physical state. Goal hyperpriors
-learn a Dirichlet preference from explicitly rolled future predictive mass.
-Learned `c` and learned `A` currently compile as separate coordinates.
-
 **S9. Fixed GFE probabilities.** Compilation requires finite, nonnegative
 entries in fixed likelihoods, goals and transition tables. The goal and each
 conditional distribution must sum to one within the compiler's normalization
