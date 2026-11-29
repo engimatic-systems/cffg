@@ -93,6 +93,8 @@ declared `cffg.mu3_is.v1` evaluator carries the Figure 5 `mu3(A)` update.
 to that evaluator; `learn_a=True` alone retains the analytic-moment
 approximation.
 
+
+
 ## Implemented layers
 
 ```
@@ -269,6 +271,30 @@ A pure-Python (dataclass) representation, independent of JAX:
   version contracts. The facade resolves exports on first access, so importing
   `cffg.core` does not import JAX or Equinox. Fresh-process tests forbid those
   runtime imports while validating and round-tripping a template.
+
+**Exact interval forests.** the bounded interval operations in `cffg.intervals` use disjoint half-open
+cells on each independent coordinate. Each live cell carries its absolute
+log height. The unit likelihood has one whole-line cell, and zero support
+has none. Every operation retains all supported cells or returns an
+explicit failure for the whole message. Structural zeros live between
+cells. A pushforward across a bend can add one cell; pulling back a
+constant-height likelihood moves only its endpoints. Multiplication of
+two nonempty lists of lengths $n,m$ yields at most $n+m-1$ intersections.
+Infinite normalizers, zero-volume evidence, transformed-endpoint collapse
+and exhausted storage have distinct results. See D13a for the unit-mass
+conditional and its graph measure.
+
+`IntervalForest` is the compiled owner for a declared interval-only model.
+Its directed message dependencies determine admissible forests and a
+topological two-pass order. Its immutable source geometry and parameters
+remain separate from per-instance state. `Engine` selects the interval
+execution owner at construction, and `Colony` stacks states of a matching
+structure and numerical layout. The ordinary discrete, Gaussian and EF
+arenas keep their existing state layout. Each DATA boundary owns the unary
+term for its likelihood. Each edge owns one positive entropy correction,
+and each deterministic activation owns minus its input entropy in the
+graph chart. Complete propagation checks these signed terms against one
+normalizer per connected component.
 
 ### 2. Compiler (`cffg.compiler`)
 
@@ -543,6 +569,11 @@ its energy, or compare numeric parameter values to infer sharing. Mismatches
 raise `CompileError`. Indexes are built once per assembly; no whole-template
 scan is repeated for each plan or member.
 
+The JAX-free structural lint in `core/model_lint.py` reads validated, expanded
+factor roles, parameter edges, DATA ports and constraints. Compilation can
+emit those findings after assembly. The disabled-DELTA-hardening warning
+belongs to `Engine.run`, which knows the resolved sweep count.
+
 `compiler.py:compile_template` checks its public semiring argument, expands
 plates, runs core validation, captures one registry, and sequences topology,
 specialized discovery/admission, registered lowering, specialized completion,
@@ -682,6 +713,11 @@ worth remembering:
 - **One damp knob.** Linear damping on (eta, Lambda) *is* log-space damping
   for Gaussians, so the engine's damp parameter acts uniformly across
   families.
+- For resolved proper inputs, square invertible affine maps use QR of
+  covariance roots for prediction. Partial inputs use the Gaussian likelihood
+  on its supported directions. The affine node ledger evaluates
+  `−H[q(x)] + E_x KL(q(y|x) || p(y|x))`, which gives the same local Bethe
+  term while avoiding cancellation between state and process-noise moments.
 - The Kalman test tier (`tests/test_kalman.py`) mirrors the HMM tier
   exactly: smoother parity, tree-identity FE, missing data, vmap batching.
 
@@ -1214,6 +1250,21 @@ gradients without an unnecessary Krylov solve. The objective, stopping criteria
 and Gaussian factor formulas are unchanged. Training uses the same dynamic
 metric `RootProgram`; its certificate retains canonical successor decoding.
 
+`Engine.fe_breakdown(state)` traces the belief ledger with collection of
+per-member terms enabled. Each row carries the owner kind, the compiled
+factor/edge name or shared parameter identity, and its contribution in nats.
+Rows follow ledger traversal and compiled member order. Scalar scoring and
+the readout call the same mathematical kernels. The ordinary scalar route
+keeps the original group reduction order. The optional readout compiles on
+first use and returns immutable host records for one instance. Goal
+Dirichlet parameters and prepared importance-sampled parameters contribute
+once per shared owner. Discrete VMP combines the local Dirichlet parameter,
+likelihood and parameter-edge terms in one stable region. A proven empty
+support short-circuits both routes and appears as a single infinite support
+row. Other nonfinite contributions retain their owner. The diagnostic
+explains the existing objective. Predicting the value of a new observation
+would require a separate calculation for each candidate DATA port.
+
 `ledger.py:ObjectiveLedger` owns the two distinct objective operations.
 `free_energy` retains the host checks in their original order: reject
 max-product mode, require prepared functional state, reject proven empty
@@ -1249,6 +1300,7 @@ layout protocols, so readouts do not duplicate segment-index arithmetic.
 | Readout surface | Owner |
 | --- | --- |
 | Categorical edge marginals, BP/VMP node beliefs and decoding | `readouts/discrete.py` |
+| Predictive information between a categorical query and missing DATA ports | `readouts/sensing.py` |
 | Dirichlet parameter/goal beliefs and next-trial prior readout | `readouts/parameters.py` |
 | Gaussian marginals, node statistics and mixture predictives | `readouts/gaussian.py` |
 | Recurrence pair beliefs and coefficient-learning statistics | `readouts/recurrence.py`, using the existing `cffg.recurrence` algebra |
@@ -1256,6 +1308,15 @@ layout protocols, so readouts do not duplicate segment-index arithmetic.
 | Hybrid GFE diagnostic channels | `readouts/hybrid.py`, using the existing D5 diagnostic rules |
 | Optional declared kernel readouts | `readouts/registered.py` |
 | Public readout value records and named readout dependencies | `readouts/types.py` |
+
+The sensing readout uses the compiled incidence and port maps to find each
+unique path from the query to a sensor. Each factor contributes its potential
+and incoming messages from side branches. The two end messages complete the
+joint. Summing over the internal categories in log space counts each factor
+once. An equality factor carries one shared category across the path. A
+component-wide support check accounts for conflicting observations on side
+branches even when a failed solver has returned locally uniform messages.
+The normalized joint gives the expected reduction in query entropy in nats.
 
 Engine retains its public signatures, docstrings and value-type import aliases.
 Its readout methods are delegates, with current public readout callbacks passed
@@ -1302,7 +1363,7 @@ boundaries, precision/settings timing, atomic binding and epoch failure forwardi
 
 `execution/registered.py` owns the typed local-update boundary for registered
 discrete, Gaussian and exponential-family plans. Flooding, batch stages,
-registerized scans and fallback scans all use these owners, including the
+generic registerized scans and fallback scans use these owners, including the
 exponential-family equality and observed-message calls. Inputs are local
 blocks and selected numeric parameters/observations, never a whole arena or
 Engine. Transport retains its existing gather, prefetched carry and scatter.
@@ -1407,6 +1468,14 @@ trusted host handles, never serialized model or runtime-State data.
 
 `execution/transport.py` supplies shared shape-local gathers and scatters.
 `execution/scans.py` owns registerized and flat scan execution.
+`execution/hmm_scan.py` specializes sum-product stages with one shipped square
+matrix group (transition plus DATA emission) and one ternary equality per slice.
+It verifies both stage order and the source, role, column and delay of every
+input. The recurrence calls the same role-wise matrix reductions and categorical
+normalization as ordinary BP. It carries one state vector and writes seven
+directed vectors per slice. Failures retain the first step, then the first
+element and its lowest failing factor rank. Explicitly supplied executors,
+replacement kernels and unsupported wiring use the generic scans.
 Registerized scans still prefetch inputs, carry only cross-step local blocks
 plus three scalar integer failure fields,
 and scatter once after the scan; flat scans remain the fallback. EF parameter
@@ -2107,11 +2176,27 @@ Lowering uses no `FactorType` or compiler special case:
    balanced tree of ternary equality factors, keeping every materialized
    FFG edge at degree two.
 
-One blob per block is shared by every time member, so blob identity provides
-parameter tying and `LearnableSpec.sources` names only past/data-bearing
+Each block shares its transition parameters across time. For a block selected by
+`epistemic_b` and `transition_counts`, future slices read raw Dirichlet counts
+via the existing P-substituted transition composite. Perception slices read the
+expected-parameter form. Both blobs belong to one declared learnable, and `LearnableSpec.sources` names only past/data-bearing
 members. A filter statistic can therefore update the posterior once and the
 next planning window writes that update to every tied slice without manual
 accumulation.
+
+With a declared `LearnableSpec.change_hazard`, compilation checks the positive
+support of every consumed raw-count and probability blob. The two windows
+must agree on that face and the hazard. Named parameter writes preserve
+the declared face. D1a's bounded carry holds one
+concentration per allowed outcome, plus the immutable reset prior.
+`changing_learning.py` applies the hazard once per physical update of the
+block, including columns with no observed mass. `transition_change.py`
+implements the same mean and total-variance projection on host arrays and on
+JAX columns. A planning window reads the zero-count forecast from committed
+carry. Hypothetical actions supply no statistics. The learned GFE-TM rule and
+its node-local energy consume those forecast concentrations through the
+existing raw-count address. Checkpoints bind the hazard and immutable reset
+prior digest to the owner. Resuming a changing posterior requires that metadata.
 
 The complete host Template, never a fragment or plate, owns `AgentSpec`.
 Several block marginals are an explicit mean-field rolling boundary. Each
@@ -2246,7 +2331,11 @@ discarding a joint correlation. Exact joint rollover remains the separate
   one normalization; the weighted `E[A]` and `E[h(A)]` feed the Fig. 5
   composite without moment-matching back to a Dirichlet. `RunResult` exposes
   ESS, log-normalizer, and converged/budget-exhausted/diverged stochastic
-  status. Exact-zero sampled mass is inert, goal-excluded positive mass has
+  status. Each fixed particle must be finite and nonnegative, with outcome
+  columns summing to one within 128 eps of the particle dtype. A malformed
+  table fails its entire bank in both direct and batched importance updates
+  (`test_malformed_particle_fails_only_its_own_bank`). Exact-zero sampled
+  mass is inert, goal-excluded positive mass has
   zero weight, and positive sampled mass over a zero marginal predictive is an
   incoherent cavity reported as divergence; the independent D6b formula and
   Engine propagation are pinned in
@@ -2393,6 +2482,27 @@ truncates the trace buffers to each member’s recorded counts. Trace storage sc
 with batch width times sweep budget. `tools/benchmark_ordinary_iteration.py`
 compares the two public entry points on 32 distinct Hallway priors and 60
 ordinary sweeps, including synchronized wall time and device submissions.
+
+The ordinary CPU sum-product controller can index the supported atoms of a large
+built-in transition table when a batch of at least eight members shares that
+table. This applies to fixed-sweep flooding, including damped runs of a
+two-pass graph. Each table keeps its original potential and role order. The
+controller checks live parameter arrays before reusing a table and caches the
+check for each immutable array. The three outgoing contractions, exact local
+support test and atom-level Bethe term consume the same indexed support.
+Only the indexed path uses the admission limits for minimum table size and
+work reduction.
+
+The indexed message rule retains the rounding behavior of the finite log-zero
+sentinel when an outgoing category has no supported contribution. Its range
+checks cover nonpositive log messages and require a supported joint score that
+forces omitted weights to underflow. The objective keeps the ordinary
+per-atom cutoff. Near the cutoff or outside the range of the indexed rule,
+the controller replays the batch through the dense rule from the original
+states before returning any trace or status. The scalar Engine and other
+schedules continue to use their existing rules. The matched public runtime
+probe is `tools/probe_sparse_transition.py`.
+
 Stochastic `mu3` evaluators are rejected by `Colony`: explicit PRNG preparation,
 particle state, and stochastic statuses exist on `Engine`, but Colony does not
 yet carry them per instance. Per-instance structure changes also fragment

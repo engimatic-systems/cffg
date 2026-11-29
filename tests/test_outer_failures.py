@@ -110,21 +110,24 @@ def test_float32_reactor_returned_state_satisfies_its_frozen_chart_certificate(m
     from cffg.outer_chart import chart_coordinates
     from cffg.runtime_types import _replace
 
-    charts = []
-    original = outer.build_outer_chart
+    accepted = []
+    certify = outer_strategy.certify_adaptive_proposal
 
     def capture(*args, **kwargs):
-        chart = original(*args, **kwargs)
-        charts.append(chart)
-        return chart
+        attempt = certify(*args, **kwargs)
+        if attempt.result is not None:
+            accepted.append(attempt)
+        return attempt
 
-    monkeypatch.setattr(outer, "build_outer_chart", capture)
+    monkeypatch.setattr(outer_strategy, "certify_adaptive_proposal", capture)
     with jax.enable_x64(False):
         template, arrays, data = planning_fixture("sigma_point", past=0, horizon=2, dtype=np.float32)
         arrays["P0"] = np.diag(np.array([.01, .001, 1e-4, .1], dtype=np.float32))
         engine = Engine(compile_template(template, arrays=arrays), schedule="flood")
         result = engine.run(engine.bind_data(engine.init_state(), data), 60, tol=1e-6)
         state = result.require_converged()
+        assert len(accepted) == 1, f"expected one certified adaptive reactor proposal, got {len(accepted)}"
+        (attempt,) = accepted
         values = engine._iter_step(
             state.messages, state.g_eta, state.g_lam, state.g_obs, state.g_mask,
             state.ef_eta, state.ef_obs, state.ef_mask, state.params, 0., False,
@@ -133,7 +136,9 @@ def test_float32_reactor_returned_state_satisfies_its_frozen_chart_certificate(m
         mapped = _replace(state, messages=values[0], g_eta=values[1], g_lam=values[2], ef_eta=values[3])
         before = OuterArrays(state.messages, state.g_eta, state.g_lam, state.ef_eta)
         after = OuterArrays(mapped.messages, mapped.g_eta, mapped.g_lam, mapped.ef_eta)
-        u, v = np.asarray(chart_coordinates(charts[-1], before)), np.asarray(chart_coordinates(charts[-1], after))
+        u = np.asarray(chart_coordinates(attempt.chart, before))
+        v = np.asarray(chart_coordinates(attempt.chart, after))
+        np.testing.assert_array_equal(u, chart_coordinates(attempt.chart, attempt.result.arrays))
         tolerance = 64 * np.finfo(np.float32).eps
         residual = np.max(np.abs(v - u) / (1 + np.abs(u)))
         assert result.outer_residual <= tolerance and residual <= tolerance
@@ -309,3 +314,79 @@ def test_reconstruction_origin_precedes_downstream_nan(monkeypatch):
     assert result.status is RunStatus.DIVERGED
     assert result.failure == FailureDiagnostic(
         "improper_cavity", engine._failure_names[rank], "reconstruction", 1)
+
+
+@pytest.mark.parametrize(("x64", "size"), [(False, 1), (True, 32)])
+def test_root_with_undefined_merit_derivative_diverges(scalar_chart, x64, size):
+    def mapping(arrays):
+        value = jnp.sqrt(jnp.abs(arrays.messages))
+        return arrays._replace(messages=value), jnp.asarray(0.), jnp.int32(0), empty_failure()
+
+    with jax.enable_x64(x64):
+        values = jnp.zeros(size)
+        result = outer.solve_outer(
+            scalar_arrays(values), SimpleNamespace(edges={}), mapping,
+            lambda _: 0., lambda _: False, n_iters=4, tol=1e-6,
+        )
+    assert result.reason is Reason.NONFINITE_EVALUATION
+    assert result.outer_residual == result.merit == 0.
+    assert np.isnan(result.gradient_norm)
+    np.testing.assert_array_equal(result.arrays.messages, values)
+
+
+@pytest.mark.parametrize("path", ["trust", "shadow"])
+def test_nonfinite_recomputed_merit_cannot_certify_trial(scalar_chart, path):
+    def mapping(arrays):
+        x = arrays.messages
+        value = jnp.where((x > .25) & (x < .75), x, x + 1) if path == "shadow" else x
+        return arrays._replace(messages=value), jnp.asarray(0.), jnp.int32(0), empty_failure()
+
+    bad = plan()._replace(root_diagnostics=lambda *args: (float("inf"), 0.))
+    result = outer.solve_outer(
+        scalar_arrays(0.), SimpleNamespace(edges={}), mapping,
+        lambda _: 0., lambda _: False, n_iters=8, tol=1e-6, candidate_limit=0,
+        kernel_factory=lambda _: bad,
+    )
+    assert result.reason is Reason.NONFINITE_EVALUATION
+    assert result.iterations == (1 if path == "shadow" else 0)
+    assert result.outer_residual == 0.
+
+
+@pytest.mark.parametrize("mode", ["trust_region", "compiled_trust_region"])
+def test_public_controller_reports_divergence_for_unusable_root_diagnostic(monkeypatch, mode):
+    from cffg import outer_kernels
+
+    monkeypatch.setattr(outer_kernels, "_make_root_diagnostics",
+                        lambda residual: lambda *args: (0., float("nan")))
+    engine = engine_for("gfe")
+    result = engine.run(engine.init_state(), 128, tol=1e-8, outer_solver=mode)
+    assert result.status is RunStatus.DIVERGED
+    assert result.termination_reason is Reason.NONFINITE_EVALUATION
+    assert np.isnan(result.outer_gradient_norm)
+    assert np.isfinite(result.outer_residual)
+    assert np.isfinite(result.free_energies[-1])
+
+
+@pytest.mark.parametrize("dtype", [jnp.float32, jnp.float64])
+def test_host_value_checks_preserve_ordered_field_maxima_and_coordinate_geometry(dtype):
+    empty = jnp.empty(0, dtype)
+    x = jnp.array([-1., 0., 3.], dtype)
+    y = jnp.array([1., 0., 2.], dtype)
+    np.testing.assert_array_equal(outer._initial_distances(x, y)[0], y - x)
+    _, raw_norm, coord_norm = outer._initial_distances(x, y)
+    np.testing.assert_array_equal(raw_norm, jnp.linalg.norm(y - x))
+    np.testing.assert_array_equal(coord_norm, jnp.linalg.norm(x))
+    for values, mapped in ((x, y), (y, x), (empty, empty)):
+        diff, norm = outer._coordinate_distance(values, mapped)
+        np.testing.assert_array_equal(diff, mapped - values)
+        np.testing.assert_array_equal(norm, jnp.max(jnp.abs(diff) / (1. + jnp.abs(values)), initial=0.))
+
+    def field_delta(fields):
+        original = outer.OuterArrays(*fields)
+        mapped = jax.tree.map(jnp.zeros_like, original)
+        return outer._array_delta(original, mapped)
+
+    assert field_delta([empty]*4) == 0.
+    invalid = jnp.array([jnp.nan], dtype)
+    assert np.isnan(field_delta([empty, invalid, x, empty]))
+    assert field_delta([empty, x, invalid, empty]) == 3.

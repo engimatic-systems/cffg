@@ -95,15 +95,17 @@ def build_schedule_program(
     if schedule.prime_stages:
         prime_raw = (
             island
-            if schedule.prime_stages == schedule.stages
+            if schedule.prime_stages is schedule.stages
             else make_propagate(arena, schedule.prime_stages, executors)
         )
         prime = eqx.filter_jit(prime_raw)
     if schedule.kind == "mixed":
         phase_step = make_sweep(arena, True)
         if schedule.forest_stages:
-            reconstruct = eqx.filter_jit(
-                make_propagate(arena, schedule.forest_stages, executors)
+            # Forest-only priming and reconstruction use the same stage tuple.
+            reconstruct = (
+                prime if schedule.forest_stages is schedule.prime_stages
+                else eqx.filter_jit(make_propagate(arena, schedule.forest_stages, executors))
             )
 
         def iter_step(
@@ -348,7 +350,8 @@ def make_exact_unit(
 
 
 def make_propagate(
-    arena: Arena, stages: tuple, executors: ScheduledExecutors = SCHEDULED_EXECUTORS
+    arena: Arena, stages: tuple, executors: ScheduledExecutors = SCHEDULED_EXECUTORS, *,
+    fuse_hmm: bool = True,
 ):
     """Compile a stage list into one jittable propagation function.
 
@@ -361,7 +364,7 @@ def make_propagate(
     stage_fns = [
         _batch_stage_fn(arena, s, op, executors)
         if isinstance(s, BatchStage)
-        else _scan_stage_fn(arena, s, op, executors)
+        else _scan_stage_fn(arena, s, op, executors, fuse_hmm=fuse_hmm)
         for s in stages
     ]
 
@@ -379,4 +382,5 @@ def make_propagate(
     propagate.scan_registerized = tuple(
         fn.registerized for fn in stage_fns if hasattr(fn, "registerized")
     )
+    propagate.hmm_fused = tuple(fn.hmm_fused for fn in stage_fns if hasattr(fn, "hmm_fused"))
     return propagate

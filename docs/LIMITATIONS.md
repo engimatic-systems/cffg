@@ -34,6 +34,15 @@ certificate telling you which happened. Damping and good schedules mitigate;
 nothing eliminates. Every interesting agent model (loops through time, shared
 parameters) is loopy.
 
+`Engine.eig` scores one missing categorical sensor at a time on an acyclic
+sum-product component. Both endpoints must represent categorical random
+variables. The path must use ordinary BP factors or categorical equality.
+Requests involving a loop, a continuous endpoint, max-product inference,
+a parameter carrier, or a path through a constrained update such as VMP or
+P-substitution raise an error. The supplied state carries the evidence from
+branches off the path. After binding a reading, run inference to convergence
+before scoring the other sensors.
+
 **H2. The posterior family is bounded by the constraint vocabulary.** The
 papers' mean-field and structured factorizations discard posterior correlations
 across beads by construction. This runtime executes registered naive
@@ -69,6 +78,15 @@ explicit mean-field family and therefore cannot preserve posterior
 correlations between blocks. Use a joint `BeliefBinding` when those
 correlations are load-bearing, accepting its product-size boundary belief.
 
+The default stationary factored transition-novelty declaration requires full
+support. A changing transition can use a proper Dirichlet on a smaller,
+immutable face. Its raw table and reset counts must agree on exact exclusions.
+Installing counts requires every allowed concentration and its normalized mean to
+remain positive and normal in the target dtype. A float32 subnormal can survive
+storage and still flush to zero in XLA arithmetic. An unrepresentable face
+raises an error. Excluded outcomes retain zero mass. Fixed transitions and
+deterministic product couplings can also retain their structural zeros.
+
 **H5. Planning is finite-horizon inference; policies are factorized.** LAIF's win
 is linear-in-T policy inference, but T must be chosen, and a receding horizon is
 myopic beyond it: payoffs more than T steps out exert zero pull. Further, the
@@ -91,14 +109,56 @@ assumptions; it does not prove a local minimum, a global optimum, or correctness
 of the Bethe approximation on a loopy graph. Initialization can therefore still
 select a poor stationary point, as Part II Fig. 9's bimodal win histogram warns.
 
-**H7. Conjugate continual learning has no principled forgetting.** Dirichlet
-counts accumulate forever: the posterior sharpens monotonically, so a
-nonstationary environment (the maze's reward statistics change at trial 500) is
-absorbed ever more slowly. Exponential count decay / power priors fix this in
-practice but are ad hoc — the "true Bayesian" semantics ends where the
-environment stops being stationary. Relatedly, under model misspecification the
-posterior converges confidently to the best wrong answer; the framework cannot
-tell you your model class is wrong (low evidence hints at it; nothing repairs it).
+**H7. Conjugate learning assumes stationarity unless a transition declares a change model.**
+Stationary learners accumulate evidence indefinitely. A transition learnable
+with a reset hazard uses the D1a bounded approximation. It preserves the
+one-event mixture mean and trace of covariance before projecting; repeated
+projection can alter later predictions and raise or lower D1 novelty. An
+inferred transition contributes a fractional-count power likelihood, whose
+normalizer has no hidden-path evidence interpretation. Within one planning
+window the forecast law is frozen. The environment's actual change frequency
+and the behavioral value of this model require independent evaluation.
+More generally, a misspecified model can accumulate high confidence in an
+inaccurate prediction. Low evidence can indicate a poor fit.
+
+The two-position, two-mode changing-corridor study stopped at its
+pre-change readiness check in both preregistered development protocols.
+At least 16 real probe visits and forecast parameter novelty at or below
+0.08 nat on each of the last eight warmup ticks were required. The table
+shows the maximum over those eight ticks. The two worlds share the same
+physical trajectory before the scheduled change.
+
+| Warmup protocol | Development seed | Probe visits | Stationary maximum (nat) | Changing maximum (nat) | Development cells passed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Alternating left/right | 19501 | 33 | 0.01476 | 0.08897 | 2/6 |
+| Observed-position/mode acquisition | 19511 | 45 | 0.01114 | 0.14709 | 2/6 |
+| Observed-position/mode acquisition | 19512 | 53 | 0.00948 | 0.05189 | 6/6 |
+
+The changing learner with ordinary planning transitions had the same
+warmup novelty as the changing learner with transition P-substitution.
+The shared actions and observations determine both posteriors. On tick 126
+of seed 19511 the probe stayed at the left endpoint, an outcome with
+probability 0.08 under the unchanged environment. Its forecast novelty rose
+from 0.0609 to 0.1471 nat at the next tick. All six formal seeds remained
+sealed. Post-change prediction, information seeking, task success and
+comparative compute therefore remain unmeasured. Cooper retained the
+sustained-settling requirement and stopped this comparison. The frozen
+development tapes and receipts are in `notes/changing-corridor-readiness`.
+Ticket ctcp-qodi records the source versions and replay commands.
+
+An offline replay of seed 19511 compared the stored forecasts with an exact
+learner that keeps every possible time of the last reset. Both used the same
+0.005 reset probability on every tick and saw the same 45 probe outcomes.
+Immediately before the probe stayed put, the library gave that outcome a
+2.51% chance. The exact learner gave it a 9.50% chance. At the next decision,
+forecast novelty reached 0.14709 nat in the library and 0.08228 nat in the
+exact learner. Both crossed the 0.08 ceiling on that tick alone in the final
+eight. With a fixed movement rule, the exact learner peaked at 0.01114 nat
+in that window. Compressing the reset histories into a single Beta distribution
+amplified the spike. Retaining the full history still leaves this seed short
+of readiness. The frequency of such spikes across trajectories remains unknown.
+The [replay tool](../tools/changing_corridor_exact_replay.py) reproduces the
+[128 pre-action forecasts](../notes/changing-corridor-readiness/v2/exact-replay-19511.json).
 
 **H8. Factors must have tractable local expectations.** Every node needs its
 average energy and entropy contributions computable (closed form, quadrature, or
@@ -324,26 +384,29 @@ changing certificate tolerances.
 
 The three-dimensional, past-4/horizon-15 retained fixture and its constant-goal
 horizon-150 scale variant are checked against independent dense conditioning
-in both precisions (`tests/test_first_order_precision.py`). The float32 fixture
-contract permits a mean error below 1% of posterior standard deviation, a
-covariance error below 1% in any posterior-scaled direction, and an evidence
-error below 0.001 nat per observed scalar. These are bounded fixture checks,
-not guarantees for arbitrary Gaussian graphs. Source covariance inversion
-before runtime precision casting is included in the reference, so input
-rounding is distinguished from inference error.
+in both precisions (`tests/test_first_order_precision.py`). The retained
+conditioned and fully unobserved cases require errors at most
+`sqrt(finfo(dtype).eps)` in the uncertainty-scaled mean norm, relative
+covariance spectral norm, and relative evidence weight
+`abs(expm1(F_reference - F))`. For float32 the allowance is about 0.000345.
+For the fully unobserved normalized tree the reference energy is exactly zero.
+The reference reproduces covariance inversion before runtime casting. A separate
+float64 solve of the stored messages isolates readout error.
 
-Float32 information-form and readout arithmetic still lose avoidable accuracy
-on this controller (cff-d63w): the retained candidates have mean errors of
-order `1e-4`, while float64 agrees to about `1e-12` on the original horizon.
-Use `JAX_ENABLE_X64=1 uv run python experiment.py`, or configure
-`jax.config.update("jax_enable_x64", True)` **before constructing arrays,
-compiling or initializing** when tighter accuracy is required. Increasing the
-iteration budget or enabling x64 after a float32 solve does not restore lost
-precision. There is no blanket float32 ban or relaxed global certificate.
-The fully unobserved variant also loses the zero-energy identity in float32
-(about `-0.205` instead of zero); its moment checks pass, but its energy check
-is a strict expected failure tracked by cff-d63w. The conditioned fixture's
-evidence bound must not be extended to that variant.
+These accuracy bounds apply to the tested parameters and horizons. Choose
+`JAX_ENABLE_X64=1 uv run python experiment.py`, or set
+`jax.config.update("jax_enable_x64", True)` **before constructing arrays**,
+when tighter moment or evidence comparisons are needed.
+
+The free-energy breakdown labels the fixed observation term `epistemic`
+because it equals negative mutual information for a known channel. For
+uncertain parameters, `parameter_aware_epistemic` also includes the model’s
+parameter uncertainty. For a learned goal, the structural row and shared
+Dirichlet row retain the stable accounting in D6c. The transition component
+`optimistic_transition_information_bound` assumes the next state is
+observable. Hybrid GFE rows carry the direction
+`reported_gfe_lower_bounds_exact` under the mixture approximation described
+in D5. A component value describes the state passed to the readout.
 
 **S1c. Dynamics curiosity is an optimistic bound.** The GFE-TM composite
 (cff-fk2u, `epistemic_b=True`; derivation in docs/DERIVATIONS.md D1) gives
@@ -618,6 +681,13 @@ must supply reference archives from its actual writer.
 Flooding and mixed scheduling solve the same coordinates,
 but neither guarantees monotone progress on every loopy hybrid graph.
 
+D18 derives a separate destination-softmax bound for factorized source
+and destination beliefs. In its 32-label replicated example, the source
+probability is 0.000335 under the quadratic bound and 0.40744 under the
+quadrature reference. D18.6’s shifted Jensen bound gives 0.37754 for
+2, 4 and 32 replicated labels. At four times the drive amplitude it gives
+0.000335 against the exact 0.07050. Both are research bounds. The shipped recurrence uses stick-breaking gates.
+
 All declared-learning families supply versioned persistent-state
 descriptors. The generic checkpoint inventory describes immutable priors and
 current posteriors, but flat `Learnables` checkpoints restore only posteriors;
@@ -735,9 +805,8 @@ reference smoother through T=256 (kernel 9-13x; flooding was
 1,400-6,500x) — the reference denominator is 14-40 µs, so a few µs of
 run-to-run jitter swings that ratio several x; ordinary K=8 chains at
 7-8x; LGSSM d=4/m=2 at 15-18x (kernel 13-17x). That straddles the
-ticket's 20x envelope with no margin; per the operator's 2026-07-27 call
-the remaining performance gap is deferred (cff-yl0a is the lever), and
-correctness/scheduling work proceeds independently. The earlier recorded
+original 20x envelope with little margin. These July measurements used
+the generic scheduled executor. The earlier recorded
 minimal-output reference (0.0171-0.0198 ms at T=256) projected only the
 requested smoother output inside JIT (and supplied precomputed HMM
 likelihoods), allowing XLA to eliminate the rest of the posterior work; it
@@ -747,8 +816,18 @@ the exact certificate is elementwise,
 `max(|new-old| / (1+|old|)) <= 64 eps`, so neither graph depth nor an
 unrelated large-magnitude block can widen it. Gaussian readouts now group
 same-dimension edges and allow a named subset. Quoted inference timings
-above retain their original output contracts. Slice-fused composite kernels
-(cff-yl0a) remain a possible improvement to the inference step.
+above retain their original output contracts. The HMM slice lowering covers
+one square transition and emission of the same cardinality with a ternary
+equality in the recognized port order. Rectangular emissions, max-product,
+other phase groupings, and Gaussian chains use the generic schedule.
+On the M2 Max CPU in x64, the T=256, K=2 fused kernel took 0.263 ms
+for all 4,100 message values, compared with 0.705 ms for the generic
+kernel. The strict smoother took 0.0186 ms and the full-posterior smoother
+0.0454 ms. The public CFFG solve including certification took 0.592 ms.
+These are medians of 40 synchronized calls after 20 warmups.
+
+Run `uv run --group bench python tools/benchmark_hmm_scan.py --output FILE`
+to compare both propagation kernels and the two live Dynamax references.
 
 **S2. Importance-sampling noise in parameter messages.** The message to A is a
 non-conjugate log-message evaluated by importance sampling; variance grows with
@@ -770,14 +849,10 @@ multiple refreshed policy-score epochs automatically: callers may explicitly
 refresh, while `Engine.score_mu3_epochs` remains the averaging API. Arbitrary
 stochastic factor families and batched per-agent keys remain future work.
 
-**S2a. Fixed mu3 particle validation has a known hole.** The low-level
-importance rule can treat a NaN inside a caller-supplied fixed particle as
-absent support and report success with a NaN returned moment. Public
-`Engine.run` separately rejects non-finite initial state leaves, so no false
-public convergence path has been demonstrated, but direct rule consumers must
-prevalidate particles as finite, nonnegative probability tables. Ticket
-cff-6n9c owns the direct and jitted rule-level repair. This is a defect, not a
-supported sparse-support convention.
+Fixed mu3 particles must contain finite, nonnegative probabilities. Preparation,
+the importance rule, and checkpoint restore require each outcome column to sum
+to one within 128 machine epsilons of the particle dtype. Exact zeros are valid.
+A malformed particle makes its entire importance update diverge.
 
 The agent's fixed-memory trial loop likewise uses separate immutable planning
 and filtering templates. It does not mutate the paper's literal graph when an
@@ -823,6 +898,18 @@ Greater depth requires a different scale contract. The solver uses arena
 precision for joint MAP and has no guarantee of resolving sub-ulp policy
 differences. A positive source mass below working precision or a positive
 weighted cost that rounds to zero during construction raises an error.
+
+**Exact interval activations.** D13a admits fixed coordinatewise invertible
+two-slope maps on product interval potentials, within an interval-only
+sum-product forest. Working parameter blobs are fixed per instance, and
+external DATA binds interval likelihoods. Point evidence, coupled coordinates,
+cycles, zero slopes and bridges to Gaussian messages require other
+representations. There is no parameter-learning rule for the exact factor.
+The interval-count limit applies per coordinate and per materialized message.
+Crossed knots can split cells, and intersecting a prior with a likelihood can
+increase the count again. A failed update leaves the caller's complete state
+available. Improper evidence and a zero-volume event have different results.
+Positive-noise neural factors continue to use D13.
 
 **S5. Neural Gaussian means and recognition.** Dense neural means now enter
 positive-noise Gaussian conditionals through Taylor linearization or fixed
@@ -882,15 +969,11 @@ DSL would still soften that boundary. Learned `c` and learned `A` coordinates
 are currently compiled separately rather than as one jointly uncertain
 composite.
 
-**S9. Fixed GFE probability validation is incomplete.** The categorical GFE
-packer currently accepts negative likelihood or goal entries when their checked
-sum is one. Conversion to log space maps those entries to zero probability,
-leaving invalid total mass; for example, `[-0.2, 1.2]` becomes mass `1.2`.
-Callers must supply finite, nonnegative, normalized fixed probabilities.
-This is an inherited input-validation defect, not a supported approximation.
-P2 ticket cff-34gi owns rejecting it and checking the analogous transition-GFE
-path. Positive Dirichlet concentrations have a different contract and need not
-sum to one.
+**S9. Fixed GFE probabilities.** Compilation requires finite, nonnegative
+entries in fixed likelihoods, goals and transition tables. The goal and each
+conditional distribution must sum to one within the compiler's normalization
+tolerance. Literal zeros retain their log-zero encoding. Learned parameters
+use positive Dirichlet concentrations, whose totals represent prior strength.
 
 Graph rendering is deterministic documentation of the declared template and
 supported constraint decorations. A successful SVG/PNG/scene render does not
@@ -911,8 +994,7 @@ and learns identities, motions and interactions within fixed-capacity banks.
 Its evaluation includes one 10,000-step Explode run. The usual LAIF controller
 replans at each tick. The separate categorical planner in S4 can commit to
 actions through one or two future readings. Loopy inference retains its
-convergence and accuracy caveats. Treat cff-34gi and cff-6n9c as input-
-validation defects, the estimator and stochastic Colony surfaces as partial,
+convergence and accuracy caveats. Treat the estimator and stochastic Colony surfaces as partial,
 alpha bundles as current-schema artifacts, and administratively closed research
 chains as non-capabilities. Its natural habitat remains experiments whose state
 ontology and local factor semantics can be designed and audited explicitly.

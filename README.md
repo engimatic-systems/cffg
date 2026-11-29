@@ -152,15 +152,15 @@ expose the specialized workflows named in the capability map.
 </details>
 
 <details>
-<summary><code>cffg.core</code> — serialized graph language (35)</summary>
+<summary><code>cffg.core</code> — serialized graph language and diagnostics (37)</summary>
 
 <!-- facade-core:start -->
 `FACTOR_TYPES`, `AgentSpec`, `BeliefBinding`, `BlobRef`, `BoundaryFactorization`,
 `Broadcast`, `Chain`, `ConstraintKind`, `ConstraintSpec`, `Expose`, `FactorSpec`,
 `FactorType`, `FanOut`, `ObserveInterior`, `FunctionSpec`, `GaussianFilterSpec`,
-`GaussianPlanSpec`, `LearnableSpec`, `ModelError`,
+`GaussianPlanSpec`, `LearnableSpec`, `LintFinding`, `ModelError`,
 `MomentMatchingEndpoint`, `MomentProjection`, `PlateSpec`, `PortRole`, `PortSpec`,
-`Template`, `VariableSpec`, `expand_plates`, `fan_out`, `observe_interior`, `plate_observations`,
+`Template`, `VariableSpec`, `expand_plates`, `fan_out`, `lint`, `observe_interior`, `plate_observations`,
 `migrate_moment_matching`, `moment_matching`, `moment_matching_endpoint`,
 `register_factor_type`, `validate`
 <!-- facade-core:end -->
@@ -228,6 +228,10 @@ For reusable structure:
   36.2 images/s singly or 47.7 images/s in batches of 128. For an acyclic
   ordinary BP model, the exact two-pass schedule is also available. It
   processed 263.9 and 273.1 images/s on this classifier.
+- The exact schedule recognizes repeated discrete HMM slices with square transition
+  and emission matrices, ternary state equalities, and DATA emission ports. Its
+  forward and backward scans return every directed message for the usual
+  marginal readout, support checks, fixed-point certificate, and Bethe energy.
 - `cffg.core.fan_out(template, edge, branch_count)` returns a validated
   template and ordered GLUE ports for attaching new factors. Its endpoints
   keep their roles. `observe_interior(template, edge)` returns a template and
@@ -289,6 +293,18 @@ To reproduce the registered cue-and-commit comparison, run
 The JSON includes the cue, true regime, posterior and action for each trial.
 
 ## Compile, run, and read results
+
+`cffg.core.lint(template)` checks a valid template using only its structure.
+It returns findings in factor-name order with a stable `code`, the `owner`
+factor name and a `message`. Names include expanded plate scopes.
+`missing_p_substitution` identifies an unclamped observation likelihood
+facing a categorical goal with the ordinary KL-control objective.
+`unary_mean_field` identifies a split of a single variable with fixed parameters.
+
+Use `compile_template(template, arrays=arrays, lint=True)` to receive the
+same findings as Python warnings after compilation. Separately,
+`engine.run(state, n_iters, lint=True)` warns when the run has DELTA
+constraints and zero hardening sweeps. Both options default to quiet.
 
 Compile once for a fixed template shape. Observations and same-shaped parameter
 values are runtime inputs; a changed horizon, cardinality, dimension, dtype, or
@@ -354,12 +370,39 @@ Readouts are family-specific on purpose:
 
 | Model family | Readouts to inspect |
 |---|---|
-| Discrete | `marginals`, `node_beliefs`, `dirichlet_marginals`, `goal_marginals`, `goal_prior_updates` |
+| Discrete | `marginals`, `node_beliefs`, `eig`, `dirichlet_marginals`, `goal_marginals`, `goal_prior_updates` |
 | Gaussian | `gaussian_marginals`, `gaussian_node_stats` |
 | Exponential family | `ef_marginals`; check every marginal's `proper` field before using its mean |
 | Hybrid recurrence/mixture | `recurrence_pair_beliefs`, `recurrence_weight_stats`, `gaussian_mixture_predictives`, `hybrid_gfe_diagnostics` |
 | Registered extension | `kernel_readouts` when the binding declares one |
 | Discrete max-product | `decode` plus `objective`; BFE is deliberately undefined |
+
+### Which sensor would tell me the most?
+
+Suppose a hidden variable is the room you are in. Two sensors can tell you the
+wall color and whether a door is open. For each sensor, `Engine.eig` asks how
+much uncertainty about the room you would expect to resolve by reading it.
+A sensor that gives the same reading in every room scores zero. A sensor that
+distinguishes two equally likely rooms perfectly scores `log(2)`, about 0.693 nats.
+
+With a model whose query edge is named `room` and whose missing DATA ports are
+`color` and `door`, the call is
+
+```python
+state = engine.run(state, 80).require_converged()
+information = engine.eig(state, "room", ["color", "door"])
+```
+
+The result maps each port name, in request order, to its mutual information
+with the query in nats. Re-run inference after changing the evidence so the
+messages include that evidence. Each sensor is scored separately. The caller
+chooses how to account for the cost of reading it.
+
+This readout supports missing discrete DATA ports in acyclic sum-product
+components. It rejects continuous variables, parameter carriers, loopy
+components, max-product inference, and paths through VMP factors, GFE
+composites or unsupported constraints. For the epistemic term already charged
+to a planning objective, use `engine.fe_breakdown(state)`.
 
 For a `gaussian_mixture` learner, call
 `engine.gaussian_node_stats(state, centered_mixtures=True)`. Each component
@@ -393,6 +436,23 @@ Also inspect `proper` flags, support diagnostics, effective sample size, and
 specialized residuals when those fields exist. A finite scalar energy cannot
 override a failed status or improper readout.
 
+To see which model terms drove a decision, inspect the objective on its
+actual planning state. Values are signed contributions in nats.
+
+```python
+report = engine.fe_breakdown(state)
+for row in report.entries:
+    print(row.owner_kind, row.owner_name, row.total, dict(row.components))
+```
+
+The row totals add to `report.total`. For a fixed observation channel,
+`extrinsic` measures disagreement with the preferred outcome and `epistemic`
+is negative mutual information under the model’s current belief. The
+`state_negative_entropy` component completes that row. A learned channel
+uses the label `parameter_aware_epistemic`. The components explain their
+row and enter the total once. Max-product exposes its decoded assignment
+cost through `engine.objective(state)`.
+
 ## Discrete planning and rolling agents
 
 `build_rollout` and `build_tmaze` expose the general tabular path;
@@ -403,11 +463,43 @@ flags. `build_factored_rollout` keeps named hidden-state blocks separate until a
 declared coupling or observation needs their product.
 
 `RollingAgent` reconstructs finite planning and filtering windows around a
-fixed-size boundary. The usual loop is `act`, environment transition,
+fixed-size boundary. With `select="map"` it draws uniformly among exactly
+tied maxima of the first action posterior using the agent's seeded generator.
+A unique winner consumes no random draw. Earlier versions always executed
+the first maximizing index, so a trajectory can change at its first exact tie.
+Checkpoints include the generator state. Legacy MAP checkpoints without it use
+the receiving agent's generator state, initialized from its seed on a fresh
+agent. `select="sample"` samples the normalized posterior.
+
+The usual loop is `act`, environment transition,
 `observe`, and optional declared learning; `step` combines those operations for
 a callback-style environment. `checkpoint` and `restore` preserve agent
 beliefs, learning state, cadence, RNG, and functional-mu3 state when configured.
 They intentionally do not serialize the environment.
+
+To value information about an uncertain transition in a factored model,
+give its block a `transition_learnable` name. Include that name in `learn`
+and pass the builder `transition_counts={name: alpha}`. Enable
+`epistemic_b=True` on the planning window or `RollingAgent`. For example,
+a valve with two commands and three states takes counts of shape
+`(2, 3, 3)` in command, next-state, previous-state order. A coupling's
+parent axes precede those three. For the default stationary learner, every
+entry in a selected table and its prior counts must be positive. Future
+slices use the prior and each committed observation updates the same
+owner for the next plan. Other
+blocks keep their declared transitions, including any exact zeros.
+
+For a block whose dynamics may change, also pass the builder
+`transition_hazards={name: 0.02}`. Each physically committed update gives
+each column a 2% chance of resetting to its initial concentrations before
+the event. A zero count in the reset prior must agree with a zero in the
+authored transition table. This fixes the column’s allowed outcomes for
+the run. `agent.learnables.params[name]["alpha"]` holds the committed
+posterior. `agent.learnables.predicted_transition_counts(name)` gives
+the concentrations supplied to the next planning window. Calling it or
+planning repeatedly consumes no observations. A saved changing posterior
+requires its original hazard and reset prior on restore. See D1a in
+`docs/DERIVATIONS.md` for the approximation and its measured novelty error.
 
 Functional mu3 uses explicit JAX keys and fixed particles within one inference
 attempt. Record ESS and support facts, and use `score_mu3_epochs` only when the
@@ -416,14 +508,17 @@ epistemics price latent next-state information optimistically; consult
 [Known Limitations](docs/LIMITATIONS.md#soft-limitations) before interpreting
 it as realizable information gain.
 
-Two current input hazards need caller-side checks: fixed GFE likelihoods and
-goals must be finite, nonnegative, and normalized along their documented
-probability axes; caller-supplied fixed mu3 particles must be finite,
-nonnegative probability tables. Some low-level paths do not yet reject every
-violation before it can corrupt the reported objective or moment.
+The compiler checks that fixed GFE likelihoods and goals are finite,
+nonnegative, and normalized along their documented probability axes.
+For fixed mu3 particles, the importance rule checks each probability table.
+One nonfinite entry, negative entry, or column sum outside the dtype tolerance
+makes that update diverge. Exact zero probabilities are supported.
 
 `cffg.experiments.behavioral_epistemics.run_benchmark` is the bounded costly-cue
-scientific oracle used to compare epistemic planning with a BFE ablation. It is
+scientific oracle used to compare epistemic planning with a BFE ablation.
+Its report displays the first maximizing index of each plan. During episodes,
+the simulator samples exact ties and looks up the second plan by executed
+first action and reading in `conditional_by_history`. It is
 a fixed research workload, not a general environment API. Other modules under
 `cffg.experiments` and `cffg.benchmarks` are derivation, diagnostic, or
 performance artifacts rather than supported newcomer facades.
@@ -526,9 +621,9 @@ declarations. [Gaussian agent fixture](tests/test_gaussian_agent.py)
 An exact-tree certificate checks message consistency, not posterior accuracy.
 Choose float64 for tight moment or evidence comparisons, especially with widely
 different variances. The retained PCGym first-order controller certifies in both
-precisions, but float32 still loses accuracy in its information-form messages
-and readouts. Its tests separately check posterior-scaled moments and evidence;
-the bounded precision contract is in [Gaussian numerics](docs/LIMITATIONS.md#soft-limitations).
+precisions. Its conditioned and fully unobserved tests independently bound
+posterior-scaled moment errors and relative evidence-weight error by the
+square root of machine epsilon. [Gaussian numerics](docs/LIMITATIONS.md#soft-limitations)
 
 Gamma–Poisson and Beta–Bernoulli graphs use scalar natural-parameter messages.
 Observation factors are conditioned leaves; unobserved Poisson or Bernoulli
@@ -691,6 +786,58 @@ These neural APIs do not provide zero-noise equality factors, minibatching,
 weight uncertainty, stochastic mu3 differentiation, or discrete point-decision
 gradients.
 
+### Exact interval activations
+
+For an invertible coordinatewise two-slope map, declare interval edges with
+`VariableSpec("x", interval_dim=d, interval_capacity=C)`. The factor
+`interval_activation` binds edges `in,out` and four real vectors of length
+$d$: `knot,offset,left,right`. Both slopes are positive. Each output equals
+`offset + slope * (x - knot)` on the corresponding side of the input knot.
+
+Declare an `interval_potential` unary on its `out` edge to supply a prior or
+likelihood. Its five blobs encode independent coordinates:
+
+| Blob | Shape | Meaning |
+|---|---|---|
+| `lower`, `upper` | $(d,C)$ | Ordered bounds of disjoint half-open cells |
+| `log_height` | $(d,C)$ | Absolute finite log potential inside each cell; omitted gaps have zero density |
+| `count` | $(d,)$ | Integer number of live cells at the front of each row |
+| `tails` | $(d,2)$ | Boolean flags for an unbounded left or right outer endpoint; place a finite zero in the flagged source slot |
+
+The usual template parser, array overrides, bundle reconstruction and
+`Engine(compile_template(template, arrays=arrays))` construct the plan.
+For example, for the activation with slopes 0.5 and 2, knots at zero, and a
+uniform input prior on $[-2,2)$, bind the output DATA likelihood on
+$[-0.5,1)$ using the declared capacity of three:
+
+```python
+import numpy as np
+from cffg.intervals import IntervalMessage
+
+window = IntervalMessage(np.array([[-0.5, 0, 0]]), np.array([[1., 0, 0]]),
+                         np.zeros((1, 3)), np.array([1], np.int32))
+state = engine.bind_data(engine.init_state(), {"read": window})
+result = engine.run(state, 4, tol=1e-6)
+posterior = result.require_converged()
+out = engine.interval_marginals(posterior, ["y"])["y"]
+ledger = engine.interval_ledger(posterior)  # total = -log(3/8)
+```
+
+Binding `None` supplies the whole-line unit likelihood. DATA interval messages
+may use infinite outer endpoints. `interval_ledger` reports signed node,
+boundary and separator terms. A proper `interval_marginals` readout returns
+normalized log heights and the complete supported cells in each coordinate.
+`Colony.spawn/bind/run/interval_marginals` accepts the same models and DATA bindings.
+
+The supported graphs are interval-only sum-product forests of these factors
+and three-way equality nodes. `auto` and `two_pass` execute the directional
+tree updates. `flood` uses simultaneous snapshots and can require as many
+sweeps as the longest message dependency. Choose capacity for every emitted
+message and posterior, including intermediate flooding updates. Insufficient
+capacity reports `interval_capacity`. Empty support reports `infeasible` with
+infinite free energy. An improper belief or unresolved geometry reports a
+diagnostic and leaves the finite energy trace empty.
+
 ## Learn and swap parameters
 
 `LearnableSpec` declares which serialized factors own persistent posterior
@@ -748,8 +895,12 @@ Resume on the same backend and numerical configuration for exact replay.
 Both snapshot modes occupy a fixed amount of uncompressed storage for a
 given bank shape and precision, regardless of episode count.
 
-For lower CPU and state-storage cost, select rounded-only arithmetic once
-before a sequence of public mixed-learning calls:
+### Tune mixed-learning speed
+
+`MixedBank` keeps the small remainder from each update and can add it back
+on a later observation. `RoundedBank` stores one floating-point word per
+parameter. Converting once before training can reduce time spent updating
+a bank. The same public functions support both representations.
 
 ```python
 from cffg.mixed_learning import RoundedBank, score, update
@@ -771,6 +922,44 @@ to continue using rounded arithmetic. A v3 input to that method is validated
 before its remainders are discarded. The choice applies to the standalone
 `score` and `update` functions, including compiled streams. Component lifecycle
 operations and the AXIOM agent use their own compensated banks.
+
+The table gives warm milliseconds per update on an Apple M2 Max CPU with
+JAX/jaxlib 0.10.2 and NumPy 2.5.1. The fixture has one record per update,
+32 slots (28 active), six continuous features and two categorical fields.
+The last column shows the median paired time ratio and its middle 50% range.
+For example, 0.59 means the rounded updates took 59% as long.
+
+| Precision | Work per tick | Compensated ms | Rounded ms | Rounded / compensated |
+| --- | --- | ---: | ---: | ---: |
+| float32 | Update with fixed weights | 0.057 | 0.034 | 0.59 (0.55–0.71) |
+| float32 | Score, then update | 0.165 | 0.102 | 0.62 (0.59–0.66) |
+| float64 | Update with fixed weights | 0.068 | 0.039 | 0.56 (0.51–0.60) |
+| float64 | Score, then update | 0.189 | 0.104 | 0.56 (0.54–0.57) |
+
+Each mode first learned from the same 32 batches. Three warm-up blocks
+preceded 12 alternating timed pairs. Each block ran eight updates on
+device and synchronized the outputs. The fixed-weight comparison reused
+identical assignments. The score-and-update comparison let each bank compute
+its own assignments from the observed features. Timing excludes compilation
+and training setup.
+
+Four observations with weight ¼ should increase the first component’s count
+by one. Starting at 16, both modes produced 17 in both precisions. Starting
+at 2²² in float32 or 2⁵¹ in float64, compensated learning still added one.
+Rounded learning added zero in each case. The initial count determines
+whether an individual increment fits between neighboring floating-point values.
+
+From the repository root, run the benchmark with your precision and a
+representative number of records and components. The JSON includes timing
+samples and count errors. Also check a learned quantity that matters for
+your data, such as variance at the largest feature offset you expect.
+
+```sh
+JAX_PLATFORMS=cpu uv run python tools/axiom/mixed_learning_speed.py float32
+JAX_PLATFORMS=cpu uv run python tools/axiom/mixed_learning_speed.py float64 --records 32 --components 500
+```
+
+For independent graph solves, see [CPU thread tuning](#independent-cpu-solves-with-host-threads).
 
 `ComponentBank.state_dict()` applies the same compact default to both the reset
 prior and the learned posterior. Both modes save logical IDs, generations and

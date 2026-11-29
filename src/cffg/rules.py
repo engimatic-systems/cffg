@@ -46,11 +46,19 @@ def bp_categorical(inc, logf, cards, k_max, op=logsumexp):
     return _norm_pad(logf, k, k_max)[:, None, :]
 
 
+def matrix_to_out(logf, incoming, op=logsumexp):
+    return op(logf + incoming[..., None, :], axis=-1)
+
+
+def matrix_to_in(logf, incoming, op=logsumexp):
+    return op(logf + incoming[..., :, None], axis=-2)
+
+
 def bp_matrix_cat(inc, logf, cards, k_max, op=logsumexp):
     ko, ki = cards
     m_out, m_in = inc[:, 0, :ko], inc[:, 1, :ki]
-    to_out = op(logf + m_in[:, None, :], axis=2)
-    to_in = op(logf + m_out[:, :, None], axis=1)
+    to_out = matrix_to_out(logf, m_in, op)
+    to_in = matrix_to_in(logf, m_out, op)
     return jnp.stack([_norm_pad(to_out, ko, k_max), _norm_pad(to_in, ki, k_max)], axis=1)
 
 
@@ -676,19 +684,26 @@ def gfe_update(log_d, a_param, logc, k_max, learned=False, return_diagnostics=Fa
     )
 
 
-def gfe_energy_stats(log_d, abar, hbar, logc):
+def gfe_energy_stats(log_d, abar, hbar, logc, *, components=False):
     """Composite FE term from arbitrary ``E[A]``/``E[h(A)]`` moments."""
 
     def one(a_mean, h_mean, lc, ld):
         zbar = _gfe_solve(a_mean, h_mean, lc, ld)
         rho = _gfe_rho(a_mean, h_mean, lc, zbar)
         lz = _safe_log(zbar)
-        return -(zbar * rho).sum(-1) + (zbar * lz).sum(-1)
+        state_negative_entropy = (zbar * lz).sum(-1)
+        total = -(zbar * rho).sum(-1) + state_negative_entropy
+        if components:
+            qx = a_mean @ zbar
+            extrinsic = -(qx * lc).sum(-1)
+            epistemic = (qx * _safe_log(qx)).sum(-1) + zbar @ h_mean
+            return total, extrinsic, epistemic, state_negative_entropy
+        return total
 
     return jax.vmap(one)(abar, hbar, logc, log_d)
 
 
-def gfe_goal_structural_stats(log_d, abar, hbar, expected_log_c):
+def gfe_goal_structural_stats(log_d, abar, hbar, expected_log_c, *, components=False):
     """GFE structural term with the goal cross-entropy removed.
 
     The complete learned-goal ledger owns ``-qx·E[log c]`` together with the
@@ -702,8 +717,13 @@ def gfe_goal_structural_stats(log_d, abar, hbar, expected_log_c):
         qx = a_mean @ zbar
         rho = _gfe_rho(a_mean, h_mean, elog_c, zbar)
         lz = _safe_log(zbar)
-        full = -(zbar * rho).sum(-1) + (zbar * lz).sum(-1)
-        return full + (qx * elog_c).sum(-1), qx
+        state_negative_entropy = (zbar * lz).sum(-1)
+        full = -(zbar * rho).sum(-1) + state_negative_entropy
+        structural = full + (qx * elog_c).sum(-1)
+        if components:
+            epistemic = (qx * _safe_log(qx)).sum(-1) + zbar @ h_mean
+            return structural, qx, epistemic, state_negative_entropy
+        return structural, qx
 
     return jax.vmap(one)(abar, hbar, expected_log_c, log_d)
 
@@ -744,6 +764,13 @@ def gfe_energy(log_d, a_param, logc, learned=False):
     return gfe_energy_stats(log_d, abar, hbar, logc)
 
 
+def mu3_particle_tolerance(dtype):
+    """Absolute unit-column tolerance of a fixed table in its storage dtype."""
+    # Dirichlet preparation admits 64 eps each for relative and absolute
+    # roundoff at one. Exact integer tables need no roundoff allowance.
+    return 128 * jnp.finfo(dtype).eps if jnp.issubdtype(dtype, jnp.inexact) else 0
+
+
 def mu3_log_message(particles, zbars, logcs, abar):
     """Evaluate ``Σ_t log μ₃,t(A_s)`` for fixed Dirichlet particles.
 
@@ -754,10 +781,16 @@ def mu3_log_message(particles, zbars, logcs, abar):
     float32 underflow cannot turn them into structural zeros. Zero sampled
     mass is inert; positive sampled mass over a zero marginal predictive
     remains non-finite so the caller can report the incoherent cavity as
-    divergence.
+    divergence. A fixed table must be finite, nonnegative, and each column
+    must sum to one within 128 eps of its storage dtype. A malformed table
+    receives NaN so the importance update rejects the entire sample bank.
     """
+    particle_tolerance = mu3_particle_tolerance(jnp.asarray(particles).dtype)
     dtype = jnp.result_type(particles, zbars, logcs, abar)
     particles = jnp.asarray(particles, dtype=dtype)
+    valid_tables = jnp.all(jnp.isfinite(particles) & (particles >= 0), axis=(1, 2))
+    column_error = jnp.abs(jnp.sum(particles, axis=1) - 1)
+    valid_tables &= jnp.all(column_error <= particle_tolerance, axis=1)
     zbars = jnp.asarray(zbars, dtype=dtype)
     logcs = jnp.asarray(logcs, dtype=dtype)
     abar = jnp.asarray(abar, dtype=dtype)
@@ -817,23 +850,27 @@ def mu3_log_message(particles, zbars, logcs, abar):
         jnp.where(particles_positive, particles * log_particles, 0.0), axis=1
     )
     entropy = jnp.einsum("ti,si->st", zbars, particle_h)
-    return jnp.sum(fit - entropy, axis=-1)
+    return jnp.where(valid_tables, jnp.sum(fit - entropy, axis=-1), jnp.nan)
 
 
 def mu3_importance_update(particles, zbars, logcs, abar):
     """Self-normalized IS coordinate update for the functional μ₃ message.
 
     Returns ``(Abar, hbar, weights, log_Z, E_phi, KL, ESS, status)`` where
-    status is 0 on a valid estimate and 2 when weights collapse or contain a
-    NaN/+inf.  Low ESS is a caller-configured inference-budget outcome.
+    status is 0 for finite moments and diagnostics with normalized weights.
+    Malformed particles, incoherent scores, or collapsed weights yield 2.
+    Low ESS is a caller-configured inference-budget outcome.
     """
     logw = mu3_log_message(particles, zbars, logcs, abar)
     bad = jnp.any(jnp.isnan(logw) | jnp.isposinf(logw))
     finite_any = jnp.any(jnp.isfinite(logw))
     safe = jnp.where(jnp.isfinite(logw), logw, -jnp.inf)
-    log_norm = logsumexp(safe)
+    # Center once so a large common score cannot round away log(sum(exp)).
+    shift = jnp.where(finite_any, jnp.max(safe, initial=-jnp.inf), 0.0)
+    centered = safe - shift
+    log_norm = logsumexp(centered)
     invalid = bad | ~finite_any | ~jnp.isfinite(log_norm)
-    weights = jnp.where(invalid, jnp.zeros_like(safe), jnp.exp(safe - log_norm))
+    weights = jnp.where(invalid, 0.0, jnp.exp(centered - log_norm))
 
     new_abar = jnp.einsum("s,soi->oi", weights, particles)
     log_particles = jnp.where(particles > 0, jnp.log(particles), 0.0)
@@ -841,14 +878,17 @@ def mu3_importance_update(particles, zbars, logcs, abar):
         jnp.where(particles > 0, particles * log_particles, 0.0), axis=1
     )
     new_hbar = jnp.einsum("s,si->i", weights, particle_h)
-    expected_phi = jnp.sum(jnp.where(weights > 0, weights * safe, 0.0))
-    sample_count = jnp.asarray(particles.shape[0], dtype=particles.dtype)
-    log_z = log_norm - jnp.log(sample_count)
-    kl = expected_phi - log_z
-    ess = jnp.where(
-        invalid, jnp.asarray(0.0, dtype=particles.dtype),
-        1.0 / jnp.sum(jnp.square(weights)),
-    )
+    centered_phi = jnp.sum(jnp.where(weights > 0, weights * centered, 0.0))
+    centered_log_z = log_norm - jnp.log(jnp.asarray(weights.size, weights.dtype))
+    expected_phi = centered_phi + shift
+    log_z = centered_log_z + shift
+    kl = centered_phi - centered_log_z
+    ess = 1.0 / jnp.sum(jnp.square(weights))
+    weight_error = jnp.abs(jnp.sum(weights) - 1)
+    invalid |= ~(weight_error <= 128 * jnp.finfo(weights.dtype).eps)
+    invalid |= ~jnp.all(jnp.isfinite(new_abar)) | ~jnp.all(jnp.isfinite(new_hbar))
+    invalid |= ~jnp.all(jnp.isfinite(jnp.stack((log_z, expected_phi, kl, ess))))
+    ess = jnp.where(invalid, 0.0, ess)
     status = jnp.where(invalid, 2, 0)
     return new_abar, new_hbar, weights, log_z, expected_phi, kl, ess, status
 
@@ -995,7 +1035,7 @@ def gfe_tm_update(
     return (*messages, residual, status) if return_diagnostics else messages
 
 
-def gfe_tm_energy(mu_in, mu_e, mu_down, b_param, learned=False):
+def gfe_tm_energy(mu_in, mu_e, mu_down, b_param, learned=False, *, components=False):
     """Node-local GFE per member.
 
     ``mu_down`` influences the stationary q̄ but its linear coupling is not
@@ -1011,6 +1051,10 @@ def gfe_tm_energy(mu_in, mu_e, mu_down, b_param, learned=False):
         qw = abar @ qj
         qw_log_qw = jnp.where(qw > 0, qw * _safe_log(qw), 0.0).sum(-1)
         qj_log_qj = jnp.where(qj > 0, qj * _safe_log(qj), 0.0).sum(-1)
-        return qw_log_qw + qj @ h + qj_log_qj
+        information = qw_log_qw + qj @ h
+        total = information + qj_log_qj
+        if components:
+            return total, information, qj_log_qj
+        return total
 
     return jax.vmap(one)(b_param, mu_in, mu_e, mu_down)

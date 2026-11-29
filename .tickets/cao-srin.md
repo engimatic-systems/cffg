@@ -2,7 +2,7 @@
 id: cao-srin
 status: open
 deps: [car-ne0a, car-8rgl]
-links: []
+links: [cao-lxmq, cao-ar2d]
 created: 2026-11-24T14:50:52Z
 type: task
 priority: 1
@@ -60,3 +60,7 @@ Interpretation requested after the pilot. The 23-point gap is 0.77 of the 30-poi
 **2026-11-25T00:36:12Z**
 
 Paused at Cooper’s request after the verified Explode report. This campaign has no active worker. Resume context and the exact source and receipt hashes are in the earlier notes.
+
+**2026-11-29T04:38:28Z**
+
+Related qualification on later source revisions: [#220](https://github.com/engimatic-systems/cffg/pull/220) covers AXIOM module evidence and selected-row merges. [#253](https://github.com/engimatic-systems/cffg/pull/253) qualifies the public actor and restart formats. The registered campaign uses frozen e741943 and its exact checkpoint format. These links preserve provenance. The campaign remains paused after the Explode pilot.

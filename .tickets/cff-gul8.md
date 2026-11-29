@@ -1,7 +1,7 @@
 ---
 id: cff-gul8
-status: open
-deps: [cff-cj5h]
+status: closed
+deps: [cml-6ba0]
 links: [cff-cj5h, cff-fxmj, cff-hp3y, cff-4oq8]
 created: 2026-07-10T03:31:28Z
 type: feature
@@ -248,3 +248,27 @@ Evidence and source preservation:
 Retained wiggle candidates after the 2026-08-07 bounded scan (candidate -> intended meaning): preserve -> literal probability-zero value identity or semantic preservation of the historical ticket claim; public -> the documented `Engine.eig` contract available to downstream callers; register -> runtime BP-family dispatch; reusable -> internal topology reuse or the prohibited reuse of a GFE objective term; same -> equal sensing-budget configuration or one shared readout implementation; available -> a callable readout input present at the pinned repository commit; implement -> planned ticket work or the defined operation of a GFE composite; support -> the explicitly accepted graph boundary or nonzero probability assignments; complete -> ticket-review completion in the exact marker; deliver -> the version 1 ticket promise; remaining -> cff-cj5h continuing as the recorded prerequisite; approximate -> named loopy or VMP approximation methods outside version 1; close -> administrative completion of the named historical tickets; check -> an automated numerical check; converge -> the `RunStatus.CONVERGED` state used for route comparison; estimate -> the repository resource estimator; evidence -> empirical acceptance material or observation data entering a DATA port, as selected by the sentence; exact -> exact tree inference, exact shared-variable semantics, literal-zero arithmetic, or the absence of an applicable change-path row; oracle -> an independently implemented numerical reference; pass -> the act of sending messages in the definition of a named message-passing method; robust -> compliance with the repository numerical-robustness contract; sound -> an alternative method that satisfies every acceptance outcome; test -> an automated executable check; infer -> the named sum-product, max-product, or active-inference method; learnable -> the repository's declared learnable-parameter feature category; scale -> domain size in the 64-state and 64-port fixture; small -> the binary direct-enumeration fixture; can -> the application is able to observe one sensor; expected -> mathematical expectation; intended -> the declared absence of specified repository changes; may -> permission to choose an alternative method; should -> the map records that no normative ticket sentence retains this candidate; will -> the ticket's promised future readout or the mathematical future observation in the EIG definition; explicit_owner -> this ticket owns predictive port EIG, cff-cj5h owns the GFE diagnostic, and unassigned extensions have no ticket owner; named_ticket_handoff -> cff-cj5h is the concrete prerequisite owner of the GFE diagnostic; all -> every log entry in an all-log-zero message; any -> every tolerance or correction, or an unrestricted optional implementation correction; at_least -> an inclusive minimum candidate count; every -> each member of the locally named candidate, factor, result, or outcome set; current -> the named current/legacy checkpoint review pair; existing -> arena metadata present before this ticket's implementation; read -> machine access to one `State`.
 
 Intelligible-ticket review: complete.
+
+**2026-11-28T04:28:29Z**
+
+After splitting cff-cj5h, the concrete dependency is its ledger breakdown child cml-6ba0. The structural lint and MAP tie-policy siblings do not block the predictive DATA-port readout.
+
+**2026-11-28T06:06:46Z**
+
+The names and numerical ownership of the GFE ledger have been implemented at 04e3aca. This separate review branch starts on e6ad56d, the ledger/lint/tie integration submitted for its own suite. Use the host readout change path: retain the existing compiled endpoint and port maps, leave model JSON, saved state and numerical kernels intact. Compare tree flooding and exact schedules, float32/64, fixed support and 64-query-label/64-sensor fanout. A selected single State is the interface; Colony can supply that state. Explicitly reject unsupported paths before computing probabilities.
+
+**2026-11-28T06:14:23Z**
+
+Implemented the public tree readout. A four-way oracle comparison (two schedules and both precisions) agreed with direct enumeration. With 64 class labels and 64 sensors the complete score ordering matched independent naive Bayes. Tests also cover contradictory side observations, absence of support, malformed messages, singleton missing versus observed data, and a damped five-category sensor. The 86 focused readout, compiler assembly and README checks passed on the final source. The full short-suite gate and open review PR remain.
+
+**2026-11-28T06:17:10Z**
+
+The component support check now checks finiteness in both message directions before admitting an edge. A single NaN in the outgoing message at a missing sensor is rejected and names the affected pair. All 87 focused checks pass. The preceding queued revision was withdrawn before pytest started.
+
+**2026-11-28T13:50:52Z**
+
+The canonical gate at 7dae3e6 loaded the declared worktree/venv and reported 15 failures. Fourteen arena reconstruction comparisons exposed insertion-order variation in the new incidence/port metadata after JSON round trip. The compatibility export check exposed the imported PortSpec class as an additional compiled dataclass. Publish both maps in sorted name order and reference the core IR module privately. Existing schedule and template fingerprints and compiler assertions remain in force. After replaying the EIG commits on published #233 metadata, all 103 tests across test_compiled.py, test_compiler_contracts.py, test_sensing_information.py and test_sensing_boundaries.py passed in 16.83 seconds. The failed gate receipt is archived at /Users/ravd/agent-share/tree-sensing-7dae3e6-VsWzcA.
+
+**2026-11-28T14:48:45Z**
+
+Final short-suite gate passed on c44582b in the declared editable worktree. Shared CPU lock and the canonical dashboard command reported 2,876 tests, zero failures and 422.201 seconds measured wall time. Receipt and archive are at /Users/ravd/agent-share/tree-sensing-final-Fuk0p9. The short gate reran only after canonicalizing the compiler metadata and restoring export ownership. Published #233 is the prerequisite, with code e6ad56d and metadata tip dd68def. No production or test source changed after the passing gate.

@@ -693,6 +693,10 @@ _install_discrete(
         scale="Local cardinality padding only; tested at cardinality 128 and above.",
     ),
 )
+_BUILTIN_TRANSITION_KERNEL = KERNELS["transition_mixture"]
+
+# A replacement registration must use its own executor, even under the same type name.
+BUILTIN_MATRIX_CAT = KERNELS["matrix_cat"]
 
 from cffg.gaussian_kernels import install as _install_gaussian
 

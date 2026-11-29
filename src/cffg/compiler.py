@@ -44,8 +44,10 @@ from cffg.compiled import (
 )
 from cffg.compiler_errors import CompileError
 from cffg.core.ir import Template
+from cffg.core.model_lint import _lint_validated
 from cffg.core.plates import expand_plates
 from cffg.core.validate import validate
+from cffg.interval_plan import IntervalForest, compile_interval_forest
 from cffg.registered import packing as _registered_packing
 from cffg.registered.capabilities import snapshot_registry
 from cffg.registered.lowering import lower_registered
@@ -108,9 +110,11 @@ def compile_template(
     arrays: dict[str, np.ndarray] | None = None,
     root: str | Path | None = None,
     semiring: str = "sum",
-) -> Arena:
+    lint: bool = False,
+) -> Arena | IntervalForest:
     """Ground `t` into an Arena. Blob data comes from `arrays` (name -> array,
-    wins) or is loaded from `root`/blob.path.
+    wins) or is loaded from `root`/blob.path. With `lint=True`, report the
+    structural findings from `cffg.core.lint` as warnings after assembly.
 
     `semiring` selects the inference algebra (cff-e8zk): "sum" is sum-product
     (the BFE ledger; -log Z on trees), "max" is min-sum / max-product (MAP
@@ -121,18 +125,27 @@ def compile_template(
         raise CompileError(f"semiring must be 'sum' or 'max', got {semiring!r}")
     t = expand_plates(t)
     validate(t)
-    topology = build_topology(t)
-    try:
-        registry = snapshot_registry(t)
-    except (ValueError, TypeError, KeyError) as error:
-        raise CompileError(str(error)) from error
-    claims = discover_specialized(t, topology, semiring, registry)
-    validate_admission(t.name, claims)
-    registered = lower_registered(t, topology, claims, semiring, registry)
-    drafts = complete_specialized(claims, OrdinaryMembership(registered.bp_members))
-    data = resolve_compile_data(t, arrays, root, topology, registered, drafts)
+    if any(v.interval_dim for v in t.variables.values()):
+        arena = compile_interval_forest(t, arrays, root, semiring)
+    else:
+        topology = build_topology(t)
+        try:
+            registry = snapshot_registry(t)
+        except (ValueError, TypeError, KeyError) as error:
+            raise CompileError(str(error)) from error
+        claims = discover_specialized(t, topology, semiring, registry)
+        validate_admission(t.name, claims)
+        registered = lower_registered(t, topology, claims, semiring, registry)
+        drafts = complete_specialized(claims, OrdinaryMembership(registered.bp_members))
+        data = resolve_compile_data(t, arrays, root, topology, registered, drafts)
 
-    return assemble_arena(topology, registered, drafts, data, semiring)
+        arena = assemble_arena(topology, registered, drafts, data, semiring)
+    if lint:
+        import warnings
+
+        for finding in _lint_validated(t):
+            warnings.warn(f"[{finding.code}] {finding.message}", UserWarning, stacklevel=2)
+    return arena
 
 
 def _dirichlet_shape(t: Template, likelihood_name: str) -> tuple[tuple[int, ...], int]:

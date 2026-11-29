@@ -34,7 +34,9 @@ Paired paths:
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import replace
+from functools import cached_property
 from math import isfinite
 
 import equinox as eqx
@@ -63,6 +65,7 @@ from cffg.iteration import (
     IterationPolicy, IterationServices, allows_initial_undefined_energy, run_iterations,
 )
 from cffg.execution.failures import FailureIndex
+from cffg.readouts import energy as _energy_readout
 from cffg.ledger import ObjectiveLedger, constraint_satisfied
 from cffg.ledger import make_belief_energy as _make_bfe
 from cffg.lifecycle import StateLifecycle
@@ -82,6 +85,7 @@ from cffg.readouts import hybrid as _hybrid_readouts
 from cffg.readouts import parameters as _parameters_readouts
 from cffg.readouts import recurrence as _recurrence_readouts
 from cffg.readouts import registered as _registered_readouts
+from cffg.readouts import sensing as _sensing_readouts
 from cffg.readouts.selection import EdgeSelection
 from cffg.readouts.types import DirichletMarginal as DirichletMarginal  # noqa: PLC0414
 from cffg.readouts.types import EfMarginal as EfMarginal  # noqa: PLC0414
@@ -120,6 +124,16 @@ class Engine:
     raises when the model is outside its contract. A prebuilt
     :class:`~cffg.schedule.Schedule` is validated against this arena's
     structure fingerprint and rejected on mismatch."""
+
+    def __new__(cls, *args, **kwargs):
+        from cffg.interval_plan import IntervalForest
+
+        arena = args[0] if args else kwargs.get("arena")
+        if cls is Engine and isinstance(arena, IntervalForest):
+            from cffg.interval_engine import IntervalEngine
+
+            cls = IntervalEngine
+        return super().__new__(cls)
 
     def __init__(
         self,
@@ -169,6 +183,7 @@ class Engine:
         self._iter_step = program.iter_step
         self._propagate = program.propagate
         self._prime = program.prime
+        self._ordinary_hooks = (program.iter_step, program.prime, self._bfe)
         self._reconstruct = program.reconstruct
         self._exact_unit = program.exact_unit
         self.scan_registerized = program.scan_registerized
@@ -358,6 +373,7 @@ class Engine:
         damp: float = 0.0,
         harden_last: int | None = None,
         outer_solver: str = "auto",
+        lint: bool = False,
     ) -> RunResult:
         """Flood up to ``n_iters`` sweeps and return explicit termination data.
 
@@ -394,7 +410,8 @@ class Engine:
         `harden_last=k` (default: k = n_iters // 2 when δ edges exist), the
         first phase runs soft to coherence, then δ edges harden for the final
         k sweeps so decisions commit sequentially. Without delta constraints,
-        a valid ``harden_last`` request has no effect.
+        a valid ``harden_last`` request has no effect. Set ``lint=True`` to
+        warn if this run disables hardening on a DELTA-constrained arena.
 
         Two-pass schedules (cff-d56d): when the engine compiled an exact
         directed schedule and the call keeps its contract (``damp=0``, no
@@ -416,6 +433,14 @@ class Engine:
             harden_last = n_iters // 2 if len(self.arena.delta_pairs) else 0
         if not 0 <= harden_last <= n_iters:
             raise ValueError("harden_last must be between 0 and n_iters")
+        if lint and harden_last == 0 and len(self.arena.delta_pairs):
+            import warnings
+
+            warnings.warn(
+                f"[delta_hardening_disabled] Run on {self.arena.template_name!r} disables "
+                f"hardening for {len(self.arena.delta_pairs)} DELTA-constrained edge(s).",
+                UserWarning, stacklevel=2,
+            )
         if not len(self.arena.delta_pairs):
             harden_last = 0
         if self._can_run_exact(n_iters, damp, harden_last):
@@ -570,6 +595,17 @@ class Engine:
     def marginals(self, state: State, edges: EdgeSelection = None) -> dict[str, np.ndarray]:
         """Categorical probabilities for all edges or the named subset, in first-occurrence order."""
         return _discrete_readouts.marginals(self.arena, state, edges=edges)
+
+    def eig(self, state: State, query_edge: str, ports: Iterable[str] | str) -> dict[str, float]:
+        """Mutual information in nats between a categorical query and each missing DATA port."""
+        return _sensing_readouts.information_gain(self.arena, state, query_edge, ports)
+
+    def interval_marginals(self, state, edges: EdgeSelection = None):
+        """Normalized cells on interval edges, in their declared coordinates."""
+        from cffg.readouts.selection import selected_edges
+
+        selected_edges(self.arena, edges, "interval", lambda _: 0)
+        return {}
 
     def node_beliefs(self, state: State) -> dict[str, np.ndarray]:
         """Factor name -> the node belief q_a, the object conjugate updates
@@ -747,6 +783,26 @@ class Engine:
             zero_support=self._has_zero_support,
             require_ready=self._require_mu3_ready,
         )
+
+    @cached_property
+    def _breakdown_kernel(self):
+        return eqx.filter_jit(_make_bfe(self.arena, detailed=True))
+
+    def fe_breakdown(self, state: State) -> _energy_readout.FreeEnergyBreakdown:
+        """Signed factor, composite, parameter and interior-edge contributions in nats."""
+        if self.arena.semiring == "max":
+            raise RuntimeError("min-sum uses Engine.objective, not a free-energy breakdown")
+        try:
+            self._require_mu3_ready(state)
+        except ValueError as exc:
+            raise RuntimeError(str(exc)) from exc
+        if self._has_zero_support(state):
+            return _energy_readout.infeasible()
+        total, blocks = self._breakdown_kernel(
+            state.messages, state.g_eta, state.g_lam, state.g_obs, state.g_mask,
+            state.ef_eta, state.ef_obs, state.ef_mask, state.params,
+        )
+        return _energy_readout.unpack(total, blocks)
 
     def decode(self, state: State) -> dict[str, int]:
         """MAP decode x-hat: the per-edge argmax of the (max-)marginals. Defined

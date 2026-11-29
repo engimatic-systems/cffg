@@ -64,21 +64,38 @@ class OuterSolveResult:
     failure: FailureAt = field(default_factory=empty_failure_at)
 
 
+def _root_reason(*diagnostics: float) -> OuterTerminationReason:
+    if all(np.isfinite(value) for value in diagnostics):
+        return OuterTerminationReason.ROOT_CONVERGED
+    return OuterTerminationReason.NONFINITE_EVALUATION
+
+
 def _finite(arrays: OuterArrays) -> bool:
     return all(
         bool(np.isfinite(np.asarray(value)).all()) for value in arrays
     )
 
 
+@jax.jit
+def _field_deltas(left, right):
+    return tuple(jnp.max(jnp.abs(a - b)) for a, b in zip(left, right, strict=True) if a.size)
+
+
 def _array_delta(left: OuterArrays, right: OuterArrays) -> float:
-    return max(
-        (
-            float(jnp.max(jnp.abs(a - b)))
-            for a, b in zip(left, right)
-            if a.size
-        ),
-        default=0.0,
-    )
+    return max(map(float, _field_deltas(left, right)), default=0.0)
+
+
+@jax.jit
+def _initial_distances(coordinates, mapped):
+    residual = mapped - coordinates
+    return residual, jnp.linalg.norm(residual), jnp.linalg.norm(coordinates)
+
+
+@jax.jit
+def _coordinate_distance(coordinates, mapped):
+    residual = mapped - coordinates
+    distance = jnp.max(jnp.abs(residual) / (1.0 + jnp.abs(coordinates)), initial=0.0)
+    return residual, distance
 
 
 def solve_outer(*args, stage_kernel=None, **kwargs):
@@ -224,15 +241,15 @@ def outer_phases(
         break
 
     residual_fn = lambda value: evaluate(value)[0] - value
-    initial_residual = mapped_coordinates - coordinates
+    initial_residual, initial_norm, coordinate_norm = _initial_distances(coordinates, mapped_coordinates)
     residual_scale = chart.residual_scale(initial_residual)
     if adaptive_gaussian:
         # Gaussian whitening already fixes units; initial residuals must not reweight equations.
         residual_scale = jnp.ones_like(initial_residual)
-    radius = max(float(jnp.linalg.norm(initial_residual)), 1.0)
+    radius = max(float(initial_norm), 1.0)
     radius_ceiling = (
         max(
-            float(jnp.linalg.norm(coordinates)),
+            float(coordinate_norm),
             radius,
             np.sqrt(max(chart.size, 1)),
         )
@@ -282,13 +299,8 @@ def outer_phases(
         if raw_residual <= effective_tol:
             coordinates = chart_coordinates(chart, current)
             mapped_coordinates = chart_coordinates(chart, mapped)
-            residual = mapped_coordinates - coordinates
-            outer_residual = float(
-                jnp.max(
-                    jnp.abs(residual) / (1.0 + jnp.abs(coordinates)),
-                    initial=0.0,
-                )
-            )
+            _, distance = _coordinate_distance(coordinates, mapped_coordinates)
+            outer_residual = float(distance)
             current_energy = energy(current)
             mapped_energy = energy(mapped)
             ledger_stationary = (
@@ -302,10 +314,6 @@ def outer_phases(
                 and ledger_stationary
                 and chart.proper_reference
             ):
-                scaled_residual = residual / residual_scale
-                merit = 0.5 * float(
-                    jnp.vdot(scaled_residual, scaled_residual).real
-                )
                 if kernel_factory is None:
                     root_diagnostics = _make_root_diagnostics(residual_fn)
                     root_merit, root_gradient = root_diagnostics(
@@ -324,7 +332,7 @@ def outer_phases(
                 if not energies or energies[-1] != current_energy:
                     energies.append(current_energy)
                 return OuterSolveResult(
-                    current, OuterTerminationReason.ROOT_CONVERGED,
+                    current, _root_reason(merit, gradient_norm),
                     candidate_iterations, tuple(deltas), tuple(energies),
                     outer_residual, merit, gradient_norm, radius, accepted,
                     rejected, inner_residual, inner_code,
@@ -429,15 +437,15 @@ def outer_phases(
     mapped_coordinates, mapped, local_residual, local_code, fact = evaluate(coordinates)
     inner_residual = float(local_residual)
     inner_code = int(local_code)
-    initial_residual = mapped_coordinates - coordinates
+    initial_residual, initial_norm, coordinate_norm = _initial_distances(coordinates, mapped_coordinates)
     residual_scale = chart.residual_scale(initial_residual)
     if adaptive_gaussian:
         # Whitened coordinates are dimensionless; initially exact rows retain unit weight.
         residual_scale = jnp.maximum(residual_scale, 1.0)
-    radius = max(float(jnp.linalg.norm(initial_residual)), 1.0)
+    radius = max(float(initial_norm), 1.0)
     radius_ceiling = (
         max(
-            float(jnp.linalg.norm(coordinates)),
+            float(coordinate_norm),
             radius,
             np.sqrt(max(chart.size, 1)),
         )
@@ -568,13 +576,8 @@ def outer_phases(
                 solver_compilations + restarted.solver_compilations,
                 offset_failure(restarted.failure, candidate_iterations + iteration),
             )
-        residual = mapped_coordinates - coordinates
-        outer_residual = float(
-            jnp.max(
-                jnp.abs(residual) / (1.0 + jnp.abs(coordinates)),
-                initial=0.0,
-            )
-        )
+        residual, distance = _coordinate_distance(coordinates, mapped_coordinates)
+        outer_residual = float(distance)
         current_energy = energy(current)
         mapped_energy = energy(mapped)
         ledger_stationary = (
@@ -592,7 +595,7 @@ def outer_phases(
             merit = 0.5 * float(
                 jnp.vdot(scaled_residual, scaled_residual).real
             )
-            _, root_gradient = plan.root_diagnostics(
+            root_merit, root_gradient = plan.root_diagnostics(
                 coordinates,
                 residual_scale,
                 plan.context,
@@ -603,7 +606,7 @@ def outer_phases(
             if not energies or energies[-1] != current_energy:
                 energies.append(current_energy)
             return OuterSolveResult(
-                current, OuterTerminationReason.ROOT_CONVERGED,
+                current, _root_reason(merit, float(root_merit), gradient_norm),
                 candidate_iterations + iteration,
                 tuple(deltas), tuple(energies), outer_residual, merit,
                 gradient_norm,
@@ -654,7 +657,7 @@ def outer_phases(
             shadow_merit = 0.5 * float(
                 jnp.vdot(shadow_scaled, shadow_scaled).real
             )
-            _, shadow_gradient = plan.root_diagnostics(
+            diagnostic_merit, shadow_gradient = plan.root_diagnostics(
                 jnp.asarray(shadow_coordinates),
                 residual_scale,
                 plan.context,
@@ -664,7 +667,7 @@ def outer_phases(
             energies.append(shadow_energy)
             return OuterSolveResult(
                 shadow_arrays,
-                OuterTerminationReason.ROOT_CONVERGED,
+                _root_reason(shadow_merit, float(diagnostic_merit), float(shadow_gradient)),
                 candidate_iterations + iteration,
                 tuple(deltas),
                 tuple(energies),

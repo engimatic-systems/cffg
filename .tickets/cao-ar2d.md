@@ -2,7 +2,7 @@
 id: cao-ar2d
 status: open
 deps: [cao-24tn]
-links: []
+links: [cao-srin]
 created: 2026-11-24T05:42:38Z
 type: task
 priority: 2
