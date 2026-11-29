@@ -310,3 +310,29 @@ def test_repeated_single_flood_updates_certify_the_same_static_messages():
     assert run.status is RunStatus.CONVERGED
     np.testing.assert_allclose(engine.bfe(state), -np.log(3 / 8))
     assert engine.marginals(state) == {} and engine.gaussian_marginals(state) == {}
+
+
+def test_nested_interval_plate_spawns_keep_member_specific_chart():
+    from cffg.core import Expose, PlateSpec, expand_plates
+
+    sensor, arrays, observation = fixture(dtype=np.float32)
+    pair = Template("pair", blobs=dict(sensor.blobs),
+                    plates={"sensor": PlateSpec(sensor, (2,), (Expose(),))})
+    source = Template("nested", plates={"module": PlateSpec(pair, (1,), (Expose(),))})
+    flat = expand_plates(source)
+    observations = {name: observation for name in flat.ports}
+    assert len(observations) == 2
+    colony = Colony()
+    parameters = [arrays, {**arrays, "left": np.ones(1, np.float32),
+                          "right": np.full(1, 2., np.float32)}]
+    ids = [colony.spawn(source, a, observations=observations) for a in parameters]
+    results = colony.run(2, tol=1e-6)
+    assert len(colony.engines) == 1
+    expected = []
+    for member, a in zip(ids, parameters):
+        ref = Engine(compile_template(flat, arrays=a))
+        state = ref.run(ref.bind_data(ref.init_state(), observations), 2, tol=1e-6).require_converged()
+        results[member].require_converged()
+        expected.append(ref.bfe(state))
+        np.testing.assert_allclose(results[member].fe_trace[-1], expected[-1], atol=1e-6)
+    assert abs(expected[0] - expected[1]) > .1
