@@ -64,6 +64,8 @@ def structured_readout(
     drive_precision,
     weights,
     offsets,
+    *,
+    children=None,
 ) -> StructuredRecurrenceReadout:
     """Batched public readout of the factor-local D9 recurrence belief.
 
@@ -88,7 +90,7 @@ def structured_readout(
         mean = gauss._pd_solve(safe_precision, eta)
         second = covariance + jnp.outer(mean, mean)
         potential = structured_pair_potential(
-            mean, covariance, row_weights, row_offsets
+            mean, covariance, row_weights, row_offsets, children=children
         )
         pair = structured_pair_belief(
             source, destination, potential.log_potential
@@ -98,6 +100,7 @@ def structured_readout(
             potential.omega,
             row_weights,
             row_offsets,
+            children=children,
         )
         proper = (
             precision_ok
@@ -146,8 +149,28 @@ def weight_stats(
     drive_covariance,
     weights,
     offsets,
+    *,
+    children=None,
+    owner_indices=None,
+    owner_count=None,
 ) -> RecurrenceWeightStats:
     """Build D9.12--D9.14 coefficient statistics from normalized pairs."""
+
+    rows = None
+    owners_ok = True
+    if owner_indices is not None:
+        indices = jnp.asarray(owner_indices)
+        k = pair_probability.shape[1]
+        if indices.shape != (k, k - 1) or not jnp.issubdtype(indices.dtype, jnp.integer):
+            raise ValueError("recurrence owner indices require an integer [K,K-1] table")
+        if type(owner_count) is not int or not 1 <= owner_count <= indices.size:
+            raise ValueError("recurrence owner count must be between one and the number of uses")
+        rows = indices.ravel()
+        owners_ok = jnp.all((rows >= 0) & (rows < owner_count)) & jnp.all(
+            jnp.bincount(rows, length=owner_count) > 0
+        )
+    elif owner_count not in (0, None):
+        raise ValueError("owner_count requires an owner index table")
 
     def one(pair, mean, covariance, row_weights, row_offsets):
         card = pair.shape[0]
@@ -197,7 +220,7 @@ def weight_stats(
             & gauss._psd_ok(safe_covariance)
         )
         parameter_ok = (
-            jnp.all(jnp.isfinite(row_weights))
+            owners_ok & jnp.all(jnp.isfinite(row_weights))
             & jnp.all(jnp.isfinite(row_offsets))
         )
 
@@ -255,19 +278,22 @@ def weight_stats(
             symmetric_covariance,
             row_weights,
             row_offsets,
+            children=children,
         )
         gaussian = structured_gaussian_message(
             pair,
             potential.omega,
             row_weights,
             row_offsets,
+            children=children,
         )
-        linear = gaussian.signed_success[..., None] * feature_mean
-        quadratic = (
-            gaussian.exposure[..., None, None]
-            * potential.omega[..., None, None]
-            * feature_second
-        )
+        signed = gaussian.signed_success
+        curvature = gaussian.exposure * potential.omega
+        if rows is not None:
+            signed = jax.ops.segment_sum(signed.ravel(), rows, owner_count)
+            curvature = jax.ops.segment_sum(curvature.ravel(), rows, owner_count)
+        linear = signed[..., None] * feature_mean
+        quadratic = curvature[..., None, None] * feature_second
         finite_output_ok = (
             jnp.all(jnp.isfinite(potential.omega))
             & jnp.all(jnp.isfinite(gaussian.exposure))

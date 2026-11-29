@@ -2105,7 +2105,7 @@ gives the root one acceptance and the left child one rejection. It gives the
 right child zero trials. With uncertain regimes, each path carries its
 posterior probability instead of a whole trial. This section derives that
 extension for D8's independent regimes and D9's structured regime pair.
-The shipped recurrence implements the decision list.
+The native fixed-coefficient recurrence implements the D9 structured pair on these trees.
 
 **Model and labels.** Fix one rooted, connected, acyclic full binary tree for
 all sources. Each non-root node has one parent. The two children of every
@@ -2223,6 +2223,18 @@ uncertain-drive bound against Gaussian quadrature, tied-owner curvature,
 chain entropy against direct enumeration, literal-zero support, and a balanced
 `K=32,d=16` case. Numerical comparisons allow 32 machine epsilons in absolute
 and relative error at the tested dtype. Structural zeros are tested exactly.
+
+Production checks in `tests/test_tree_recurrence_runtime.py` compare
+the native pair potential, both categorical messages, the Gaussian message,
+and node energy with that path oracle. For unequal odd halves, the pinned
+pypolyagamma 1.2.2 tree places the smaller subtree on the left. Mirroring
+the tree swaps leaf order, permutes gate rows and negates the logits.
+The five-leaf reference gives probabilities (0.24, 0.56, 0.12, 0.016, 0.064)
+in its original label order. [Pinned tree constructor](https://github.com/slinderman/pypolyagamma/blob/0003d1be823972505427c1532adb8c71f5192e99/pypolyagamma/binary_trees.py#L29-L43) and [branch probabilities](https://github.com/slinderman/pypolyagamma/blob/0003d1be823972505427c1532adb8c71f5192e99/pypolyagamma/distributions.py#L356-L425).
+
+The independent fixed-point tests in
+`tests/test_tree_recurrence_posterior.py` distinguish exact evidence on a
+constant-logit model from the two variational gaps under uncertain drives.
 
 ---
 
@@ -3328,7 +3340,30 @@ Let the proper input cavity be `N(m,P)`. Write the approximate normalized
 conditional as `f_c(y|x)=N(y; Ax+b, Omega)`, where `c=(A,b,Omega)`.
 Taylor sets
 
+```
+
+For a serialized owner map `o(i,l)`, define the augmented drive feature
+`φ=[x;1]` and its moment `M_t=E[φ φᵀ]`. The quadratic and linear
+contributions of a shared coefficient add in Gaussian natural coordinates:
+
 ```text
+η_u = η_prior,u + Σ_t Σ_{i,l : o(i,l)=u} κ_til E_t[φ]
+Λ_u = Λ_prior,u + Σ_t Σ_{i,l : o(i,l)=u} E_til ω_bar_til M_t.
+```
+
+Each trial contributes once and each owner has one prior. When a gate is
+unvisited its exposure and signed count are both zero. If the coefficients
+depend only on the gate, summing over source regimes leaves exactly the
+gate-wise likelihood of a source-free decision list. The four observed
+transitions in `tests/test_recurrence_gate_owners.py` check this conditional
+with independently enumerated branches and fixed expected PG auxiliaries.
+They also reproduce the coefficient conditional of the pinned
+`pypolyagamma` 1.2.2 decision-list regression at those auxiliaries.
+The corresponding conditional call uses the authors’ `InputOnlyHMMTransitions`
+at recurrent-slds commit `383ddac2472cdf3248c6e871baede9ecda6f14cb`
+and pypolyagamma commit `0003d1be823972505427c1532adb8c71f5192e99`.
+No posterior sample or full fitted trajectory enters that equality.
+text
 A = Dg_theta(m),    b = g_theta(m) - A m,    Omega = V.       (D13.1)
 ```
 

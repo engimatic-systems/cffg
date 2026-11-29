@@ -6,11 +6,13 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
 from cffg.learn import Learnables
 from cffg.models.coordinate_fit import CoordinateResidual, coordinate_residual
 from cffg.models.rslds import (
     INITIAL_REGIME_LEARNABLE,
 )
+from cffg.models.rslds_recurrence import coefficient_shape
 
 if TYPE_CHECKING:
     from cffg.models.rslds_init import RSLDSInitialization
@@ -157,32 +159,37 @@ def transition_probabilities(
     states: np.ndarray,
     weights: np.ndarray,
     offsets: np.ndarray,
+    *,
+    recurrence_tree: RecurrenceTree | None = None,
+    recurrence_owners: RecurrenceOwners | None = None,
 ) -> np.ndarray:
-    """Evaluate every source row's sequential transition probabilities."""
+    """Evaluate every source row's destination probabilities on the declared tree."""
     states = np.asarray(states)
     weights = np.asarray(weights)
     offsets = np.asarray(offsets)
-    if (
-        states.ndim != 2
-        or weights.ndim != 3
-        or offsets.shape != weights.shape[:2]
-        or states.shape[1] != weights.shape[2]
-        or weights.shape[0] != weights.shape[1] + 1
-    ):
+    if states.ndim != 2 or weights.ndim < 2:
+        raise ValueError("transition probe shapes are inconsistent")
+    regimes = (
+        len(recurrence_owners.indices)
+        if isinstance(recurrence_owners, RecurrenceOwners)
+        else weights.shape[0]
+    )
+    shape = coefficient_shape(regimes, recurrence_tree, recurrence_owners)
+    if weights.shape != (*shape, states.shape[1]) or offsets.shape != shape:
         raise ValueError("transition probe shapes are inconsistent")
     if not all(np.all(np.isfinite(value)) for value in (states, weights, offsets)):
         raise ValueError("transition probe inputs must be finite")
-    logits = np.einsum("skd,pd->psk", weights, states) + offsets[None, :, :]
-    accepts = np.exp(-np.logaddexp(0.0, -logits))
-    probabilities = np.empty(
-        (states.shape[0], weights.shape[0], weights.shape[0]),
-        dtype=np.result_type(states, weights, offsets),
-    )
-    remaining = np.ones(accepts.shape[:2], dtype=probabilities.dtype)
-    for gate in range(weights.shape[1]):
-        probabilities[:, :, gate] = remaining * accepts[:, :, gate]
-        remaining *= 1.0 - accepts[:, :, gate]
-    probabilities[:, :, -1] = remaining
+    logits = np.einsum("...d,pd->p...", weights, states) + offsets
+    if recurrence_owners is not None and not recurrence_owners.is_source_specific():
+        logits = logits[:, np.asarray(recurrence_owners.indices)]
+    tree = recurrence_tree or RecurrenceTree.decision_list(regimes)
+    masses = {tree.gates[0].name: np.ones(logits.shape[:2], dtype=logits.dtype)}
+    for index, gate in enumerate(tree.gates):
+        parent = masses.pop(gate.name)
+        psi = logits[:, :, index]
+        masses[gate.accept] = parent * np.exp(-np.logaddexp(0, -psi))
+        masses[gate.reject] = parent * np.exp(-np.logaddexp(0, psi))
+    probabilities = np.stack([masses[leaf] for leaf in range(regimes)], axis=-1)
     probabilities /= np.sum(probabilities, axis=-1, keepdims=True)
     return probabilities
 
@@ -191,17 +198,22 @@ def transition_residual(
     before: dict[str, np.ndarray],
     after: dict[str, np.ndarray],
     probe_states: np.ndarray,
+    *,
+    recurrence_tree: RecurrenceTree | None = None,
+    recurrence_owners: RecurrenceOwners | None = None,
 ) -> CoordinateResidual:
     """Compare destination probabilities on one fixed truth-free probe."""
     before_probability = transition_probabilities(
         probe_states,
         before["recurrence_weights"],
         before["recurrence_offsets"],
+        recurrence_tree=recurrence_tree, recurrence_owners=recurrence_owners,
     )
     after_probability = transition_probabilities(
         probe_states,
         after["recurrence_weights"],
         after["recurrence_offsets"],
+        recurrence_tree=recurrence_tree, recurrence_owners=recurrence_owners,
     )
     return coordinate_residual(
         {"transition": {"probability": before_probability}},

@@ -69,6 +69,7 @@ class MemberRequirement(ImmutableRecord):
     runtime: Mapping[str, ParameterRuntime]
     writable: bool = False
     statistic_source: bool = True
+    role_indices: Mapping[str, int] | None = None
 
 
 @dataclass(frozen=True)

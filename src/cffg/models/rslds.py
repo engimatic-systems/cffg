@@ -1,9 +1,9 @@
 """Recurrent switching linear dynamical systems built from CFFG factors.
 
 The model uses one normalized state-dependent transition,
-``recurrence_link(z[t+1], z[t], x[t])``. Its source-specific offsets carry the
-ordinary transition baseline; a separate ``matrix_cat`` would multiply two
-conditionals without accounting for their state-dependent normalizer.
+``recurrence_link(z[t+1], z[t], x[t])``. The gate offsets determine the
+transition probabilities at zero drive. Shared gates use a single coefficient
+and posterior wherever their declared owner appears.
 
 Learning is an explicit between-trial variational-EM boundary. Inference uses
 point parameters, factor-local soft statistics update NumPy conjugate
@@ -13,7 +13,7 @@ writes to :class:`cffg.learn.Learnables` without recompiling the graph.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -27,12 +27,14 @@ from cffg.core.ir import (
     Template,
     VariableSpec,
 )
+from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
 from cffg.engine import Engine, RunResult, State, _replace
 from cffg.learn import Learnables
 from cffg.learning_checkpoint import (
     RECURRENCE_PRIOR_IDENTITY,
     RECURRENCE_STATISTIC_IDENTITY,
 )
+from cffg.models.rslds_recurrence import coefficient_shape
 
 
 INITIAL_REGIME_LEARNABLE = "initial_regime"
@@ -60,12 +62,17 @@ def rslds(
     initial_regime_probability: np.ndarray,
     *,
     emission_offset: np.ndarray | None = None,
+    recurrence_tree: RecurrenceTree | None = None,
+    recurrence_owners: RecurrenceOwners | None = None,
 ) -> tuple[Template, dict[str, np.ndarray]]:
     """Return a serialized rSLDS template and its arrays.
 
     ``n_steps`` counts latent states and observations, so a model has
     ``x0..x{n_steps-1}``, ``z0..z{n_steps-1}``, and DATA ports with matching
     ``y`` names. Parameters are tied across time by shared blob names.
+    Source-specific recurrence weights have shape ``[K,K-1,d]``. An explicit
+    sharing map uses ``[owners,d]`` weights and one scalar offset per owner.
+    Gate rows follow the supplied tree's root/accept/reject preorder.
     """
     if n_steps < 2:
         raise ValueError("rslds requires at least two latent states")
@@ -89,12 +96,13 @@ def rslds(
     if a.ndim != 3 or a.shape[1] != a.shape[2]:
         raise ValueError(f"dynamics_matrix must have shape [K,d,d], got {a.shape}")
     regimes, dimension, _ = a.shape
+    gate_shape = coefficient_shape(regimes, recurrence_tree, recurrence_owners)
     observation_dimension = h.shape[0] if h.ndim == 2 else -1
     expected = {
         "dynamics_offset": (regimes, dimension),
         "dynamics_covariance": (regimes, dimension, dimension),
-        "recurrence_weights": (regimes, regimes - 1, dimension),
-        "recurrence_offsets": (regimes, regimes - 1),
+        "recurrence_weights": (*gate_shape, dimension),
+        "recurrence_offsets": gate_shape,
         "emission_matrix": (observation_dimension, dimension),
         "emission_offset": (observation_dimension,),
         "emission_covariance": (observation_dimension, observation_dimension),
@@ -201,6 +209,8 @@ def rslds(
         template.factors[f"switch{next_step}"] = FactorSpec(
             f"switch{next_step}",
             "recurrence_link",
+            recurrence_tree=recurrence_tree,
+            recurrence_owners=recurrence_owners,
             edges={
                 "out": f"z{next_step}",
                 "in": recurrence_in,
@@ -276,14 +286,15 @@ class RSLDSLearning:
     hyperparameter state, checkpoint encoding, and runtime writes delegate to
     a restricted :class:`Learnables` instance over the serialized rSLDS
     declarations. Direct construction declares the supplied recurrence block
-    as a fresh prior; updates and restored checkpoints carry the D9 statistic
-    identity explicitly.
+    as a fresh prior. Updates and restored checkpoints carry the D9 statistic
+    identity, the ordered gate tree and the coefficient owners.
     """
 
     initial_alpha: np.ndarray
     dynamics: tuple[conj.MNIW, ...]
     recurrence: conj.PGWeights
     recurrence_statistic_identity: str = RECURRENCE_PRIOR_IDENTITY
+    recurrence_tree: RecurrenceTree | None = field(default=None, kw_only=True)
 
     def __post_init__(self):
         alpha = np.asarray(self.initial_alpha, dtype=np.float64)
@@ -296,6 +307,7 @@ class RSLDSLearning:
             raise ValueError("initial_alpha must be finite and positive")
         if self.recurrence.regimes != regimes:
             raise ValueError("recurrence and dynamics regime counts must match")
+        coefficient_shape(regimes, self.recurrence_tree, self.recurrence.owners)
         if self.recurrence_statistic_identity not in {
             RECURRENCE_PRIOR_IDENTITY,
             RECURRENCE_STATISTIC_IDENTITY,
@@ -309,6 +321,11 @@ class RSLDSLearning:
         if dimensions != {self.recurrence.dimension} or output_dimensions != dimensions:
             raise ValueError("all dynamics and recurrence dimensions must match")
         object.__setattr__(self, "initial_alpha", alpha.copy())
+        if (
+            self.recurrence_statistic_identity == RECURRENCE_STATISTIC_IDENTITY
+            and self.recurrence_tree is None
+        ):
+            object.__setattr__(self, "recurrence_tree", RecurrenceTree.decision_list(regimes))
 
     @property
     def regimes(self) -> int:
@@ -319,7 +336,7 @@ class RSLDSLearning:
         return self.recurrence.dimension
 
     def _runtime(self, engine: Engine) -> Learnables:
-        return Learnables(
+        learning = Learnables(
             engine,
             priors={
                 INITIAL_REGIME_LEARNABLE: self.initial_alpha,
@@ -328,10 +345,15 @@ class RSLDSLearning:
             },
             only=RSLDS_MODEL_LEARNABLES,
         )
+        tree = learning.plans[RECURRENCE_LEARNABLE].recurrence_layout[0][1]
+        if self.recurrence_tree is not None and self.recurrence_tree != tree:
+            raise ValueError("rSLDS recurrence posterior and engine use different trees")
+        return learning
 
     @classmethod
     def _from_runtime(cls, learning: Learnables) -> RSLDSLearning:
         dynamics = learning.params[DYNAMICS_LEARNABLE]
+        _, tree, owners = learning.plans[RECURRENCE_LEARNABLE].recurrence_layout[0]
         return cls(
             initial_alpha=np.asarray(
                 learning.params[INITIAL_REGIME_LEARNABLE]["alpha"]
@@ -348,8 +370,10 @@ class RSLDSLearning:
             recurrence=conj.PGWeights(
                 learning.params[RECURRENCE_LEARNABLE]["eta"],
                 learning.params[RECURRENCE_LEARNABLE]["precision"],
+                owners=owners,
             ),
             recurrence_statistic_identity=RECURRENCE_STATISTIC_IDENTITY,
+            recurrence_tree=tree,
         )
 
     def update(self, engine: Engine, result: RunResult) -> RSLDSLearning:
@@ -412,10 +436,13 @@ def vague_rslds_learning(
     initial_strength: float = 1.0,
     dynamics_scale: float = 1.0,
     recurrence_strength: float = 1e-3,
+    recurrence_tree: RecurrenceTree | None = None,
+    recurrence_owners: RecurrenceOwners | None = None,
 ) -> RSLDSLearning:
     """Construct proper weak posteriors for an rSLDS trial loop."""
     if not np.isfinite(initial_strength) or initial_strength <= 0:
         raise ValueError("initial_strength must be finite and positive")
+    coefficient_shape(regimes, recurrence_tree, recurrence_owners)
     return RSLDSLearning(
         initial_alpha=np.full(regimes, initial_strength, dtype=np.float64),
         dynamics=tuple(
@@ -423,6 +450,7 @@ def vague_rslds_learning(
             for _ in range(regimes)
         ),
         recurrence=conj.vague_pg_weights(
-            regimes, dimension, strength=recurrence_strength
+            regimes, dimension, strength=recurrence_strength, owners=recurrence_owners
         ),
+        recurrence_tree=recurrence_tree,
     )

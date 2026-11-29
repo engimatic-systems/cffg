@@ -666,6 +666,64 @@ position alone in a position/velocity model can therefore produce a converged
 result whose first action ignores later goals. Convergence certifies the
 declared approximate updates, not useful lookahead; see LIMITATIONS S1d.
 
+#### Choosing a recurrence tree
+
+A `recurrence_link` chooses a destination by following binary logistic gates.
+Each gate has a name, an accepted child and a rejected child. An integer child
+selects a destination label. A string child points to another gate. Coefficient
+rows follow the root first, then its accepted subtree, then its rejected subtree.
+
+```python
+from cffg.core.recurrence_tree import Gate, RecurrenceTree
+
+# Accept label 0 at the first gate, label 1 at the second, and so on.
+decision_list = RecurrenceTree.decision_list(4)
+balanced = RecurrenceTree.balanced(4)
+custom = RecurrenceTree((Gate("choice", 2, "rest"), Gate("rest", 0, 1)))
+```
+
+Supply the tree as the `recurrence_tree` argument to `FactorSpec`, or set it
+with `dataclasses.replace` when editing a factor. Fixed ordered trees support
+ordinary sum-product, including categorical pair smoothing and the Gaussian
+drive update. For each source regime, supply one coefficient vector and
+offset per gate in preorder. The reported Bethe ledger uses the PG/JJ bound
+for uncertain drives. JSON and CFFGZ preserve the topology. When loading
+an older model, the codec reconstructs its decision list from the regime count.
+Schema 1.3 records the gate tree and an integer coefficient owner for each
+(source regime, gate) use. Earlier schemas reconstruct independent owners in
+source-major order. External checkpoints keyed to a previous model hash
+retain their own compatibility requirements.
+
+`rslds` and `fit_rslds` accept `recurrence_tree` and `recurrence_owners`.
+For example, to share each of three gate coefficients across four regimes:
+
+```python
+from cffg import conj
+from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
+
+tree = RecurrenceTree.balanced(4)
+owners = RecurrenceOwners.source_tied(4)
+prior = conj.vague_pg_weights(4, 2, owners=owners)
+```
+
+The point weights here have shape `(3, 2)` and offsets have shape `(3,)`.
+Use `RecurrenceOwners(indices)` for a partial map. Each integer from zero to
+the largest owner must occur. The default source-specific map retains
+`(K, K-1, d)` weights and `(K, K-1)` offsets. The coefficient posterior
+stores one Gaussian over the augmented slope and intercept per owner.
+`Learnables.accumulate(engine, result)` adds the converged trial's statistics
+to the current posterior. `Learnables.replace` starts from the immutable
+prior. Use `state_dict` and `load_state_dict` to carry a learned posterior into
+a compatible graph. The next inference run uses its installed mean coefficients.
+
+Choose a balanced tree when its branch groups express the transitions you want
+to model. In a two-seed CPU comparison, balancing 32 regimes shortened the
+longest path from 31 to 5 gates. Mean cold fit time increased from 17.98 to
+19.98 seconds and aligned regime accuracy fell from 14.1% to 3.1%. Both arms
+learned 31 gate vectors and exhausted the same four-update budget. Held-out
+log likelihood rose by 0.013 nats per observation vector at this size.
+[All sizes, both generators and calibration limits](docs/LIMITATIONS.md#measured-recurrence-topology-tradeoffs).
+
 ## Nonlinear and neural Gaussian models
 
 A `gaussian_nonlinear` factor references a serialized `FunctionSpec`.

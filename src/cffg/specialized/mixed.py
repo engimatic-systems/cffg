@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from cffg.array_requirements import ArrayRecipe, ParameterRuntime
+from cffg.array_requirements import ArrayRecipe, MemberRequirement, ParameterRuntime
 from cffg.compiled import (
     MixGroupPlan,
     PrecGroupPlan,
@@ -85,6 +85,52 @@ def lower_mixtures(claims: SpecializedClaims) -> tuple[PlanDraft[MixGroupPlan], 
     )
 
 
+def _recurrence_groups(topology, buckets):
+    """Group equal branch maps; each table is shared by all rows in a group."""
+    for (card, dim), members in sorted(buckets.items()):
+        groups = {}
+        for member in members:
+            factor = topology.factors[member]
+            tree = factor.recurrence_tree
+            children = ()
+            if tree is not None and not tree.is_decision_list():
+                nodes = {gate.name: i for i, gate in enumerate(tree.gates)}
+                nodes.update({j: card - 1 + j for j in range(card)})
+                children = tuple((nodes[g.accept], nodes[g.reject]) for g in tree.gates)
+            owners = factor.recurrence_owners
+            indices = (
+                owners.indices
+                if owners is not None and not owners.is_source_specific()
+                else ()
+            )
+            groups.setdefault((children, indices), []).append(member)
+        for index, ((children, indices), rows) in enumerate(sorted(groups.items())):
+            name = f"recurrence:{card}:{dim}"
+            if children or indices:
+                name += f":owners{index}" if indices else f":tree{index}"
+            yield (
+                name,
+                card,
+                dim,
+                rows,
+                np.array(children, np.int32) if children else None,
+                indices,
+            )
+
+
+def _coefficient_banks(topology, groups):
+    """Assign a persistent row once per source blob of each role and shape."""
+    banks = {}
+    for name, card, dimension, members, _, indices in groups:
+        shape = (1 + max(map(max, indices)),) if indices else (card, card - 1)
+        for role, tail in (("weights", (*shape, dimension)), ("offsets", shape)):
+            _, rows = banks.setdefault((role, tail), (f"{name}:{role}", {}))
+            for member in members:
+                blob = topology.factors[member].param_blobs[role]
+                rows.setdefault(blob, len(rows))
+    return banks
+
+
 def lower_recurrence(
     claims: SpecializedClaims, ordinary: OrdinaryMembership
 ) -> tuple[tuple[PlanDraft[RecurrencePlan], ...], tuple[RecurrenceComponentPlan, ...]]:
@@ -112,8 +158,31 @@ def lower_recurrence(
         for member in component.members
     }
     recurrence_groups: list[RecurrencePlan] = []
-    for (card, drive_dim), members in sorted(recurrence_buckets.items()):
-        gname = f"recurrence:{card}:{drive_dim}"
+    groups = list(_recurrence_groups(t, recurrence_buckets))
+    banks = _coefficient_banks(t, groups)
+    for gname, card, drive_dim, members, children, indices in groups:
+        owner_count = 1 + max(map(max, indices)) if indices else 0
+        shape = (owner_count,) if indices else (card, card - 1)
+        roles = ("weights", "offsets")
+        block = (banks["weights", (*shape, drive_dim)], banks["offsets", shape])
+        keys = tuple(key for key, _ in block)
+        runtime = {role: ParameterRuntime(key) for role, key in zip(roles, keys)}
+        rows = np.asarray(
+            [
+                [bank[t.factors[m].param_blobs[role]] for m in members]
+                for role, (_, bank) in zip(roles, block)
+            ],
+            dtype=np.int32,
+        )
+        addresses = tuple(
+            MemberRequirement(
+                m, i, runtime, True, True, dict(zip(roles, rows[:, i].tolist()))
+            )
+            for i, m in enumerate(members)
+        )
+        direct = all(len(bank) == len(members) for _, bank in block) and np.all(
+            rows == np.arange(len(members))
+        )
         d_scatter = np.array(
             [[slot_of[(member, role)] for role in ("out", "in")] for member in members],
             dtype=np.int64,
@@ -159,6 +228,11 @@ def lower_recurrence(
                     [component_of[member] for member in members],
                     dtype=np.int64,
                 ),
+                children,
+                np.asarray(indices, np.int32) if indices else None,
+                owner_count,
+                None if direct else rows,
+                keys,
             )
         )
         requirements.append(
@@ -167,14 +241,8 @@ def lower_recurrence(
                 gname,
                 ArrayRecipe.RECURRENCE,
                 members,
-                (f"{gname}:weights", f"{gname}:offsets"),
-                addresses=member_requirements(
-                    members,
-                    {
-                        "weights": ParameterRuntime(f"{gname}:weights"),
-                        "offsets": ParameterRuntime(f"{gname}:offsets"),
-                    },
-                ),
+                keys,
+                addresses=addresses,
             )
         )
 

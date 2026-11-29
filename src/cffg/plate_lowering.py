@@ -63,7 +63,10 @@ class _PlateWiring:
         # slot layout gives the edge its name, domain and literal slot addresses.
         self.domains = dict(template.variables)
         self.factors = {
-            name: FactorDeclaration(f.name, f.type, f.edges, f.param_edges, f.param_blobs, f.function)
+            name: FactorDeclaration(
+                f.name, f.type, f.edges, f.param_edges, f.param_blobs, f.function,
+                f.recurrence_tree, f.recurrence_owners,
+            )
             for name, f in template.factors.items()
         }
         self.ports = dict(template.ports)
@@ -85,7 +88,8 @@ class _PlateWiring:
             source.name,
             variables={name: VariableSpec(name, v.cardinality, v.dim, v.ef) for name, v in self.domains.items()},
             factors={name: FactorSpec(name, f.type, dict(f.edges), dict(f.param_edges), dict(f.param_blobs),
-                                      f.function) for name, f in self.factors.items()},
+                                      f.function, f.recurrence_tree, f.recurrence_owners)
+                     for name, f in self.factors.items()},
             constraints=[ConstraintSpec(c.kind, c.target, c.detail) for c in self.constraints],
             ports={name: PortSpec(name, p.variable, p.role) for name, p in self.ports.items()},
             blobs=self.blobs, learnables=self.learnables, agent=source.agent, schema_version=source.schema_version,
@@ -166,6 +170,7 @@ class _PlateWiring:
                     {r: endpoint(prefix, v) for r, v in f.param_edges.items()},
                     {r: f"{prefix}/{b}" if b in private else spec.shared_name(b)
                      for r, b in f.param_blobs.items()}, f.function,
+                    f.recurrence_tree, f.recurrence_owners,
                 )
             for c in constraints:
                 target = endpoint(prefix, c.target) if c.kind in EDGE_CONSTRAINTS else f"{prefix}/{c.target}"

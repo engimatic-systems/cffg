@@ -5,6 +5,7 @@ from __future__ import annotations
 import jax.numpy as jnp
 import numpy as np
 
+from cffg.execution.parameters import recurrence_parameters
 from cffg import recurrence
 from cffg.execution.support import log_support as _jax_log_support
 from cffg.readouts.types import (
@@ -51,8 +52,8 @@ def recurrence_pair_beliefs(
             source,
             drive_eta,
             drive_precision,
-            state.params[group.name + ":weights"],
-            state.params[group.name + ":offsets"],
+            *recurrence_parameters(group, state.params),
+            children=group.children,
         )
         for index, name in enumerate(group.members):
             out[name] = {
@@ -82,9 +83,12 @@ def recurrence_weight_stats(
 
     The result is keyed by ``recurrence_link`` factor name. ``linear``
     and ``quadratic`` are pair-derived natural-parameter increments for
-    independent Gaussian posteriors over each augmented coefficient
-    ``[R_il; r_il]``. Scalar predicate and tolerance fields explain an
-    improper row.
+    Gaussian posteriors over augmented coefficients. Source-specific banks
+    retain their source and gate axes. Shared banks return one row per
+    stored owner after summing all of its uses within this factor.
+    ``omega``, ``exposure`` and ``signed_success`` retain their source and
+    gate axes in both cases. The predicates and tolerances identify
+    improper inputs.
     """
     out: dict[str, dict[str, np.ndarray]] = {}
     beliefs = pair_beliefs(state)
@@ -94,8 +98,10 @@ def recurrence_weight_stats(
             jnp.stack([jnp.asarray(row["pair_probability"]) for row in rows]),
             jnp.stack([jnp.asarray(row["drive_mean"]) for row in rows]),
             jnp.stack([jnp.asarray(row["drive_covariance"]) for row in rows]),
-            state.params[group.name + ":weights"],
-            state.params[group.name + ":offsets"],
+            *recurrence_parameters(group, state.params),
+            children=group.children,
+            owner_indices=group.owner_indices,
+            owner_count=group.owner_count,
         )
         for index, name in enumerate(group.members):
             out[name] = {
