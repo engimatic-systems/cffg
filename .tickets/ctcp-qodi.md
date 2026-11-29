@@ -2,7 +2,7 @@
 id: ctcp-qodi
 status: closed
 deps: [ctcp-w305]
-links: []
+links: [ccec-dcr5]
 created: 2026-11-28T04:50:36Z
 type: task
 priority: 2
