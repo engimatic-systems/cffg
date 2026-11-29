@@ -174,7 +174,7 @@ EPIC_FILES = {
         "test_fixed_point_gradients.py",
         "test_neural_training.py",
         "test_physical_mean_training.py",
-        "test_neural_gfe.py",
+        "test_neural_gfe.py", "test_serialized_factor_workflow.py",
         "test_amortization.py",
         "test_gaussian_kernel_schedules.py",
     ],

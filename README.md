@@ -1377,6 +1377,12 @@ is the exact MAP/Viterbi identity. On loops it retains the usual max-product
 caveats; `cffg.csp.decimate` is the explicit feasibility-oriented helper. See
 [examples/hard_constraint.py](examples/hard_constraint.py).
 
+A hard table can also restrict the categorical selector of a Gaussian mixture
+in sum-product mode. The [mixed-family bundle test](tests/test_serialized_factor_workflow.py)
+loads one such graph with Gaussian priors and a positive-noise neural mean.
+It checks forbidden regimes, posterior moments and the frozen Taylor Bethe
+objective against a scalar conditioning calculation.
+
 ## Restart the RGB world-model agent
 
 `cffg.axiom_agent.AxiomAgent` takes a 210 × 160 RGB reset frame, a game name,

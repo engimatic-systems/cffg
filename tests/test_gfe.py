@@ -74,6 +74,34 @@ def test_inner_newton_float32_at_uncomfortable_scale():
         np.testing.assert_allclose(np.asarray(result.solution).sum(), 1.0, atol=2e-6)
 
 
+@pytest.mark.parametrize("x64", [False, True])
+def test_inner_newton_converges_with_concentrated_cavity(x64):
+    import jax
+    import jax.numpy as jnp
+
+    dtype = np.float64 if x64 else np.float32
+    cavity = np.r_[0., -.38, np.linspace(-5_000., -12_000., 55), [rules.NEG] * 3]
+    potential = .75 * np.sin(np.arange(cavity.size))
+    live_scores = cavity[:2] + potential[:2]
+    expected = np.exp(live_scores - logsumexp(live_scores))
+    eps = np.finfo(dtype).eps
+    with jax.enable_x64(x64):
+        incoming = jnp.asarray(cavity, dtype=dtype)
+        finite_potential = jnp.asarray(potential, dtype=dtype)
+
+        def solve(cavity, potential):
+            return rules._simplex_solve_raw(lambda q: potential, cavity)
+
+        with jax.disable_jit():
+            eager = solve(incoming, finite_potential)
+        staged = jax.jit(solve)(incoming, finite_potential)
+        for result in (eager, staged):
+            assert int(result.status) == 0
+            assert float(result.residual) <= 512 * eps
+            np.testing.assert_allclose(result.solution[:2], expected, atol=8 * eps, rtol=0)
+            np.testing.assert_array_equal(result.solution[2:-3], 0.)
+
+
 def test_inner_solution_uses_implicit_stationarity_derivative():
     """The outer JVP differentiates the solved equation, not Newton sweeps."""
     import jax
