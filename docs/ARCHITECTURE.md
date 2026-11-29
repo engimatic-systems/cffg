@@ -129,7 +129,7 @@ and review context proportional to the change.
 | Derived component coordinate | Serialized explicit region/constraint semantics and approximation identity; D12 equations in `docs/DERIVATIONS.md` (production protocol deferred) | New IR field validation/JSON/hash/scoping/edits/composition; topology and specialized/registered ownership; compiler grouping, slots, parameter packing, resolution, assembly, `Arena` and `member_of`; component/boundary indexes and schedule stages; synchronous and scheduled local/batch/scan execution; lifecycle and host/JIT support/status checks; ledger region/separator/adapter ownership; readouts and `Learnables.replace`; learnable/executable/checkpoint/CFFGZ semantic identity and legacy rejection/migration; estimator and public exports | `tests/test_hybrid_separator_derivation.py` mathematical oracle; affected IR/serialize/plates/edits/topology/resolution/assembly, kernel/ledger/runtime/schedule, learnable/readout/checkpoint/bundle tests from the rows below; public composition fixtures and host/JIT, synchronous/scheduled, single/vmap, current/legacy parity | D12 derivation and anchors; ownership here; construction/migration in README; approximation and unsupported compositions in LIMITATIONS |
 | New IR field | `src/cffg/core/ir.py` (`Template` or its spec dataclass) | `src/cffg/core/validate.py`; `src/cffg/core/serialize.py` (`to_dict`, `from_dict`, `structure_hash`); `src/cffg/core/plates.py` scoping; `src/cffg/core/compose.py` and `src/cffg/core/edits.py` when editable; `src/cffg/topology.py` declaration snapshots/layout, `src/cffg/specialized/` semantic claims/drafts, `src/cffg/registered/` same-arena drafts, `src/cffg/resolution/` arrays/addresses, `src/cffg/assembly.py` arena assembly, and `src/cffg/compiled.py` values when executable; bundle and agent state when persisted | `tests/test_ir.py`, `tests/test_serialize.py`, `tests/test_plates.py`, `tests/test_topology.py`, `tests/test_registered.py`, `tests/test_resolution.py`, `tests/test_assembly.py`; add `tests/test_edit_codec.py`, `tests/test_edits.py`, `tests/test_agent_spec.py`, or `tests/test_bundle.py` only for the affected boundary | Contract in this document; public construction and migration in `README.md`; unsupported cases in `LIMITATIONS.md` |
 | New factor or rule family | `src/cffg/kernels.py:FactorKernel`, `kernel_bindings.py`, its `src/cffg/core/ir.py:FactorType`, and the family rule module; formal equations are authoritative in code docstrings and `DERIVATIONS.md` | `topology.py` declared role/slot facts; `specialized/` named family discovery/completion; `registered/` binding capabilities and same-arena structural lowering; common declarations in `array_requirements.py`; `registered/packing.py` and `specialized/packing.py` family adapters; `resolution/` parameter/observation resolution; `assembly.py`, `Arena`, and `member_of`; typed local updates in `execution/` and `ExecutionDelta`; registered mathematics/readouts/energy in `kernel_runtime.py`; objective assembly in `ledger.py` and specialized local terms in `ledger_terms.py`; `execution/synchronous.py:make_sweep`; `execution/transport.py` and `schedule_program.py` batch/registerized/flat scans; `lifecycle.py` observation binding and `mu3_lifecycle.py` functional state; `ledger.make_belief_energy`; support checks, assignment scoring, `readouts/` posterior/statistic adapters, schedule classification, serialization manifest, estimator, and public exports as applicable | `tests/test_kernels.py`, `tests/test_execution.py`, `tests/test_registered.py`, `tests/test_resolution.py`, `tests/test_assembly.py`, `tests/test_discrete_kernels.py`, `tests/test_gaussian_kernels.py`, `tests/test_gaussian_kernel_schedules.py`; `tests/test_ledger.py`, `tests/test_readout_owners.py`; family rule and engine-oracle tests; `tests/test_schedule.py`, `tests/test_schedule_program.py`; sparse-support, float32, and uncomfortable-scale cases | Derivation in `DERIVATIONS.md`; integration contract here; approximations in `LIMITATIONS.md`; public modeling API in `README.md` |
-| Runtime numerical or status invariant | `AGENTS.md` numerical contract and `src/cffg/runtime_types.py` (state/result/status values) and `src/cffg/compiled_iteration.py` (deterministic iteration) and `iteration.py` (functional updates and host reference), `exact_strategy.py` and `outer_strategy.py` (distinct run control), and `run_results.py` (public results), plus `ledger.py` and `ledger_terms.py` (objectives) and `readouts/` (posteriors/statistics) | Flooding, colored/mixed, and exact schedules; host `runtime_checks.StateChecks` and `schedule_program.make_support_check`; `execution.synchronous.make_sweep`, `ScheduleProgram`, `make_exact_unit`, `make_propagate`, and `ledger.make_belief_energy`; `StateLifecycle`/`Mu3Lifecycle` initialization, preparation and status forwarding; inner-solver status; `RollingAgent`, `Colony`, estimator, benchmark, and dashboard consumers | `tests/test_runtime_status.py`, `tests/test_schedule.py`, `tests/test_schedule_program.py`, `tests/test_engine_contracts.py`, `tests/test_lifecycle.py`, `tests/test_iteration.py`, `tests/test_compiled_iteration.py`, `tests/test_iteration_checks.py`, `tests/test_iteration_tolerance.py`, `tests/test_ledger.py`, `tests/test_readout_owners.py`, `tests/test_run_strategies.py`, `tests/test_colony.py`, `tests/test_colony_failures.py`, `tests/test_constraint_data.py`, `tests/test_constraint_reconstruction.py`, plus the changed rule family's hostile-input tests | Runtime contract here and in `README.md`; any accepted failure mode or approximation in `LIMITATIONS.md` |
+| Runtime numerical or status invariant | `AGENTS.md` numerical contract and `src/cffg/runtime_types.py` (state/result/status values) and `src/cffg/compiled_iteration.py` (deterministic iteration) and `iteration.py` (functional updates and host reference), `exact_strategy.py` and `outer_strategy.py` (distinct run control), and `run_results.py` (public results), plus `ledger.py` and `ledger_terms.py` (objectives) and `readouts/` (posteriors/statistics) | Flooding, colored/mixed, and exact schedules; host `runtime_checks.StateChecks` and `schedule_program.make_support_check`; `execution.synchronous.make_sweep`, `ScheduleProgram`, `make_exact_unit`, `make_propagate`, and `ledger.make_belief_energy`; `StateLifecycle`/`Mu3Lifecycle` initialization, preparation and status forwarding; inner-solver status; `RollingAgent`, `Colony`, estimator, benchmark, and dashboard consumers | `tests/test_runtime_status.py`, `tests/test_schedule.py`, `tests/test_schedule_program.py`, `tests/test_engine_contracts.py`, `tests/test_lifecycle.py`, `tests/test_iteration.py`, `tests/test_compiled_iteration.py`, `tests/test_iteration_checks.py`, `tests/test_iteration_tolerance.py`, `tests/test_ledger.py`, `tests/test_readout_owners.py`, `tests/test_run_strategies.py`, `tests/test_colony.py`, `tests/test_colony_failures.py`, `tests/test_colony_mu3.py`, `tests/test_constraint_data.py`, `tests/test_constraint_reconstruction.py`, plus the changed rule family's hostile-input tests | Runtime contract here and in `README.md`; any accepted failure mode or approximation in `LIMITATIONS.md` |
 | Learnable or checkpoint feature | `src/cffg/core/ir.py` (`LearnableSpec`, `AgentSpec`, `BeliefBinding`) and `src/cffg/learn.py` (`Family`, `Learnables`); neural point training in `training.py` and recognition in `amortization.py` | Validation, JSON/hash, plate scoping, specialized parameter/objective ownership, `resolution/addresses.py:resolve_learnables` and declared member/parameter requirements, `Arena.learn_plans`, `member_of`, `StateLifecycle` initial arrays and binding, `Mu3Lifecycle` functional parameter state, `readouts/` adapters and `StateLifecycle.with_goal_priors`, agent cadence, checkpoint encode/decode and legacy migration, and bundles | `tests/test_learnables.py`, `tests/test_readout_owners.py`, `tests/test_lifecycle.py`, `tests/test_constraint_reconstruction.py`, `tests/test_resolution.py`, `tests/test_assembly.py`, `tests/test_agent_spec.py`, `tests/test_agent.py`, and `tests/test_bundle.py`; add the contributing factor family's statistic test | Conjugate contract here; statistics beyond the papers in `DERIVATIONS.md`; public cadence/checkpoint API in `README.md`; remaining family gaps in `LIMITATIONS.md` |
 
 Duplicated execution surfaces are deliberate review pairs: host/JIT,
@@ -792,6 +792,30 @@ exhaustive regime-sequence enumeration (measured gap with headroom — never
 pretending assumed-density equals exact). Observed mixture outputs are a
 compile error in v1; emissions route through plain `gaussian_linear` nodes.
 
+`Engine.plan_hybrid(state)` reads one supported chain from live parameters
+and bound Gaussian DATA via `hybrid_goal_chain`. Both ordinary Engine
+schedules use this host planning API. The serialized template supplies the
+factors, selectors and observation roles. The automatic dispatcher counts supported paths from the live
+selector priors and stops counting once the enumeration cap is exceeded.
+It enumerates up to 64 paths when they fit the budget. Above this threshold
+it uses the paired solver for shared dynamics and exact enumeration for
+switching dynamics within the path budget (default 4,096). Dispatch and
+paired admission use the same live-label comparison of A and Q.
+
+For shared per-stage transition matrices and covariances, `hybrid_goal_innovations`
+prepares Gaussian innovation terms and `hybrid_goal_paired` minimizes the
+D3.6 variational objective with a first-order Markov distribution over actions.
+It returns named marginals, adjacent pairs, an absolute variational score and
+a convergence status. Work per sweep is linear in horizon at fixed dimensions.
+Paired admission rejects action-dependent A or Q within a stage. The exact
+method also handles those dynamics. `hybrid_goal_likelihood` carries square-root
+residuals and their log scales through normalized transitions. `hybrid_goal_planning` sums supported
+path weights under an explicit cap and returns exact marginals and log evidence.
+Both methods produce detached host readouts. Engine state and its iterative
+message ledger are separate from these planning results.
+[Paired derivation](DERIVATIONS.md#d36-adjacent-action-pairs-for-shared-affine-dynamics)
+and [exact derivation](DERIVATIONS.md#d34-exact-backward-likelihoods-for-switching-affine-chains).
+
 `mixg._collapse` owns an internal `CollapseResult` with numerical validity.
 It checks supported weights, actual computed component moments, the collapsed
 covariance and the final information-form output. Exact-zero components are
@@ -1091,8 +1115,15 @@ dynamic. `OuterKernelProvider` builds its cached trust and diagnostic kernels
 from this program, so training uses the same equations.
 `implicit.py` differentiates the complete root and raw energy with a matrix-free
 transposed solve (DERIVATIONS D14). Its result exposes a gradient only after
-fresh root and original-adjoint residual certificates. `trainable.py` owns
-canonical weight coordinates and differentiable injection into all tied readers.
+fresh root and original-adjoint residual certificates. A `MeanImplementation`
+advertises differentiable point parameters with `point_trainable=True`. The
+configured Gaussian binding carries this declaration into factor selection.
+`trainable.py` owns one coordinate per parameter blob element and differentiable
+injection into all tied readers. Each packed parameter group receives its tied
+rows in one operation. The forward solver builds the current Gaussian chart
+metrics in equal-dimension batches, preserving the edge and slot order.
+`MeanTrainer` and its compatible
+`NeuralTrainer` name share the version 1 optimizer checkpoint.
 `FixedPointDifferentiator` reuses a fixed coordinate metric across training
 updates while passing all numerical context dynamically. `training.py` owns
 full-batch Adam state and applies only certified gradients. Its versioned
@@ -1628,7 +1659,7 @@ reuse it. Change it only when the new declaration actually requires new behavior
 | Learning addresses and statistics | Existing learning-family compatibility still applies; binding statistics do not create a new learning family. EF conjugate adapters are distinct from declared `LearnableSpec` families. | Recurrence uses its existing Pólya–Gamma weight statistics/addresses. The fixed-goal hybrid representative and hard-constraint representative have no learned parameter owner; new learning behavior needs its own derivation and address contract. |
 | Objectives and ownership | One registered factor term, plus existing edge-entropy correction. Assignment potential is a distinct max capability. | Recurrence owns its pair-region term; hybrid absorbs its goal and excludes the substituted output entropy; constraint contributes once. The ownership map below identifies shared-parameter overlays. |
 | Flooding and scheduling | Shared registered executors; `schedule.py` classifies topology and `schedule_program.py` transports local blocks. Keep direct/flat/registerized paths on one callback. | Explicit synchronous owners also serve the iterative phase of mixed schedules. These representatives are not automatically directed BP scan nodes. |
-| Colony | Deterministic distinct-input instances share compiled structure; current arrays and active masks remain per instance. Exercise invalid/stopped-neighbor isolation. | The same deterministic batching contract applies. Functional mu3 is a separate overlay that Colony still rejects; per-instance stochastic keys/status batching remains future work. |
+| Colony | Deterministic distinct-input instances share compiled structure; current arrays and active masks remain per instance. Exercise invalid/stopped-neighbor isolation. | The same deterministic batching contract applies. Functional mu3 uses an explicit key and fixed particles per instance; the host runs each stochastic solve and records its own status. |
 | Persistent bytes and traces | Exact flat slots and declared parameter arrays; estimator counts State leaves. Existing discrete/Gaussian scan tests check bounded local carry, one final scatter and unchanged-shape trace reuse. | Multi-arena shapes remain explicit; constraint values are dynamic State leaves. No speedup or corrected XLA cost-analysis claim follows from this matrix; resource-estimator work remains separate. |
 | Manifest and reconstruction | `kernels.manifest` stores external `(impl, version)` identities; trusted Python callbacks are installed locally, never serialized. JSON/CFFGZ reconstruct through sources and packers. | Shipped specialized plans reconstruct from the template and data, not a serialized callback or arena. A new serialized feature requires the IR/codec change path; there is no general multi-arena plugin ABI. |
 | Checkpoint consumers | Existing runtime-State schemas and `_agent_checkpoint.py` remain the boundary. No schema change is required just for an additional factor under an existing binding; new state/learning fields do require one. | Existing recurrence/hybrid/constraint restoration and supported legacy decoders remain required evidence. `_constraint_checkpoint.py` owns the narrow legacy constraint-data reconstruction; general learning-resume support remains a separate roadmap. |
@@ -1808,6 +1839,11 @@ them. Four rules define the contract:
    `niw/gaussian`; ordinary `MNIW` serves `mniw/gaussian_linear`, including the
    conditioned runtime group used by observed outputs. The rSLDS declares its
    shared emission this way and pools every tied time slice.
+   The public `cffg.NIW` and `cffg.MNIW` value objects can also draw joint
+   parameters on the host. Each call uses its explicit JAX key to seed a local
+   NumPy PCG64 generator and uses the same sampled covariance factor to
+   generate its paired conditional mean or regression coefficients. The caller
+   owns the keys and the sampled values. D4.2 gives the factorization.
    `component_mniw/gaussian_mixture_linear` adds one MNIW posterior per
    selector state, and `pg_weights/recurrence_link` adds one Gaussian natural-
    parameter posterior per source regime and stick. Precision and EF factors
@@ -1888,6 +1924,32 @@ them. Four rules define the contract:
    `NUMERICAL_RANGE` transfers three selected rows for rational arithmetic,
    validates the rounded posterior, and updates the two slots on device.
    The caller scores the resulting candidate before adopting it.
+
+   `finite_hypotheses.FiniteHypotheses` updates a categorical distribution
+   over fixed parameter vectors. Its conditional template attaches a DATA
+   equality tap to a Gaussian prediction. Given a reading, only the
+   normalized Gaussian point density contributes to that template's ledger.
+   The facade evaluates that same node energy across candidates and readings.
+   With previous normalized log weights `w` and a row of log likelihoods
+   `l`, the increment is `z = logsumexp(w + l)` and the new log weights are
+   `w + l - z`. Removing common offsets before addition preserves prior odds.
+   A missing row contributes zero log evidence. The host commits the whole
+   batch after validation. A versioned numeric checkpoint binds the conditional
+   template, candidate order, covariance, reset prior, posterior, support,
+   number of observed readings and accumulated log evidence.
+
+   `static_parameter_particles.StaticParameterParticles` owns the bounded
+   continuous beta–Gaussian target in D6d. A compiled vectorized call
+   evaluates the registered mean with each physical parameter and uses the
+   same observed Gaussian density as the finite bank. The host owns the
+   normalized log weights, evidence, stratified ancestry, and transaction.
+   The fixed Metropolis kernel runs on both ESS branches and replays applied
+   inputs and readings in chronological order. The replay uses dynamic length
+   inside a geometrically growing history buffer so each new reading can
+   reuse the compiled kernel. The versioned numeric checkpoint binds the
+   registered implementation and exact version, prior, covariance, precision,
+   policy, history, and transformed carry. The callback and compiled kernel
+   are reconstructed locally.
 
    Frame-local appearance regression is owned by `frame_regression.py`.
    `score_pixels` evaluates the expected log likelihood for each pixel
@@ -1980,6 +2042,18 @@ them. Four rules define the contract:
    outside JIT; inference in the next run consumes point parameters rather
    than joint parameter uncertainty.
 
+   Declared `sqrt_mniw` and `component_sqrt_mniw` use the same centered
+   Gaussian readouts and point rollovers. Each has its own family identity
+   and stores the canonical upper QR root under `lam_root` with the same
+   square shape as a dense column precision. Root validation equilibrates
+   the columns and checks numerical rank at the root's stored dtype. The
+   centered fold fits in float64 and retains a float64 root. Dense readout
+   checks the rounded Gram in correlation units and tests its Cholesky
+   factor against the original root. The relative quadratic-form error
+   budget is the square root of the stored dtype epsilon. Joint sampling
+   solves with that root. The standard rSLDS model uses its original dense
+   families.
+
 Cadence is deliberately not part of `LearnableSpec`. `Learnables` keeps a
 read-only validated copy of every initial prior. `accumulate(engine, result)`
 starts from the current posterior and adds a distinct trial;
@@ -1999,9 +2073,19 @@ these defaults. An unknown identity is rejected on JSON loading, validation,
 or compilation; numeric prior, posterior, and point values remain outside
 the structure hash. Scoping transports the identity unchanged, and compiling
 reconstructs its resolved descriptor from the scoped declarations.
-Composition currently requires flat operands: call `expand_plates` before
-`scoped` or `merge`. Compact operands are rejected with affected learnable
-names; `cff-b2fz` owns preserving compact plates through composition.
+Scoping prefixes the plate key and records the enclosing `PlateSpec.shared_scope`.
+Fragment names, wiring rules, initializer specs, file paths and per-copy source
+restrictions stay local. Grounding puts tied blobs and their posterior owners
+under the shared scope, private owners under the plate key and copy index, and
+Broadcast hubs under the plate key. A disjoint merge preserves each declaration.
+When another operand declares names under a plate prefix, merge checks generated
+names by grounding the union before returning the compact result.
+
+Template JSON uses version `1.1` when a plate carries a nonempty shared scope.
+Schema-1 readers reject that version before loading it. Unscoped declarations
+retain their schema-1 bytes and hashes. Serialize `expand_plates(model)` to
+give an older reader the equivalent flat model. Bundle schema 2 includes the
+compact template and encodes each expanded owner in its own archive path.
 
 `cffg.learning_schema.PersistentStateDescriptor`, returned by
 `Learnables.persistent_descriptors()`, binds each learnable's name, family,
@@ -2524,16 +2608,20 @@ own ordinary observation model.
 
 ### 5b. Colony execution (many small graphs, one machine)
 
-`Colony` owns an instance table of `(structure_hash, State)` pairs and caches one
-`Engine` per structure hash. Each `State` is an Equinox pytree containing
-messages, parameters, and conditioned observations; structure remains in the
-cached engine. Ordinary iterative instances are grouped by structure plus State
-pytree layout, array shapes and dtypes before stacking. Each compatible batch
-vectorizes the compiled controller with `jax.vmap`. Distinct structures or
-numeric layouts run as separate groups. Different allowed-tuple table lengths
-therefore cannot enter one stack, while same-shaped tables with different
-contents retain vectorized execution. One cached Engine can have several JAX
-shape/dtype specializations; numeric contents do not define its identity.
+`Colony` keeps each member's `State` separate and caches the Engine and
+lowered compiler plan for compatible declarations, executable registry
+bindings and the active JAX precision setting. Each spawn resolves the
+incoming template's current blob sources, validates and packs the arrays,
+and binds that member's observations. The cached plan supplies wiring,
+parameter addresses and observation rows. The compile-time abstract kernel
+checks run again when a packed parameter layout changes. A new learning
+schema uses its own Engine.
+
+Ordinary iterative instances are grouped by executable plan, State pytree
+layout, array shapes and dtypes before stacking. Each compatible batch
+vectorizes the compiled controller with `jax.vmap`. Different allowed-tuple
+table lengths therefore use separate batches. Same-shaped tables with
+different contents retain vectorized execution.
 Exact-eligible instances reuse `Engine.run` propagation and certification
 individually, including initial failure checks. Engine and Colony share the
 exact-dispatch predicate. A valid hardening request has no effect when there
@@ -2593,9 +2681,15 @@ states before returning any trace or status. The scalar Engine and other
 schedules continue to use their existing rules. The matched public runtime
 probe is `tools/probe_sparse_transition.py`.
 
-Stochastic `mu3` evaluators are rejected by `Colony`: explicit PRNG preparation,
-particle state, and stochastic statuses exist on `Engine`, but Colony does not
-yet carry them per instance. Per-instance structure changes also fragment
+For functional `mu3`, Colony initializes each member from its own resolved
+parameters and calls `Engine.prepare_mu3` with its explicit key. The member
+holds the returned cursor and the particles in its runtime state. Only an
+explicit refresh consumes more randomness. The host controller returns each
+member's FE trace, ESS, log normalizers and evaluator statuses. The compiled
+trust-region controller accepts deterministic mixed GFE only. PRNG cursors,
+particle draws and weighted moments are runtime values outside the serialized
+template. `PortRole.GLUE` retains its domain-neutral composition semantics.
+Per-instance structure changes also fragment
 batching because each distinct hash owns a compiled engine.
 
 ### Closed Gaussian actuator planning

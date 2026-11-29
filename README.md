@@ -79,7 +79,7 @@ example.
 
 | Task | Import or entry point | Model and mode | Primary result | Objective or approximation | Runnable example | Main limit |
 |---|---|---|---|---|---|---|
-| [Build the graph IR, compose, plate, and edit](#build-and-compose-models) | `cffg.core`; `cffg.core.compose`; `cffg.core.edits` | Typed variables, factors, ports, constraints, compact plates, transactions | Validated `Template` plus external arrays | Declaration only; compilation selects executable rules | [discrete_agent.py](examples/discrete_agent.py) | **Ready:** only registered factor/constraint combinations execute; expand compact plates before composition |
+| [Build the graph IR, compose, plate, and edit](#build-and-compose-models) | `cffg.core`; `cffg.core.compose`; `cffg.core.edits` | Typed variables, factors, ports, constraints, compact plates, transactions | Validated `Template` plus external arrays | Declaration only; compilation selects executable rules | [discrete_agent.py](examples/discrete_agent.py) | **Ready:** compact plates support scoping and merging. Expand to bond a generated copy or hub port. |
 | [Build a corridor agent](#discrete-planning-and-rolling-agents) | `cffg.build_gridworld`; `CorridorEnv` | Tabular discrete BP/GFE | State/action marginals, BFE/GFE, actions | Exact on eligible ordinary trees; declared GFE for P-substituted planning | [discrete_agent.py](examples/discrete_agent.py) | **Ready:** finite horizon, designed state space, fixed factorization |
 | [Build a general discrete rollout](#discrete-planning-and-rolling-agents) | `cffg.models.build_rollout`; `build_tmaze` | Finite-horizon POMDP/LAIF, fixed or learned A/C/B | `marginals`, `node_beliefs`, goal/parameter readouts | Bethe or declared GFE by construction | [discrete_rollout.py](examples/discrete_rollout.py) | **Ready/bounded:** functional mu3 and transition novelty require their diagnostics |
 | [Build a factored rollout](#discrete-planning-and-rolling-agents) | `build_factored_rollout`; `StateBlockSpec`; `CouplingSpec` | Mean-field state blocks with declared couplings | Per-block and joint-boundary marginals | Same BP/GFE contracts as the selected rollout | [discrete_rollout.py](examples/discrete_rollout.py) | **Ready:** couplings and joint sensors can still scale as Cartesian products |
@@ -87,17 +87,18 @@ example.
 | [Use GFE and parameter epistemics](#discrete-planning-and-rolling-agents) | `ConstraintKind.P_SUBSTITUTION`; `prepare_mu3`; `score_mu3_epochs`; builder flags | Observation epistemics, learned goals, finite-sample mu3(A), transition novelty | Policy posterior, ESS/support facts, specialized diagnostics | GFE; transition novelty is an optimistic bound | [discrete_rollout.py](examples/discrete_rollout.py) | **Bounded:** explicit PRNG keys; open validation defects are listed in `LIMITATIONS.md` |
 | [Run a receding-horizon agent](#discrete-planning-and-rolling-agents) | `RollingAgent` | Plan, act, observe, learn, roll a fixed-memory boundary | Action, beliefs, learning state, checkpoint | Replans a finite-horizon factorized policy each tick | [discrete_agent.py](examples/discrete_agent.py) | **Ready:** environment state is external; deep plans need status/trace checks |
 | [Run the costly-cue behavioral oracle](#discrete-planning-and-rolling-agents) | `cffg.experiments.behavioral_epistemics.run_benchmark` | Fixed active-inference versus BFE-ablation task | `BehavioralReport` | Bounded scientific regression, not a general inference objective | [API pattern](#discrete-planning-and-rolling-agents) | **Research-only:** fixed task and no supported package facade or reuse guarantee |
-| [Learn declared parameters](#learn-and-swap-parameters) | `cffg.learn.Learnables`; `cffg.conj`; `LearnableSpec` | Dirichlet, NIW, MNIW, component-NIW, component-MNIW, Pólya–Gamma | `expected`, `rollover`, persistent posterior state | Between-trial conjugate or empirical-Bayes updates | [learning_bundle.py](examples/learning_bundle.py) | **Ready:** `accumulate` and `replace` have different trial semantics; not full joint VB |
+| [Learn declared parameters](#learn-and-swap-parameters) | `cffg.learn.Learnables`; `cffg.conj`; `LearnableSpec` | Dirichlet, NIW, MNIW, component-NIW, component-MNIW, Pólya–Gamma | `expected`, `rollover`, persistent posterior state | Between-trial conjugate or empirical-Bayes updates | [Bundle](examples/learning_bundle.py), [tied affine](examples/continuous_control.py), [per-arm](examples/hybrid_control.py) | **Ready:** `accumulate` and `replace` have different trial semantics; not full joint VB |
+| [Update a finite parameter bank](#finite-parameter-hypotheses) | `cffg.finite_hypotheses.FiniteHypotheses` | Fixed candidate rows and observed Gaussian factors | Posterior log weights and cumulative log evidence | Exact sum over the declared candidates | [finite_hypotheses.py](examples/finite_hypotheses.py) | **Ready:** requires a conditional likelihood for each candidate |
 | [Persist and continue](#persist-and-resume) | `save_bundle`; `load_bundle`; agent checkpoints | Template, arrays, declared learning, or rolling-agent runtime | `LoadedBundle`, restored agent | Serialization preserves declared identity; no inference objective | [learning_bundle.py](examples/learning_bundle.py) | **Ready/current schema:** a bundle is not a mid-run snapshot; stable historical migration is open |
-| [Run linear-Gaussian inference](#continuous-exponential-family-and-hybrid-models) | `cffg.models.lgssm` | Gaussian and linear-Gaussian BP with missing observations | `gaussian_marginals`, node statistics, BFE | Exact Kalman/RTS marginals and evidence identity on a tree | [linear_gaussian.py](examples/linear_gaussian.py) | **Ready:** positive-definite covariance contract; scaled readout is still host-loop bound |
+| [Run linear-Gaussian inference](#continuous-exponential-family-and-hybrid-models) | `cffg.models.lgssm` | Gaussian and linear-Gaussian BP with missing observations | `gaussian_marginals`, node statistics, BFE | Exact Kalman/RTS marginals and evidence identity on a tree | [Kalman/RTS](examples/linear_gaussian.py), [continuous control](examples/continuous_control.py) | **Ready:** positive-definite covariance contract; scaled readout is still host-loop bound |
 | [Run scalar exponential-family inference](#continuous-exponential-family-and-hybrid-models) | `gamma`, `beta`, `poisson_obs`, `bernoulli_obs`; `ef_marginals` | Conjugate Gamma–Poisson and Beta–Bernoulli BP | Standard parameters, mean, `proper`, BFE | Exact registered tree messages and ledger | [exponential_family.py](examples/exponential_family.py) | **Ready:** conditioned observations only; predictive outputs leave the shipped family |
-| [Run hybrid mixture and recurrence inference](#continuous-exponential-family-and-hybrid-models) | `gaussian_mixture(_linear)`; `recurrence_link`; `gaussian_prec` | Assumed-density mixtures, structured recurrence, Gamma precision | Mixture predictives, pair beliefs, sufficient statistics | Mixture moment collapse and recurrence JJ bound are explicit approximations | [hybrid_rslds.py](examples/hybrid_rslds.py) | **Bounded:** no exact switching trajectory posterior; partial goals can lose backward influence |
+| [Run hybrid mixture and recurrence inference](#continuous-exponential-family-and-hybrid-models) | `gaussian_mixture(_linear)`; `recurrence_link`; `gaussian_prec` | Assumed-density mixtures, structured recurrence, Gamma precision | Mixture predictives, pair beliefs, sufficient statistics | Mixture moment collapse and recurrence JJ bound are explicit approximations | [rSLDS](examples/hybrid_rslds.py), [hybrid control](examples/hybrid_control.py) | **Bounded:** `Engine.plan_hybrid` carries partial goals backward on supported switching affine chains |
 | [Build or fit an rSLDS](#continuous-exponential-family-and-hybrid-models) | `rslds`; `fit_rslds`; `PCAARHMMInitializer`; rSLDS learning classes | Recurrent switching LDS inference, learning, observed-only fitting | Fit status, attempts, marginals, FE/residual traces | Empirical-Bayes variational fit with declared hybrid/JJ approximations | [hybrid_rslds.py](examples/hybrid_rslds.py) | **Bounded:** budget exhaustion is preserved; no broad recovery-superiority claim |
 | [Use nonlinear Gaussian factors](#nonlinear-and-neural-gaussian-models) | `FunctionSpec`; `register_mean_function`; `moment_matching` | Taylor or fixed sigma-point positive-noise Gaussian factors | Gaussian marginals, `objective_metadata`, `objective_contract` | Frozen-Gaussian surrogate; adaptive consistency is not an evidence bound | [Sensor](examples/nonlinear_gaussian.py), [reactor planning](examples/cstr_planning.py) | **Bounded:** declared reactor inputs; zero noise, nonlinear GFE, and continuous-to-discrete means are unsupported |
 | [Use neural means and fixed-point gradients](#nonlinear-and-neural-gaussian-models) | `neural_mean`; `initialize_neural_parameters`; `FixedPointDifferentiator`; `fixed_point_gradient` | Dense MLP mean inside a positive-noise nonlinear Gaussian factor | Gradient status, adjoint/root residuals, parameter gradient | Local derivative of the certified adaptive root and surrogate ledger | [API pattern](#nonlinear-and-neural-gaussian-models) | **Bounded:** local isolated-root assumption; no weight uncertainty or stochastic mu3 |
-| [Train or amortize neural inference](#nonlinear-and-neural-gaussian-models) | `NeuralTrainer`; `TrainingConfig`; `GaussianAmortizer`; `PolynomialFeatures` | Deterministic full-batch Adam and Gaussian recognition initialization | Training/continuation state and proposed Gaussian messages | Optimizes the same approximate adaptive objective | [API pattern](#nonlinear-and-neural-gaussian-models) | **Bounded:** no minibatching, discrete point decisions, or universal speedup claim |
+| [Train physical or neural means and amortize inference](#nonlinear-and-neural-gaussian-models) | `MeanTrainer`, `NeuralTrainer`, `TrainingConfig`, `GaussianAmortizer`, `PolynomialFeatures` | Full-batch Adam point training and Gaussian recognition initialization | Fitted values, optimizer state and proposed Gaussian messages | Differentiates the certified adaptive objective | [Cooling rate](examples/physical_mean_training.py) | **Bounded:** deterministic point estimates and local gradient certificates |
 | [Use hard constraints or MAP](#hard-constraints-and-map) | Constraint factors; `compile_template(..., semiring="max")`; `cffg.csp` | Sum-product CSP marginals or discrete max-product | Marginals/BFE, or `decode` and `objective` | Exact tree partition/MAP identities; loopy max-product is bounded | [hard_constraint.py](examples/hard_constraint.py) | **Ready:** max mode is discrete-only; `alldifferent` is capped at `n, K <= 10` |
-| [Batch matching structures](#batch-extend-render-and-estimate) | `cffg.colony.Colony` | Vmapped iterative states; per-instance exact schedules | One `RunResult` per instance | Each instance keeps its normal engine objective/status | [API pattern](#batch-extend-render-and-estimate) | **Ready/partial:** functional mu3 rejected; exact schedules are per-instance; deterministic mixed GFE offers compiled batching |
+| [Batch matching structures](#batch-extend-render-and-estimate) | `cffg.colony.Colony` | Vmapped iterative states; per-instance exact schedules | One `RunResult` per instance | Each instance keeps its normal engine objective/status | [API pattern](#batch-extend-render-and-estimate) | **Ready/partial:** explicit-key functional mu3 and exact schedules run per member; deterministic mixed GFE offers compiled batching |
 | [Register an ordinary custom factor](#batch-extend-render-and-estimate) | `FactorKernel`; binding classes; `register_kernel` | Single-arena discrete BP/VMP, Gaussian, or scalar EF | Generic marginals, energy, optional `kernel_readouts` | Extension author supplies mathematically valid messages and ledger | [API pattern](#batch-extend-render-and-estimate) | **Pre-1.0 unstable:** specialized/multi-arena variational objects need dedicated engine paths |
 | [Render a model](#batch-extend-render-and-estimate) | `cffg.viz` | Deterministic scene, SVG, or PNG from a template | `Scene`, SVG text, image file | Visualization only; no compile or inference certificate | [API pattern](#batch-extend-render-and-estimate) | **Ready:** PNG needs the `viz` extra; legacy moment syntax is rejected |
 | [Estimate resources](#batch-extend-render-and-estimate) | `cffg.estimate.estimate` | Static state bytes, optional cost analysis and calibration | `Estimate`, summary, predicted seconds | Measurement/planning aid, not a probabilistic objective | [API pattern](#batch-extend-render-and-estimate) | **Partial:** persistent arena bytes are useful; current XLA FLOP/traffic analysis is defective |
@@ -134,13 +135,13 @@ as `cffg.learn`, `cffg.conj`, `cffg.colony`, `cffg.csp`, and `cffg.estimate`
 expose the specialized workflows named in the capability map.
 
 <details>
-<summary><code>cffg</code> — daily workflow and extension primitives (38)</summary>
+<summary><code>cffg</code> — daily workflow and extension primitives (41)</summary>
 
 <!-- facade-cffg:start -->
 `CorridorEnv`, `DiscreteBinding`, `DiscreteMode`, `EFBinding`, `Engine`,
 `FactorKernel`, `FailureDiagnostic`, `FixedPointDifferentiator`, `FixedPointGradient`, `FunctionSpec`,
 `GaussianAmortizer`, `GaussianBinding`, `GaussianConditioning`, `GradientStatus`,
-`HostileInputs`, `LoadedBundle`, `MeanImplementation`, `NeuralTrainer`,
+`HostileInputs`, `LoadedBundle`, `MNIW`, `SquareRootMNIW`, `MeanImplementation`, `MeanTrainer`, `NIW`, `NeuralTrainer`,
 `ParameterSpec`, `PersistentArray`, `PersistentParameter`,
 `PersistentStateDescriptor`, `PersistentTarget`, `PolynomialFeatures`,
 `RollingAgent`, `RunStatus`, `TrainingConfig`, `build_gridworld`,
@@ -219,8 +220,13 @@ For reusable structure:
 
 - `cffg.core.compose` scopes, merges, and chains templates.
 - `PlateSpec`, `expand_plates`, and `plate_observations` declare repeated
-  fragments. Plate fragments cannot nest, and compact plates must be expanded
-  before scoping or merging. For a hub shared by 49 copies, the outer
+  fragments. Scoping and merging retain the compact declaration. For example,
+  scoping plate `cell` under `left` gives its tied blob `A` the name `left/A`
+  and its private blob `B` in copy zero the name `left/cell/0/B`.
+  Compose through declared host ports directly. Call `expand_plates` on the
+  relevant operand first to bond a generated port such as `cell/0/head`
+  or a Broadcast hub. Phase 1 accepts one level of plates.
+  For a hub shared by 49 copies, the outer
   `Broadcast` has at most six equality factors from hub to copy and at most
   twelve between copies. Factors inside each copy add to the distance that
   evidence must travel under synchronous flooding. On an Apple M2 Max CPU,
@@ -722,6 +728,16 @@ raises before advancing the tick. A checkpoint taken after `propose` also
 retains the outstanding decision. The numerical fixture includes both bundle
 declarations. [Gaussian agent fixture](tests/test_gaussian_agent.py)
 
+A manual one-step planner puts the uncertain current state and free command
+in one Gaussian vector. Binding a future target to an affine goal emission
+changes the command marginal. Read it only after convergence. After acting,
+build the learning record from the measured state, **applied** command and
+measured successor. The recipe binds both endpoints of an ordinary affine
+transition and pools the executed occurrences into one tied matrix-normal
+inverse-Wishart (MNIW) posterior.
+Use `expected(name, role)` to report a posterior mean and `rollover(name, role)`
+to construct the next plan's parameters. [Continuous control recipe](examples/continuous_control.py)
+
 With an executed categorical command and a continuous state, use the same
 factory with `cffg.core.HybridPlanSpec` and `cffg.core.HybridFilterSpec`.
 The plan names a categorical action edge. The filter puts the applied selector
@@ -778,11 +794,63 @@ exact switching-trajectory inference. The deferred D12 research path described
 in `DERIVATIONS.md` is not a production capability. See
 [examples/hybrid_rslds.py](examples/hybrid_rslds.py).
 
-For hybrid control, test that a distant goal actually changes the first action.
-Rank-deficient backward mixture messages currently become vacuous. A goal on
-position alone in a position/velocity model can therefore produce a converged
-result whose first action ignores later goals. Convergence certifies the
-declared approximate updates, not useful lookahead; see LIMITATIONS S1d.
+A finite menu of in-range commands gives a bounded alternative. Bind each
+command's categorical selector, leave the sensor reading missing, and score
+the target under the resulting predictive Gaussian. For learning, bind only
+the applied selector and the new reading at a plain affine DATA emission
+downstream of the mixture. Supply one MNIW prior per component. Exact-zero
+responsibility leaves the unused priors unchanged. The recipe varies the
+positive input-prior variance and checks how the posterior regressor and
+learned slope change. [Hybrid control recipe](examples/hybrid_control.py)
+
+In `Engine.run`, rank-deficient backward mixture messages become vacuous. A
+goal on position alone in a position/velocity model can therefore produce a
+converged result whose first action ignores later goals. See LIMITATIONS S1d.
+
+For a switching affine chain with independent categorical action priors, use
+`Engine.plan_hybrid` to plan from goals bound to Gaussian DATA ports. The default
+`mode="auto"` counts the supported action sequences by multiplying the
+number of positive-prior choices at each step.
+
+| Live action paths | A and Q shared across live actions at each step | Action-specific A or Q |
+| --- | --- | --- |
+| Up to 64 | Exact | Exact |
+| 65 to 4,096 | Paired variational | Exact |
+| Above 4,096 | Paired variational | Raises a path-budget error |
+
+These are the default budgets. With three live actions per step, a shared
+chain uses exact inference at three steps (27 paths) and paired inference at
+four (81 paths). With shared dynamics, each action can have a different push.
+Matrices, covariances and action sets may vary between steps.
+The host planner reads the supplied state's parameters and observations.
+Binding a goal to `None` removes that reading.
+
+```python
+state = engine.bind_data(engine.init_state(), {"g1": [0.0], "g2": [2.0]})
+plan = engine.plan_hybrid(state, mode="paired", max_sweeps=128)
+if plan.converged:
+    first_push = plan.action_probabilities["z0"]
+    first_two = plan.pair_probabilities["z0", "z1"]  # rows z0, columns z1
+    score = plan.free_energy
+```
+
+On the two-step position/velocity example, a final target of 0 favors action
+0 with probability 98.87%. A final target of 2 favors action 2 with probability
+97.02%. The paired planner returns a distribution over adjacent actions, its
+variational free energy in nats, and the sweep count and status. A sweep costs
+O(T K²) for T steps and up to K live actions at fixed continuous dimensions.
+Paired mode has a sweep budget (default 128) and no path-count limit. On
+budget exhaustion the result describes the last scored distribution.
+`plan.log_evidence` is `None` for paired inference.
+
+Use `mode="exact"` for reference evidence, with an explicit `max_paths` if
+the model exceeds the default enumeration budget of 4,096. Set
+`mode="paired"` to request paired inference even on a small shared chain.
+In auto, `max_paths` caps exact enumeration and `max_sweeps` limits the
+paired solver. Lowering `max_paths` below 64 also lowers the exact-first
+cutoff. Increasing it lets auto enumerate larger switching models.
+`Engine.run` uses its ordinary factor messages and ledger.
+[Approximation and scope](docs/DERIVATIONS.md#d36-adjacent-action-pairs-for-shared-affine-dynamics)
 
 ## Nonlinear and neural Gaussian models
 
@@ -793,6 +861,24 @@ moment matching. Noise covariance must be positive definite. The runtime checks
 the complete adaptive residual and energy change, while
 `objective_metadata` labels the surrogate's narrower meaning. See
 [examples/nonlinear_gaussian.py](examples/nonlinear_gaussian.py).
+
+To fit physical constants, register a mean with
+`MeanImplementation(id, version, parameter_shape, evaluate, point_trainable=True)`.
+`parameter_shape(input_dim, output_dim, config)` declares a nonempty flat
+parameter vector. `evaluate(x, parameters, config)` must support JAX
+differentiation in both array arguments. Pass `point_trainable=False` to
+exclude a mean from training-target selection. Existing mean registrations that omit
+the flag retain their legacy `network_parameters` work declaration behavior.
+
+`MeanTrainer(template, arrays, observations)` fits one point value per
+selected parameter coordinate. Repeated factors reading the same blob share
+one update. Call `trainer.step(state).require_applied()` to advance only
+after inference and its derivative certify. The step reports the objective
+at the input parameters. Evaluate the updated state with `trainer.infer(state)`.
+`save_checkpoint` and `load_checkpoint` resume deterministic Adam from
+the original model, initial arrays, data, and configuration. The checkpoint
+moments summarize gradients. For posterior probabilities over a declared
+set of candidate constants, see [finite parameter hypotheses](#finite-parameter-hypotheses).
 
 For a CPU Taylor chain with a Gaussian prior and a linear DATA emission at
 each time, the default engine can solve both message directions in one pass
@@ -1000,6 +1086,60 @@ the continuous/hybrid cadence is empirical Bayes rather than full joint
 variational Bayes. See
 [examples/learning_bundle.py](examples/learning_bundle.py).
 
+For highly correlated or translated predictors, opt in to square-root
+regression. The upper triangular root represents the physical column
+precision as `R.T @ R`. Learn, draw, and evaluate contrasts directly
+from this root.
+
+```python
+import numpy as np
+from cffg import SquareRootMNIW
+from cffg.conj import vague_mniw
+
+prior = SquareRootMNIW.from_dense(vague_mniw(dy=1, dx=2))
+means = np.array([[0., 2.**27, 2.**27]])  # output followed by its predictors
+post = prior.update_centered(means, np.eye(3)[None, :, :], [1.])
+precision = post.precision_quadratic([1., -1., 0.])
+```
+
+For a declared linear factor use `family="sqrt_mniw"` and supply a
+`SquareRootMNIW` prior. For a linear mixture use
+`family="component_sqrt_mniw"` and supply one such prior per component.
+These families persist `m, lam_root, psi, nu`. Their `rollover` and
+`sample` methods use the usual physical matrix, offset, and noise units.
+`solve_precision(rhs)` solves a column-precision system without forming
+the dense Gram matrix. Reading `post.lam` raises `ValueError` when
+forming a dense array loses a resolved direction. Use centered observations
+for this case. A nonempty raw-moment `update` requires both prior and
+updated dense precisions to be representable.
+
+Existing `mniw` and `component_mniw` declarations continue to store
+`lam`. To migrate an existing run, load the original checkpoint under its
+original declaration and convert each resolved dense prior and posterior
+with `SquareRootMNIW.from_dense`. Preserve both when resuming a learner
+that uses `replace`. A legacy file can recover only the precision present
+in its stored words.
+
+`NIW.sample(key)` returns one mean vector and its covariance.
+`MNIW.sample(key)` returns the full regression matrix `[A b]` and its
+noise covariance. The location or coefficients are conditional on the same
+covariance draw. Pass `sample_shape=20` or a tuple such as `(4, 5)` to
+prepend batch dimensions to both arrays. A single draw retains every event
+axis, including a one-dimensional covariance's `(1, 1)` shape.
+
+Use a scalar JAX random key, splitting it for independent calls. The same
+key, posterior, batch shape, and software environment reproduce the same
+pair of NumPy arrays. Call the method outside `jax.jit` and `jax.vmap`,
+using `sample_shape` for a batch. Sampling runs between trials with
+float64 working arithmetic and the common dtype of the location and scale
+matrices for both outputs. A proper inverse-Wishart law requires
+`nu > d - 1`. Its average covariance exists for `nu > d + 1`.
+If a draw overflows
+or loses covariance rank at output precision, the call raises
+`FloatingPointError`. The example compares a draw with the covariance used
+by `rollover()` and the posterior average reported by `mean_cov()`.
+[Joint Gaussian draws](examples/joint_gaussian_draws.py)
+
 A declared `component_niw` learns the means and full covariances of a
 `gaussian_mixture` from its centered conditional moments. When a record
 also contains categorical evidence, use `cffg.mixed_learning` to update all
@@ -1118,6 +1258,60 @@ For fixed-structure parameter sweeps that are not declared learning,
 `set_params` updates named runtime parameters without recompiling. Shapes,
 factor roles, probability normalization, covariance validity, and tied blobs
 are validated.
+
+### Finite parameter hypotheses
+
+`cffg.finite_hypotheses.FiniteHypotheses(candidates, covariance, prior=masses)`
+assigns mass to each row of a fixed `[K,P]` parameter array. Each reading has
+`D` coordinates. Supply total observation covariance `[D,D]` or a covariance
+per candidate `[K,D,D]`. The bank owns both arrays. For each reading, compute a
+predicted mean under every candidate and call `bank.update(means, reading)`
+with shapes `[K,D]` and `[D]`. A batch adds a leading observation axis to both.
+Use `observed=boolean_mask` to omit entire readings, or pass `None` for a
+wholly missing batch. Each call consumes its observed readings once.
+
+The return value is the conditional log evidence for that call.
+`bank.log_evidence` accumulates the evidence in log units.
+`bank.log_weights` and `bank.support` preserve live hypotheses even when
+`bank.weights` rounds their probabilities to zero. For another sensor model,
+`update_log_likelihood` accepts absolute log likelihoods in candidate order.
+Exact zero likelihood is `-inf`. An observation that excludes every live
+candidate raises `ImpossibleEvidence` and leaves the batch uncommitted.
+
+`reset()` restores the prior and clears accumulated evidence.
+`reset(prior=masses)` starts with a replacement prior. `save(path)` and
+`FiniteHypotheses.load(path)` round-trip the fixed model and its carry in one
+versioned NPZ. Supply future means in the restored `candidates` row order.
+`conditional_model(index, mean)` returns a template and arrays for inspecting
+or bundling one candidate's Gaussian density. The pendulum example computes
+fresh means from measured angles and candidate lengths.
+[Runnable example](examples/finite_hypotheses.py)
+
+### Continuous static parameter particles
+
+`cffg.static_parameter_particles.StaticParameterParticles` approximates a
+posterior over a static parameter vector. Give it a registered `FunctionSpec`,
+one `[lower, upper]` interval and two positive beta shape parameters per
+coefficient, a known positive-definite Gaussian sensor covariance, and a
+typed JAX key. The registered mean takes the applied input and a candidate
+parameter. Call `update(applied_input, reading)` once for each real reading.
+Use `reading=None` for a missing observation. The model conditions on the
+applied inputs and assumes independent sensor noise across readings.
+
+The update reports the log predictive density estimate, the effective
+sample size before any resampling, ancestry when resampled, and move accept
+counts. Use `particles` and `exp(log_weights)` together for posterior summaries.
+The weighted samples and the per-run evidence estimate have Monte Carlo
+error. Posterior rank checks on simulated data with known parameters can
+assess calibration. Distinct parameter values that predict the same readings
+remain indistinguishable, as the squared-gain example illustrates.
+
+`save(path)` and `StaticParameterParticles.load(path)` retain the target,
+applied history, particles, log weights, evidence, and random key. Restoration
+requires the same registered mean version. Each Metropolis move reevaluates
+the entire observed history. Memory grows with the number of particles and
+readings, and the work per move grows with their product.
+[Runnable example](examples/static_parameter_particles.py)
 
 ## Persist and resume
 
@@ -1294,8 +1488,26 @@ inside a compiled sweep loop and returns its own state, status and traces in a
 `RunResult`. A member that stops early keeps its final state while peers continue.
 Exact schedules use the same per-instance propagation and certification as
 `Engine.run`; they do not fall back to flooding just because they are in a colony.
-Different parameters do not create different structures. Functional mu3 is
-rejected because Colony does not yet own per-instance PRNG streams.
+For a template with a functional `mu3` evaluator, supply a JAX key at spawn.
+The member keeps one fixed set of particles across runs until you refresh it:
+
+```python
+import jax
+from cffg.engine import RunStatus
+
+iid = colony.spawn(template, arrays, mu3_key=jax.random.key(13))
+result = colony.run(80, tol=1e-7)[iid]
+diagnostics = colony.mu3_diagnostics(iid)  # ESS, weighted moments and status per group
+if result.status is RunStatus.CONVERGED:
+    marginals = colony.marginals(iid)
+next_key = colony.refresh_mu3(iid)  # begin a new particle epoch for this member
+```
+
+`mu3_key_cursor(iid)` returns the key available for the next refresh. Equal
+inputs and keys reproduce the draws. Give independent members distinct keys.
+The host runs each stochastic member through its own `Engine.run`. Inspect its
+status before using the result, since poor effective sample size (ESS) can
+exhaust the sampling budget and incompatible support can cause divergence.
 
 Mixed GFE uses the host trust controller by default. For repeated solves or a
 batch of deterministic GFE members, select the compiled controller explicitly:
@@ -1426,11 +1638,16 @@ unfinished result and asserts the quantity an experiment should inspect.
 | [discrete_agent.py](examples/discrete_agent.py) | Bundle, compile/bind/run/read, rolling agent, checkpoint restore | Exact conditioned tree plus registered fixed-A planning |
 | [discrete_rollout.py](examples/discrete_rollout.py) | Generic finite-horizon discrete GFE planning | Supported one-step P-substituted objective |
 | [linear_gaussian.py](examples/linear_gaussian.py) | LGSSM with a missing observation | Exact tree Gaussian marginals and evidence identity |
+| [continuous_control.py](examples/continuous_control.py) | Augmented Gaussian command planning, exact affine DATA taps, tied MNIW from executed transitions | Fixed affine tree and positive-noise goal emission. The actuator clips the proposed mean. |
+| [hybrid_control.py](examples/hybrid_control.py) | Finite bounded command selection and one component-MNIW update | Exact categorical selector, positive-variance regressor approximation, and ordinary affine sensor. |
 | [exponential_family.py](examples/exponential_family.py) | Gamma–Poisson conjugate inference | Exact registered tree posterior and BFE |
 | [hard_constraint.py](examples/hard_constraint.py) | All-different marginals and max-product MAP | Exact bounded tree CSP identities |
 | [nonlinear_gaussian.py](examples/nonlinear_gaussian.py) | Sigma-point nonlinear Gaussian inference | Declared approximate objective metadata |
+| [physical_mean_training.py](examples/physical_mean_training.py) | Fit one cooling rate across repeated measurements | Certified point updates and objective before and after training |
 | [cstr_planning.py](examples/cstr_planning.py) | Registered reactor physics, partial goals, status-bearing plans, portable source bundle | Declared short-horizon Gaussian approximation; no hard actuator bounds |
 | [learning_bundle.py](examples/learning_bundle.py) | Declared learning, save/load, later-trial continuation | Current-schema immutable prior plus posterior state |
+| [finite_hypotheses.py](examples/finite_hypotheses.py) | Pendulum length inference from noisy velocity readings | Exact posterior on three specified lengths |
+| [static_parameter_particles.py](examples/static_parameter_particles.py) | Nonlinear gain inference with an ambiguous sign | Finite-particle posterior and evidence estimate |
 | [hybrid_rslds.py](examples/hybrid_rslds.py) | Small recurrent switching LDS | Declared mixture/JJ approximation |
 
 Run one from the repository checkout with, for example:

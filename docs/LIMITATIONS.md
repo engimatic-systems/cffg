@@ -345,6 +345,14 @@ most one such observation per equality-connected variable. Distinct latent
 variables can be observed at both ends of an affine factor. Partial-coordinate
 or noisy measurements use an affine emission with positive-definite noise.
 Nonlinear, hybrid and external endpoints have no interior-tap rule.
+When the applied command is known and the preceding state remains uncertain,
+an affine filter can place the command in the transition offset `b + B @ u`.
+Whole-vector taps after execution suit records where every coordinate of
+`[state; action]` is known. The hybrid learning recipe centers an input prior
+on the known regressor with a small positive covariance. The outcome can
+still move that regressor and alter the fitted coefficients. The exact
+categorical selector gates component responsibilities independently.
+[Continuous](../examples/continuous_control.py) · [Hybrid](../examples/hybrid_control.py)
 Gaussian mean-field and nonlinear rules are not delivered by this interface. Structural
 equality, hard constraints, Dirichlet parameter-edge composites, GFE
 composites and multi-arena factors remain separate plans. Registration alone
@@ -458,11 +466,32 @@ inform every input direction. In the retained PCGym position/velocity model,
 scalar position goals leave rank-one messages. The first action is exactly
 unchanged between horizons 1 and 15 and when only the distant goal changes,
 despite convergence and a changed terminal posterior/energy. This is a
-planning limitation, not a remaining damping problem. The retained NumPy
-moment/ledger oracle in `tests/hybrid_planning_fixture.py` and
-`tests/test_hybrid_planning.py` make that distinction executable. The deferred
-full-tilt EC work is not an available remedy; changing objectives to add
-artificial full-state preferences would change the experiment.
+planning limitation. In the two-step version, changing the final goal from 0
+to 2 switches the exact first choice from action 0 (98.87%) to action 2
+(97.02%). The converged solver gives action 0 78.69% in both cases.
+At 15 steps the exact first choice stays the same for these goals. The
+research comparison includes exact path enumeration and a Gaussian
+approximation that recovers the two-step action switch but overstates the
+15-step log evidence by 67.785 nats for final goal 2. `Engine.plan_hybrid` uses exact
+inference for up to 64 supported paths with the default budgets. Above this
+cutoff it uses paired variational inference when A and Q agree across live
+actions within each step. Its variational score includes the joint entropy of adjacent action choices.
+It recovers the two-step switch. The method can still miss dependence across
+an intervening action. In the D3.6 example the best Markov approximation gives
+opposite first and third pushes 50% probability against an exact 83.7%.
+Convergence establishes stationarity within the declared approximation.
+At fixed dimensions a sweep scales linearly with horizon. The number of sweeps
+depends on the model. The host solver exposes numerical range failures.
+
+The planner requires a proper initial Gaussian, independent categorical
+selectors, affine transitions with proper noise and Gaussian observation
+goals. Exact mode enumerates all supported paths. Auto also uses exact
+inference for switching matrices or covariances up to the chosen
+`max_paths` (default 4,096) and raises above that cap. Path count bounds the
+number of sequences. Wall time also depends on horizon and continuous
+dimensions. The paired route admits the shared-dynamics
+15-step example with 14,348,907 paths.
+[Exact and approximate planning derivations](DERIVATIONS.md#d33-when-the-goal-specifies-only-position)
 Numerical moment collapse checks its computed covariances and output, not just
 the input precisions. If an admitted component calculation overflows or loses
 propriety, it emits nonfinite messages and the run fails with local attribution;
@@ -493,12 +522,15 @@ repair the partial-goal planning limitation above.
 
 Default raw Gaussian statistics can round different conditional variances
 to the same second moment. Declared NIW, ordinary MNIW and component MNIW
-consume centered statistics. MNIW stores a dense coefficient precision.
-Even in float64, two unit-variance predictors both centered at 2²⁷ can
-lose the small variance of their difference in that matrix. The centered update raises a precision error
-before committing it. Center input coordinates at a fixed origin when the
-stored precision would otherwise be unresolved. `cad-1bat` tracks a
-representation that retains this information across checkpoints.
+consume centered statistics. Default MNIW families store dense coefficient
+precision. With two unit-variance predictors at 2²⁷ and identity prior,
+rounding the updated diagonal loses the precision of their difference.
+The dense centered fold raises before committing. The opt-in square-root
+families retain that contrast at 4, and at 6 within 4 × 10⁻¹⁵ after
+checkpoint recovery and a second update. A dense float64 accessor still
+fails on that example. The root can itself become numerically rank
+deficient, particularly when stored in float32. Raw second moments and
+legacy checkpoints cannot recover information lost before conversion.
 
 The mixed learner carries a second word for means, counts and Gaussian scale
 in the caller's dtype. In the translated float32 test (1,024 observations at
@@ -523,6 +555,25 @@ that pair with `propose_merge_exact`, then apply its usual score. This retry
 synchronizes the selected rows and can still refuse an unrepresentable
 posterior.
 
+The finite parameter bank in `cffg.finite_hypotheses` sums normalized
+conditional likelihoods over its declared candidates. Exactness applies to
+that discrete model and the supplied predictions. A continuous parameter
+posterior needs a justified approximation, and moving or jittering candidates
+requires a separate inference rule. The Gaussian update takes one complete
+reading or an explicitly missing row. Correlated readings need a joint
+likelihood or the correct sequential conditional densities.
+
+The continuous static particle implementation in
+`cffg.static_parameter_particles` supports independent beta priors on finite
+intervals and a registered, deterministic Gaussian conditional with known
+covariance. The posterior and single-run evidence are finite-population
+estimates. Sensor ambiguities persist and low effective sample size can
+require more particles. Each fixed Metropolis move replays all readings.
+An arithmetic overflow or a parameter that rounds onto a bound rejects
+initialization or leaves the last committed update intact. This can occur
+with a prior concentrated very close to an interval endpoint. The Gaussian
+conditional has positive density throughout the target's support.
+
 **S1e. Gaussian parameter learning is EM-rollover; flooding VMP is not
 strictly monotone.** Continuous conjugate learning (cff-7c5o, DERIVATIONS.md
 D4) has two honest edges. (1) NIW/MNIW updates run *between* trials from
@@ -537,9 +588,12 @@ independent trial to the current posterior; `replace` recomputes one sequence
 coordinate from the immutable initial prior. Neither operation turns point-
 parameter inference into full joint VB. Generic registration also supports
 component-NIW/`gaussian_mixture`, component-MNIW/`gaussian_mixture_linear` and
-PG-weights/`recurrence_link`. Exact-zero mixture responsibilities retain the
-component prior; exact-zero structured recurrence exposure likewise retains
-the source/stick prior. The recurrence posterior keeps source-regime, stick,
+PG-weights/`recurrence_link`. A missing downstream sensor can leave a valid
+dynamics prediction and valid local statistics. Skip such records and
+goal-conditioned plans when accumulating observed transitions. Exact-zero
+mixture responsibilities retain the component prior. Exact-zero structured
+recurrence exposure likewise retains the source/stick prior. The recurrence
+posterior keeps source-regime, stick,
 and augmented drive-coordinate axes. Gamma precision and external EF-kernel
 adapters remain outside the declared-learning registry. (2) "VMP monotonically
 decreases free energy" holds for sequential coordinate updates; this engine
@@ -719,9 +773,9 @@ and any pending child goal counts. Load it with `Hierarchy.load_bundle`.
 The four unchanged nonrecurrence families
 have deterministic legacy posterior migration; unidentified recurrence
 posteriors have none.
-Scoping or merging a template with compact plates requires `expand_plates`
-first; direct compact composition is rejected to prevent declaration loss
-(`cff-b2fz`).
+Compact plate composition supports bonds between declared host ports.
+Bonding a generated copy port or Broadcast hub requires `expand_plates` on
+that operand first.
 
 The recurrence learning readout carries the Gaussian covariance computed
 directly from precision; it does not reconstruct covariance as
@@ -852,9 +906,9 @@ score epochs still vary and therefore support burn-in averaging. Low ESS is
 reported as budget exhaustion rather than silently accepted. Better estimators
 (Laplace approximation of the message, quadrature, reparameterized control
 variates) are incremental research that would directly improve learning
-stability. Colony batching does not yet accept `mu3` models because it has no
-per-instance explicit-key interface; `Colony.spawn` rejects them rather than
-running the analytic base moments as though the functional update had fired.
+stability. Colony runs functional `mu3` through the host controller once per
+member. Keys, particle sets and outcomes are member-local. Large populations
+therefore pay for one sampling allocation and solve per member.
 `RollingAgent` supports one functional evaluator lifecycle with explicit keys,
 fixed epochs, loud status, posterior rollover, and exact checkpoint replay.
 Its default `learn_a` workflow remains an analytic Dirichlet-moment
@@ -862,7 +916,7 @@ approximation; only a planning template whose serialized constraints compile
 to `cffg.mu3_is.v1` is evidence that `mu3(A)` ran. The agent does not average
 multiple refreshed policy-score epochs automatically: callers may explicitly
 refresh, while `Engine.score_mu3_epochs` remains the averaging API. Arbitrary
-stochastic factor families and batched per-agent keys remain future work.
+stochastic factor families and vectorized stochastic solves remain future work.
 
 Fixed mu3 particles must contain finite, nonnegative probabilities. Preparation,
 the importance rule, and checkpoint restore require each outcome column to sum
@@ -935,14 +989,23 @@ need not make the total reported energy stationary, and that energy has no
 established nonlinear evidence bound. Exact zero noise remains cff-u06e;
 arbitrary nonlinear P-substitution and Gaussian-only GFE are unsupported.
 
-Neural training differentiates the complete adaptive root and approximate
-ledger under a local isolated differentiable-root assumption (D14). Root and
+Point training for registered physical and neural means differentiates the
+complete adaptive root and approximate ledger under a local isolated
+differentiable-root assumption (D14). Root and
 original-adjoint residual checks detect failed or exhausted numerical solves;
 they do not prove nonsingularity in every direction, global uniqueness or a
 minimum. Stochastic mu3 and discrete point-mass decisions are rejected.
 Adam continuation is deterministic and full-batch; it binds the original
 training initialization and data. It does not provide weight uncertainty,
-minibatch scheduling or conjugate posterior learning.
+minibatch scheduling or conjugate posterior learning. Each changed weight vector
+still requires a forward solve, a fresh root certificate and an adjoint solve.
+The first step also pays the compilation cost of those derivative programs.
+
+A converged step can have a zero gradient for every value of a physical
+constant. For example, a temperature reading at zero elapsed time carries no
+information about the cooling rate. The trainer reports a point estimate and
+Adam moments. The separate finite parameter bank computes posterior weights
+over the supplied candidates using their declared likelihoods.
 
 The learned initializer is an affine recognition output layer over declared
 polynomial features of scalar Gaussian observations. It predicts Gaussian
@@ -967,8 +1030,9 @@ GPU-resident arenas, incremental recompilation, smarter (residual) schedules —
 ordinary optimization work, unbounded appetite.
 Plate fragments may not themselves declare plates in phase 1; validation rejects
 that unsupported grounding shape until recursive/index-table expansion in cff-6s31.
-Scoping or merging a compact plate is also rejected; call `expand_plates` before
-composition until cff-b2fz lands.
+Scoping and disjoint merging preserve compact storage. When declared names
+overlap another operand's plate prefix, collision checking can temporarily
+materialize the copies. Distinct top-level scopes avoid that cost.
 
 `cffg.estimate.estimate` is only a partial planning aid. Its named persistent
 arena byte counts come from the initialized JAX state, and calibration is an
