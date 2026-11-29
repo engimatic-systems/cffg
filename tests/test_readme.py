@@ -15,15 +15,21 @@ import cffg.viz
 REPO = Path(__file__).resolve().parents[1]
 README = REPO / "README.md"
 EXAMPLES = {
+    "examples/continuous_control.py",
+    "examples/hybrid_control.py",
     "examples/cstr_planning.py",
     "examples/discrete_agent.py",
     "examples/discrete_rollout.py",
     "examples/exponential_family.py",
+    "examples/finite_hypotheses.py",
     "examples/hard_constraint.py",
+    "examples/joint_gaussian_draws.py",
     "examples/hybrid_rslds.py",
     "examples/learning_bundle.py",
     "examples/linear_gaussian.py",
     "examples/nonlinear_gaussian.py",
+    "examples/physical_mean_training.py",
+    "examples/static_parameter_particles.py",
 }
 CAPABILITIES = (
     "Build the graph IR, compose, plate, and edit",
@@ -35,6 +41,7 @@ CAPABILITIES = (
     "Run a receding-horizon agent",
     "Run the costly-cue behavioral oracle",
     "Learn declared parameters",
+    "Update a finite parameter bank",
     "Persist and continue",
     "Run linear-Gaussian inference",
     "Run scalar exponential-family inference",
@@ -42,7 +49,7 @@ CAPABILITIES = (
     "Build or fit an rSLDS",
     "Use nonlinear Gaussian factors",
     "Use neural means and fixed-point gradients",
-    "Train or amortize neural inference",
+    "Train physical or neural means and amortize inference",
     "Use hard constraints or MAP",
     "Batch matching structures",
     "Register an ordinary custom factor",

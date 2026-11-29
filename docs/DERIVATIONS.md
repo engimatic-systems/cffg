@@ -547,6 +547,84 @@ point's collapsed forward moments and local joint-mixture Bethe terms;
 `tests/test_hybrid_planning.py` checks both numerical convergence and the absence
 of distant-goal influence. No exact smoothing or useful-lookahead claim follows.
 
+### D3.3 When the goal specifies only position
+
+The retained PCGym model tracks position and velocity. At each step it can choose
+one of three actions, each giving the system a different push. The experiment
+starts from the same uncertain position and velocity every time. Each desired
+position is entered as a noisy observation. We ask which first push is most
+consistent with *all* those observations. At two steps we can answer by trying
+all nine pairs of pushes. Changing only the second desired position from 0 to
+2 switches the answer from action 0 to action 2. The current solver gives
+exactly the same first-action distribution both times.
+
+| Steps | Last desired position | Current first choice | Exact first choice | Gaussian approximation to future pushes |
+|---:|---:|---:|---:|---:|
+| 1 | 0 | 0 (78.6921%) | 0 (78.6921%) | 0 (78.6921%) |
+| 1 | 2 | 2 (84.2798%) | 2 (84.2798%) | 2 (84.2798%) |
+| 2 | 0 | 0 (78.6921%) | 0 (98.8740%) | 0 (98.8711%) |
+| 2 | 2 | 0 (78.6921%) | 2 (97.0204%) | 2 (96.9940%) |
+| 15 | 0 | 0 (78.6921%) | 0 (99.999673%) | 0 (99.997686%) |
+| 15 | 2 | 0 (78.6921%) | 0 (99.999608%) | 0 (99.998143%) |
+
+**What the current update loses.** For action $s$, the next state has mean
+$Ax+b_s$ and covariance $Q$. The goal observes $Cx'+d$ with variance $R$.
+Integrating out the next state gives the backward likelihood
+$N(g;hx+Cb_s+d,S)$, where $h=CA=(0.98722946,0.08338833)$
+and $S=R+CQC^T=0.00261554$. It tells us something about one combination
+of position and velocity. Moving perpendicular to $h$ leaves the predicted
+goal unchanged. D3 requires a normalized component over the whole input
+state for its mixture collapse. This likelihood is flat along that perpendicular
+direction, so D3 sends a constant message and loses the informative direction
+as well. The public solver reaches its declared fixed point in 2, 3 and 16
+sweeps at the three horizons.
+
+**A bounded alternative.** Here the actions share $A$ and $Q$. For the last
+goal, write the mixture in the scalar coordinate $v=hx$. Component $s$ has
+mean $g-Cb_s-d$ and variance $S$. With action probabilities $p_s$, a Gaussian
+with the same two moments has mean $m=g-d-E_p[Cb_s]$ and variance
+$V=S+\mathrm{Var}_p(Cb_s)$. Its precision on the original state is
+$h^T h/V$ and its information vector is $h^T m/V$. It assigns exactly zero
+precision perpendicular to $h$. At the preceding state, the local goal also
+contributes information along $C=(1,0)$. Together $C$ and $CA$ span both
+dimensions on this fixture. A calculation that assumes every goal across time
+shares one null direction would lose that information.
+
+For the numerical comparison we keep each possible first action explicit.
+At every *later* step, we replace the independent random push $b_s$ by Gaussian
+noise with mean $E_p[b_s]$ and covariance $\mathrm{Cov}_p(b_s)$, added to
+the existing process noise. Three Gaussian filters then give all first-action
+weights in work linear in the horizon. This preserves the common-direction
+terminal moments above. Different action-dependent dynamics, noise or
+informative directions require their own derivation. The deferred full-tilt
+expectation-consistency proposal would include the incoming state belief
+before matching moments. That would define a different approximation and
+require its own energy calculation.
+
+**How we checked.** For the exact answer we enumerate every action sequence
+with positive prior mass. For each sequence we multiply its prior probability
+by the normalized Gaussian density of each successive goal conditional on the
+preceding goals. Summing those quantities by first action and normalizing gives
+the first-action distribution. Their total is the goal evidence $Z$. The tool
+accumulates log densities and counts all 14,348,907 sequences at 15 steps.
+A second calculation constructs the joint Gaussian for the entire vector of
+goals for each short sequence and checks its density directly.
+
+Agreement on an action can hide a large error in how well the model explains
+the goals. At two steps with final goal 2, the exact log evidence is −422.725
+nats and the Gaussian approximation gives −422.439. At 15 steps they are
+−938.724 and −870.939. The approximation overstates the log evidence by
+67.785 nats and predicts the opposite direction of the tiny change in the
+first-action probability. The current solver reports its own local Bethe
+free energy. Each of those three scores has a separate field in the results.
+
+Reproduce all six rows and their three-action distributions with
+`uv run python tools/partial_goal_comparison.py --native`. The independent
+density, exact-zero action support, singleton, rank and consumer-float32
+checks run with `uv run pytest -q tools/partial_goal_comparison_check.py`.
+The fixture measures inference for specified goals. Closed-loop control
+performance needs a separate experiment.
+
 ---
 
 ## D4 — Gaussian conjugate learning: sufficient stats, NIW/MNIW/Gamma, gaussian_prec (cff-7c5o)
@@ -708,6 +786,23 @@ the output. Paired deviations retain input-output correlation, including when
 the joint covariance is singular. A fixed observed output has zero deviation.
 `test_centered_mniw_correlated_rows_match_independent_raw_oracle` checks
 this expression against direct integration on a translated example.
+
+**Joint NIW and MNIW draws.** To simulate a possible model, first draw its
+noise covariance. Conditional uncertainty about the mean or coefficients
+inherits that same noise scale. Let `L Lᵀ = Ψ`. Construct a lower triangular
+`T` with independent standard normal entries below the diagonal and, for
+zero-based `i`, diagonal `Tii = sqrt(χ²(ν − d + 1 + i))`. The reversed
+Bartlett decomposition gives `TᵀT ~ Wishart(I, ν)`, so `S = L T⁻¹` gives
+`Σ = S Sᵀ ~ IW(Ψ, ν)`. The implementation obtains the factors by solving
+linear systems. [Axen, 2023](https://arxiv.org/abs/2310.15884)
+
+With independent standard normal noise `z` or `Z`, draw the NIW location
+as `μ + S z / sqrt(κ)`. For MNIW, let `C Cᵀ = Λ` and draw the full
+regression matrix as `M + S Z C⁻¹`. Its column covariance is `Λ⁻¹`,
+its row covariance is the sampled `Σ`, and its final column is the offset.
+The independent checks in `tests/test_conj.py` cover the mean covariance,
+mean precision, expected log determinant, and whitened conditional moments
+in two strata of the sampled covariance.
 
 **Gamma precision update** (gaussian_prec nodes sharing a τ edge):
 αn = α0 + n/2, βn = β0 + Σ s_t / 2 — but note this one usually needs no
@@ -1468,6 +1563,120 @@ Cross-group authorities in `test_shared_goals.py`:
 oracle deliberately changes both count and stored predictive messages; its
 constant channels make the expected complete energy independent of the
 production local solver.
+
+---
+
+## D6d. Static nonlinear parameter inference with particles
+
+Suppose a sensor measures an effect of an unknown physical parameter.
+`FiniteHypotheses` answers an exact question when the prior itself has
+only the listed possibilities. A continuous parameter can have values
+between them. Drawing sample values from its prior represents that
+continuum approximately. Resampling copies plausible draws. A proposed
+move to a new value needs to explain **all** the readings acquired so far.
+
+**Target.** The first continuous contract uses independent proper beta
+priors on declared finite intervals, and normalized Gaussian observations
+with known positive-definite covariance. A deterministic, versioned
+model maps each physical parameter vector and recorded input to the
+conditional observation mean. Inputs, actions and missingness are
+conditioned upon. An observation interval that is itself informative
+would require an explicit sampling model. For observations through event
+t, write
+
+    L_t(θ) = Normal(y_t | f(θ,x_t), R_t)
+    γ_t(θ) = p_0(θ) × product of observed L_s(θ) through t
+    Z_t = integral γ_t(θ) dθ,    π_t = γ_t / Z_t.
+
+The Gaussian normalization contributes to evidence, including when it
+cancels in posterior odds. A general approximate graph free energy cannot
+replace the conditional log likelihood in this identity. A missing reading
+has likelihood one and consumes no event or random draw in this contract.
+
+For each coordinate use θ_j = l_j + (u_j−l_j) sigmoid(z_j), with
+u_j > l_j. Define the beta prior on the unit fraction. In z coordinates
+the interval width in the Jacobian cancels the inverse width of its
+physical prior density. The log prior plus Jacobian then contributes
+a_j log sigmoid(z_j) + b_j log sigmoid(−z_j) − log Beta(a_j,b_j).
+This admits only the declared open interval and includes the volume
+correction once. External clipping would change the target.
+
+**One observation.** Initialize independent draws from the prior with
+weights 1/N and evidence 1. Use the existing normalized weights W_i to
+compute c_t = Σ_i W_i L_t(θ_i) by log-sum-exp. Accumulate log c_t once,
+then weight each draw by W_i L_t(θ_i)/c_t. Compute ESS = 1/Σ_i W_i².
+If ESS falls below a declared fraction of N, draw one independent uniform
+in each stratum [j/N,(j+1)/N), look it up in the cumulative weights and
+give each selected child weight 1/N. Its expected offspring counts,
+conditional on those weights, are N W_i. Otherwise retain the weighted
+population. Saving a special place for the best draw changes those counts.
+
+After either branch apply the **same** Metropolis kernel to each draw.
+Use a symmetric Gaussian random walk in z whose scale and number of
+proposals were set before seeing the population. Accept with probability
+
+    min(1, γ_t(θ') |dθ'/dz'| / [γ_t(θ) |dθ/dz|]).
+
+Rejection keeps the previous parameter. The accepted and rejected outcomes
+both retain their incoming weight. Symmetry gives detailed balance because
+each direction transports the smaller of the two unnormalized target
+densities times the common proposal density. A move must reevaluate the
+likelihood of the retained observations or an exactly sufficient summary.
+Reusing the old proposal's cached likelihood evaluates a different target.
+
+**Which evidence is unbiased?** Let M_t be this data-defined kernel and
+let η_t^N denote the weighted empirical measure after the move. Conditional
+on the previous particles, in *both* resampling branches the expectation
+of the new unnormalized estimate on any test function g is
+
+    Zhat_(t−1) η_(t−1)^N [ L_t M_t g ].
+
+Induction from independent prior draws, and π_t M_t = π_t, give
+E[Zhat_t η_t^N(g)] = ∫ γ_t g. In particular E[Zhat_t] = Z_t in exact
+arithmetic. Self-normalized posterior estimates and individual evidence
+ratios can be biased at finite N. Jensen gives E[log Zhat_t] ≤ log Z_t.
+Neither resampling nor a move adds a second evidence increment.
+
+Even a valid Metropolis move can break this proof if applied only when
+the sampled ESS is low. With two particles, prior P(1)=1/4, first
+likelihood potentials (1,2), then (0,1), the true normalizer is 1/2.
+A symmetric flip at the first posterior accepts with probabilities
+2/3 from 0 and 1 from 1. Using that flip in both branches preserves the
+expected estimate of 1/2. Moving only mixed initial samples, the only
+ones resampled at ESS < 1.9, gives 1/4. The historical PCGym prototype
+keeps an elite and jitters the other resampled parameters. Its resultant
+ensemble has a distinct search interpretation.
+
+**Failure and restart.** Exact log zero denotes an excluded outcome.
+When all sampled likelihoods vanish, the estimated evidence is zero.
+This establishes a lack of sample support. Claiming true impossibility
+requires a separate support proof. Keep zero estimates in ensemble
+evidence averages. Invalid NaN or positive infinite evaluations, malformed
+covariance and unrepresentable finite log densities fail atomically.
+Retain the last committed state on failure and expose the failed step and
+its reason. Keep log weights even when a probability readout rounds to
+zero. Rejecting an out-of-support proposal leaves its parent in place.
+
+A checkpoint binds the prior, transformation, registered mean identity
+and version, covariance, observation dtype, population size and kernel
+configuration. It retains the applied input/observation history, particles
+in z, normalized log weights, accumulated log evidence, event counter and
+the explicit random key. A restored run on the same backend must reproduce
+the next ancestors, proposals and accepted particles. Use separate keys
+for prior draws, stratified positions, proposals and acceptance uniforms.
+With t observations and N particles, a move costs O(Nt) likelihood
+evaluations without an exact sufficient statistic. A bounded history that
+drops old observations changes this target.
+
+**Executable reference.** `tests/test_static_particle_derivation.py` checks
+nonlinear Gaussian evidence against numerical integration and the existing
+finite-bank likelihood. A second likelihood, 4θ(1−θ) for a binary
+success, gives an exact polynomial integration oracle and two
+indistinguishable parameter values. It checks the transformed density,
+finite-population means and evidence with 128 and 1,280 particles, and
+rank calibration on 128 simulated prior-predictive data sets. These
+experiments establish tolerances for this fixture. The proof above gives
+the evidence result under the stated assumptions.
 
 ---
 

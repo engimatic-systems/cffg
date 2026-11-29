@@ -12,6 +12,7 @@ Parameters remain per-instance inputs, not baked compiled constants.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -49,6 +50,7 @@ from cffg.core.plates import expand_plates
 from cffg.core.validate import validate
 from cffg.interval_plan import IntervalForest, compile_interval_forest
 from cffg.registered import packing as _registered_packing
+from cffg.registered.contracts import RegisteredPlanDrafts
 from cffg.registered.capabilities import snapshot_registry
 from cffg.registered.lowering import lower_registered
 from cffg.resolution import sources as _source_helpers
@@ -60,8 +62,9 @@ from cffg.specialized import (
     validate_admission,
 )
 from cffg.specialized import packing as _specialized_packing
+from cffg.specialized.contracts import SpecializedPlanDrafts
 from cffg.specialized.discovery import dirichlet_shape
-from cffg.topology import build_topology
+from cffg.topology import TopologyLayout, build_topology
 
 __all__ = [
     "NEG",
@@ -121,31 +124,54 @@ def compile_template(
     decoding; Engine.objective, not Engine.bfe). MAP semantics are defined in v1
     for discrete BP groups and hard constraints only — "max" REJECTS vmp/mean-
     field beads, P-substitution/GFE composites, and Gaussian/EF/hybrid groups."""
+    expanded, plan = _prepare_compilation(t, semiring)
+    if plan is None:
+        arena = compile_interval_forest(expanded, arrays, root, semiring)
+    else:
+        arena = plan.assemble(plan.resolve(expanded, arrays, root))
+    if lint:
+        import warnings
+
+        for finding in _lint_validated(expanded):
+            warnings.warn(f"[{finding.code}] {finding.message}", UserWarning, stacklevel=2)
+    return arena
+
+
+@dataclass(frozen=True)
+class _CompilationPlan:
+    topology: TopologyLayout
+    registered: RegisteredPlanDrafts
+    specialized: SpecializedPlanDrafts
+
+    def resolve(self, template, arrays, root, **options):
+        return resolve_compile_data(
+            template, arrays, root, self.topology, self.registered, self.specialized, **options
+        )
+
+    def assemble(self, data):
+        return assemble_arena(
+            self.topology, self.registered, self.specialized, data, self.specialized.semiring
+        )
+
+
+def _prepare_compilation(t: Template, semiring: str) -> tuple[Template, _CompilationPlan | None]:
+    """Lower the graph and capture its current registered implementations."""
     if semiring not in ("sum", "max"):
         raise CompileError(f"semiring must be 'sum' or 'max', got {semiring!r}")
     t = expand_plates(t)
     validate(t)
     if any(v.interval_dim for v in t.variables.values()):
-        arena = compile_interval_forest(t, arrays, root, semiring)
-    else:
-        topology = build_topology(t)
-        try:
-            registry = snapshot_registry(t)
-        except (ValueError, TypeError, KeyError) as error:
-            raise CompileError(str(error)) from error
-        claims = discover_specialized(t, topology, semiring, registry)
-        validate_admission(t.name, claims)
-        registered = lower_registered(t, topology, claims, semiring, registry)
-        drafts = complete_specialized(claims, OrdinaryMembership(registered.bp_members))
-        data = resolve_compile_data(t, arrays, root, topology, registered, drafts)
-
-        arena = assemble_arena(topology, registered, drafts, data, semiring)
-    if lint:
-        import warnings
-
-        for finding in _lint_validated(t):
-            warnings.warn(f"[{finding.code}] {finding.message}", UserWarning, stacklevel=2)
-    return arena
+        return t, None
+    topology = build_topology(t)
+    try:
+        registry = snapshot_registry(t)
+    except (ValueError, TypeError, KeyError) as error:
+        raise CompileError(str(error)) from error
+    claims = discover_specialized(t, topology, semiring, registry)
+    validate_admission(t.name, claims)
+    registered = lower_registered(t, topology, claims, semiring, registry)
+    drafts = complete_specialized(claims, OrdinaryMembership(registered.bp_members))
+    return t, _CompilationPlan(topology, registered, drafts)
 
 
 def _dirichlet_shape(t: Template, likelihood_name: str) -> tuple[tuple[int, ...], int]:

@@ -1064,8 +1064,15 @@ dynamic. `OuterKernelProvider` builds its cached trust and diagnostic kernels
 from this program, so training uses the same equations.
 `implicit.py` differentiates the complete root and raw energy with a matrix-free
 transposed solve (DERIVATIONS D14). Its result exposes a gradient only after
-fresh root and original-adjoint residual certificates. `trainable.py` owns
-canonical weight coordinates and differentiable injection into all tied readers.
+fresh root and original-adjoint residual certificates. A `MeanImplementation`
+advertises differentiable point parameters with `point_trainable=True`. The
+configured Gaussian binding carries this declaration into factor selection.
+`trainable.py` owns one coordinate per parameter blob element and differentiable
+injection into all tied readers. Each packed parameter group receives its tied
+rows in one operation. The forward solver builds the current Gaussian chart
+metrics in equal-dimension batches, preserving the edge and slot order.
+`MeanTrainer` and its compatible
+`NeuralTrainer` name share the version 1 optimizer checkpoint.
 `FixedPointDifferentiator` reuses a fixed coordinate metric across training
 updates while passing all numerical context dynamically. `training.py` owns
 full-batch Adam state and applies only certified gradients. Its versioned
@@ -1781,6 +1788,11 @@ them. Four rules define the contract:
    `niw/gaussian`; ordinary `MNIW` serves `mniw/gaussian_linear`, including the
    conditioned runtime group used by observed outputs. The rSLDS declares its
    shared emission this way and pools every tied time slice.
+   The public `cffg.NIW` and `cffg.MNIW` value objects can also draw joint
+   parameters on the host. Each call uses its explicit JAX key to seed a local
+   NumPy PCG64 generator and uses the same sampled covariance factor to
+   generate its paired conditional mean or regression coefficients. The caller
+   owns the keys and the sampled values. D4.2 gives the factorization.
    `component_mniw/gaussian_mixture_linear` adds one MNIW posterior per
    selector state, and `pg_weights/recurrence_link` adds one Gaussian natural-
    parameter posterior per source regime and stick. Precision and EF factors
@@ -1855,6 +1867,32 @@ them. Four rules define the contract:
    envelope retains the original pair of v3 mixed records. Both codecs validate
    identity metadata and require dormant parameters to match the reset prior.
    Device-to-host conversion uses the exact codec.
+
+   `finite_hypotheses.FiniteHypotheses` updates a categorical distribution
+   over fixed parameter vectors. Its conditional template attaches a DATA
+   equality tap to a Gaussian prediction. Given a reading, only the
+   normalized Gaussian point density contributes to that template's ledger.
+   The facade evaluates that same node energy across candidates and readings.
+   With previous normalized log weights `w` and a row of log likelihoods
+   `l`, the increment is `z = logsumexp(w + l)` and the new log weights are
+   `w + l - z`. Removing common offsets before addition preserves prior odds.
+   A missing row contributes zero log evidence. The host commits the whole
+   batch after validation. A versioned numeric checkpoint binds the conditional
+   template, candidate order, covariance, reset prior, posterior, support,
+   number of observed readings and accumulated log evidence.
+
+   `static_parameter_particles.StaticParameterParticles` owns the bounded
+   continuous beta–Gaussian target in D6d. A compiled vectorized call
+   evaluates the registered mean with each physical parameter and uses the
+   same observed Gaussian density as the finite bank. The host owns the
+   normalized log weights, evidence, stratified ancestry, and transaction.
+   The fixed Metropolis kernel runs on both ESS branches and replays applied
+   inputs and readings in chronological order. The replay uses dynamic length
+   inside a geometrically growing history buffer so each new reading can
+   reuse the compiled kernel. The versioned numeric checkpoint binds the
+   registered implementation and exact version, prior, covariance, precision,
+   policy, history, and transformed carry. The callback and compiled kernel
+   are reconstructed locally.
 
    Frame-local appearance regression is owned by `frame_regression.py`.
    `score_pixels` evaluates the expected log likelihood for each pixel
@@ -1961,9 +1999,19 @@ these defaults. An unknown identity is rejected on JSON loading, validation,
 or compilation; numeric prior, posterior, and point values remain outside
 the structure hash. Scoping transports the identity unchanged, and compiling
 reconstructs its resolved descriptor from the scoped declarations.
-Composition currently requires flat operands: call `expand_plates` before
-`scoped` or `merge`. Compact operands are rejected with affected learnable
-names; `cff-b2fz` owns preserving compact plates through composition.
+Scoping prefixes the plate key and records the enclosing `PlateSpec.shared_scope`.
+Fragment names, wiring rules, initializer specs, file paths and per-copy source
+restrictions stay local. Grounding puts tied blobs and their posterior owners
+under the shared scope, private owners under the plate key and copy index, and
+Broadcast hubs under the plate key. A disjoint merge preserves each declaration.
+When another operand declares names under a plate prefix, merge checks generated
+names by grounding the union before returning the compact result.
+
+Template JSON uses version `1.1` when a plate carries a nonempty shared scope.
+Schema-1 readers reject that version before loading it. Unscoped declarations
+retain their schema-1 bytes and hashes. Serialize `expand_plates(model)` to
+give an older reader the equivalent flat model. Bundle schema 2 includes the
+compact template and encodes each expanded owner in its own archive path.
 
 `cffg.learning_schema.PersistentStateDescriptor`, returned by
 `Learnables.persistent_descriptors()`, binds each learnable's name, family,
@@ -2444,16 +2492,20 @@ the region entropy correction and its path-enumeration oracle.
 
 ### 5b. Colony execution (many small graphs, one machine)
 
-`Colony` owns an instance table of `(structure_hash, State)` pairs and caches one
-`Engine` per structure hash. Each `State` is an Equinox pytree containing
-messages, parameters, and conditioned observations; structure remains in the
-cached engine. Ordinary iterative instances are grouped by structure plus State
-pytree layout, array shapes and dtypes before stacking. Each compatible batch
-vectorizes the compiled controller with `jax.vmap`. Distinct structures or
-numeric layouts run as separate groups. Different allowed-tuple table lengths
-therefore cannot enter one stack, while same-shaped tables with different
-contents retain vectorized execution. One cached Engine can have several JAX
-shape/dtype specializations; numeric contents do not define its identity.
+`Colony` keeps each member's `State` separate and caches the Engine and
+lowered compiler plan for compatible declarations, executable registry
+bindings and the active JAX precision setting. Each spawn resolves the
+incoming template's current blob sources, validates and packs the arrays,
+and binds that member's observations. The cached plan supplies wiring,
+parameter addresses and observation rows. The compile-time abstract kernel
+checks run again when a packed parameter layout changes. A new learning
+schema uses its own Engine.
+
+Ordinary iterative instances are grouped by executable plan, State pytree
+layout, array shapes and dtypes before stacking. Each compatible batch
+vectorizes the compiled controller with `jax.vmap`. Different allowed-tuple
+table lengths therefore use separate batches. Same-shaped tables with
+different contents retain vectorized execution.
 Exact-eligible instances reuse `Engine.run` propagation and certification
 individually, including initial failure checks. Engine and Colony share the
 exact-dispatch predicate. A valid hardening request has no effect when there
