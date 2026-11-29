@@ -239,7 +239,7 @@ def test_budget_uses_only_live_paths_and_preserves_structural_zeros(habit):
         np.testing.assert_array_equal(np.asarray(result)[np.asarray(habit) == 0], 0.0)
     if live > 1:
         with pytest.raises(ValueError, match="max_paths"):
-            engine.plan_hybrid(state, max_paths=live - 1)
+            engine.plan_hybrid(state, mode="exact", max_paths=live - 1)
 
 
 def test_finite_but_underflowed_action_and_forbidden_action_have_distinct_log_mass():
@@ -474,7 +474,6 @@ def test_planning_options_distinguish_path_and_sweep_budgets():
         ({"mode": "pair"}, "mode"),
         ({"mode": "paired", "max_paths": 9}, "max_paths"),
         ({"mode": "exact", "max_sweeps": 2}, "max_sweeps"),
-        ({"max_paths": 9, "max_sweeps": 2}, "max_paths"),
         ({"max_paths": 0}, "max_paths"),
         ({"max_paths": True}, "max_paths"),
         ({"max_sweeps": -1}, "max_sweeps"),

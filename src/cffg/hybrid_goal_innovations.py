@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+from cffg.hybrid_goal_chain import shared_dynamics
 from cffg.hybrid_goal_likelihood import _affine_residual, _root, constant_goal_log_density
 
 
@@ -23,14 +24,6 @@ class InnovationStep:
     curvature: np.ndarray
     next_map: np.ndarray | None
     log_normalizer: float
-
-
-def _common(stage):
-    live = np.isfinite(stage.log_prior)
-    if not live.any():
-        raise ValueError("hybrid selector has empty support")
-    first = int(np.argmax(live))
-    return all(np.all(values[live] == values[first]) for values in (stage.matrices, stage.covariances))
 
 
 def _two_sum(first, second):
@@ -150,7 +143,7 @@ def _condition(mean, prior_root, goals):
 
 
 def _prepare(chain):
-    if not all(_common(stage) for stage in chain.stages):
+    if not shared_dynamics(chain):
         raise ValueError("paired planning requires shared A and Q across live actions at each step; "
                          "use mode='exact' with a suitable max_paths for action-dependent dynamics")
     constants = []

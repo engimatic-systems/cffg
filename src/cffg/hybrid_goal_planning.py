@@ -9,14 +9,14 @@ from typing import ClassVar
 
 import numpy as np
 
-from cffg.hybrid_goal_chain import extract_chain
+from cffg.hybrid_goal_chain import extract_chain, shared_dynamics
 from cffg.hybrid_goal_likelihood import (
     constant_goal_log_density, log_integral, observe, pullback, unit,
 )
 from cffg.runtime_types import RunStatus
 
 
-_EXACT_HORIZON = 15
+_AUTO_EXACT_PATHS = 64
 _DEFAULT_MAX_PATHS = 4096
 
 
@@ -83,17 +83,21 @@ def _separate_constants(goal_groups):
     return dependent, math.fsum(constants)
 
 
-def _plan(chain, max_paths):
+def _bounded_path_count(chain, limit):
+    """Count supported paths, stopping as soon as the enumeration budget is exceeded."""
+    count = 1
+    for stage in chain.stages:
+        count *= int(np.count_nonzero(np.isfinite(stage.log_prior)))
+        if not count:
+            raise ValueError("a hybrid selector has no supported actions")
+        if count > limit:
+            return None
+    return count
+
+
+def _plan(chain, path_count):
     stages = chain.stages
     support = [np.flatnonzero(np.isfinite(stage.log_prior)) for stage in stages]
-    path_count = 1
-    for choices in support:
-        path_count *= len(choices)
-        if not path_count:
-            raise ValueError("a hybrid selector has no supported actions")
-        if path_count > max_paths:
-            raise ValueError(f"supported action paths exceed max_paths={max_paths}")
-
     goals, common_log_density = _separate_constants(
         [chain.root_goals, *(stage.goals for stage in stages)]
     )
@@ -173,32 +177,30 @@ def _budget(value, name, minimum):
 
 
 def plan_hybrid(arena, state, *, mode="auto", max_paths=None, max_sweeps=None):
-    """Select a method from explicit options, the action horizon and live support."""
+    """Choose a supported solver using the supplied state's live action paths."""
     if mode not in ("auto", "paired", "exact"):
         raise ValueError("mode must be 'auto', 'paired' or 'exact'")
-    if max_paths is not None:
-        if mode == "paired" or max_sweeps is not None:
-            raise ValueError("max_paths applies only to exact mode; max_sweeps applies to paired mode")
-        max_paths = _budget(max_paths, "max_paths", 1)
-        mode = "exact"
-    if max_sweeps is not None:
-        if mode == "exact":
-            raise ValueError("max_sweeps applies only to paired mode")
-        max_sweeps = _budget(max_sweeps, "max_sweeps", 0)
-        mode = "paired"
+    if mode == "paired" and max_paths is not None:
+        raise ValueError("max_paths limits exact enumeration")
+    if mode == "exact" and max_sweeps is not None:
+        raise ValueError("max_sweeps limits paired inference")
+    path_limit = _DEFAULT_MAX_PATHS if max_paths is None else _budget(max_paths, "max_paths", 1)
+    sweep_limit = 128 if max_sweeps is None else _budget(max_sweeps, "max_sweeps", 0)
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise", under="ignore"):
             chain = extract_chain(arena, state)
-            if mode == "auto":
-                if len(chain.stages) > _EXACT_HORIZON:
-                    mode = "paired"
-                else:
-                    paths = math.prod(int(np.isfinite(s.log_prior).sum()) for s in chain.stages)
-                    mode = "exact" if paths <= _DEFAULT_MAX_PATHS else "paired"
-            if mode == "exact":
-                return _plan(chain, _DEFAULT_MAX_PATHS if max_paths is None else max_paths)
+            if mode != "paired":
+                path_count = _bounded_path_count(chain, path_limit)
+                small = path_count is not None and path_count <= _AUTO_EXACT_PATHS
+                if mode == "exact" or small or not shared_dynamics(chain):
+                    if path_count is None:
+                        message = f"supported action paths exceed max_paths={path_limit}"
+                        if mode == "auto":
+                            message += ". Paired inference requires shared A and Q across live actions"
+                        raise ValueError(message)
+                    return _plan(chain, path_count)
             from cffg.hybrid_goal_paired import solve_paired
 
-            return solve_paired(chain, 128 if max_sweeps is None else max_sweeps)
+            return solve_paired(chain, sweep_limit)
     except (OverflowError, np.linalg.LinAlgError) as error:
         raise FloatingPointError("hybrid goal calculation is numerically unresolved") from error

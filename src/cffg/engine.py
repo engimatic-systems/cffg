@@ -36,6 +36,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from math import isfinite
+from typing import Literal
 
 import equinox as eqx
 import jax
@@ -243,18 +244,18 @@ class Engine:
         return self._ledger.contract
 
     def plan_hybrid(
-        self, state: State, *, mode: str = "auto", max_paths: int | None = None,
+        self, state: State, *, mode: Literal["auto", "paired", "exact"] = "auto",
+        max_paths: int | None = None,
         max_sweeps: int | None = None,
     ) -> _hybrid_goal_planning.HybridGoalPlan | _hybrid_goal_planning.PairedHybridGoalPlan:
         """Condition a switching affine Gaussian chain on its bound goal DATA.
 
-        Auto uses paired variational inference beyond 15 action steps. Shorter
-        chains (including 15 steps) use exact inference up to 4096 live paths,
-        and paired inference above that cap. Paired inference requires shared
-        A and Q across live actions at each step. A path budget requests exact
-        enumeration (default cap 4096). A sweep budget requests paired
-        inference (default 128). The paired result exposes convergence, adjacent action marginals
-        and variational free energy. Numerical range failures raise FloatingPointError.
+        Auto enumerates up to 64 supported action sequences. Above that cutoff
+        it uses paired inference when live actions share A and Q at every step.
+        Switching A or Q requires exact enumeration. max_paths caps enumeration
+        (default 4096). max_sweeps caps paired inference (default 128). A lower
+        path budget also lowers the exact-first cutoff. Explicit modes select
+        their solver directly. Numerical range failures raise FloatingPointError.
         """
         return _hybrid_goal_planning.plan_hybrid(
             self.arena, state, mode=mode, max_paths=max_paths, max_sweeps=max_sweeps,

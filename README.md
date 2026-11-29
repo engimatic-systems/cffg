@@ -545,12 +545,19 @@ in `DERIVATIONS.md` is not a production capability. See
 [examples/hybrid_rslds.py](examples/hybrid_rslds.py).
 
 For a switching affine chain with independent categorical action priors, use
-`Engine.plan_hybrid` to plan from goals bound to Gaussian DATA ports. By default,
-it uses **paired variational inference for horizons over 15 action steps**.
-At horizons up to and including 15, it uses exact inference for at most
-4,096 supported action sequences and paired inference above that cap.
-Paired inference requires the live actions at each step to share a transition
-matrix and process covariance. Each action may have a different offset.
+`Engine.plan_hybrid` to plan from goals bound to Gaussian DATA ports. The default
+`mode="auto"` counts the supported action sequences by multiplying the
+number of positive-prior choices at each step.
+
+| Live action paths | A and Q shared across live actions at each step | Action-specific A or Q |
+| --- | --- | --- |
+| Up to 64 | Exact | Exact |
+| 65 to 4,096 | Paired variational | Exact |
+| Above 4,096 | Paired variational | Raises a path-budget error |
+
+These are the default budgets. With three live actions per step, a shared
+chain uses exact inference at three steps (27 paths) and paired inference at
+four (81 paths). With shared dynamics, each action can have a different push.
 Matrices, covariances and action sets may vary between steps.
 The host planner reads the supplied state's parameters and observations.
 Binding a goal to `None` removes that reading.
@@ -573,11 +580,12 @@ Paired mode has a sweep budget (default 128) and no path-count limit. On
 budget exhaustion the result describes the last scored distribution.
 `plan.log_evidence` is `None` for paired inference.
 
-For exact evidence on a small model, request `mode="exact"`. Supplying
-`max_paths` also selects exact enumeration. The default cap for exact inference
-is 4,096 **supported action sequences**. If actions change the transition
-matrix or covariance, use an explicit exact request and a suitable path
-budget for chains outside the automatic exact range.
+Use `mode="exact"` for reference evidence, with an explicit `max_paths` if
+the model exceeds the default enumeration budget of 4,096. Set
+`mode="paired"` to request paired inference even on a small shared chain.
+In auto, `max_paths` caps exact enumeration and `max_sweeps` limits the
+paired solver. Lowering `max_paths` below 64 also lowers the exact-first
+cutoff. Increasing it lets auto enumerate larger switching models.
 `Engine.run` uses its ordinary factor messages and ledger.
 [Approximation and scope](docs/DERIVATIONS.md#d36-adjacent-action-pairs-for-shared-affine-dynamics)
 

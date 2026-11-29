@@ -1,6 +1,6 @@
 ---
 id: cehg-juww
-status: closed
+status: in_progress
 deps: [cpgh-tday]
 links: [cpgh-81gw]
 created: 2026-11-28T21:32:42Z
@@ -85,3 +85,7 @@ The public result exposes named marginals, all adjacent pairs, the absolute vari
 H15 and H16 with precisely four supported paths choose exact and paired respectively. H13 with 8192 paths chooses paired. Long horizon with action-dependent A/Q refused in auto and returned the correct analytic marginals with explicit exact inference. The opt-in 4097-step binary chain returned all 4096 adjacent pairs and a terminal-goal-dependent first action in two sweeps, matching an analytic reference. This fixture qualifies propagation and scaling; the delayed dependence limitation remains. Independent validation of the opposing-row numerical case now rejects unresolved odds. Normal translated controls preserved both action probabilities and the objective components.
 
 Validation at 6327bd3: canonical dashboard short suite 2888 passed, zero failures, four workers, 426.833 s. Separate opt-in H4097 passed. Focused API/legacy research checks passed. The checked-in runtime entry identifies the tested commit. No follow-on research requested.
+
+**2026-11-29T02:10:04Z**
+
+Cooper replaced the H=15 cutoff before merge. Use the proposed 64 supported paths as the automatic exact-first threshold. For larger models, shared live A and Q permit paired inference; switching A or Q require exact enumeration up to max_paths (default 4096), then explicit refusal. Explicit exact stays available with a suitable path budget. In auto a supplied path budget caps enumeration and a sweep budget limits the paired solver if selected. They can be supplied together. Validate the capability on the live model, sparse priors, long singleton slices, inclusive boundaries and both explicit modes. Same runtime/status and host planning change path as the original ticket. Both Engine schedules share this dispatcher; solver objectives, JIT, Colony and serialization require no changes.

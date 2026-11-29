@@ -33,6 +33,18 @@ class HybridGoalChain(NamedTuple):
     root_goals: tuple[GaussianGoal, ...]
 
 
+def shared_dynamics(chain: HybridGoalChain) -> bool:
+    """Whether A and Q agree across finite-prior labels within every stage."""
+    for stage in chain.stages:
+        live = np.flatnonzero(np.isfinite(stage.log_prior))
+        if not live.size:
+            raise ValueError("hybrid selector has empty support")
+        for values in (stage.matrices, stage.covariances):
+            if not np.all(values[live] == values[live[0]]):
+                return False
+    return True
+
+
 def _admit_arena(arena):
     if arena.has_declared_constraints:
         raise ValueError("hybrid planning chains require unconstrained sum-product factors")

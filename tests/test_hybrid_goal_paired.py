@@ -167,7 +167,7 @@ def test_paired_and_default_exact_switch_on_rebound_terminal_goal(dtype):
                 default.path_count == 9 and default.log_evidence == bounded.log_evidence
             )
             with pytest.raises(ValueError, match="max_paths"):
-                e.plan_hybrid(state, max_paths=8)
+                e.plan_hybrid(state, mode="exact", max_paths=8)
 
 
 def _scoped_problem():
@@ -318,7 +318,7 @@ def test_two_edge_dependence_has_a_gap_even_at_the_markov_optimum():
 def test_budget_reports_last_scored_distribution(budget):
     t, a, obs = planning_fixture(horizon=2)
     e = Engine(compile_template(t, arrays=a))
-    result = e.plan_hybrid(e.bind_data(e.init_state(), obs), max_sweeps=budget)
+    result = e.plan_hybrid(e.bind_data(e.init_state(), obs), mode="paired", max_sweeps=budget)
     assert result.status == "budget_exhausted" and not result.converged
     assert result.sweeps == budget
     mass = _assert_law(result, _retained_scores(t, a, obs), ("z0", "z1"))
@@ -379,3 +379,19 @@ def test_rotated_flat_pushes_preserve_goal_energy_or_refuse_unresolved_trace():
                 raise
             continue
         assert plan.expected_goal_nll == pytest.approx(expected, abs=1e-9, rel=0)
+
+
+def test_auto_rechecks_dynamics_when_a_previously_excluded_label_becomes_live():
+    with jax.enable_x64(True):
+        template, arrays, _ = planning_fixture(7, habit=[0.5, 0.0, 0.5])
+        _set_role(template, arrays, "hab6", "statistic", arrays["habit"].copy())
+        arrays["Q"][1] *= 2.0
+        engine = Engine(compile_template(template, arrays=arrays))
+        initial = engine.init_state()
+        # The inactive label's different covariance leaves all 128 live paths eligible.
+        assert engine.plan_hybrid(initial).mode == "paired"
+
+        params = set_params(engine, initial.params, {"hab6": {"statistic": [0.25, 0.5, 0.25]}})
+        switching = engine.plan_hybrid(_replace(initial, params=params))
+        assert switching.mode == "exact" and switching.path_count == 3 * 2**6
+        np.testing.assert_allclose(switching.action_probabilities["z6"], [0.25, 0.5, 0.25])

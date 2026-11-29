@@ -726,10 +726,12 @@ compile error in v1; emissions route through plain `gaussian_linear` nodes.
 `Engine.plan_hybrid(state)` reads one supported chain from live parameters
 and bound Gaussian DATA via `hybrid_goal_chain`. Both ordinary Engine
 schedules use this host planning API. The serialized template supplies the
-factors, selectors and observation roles. The default dispatcher reads the
-ordered action horizon and current live support on each call. Auto selects
-paired inference above 15 steps. At 15 steps or fewer it selects exact
-inference when the live path count fits the default cap and paired otherwise.
+factors, selectors and observation roles. The automatic dispatcher counts supported paths from the live
+selector priors and stops counting once the enumeration cap is exceeded.
+It enumerates up to 64 paths when they fit the budget. Above this threshold
+it uses the paired solver for shared dynamics and exact enumeration for
+switching dynamics within the path budget (default 4,096). Dispatch and
+paired admission use the same live-label comparison of A and Q.
 
 For shared per-stage transition matrices and covariances, `hybrid_goal_innovations`
 prepares Gaussian innovation terms and `hybrid_goal_paired` minimizes the
