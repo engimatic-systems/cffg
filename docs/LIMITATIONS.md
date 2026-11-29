@@ -474,8 +474,26 @@ to 2 switches the exact first choice from action 0 (98.87%) to action 2
 At 15 steps the exact first choice stays the same for these goals. The
 research comparison includes exact path enumeration and a Gaussian
 approximation that recovers the two-step action switch but overstates the
-15-step log evidence by 67.785 nats for final goal 2. The public planning
-contract remains D3. See [the derivation and executable comparison](DERIVATIONS.md#d33-when-the-goal-specifies-only-position).
+15-step log evidence by 67.785 nats for final goal 2. `Engine.plan_hybrid` uses exact
+inference for up to 64 supported paths with the default budgets. Above this
+cutoff it uses paired variational inference when A and Q agree across live
+actions within each step. Its variational score includes the joint entropy of adjacent action choices.
+It recovers the two-step switch. The method can still miss dependence across
+an intervening action. In the D3.6 example the best Markov approximation gives
+opposite first and third pushes 50% probability against an exact 83.7%.
+Convergence establishes stationarity within the declared approximation.
+At fixed dimensions a sweep scales linearly with horizon. The number of sweeps
+depends on the model. The host solver exposes numerical range failures.
+
+The planner requires a proper initial Gaussian, independent categorical
+selectors, affine transitions with proper noise and Gaussian observation
+goals. Exact mode enumerates all supported paths. Auto also uses exact
+inference for switching matrices or covariances up to the chosen
+`max_paths` (default 4,096) and raises above that cap. Path count bounds the
+number of sequences. Wall time also depends on horizon and continuous
+dimensions. The paired route admits the shared-dynamics
+15-step example with 14,348,907 paths.
+[Exact and approximate planning derivations](DERIVATIONS.md#d33-when-the-goal-specifies-only-position)
 Numerical moment collapse checks its computed covariances and output, not just
 the input precisions. If an admitted component calculation overflows or loses
 propriety, it emits nonfinite messages and the run fails with local attribution;

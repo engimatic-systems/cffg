@@ -765,6 +765,30 @@ exhaustive regime-sequence enumeration (measured gap with headroom — never
 pretending assumed-density equals exact). Observed mixture outputs are a
 compile error in v1; emissions route through plain `gaussian_linear` nodes.
 
+`Engine.plan_hybrid(state)` reads one supported chain from live parameters
+and bound Gaussian DATA via `hybrid_goal_chain`. Both ordinary Engine
+schedules use this host planning API. The serialized template supplies the
+factors, selectors and observation roles. The automatic dispatcher counts supported paths from the live
+selector priors and stops counting once the enumeration cap is exceeded.
+It enumerates up to 64 paths when they fit the budget. Above this threshold
+it uses the paired solver for shared dynamics and exact enumeration for
+switching dynamics within the path budget (default 4,096). Dispatch and
+paired admission use the same live-label comparison of A and Q.
+
+For shared per-stage transition matrices and covariances, `hybrid_goal_innovations`
+prepares Gaussian innovation terms and `hybrid_goal_paired` minimizes the
+D3.6 variational objective with a first-order Markov distribution over actions.
+It returns named marginals, adjacent pairs, an absolute variational score and
+a convergence status. Work per sweep is linear in horizon at fixed dimensions.
+Paired admission rejects action-dependent A or Q within a stage. The exact
+method also handles those dynamics. `hybrid_goal_likelihood` carries square-root
+residuals and their log scales through normalized transitions. `hybrid_goal_planning` sums supported
+path weights under an explicit cap and returns exact marginals and log evidence.
+Both methods produce detached host readouts. Engine state and its iterative
+message ledger are separate from these planning results.
+[Paired derivation](DERIVATIONS.md#d36-adjacent-action-pairs-for-shared-affine-dynamics)
+and [exact derivation](DERIVATIONS.md#d34-exact-backward-likelihoods-for-switching-affine-chains).
+
 `mixg._collapse` owns an internal `CollapseResult` with numerical validity.
 It checks supported weights, actual computed component moments, the collapsed
 covariance and the final information-form output. Exact-zero components are

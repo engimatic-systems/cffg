@@ -204,6 +204,13 @@ def test_colony_updates_keep_member_parameters_evidence_and_status_separate():
         )
 
 
+def test_hybrid_planning_rejects_interval_forests():
+    template, arrays, _ = fixture()
+    engine = Engine(compile_template(template, arrays=arrays))
+    with pytest.raises(ValueError, match="hybrid planning requires.*arena"):
+        engine.plan_hybrid(engine.init_state())
+
+
 def test_shape_domain_dtype_and_numeric_failures_are_explicit():
     t, a, obs = fixture()
     with pytest.raises(CompileError, match="sum-product"):

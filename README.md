@@ -92,7 +92,7 @@ example.
 | [Persist and continue](#persist-and-resume) | `save_bundle`; `load_bundle`; agent checkpoints | Template, arrays, declared learning, or rolling-agent runtime | `LoadedBundle`, restored agent | Serialization preserves declared identity; no inference objective | [learning_bundle.py](examples/learning_bundle.py) | **Ready/current schema:** a bundle is not a mid-run snapshot; stable historical migration is open |
 | [Run linear-Gaussian inference](#continuous-exponential-family-and-hybrid-models) | `cffg.models.lgssm` | Gaussian and linear-Gaussian BP with missing observations | `gaussian_marginals`, node statistics, BFE | Exact Kalman/RTS marginals and evidence identity on a tree | [Kalman/RTS](examples/linear_gaussian.py), [continuous control](examples/continuous_control.py) | **Ready:** positive-definite covariance contract; scaled readout is still host-loop bound |
 | [Run scalar exponential-family inference](#continuous-exponential-family-and-hybrid-models) | `gamma`, `beta`, `poisson_obs`, `bernoulli_obs`; `ef_marginals` | Conjugate Gamma–Poisson and Beta–Bernoulli BP | Standard parameters, mean, `proper`, BFE | Exact registered tree messages and ledger | [exponential_family.py](examples/exponential_family.py) | **Ready:** conditioned observations only; predictive outputs leave the shipped family |
-| [Run hybrid mixture and recurrence inference](#continuous-exponential-family-and-hybrid-models) | `gaussian_mixture(_linear)`; `recurrence_link`; `gaussian_prec` | Assumed-density mixtures, structured recurrence, Gamma precision | Mixture predictives, pair beliefs, sufficient statistics | Mixture moment collapse and recurrence JJ bound are explicit approximations | [rSLDS](examples/hybrid_rslds.py), [hybrid control](examples/hybrid_control.py) | **Bounded:** no exact switching trajectory posterior; partial goals can lose backward influence |
+| [Run hybrid mixture and recurrence inference](#continuous-exponential-family-and-hybrid-models) | `gaussian_mixture(_linear)`; `recurrence_link`; `gaussian_prec` | Assumed-density mixtures, structured recurrence, Gamma precision | Mixture predictives, pair beliefs, sufficient statistics | Mixture moment collapse and recurrence JJ bound are explicit approximations | [rSLDS](examples/hybrid_rslds.py), [hybrid control](examples/hybrid_control.py) | **Bounded:** `Engine.plan_hybrid` carries partial goals backward on supported switching affine chains |
 | [Build or fit an rSLDS](#continuous-exponential-family-and-hybrid-models) | `rslds`; `fit_rslds`; `PCAARHMMInitializer`; rSLDS learning classes | Recurrent switching LDS inference, learning, observed-only fitting | Fit status, attempts, marginals, FE/residual traces | Empirical-Bayes variational fit with declared hybrid/JJ approximations | [hybrid_rslds.py](examples/hybrid_rslds.py) | **Bounded:** budget exhaustion is preserved; no broad recovery-superiority claim |
 | [Use nonlinear Gaussian factors](#nonlinear-and-neural-gaussian-models) | `FunctionSpec`; `register_mean_function`; `moment_matching` | Taylor or fixed sigma-point positive-noise Gaussian factors | Gaussian marginals, `objective_metadata`, `objective_contract` | Frozen-Gaussian surrogate; adaptive consistency is not an evidence bound | [Sensor](examples/nonlinear_gaussian.py), [reactor planning](examples/cstr_planning.py) | **Bounded:** declared reactor inputs; zero noise, nonlinear GFE, and continuous-to-discrete means are unsupported |
 | [Use neural means and fixed-point gradients](#nonlinear-and-neural-gaussian-models) | `neural_mean`; `initialize_neural_parameters`; `FixedPointDifferentiator`; `fixed_point_gradient` | Dense MLP mean inside a positive-noise nonlinear Gaussian factor | Gradient status, adjoint/root residuals, parameter gradient | Local derivative of the certified adaptive root and surrogate ledger | [API pattern](#nonlinear-and-neural-gaussian-models) | **Bounded:** local isolated-root assumption; no weight uncertainty or stochastic mu3 |
@@ -699,11 +699,54 @@ responsibility leaves the unused priors unchanged. The recipe varies the
 positive input-prior variance and checks how the posterior regressor and
 learned slope change. [Hybrid control recipe](examples/hybrid_control.py)
 
-For hybrid control, test that a distant goal actually changes the first action.
-Rank-deficient backward mixture messages currently become vacuous. A goal on
-position alone in a position/velocity model can therefore produce a converged
-result whose first action ignores later goals. Convergence certifies the
-declared approximate updates, not useful lookahead; see LIMITATIONS S1d.
+In `Engine.run`, rank-deficient backward mixture messages become vacuous. A
+goal on position alone in a position/velocity model can therefore produce a
+converged result whose first action ignores later goals. See LIMITATIONS S1d.
+
+For a switching affine chain with independent categorical action priors, use
+`Engine.plan_hybrid` to plan from goals bound to Gaussian DATA ports. The default
+`mode="auto"` counts the supported action sequences by multiplying the
+number of positive-prior choices at each step.
+
+| Live action paths | A and Q shared across live actions at each step | Action-specific A or Q |
+| --- | --- | --- |
+| Up to 64 | Exact | Exact |
+| 65 to 4,096 | Paired variational | Exact |
+| Above 4,096 | Paired variational | Raises a path-budget error |
+
+These are the default budgets. With three live actions per step, a shared
+chain uses exact inference at three steps (27 paths) and paired inference at
+four (81 paths). With shared dynamics, each action can have a different push.
+Matrices, covariances and action sets may vary between steps.
+The host planner reads the supplied state's parameters and observations.
+Binding a goal to `None` removes that reading.
+
+```python
+state = engine.bind_data(engine.init_state(), {"g1": [0.0], "g2": [2.0]})
+plan = engine.plan_hybrid(state, mode="paired", max_sweeps=128)
+if plan.converged:
+    first_push = plan.action_probabilities["z0"]
+    first_two = plan.pair_probabilities["z0", "z1"]  # rows z0, columns z1
+    score = plan.free_energy
+```
+
+On the two-step position/velocity example, a final target of 0 favors action
+0 with probability 98.87%. A final target of 2 favors action 2 with probability
+97.02%. The paired planner returns a distribution over adjacent actions, its
+variational free energy in nats, and the sweep count and status. A sweep costs
+O(T K²) for T steps and up to K live actions at fixed continuous dimensions.
+Paired mode has a sweep budget (default 128) and no path-count limit. On
+budget exhaustion the result describes the last scored distribution.
+`plan.log_evidence` is `None` for paired inference.
+
+Use `mode="exact"` for reference evidence, with an explicit `max_paths` if
+the model exceeds the default enumeration budget of 4,096. Set
+`mode="paired"` to request paired inference even on a small shared chain.
+In auto, `max_paths` caps exact enumeration and `max_sweeps` limits the
+paired solver. Lowering `max_paths` below 64 also lowers the exact-first
+cutoff. Increasing it lets auto enumerate larger switching models.
+`Engine.run` uses its ordinary factor messages and ledger.
+[Approximation and scope](docs/DERIVATIONS.md#d36-adjacent-action-pairs-for-shared-affine-dynamics)
 
 ## Nonlinear and neural Gaussian models
 

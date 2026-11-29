@@ -88,4 +88,5 @@ def assemble_arena(
         member_of=data.member_of,
         writable_members=data.writable_members,
         learn_plans=data.learn_plans,
+        has_declared_constraints=bool(topology.constraints),
     )
