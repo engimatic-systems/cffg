@@ -219,7 +219,7 @@ A pure-Python (dataclass) representation, independent of JAX:
   owner and key are encoded independently, including scoped slash characters.
   Blob members use reversible per-segment encoding under `blobs/`, a separate
   namespace. Plate fragments stay compact in `model.json`; grounding resolves
-  the `{index}` marker in per-copy blob paths and enumerates every concrete
+  per-level index markers in nested bundle paths and enumerates every concrete
   learnable and point array. Compiler plans reconstruct logical ownership;
   no arena address or executable callback is serialized.
   `load_bundle` returns a `LoadedBundle` with template, point arrays, manifest,
@@ -1961,9 +1961,70 @@ these defaults. An unknown identity is rejected on JSON loading, validation,
 or compilation; numeric prior, posterior, and point values remain outside
 the structure hash. Scoping transports the identity unchanged, and compiling
 reconstructs its resolved descriptor from the scoped declarations.
-Composition currently requires flat operands: call `expand_plates` before
-`scoped` or `merge`. Compact operands are rejected with affected learnable
-names; `cff-b2fz` owns preserving compact plates through composition.
+Plate expansion uses row-major copy numbers, with the last coordinate varying
+fastest. `PlateGrid` computes a coordinate, copy number or chain neighbor
+from the dimensions and integer strides. Expansion and per-copy parameter
+binding stream coordinates in that same order. The shape must fit a signed
+64-bit copy count before expansion or compilation begins.
+
+The serialized `PlateSpec` declares the dimensions, fragment and wiring.
+After validating that source, the compiler resolves the inner fragment’s
+Chain aliases and Broadcast equality addresses once, then binds them in each
+enclosing copy. It lays out slots in the same lexical order as the public
+expansion and checks the generated addresses against the slot tables before
+packing numerical parameters and assembling the arena. Loading the model
+rebuilds these tables from its declarations. Copies share their fragment's
+domain and constraint declarations until the compiler assigns concrete
+addresses. Priming, energy accounting, status and learning use the existing
+compiled factor groups. A cached Colony spawn reuses these addresses and
+resolves the caller's current blob values and paths. A registered third-party
+packer or configuration callback can inspect concrete `Template` and
+`FactorSpec` objects. The compiler reconstructs those callback arguments
+when the model uses such an extension.
+
+Within a nested plate, an inner tied blob and its posterior belong to
+the enclosing copy. A direct declaration of that blob on the enclosing
+fragment applies the enclosing plate's tying rule. A private inner owner
+has all enclosing plate names and coordinates in its identity. On disk,
+`{index}` addresses the full numeric coordinate of a private source file.
+A nested bundle records `{index:0}`, `{index:1}`, and subsequent levels
+separately so that plate names can appear between coordinates.
+
+The preallocation estimator counts the host once and each fragment by its grid
+multiplicity. On an axis of length L and offset k, a Chain makes
+`(N // L) * max(L - k, 0)` connections, each consuming two ports and one edge.
+Broadcast ties N copies to a hub with N−1 ternary equality factors and N−1
+additional edges, replacing N exposed ports with one. N=1 is a rename.
+Enclosing copy counts multiply these topology changes. An outer bond to a
+generated child port resolves through its explicit coordinates to the leaf's
+domain. If it consumes a Gaussian DATA port, only the affected members move
+from the conditioned parameter group to the ordinary group.
+
+Logical source shapes and ownership determine the source inventory.
+Each source name moves outward through its enclosing plate scopes. Private
+owners use the indexed namespace and multiply the owner count. A source
+introduced by a child also becomes private to each enclosing copy unless it
+matches a direct enclosing declaration. Shared sources are deduplicated
+after scoping. The
+compiled parameter inventory uses the native packer's per-member row shape
+and its actual group address. Its keys and arena names match
+`resource_analysis.state_storage`. The estimator refuses a replacement
+registration even if it reuses a native factor name. Size-dependent packers
+can legally change trailing dimensions after reading the numerical sources.
+
+Scoping prefixes the plate key and records the enclosing `PlateSpec.shared_scope`.
+Fragment names, wiring rules, initializer specs, file paths and per-copy source
+restrictions stay local. Grounding puts tied blobs and their posterior owners
+under the shared scope, private owners under the plate key and copy index, and
+Broadcast hubs under the plate key. A disjoint merge preserves each declaration.
+When another operand declares names under a plate prefix, merge checks generated
+names by grounding the union before returning the compact result.
+
+Template JSON uses version `1.1` when a plate carries a nonempty shared scope.
+Schema-1 readers reject that version before loading it. Unscoped declarations
+retain their schema-1 bytes and hashes. Serialize `expand_plates(model)` to
+give an older reader the equivalent flat model. Bundle schema 2 includes the
+compact template and encodes each expanded owner in its own archive path.
 
 `cffg.learning_schema.PersistentStateDescriptor`, returned by
 `Learnables.persistent_descriptors()`, binds each learnable's name, family,
@@ -2434,16 +2495,20 @@ the region entropy correction and its path-enumeration oracle.
 
 ### 5b. Colony execution (many small graphs, one machine)
 
-`Colony` owns an instance table of `(structure_hash, State)` pairs and caches one
-`Engine` per structure hash. Each `State` is an Equinox pytree containing
-messages, parameters, and conditioned observations; structure remains in the
-cached engine. Ordinary iterative instances are grouped by structure plus State
-pytree layout, array shapes and dtypes before stacking. Each compatible batch
-vectorizes the compiled controller with `jax.vmap`. Distinct structures or
-numeric layouts run as separate groups. Different allowed-tuple table lengths
-therefore cannot enter one stack, while same-shaped tables with different
-contents retain vectorized execution. One cached Engine can have several JAX
-shape/dtype specializations; numeric contents do not define its identity.
+`Colony` keeps each member's `State` separate and caches the Engine and
+lowered compiler plan for compatible declarations, executable registry
+bindings and the active JAX precision setting. Each spawn resolves the
+incoming template's current blob sources, validates and packs the arrays,
+and binds that member's observations. The cached plan supplies wiring,
+parameter addresses and observation rows. The compile-time abstract kernel
+checks run again when a packed parameter layout changes. A new learning
+schema uses its own Engine.
+
+Ordinary iterative instances are grouped by executable plan, State pytree
+layout, array shapes and dtypes before stacking. Each compatible batch
+vectorizes the compiled controller with `jax.vmap`. Different allowed-tuple
+table lengths therefore use separate batches. Same-shaped tables with
+different contents retain vectorized execution.
 Exact-eligible instances reuse `Engine.run` propagation and certification
 individually, including initial failure checks. Engine and Colony share the
 exact-dispatch predicate. A valid hardening request has no effect when there

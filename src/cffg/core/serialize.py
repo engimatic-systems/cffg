@@ -38,6 +38,7 @@ from cffg.core.ir import (
 )
 
 SCHEMA_VERSION = "1"
+_SCOPED_PLATE_VERSION = "1.1"
 
 
 def _bond_to_dict(rule: Any) -> dict[str, Any]:
@@ -67,12 +68,13 @@ def _bond_from_dict(d: dict[str, Any]) -> Any:
     raise ValueError(f"unknown wiring rule kind {kind!r}")
 
 
-def _plate_to_dict(spec: PlateSpec) -> dict[str, Any]:
+def _plate_to_dict(spec: PlateSpec, ancestors: frozenset[int]) -> dict[str, Any]:
     return {
-        "fragment": to_dict(spec.fragment),
+        "fragment": _template_to_dict(spec.fragment, ancestors),
         "dims": list(spec.dims),
         "bonds": [_bond_to_dict(b) for b in spec.bonds],
         "per_copy_blobs": list(spec.per_copy_blobs),
+        **({"shared_scope": spec.shared_scope} if spec.shared_scope else {}),
     }
 
 
@@ -82,6 +84,7 @@ def _plate_from_dict(d: dict[str, Any]) -> PlateSpec:
         dims=tuple(d["dims"]),
         bonds=tuple(_bond_from_dict(b) for b in d.get("bonds", [])),
         per_copy_blobs=tuple(d.get("per_copy_blobs", [])),
+        shared_scope=d.get("shared_scope", ""),
     )
 
 
@@ -96,6 +99,10 @@ def _variable_domain(v: VariableSpec):
 
 
 def to_dict(t: Template) -> dict[str, Any]:
+    return _template_to_dict(t, frozenset())
+
+
+def _template_to_dict(t: Template, ancestors: frozenset[int]) -> dict[str, Any]:
     from cffg.core.moment_matching import moment_matching_problems
 
     problems = moment_matching_problems(t)
@@ -108,7 +115,10 @@ def to_dict(t: Template) -> dict[str, Any]:
             + "\n  - ".join(conflicts)
         )
     d: dict[str, Any] = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": (
+            _SCOPED_PLATE_VERSION if any(plate.shared_scope for plate in t.plates.values())
+            else SCHEMA_VERSION
+        ),
         "name": t.name,
         "variables": {v.name: _variable_domain(v) for v in _sorted(t.variables)},
         "factors": {
@@ -138,7 +148,10 @@ def to_dict(t: Template) -> dict[str, Any]:
     }
     # Additive: templates without plates serialize byte-identically to before.
     if t.plates:
-        d["plates"] = {name: _plate_to_dict(t.plates[name]) for name in sorted(t.plates)}
+        if id(t) in ancestors:
+            raise ValueError(f"cyclic plate fragment reference to {t.name!r}")
+        parents = ancestors | {id(t)}
+        d["plates"] = {name: _plate_to_dict(t.plates[name], parents) for name in sorted(t.plates)}
     # Additive (cff-x0sv): declared learnables. Structure, not blob data — a
     # model that learns its transitions is a different model from one that
     # does not, so this participates in the structure hash.
@@ -238,10 +251,12 @@ def from_dict(d: dict[str, Any]) -> Template:
     learning_version = d.get("learning_schema_version")
     if learning_version not in (None, "1"):
         raise ValueError(f"unknown learning schema version {learning_version!r}")
-    if d.get("schema_version") != SCHEMA_VERSION:
-        raise ValueError(
-            f"schema version {d.get('schema_version')!r} != supported {SCHEMA_VERSION!r}"
-        )
+    version = d.get("schema_version")
+    if version not in (SCHEMA_VERSION, _SCOPED_PLATE_VERSION):
+        raise ValueError(f"unsupported schema version {version!r}")
+    scoped_plates = any(plate.get("shared_scope") for plate in d.get("plates", {}).values())
+    if scoped_plates != (version == _SCOPED_PLATE_VERSION):
+        raise ValueError("a shared plate scope requires schema version 1.1")
     for factor in d.get("factors", {}).values():
         if "function" in factor:
             resolve_mean_function(FunctionSpec.from_dict(factor["function"]))
@@ -299,7 +314,6 @@ def from_dict(d: dict[str, Any]) -> Template:
             for name, spec in d.get("learnables", {}).items()
         },
         agent=_load_agent(d.get("agent")),
-        schema_version=d["schema_version"],
     )
 
 

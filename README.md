@@ -79,7 +79,7 @@ example.
 
 | Task | Import or entry point | Model and mode | Primary result | Objective or approximation | Runnable example | Main limit |
 |---|---|---|---|---|---|---|
-| [Build the graph IR, compose, plate, and edit](#build-and-compose-models) | `cffg.core`; `cffg.core.compose`; `cffg.core.edits` | Typed variables, factors, ports, constraints, compact plates, transactions | Validated `Template` plus external arrays | Declaration only; compilation selects executable rules | [discrete_agent.py](examples/discrete_agent.py) | **Ready:** only registered factor/constraint combinations execute; expand compact plates before composition |
+| [Build the graph IR, compose, plate, and edit](#build-and-compose-models) | `cffg.core`; `cffg.core.compose`; `cffg.core.edits` | Typed variables, factors, ports, constraints, compact plates, transactions | Validated `Template` plus external arrays | Declaration only; compilation selects executable rules | [discrete_agent.py](examples/discrete_agent.py) | **Ready:** compact plates support scoping and merging. Expand to bond a generated copy or hub port. |
 | [Build a corridor agent](#discrete-planning-and-rolling-agents) | `cffg.build_gridworld`; `CorridorEnv` | Tabular discrete BP/GFE | State/action marginals, BFE/GFE, actions | Exact on eligible ordinary trees; declared GFE for P-substituted planning | [discrete_agent.py](examples/discrete_agent.py) | **Ready:** finite horizon, designed state space, fixed factorization |
 | [Build a general discrete rollout](#discrete-planning-and-rolling-agents) | `cffg.models.build_rollout`; `build_tmaze` | Finite-horizon POMDP/LAIF, fixed or learned A/C/B | `marginals`, `node_beliefs`, goal/parameter readouts | Bethe or declared GFE by construction | [discrete_rollout.py](examples/discrete_rollout.py) | **Ready/bounded:** functional mu3 and transition novelty require their diagnostics |
 | [Build a factored rollout](#discrete-planning-and-rolling-agents) | `build_factored_rollout`; `StateBlockSpec`; `CouplingSpec` | Mean-field state blocks with declared couplings | Per-block and joint-boundary marginals | Same BP/GFE contracts as the selected rollout | [discrete_rollout.py](examples/discrete_rollout.py) | **Ready:** couplings and joint sensors can still scale as Cartesian products |
@@ -100,7 +100,7 @@ example.
 | [Batch matching structures](#batch-extend-render-and-estimate) | `cffg.colony.Colony` | Vmapped iterative states; per-instance exact schedules | One `RunResult` per instance | Each instance keeps its normal engine objective/status | [API pattern](#batch-extend-render-and-estimate) | **Ready/partial:** functional mu3 rejected; exact schedules are per-instance; deterministic mixed GFE offers compiled batching |
 | [Register an ordinary custom factor](#batch-extend-render-and-estimate) | `FactorKernel`; binding classes; `register_kernel` | Single-arena discrete BP/VMP, Gaussian, or scalar EF | Generic marginals, energy, optional `kernel_readouts` | Extension author supplies mathematically valid messages and ledger | [API pattern](#batch-extend-render-and-estimate) | **Pre-1.0 unstable:** specialized/multi-arena variational objects need dedicated engine paths |
 | [Render a model](#batch-extend-render-and-estimate) | `cffg.viz` | Deterministic scene, SVG, or PNG from a template | `Scene`, SVG text, image file | Visualization only; no compile or inference certificate | [API pattern](#batch-extend-render-and-estimate) | **Ready:** PNG needs the `viz` extra; legacy moment syntax is rejected |
-| [Estimate resources](#batch-extend-render-and-estimate) | `cffg.estimate.estimate` | Static state bytes, optional cost analysis and calibration | `Estimate`, summary, predicted seconds | Measurement/planning aid, not a probabilistic objective | [API pattern](#batch-extend-render-and-estimate) | **Partial:** persistent arena bytes are useful; current XLA FLOP/traffic analysis is defective |
+| [Estimate resources](#batch-extend-render-and-estimate) | `cffg.estimate.estimate` | Named state bytes, optional cost analysis and calibration | `Estimate`, summary, predicted seconds | Measurement/planning aid, not a probabilistic objective | [API pattern](#batch-extend-render-and-estimate) | Backend cost fields depend on compiler support |
 
 ## The mental model
 
@@ -219,8 +219,19 @@ For reusable structure:
 
 - `cffg.core.compose` scopes, merges, and chains templates.
 - `PlateSpec`, `expand_plates`, and `plate_observations` declare repeated
-  fragments. Plate fragments cannot nest, and compact plates must be expanded
-  before scoping or merging. For a hub shared by 49 copies, the outer
+  fragments. Scoping and merging retain the compact declaration. For example,
+  scoping plate `cell` under `left` gives its tied blob `A` the name `left/A`
+  and its private blob `B` in copy zero the name `left/cell/0/B`.
+  Compose through declared host ports directly. Call `expand_plates` on the
+  relevant operand first to bond a generated port such as `cell/0/head`
+  or a Broadcast hub. A plate may contain another plate. For example,
+  `room/2/sensor/4/x` is the reading from sensor 4 in room 2. Sensors
+  in room 2 can share one calibration (`room/2/A`) and each have a
+  private prior (`room/2/sensor/4/d`). A calibration declared on the
+  room fragment itself follows the room plate’s tying rule.
+  Each level accepts a tuple of positive dimensions. Its `Chain` axis
+  refers to that tuple, and its `Broadcast` hub can feed an outer bond.
+  For a hub shared by 49 copies, the outer
   `Broadcast` has at most six equality factors from hub to copy and at most
   twelve between copies. Factors inside each copy add to the distance that
   evidence must travel under synchronous flooding. On an Apple M2 Max CPU,
@@ -228,6 +239,16 @@ For reusable structure:
   36.2 images/s singly or 47.7 images/s in batches of 128. For an acyclic
   ordinary BP model, the exact two-pass schedule is also available. It
   processed 263.9 and 273.1 images/s on this classifier.
+
+  You can pass a plate directly to `compile_template`. A 64-by-64 grid with
+  one latent variable and one observed variable per pixel compiled in
+  **0.737 seconds** on an Apple M2 Max CPU with JAX x64 enabled. This was
+  the median of five calls after the first, with a range of 0.732–0.742
+  seconds. The earlier expansion-based compiler took 1.479 seconds on the
+  same fixture. It constructed 8,192 variable records, 8,192 factor records
+  and 4,096 port records. Direct compilation built the 4,096 named DATA
+  ports and 16,384 message slots from the shared pixel declaration, with
+  zero copies of those records.
 - The exact schedule recognizes repeated discrete HMM slices with square transition
   and emission matrices, ternary state equalities, and DATA emission ports. Its
   forward and backward scans return every directed message for the usual
@@ -1123,12 +1144,35 @@ scene = build_scene(template)        # Template -> positioned Scene
 assert to_svg(scene) == svg_text     # Scene -> SVG string
 ```
 
-`cffg.estimate.estimate(engine)` reports persistent arena bytes, a parameter
-total, optional backend cost analysis, and a short calibration extrapolation.
-Use the persistent byte inventory as a planning aid only. The current XLA
-analysis calls an obsolete execution signature, so FLOP and traffic fields may
-be absent; the summary is not peak RSS, compile time, or a reliable cross-model
-performance forecast.
+For a compact plate, inventory the expected array payloads before building the engine.
+
+```python
+from cffg.estimate import estimate_plate_storage
+
+storage = estimate_plate_storage(template, dtype="float32", source_dtype="float64")
+print(storage["state_bytes"], storage["arenas"], storage["parameter_leaves"])
+print(storage["source_bytes"], storage["source_blobs"], storage["topology"])
+```
+
+A tied source vector appears once under its logical owner. If 4,096 categorical
+factors use it, their compiled parameter group holds 4,096 rows. Specify
+`dtype` for the intended JAX execution precision and `source_dtype` for the
+common logical source representation. Both totals count numerical payloads
+in bytes. The estimate requires neither source files nor an expanded model.
+Optional `batch_size` multiplies every State leaf.
+
+For nested plates a child source belongs to each enclosing copy unless the
+enclosing fragment declares that source directly. A matching declaration then
+follows the enclosing plate's tying rule. For example, two cameras in each
+of four rooms can use eight private priors, four room-specific calibrations,
+or one calibration shared across rooms.
+
+The source estimator supports fixed-layout categorical, affine Gaussian and
+scalar conjugate factors with equality, Chain and Broadcast at each level.
+A packer without a known native layout raises `UnknownStorageLayout`. For a
+compiled instance, `cffg.estimate.estimate(engine)` can inventory actual State
+leaf shapes and request the backend's cost analysis or a timing calibration.
+Peak memory during compilation and executable runtime require separate measurements.
 
 ## Experiment checklist
 

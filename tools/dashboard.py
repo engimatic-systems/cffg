@@ -128,7 +128,7 @@ EPIC_FILES = {
         "test_agent_spec.py",
         "test_gaussian_agent.py",
         "test_constraint_flip.py",
-        "test_colony.py",
+        "test_colony.py", "test_colony_spawn.py",
         "test_public_api.py",
         "test_runtime_status.py",
     ],
@@ -197,7 +197,8 @@ EPIC_FILES = {
         "test_axiom_slots.py",
         "test_axiom_evidence.py",
     ],
-    "M16 · Plates": ["test_plates.py"],
+    "M16 · Plates": ["test_plates.py", "test_plate_grid.py", "test_plate_lowering.py",
+                     "test_nested_plates.py", "test_nested_plate_bundle.py", "test_plate_storage.py"],
     "M17 · Constraints": ["test_csp.py"],
     "M14 · Hybrid": [
         "test_mixg.py",
