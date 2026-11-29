@@ -12,7 +12,9 @@ from cffg import Engine, compile_template, load_bundle, save_bundle
 from cffg import intervals as iv
 from cffg.compiler import CompileError
 from cffg.core import BlobRef, FactorSpec, PortRole, PortSpec, Template, VariableSpec
+from cffg.core import PlateSpec, expand_plates
 from cffg.core.serialize import from_json, structure_hash, to_json
+from cffg.interval_plan import IntervalForest
 from cffg.runtime_types import RunStatus
 from test_neural_delta_derivation import Unit, interval_tree
 
@@ -202,6 +204,35 @@ def test_colony_updates_keep_member_parameters_evidence_and_status_separate():
             colony.interval_marginals(j)["y"].log_height,
             ref.interval_marginals(result.state)["y"].log_height,
         )
+
+
+def test_interval_plate_expansion_and_independent_colony_support():
+    fragment, arrays, window = fixture(dtype=np.float32)
+    plate = Template("paired_sensor", plates={"s": PlateSpec(fragment, (2,))})
+    readings = {"s/0/read": window, "s/1/read": window}
+    expected = -2 * np.log(3 / 8)
+    tol = 16 * np.finfo(np.float32).eps
+
+    with jax.enable_x64(False):
+        for template in (plate, expand_plates(plate)):
+            arena = compile_template(template, arrays=arrays)
+            assert isinstance(arena, IntervalForest)
+            assert set(arena.ports) == set(readings)
+            engine = Engine(arena)
+            result = engine.run(engine.bind_data(engine.init_state(), readings), 1, tol=tol)
+            assert result.status is RunStatus.CONVERGED
+            np.testing.assert_allclose(result.fe_trace, [expected], atol=tol, rtol=0)
+
+        colony = Colony()
+        positive = colony.spawn(plate, arrays, observations=readings)
+        impossible = colony.spawn(plate, arrays, observations=readings)
+        colony.bind(impossible, {"s/1/read": window._replace(count=np.zeros(1, np.int32))})
+        results = colony.run(1, tol=tol)
+        assert len(colony.engines) == 1
+        assert results[positive].status is RunStatus.CONVERGED
+        np.testing.assert_allclose(results[positive].fe_trace, [expected], atol=tol, rtol=0)
+        assert results[impossible].status is RunStatus.INFEASIBLE
+        assert results[impossible].fe_trace == (np.inf,)
 
 
 def test_shape_domain_dtype_and_numeric_failures_are_explicit():
