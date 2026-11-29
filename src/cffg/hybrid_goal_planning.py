@@ -1,10 +1,11 @@
-"""Exact action posteriors for bounded switching affine Gaussian planning chains."""
+"""Action inference for switching affine Gaussian planning chains."""
 
 from __future__ import annotations
 
 import math
 import operator
 from dataclasses import dataclass
+from typing import ClassVar
 
 import numpy as np
 
@@ -12,12 +13,18 @@ from cffg.hybrid_goal_chain import extract_chain
 from cffg.hybrid_goal_likelihood import (
     constant_goal_log_density, log_integral, observe, pullback, unit,
 )
+from cffg.runtime_types import RunStatus
+
+
+_EXACT_HORIZON = 15
+_DEFAULT_MAX_PATHS = 4096
 
 
 @dataclass(frozen=True)
 class HybridGoalPlan:
     """Detached host readouts. Energies and joint action-path entropy are in nats."""
 
+    mode: ClassVar[str] = "exact"
     action_probabilities: dict[str, np.ndarray]
     action_log_probabilities: dict[str, np.ndarray]
     path_count: int
@@ -30,6 +37,28 @@ class HybridGoalPlan:
     def free_energy(self) -> float:
         """Exact free energy of the conditioned model, equal to minus log evidence."""
         return -self.log_evidence
+
+
+@dataclass(frozen=True)
+class PairedHybridGoalPlan:
+    """Host marginals and variational energies of a first-order Markov action law."""
+
+    mode: ClassVar[str] = "paired"
+    log_evidence: ClassVar[None] = None
+    action_probabilities: dict[str, np.ndarray]
+    action_log_probabilities: dict[str, np.ndarray]
+    pair_probabilities: dict[tuple[str, str], np.ndarray]
+    expected_goal_nll: float
+    expected_action_nll: float
+    path_entropy: float
+    free_energy: float
+    sweeps: int
+    converged: bool
+    trace: tuple[float, ...]
+
+    @property
+    def status(self) -> RunStatus:
+        return RunStatus.CONVERGED if self.converged else RunStatus.BUDGET_EXHAUSTED
 
 
 def _with_goals(likelihood, goals):
@@ -131,18 +160,45 @@ def _plan(chain, max_paths):
     )
 
 
-def plan_hybrid(arena, state, *, max_paths):
-    """Evaluate live model parameters and bound observations without an iterative solve."""
-    if isinstance(max_paths, (bool, np.bool_)):
-        raise ValueError("max_paths must be a positive integer")
-    try:
-        budget = operator.index(max_paths)
-    except TypeError as error:
-        raise ValueError("max_paths must be a positive integer") from error
-    if budget < 1:
-        raise ValueError("max_paths must be a positive integer")
+def _budget(value, name, minimum):
+    if not isinstance(value, (bool, np.bool_)):
+        try:
+            count = operator.index(value)
+        except TypeError:
+            pass
+        else:
+            if count >= minimum:
+                return count
+    raise ValueError(f"{name} must be an integer >= {minimum}")
+
+
+def plan_hybrid(arena, state, *, mode="auto", max_paths=None, max_sweeps=None):
+    """Select a method from explicit options, the action horizon and live support."""
+    if mode not in ("auto", "paired", "exact"):
+        raise ValueError("mode must be 'auto', 'paired' or 'exact'")
+    if max_paths is not None:
+        if mode == "paired" or max_sweeps is not None:
+            raise ValueError("max_paths applies only to exact mode; max_sweeps applies to paired mode")
+        max_paths = _budget(max_paths, "max_paths", 1)
+        mode = "exact"
+    if max_sweeps is not None:
+        if mode == "exact":
+            raise ValueError("max_sweeps applies only to paired mode")
+        max_sweeps = _budget(max_sweeps, "max_sweeps", 0)
+        mode = "paired"
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise", under="ignore"):
-            return _plan(extract_chain(arena, state), budget)
+            chain = extract_chain(arena, state)
+            if mode == "auto":
+                if len(chain.stages) > _EXACT_HORIZON:
+                    mode = "paired"
+                else:
+                    paths = math.prod(int(np.isfinite(s.log_prior).sum()) for s in chain.stages)
+                    mode = "exact" if paths <= _DEFAULT_MAX_PATHS else "paired"
+            if mode == "exact":
+                return _plan(chain, _DEFAULT_MAX_PATHS if max_paths is None else max_paths)
+            from cffg.hybrid_goal_paired import solve_paired
+
+            return solve_paired(chain, 128 if max_sweeps is None else max_sweeps)
     except (OverflowError, np.linalg.LinAlgError) as error:
-        raise FloatingPointError("exact hybrid goal calculation is numerically unresolved") from error
+        raise FloatingPointError("hybrid goal calculation is numerically unresolved") from error

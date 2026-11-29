@@ -30,7 +30,9 @@ MAX_SWEEPS = 128
 def source_hashes():
     paths = ("tools/paired_goal_benchmark.py", "tools/paired_goal_score.py",
              "tools/compact_goal_score.py", "tools/partial_goal_comparison.py",
-             "tests/hybrid_planning_fixture.py", "uv.lock")
+             "src/cffg/hybrid_goal_chain.py", "src/cffg/hybrid_goal_planning.py",
+             "src/cffg/hybrid_goal_paired.py", "src/cffg/hybrid_goal_innovations.py",
+             "src/cffg/hybrid_goal_likelihood.py", "tests/hybrid_planning_fixture.py", "uv.lock")
     return {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths}
 
 

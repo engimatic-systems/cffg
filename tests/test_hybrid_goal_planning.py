@@ -464,3 +464,21 @@ def test_scoped_rectangular_six_paths_with_root_goal(schedule):
                 paths, priors, goals, (("road/turn", 2), ("road/brake", 3))
             ),
         )
+
+
+def test_planning_options_distinguish_path_and_sweep_budgets():
+    template, arrays, _ = planning_fixture(horizon=1)
+    engine = Engine(compile_template(template, arrays=arrays))
+    state = engine.init_state()
+    for options, diagnostic in (
+        ({"mode": "pair"}, "mode"),
+        ({"mode": "paired", "max_paths": 9}, "max_paths"),
+        ({"mode": "exact", "max_sweeps": 2}, "max_sweeps"),
+        ({"max_paths": 9, "max_sweeps": 2}, "max_paths"),
+        ({"max_paths": 0}, "max_paths"),
+        ({"max_paths": True}, "max_paths"),
+        ({"max_sweeps": -1}, "max_sweeps"),
+        ({"max_sweeps": 0.5}, "max_sweeps"),
+    ):
+        with pytest.raises(ValueError, match=diagnostic):
+            engine.plan_hybrid(state, **options)

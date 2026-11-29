@@ -243,16 +243,22 @@ class Engine:
         return self._ledger.contract
 
     def plan_hybrid(
-        self, state: State, *, max_paths: int = 4096,
-    ) -> _hybrid_goal_planning.HybridGoalPlan:
+        self, state: State, *, mode: str = "auto", max_paths: int | None = None,
+        max_sweeps: int | None = None,
+    ) -> _hybrid_goal_planning.HybridGoalPlan | _hybrid_goal_planning.PairedHybridGoalPlan:
         """Condition a switching affine Gaussian chain on its bound goal DATA.
 
-        Returns exact selector marginals and log evidence using backward
-        likelihoods on the host. The path budget counts only positive-prior
-        sequences. Unsupported models and budgets raise ValueError. Numerical
-        range failures, including unresolved action odds, raise FloatingPointError.
+        Auto uses paired variational inference beyond 15 action steps. Shorter
+        chains (including 15 steps) use exact inference up to 4096 live paths,
+        and paired inference above that cap. Paired inference requires shared
+        A and Q across live actions at each step. A path budget requests exact
+        enumeration (default cap 4096). A sweep budget requests paired
+        inference (default 128). The paired result exposes convergence, adjacent action marginals
+        and variational free energy. Numerical range failures raise FloatingPointError.
         """
-        return _hybrid_goal_planning.plan_hybrid(self.arena, state, max_paths=max_paths)
+        return _hybrid_goal_planning.plan_hybrid(
+            self.arena, state, mode=mode, max_paths=max_paths, max_sweeps=max_sweeps,
+        )
 
     def hybrid_gfe_diagnostics(
         self, state: State

@@ -723,21 +723,27 @@ exhaustive regime-sequence enumeration (measured gap with headroom — never
 pretending assumed-density equals exact). Observed mixture outputs are a
 compile error in v1; emissions route through plain `gaussian_linear` nodes.
 
-`Engine.plan_hybrid(state)` conditions an entire supported switching affine
-chain. `hybrid_goal_chain` identifies factors and edges from the compiled
-plan and reads the live point parameters and bound Gaussian DATA. The
-host-side `hybrid_goal_likelihood` carries a square-root residual and a log
-scale through each normalized affine transition. It combines independent
-goal readings at a state and can carry zero precision along any unconstrained
-direction. `hybrid_goal_planning` expands supported suffixes in reverse time,
-integrates over the initial belief, then sums complete path log weights to
-obtain each action marginal, the observed log evidence and its energy terms.
-The explicit path budget bounds enumeration before allocating the path
-frontier. Both ordinary Engine schedules use this same planning method on
-the current single-instance State. Its result owns the exact path readouts
-separately from the existing iterative Gaussian message arrays and ledger.
-Model bundles carry the ordinary factors and parameters.
-[Derivation](DERIVATIONS.md#d34-exact-backward-likelihoods-for-switching-affine-chains)
+`Engine.plan_hybrid(state)` reads one supported chain from live parameters
+and bound Gaussian DATA via `hybrid_goal_chain`. Both ordinary Engine
+schedules use this host planning API. The serialized template supplies the
+factors, selectors and observation roles. The default dispatcher reads the
+ordered action horizon and current live support on each call. Auto selects
+paired inference above 15 steps. At 15 steps or fewer it selects exact
+inference when the live path count fits the default cap and paired otherwise.
+
+For shared per-stage transition matrices and covariances, `hybrid_goal_innovations`
+prepares Gaussian innovation terms and `hybrid_goal_paired` minimizes the
+D3.6 variational objective with a first-order Markov distribution over actions.
+It returns named marginals, adjacent pairs, an absolute variational score and
+a convergence status. Work per sweep is linear in horizon at fixed dimensions.
+Paired admission rejects action-dependent A or Q within a stage. The exact
+method also handles those dynamics. `hybrid_goal_likelihood` carries square-root
+residuals and their log scales through normalized transitions. `hybrid_goal_planning` sums supported
+path weights under an explicit cap and returns exact marginals and log evidence.
+Both methods produce detached host readouts. Engine state and its iterative
+message ledger are separate from these planning results.
+[Paired derivation](DERIVATIONS.md#d36-adjacent-action-pairs-for-shared-affine-dynamics)
+and [exact derivation](DERIVATIONS.md#d34-exact-backward-likelihoods-for-switching-affine-chains).
 
 `mixg._collapse` owns an internal `CollapseResult` with numerical validity.
 It checks supported weights, actual computed component moments, the collapsed

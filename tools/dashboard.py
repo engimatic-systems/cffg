@@ -95,6 +95,7 @@ EPIC_FILES = {
         "test_mixture_evidence.py",
         "test_hybrid_planning.py",
         "test_hybrid_goal_planning.py", "test_hybrid_goal_likelihood.py",
+        "test_hybrid_goal_paired.py", "test_hybrid_goal_horizon.py",
         "test_cstr_planning.py",
         "test_cstr_envelope.py",
         "test_cstr_runtime.py", "test_directed_chain_plan.py", "test_directed_chain_run.py",

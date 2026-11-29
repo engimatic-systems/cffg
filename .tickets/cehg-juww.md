@@ -67,3 +67,11 @@ Validation: uv run python tools/compact_goal_score.py; uv run pytest -q tools/co
 **2026-11-28T22:09:19Z**
 
 The paired-action research child cpag-je1u passed both two-step checks on 7fd5dcb. Each sweep scales linearly with horizon at fixed dimensions and cost about twice the independent-action sweep. The 15-step energy improved for both goals, and a three-step endpoint example proves a limitation even at the best Markov solution. D3.6, the child ticket and its reproducible benchmark describe the boundary. Public integration remains open.
+
+**2026-11-29T01:47:50Z**
+
+Cooper approved promoting the first-order Markov action approximation to Engine.plan_hybrid and stopping further research. Implement paired mode for shared A and Q on the supported labels at each time. Use paired by default for eligible chains, retain exact mode and existing explicit path-budget calls. Return approximate free energy, adjacent pairs and convergence or budget status. Architecture paths: factor semantics and runtime numerical/status invariant. Host Engine is the entry point; declared source, live parameters, data masks, serialized reloads, sparse support, float32/64 and >4096 steps need coverage. Both schedules feed the same host planner. Colony, RollingAgent, JIT, training and Engine.run ledger are outside this API change. Qualify before closing.
+
+**2026-11-29T01:50:48Z**
+
+Cooper clarified the default. Count action steps: H > 15 selects paired, even for a single live path. Through H = 15, preserve bounded exact inference when the path count fits; otherwise use paired on eligible chains. A path budget by itself retains the previous explicit exact request, and a sweep budget requests paired. Refuse unsupported paired geometry without launching enumeration. Exercise H15/H16 as well as dense support on the short side.

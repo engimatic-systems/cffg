@@ -35,9 +35,9 @@ class HybridGoalChain(NamedTuple):
 
 def _admit_arena(arena):
     if arena.has_declared_constraints:
-        raise ValueError("exact hybrid chains require unconstrained sum-product factors")
+        raise ValueError("hybrid planning chains require unconstrained sum-product factors")
     if arena.semiring != "sum":
-        raise ValueError("exact hybrid chains require sum-product")
+        raise ValueError("hybrid planning chains require sum-product")
     for field in (
         "dirichlet_groups", "constraint_groups", "recurrence_groups",
         "recurrence_components", "prec_groups", "ef_groups", "ef_data",
@@ -46,9 +46,9 @@ def _admit_arena(arena):
         "gaussian_taps", "data_slots",
     ):
         if len(getattr(arena, field)):
-            raise ValueError(f"exact hybrid chains do not support {field}")
+            raise ValueError(f"hybrid planning chains do not support {field}")
     if not arena.mix_groups:
-        raise ValueError("exact hybrid chains require a mixture transition")
+        raise ValueError("hybrid planning chains require a mixture transition")
 
 
 def _require_builtin(group, name):
@@ -171,7 +171,7 @@ def extract_chain(arena, state) -> HybridGoalChain:
         if group.type == "gaussian":
             _require_builtin(group, "gaussian")
             if root is not None or len(group.members) != 1 or group.roles != ("out",):
-                raise ValueError("exact hybrid chains require one Gaussian root")
+                raise ValueError("hybrid planning chains require one Gaussian root")
             dim, = group.dims
             mean = _parameter(state, group, "m", (dim,))[0]
             cov = _covariance(_parameter(state, group, "W", (dim, dim)), group.name)[0]

@@ -646,13 +646,13 @@ point can vary. A fixed point can be a poor fit to a correlated action
 posterior. The compact candidate's objective belongs to this variational
 family. Ordinary `Engine.run` continues to use the D3 mixture ledger.
 
-### D3.6 Adjacent action pairs for shared affine dynamics (research)
+### D3.6 Adjacent action pairs for shared affine dynamics
 
 **In plain English.** A plan can call for a left push followed by a right push,
 or a right push followed by a left push. Reporting only the odds of each push
 loses that instruction. Give each action a distribution conditional on the
 preceding action. Overlapping pairs then agree about their shared action.
-The calculation in `tools/paired_goal_score.py` uses the same observed affine
+The paired calculation in `Engine.plan_hybrid` uses the same observed affine
 Gaussian model as D3.5. It can encode any two-step action distribution.
 
 Write $K_t(k\mid j)$ for an action conditional, using a single dummy
@@ -703,7 +703,7 @@ in time order. Each coordinate minimizes the declared objective conditional
 on the others. At fixed state and observation dimensions a sweep and score
 take $O(TK^2)$ work for $T$ steps and $K$ live actions. A fixed point
 certifies neither a global minimum nor a bound on the required sweep count.
-The research solver reports budget exhaustion and raises on unrepresentable
+The paired solver reports budget exhaustion and raises on unrepresentable
 positive conditional or adjacent probabilities.
 
 **Bad news for delayed coordination.** In a three-step example the transition
