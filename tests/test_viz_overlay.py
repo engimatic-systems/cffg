@@ -320,6 +320,44 @@ def test_iterative_transition_constraint_and_mean_field_ownership():
     }
 
 
+def _arrow_bounds(arrow):
+    tx, ty = arrow.tip
+    dx, dy = arrow.direction
+    bx, by = tx - dx * arrow.size, ty - dy * arrow.size
+    return (
+        min(tx, bx) - abs(dy) * arrow.size / 2,
+        min(ty, by) - abs(dx) * arrow.size / 2,
+        max(tx, bx) + abs(dy) * arrow.size / 2,
+        max(ty, by) + abs(dx) * arrow.size / 2,
+    )
+
+
+def test_gaussian_schedule_clears_the_rendered_domain_captions_and_rings():
+    from test_kalman import _disjoint
+
+    from cffg.models.kalman import lgssm
+    from cffg.viz import SvgStyle, to_svg
+    from cffg.viz.scene import Terminal
+
+    state = np.eye(4)
+    model = lgssm(3, state, .1 * state, state[[0, 2]], np.eye(2), np.zeros(4), state)
+    template, _, overlay = overlay_for(model)
+    style = SvgStyle(label_size=14, tiny_size=15, bead_r=9)
+    scene = build_scene(template, overlay=overlay, svg_style=style)
+    assert render_svg(template, svg_style=style, overlay=overlay) == to_svg(scene, style)
+    arrows = [item for item in scene.items if isinstance(item, MessageArrow)]
+    assert arrows and {a.ref for a in arrows} == {event.wire_ref for event in overlay.events}
+    labels = scene.labels()
+    assert {"ℝ²", "ℝ⁴"} <= {label.text for label in labels}
+    rings = [t for t in scene.items if isinstance(t, Terminal) and t.ring_radius]
+    assert rings and all(t.ring_radius == style.bead_r + 3 for t in rings)
+    obstacles = [label.bounds for label in labels]
+    for t in rings:
+        r = t.ring_radius + style.stroke_width / 2
+        obstacles.append((t.x - r, t.y - r, t.x + r, t.y + r))
+    assert all(_disjoint(_arrow_bounds(arrow), box) for arrow in arrows for box in obstacles)
+
+
 def test_wire_direction_on_detour_and_svg_titles_and_markers(tmp_path):
     import xml.etree.ElementTree as ET
 
@@ -349,13 +387,7 @@ def test_wire_direction_on_detour_and_svg_titles_and_markers(tmp_path):
             for (x, y), (u, v) in zip(path.points, path.points[1:])
         )
         detours += len(path.points) > 2
-        bx, by = tx - dx * arrow.size, ty - dy * arrow.size
-        extent = (
-            min(tx, bx) - abs(dy) * arrow.size / 2,
-            min(ty, by) - abs(dx) * arrow.size / 2,
-            max(tx, bx) + abs(dy) * arrow.size / 2,
-            max(ty, by) + abs(dx) * arrow.size / 2,
-        )
+        extent = _arrow_bounds(arrow)
         for item in (
             scene.by_ref(arrow.ref)
             + scene.by_ref(arrow.source_ref)

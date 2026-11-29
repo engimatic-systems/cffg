@@ -55,7 +55,7 @@ def render_svg(
     *,
     level: int = FULL_COMPRESSION,
     layout_style: LayoutStyle = LayoutStyle(),
-    svg_style: SvgStyle = SvgStyle(),
+    svg_style: SvgStyle | None = None,
     overlay: ScheduleOverlay | None = None,
 ) -> str:
     """Template -> SVG string at the given compression level (0..4)."""
@@ -65,11 +65,14 @@ def render_svg(
 
 def build_scene(
     template: Template, *, level: int = FULL_COMPRESSION, style: LayoutStyle = LayoutStyle(),
-    offsets=None, overlay: ScheduleOverlay | None = None, svg_style: SvgStyle = SvgStyle(),
+    offsets=None, overlay: ScheduleOverlay | None = None, svg_style: SvgStyle | None = None,
 ) -> Scene:
     """Lay out a Template; use to_svg to serialize the resulting Scene."""
     if not isinstance(template, Template):
         raise TypeError("build_scene expects a Template; use to_svg(scene) for a Scene")
+    if svg_style is not None:
+        style = replace(style, label_size=svg_style.label_size, caption_size=svg_style.tiny_size,
+                        continuous_terminal_radius=svg_style.bead_r)
     diagram = derive(template)
     if diagram.nodes:
         scene = layout(diagram, present(diagram, level), style, offsets=offsets)
@@ -82,7 +85,7 @@ def build_scene(
 
         if structure_hash(template) != overlay.structure:
             raise ValueError("schedule overlay belongs to a different template structure")
-        scene = add_arrows(scene, diagram, overlay, svg_style)
+        scene = add_arrows(scene, diagram, overlay, svg_style or SvgStyle())
     if template.plates:
         scene = _attach_plates(template, scene, level, style)
     return scene
@@ -146,14 +149,14 @@ def save_png(
 # --------------------------------------------------------------------------
 
 
-def to_svg(scene: Scene, style: SvgStyle = SvgStyle()) -> str:
+def to_svg(scene: Scene, style: SvgStyle | None = None) -> str:
     """Serialize a laid-out Scene; use render_svg for a Template."""
     if not isinstance(scene, Scene):
         raise TypeError(
             "to_svg expects a Scene; use render_svg(template) or "
             "to_svg(build_scene(template)) for a Template"
         )
-    s = style
+    s = style or SvgStyle()
     if scene.wire_corner_limit is not None and s.corner_r > scene.wire_corner_limit:
         s = replace(s, corner_r=scene.wire_corner_limit)
     parts = [
@@ -181,7 +184,13 @@ def to_svg(scene: Scene, style: SvgStyle = SvgStyle()) -> str:
             )
         parts.append("</defs>")
     for item in scene.items:
-        parts.append(_render_item(item, s))
+        item_style = s
+        if style is None:
+            if isinstance(item, Path) and item.label and s.label_size != item.label_size:
+                item_style = replace(s, label_size=item.label_size)
+            elif isinstance(item, Terminal) and item.label and s.tiny_size != item.label_size:
+                item_style = replace(s, tiny_size=item.label_size)
+        parts.append(_render_item(item, item_style))
     parts += ["</g>", "</svg>"]
     return "\n".join(p for p in parts if p) + "\n"
 
@@ -224,6 +233,12 @@ def _render_item(item, s: SvgStyle) -> str:
                 f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="{s.label_size}" '
                 f'font-style="italic" stroke="none" fill="{s.stroke}">'
                 f"{_mathify(item.label, s.label_size)}</text>"
+            )
+        if domain := item.domain_label:
+            label += (
+                f'<text x="{domain.x:.1f}" y="{domain.y:.1f}" font-size="{domain.size}" '
+                f'font-style="italic" stroke="none" fill="{s.stroke}" '
+                f'text-anchor="{domain.anchor}">{escape(domain.text)}</text>'
             )
         dash = ' stroke-dasharray="4 3"' if item.dashed else ""
         return f'<path d="{d}"{dash}/>{label}'
@@ -284,6 +299,8 @@ def _bead(item: Bead, s: SvgStyle) -> str:
 
 
 def _terminal(item: Terminal, s: SvgStyle) -> str:
+    ring = item.ring_radius
+    r = item.radius if ring is not None else s.bead_r
     if item.kind is TerminalKind.POINTMASS:
         h = s.terminal_size / 2
         mark = (
@@ -293,19 +310,23 @@ def _terminal(item: Terminal, s: SvgStyle) -> str:
         lx, ly = item.x, item.y - h - 5
     elif item.kind is TerminalKind.DATA:
         mark = (
-            f'<circle cx="{item.x:.1f}" cy="{item.y:.1f}" r="{s.bead_r:.1f}" '
+            f'<circle cx="{item.x:.1f}" cy="{item.y:.1f}" r="{r:.1f}" '
             f'fill="{s.stroke}"/>'
-            f'<text x="{item.x:.1f}" y="{item.y:.1f}" font-size="{s.bead_r * 1.7:.1f}" '
+            f'<text x="{item.x:.1f}" y="{item.y:.1f}" font-size="{r * 1.7:.1f}" '
             'stroke="none" fill="#ffffff" text-anchor="middle" '
             f'dominant-baseline="central">{_BEAD_SYMBOLS["delta"]}</text>'
         )
-        lx, ly = item.x, item.y + s.bead_r + 11
+        lx, ly = item.x, item.y + r + 11
     else:  # OPEN: dangling edge terminated by an (empty) bead, §5.2
         mark = (
-            f'<circle cx="{item.x:.1f}" cy="{item.y:.1f}" r="{s.bead_r:.1f}" '
+            f'<circle cx="{item.x:.1f}" cy="{item.y:.1f}" r="{r:.1f}" '
             'fill="#ffffff"/>'
         )
-        lx, ly = item.x, item.y + s.bead_r + 11
+        lx, ly = item.x, item.y + r + 11
+    if ring is not None:
+        mark = f'<circle cx="{item.x:.1f}" cy="{item.y:.1f}" r="{ring:.1f}" fill="none"/>' + mark
+    if item.label_at is not None:
+        lx, ly = item.label_at
     label = (
         f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="{s.tiny_size}" stroke="none" '
         f'fill="{s.stroke}" text-anchor="middle" font-style="italic">'

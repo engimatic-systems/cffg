@@ -5,8 +5,12 @@ from collections import defaultdict
 from dataclasses import replace
 from math import copysign
 
-from cffg.viz.diagram import NodeEnd, TerminalEnd
+from cffg.viz.diagram import NodeEnd
+from cffg.viz.labels import CaptionSpace
 from cffg.viz.scene import Bead, Box, EllipsisMark, MessageArrow, Path, Terminal
+
+
+_ARROW_SIZES = (6.0, 4.0, 2.0, 1.0)
 
 
 def _extent(item, style):
@@ -18,21 +22,13 @@ def _extent(item, style):
             item.y + item.h / 2,
         )
     if isinstance(item, (Bead, Terminal, EllipsisMark)):
-        r = (
-            13
-            if isinstance(item, EllipsisMark)
-            else max(style.bead_r, style.terminal_size / 2)
-        )
+        if isinstance(item, EllipsisMark):
+            r = 13
+        elif isinstance(item, Terminal) and item.ring_radius is not None:
+            r = item.ring_radius + style.stroke_width / 2
+        else:
+            r = max(style.bead_r, style.terminal_size / 2)
         return item.x - r, item.y - r, item.x + r, item.y + r
-    if isinstance(item, Path) and item.label_at:
-        x, y = item.label_at
-        # Wire labels begin at their SVG text anchor and sit on its baseline.
-        return (
-            x,
-            y - style.label_size,
-            x + style.label_size * len(item.label),
-            y + style.label_size / 3,
-        )
     return None
 
 
@@ -61,7 +57,7 @@ def _place(parts, forward, obstacles, clearance):
     """Choose the closest free point to three quarters of the directed arclength."""
     total = sum(abs(end - start) for _, _, start, end, _, _ in parts)
     preferred = total * (0.75 if forward else 0.25)
-    for size in (6.0, 4.0, 2.0, 1.0):
+    for size in _ARROW_SIZES:
         if size / 2 > clearance:
             continue
         candidates = []
@@ -107,8 +103,13 @@ def _place(parts, forward, obstacles, clearance):
 
 def add_arrows(scene, diagram, overlay, style):
     by_ref = defaultdict(list)
+    obstacles = CaptionSpace(clearance=0)
+    for label in scene.labels():
+        obstacles.reserve(label.bounds)
     for item in scene.items:
         by_ref[item.ref].append(item)
+        if rect := _extent(item, style):
+            obstacles.reserve(rect)
     events = defaultdict(list)
     for event in overlay.events:
         events[
@@ -124,13 +125,14 @@ def add_arrows(scene, diagram, overlay, style):
     for (ref, source, role, target, gfe), steps in events.items():
         wire = diagram.wires[ref]
         paths = [p for p in by_ref[ref] if isinstance(p, Path)]
-        refs = {ref, source, target}
-        for end in wire.ends:
-            if isinstance(end, TerminalEnd):
-                refs.add(end.ref)
-        obstacles = [
-            rect for r in refs for item in by_ref[r] if (rect := _extent(item, style))
-        ]
+        nearby = set()
+        half_width = max(_ARROW_SIZES) / 2
+        for path in paths:
+            for (x, y), (u, v) in itertools.pairwise(path.points):
+                nearby.update(obstacles.overlaps((
+                    min(x, u) - half_width, min(y, v) - half_width,
+                    max(x, u) + half_width, max(y, v) + half_width,
+                )))
         first = wire.ends[0]
         forward = (
             isinstance(first, NodeEnd)
@@ -141,7 +143,7 @@ def add_arrows(scene, diagram, overlay, style):
         tip, direction, size = _place(
             _straight_parts(paths, clearance),
             forward,
-            obstacles + occupied[ref],
+            [*nearby, *occupied[ref]],
             clearance,
         )
         x, y = tip

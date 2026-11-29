@@ -6,6 +6,7 @@ visual change, regenerate with:
     CFFG_UPDATE_GOLDENS=1 uv run pytest tests/test_viz_svg.py
 """
 
+from collections import Counter
 import os
 import xml.etree.ElementTree as ET
 from dataclasses import replace
@@ -64,6 +65,72 @@ def test_render_is_deterministic(tmaze):
     assert render_svg(tmaze) == render_svg(tmaze)
 
 
+def test_svg_uses_each_scene_caption_once_including_repeated_blob_refs():
+    from test_kalman import F, H, M0, P0, Q, R, lgssm
+
+    template, _ = lgssm(3, F, Q, H, R, M0, P0)
+    scene = build_scene(template, level=4)
+    labels = scene.labels()
+    blob_refs = Counter(label.ref for label in labels if label.ref.startswith("blob:"))
+    assert any(count > 1 for count in blob_refs.values())
+
+    expected = Counter((label.text, f"{label.x:.1f}", f"{label.y:.1f}", label.size, label.anchor)
+                       for label in labels)
+    texts = elements(to_svg(scene), "text")
+    actual = Counter(("".join(node.itertext()), node.get("x"), node.get("y"),
+                      float(node.get("font-size")), node.get("text-anchor", "start"))
+                     for node in texts if node.get("font-style") == "italic"
+                     and node.get("dominant-baseline") is None)
+    assert actual == expected
+
+
+@pytest.mark.parametrize("role", ["prior", "goal", None])
+def test_continuous_open_ring_and_full_dimension_scale(role):
+    from cffg.core import BlobRef, FactorSpec, PortRole, PortSpec, Template, VariableSpec
+    from cffg.viz import derive
+    from cffg.viz.diagram import TerminalKind
+    from cffg.viz.scene import Path, Terminal
+    from test_kalman import _check_domain_geometry
+
+    template = Template("gaussian-open-domains")
+    for name, dimension in (("x", 1), ("latent", 128)):
+        template.variables[name] = VariableSpec(name, dim=dimension)
+        blobs = {role: f"{role}_{name}" for role in ("mean", "cov")}
+        template.factors[name] = FactorSpec(name, "gaussian", {"out": name}, param_blobs=blobs)
+        template.blobs.update({blob: BlobRef(blob, f"{blob}.npy") for blob in blobs.values()})
+        if role is not None:
+            template.ports[name] = PortSpec(name, name, PortRole(role))
+    for name in template.variables:
+        assert derive(template).wires[f"var:{name}"].label == name
+
+    for level in range(5):
+        scene = build_scene(template, level=level)
+        assert _finite_scene_points(scene)
+        svg = to_svg(scene)
+        texts = Counter("".join(node.itertext()) for node in elements(svg, "text"))
+        groups = {g.findtext("{*}title"): g for g in elements(svg, "g")}
+        for name, dimension, value in (("x", 1, "ℝ¹"), ("latent", 128, "ℝ¹²⁸")):
+            ref = f"var:{name}"
+            path, = [item for item in scene.by_ref(ref) if isinstance(item, Path)]
+            assert path.label == name and path.domain_label.text == value and texts[value] == 1
+            _check_domain_geometry(scene, path)
+            end = f"port:{name}" if role is not None else ref
+            terminal, = [item for item in scene.by_ref(end) if isinstance(item, Terminal)]
+            assert (terminal.kind, terminal.dimension) == (TerminalKind.OPEN, dimension)
+            group = groups[end]
+            outer, inner = group.findall("{*}circle")
+            assert outer.get("fill") == "none" and inner.get("fill") == "#ffffff"
+            assert float(outer.get("r")) == terminal.ring_radius > float(inner.get("r"))
+            assert (outer.get("cx"), outer.get("cy")) == (inner.get("cx"), inner.get("cy"))
+
+
+def _finite_scene_points(scene):
+    from math import isfinite
+    from cffg.viz.layout import _item_points
+
+    return all(isfinite(coordinate) for item in scene.items for point in _item_points(item) for coordinate in point)
+
+
 def test_svg_entrypoints_explain_template_and_scene_inputs(tmaze):
     scene = build_scene(tmaze)
     assert to_svg(scene) == render_svg(tmaze)
@@ -93,11 +160,13 @@ def test_gridworld_renders(viz_gallery):
 @pytest.mark.parametrize(
     "name,level",
     [("hmm_slice", 0), ("hmm_slice", 4), ("tmaze", 4),
+     ("lgssm_domain", 0), ("lgssm_domain", 4),
      ("gaussian_linear", 0), ("gaussian_linear", 4),
      ("gaussian_mixture_linear", 0), ("gaussian_mixture_linear", 4),
      ("fig23_overlay", 4), ("fig24_overlay", 4), ("fig27_overlay", 4)],
 )
 def test_golden(name, level, hmm_slice, tmaze, viz_gallery):
+    from test_kalman import domain_lgssm
     from test_viz_layout import gaussian_junction
 
     overlay = None
@@ -122,8 +191,12 @@ def test_golden(name, level, hmm_slice, tmaze, viz_gallery):
         elif name == "fig24_overlay":
             step = next(e.step for e in overlay.events if e.gfe and e.source_role == "in")
             overlay = overlay.select_step(step)
+    elif name.startswith("gaussian"):
+        template = gaussian_junction(name)
+    elif name == "lgssm_domain":
+        template = domain_lgssm()
     else:
-        template = gaussian_junction(name) if name.startswith("gaussian") else {"hmm_slice": hmm_slice, "tmaze": tmaze}[name]
+        template = {"hmm_slice": hmm_slice, "tmaze": tmaze}[name]
     svg = render_svg(template, level=level, overlay=overlay)
     viz_gallery(svg, tag=f"{name}, level {level}")
     path = GOLDEN / f"{name}_l{level}.svg"
