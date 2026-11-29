@@ -1,6 +1,6 @@
 ---
 id: cehg-juww
-status: in_progress
+status: closed
 deps: [cpgh-tday]
 links: [cpgh-81gw]
 created: 2026-11-28T21:32:42Z
@@ -89,3 +89,11 @@ Validation at 6327bd3: canonical dashboard short suite 2888 passed, zero failure
 **2026-11-29T02:10:04Z**
 
 Cooper replaced the H=15 cutoff before merge. Use the proposed 64 supported paths as the automatic exact-first threshold. For larger models, shared live A and Q permit paired inference; switching A or Q require exact enumeration up to max_paths (default 4096), then explicit refusal. Explicit exact stays available with a suitable path budget. In auto a supplied path budget caps enumeration and a sweep budget limits the paired solver if selected. They can be supplied together. Validate the capability on the live model, sparse priors, long singleton slices, inclusive boundaries and both explicit modes. Same runtime/status and host planning change path as the original ticket. Both Engine schedules share this dispatcher; solver objectives, JIT, Colony and serialization require no changes.
+
+**2026-11-29T02:22:44Z**
+
+The revised dispatcher shipped on review head 473ab3e. With default budgets, a shared chain with 64 live paths uses exact and one with 65 uses paired. With three choices per step, 27 paths use exact and 81 use paired. A sparse sixteen-step chain with only four live paths now uses exact. Changing a selector's live prior through set_params activates an action-specific covariance and changes the route from paired (128 paths) to exact (192). Budget arguments in auto cap the selected method. Select mode="exact" to force the reference calculation and mode="paired" to request the variational result directly.
+
+Both action-specific matrices and action-specific covariances selected exact on real 128-path problems. A separate real 4096-path switching-covariance run matched the analytic first-action marginal to 7.8e-16. Excess-budget switching models raise before Gaussian path enumeration; raising max_paths admits the larger switching model. Sixty-four is a dispatch choice, not a latency guarantee. The solver arithmetic and documented delayed-dependence limitation remain those of D3.6.
+
+Final gate on 473ab3e passed all 2894 default tests with four workers in 411.318 seconds. Focused planning, likelihood, horizon and README selection: 61 passed; separate opt-in 4097-step analytic check passed. Ticket closed under the revised criteria.
