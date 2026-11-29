@@ -23,6 +23,7 @@ from cffg.core.edits import (
     RemoveFactor,
     ReplaceFactor,
     action_from_dict,
+    action_to_dict,
     apply_edits,
     bundle_from_json,
     bundle_to_json,
@@ -52,9 +53,16 @@ def test_bundle_round_trips_through_json(hmm_slice):
     assert to_dict(direct) == to_dict(via_json)
 
 
-def test_exponential_family_variable_survives_edit_bundle():
-    actions = [AddVariable(VariableSpec("rate", ef="gamma"))]
-    assert bundle_from_json(bundle_to_json(actions)) == actions
+@pytest.mark.parametrize("domain", [
+    {"cardinality": 3},
+    {"dim": 2},
+    {"ef": "gamma"},
+    {"interval_dim": 2, "interval_capacity": 8},
+])
+def test_add_variable_preserves_its_domain_in_the_edit_bundle(domain):
+    action = AddVariable(VariableSpec("x", **domain))
+    assert action_to_dict(action) == {"action": "add_variable", "spec": {"name": "x", **domain}}
+    assert bundle_from_json(bundle_to_json([action])) == [action]
 
 
 def test_check_edits_reports_without_raising(hmm_slice):

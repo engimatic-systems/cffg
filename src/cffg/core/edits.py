@@ -338,11 +338,9 @@ def _spec_to_dict(spec) -> dict:
     from cffg.core.ir import ConstraintSpec, PortSpec, VariableSpec as VS
 
     if isinstance(spec, VS):
-        if spec.dim:
-            return {"name": spec.name, "dim": spec.dim}
-        if spec.ef:
-            return {"name": spec.name, "ef": spec.ef}
-        return {"name": spec.name, "cardinality": spec.cardinality}
+        from cffg.core.serialize import _variable_domain
+
+        return {"name": spec.name, **_variable_domain(spec)}
     if isinstance(spec, FactorSpec):
         return {
             "name": spec.name,
