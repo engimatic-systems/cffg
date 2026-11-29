@@ -1,6 +1,6 @@
 ---
 id: cgs-grsh
-status: in_progress
+status: closed
 deps: []
 links: [cff-gjjk, cml-hj19]
 created: 2026-11-29T06:07:31Z
@@ -35,3 +35,13 @@ A Studio goal editor and evaluation on a particular control task can use the sam
 ## Definitions
 
 A nat is a unit of log probability. A utility difference of one nat gives preference odds of e to one. A hard mask assigns zero goal probability to a named outcome index. The epistemic term values information gained from a future observation.
+
+## Notes
+
+**2026-11-29T06:25:53Z**
+
+Delivered in e4fbd4b. The README section “Categorical goals in nats” contains the tested gridworld example. GoalSpec owns utility conversion. Existing template, bundle and inference paths consume the result. The audit uses the resolved parameter sources once, including per-copy file, initializer and array overrides.
+
+What can a categorical observation tell the agent? Its information gain is bounded by its outcome entropy. For fixed channels the hidden input entropy is a second bound. For an uncertain Dirichlet channel, state and parameter information together are bounded by log(number of outcomes). See the discrete GFE energy in rules.py and the expected-span and learned-channel checks in tests/test_model_lint.py. The audit identifies possible local tradeoffs. Downstream state reachability and whole-policy safety require a model-specific analysis.
+
+55 focused checks passed. Coverage includes 4,096 outcomes, exact masked support after float32 bundle restore, large integer utility offsets, and an independent posterior/free-energy oracle. The canonical four-worker short suite on e4fbd4b passed 3,451 tests in 625.559 seconds. The default gate excludes opt-in slow cases.
