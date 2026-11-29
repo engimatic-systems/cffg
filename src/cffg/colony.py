@@ -59,6 +59,22 @@ def _declarations(template):
     )
 
 
+def _same_learning_plans(current, previous):
+    """Compare structural declarations, including any learned transition support."""
+    if len(current) != len(previous):
+        return False
+    for a, b in zip(current, previous):
+        if a.transition_support is not b.transition_support:
+            if not np.array_equal(a.transition_support, b.transition_support):
+                return False
+            # Dataclass equality can compare the remaining fields once both
+            # masks reference the same verified value.
+            a = replace(a, transition_support=b.transition_support)
+        if a != b:
+            return False
+    return True
+
+
 def _providers():
     from cffg.core.ir import FACTOR_TYPES
     from cffg.kernels import KERNELS
@@ -140,7 +156,8 @@ class Colony:
         else:
             data = cached.resolve(template, arrays)
             compatible = next(
-                (entry for entry in matching if data.learn_plans == entry.resolved.learn_plans), None
+                (entry for entry in matching
+                 if _same_learning_plans(data.learn_plans, entry.resolved.learn_plans)), None
             )
             if compatible is None:
                 # Learning schemas are part of the executable even when a

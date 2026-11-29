@@ -259,3 +259,19 @@ def test_shared_plate_scope_rebinds_current_initializers_without_relowering(monk
     np.testing.assert_array_equal(state.messages, reference.messages)
     assert any(not np.array_equal(value, state.params[key]) for key, value in first_params.items())
     assert next(iter(colony.engines.values())).arena.learn_plans == fresh.arena.learn_plans
+
+
+def test_changing_transition_cache_respects_structural_support():
+    from test_changing_transition_learning import OWNER, model
+
+    colony = Colony()
+    for sparse, expected_engines in ((True, 1), (True, 1), (False, 2), (True, 2)):
+        source, arrays = model(.2, sparse=sparse, dtype=np.float32)(
+            steps=1, past=0, learn=(OWNER,), epistemic_b=True
+        )
+        member = colony.spawn(source, arrays)
+        assert len(colony.engines) == expected_engines
+        engine = colony.engines[colony.instances[member].key]
+        reference = compiler.compile_template(source, arrays=arrays)
+        plan, = engine.arena.learn_plans
+        np.testing.assert_array_equal(plan.transition_support, reference.learn_plans[0].transition_support)
