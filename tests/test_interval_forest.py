@@ -163,8 +163,8 @@ def test_interval_lint_and_categorical_sensing(monkeypatch):
     from cffg import compiler
     from cffg.core.model_lint import LintFinding
 
-    def findings(template):
-        assert template.name == "piecewise_sensor"
+    def findings(template, arrays=None):
+        assert template.name == "piecewise_sensor" and arrays is None
         return (LintFinding("fixture", "sensor", "post-assembly finding"),)
 
     monkeypatch.setattr(compiler, "_lint_validated", findings)

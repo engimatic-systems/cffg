@@ -48,6 +48,7 @@ def resolve_compile_data(
     specialized: SpecializedPlanDrafts,
     *,
     reuse: ResolvedCompileData | None = None,
+    capture_sources: dict[str, np.ndarray] | None = None,
 ) -> ResolvedCompileData:
     """Resolve once; publish no numeric output before the last validation gate."""
     resolved = sources.resolve_arrays(
@@ -57,6 +58,10 @@ def resolve_compile_data(
         sources=registered.sources,
         fallbacks=specialized.initializer_fallbacks,
     )
+    if capture_sources is not None:
+        # Keep only the observation/goal sources needed for post-assembly diagnostics.
+        capture_sources.update((source.blob, resolved[source.blob])
+                               for draft in specialized.gfe for source in draft.arrays.inputs)
     addresses = AddressBuilder() if reuse is None or template.learnables else None
     observations = ObservationBuilder() if reuse is None else None
     layout = {"validated": reuse.log_params} if reuse is not None else {}
