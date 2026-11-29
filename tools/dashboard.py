@@ -139,6 +139,7 @@ EPIC_FILES = {
         "test_dashboard.py",
         "test_suite_selection.py",
         "test_estimate.py",
+        "test_studio.py",
         "test_edit_codec.py",
         "test_ticket_dashboard.py",
         "test_ticket_rewrite_scheduler.py",
@@ -152,6 +153,7 @@ EPIC_FILES = {
         "test_viz_diagram.py",
         "test_viz_compress.py",
         "test_viz_layout.py",
+        "test_viz_overlay.py",
         "test_viz_svg.py",
     ],
     "M9 · Gaussian": [

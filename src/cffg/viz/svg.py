@@ -9,7 +9,7 @@ extra (cairosvg) and fails with an actionable message without it.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html import escape
 from math import hypot
 from pathlib import Path as FilePath
@@ -19,12 +19,14 @@ from cffg.viz.compress import FULL_COMPRESSION, present
 from cffg.viz.diagram import BeadShape, TerminalKind, derive
 from cffg.viz.layout import LayoutStyle, layout
 from cffg.viz.layout import _shift as _shift_item
+from cffg.viz.overlay import ScheduleOverlay
 from cffg.viz.scene import (
     Bead,
     Box,
     CompositeBox,
     Dome,
     EllipsisMark,
+    MessageArrow,
     Path,
     PlateBox,
     Scene,
@@ -54,23 +56,33 @@ def render_svg(
     level: int = FULL_COMPRESSION,
     layout_style: LayoutStyle = LayoutStyle(),
     svg_style: SvgStyle = SvgStyle(),
+    overlay: ScheduleOverlay | None = None,
 ) -> str:
     """Template -> SVG string at the given compression level (0..4)."""
-    return to_svg(build_scene(template, level=level, style=layout_style), svg_style)
+    scene = build_scene(template, level=level, style=layout_style, overlay=overlay, svg_style=svg_style)
+    return to_svg(scene, svg_style)
 
 
 def build_scene(
-    template: Template, *, level: int = FULL_COMPRESSION, style: LayoutStyle = LayoutStyle()
+    template: Template, *, level: int = FULL_COMPRESSION, style: LayoutStyle = LayoutStyle(),
+    offsets=None, overlay: ScheduleOverlay | None = None, svg_style: SvgStyle = SvgStyle(),
 ) -> Scene:
     """Lay out a Template; use to_svg to serialize the resulting Scene."""
     if not isinstance(template, Template):
         raise TypeError("build_scene expects a Template; use to_svg(scene) for a Scene")
     diagram = derive(template)
     if diagram.nodes:
-        scene = layout(diagram, present(diagram, level), style)
+        scene = layout(diagram, present(diagram, level), style, offsets=offsets)
     else:  # a pure plate host has no top-level factors to lay out
         m = style.margin
         scene = Scene(name=template.name, width=2 * m, height=2 * m, items=[])
+    if overlay is not None:
+        from cffg.core.serialize import structure_hash
+        from cffg.viz.arrow_layout import add_arrows
+
+        if structure_hash(template) != overlay.structure:
+            raise ValueError("schedule overlay belongs to a different template structure")
+        scene = add_arrows(scene, diagram, overlay, svg_style)
     if template.plates:
         scene = _attach_plates(template, scene, level, style)
     return scene
@@ -86,9 +98,13 @@ def _attach_plates(
     items = list(scene.items)
     y = scene.height + gap
     width = scene.width
+    corner_limit = scene.wire_corner_limit
     for name in sorted(template.plates):
         spec = template.plates[name]
         frag_scene = build_scene(spec.fragment, level=level, style=style)
+        if frag_scene.wire_corner_limit is not None:
+            corner_limit = (frag_scene.wire_corner_limit if corner_limit is None
+                            else min(corner_limit, frag_scene.wire_corner_limit))
         dx = style.margin + pad
         dy = y + pad + 14.0  # leave room for the label strip
         items += [_shift_item(it, dx, dy) for it in frag_scene.items]
@@ -100,7 +116,7 @@ def _attach_plates(
         )
         y += box_h + gap
         width = max(width, style.margin + box_w + style.margin)
-    return Scene(name=scene.name, width=width, height=y, items=items)
+    return Scene(name=scene.name, width=width, height=y, items=items, wire_corner_limit=corner_limit)
 
 
 def save_svg(template: Template, path: str | FilePath, **kw) -> FilePath:
@@ -138,6 +154,8 @@ def to_svg(scene: Scene, style: SvgStyle = SvgStyle()) -> str:
             "to_svg(build_scene(template)) for a Template"
         )
     s = style
+    if scene.wire_corner_limit is not None and s.corner_r > scene.wire_corner_limit:
+        s = replace(s, corner_r=scene.wire_corner_limit)
     parts = [
         (
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{scene.width:.0f}" '
@@ -151,6 +169,17 @@ def to_svg(scene: Scene, style: SvgStyle = SvgStyle()) -> str:
             'stroke-linecap="round">'
         ),
     ]
+    arrow_kinds = {item.gfe for item in scene.items if isinstance(item, MessageArrow)}
+    if arrow_kinds:
+        parts.append("<defs>")
+        for gfe in sorted(arrow_kinds):
+            name, color = ("gfe", "#c62828") if gfe else ("ordinary", s.stroke)
+            parts.append(
+                f'<marker id="cffg-message-{name}" markerUnits="userSpaceOnUse" '
+                'markerWidth="1" markerHeight="1" viewBox="0 -0.5 1 1" refX="1" refY="0" '
+                f'orient="auto"><path d="M0,-0.5 L1,0 L0,0.5 Z" fill="{color}" stroke="none"/></marker>'
+            )
+        parts.append("</defs>")
     for item in scene.items:
         parts.append(_render_item(item, s))
     parts += ["</g>", "</svg>"]
@@ -170,6 +199,17 @@ def _render_item(item, s: SvgStyle) -> str:
             f'font-size="{s.label_size}" stroke="none" fill="{s.stroke}" '
             f'text-anchor="end">{escape(item.badge)}</text></g>'
         )
+    if isinstance(item, MessageArrow):
+        x, y = item.tip
+        dx, dy = item.direction
+        name = "gfe" if item.gfe else "ordinary"
+        label = "GFE" if item.gfe else "Ordinary"
+        steps = ", ".join(str(step) for step in item.steps)
+        title = escape(f"{label} message {item.source_ref}.{item.source_role} → {item.target_ref}; "
+                       f"{item.ref}; steps {steps}")
+        return (f'<g transform="translate({x:.2f} {y:.2f}) scale({item.size:g})">'
+                f'<title>{title}</title><path d="M{-dx}, {-dy} L0,0" stroke="none" '
+                f'marker-end="url(#cffg-message-{name})"/></g>')
     if isinstance(item, CompositeBox):
         return (
             f'<rect x="{item.x:.1f}" y="{item.y:.1f}" width="{item.w:.1f}" '
@@ -191,6 +231,10 @@ def _render_item(item, s: SvgStyle) -> str:
         title = f"<title>{escape(item.name)}</title>"
         gx, gy = item.glyph_at or (item.x, item.y)
         size = s.glyph_size * (0.85 if item.glyph_at else 1.0)
+        width_em = sum(0.84 if c.isupper() else 0.50 for c in item.glyph)
+        if size * width_em > item.w - 8:
+            size = (item.w - 8) / width_em
+            gx = item.x
         eq = item.glyph == "="
         return (
             f"<g>{title}"
