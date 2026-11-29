@@ -124,6 +124,18 @@ class AddBlob:
 
 
 @dataclass(frozen=True)
+class RemoveBlob:
+    """Drop a parameter declaration. Final template validation checks surviving readers."""
+
+    name: str
+
+    def apply(self, t: Template) -> None:
+        if self.name not in t.blobs:
+            raise EditError(f"blob {self.name!r} does not exist")
+        del t.blobs[self.name]
+
+
+@dataclass(frozen=True)
 class RebindBlobPath:
     """Point an existing blob at a new file. Structure hash is unaffected."""
 
@@ -264,6 +276,7 @@ EditAction = (
     | DeclarePort
     | RemovePort
     | AddBlob
+    | RemoveBlob
     | RebindBlobPath
     | SetPlateDims
     | FanOut
@@ -311,6 +324,7 @@ _ACTIONS: dict[str, type] = {
     "declare_port": DeclarePort,
     "remove_port": RemovePort,
     "add_blob": AddBlob,
+    "remove_blob": RemoveBlob,
     "rebind_blob_path": RebindBlobPath,
     "set_plate_dims": SetPlateDims,
     "fan_out": FanOut,
@@ -325,6 +339,8 @@ def _spec_to_dict(spec) -> dict:
     if isinstance(spec, VS):
         if spec.dim:
             return {"name": spec.name, "dim": spec.dim}
+        if spec.ef:
+            return {"name": spec.name, "ef": spec.ef}
         return {"name": spec.name, "cardinality": spec.cardinality}
     if isinstance(spec, FactorSpec):
         return {
@@ -377,7 +393,8 @@ def action_from_dict(d: dict) -> EditAction:
             return FanOut(d["target"], d["branch_count"])
         return ObserveInterior(d["target"])
     if cls is AddVariable:
-        return cls(VS(d["spec"]["name"], d["spec"].get("cardinality", 0), d["spec"].get("dim", 0)))
+        s = d["spec"]
+        return cls(VS(s["name"], s.get("cardinality", 0), s.get("dim", 0), s.get("ef", "")))
     if cls in (AddFactor, ReplaceFactor):
         from cffg.core.functions import FunctionSpec
 

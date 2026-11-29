@@ -246,6 +246,108 @@ For reusable structure:
   compilation additionally checks executable factor/constraint ownership and
   numeric arrays.
 
+### Replay a proposed graph change
+
+Save the source and fragment models with their numeric arrays. Give each a
+stable artifact ID. An external proposer and a built-in operator can both
+emit the same JSON record. For example, given two loaded model bundles with
+compatible ports:
+
+```python
+from cffg.structure_proposals import compose_step, record_proposal, replay_proposal
+
+models = {"base": (base.template, base.arrays), "sensor": (sensor.template, sensor.arrays)}
+step = compose_step("sensor", {"attach": "state"}, name="with_sensor")
+record = record_proposal(source_id="base", parent_id=None, proposal_source="sensor-library",
+                         steps=[step], models=models)
+template, arrays = replay_proposal(record, models)
+```
+
+Keep the record as JSON and its `candidate_id` with the score. On reload, pass
+that ID as `expected_id` to verify the record and the retained inputs.
+`edit_step(actions, parameters={"A": "trained-A"})` refers to ordinary
+serialized edit actions and an externally stored replacement array. Pass
+`inputs={"trained-A": matrix}` when recording and replaying that step.
+Every declared blob needs an explicit value, including initializer-backed
+blobs. Replay returns independent arrays for fitting.
+
+### Propose an edit to a hidden state
+
+Suppose two hidden room types produce the same signs. You can try merging them,
+run the resulting model on the same recorded signs, and compare its predictions.
+The sign alphabet stays fixed. The edit changes the hidden states and their
+connections to those observations.
+
+```python
+from cffg.structure_operators import MergeStates, RejectedEdit, propose_operator
+from cffg.structure_proposals import replay_proposal
+
+models = {"training-fit": (template, fitted_arrays)}
+edit = MergeStates(selector="place", recipient=0, donor=2)
+proposal = propose_operator("training-fit", models, edit)
+if isinstance(proposal, RejectedEdit):
+    print(proposal.code, proposal.detail)
+else:
+    candidate, arrays = replay_proposal(proposal.record, models, inputs=proposal.inputs)
+```
+
+For this operator, the hidden state has a categorical prior and one fixed
+categorical emission table. The prior may instead receive its mixing weights
+from an in-graph Dirichlet. A merge adds the two masses and averages the
+emission columns in proportion to those masses. Identical columns preserve
+the observable law. Distinct columns can preserve the prediction for a single
+draw while changing the probability of repeated observations with common
+uncertain weights. Compare both models on held-out observations after the edit.
+
+`SplitState` divides the chosen mass and accepts two optional emission
+columns. `PruneState` removes a state and its emission, including a component
+of a Gaussian mixture. Fixed probabilities are renormalized. A Dirichlet
+keeps the surviving concentrations. `AddRegime` tests a training observation
+against the occupied fixed Gaussian components. When their best log density
+falls strictly below the supplied log base density plus log concentration, it
+appends a Gaussian centered at the observation with the supplied covariance.
+An optional capacity bounds the number of components. The concentration gives the new component's mass relative to the previous
+mixing masses (total one for a fixed probability vector).
+
+`PruneGaussianInput` removes an affine factor's input and its independent
+Gaussian prior. The output keeps its offset and noise covariance. This is the
+graph for a zero slope. A finite shrinkage of a regression prior leaves the
+original edge in place and answers a different evidence question. The
+operators consume fixed parameter arrays or the explicit Dirichlet mixing
+prior. An affected external learner requires an explicit fitted point-model
+snapshot before editing. Save the returned record together with its numeric
+inputs to replay the candidate.
+
+### Reuse a typed fragment
+
+`cffg.structure_fragments` supplies three binary conditional models. Each
+has `previous` and `current` GLUE ports for its latent state.
+
+| Builder | Observed DATA | Assumption |
+| --- | --- | --- |
+| `object_persistence()` | `detection` (miss, hit) | An object can persist through a detector miss. A missing reading supplies no detection evidence. |
+| `contact_causality()` | `contact` (absent, present), `motion` (still, moving) | Recorded contact selects a motion transition. Motion is observed with sensor error. |
+| `agency()` | `applied_action` (left, right), `position_reading` (left, right) | The executed command selects a stochastic position transition. The position sensor can be wrong. |
+
+```python
+from cffg.structure_fragments import load_fragment, object_persistence, save_fragment
+
+key = save_fragment("persistence.npz", object_persistence())
+fragment = load_fragment("persistence.npz", expected_id=key)
+models = {"base": (base.template, base.arrays), key: (fragment.template, fragment.arrays)}
+step = fragment.compose_step(base.template, {"latent": "previous"}, name="with_detection")
+record = record_proposal(source_id="base", parent_id=None, proposal_source="fragment-library",
+                         steps=[step], models=models)
+```
+
+Here `base` supplies a binary `latent` GLUE port ordered absent, present.
+Check `fragment.ports` for the role, domain and ordered labels of every port.
+The fragment helper checks label order when both operands carry fragment
+metadata. A plain Template supplies the role and domain. Standard composition
+scopes existing host readings as `a/<name>` and fragment readings as
+`b/<name>`. Compare candidates using identical physical readings under
+the same scoped names and category order.
+
 ## Filter a slow regime and a fast state
 
 Use `cffg.hierarchy.Hierarchy` when a hidden regime selects the fast dynamics
@@ -1113,6 +1215,77 @@ Public exact reproduced the full sampled plan and its next key. Compact
 selected the same recorded action while changing the plan digest. The
 `tools/axiom/checkpoint_cost.py` probe checks both retained pilot snapshots.
 
+## Compare fitted candidates on held-out evidence
+
+Use stable IDs for the original data artifacts. Choose a common observed
+alphabet and measurement units for every candidate. Each binding below
+represents an independent inference problem. To score observations jointly,
+put them on different DATA ports of one unrolled graph in a single binding.
+
+```python
+from cffg.structure_scoring import Candidate, Partition, compare_candidates
+
+candidates = [Candidate("small", small_template, small_arrays, small_priors),
+              Candidate("split", split_template, split_arrays, split_priors)]
+fit = Partition("train", {"episode-4": [{"sensor": 0}, {"sensor": 1}]})
+heldout = Partition("test", {"episode-9": [{"sensor": 1}]})
+reports = compare_candidates(candidates, fit, heldout)
+for name, row in reports.items():
+    print(name, row.status, row.total_bfe, row.rank)
+```
+
+Each declared learnable updates only during fitting. A fixed candidate can
+omit priors. Dirichlet rollover uses the engine's expected log parameters.
+The total is the sum of the final ordinary Bethe ledger values in nats.
+Raw traces and per-event statuses are available in `row.evaluation_events`.
+Only a complete set of converged, finite scores earns a rank. Lower totals
+rank first. At working precision, totals tie when their difference fits
+within the two candidates' combined rounding allowances. Each allowance is
+eight machine epsilons times the sum of `max(1, abs(event_energy))`. The
+raw totals keep their original values. Loopy models carry an approximation
+notice. A planning graph with goal ports or P-substitution needs a separate
+ordinary evaluation graph. Use `grouped=False` for the single-Engine path.
+
+### Decide when to try a different model
+
+A search round tests a specific change to the current model. For example,
+suppose a model has three hidden room types. You suspect it could explain
+the same readings with two. Fit both versions on the same training records,
+then ask which one better predicts a separate set of readings. A tie lets
+you keep the current model.
+
+```python
+from cffg.structure_operators import PruneState
+from cffg.structure_search import search_round
+
+models = {"rooms": (template, fitted_arrays)}
+result = search_round("rooms", models, [PruneState("place", 2)], fit, heldout)
+for key, row in result.scores.items():
+    print(key, row.status, row.total_bfe, row.rank)
+print(result.reason, result.selected_id)
+```
+
+Each proposal records its parent and its edits. `result.failures` lists edits
+that could not produce a candidate. A model that ran and failed inference
+has its own status in `result.scores`. A unique best challenger wins. The
+incumbent wins a tie for first. Tied challengers ahead of the incumbent, or
+a round with no usable scores, leave `selected_id` empty.
+
+To request a round only after repeated poor predictions, keep one
+`trigger = ProposalTrigger(threshold=3.0, consecutive=2)` from
+`cffg.structure_search`. Call `trigger.observe(score)` once per completed
+monitoring evaluation of the incumbent. It returns true on the second
+consecutive total above three nats. Changing the model, recovering to the
+threshold or below, or failing inference resets the count. Use comparable
+amounts of data per evaluation since the threshold applies to a sum.
+
+An external proposer can use `source_candidate("rooms", models)` to get the
+incumbent's record, then pass a `StructuralCandidate` identifying that parent
+alongside the built-in edits. Keep the selected record, its numeric inputs,
+and all referenced models. For another round, replay that record, register
+the resulting source under a new key, and supply the record as `incumbent`.
+Keep the training data and priors to reproduce a fitted score.
+
 ## Batch, extend, render, and estimate
 
 `cffg.colony.Colony` caches one engine per structure hash and vmaps matching
@@ -1265,6 +1438,45 @@ Run one from the repository checkout with, for example:
 ```sh
 uv run python examples/linear_gaussian.py
 ```
+
+### Replay the learned-place navigation test
+
+This pilot compares two assignments of observed map tiles to places. A CFFG
+scores each assignment on reserved movements. You can replay both place-based
+policies and a planner using the observed tile map. Run the study from the
+repository into a new directory, then verify its tapes and scores.
+
+```sh
+JAX_PLATFORMS=cpu JAX_ENABLE_X64=1 uv run --frozen python tools/navigation/study.py navigation-run
+uv run --frozen python tools/navigation/audit.py --root navigation-run
+```
+
+Open `navigation-run/index.html` for the standalone guide. The adjacent
+`study.json` contains every recorded step and both candidates' scores.
+
+### Predict movement sequences on new layouts
+
+The movement-history study fits three models to the same 4,128 exploration
+actions. One pools tiles by their current symbol. Another also learns
+two-transition observation and displacement histories. The tile-map baseline
+retains the links visited during exploration. All three receive exact achieved
+movement, including blocked attempts.
+
+```sh
+uv run --frozen python tools/navigation/history_study.py fit movement-run
+JAX_PLATFORMS=cpu uv run --frozen python tools/navigation/history_study.py evaluate movement-run
+uv run --frozen python tools/navigation/history_audit.py movement-run
+uv run --frozen python tools/navigation/history_guide.py movement-run
+```
+
+Open `movement-run/index.html` to replay the forecasts and the actions each
+planner took. The fit stage requires an empty output directory and seals the
+models before evaluation. On two previously unseen layouts, the history model
+used a matching fitted row for 93 of 764 three-command predictions. Mean
+endpoint surprise was 1.857 nats with history, 1.842 with appearance, and
+0.761 with the tile map. Both learned place models reached 2 of 12 goals,
+and the map reached 8. These results describe two designed layout changes
+with a shared origin and fixed training maps.
 
 ## Reference map
 

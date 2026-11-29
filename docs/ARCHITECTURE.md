@@ -187,6 +187,33 @@ A pure-Python (dataclass) representation, independent of JAX:
   variable, boundary factorization, and optional episode-scale learnable.
   These names are model structure, round-trip through JSON/`.cffgz`, and
   participate in the structure hash; the compiled arena remains derived.
+- **Structure proposal replay.** `cffg.structure_proposals` verifies the
+  retained source and fragment models, applies ordered edit bundles and
+  typed-port compositions on host copies, and scopes the arrays with their
+  owning factors. Its versioned JSON record identifies the parent candidate,
+  proposal producer, model artifacts, input blobs and result. The candidate
+  ID hashes the whole recipe, including the order of operations. Each model
+  has a structure hash and a separate digest over its named blob shapes,
+  dtypes and exact C-order bytes. This permits relocating saved bundles.
+  Added and rebound blobs require explicit values, so replay never depends
+  on a file that happens to exist at execution time. Numerical admission
+  and scoring use the resulting Template and arrays through the usual
+  compiler and inference APIs.
+  The local operators in `structure_operators.py` identify the owner of a
+  hidden selector, resize its categorical or Gaussian emission parameters
+  alongside the selector, and compile both sides of the edit. Deleting a
+  Gaussian predictor removes its input prior and retires unreferenced blobs.
+  A rejected edit returns its reason before the incumbent model changes.
+  Fitting and held-out evaluation consume independent replayed models.
+- **Fragment archives.** `cffg.structure_fragments` stores the canonical
+  Template document alongside source, declared observation meanings, typed
+  ports and a numeric content digest in a versioned NPZ. Numbered array
+  members address sorted logical blob names. The fragment ID covers the
+  manifest, including category order. The loader re-derives the port
+  inventory and verifies exact array contents. A fragment attaches through
+  the existing proposal composition step, preserving all DATA ports.
+  Contact and agency inputs are recorded external conditions. Their
+  exogenous frequencies are supplied by the application.
 - **Serialization**: versioned JSON is the canonical structure and constraint
   schema. Array data (A matrices, Dirichlet counts, goal statistics) stays
   outside JSON and is referenced by relative `.npy` or `.safetensors` paths.
@@ -2470,6 +2497,30 @@ complete inventory, layout, lifecycle IDs, numeric state, keys, clock and
 reduction tape before replacing live state. The original version-1 evaluation
 reader and writer preserve the historical exact format. The simulator has
 its own restart contract.
+
+### Held-out comparison of explicit candidates
+
+`structure_scoring.compare_candidates` fits declared conjugate parameters in
+training artifact order through `Learnables.accumulate` and `write`. It then
+reuses the fitted parameters and fresh message state for each independent
+held-out binding. Each candidate receives the same observations. The report
+retains partition and artifact IDs, template and fitted parameter hashes,
+the schedule, and the native status and raw energy sequence for each run.
+The grouped path uses Colony. The single path uses Engine with the same
+schedule and hardening budget. Both preserve the underlying ledger. Only
+complete, finite ordinary Bethe results enter the ranking. Loops carry an
+explicit approximation notice. Template and checkpoint formats are unchanged.
+
+`structure_search.search_round` checks that each child names the current
+incumbent and starts from its retained graph and numeric values. Built-in
+operations and external edit records enter the same replay and scoring path.
+Selection reads the ranks produced by the ordinary scorer. A failed edit
+retains its proposal index and reason. A failed model run retains its status.
+`ProposalTrigger` counts consecutive completed monitoring totals above a
+caller-supplied threshold and fires once per streak. An acting D5 composite
+may select the measurement before a round. Its policy score belongs to the
+acting graph. Each candidate scores the recorded measurement through its
+own ordinary observation model.
 
 ### 5b. Colony execution (many small graphs, one machine)
 
