@@ -1,6 +1,6 @@
 ---
 id: cff-5edo
-status: in_progress
+status: closed
 deps: [cff-wbhu, clr-xtni]
 links: [cff-fxmj, cff-j4mu, cff-i45j, cff-wbhu, cff-d56d]
 created: 2026-07-10T03:31:09Z
@@ -10,6 +10,8 @@ assignee: coopwilliams
 parent: cff-ahps
 ---
 # Long-rollout planning: cost and stability beyond ~20 slices
+
+**Closed-stopped.** The rollout feature remains undelivered. The final closeout lists the unmet checks.
 
 ## Background in Plain English
 
@@ -82,7 +84,7 @@ The implementer may choose another sound method. The following approach is a sta
 
 Open ticket `cff-yl0a` owns slice-fused chain kernels for the remaining strict specialized-smoother performance gap. This feature owns reuse and convergence at the agent layer, not that kernel-lowering target.
 
-After this feature closes, `cff-t2g3` owns use of the long-horizon planner in the glucose controller, and parent epic `cff-ahps` owns the roadmap-level closure record. No other future work is identified.
+`cff-t2g3` owns the glucose benchmark. Its assumed long-horizon speed remains unverified. The rollout prerequisite for parent epic `cff-ahps` remains unmet. Administrative closure leaves both outcomes pending.
 
 ## Definitions
 
@@ -154,3 +156,30 @@ Legend: prerequisite --> dependent
 **2026-11-28T15:18:58Z**
 
 Local-fix candidate 561ba37 now certifies the bounded H25 startup witness, where published a774a54 withheld action. The same frozen ec51aea corridor, seed 0 and start 47 were used. At cap 400 and requested tol=1e-10, float64 took 57.85 seconds for the first decision and certified the outer root in 194 iterations (outer 3.55e-11, local 4.55e-14). Float32 took 27.94 seconds and certified in 166 iterations (outer 2.72e-6, local 5.77e-5). Both chose and actually applied action 1, observed 2, and left the MAP RNG untouched. The separate raw-precision cavity witness has 57/60 semantic support in both dtypes; 56 supported probabilities underflow in float32. Raw records: /Users/ravd/agent-share/cffg-5edo-envelope/production-correction. The branch has a separate local-solver review. One startup per dtype establishes neither warm equivalence nor a per-step latency distribution. Keep the horizon-20/25 behavioral comparison and 10,000-decision continuation pending a resource decision and a stable matched pilot.
+
+**2026-11-28T16:40:57Z**
+
+The bounded matched H20 cost replay used the qualified 561ba3772c3e7e0974a33fec0dce372f1751f04d solver on Apple M2 Max CPU, float64, cap 400, requested tolerance 1e-10, and the original seed 0/start 47 tape (first two applied action/observation pairs 1/2 and 1/10). Each shifted start copied the 1,463 overlapping GFE message values from the preceding certified cold solution. The fresh prior, runtime parameters, terminal initialization, and ordinary priming came from the next window. The same exact-MAP tie and RNG checks were applied to both plans. The initial cold solve took 44.60 seconds and is outside the comparison.
+
+The first paired decision certified both solves with zero solver compilations. Cold took 30.1191 seconds and shifted took 20.5272 seconds, including synchronized readout and a 0.119 ms warmed shift in the latter. The single measured ratio was 1.467× against the required 3× median ratio. Both returned action 1 with identical exact tie sets, PCG state, and message support. The largest categorical probability difference was 6.30e-12 and the scaled free-energy difference was 2.69e-12, both within the 1.6e-9 comparison bound. Cold and shifted outer residuals were 5.00e-11 and 4.59e-11 at 167 and 171 iterations.
+
+The second pair entered its cold solve but reached the unchanged 115-second process deadline without another returned result. The process was stopped at 115.03 seconds. Use `process.json` for the terminal status and `matched.json` for per-arm checkpoints. One valid pair establishes feasibility at that decision. The two-pair cost pilot and the 3× requirement remain unqualified.
+
+The paired solve counts were 410 cold and 413 shifted root-map evaluations with 161 and 152 trust-region trials. Copy cost was negligible and the shift did not reduce the map count on this decision. Changing the cap changes where this path stops. A cap below the observed 171 iterations would withhold the shifted action and a higher cap preserves the same solve. The current shift can reuse messages, and the solver rebuilds ordinary cavities and local Newton corrections. This trace provides no evidence that expanding the existing agent cache or tuning the cap can supply the remaining speedup. The next bounded engineering comparison could separate residual/map, derivative, and trust-region costs, then qualify a cheaper map evaluation or a continuation strategy that reduces the number of evaluations. Keep the reconstructed root, support, free-energy, and action gates unchanged. A 3× result against this cold sample would need a shifted stop within about 10.04 seconds. A possible production cold fallback after a failed warm attempt adds cost and should count in any later end-to-end measurement. The 100-pair validation and 10,000-decision continuation remain pending a resource decision.
+
+Evidence is under `/Users/ravd/agent-share/cffg-5edo-envelope/matched-cost-561ba37`. SHA-256 of `matched.json` is `b42be2ac557b6ac4a8e858ea05e24e1499b152ead3facff528922c92a2aac00b`. SHA-256 of `process.json` is `4d7ed5a239d3e6d442db1a54850186785255c32fc31e65bb2b1b0765d3b90c03`. The runner and comparison source are `run-cost-pilot.py` and `cost-pilot.py` in the parent evidence directory.
+
+**2026-11-28T16:53:11Z**
+
+## Final closeout
+
+Cooper chose “Record the limit and stop here”. The final bounded H20 replay completed one certified pair at 30.1191 seconds cold and 20.5272 seconds shifted. The 1.467× single-pair speedup fell below the 3× target. The second pair reached the existing 115-second wall cap during its cold solve. The larger trials were never started.
+
+- Criteria 1, 5, and 8 remain unmet. The prototype did not ship a depth-derived default planning cap, a production shifted cache with inner-solver state, or its reset and checkpoint lifecycle.
+- Criteria 3 and 6 have bounded evidence. The one matched pair agreed on action, exact support, ties, and RNG, and matched beliefs and free energy within tolerance. The artifacts cover the recorded corridor actions and timings. They do not establish a full behavioral or steady-state evaluation.
+- Criteria 4.1 and 4.2 remain unmet. The 100 paired H20/H25 episodes were unrun, so neither the success difference nor its paired confidence interval was measured.
+- Criteria 7.1 and 7.5 remain unmet. The 3× median target is unqualified, and the 100-pair steady-state benchmark was unrun.
+- Criterion 9 remains unmet. The 10,000-decision continuation and its storage check were unrun.
+- Criteria 10 and 12 remain incomplete. The record includes a matched H20 message-support check, truthful H50 baseline exhaustion, and an H25 cold startup in each dtype after the local fix. It lacks the remaining warm-cache stress checks and documentation for a shipped rollout lifecycle. The existing convergence and action gates were preserved during the pilot.
+
+`clr-xtni` retains its independent successful qualification and review in [PR #264](https://github.com/engimatic-systems/cffg/pull/264). The administrative `closed` status on `cff-5edo` means stopped. It does not satisfy the rollout prerequisite for `cff-ahps` or establish the long-horizon speed assumed by `cff-t2g3`. Both downstream outcomes remain unmet.
