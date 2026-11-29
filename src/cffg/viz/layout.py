@@ -17,22 +17,26 @@ the nearest free side. This module reproduces that convention:
   free side in (left, up, down, right) order — which reproduces where the
   papers put d, A, B, c, and e.
 
-Every decision is a pure function of names and topology — no global
-optimisation — so an edit to the template moves only the rows/columns it
-touches: the stability property the editing workflow needs.
+Indexed recurrence chains use fixed left-to-right time columns and a bounded
+spring relaxation of the vertical lanes. Wire routes leave both attachment
+sides outward and follow clear corridors around unrelated boxes.
 """
 
 from __future__ import annotations
 
+from .labels import CaptionSpace, place_domains, terminal_layout
+from .routing import DIRECTIONS, WireRouter
+from .temporal_layout import temporal_grid
+
 import re
 from collections import deque
 from dataclasses import dataclass, replace
+from math import isfinite
 
 from cffg.viz.compress import Placement, Presentation
 from cffg.viz.diagram import (
     BeadShape,
     Diagram,
-    NodeEnd,
     TerminalEnd,
     TerminalKind,
     WireView,
@@ -43,14 +47,17 @@ from cffg.viz.scene import (
     CompositeBox,
     Dome,
     EllipsisMark,
+    Label,
     Path,
     Scene,
     Terminal,
 )
 
-# Unit direction vectors, y-down.
-_DIRS = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
 _TERMINAL_PREFERENCE = ("left", "up", "down", "right")
+
+
+class OccupiedCell(ValueError):
+    """Two positioned factors occupy the same grid cell."""
 
 
 @dataclass(frozen=True)
@@ -66,6 +73,18 @@ class LayoutStyle:
     terminal_offset: float = 0.52  # of pitch, box center -> terminal center
     composite_pad: float = 13.0
 
+    temporal_flow: bool = True
+    label_size: float = 13.0
+    caption_size: float = 9.5
+    label_clearance: float = 5.0
+    continuous_terminal_radius: float = 6.0
+
+    def __post_init__(self):
+        for name in ("label_size", "caption_size", "label_clearance"):
+            value = getattr(self, name)
+            if not isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and positive")
+
     def sizes(self, compact: bool) -> tuple[float, float, float]:
         if compact:
             return self.compact_box, self.compact_pitch_x, self.compact_pitch_y
@@ -77,12 +96,12 @@ def natural_key(value: str) -> tuple[object, ...]:
 
 
 def layout(
-    diagram: Diagram, presentation: Presentation, style: LayoutStyle = LayoutStyle()
+    diagram: Diagram, presentation: Presentation, style: LayoutStyle = LayoutStyle(), *, offsets=None
 ) -> Scene:
     components = _component_diagrams(diagram)
     if not components:
         return _framed(diagram.name, [], style)
-    scenes = [_layout_connected(component, presentation, style) for component in components]
+    scenes = [_layout_connected(component, presentation, style, offsets) for component in components]
     if len(scenes) == 1:
         return scenes[0]
     items = []
@@ -90,11 +109,17 @@ def layout(
     for scene in scenes:
         items.extend(_shift(item, 0.0, height) for item in scene.items)
         height += scene.height
-    return Scene(diagram.name, max(scene.width for scene in scenes), height, items)
+    return Scene(diagram.name, max(scene.width for scene in scenes), height, items,
+                 wire_corner_limit=scenes[0].wire_corner_limit)
 
 
-def _layout_connected(diagram, presentation, style) -> Scene:
-    grid, rail = _place_factors(diagram)
+def _layout_connected(diagram, presentation, style, offsets=None) -> Scene:
+    grid, rail = _place_factors(diagram, temporal_flow=style.temporal_flow)
+    if offsets:
+        grid = {name: (x + offsets.get(name, (0, 0))[0], y + offsets.get(name, (0, 0))[1])
+                for name, (x, y) in grid.items()}
+        if len(set(grid.values())) != len(grid):
+            raise OccupiedCell("Another factor occupies that grid cell")
     sides = _assign_sides(diagram, grid, rail)
     return _emit(diagram, presentation, style, grid, sides)
 
@@ -194,8 +219,11 @@ def _rail(diagram: Diagram, adj) -> list[str]:
     return path if natural_key(path[0]) <= natural_key(path[-1]) else path[::-1]
 
 
-def _place_factors(diagram: Diagram) -> tuple[dict[str, tuple[int, int]], list[str]]:
+def _place_factors(diagram: Diagram, *, temporal_flow: bool = True) -> tuple[dict[str, tuple[int, int]], list[str]]:
     adj = _adjacency(diagram)
+    temporal = temporal_grid(diagram, adj) if temporal_flow else None
+    if temporal is not None:
+        return temporal, []
     rail = _rail(diagram, adj)
     grid: dict[str, tuple[int, int]] = {f: (i, 0) for i, f in enumerate(rail)}
     occupied = set(grid.values())
@@ -266,7 +294,8 @@ def _assign_sides(
         term = next(e for e in wire.ends if isinstance(e, TerminalEnd))
         col, row = grid[node.factor]
         if term.kind is TerminalKind.ELLIPSIS and node.factor in rail:
-            side = "left" if node.factor == rail[0] and "left" not in taken[node.factor] else "right"
+            horizontal = ("left", "right") if node.factor == rail[0] else ("right", "left")
+            side = first_free(node.factor, (*horizontal, "up", "down"))
         elif row < 0:
             side = first_free(node.factor, ("up", "left", "right", "down"))
         elif row > 0:
@@ -297,29 +326,35 @@ def _emit(
 
     anchors = _anchor_points(diagram, sides, centers, grid, box, (pitch_x, pitch_y))
 
+    router = WireRouter(grid, (pitch_x, pitch_y), box)
+    terminal_plans = terminal_layout(diagram.wires.values(), anchors, router, style, natural_key)
     wires: list[Path] = []
+    domains = []
     beads: list[Bead] = []
-    terminals: list[Terminal] = []
+    terminals = []
     ellipses: list[EllipsisMark] = []
 
     for wire in diagram.wires.values():
         directive = presentation.wires[wire.id]
         pts, term_item, ellipsis_item = _wire_geometry(
-            wire, anchors, centers, sides, style, (pitch_x, pitch_y)
+            wire, anchors, router, terminal_plans, style
         )
-        label_at = _label_pos(pts, style) if wire.label else None
+        if wire.family == "gaussian":
+            domains.append((len(wires), wire.dimension, pts))
+        label = "" if term_item and term_item.kind is TerminalKind.POINTMASS else wire.label
+        label_at = _label_pos(pts, style) if label else None
         if wire.moment_endpoints:
             selected = {end for end, _ in wire.moment_endpoints}
             left, right = _split_at_bead(pts)
             wires.extend((
-                Path(wire.id, left, label=wire.label, label_at=label_at,
+                Path(wire.id, left, label=label, label_at=label_at, label_size=style.label_size,
                      dashed=wire.ends[0] in selected),
                 Path(wire.id, right, dashed=wire.ends[1] in selected),
             ))
         else:
-            wires.append(Path(wire.id, pts, label=wire.label, label_at=label_at))
+            wires.append(Path(wire.id, pts, label=label, label_at=label_at, label_size=style.label_size))
         if term_item:
-            terminals.append(term_item)
+            terminals.append((term_item, terminal_plans[wire.id][2]))
         if ellipsis_item:
             ellipses.append(ellipsis_item)
         if directive.bead:
@@ -345,9 +380,31 @@ def _emit(
         _composite_box(c, centers, box, style) for c in diagram.composites
     ]
 
+    captions = CaptionSpace(style.label_clearance)
+    for node_box in boxes:
+        captions.reserve((node_box.x - box / 2, node_box.y - box / 2,
+                          node_box.x + box / 2, node_box.y + box / 2))
+    for terminal, _ in terminals:
+        radius = terminal.ring_radius + 1 if terminal.ring_radius is not None else 6
+        captions.reserve((terminal.x - radius, terminal.y - radius,
+                          terminal.x + radius, terminal.y + radius))
+
+    for i in sorted(range(len(wires)), key=lambda n: natural_key(wires[n].ref)):
+        wire_path = wires[i]
+        if wire_path.label_at is not None:
+            p, q = max(zip(wire_path.points, wire_path.points[1:]),
+                       key=lambda pair: sum(abs(a - b) for a, b in zip(*pair)))
+            wires[i] = captions.place(wire_path, 1 if p[1] == q[1] else 0)
+    terminals = [captions.place(terminal, 1 - axis) for terminal, axis in terminals]
+    place_domains(captions, wires, domains, style, router.lane_clearance)
+
     # Boxes fill white, so anything drawn inside them must come later.
     items = [*composites, *wires, *boxes, *internal, *domes, *beads, *terminals, *ellipses]
-    return _framed(diagram.name, items, style)
+    scene = _framed(diagram.name, items, style)
+    # Each bend sits on a half-pitch lane. Its rounded corner fits inside
+    # this distance from the bend even when a caller requests a larger arc.
+    scene.wire_corner_limit = router.lane_clearance
+    return scene
 
 
 def _glyph_pos(directive, center, box) -> tuple[float, float] | None:
@@ -396,50 +453,31 @@ def _anchor_points(diagram, sides, centers, grid, box, pitch):
     return anchors
 
 
-def _wire_geometry(wire, anchors, centers, sides, style, pitch):
-    pitch_x, pitch_y = pitch
+def _wire_geometry(wire, anchors, router, terminal_plans, style):
     pts: list[tuple[float, float]] = []
     terminal = None
     ellipsis = None
 
-    node_pts = []
-    for end in wire.ends:
-        if isinstance(end, NodeEnd):
-            x, y, _ = anchors[(end.factor, end.role)]
-            node_pts.append((x, y))
-    if len(node_pts) == 2:
-        pts = _route(node_pts[0], node_pts[1], _start_side(wire, anchors))
+    nodes = wire.node_ends()
+    if len(nodes) == 2:
+        a, b = nodes
+        pts = router.connect(
+            anchors[(a.factor, a.role)], anchors[(b.factor, b.role)], a.factor, b.factor
+        )
     else:
-        (node,) = wire.node_ends()
+        (node,) = nodes
         term = next(e for e in wire.ends if isinstance(e, TerminalEnd))
         x, y, side = anchors[(node.factor, node.role)]
-        dx, dy = _DIRS[side]
-        tx = x + dx * pitch_x * style.terminal_offset
-        ty = y + dy * pitch_y * style.terminal_offset
-        pts = [(x, y), (tx, ty)]
+        pts, baseline, _ = terminal_plans[wire.id]
+        tx, ty = pts[-1]
         ref = term.ref or wire.id
         if term.kind is TerminalKind.ELLIPSIS:
             angle = 0.0 if side in ("left", "right") else 90.0
             ellipsis = EllipsisMark(ref, tx, ty, angle)
         else:
-            # Pointmass parameters are labeled on their wire (like any edge);
-            # port terminals keep their name as a caption.
-            label = "" if term.kind is TerminalKind.POINTMASS else term.label
-            terminal = Terminal(ref, tx, ty, term.kind, label)
+            terminal = Terminal(ref, tx, ty, term.kind, term.label, baseline, style.caption_size,
+                                dimension=wire.dimension, radius=style.continuous_terminal_radius)
     return tuple(pts), terminal, ellipsis
-
-
-def _start_side(wire, anchors):
-    end = wire.node_ends()[0]
-    return anchors[(end.factor, end.role)][2]
-
-
-def _route(a, b, start_side) -> list[tuple[float, float]]:
-    (x1, y1), (x2, y2) = a, b
-    if abs(x1 - x2) < 0.5 or abs(y1 - y2) < 0.5:
-        return [a, b]
-    bend = (x2, y1) if start_side in ("left", "right") else (x1, y2)
-    return [a, bend, b]
 
 
 def _midpoint(pts) -> tuple[float, float]:
@@ -503,7 +541,7 @@ def _node_marginals(name, node, directive, anchors, center, style):
         else:
             if len(pts) == 1:
                 x, y, side = pts[0]
-                dx, dy = _DIRS[side]
+                dx, dy = DIRECTIONS[side]
                 bx, by = x - dx * style.bead_r * 1.9, y - dy * style.bead_r * 1.9
                 beads.append(Bead(ref, bx, by, group.shape, group.symbol))
                 if directive.internal_edges:
@@ -556,13 +594,23 @@ def _item_points(item):
                 (item.x + item.w / 2 + 20, item.y + item.h / 2 + 20)]
     if isinstance(item, Path):
         pts = list(item.points)
-        if item.label_at:
-            pts.append(item.label_at)
+        for caption in (Label.for_item(item), item.domain_label):
+            if caption:
+                x, y, u, v = caption.bounds
+                pts.extend(((x, y), (u, v)))
         return pts
     if isinstance(item, (Bead,)):
         return [(item.x - 10, item.y - 10), (item.x + 10, item.y + 10)]
     if isinstance(item, (Terminal, EllipsisMark)):
-        return [(item.x - 26, item.y - 16), (item.x + 26, item.y + 16)]
+        points = [(item.x - 26, item.y - 16), (item.x + 26, item.y + 16)]
+        if isinstance(item, Terminal):
+            if (radius := item.ring_radius) is not None:
+                points.extend(((item.x - radius - 1, item.y - radius - 1),
+                               (item.x + radius + 1, item.y + radius + 1)))
+            if caption := Label.for_item(item):
+                x, y, u, v = caption.bounds
+                points.extend(((x, y), (u, v)))
+        return points
     if isinstance(item, Dome):
         return list(item.anchors)
     if isinstance(item, CompositeBox):
@@ -576,7 +624,13 @@ def _shift(item, dx: float, dy: float):
         label_at = (
             (item.label_at[0] + dx, item.label_at[1] + dy) if item.label_at else None
         )
-        return replace(item, points=pts, label_at=label_at)
+        domain = item.domain_label
+        if domain:
+            domain = replace(domain, x=domain.x + dx, y=domain.y + dy)
+        return replace(item, points=pts, label_at=label_at, domain_label=domain)
+    if isinstance(item, Terminal) and item.label_at is not None:
+        x, y = item.label_at
+        return replace(item, x=item.x + dx, y=item.y + dy, label_at=(x + dx, y + dy))
     if isinstance(item, Dome):
         return replace(
             item,

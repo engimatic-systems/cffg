@@ -450,9 +450,6 @@ def _simplex_solve_raw(log_potential, log_d, max_iters: int = _N_NEWTON):
     def center(v):
         return v - v.mean()
 
-    def resid(v):
-        return center(v) - center(log_potential(jax.nn.softmax(v)) + log_d)
-
     k = log_d.shape[0]
     # K=1 has no free coordinate and is stationary by construction.
     if k == 1:
@@ -462,8 +459,12 @@ def _simplex_solve_raw(log_potential, log_d, max_iters: int = _N_NEWTON):
     def unpack(u):
         return center(jnp.concatenate([u, jnp.zeros((1,), dtype=dtype)]))
 
+    # Solving for the correction keeps the cavity's large negative logits
+    # out of the residual. The additive gauge still cancels on centering.
     def reduced_resid(u):
-        return resid(unpack(u))[:-1]
+        correction = unpack(u)
+        potential = log_potential(jax.nn.softmax(log_d + correction))
+        return center(correction - potential)[:-1]
 
     # Newton with globalization: a zero-length candidate makes every step
     # non-increasing even when the local linear model is poor.  Step fractions
@@ -473,8 +474,7 @@ def _simplex_solve_raw(log_potential, log_d, max_iters: int = _N_NEWTON):
     # below this floor Newton can only repeat a zero-length backtracking step.
     tol = jnp.asarray(512.0, dtype=dtype) * jnp.finfo(dtype).eps
 
-    v0 = center(log_d)
-    u0 = v0[:-1] - v0[-1]
+    u0 = jnp.zeros(k - 1, dtype=dtype)
 
     def residual_norm(u):
         return jnp.max(jnp.abs(reduced_resid(u)))
@@ -501,7 +501,7 @@ def _simplex_solve_raw(log_potential, log_d, max_iters: int = _N_NEWTON):
     )
     finite = jnp.isfinite(residual) & jnp.all(jnp.isfinite(u))
     status = jnp.where(~finite, 2, jnp.where(residual <= tol, 0, 1))
-    return GfeSolveResult(jax.nn.softmax(unpack(u)), status, iterations, residual)
+    return GfeSolveResult(jax.nn.softmax(log_d + unpack(u)), status, iterations, residual)
 
 
 def _gfe_solve_raw(abar, h, logc, log_d, max_iters: int = _N_NEWTON):
