@@ -21,7 +21,9 @@ NEG = -1.0e30  # Reserved log-space zero sentinel.
 
 
 @dataclass(frozen=True)
-class ExteriorPort:
+class ExteriorPort(ImmutableRecord):
+    """Published boundary name, connected variable and external role."""
+
     name: str
     variable: str
     role: _ir.PortRole
