@@ -1,6 +1,6 @@
 ---
 id: cff-g7rc
-status: in_progress
+status: closed
 deps: [cff-lv2w, codg-0sy5]
 links: [cff-wbhu]
 created: 2026-08-01T02:19:45Z
@@ -180,3 +180,17 @@ Cold/warm medians (s/ms), T-maze then D1: 600a775 proof host 3.022/70.757 and 2.
 Current host/compiled median total XLA compilation cost (s): T-maze 2.019/2.552, D1 1.451/1.833. Diagnostics alone takes .704-.731s/.491-.497s across current modes, and the compiled run kernel adds .666s/.437s. Independent profiler workers found 4,094→215 and 1,734→165 complete cold CPU submissions, with summed synchronous thunk execution .0269→.0517s and .0121→.0172s. Three public BFE calls in each cold current profiler cost .344–.368s including nested compilation. Explicit final block is about 20–24 us, which does not isolate earlier synchronization inside Engine.run. Profiler spans can overlap compilation and Python, so treat them as separate observations and do not sum into a wall decomposition.
 
 Keep this ticket in progress. This attribution measured the two decisive tiny workloads only. It makes no claim about retained horizon 8, repeated plans, ordinary BFE controls, or progress toward a new cold path. Host remains the default, compiled remains explicit, and certification is unchanged. Cold improvement now needs work on diagnostics compilation and reuse without removing the root/BFE checks. Isolated tooling only: the study exercised the tool, its raw receipts and phase entries, with no changes to Engine, dependencies, suite selection or pass/fail interpretation. The dependency-cycle and diff checks were clean.
+
+**2026-11-28T16:53:14Z**
+
+Cooper’s decision was “Record the remaining gap and stop”. Work on cff-g7rc is stopped. The strict twofold cold-speed target in criteria 3.1 and 3.2 remains unmet on both fixtures.
+
+| Default host cold median (seconds) | T-maze | D1 dynamics curiosity |
+| --- | ---: | ---: |
+| Original certified solver at 600a775 (#228) | 3.022253 | 2.604348 |
+| Strict target, half the original median | 1.511127 | 1.302174 |
+| Final paired baseline at cc6b66b (#250 code) | 2.644727 | 2.088117 |
+| Final measured runtime at 4e83264 (#267 code) | 2.553056 | 1.998088 |
+| Remaining gap above the target | **1.042** | **0.696** |
+
+The archived #228 medians come from ~/agent-share/cffg-g7rc/tiny-43a0e4a/summary.json. The matched final medians come from ~/agent-share/cffg-g7rc/values-4e83264/summary.json. Both measure the first certified public call in fresh CPU float64 processes. The cmvc-hbpd value-check optimization passed its own preregistered criteria (#267). The cudw-8alt disjoint-write candidate at adc0d3b missed its criteria and was rejected (#258). This closes the parent by Cooper’s decision. The review PR remains open.

@@ -365,3 +365,28 @@ def test_public_controller_reports_divergence_for_unusable_root_diagnostic(monke
     assert np.isnan(result.outer_gradient_norm)
     assert np.isfinite(result.outer_residual)
     assert np.isfinite(result.free_energies[-1])
+
+
+@pytest.mark.parametrize("dtype", [jnp.float32, jnp.float64])
+def test_host_value_checks_preserve_ordered_field_maxima_and_coordinate_geometry(dtype):
+    empty = jnp.empty(0, dtype)
+    x = jnp.array([-1., 0., 3.], dtype)
+    y = jnp.array([1., 0., 2.], dtype)
+    np.testing.assert_array_equal(outer._initial_distances(x, y)[0], y - x)
+    _, raw_norm, coord_norm = outer._initial_distances(x, y)
+    np.testing.assert_array_equal(raw_norm, jnp.linalg.norm(y - x))
+    np.testing.assert_array_equal(coord_norm, jnp.linalg.norm(x))
+    for values, mapped in ((x, y), (y, x), (empty, empty)):
+        diff, norm = outer._coordinate_distance(values, mapped)
+        np.testing.assert_array_equal(diff, mapped - values)
+        np.testing.assert_array_equal(norm, jnp.max(jnp.abs(diff) / (1. + jnp.abs(values)), initial=0.))
+
+    def field_delta(fields):
+        original = outer.OuterArrays(*fields)
+        mapped = jax.tree.map(jnp.zeros_like, original)
+        return outer._array_delta(original, mapped)
+
+    assert field_delta([empty]*4) == 0.
+    invalid = jnp.array([jnp.nan], dtype)
+    assert np.isnan(field_delta([empty, invalid, x, empty]))
+    assert field_delta([empty, x, invalid, empty]) == 3.

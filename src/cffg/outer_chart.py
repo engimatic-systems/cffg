@@ -90,10 +90,11 @@ class OuterChart:
         )
 
     def residual_scale(self, residual: jax.Array) -> jax.Array:
-        eps_root = np.sqrt(np.finfo(np.asarray(residual).dtype).eps)
-        scale = np.empty(residual.shape, dtype=np.asarray(residual).dtype)
+        host = np.asarray(residual)
+        eps_root = np.sqrt(np.finfo(host.dtype).eps)
+        scale = np.empty_like(host)
         for start, stop in self.block_slices:
-            block = np.asarray(residual[start:stop])
+            block = host[start:stop]
             rms = float(np.sqrt(np.mean(np.square(block)))) if block.size else 0.0
             scale[start:stop] = max(rms, eps_root)
         return jnp.asarray(scale)
