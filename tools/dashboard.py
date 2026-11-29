@@ -222,7 +222,7 @@ EPIC_FILES = {
         "test_structured_recurrence_learning.py",
         "test_rslds_fit.py",
     ],
-    "SG · Glucose": ["test_glucose.py"],
+    "SG · Glucose": ["test_glucose.py", "test_glucose_scoring.py"],
 }
 FILE_TO_EPIC = {f: e for e, fs in EPIC_FILES.items() for f in fs}
 EPIC_ORDER = list(EPIC_FILES) + ["Unassigned"]
