@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from cffg import kernels
+from cffg.core.ir import VariableDomain
 from cffg._immutable import FrozenArray, ImmutableRecord
 from cffg.core import ir as _ir
 
@@ -20,7 +21,14 @@ NEG = -1.0e30  # Reserved log-space zero sentinel.
 
 
 @dataclass(frozen=True)
-class EdgeInfo(ImmutableRecord):
+class ExteriorPort:
+    name: str
+    variable: str
+    role: _ir.PortRole
+
+
+@dataclass(frozen=True)
+class EdgeInfo(ImmutableRecord, VariableDomain):
     name: str
     card: int
     slot0: int  # side-0 message: into the edge from its first endpoint
@@ -37,6 +45,10 @@ class EdgeInfo(ImmutableRecord):
     # categorical log messages and are excluded from discrete normalization,
     # exact-support checks, decoding and the ordinary edge-entropy ledger.
     param_axis: int = 0  # output/concentration axis inside param_shape
+
+    @property
+    def cardinality(self) -> int:
+        return self.card
 
 
 @dataclass(frozen=True)
@@ -523,7 +535,7 @@ class Arena(ImmutableRecord):
 
     # Share immutable source incidence and boundary names with host readouts.
     endpoints: Mapping[str, tuple[tuple[str, str], ...]] = field(default_factory=dict)
-    ports: Mapping[str, _ir.PortSpec] = field(default_factory=dict)
+    ports: Mapping[str, ExteriorPort] = field(default_factory=dict)
 
     @property
     def interior_slot_pairs(self) -> np.ndarray:

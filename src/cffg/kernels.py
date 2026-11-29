@@ -731,3 +731,13 @@ _install_nonlinear(
 # Specialized inference methods can check the executable that a compiled
 # model captured, even if the registry has since been overridden or restored.
 BUILTIN_KERNELS = MappingProxyType(dict(KERNELS))
+
+
+def needs_source_template(factor_types):
+    """External pack/configure callbacks have a public contract over concrete IR records."""
+    for name in factor_types:
+        kernel = KERNELS.get(name)
+        if kernel is not None and kernel is not BUILTIN_KERNELS.get(name):
+            if kernel.pack_params is not None or getattr(kernel.binding, "configure", None) is not None:
+                return True
+    return False

@@ -19,13 +19,14 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg import run_results
-from cffg.compiler import _CompilationPlan, _prepare_compilation
+from cffg.compiler import _CompilationPlan, _IntervalCompilationPlan, _prepare_compilation
+from cffg.plate_lowering import PlateInputs
 from cffg.core.ir import Template
 from cffg.core.plates import expanded_blob_refs
 from cffg.core.serialize import structure_hash
 from cffg.engine import Engine, RunResult, State
 from cffg.compiled_iteration import controller_for
-from cffg.interval_plan import IntervalForest, compile_interval_forest
+from cffg.interval_plan import IntervalForest
 from cffg.readouts.selection import EdgeSelection
 from cffg.resolution.contracts import ResolvedCompileData
 from cffg.runtime_types import RunStatus as RunStatus  # noqa: PLC0414
@@ -73,9 +74,9 @@ class _SpawnStructure:
     key: str
     declarations: Template
     providers: tuple
-    expanded: Template
-    plan: _CompilationPlan
-    resolved: ResolvedCompileData
+    expanded: Template | PlateInputs
+    plan: _CompilationPlan | _IntervalCompilationPlan
+    resolved: ResolvedCompileData | IntervalForest
     x64: bool
 
     def matches(self, declarations, providers):
@@ -121,18 +122,6 @@ class Colony:
         new = None
         if cached is None:
             expanded, plan = _prepare_compilation(template, "sum")
-            if plan is None:
-                arena = compile_interval_forest(expanded, arrays, None, "sum")
-                engine = self.engines.get(fingerprint)
-                if engine is None:
-                    engine = Engine(arena, schedule=self.schedule)
-                    state = engine.init_state()
-                else:
-                    state = engine.init_from_arena(arena)
-                if observations:
-                    state = engine.bind_data(state, observations)
-                self.engines[fingerprint] = engine
-                return self._register_instance(fingerprint, state, mu3_key)
             data = plan.resolve(expanded, arrays, None)
             arena = plan.assemble(data)
             key = fingerprint if not bucket else f"{fingerprint}:{len(bucket)}"
@@ -159,8 +148,11 @@ class Colony:
             raise ValueError(
                 "Colony mu3 evaluators require per-instance explicit PRNG keys via mu3_key"
             )
-        params = {name: jnp.asarray(value) for name, value in data.log_params.items()}
-        state = engine._init_state_with_params(params)
+        if isinstance(data, IntervalForest):
+            state = engine.init_from_arena(data)
+        else:
+            params = {name: jnp.asarray(value) for name, value in data.log_params.items()}
+            state = engine._init_state_with_params(params)
         if observations:
             state = engine.bind_data(state, observations)
         if engine.arena.mu3_groups:
@@ -168,9 +160,6 @@ class Colony:
         if new is not None:
             self.engines[key] = engine
             self._spawn_structures.setdefault(fingerprint, []).append(new)
-        return self._register_instance(key, state, mu3_key)
-
-    def _register_instance(self, key, state, mu3_key):
         iid = self._next_id
         self._next_id += 1
         self.instances[iid] = _Instance(key, state, mu3_key)

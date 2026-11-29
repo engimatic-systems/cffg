@@ -775,7 +775,10 @@ have deterministic legacy posterior migration; unidentified recurrence
 posteriors have none.
 Compact plate composition supports bonds between declared host ports.
 Bonding a generated copy port or Broadcast hub requires `expand_plates` on
-that operand first.
+that operand first. Built-in factors compile directly to slot addresses.
+A model with a third-party parameter packer or configuration callback may
+also allocate concrete graph records for that callback. Compiled state,
+parameter arrays and public named slot tables still grow with copy count.
 
 The recurrence learning readout carries the Gaussian covariance computed
 directly from precision; it does not reconstruct covariance as
@@ -1028,8 +1031,14 @@ performance requires independently reserved data.
 **S7. Scale engineering.** Sparse A/B matrices, factored transition tensors,
 GPU-resident arenas, incremental recompilation, smarter (residual) schedules —
 ordinary optimization work, unbounded appetite.
-Plate fragments may not themselves declare plates in phase 1; validation rejects
-that unsupported grounding shape until recursive/index-table expansion in cff-6s31.
+Nested plates compile to concrete slot and parameter arrays. Memory for those
+arrays grows with the product of the active dimensions. An agent declaration
+belongs on the outer model. An outer bond can use an inner Broadcast hub or
+a surviving boundary port. A Broadcast connects its copies through a balanced
+tree of equality factors. Doubling the number of copies adds at most one
+equality hop from the hub to the farthest copy. Each copy still has its own
+message slots. The 64-by-64 compile benchmark in the README measures setup
+for a grid of independent observed pixels.
 Scoping and disjoint merging preserve compact storage. When declared names
 overlap another operand's plate prefix, collision checking can temporarily
 materialize the copies. Distinct top-level scopes avoid that cost.

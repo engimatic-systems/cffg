@@ -31,8 +31,35 @@ class PortRole(str, Enum):
     GLUE = "glue"  # bonds to another template instance (unrolling, composition)
 
 
+class VariableDomain:
+    """Domain facts shared by source variables and compiled edge addresses."""
+
+    cardinality: int
+    dim: int
+    ef: str
+
+    interval_dim: int = 0
+    interval_capacity: int = 0
+
+    @property
+    def family(self) -> str:
+        if self.interval_dim:
+            return "interval"
+        return "gaussian" if self.dim else "ef" if self.ef else "discrete"
+
+    @property
+    def domain_key(self) -> tuple[str, int] | tuple[str, int, int]:
+        """Hashable domain identity: what must match across an equality node
+        or a glue bond. EF domains are scalar; the family name is the key."""
+        if self.interval_dim:
+            return ("interval", self.interval_dim, self.interval_capacity)
+        if self.ef:
+            return (f"ef:{self.ef}", 1)
+        return (self.family, self.dim or self.cardinality)
+
+
 @dataclass(frozen=True)
-class VariableSpec:
+class VariableSpec(VariableDomain):
     """An edge in the FFG: a named random variable.
 
     Domain families are tagged by the field set (exactly one):
@@ -83,21 +110,6 @@ class VariableSpec:
                 f"dim ({self.dim}), ef ({self.ef!r}), and interval_dim ({self.interval_dim}) must be set"
             )
 
-    @property
-    def family(self) -> str:
-        if self.interval_dim:
-            return "interval"
-        return "gaussian" if self.dim else "ef" if self.ef else "discrete"
-
-    @property
-    def domain_key(self) -> tuple[str, int] | tuple[str, int, int]:
-        """Hashable domain identity: what must match across an equality node
-        or a glue bond. EF domains are scalar; the family name is the key."""
-        if self.interval_dim:
-            return ("interval", self.interval_dim, self.interval_capacity)
-        if self.ef:
-            return (f"ef:{self.ef}", 1)
-        return (self.family, self.dim or self.cardinality)
 
 
 @dataclass(frozen=True)
@@ -531,7 +543,7 @@ WiringRule = Chain | Broadcast | Expose
 
 @dataclass(frozen=True)
 class PlateSpec:
-    """A replicated fragment: `dims` copies (1-D or 2-D in phase 1) of
+    """A replicated fragment: a row-major grid of `dims` copies of
     `fragment`, wired by `bonds`. Parameters are TIED by default (copies share
     the fragment's blob names); `per_copy_blobs` opts specific blobs out into
     per-copy indexed names."""

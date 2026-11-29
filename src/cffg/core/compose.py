@@ -17,6 +17,7 @@ from copy import deepcopy
 
 from cffg.core import gaussian_agent
 from cffg.core.ir import (
+    EDGE_CONSTRAINTS,
     AgentSpec,
     BeliefBinding,
     BlobRef,
@@ -133,6 +134,9 @@ def _check_union(a: Template, b: Template) -> bool:
     if a.plates or b.plates:
         from cffg.core.plates import _with_shared_owners
 
+        for template in (a, b):
+            if any(spec.fragment.plates for spec in template.plates.values()):
+                validate(template)
         a, b = _with_shared_owners(a), _with_shared_owners(b)
     left, right = set(), set()
     for kind in ("variables", "factors", "ports", "blobs", "learnables", "plates"):
@@ -213,7 +217,7 @@ def bond(t: Template, port_a: str, port_b: str) -> Template:
             function=f.function,
         )
     t.constraints = [
-        dataclasses.replace(c, target=va.name) if c.target == vb.name else c
+        dataclasses.replace(c, target=va.name) if c.kind in EDGE_CONSTRAINTS and c.target == vb.name else c
         for c in t.constraints
     ]
     del t.variables[vb.name]

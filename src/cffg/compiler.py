@@ -46,7 +46,8 @@ from cffg.compiled import (
 from cffg.compiler_errors import CompileError
 from cffg.core.ir import Template
 from cffg.core.model_lint import _lint_validated
-from cffg.core.plates import expand_plates
+from cffg.core.plates import expand_plates as expand_plates
+from cffg.plate_lowering import PlateInputs, lower_plates
 from cffg.core.validate import validate
 from cffg.interval_plan import IntervalForest, compile_interval_forest
 from cffg.registered import packing as _registered_packing
@@ -125,10 +126,8 @@ def compile_template(
     for discrete BP groups and hard constraints only — "max" REJECTS vmp/mean-
     field beads, P-substitution/GFE composites, and Gaussian/EF/hybrid groups."""
     expanded, plan = _prepare_compilation(t, semiring)
-    if plan is None:
-        arena = compile_interval_forest(expanded, arrays, root, semiring)
-    else:
-        arena = plan.assemble(plan.resolve(expanded, arrays, root))
+    data = plan.resolve(expanded, arrays, root)
+    arena = plan.assemble(data)
     if lint:
         import warnings
 
@@ -154,15 +153,45 @@ class _CompilationPlan:
         )
 
 
-def _prepare_compilation(t: Template, semiring: str) -> tuple[Template, _CompilationPlan | None]:
+@dataclass(frozen=True)
+class _IntervalCompilationPlan:
+    semiring: str
+
+    def resolve(self, template, arrays, root, *, reuse=None):
+        return compile_interval_forest(template, arrays, root, self.semiring)
+
+    def assemble(self, data):
+        return data
+
+
+def _has_interval_variables(template):
+    """Inspect each distinct source fragment without expanding any plate copies."""
+    pending = [template]
+    visited = set()
+    while pending:
+        fragment = pending.pop()
+        if id(fragment) in visited:
+            continue
+        visited.add(id(fragment))
+        if any(v.interval_dim for v in fragment.variables.values()):
+            return True
+        pending.extend(spec.fragment for spec in fragment.plates.values())
+    return False
+
+
+def _prepare_compilation(t: Template, semiring: str) -> tuple[Template | PlateInputs, _CompilationPlan | _IntervalCompilationPlan]:
     """Lower the graph and capture its current registered implementations."""
     if semiring not in ("sum", "max"):
         raise CompileError(f"semiring must be 'sum' or 'max', got {semiring!r}")
-    t = expand_plates(t)
-    validate(t)
-    if any(v.interval_dim for v in t.variables.values()):
-        return t, None
-    topology = build_topology(t)
+    if _has_interval_variables(t):
+        expanded = expand_plates(t)
+        validate(expanded)
+        return expanded, _IntervalCompilationPlan(semiring)
+    if t.plates:
+        t, topology = lower_plates(t)
+    else:
+        validate(t)
+        topology = build_topology(t)
     try:
         registry = snapshot_registry(t)
     except (ValueError, TypeError, KeyError) as error:

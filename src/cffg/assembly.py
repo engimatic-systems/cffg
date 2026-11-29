@@ -5,7 +5,7 @@ from dataclasses import replace
 import numpy as np
 
 from cffg.assembly_checks import validate_assembly
-from cffg.compiled import Arena
+from cffg.compiled import Arena, ExteriorPort
 from cffg.registered.contracts import RegisteredPlanDrafts
 from cffg.resolution.contracts import ResolvedCompileData
 from cffg.specialized.contracts import SpecializedPlanDrafts
@@ -53,7 +53,8 @@ def assemble_arena(
         message_starts=data.message_starts,
         edges=edges,
         endpoints=dict(sorted(topology.endpoints.items())),
-        ports=dict(sorted(topology.ports.items())),
+        ports={name: p if isinstance(p, ExteriorPort) else ExteriorPort(name, p.variable, p.role)
+               for name, p in sorted(topology.ports.items())},
         groups=data.groups,
         data_slots=registered.data_slots,
         semiring=semiring,
