@@ -1,0 +1,36 @@
+---
+id: cglr-jsl0
+status: in_progress
+deps: []
+links: [cgs-grsh]
+created: 2026-12-01T18:20:58Z
+type: task
+priority: 2
+assignee: coopwilliams
+tags: [design, goals, agent]
+---
+# Review the goal language for observations, penalties and temporal progress
+
+## Background in Plain English — WHY
+
+A model author can already build a categorical goal prior from utilities. Cooper wants to review a common notation for targets, hard support, penalties and progress over time before choosing an implementation. A goal that can be checked from observations may require additional inference machinery to influence a plan.
+
+## Outcomes / Acceptance Criteria — WHAT
+
+1.1 Every proposed operation has a code example and a short explanation.
+1.2 The reference defines units, boundaries, missing data, timing, composition and penalty accounting.
+1.3 Composed examples distinguish planned progress from real fulfillment.
+1.4 Each family-specific example identifies its inference requirements. Deferred requests have one classification rule.
+2.1 Cooper can review the syntax in its own PR based on the categorical authoring change.
+
+## Methodological Suggestions — HOW
+
+Use a single review note under docs/todo-notes. Check examples against the stated signatures, goal types and existing factor owners. Architecture change-path rows for IR, rule families, runtime state and checkpointing describe possible implementation surfaces. This proposal changes none of them. Host/JIT, flood/scheduled, single/batched and checkpoint migrations are N/A for this documentation change.
+
+## Future work
+
+Record Cooper's review decision here. On approval, split the accepted syntax into implementation tickets, move shipped contracts to the README and remove the corresponding future-work note when the work lands.
+
+## Definitions
+
+A region is a set of acceptable values. A nat measures a log-weight difference. A monitor summarizes evidence from a sequence of real observations. A lowering translates a declaration into graph variables and factors.

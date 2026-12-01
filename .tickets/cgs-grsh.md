@@ -2,7 +2,7 @@
 id: cgs-grsh
 status: closed
 deps: []
-links: [cff-gjjk, cml-hj19]
+links: [cff-gjjk, cml-hj19, cglr-jsl0]
 created: 2026-11-29T06:07:31Z
 type: feature
 priority: 2
