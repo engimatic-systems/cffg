@@ -34,3 +34,9 @@ Record Cooper's review decision here. On approval, split the accepted syntax int
 ## Definitions
 
 A region is a set of acceptable values. A nat measures a log-weight difference. A monitor summarizes evidence from a sequence of real observations. A lowering translates a declaration into graph variables and factors.
+
+## Notes
+
+**2026-12-01T18:26:47Z**
+
+Review draft: docs/todo-notes/goal-language.md. Checked the signatures and keyword forms in 38 reference snippets, parsed all six Python blocks, verified local link targets and checked the worked penalty arithmetic. All 31 proposed methods have reference examples. Reviewed the current discrete, Gaussian, hybrid, interval, nonlinear and exponential-family ownership boundaries against source. The checked examples use proposed syntax; no runtime was implemented or tested. Awaiting Cooper’s syntax review before implementation.
