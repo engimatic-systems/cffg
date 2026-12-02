@@ -1,6 +1,6 @@
 ---
 id: cglr-jsl0
-status: in_progress
+status: closed
 deps: []
 links: [cgs-grsh]
 created: 2026-12-01T18:20:58Z
@@ -48,3 +48,7 @@ Revised the proposal to use receiver-specific fluent methods and one terminal ov
 **2026-12-02T06:24:13Z**
 
 Revised the design in response to the five review threads on #279. One fluent surface reuses the categorical probability compiler. Declared observations, actions and hidden states bind by role. A custom factored world model exposes decision, carry and named DATA interfaces. The adapter wires simultaneous planning goals, filters optional feedback together and checkpoints progress. The worked diagnostic example uses 16 sensor ports and 18 named goals. V1 uses episode and fixed step windows. Existing build_rollout calls are supported. Validation covers the syntax examples, local links, objective arithmetic and the categorical backend controls in float32/64. The proposed rolling contract is a design awaiting review and implementation.
+
+**2026-12-02T18:26:47Z**
+
+Final design review addressed. A whole-domain allow() expresses a flat sensor preference. Open singly owned outputs can infer their GFE generator; explicit owners are checked against native topology. The diagnostic example uses uniform binary noise for unqueried ports, plus utilities +2 for correct, -6 for wrong and zero for pending. The reviewer-supplied native Engine fixture (SHA-256 aade2e7a4f9ba1c84fbc121ef947f4b03efc447c4d0a39474ea55690283d1416) converged on all four CPU/x64 cases. On the one-step 16-noise-sensor control, one ask/commit odds ratio rose from .088 to .375 with a disjoint unavailable label. In the separate two-step, two-sensor model, the informative question was first MAP at 50:50 and the likely verdict at 99:1. Added future shared-emission acceptance checks for zero Dirichlet and MNIW increments from masked sources, both sources observed, and neither observed. The design review is complete; rolling adapter implementation remains future work.

@@ -15,6 +15,7 @@ Read left to right: select temperature, mark the comfort band, choose the cost o
 | Receiver | Choose a method | Result |
 |---|---|---|
 | Value (sample or window) | `between`, `near`, `at_least`, `at_most`, `one_of` as its domain permits | Region with the same scope |
+| Sample value | `allow` | Rule admitting the whole declared domain with zero relative penalty |
 | Region | `allow`, `prefer`, `penalize` | Rule retaining membership and how to score it |
 | Value with a direct utility | `prefer_values`, `prefer_bands`, `minimize`, `maximize` | Rule on the value |
 | Fixed categorical rule on one sample variable with a known label domain | `probabilities` | Preference vector in stored label order |
@@ -51,7 +52,8 @@ All finite scores below are relative log weights in **nats**. Adding a two-nat p
 
 | Method | Example | Meaning |
 |---|---|---|
-| `.allow(*, objective=None)` | `x.between(5, 35).allow()` | Log weight is zero inside and minus infinity outside. A physical system can still produce an excluded observation. |
+| `.allow(*, objective=None)` on a value | `g.var("cough").allow()` | Assign zero relative log weight to every value. **Categorical:** a predicted sensor gets a uniform goal and retains its registered information term. **Continuous:** a flat weight on an unbounded domain requires a valid likelihood or potential construction wherever a normalized prior would be improper. |
+| `.allow(*, objective=None)` on a region | `x.between(5, 35).allow()` | Log weight is zero inside and minus infinity outside. A physical system can still produce an excluded observation. |
 | `.prefer(…)` | `band.prefer(sd=(1, 4))` | All in-band values have zero penalty. One unit below or four above costs 0.5 nat; the scales are ordered below, above. |
 | `.penalize(*, nats, objective=None)` | `mode.one_of(["idle"]).penalize(nats=2)` | Charge when the region is true. A fixed-miss preference charges when it is false. |
 | `.prefer_values(utilities, *, otherwise, objective=None)` | `mode.prefer_values({"docked": 2}, otherwise=0)` | Docking has `exp(2)` times the preference weight of idling. Set `otherwise=-math.inf` to exclude unlisted outcomes. **Family: categorical.** |
@@ -166,7 +168,7 @@ Given a preceding undocked reading, the sequence docked, docked, undocked, docke
 
 ### Ask another question or give a verdict
 
-Consider an illustrative diagnostic environment with 16 optional binary symptom readings, a hidden condition, one categorical action and a graded verdict. A question can reveal one or several readings. Suppose the first applied question reveals cough and fever together, and the second reveals fatigue. On an ask-only tick the modeled verdict is the neutral label `pending`. On commitment, its grade depends on the action and hidden condition; the filter receives a grade only if the environment returns one.
+Consider an illustrative diagnostic environment with 16 optional binary symptom readings, a hidden condition, one categorical action and a graded verdict. A question can reveal one or several readings. Suppose the first applied question reveals cough and fever together, and the second reveals fatigue. On an ask-only tick the modeled verdict is the neutral label `pending`. Use a planning horizon of at least two steps so a question can precede commitment. The grade depends on the applied choice and hidden condition. The filter receives a grade only when the environment returns one.
 
 ```python
 symptoms = ("cough", "fever", "fatigue") + tuple(f"symptom_{i}" for i in range(4, 17))
@@ -175,19 +177,19 @@ turn = g.episode()
 rules = {
     "question_cost": g.var("action").one_of(asks).penalize(nats=0.1).each_step(over=turn),
     "verdict_value": g.var("verdict").prefer_values(
-        {"correct": 2, "partial": 0.5, "wrong": -2}, otherwise=0
+        {"correct": 2, "partial": 0.5, "wrong": -6}, otherwise=0
     ).each_step(over=turn),
 }
 for name in symptoms:
-    rules[f"sense_{name}"] = g.var(name).prefer_values({}, otherwise=0).each_step(over=turn)
+    rules[f"sense_{name}"] = g.var(name).allow().each_step(over=turn)
 agent = RollingAgent.from_templates(plan=plan, filter=perception, bindings=bindings, goals=rules)
 agent.observe(applied_1, {"cough": 1, "fever": 0})
 agent.observe(applied_2, {"fatigue": 1})
 ```
 
-The example binds 18 goals in one plan. Uniform outcome preferences keep the registered sensor information terms, the question costs 0.1 nat, and the verdict has graded utility. On the second tick only fatigue supplies symptom evidence. For a fixed query, an unavailable channel has a condition-independent forecast (for example, a declared unavailable outcome). Keep normalizers comparable across actions. If the availability pattern itself reveals hidden state, model and observe availability explicitly. Omitted symptom fields carry no such evidence.
+The example binds 18 goals in one plan. On the second tick only fatigue supplies symptom evidence. In the planning graph, give each unqueried binary sensor the same fair forecast `[0.5, 0.5]` as a queried noise-only sensor. A disjoint “unavailable” label reveals which question was asked. With action U and condition D inferred jointly, the sensor information term includes both I(U; X) and I(D; X | U). Matching the two fair forecasts makes the first term zero for a noise-only sensor. The filter still leaves missing ports unclamped. If actual availability carries evidence about the condition, declare it as its own observed variable.
 
-For a fixed action, a channel revealing a fair hidden bit yields `log(2)` nats about that bit. An independent fair reading yields zero. With equal preferences and other terms equal, that local gain exceeds the 0.1-nat question cost. The full decision also depends on the other factors, future effects and verdict. Distinct sensor terms in a local GFE ledger need not equal the joint information in correlated answers. **Family:** the default requires a registered categorical observation composite, including for the verdict. Its GFE values informative grader feedback as well as grade utility; select `objective="bfe"` explicitly for ordinary verdict conditioning.
+For a fixed action, a channel revealing a fair hidden bit yields `log(2)` nats about that bit. An independent fair reading yields zero. With equal preferences and other terms equal, that local gain exceeds the 0.1-nat question cost. For an even correct/wrong blind guess, the expected verdict utility is −2 nats, compared with zero for pending. With 99% probability of a correct verdict it is +1.92 nats. Action selection also depends on future outcomes and the other factors. Distinct sensor terms in a local GFE ledger need not equal the joint information in correlated answers. **Family:** the default requires a registered categorical observation composite, including for the verdict. Its GFE values informative grader feedback as well as grade utility; select `objective="bfe"` explicitly for ordinary verdict conditioning.
 
 ## RollingAgent and custom graphs
 
@@ -195,7 +197,7 @@ For a fixed action, a channel revealing a fair hidden bit yields `log(2)` nats a
 
 | Binding supplied by the model or its adapter | Example on a two-slice plan |
 |---|---|
-| Logical variable, role, ordered domain/labels or units, and per-slice edge names. Each predicted observation used for GFE identifies its generating factor and output role. | `cough` → `visit/1/cough`, `visit/2/cough`, produced by the corresponding `cough_sensor.out`; `action` → the two question/commit selectors. |
+| Logical variable, role, ordered domain/labels or units, and per-slice edge names. Resolve the generating output for each observation used for GFE. | `cough` → `visit/1/cough`, `visit/2/cough`, produced by the corresponding `cough_sensor.out`; `action` → the two question/commit selectors. |
 | Executed feedback fields and optional matching perception DATA or action ports. A field used only by a host monitor needs no planning edge. | Feedback key `cough` → `actual/cough`; the applied action → `actual/command`. A hidden condition has a planning edge and no measured field. |
 | Decision readout and state carried between perception and planning, with compatible domains on both sides. | A joint discrete belief can carry correlated blocks; a Gaussian boundary can carry a mean and full covariance. An explicit factorized carry declares its approximation. |
 
@@ -206,14 +208,13 @@ sensor_bindings = {
     name: {
         "role": "predicted_observation",
         "edges": [f"visit/{t}/{name}" for t in range(1, 9)],
-        "generators": [(f"visit/{t}/{name}_sensor", "out") for t in range(1, 9)],
         "data": f"actual/{name}",
     }
     for name in symptoms
 }
 ```
 
-Include these entries alongside the action, verdict and other bound variables. A role can have only the applicable fields: a latent state needs no `data`, and an action prior needs no observation generator. The adapter owns these bindings and the temporal progress machinery outside `cffg.core`; the output of lowering is an ordinary serializable template and its arrays. Existing custom factors elsewhere in the graph need no goal-specific adapter.
+Here each planning edge is open and has one incident registered generating output, so the adapter infers it on the original template before attaching goals. For an interior or ambiguous edge, supply a per-slice `generators` list of (factor name, output role) pairs. Validate explicit pairs against incidence, role and required composite. An unresolved or incompatible owner fails admission with the field and slice named. Include the action, verdict and other bound variables alongside these sensors. A latent state needs no DATA port, and an action prior needs no observation generator. The adapter owns these bindings and the temporal progress machinery outside `cffg.core`; the output of lowering is an ordinary serializable template and its arrays. Existing custom factors elsewhere in the graph need no goal-specific adapter.
 
 The proposed entry points take the same named `goals` and `monitors` maps (default empty). Templates are supplied with their point arrays. The bindings above can be produced by a builder or supplied alongside authored templates. Bindings that also appear in a serialized agent declaration must agree on decision, DATA and carry interfaces. The following examples show alternative entry points.
 
@@ -245,6 +246,8 @@ Boolean records are pending, fulfilled, violated or unknown at close. Use all co
 
 - On the 16-sensor fixture above, compare planning beliefs and the full objective with a manually wired graph containing the same factors and beads. Two goals on one sensor must retain both utilities and one epistemic term. Reordering either map must preserve the result.
 - Filter two observed ports, then one different port, then an empty mapping. Compare each posterior with a fresh manual filter using exactly that tick’s evidence. A malformed final field must leave the complete prior agent state intact.
+- Give two emission ports one shared learnable. Observe A alone, B alone with a different value, both, then neither. Compare each update with the prior plus an independent sum over **only the observed ports**. For categorical emissions check every Dirichlet count. For Gaussian regression emissions check every matrix-normal inverse-Wishart (MNIW) sufficient statistic, including effective sample count and cross-products. An omitted or explicitly missing port contributes exactly zero even when its predictive belief has unit mass. Both observed ports contribute once, and the empty tick leaves the shared emission posterior unchanged.
+- On the one-step, 16-noise-sensor control, compare the odds of one specified question against the same commit action. A disjoint “unavailable” label inflates those odds relative to the fair-binary forecast. In the separate two-step control with one informative and one noise-only question, the highest-probability first action should be the informative question at a 50:50 condition prior and the likely verdict at 99:1.
 - Restore with two live goals at different stages. Check the next applied-action cost, evidence masks and both progress records against uninterrupted execution. Exercise the existing single-port and Gaussian pending-decision call forms as compatibility cases.
 
 ## Which factor families matter?
