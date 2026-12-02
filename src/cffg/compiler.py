@@ -120,7 +120,7 @@ def compile_template(
 ) -> Arena | IntervalForest:
     """Ground `t` into an Arena. Blob data comes from `arrays` (name -> array,
     wins) or is loaded from `root`/blob.path. With `lint=True`, report the
-    structural findings from `cffg.core.lint` as warnings after assembly.
+    declaration and resolved goal findings from `cffg.core.lint` after assembly.
 
     `semiring` selects the inference algebra (cff-e8zk): "sum" is sum-product
     (the BFE ledger; -log Z on trees), "max" is min-sum / max-product (MAP
@@ -128,12 +128,16 @@ def compile_template(
     for discrete BP groups and hard constraints only — "max" REJECTS vmp/mean-
     field beads, P-substitution/GFE composites, and Gaussian/EF/hybrid groups."""
     expanded, plan = _prepare_compilation(t, semiring)
-    data = plan.resolve(expanded, arrays, root)
+    sources = {} if lint and isinstance(plan, _CompilationPlan) else None
+    if sources is None:
+        data = plan.resolve(expanded, arrays, root)
+    else:
+        data = plan.resolve(expanded, arrays, root, capture_sources=sources)
     arena = plan.assemble(data)
     if lint:
         import warnings
 
-        for finding in _lint_validated(expanded):
+        for finding in _lint_validated(expanded, sources):
             warnings.warn(f"[{finding.code}] {finding.message}", UserWarning, stacklevel=2)
     return arena
 

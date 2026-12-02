@@ -1113,15 +1113,6 @@ roles. Families with additional shape or learning constraints can require a
 user-supplied complete learning state or a replacement model. Private simulator
 execution uses the pinned arm64 Linux runtime on the Studio host.
 
-**S8. Goal-specification ergonomics.** Goals are prior distributions over future
-observations; translating task intent into calibrated `c` vectors (the softmax
-utility dance) remains modeler burden. Goal hyperpriors now learn a Dirichlet
-preference from explicitly rolled future predictive mass, but they do not
-translate natural-language/task rewards into an initial prior; a small goal
-DSL would still soften that boundary. Learned `c` and learned `A` coordinates
-are currently compiled separately rather than as one jointly uncertain
-composite.
-
 **S9. Fixed GFE probabilities.** Compilation requires finite, nonnegative
 entries in fixed likelihoods, goals and transition tables. The goal and each
 conditional distribution must sum to one within the compiler's normalization

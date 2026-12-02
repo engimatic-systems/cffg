@@ -597,10 +597,12 @@ its energy, or compare numeric parameter values to infer sharing. Mismatches
 raise `CompileError`. Indexes are built once per assembly; no whole-template
 scan is repeated for each plan or member.
 
-The JAX-free structural lint in `core/model_lint.py` reads validated, expanded
-factor roles, parameter edges, DATA ports and constraints. Compilation can
-emit those findings after assembly. The disabled-DELTA-hardening warning
-belongs to `Engine.run`, which knows the resolved sweep count.
+The JAX-free `core/goals.py` translates outcome utilities into ordinary fixed
+categorical parameter blobs. Lint in `core/model_lint.py` reads validated factor
+roles, parameter edges, DATA ports and constraints. With numeric sources it
+also audits the scale and support of fixed categorical preferences on
+P-substituted channels. Compilation can emit findings after assembly.
+The disabled-DELTA-hardening warning belongs to `Engine.run`, which knows the resolved sweep count.
 
 `compiler.py:compile_template` checks its public semiring argument, expands
 plates, runs core validation, captures one registry, and sequences topology,

@@ -2,7 +2,7 @@
 id: cml-hj19
 status: closed
 deps: []
-links: []
+links: [cgs-grsh]
 created: 2026-11-28T04:28:22Z
 type: feature
 priority: 2

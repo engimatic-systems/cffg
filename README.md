@@ -294,13 +294,13 @@ expose the specialized workflows named in the capability map.
 </details>
 
 <details>
-<summary><code>cffg.core</code> — serialized graph language and diagnostics (37)</summary>
+<summary><code>cffg.core</code> — serialized graph language and diagnostics (40)</summary>
 
 <!-- facade-core:start -->
 `FACTOR_TYPES`, `AgentSpec`, `BeliefBinding`, `BlobRef`, `BoundaryFactorization`,
 `Broadcast`, `Chain`, `ConstraintKind`, `ConstraintSpec`, `Expose`, `FactorSpec`,
 `FactorType`, `FanOut`, `ObserveInterior`, `FunctionSpec`, `GaussianFilterSpec`,
-`GaussianPlanSpec`, `HybridFilterSpec`, `HybridPlanSpec`, `LearnableSpec`, `LintFinding`, `ModelError`,
+`GaussianPlanSpec`, `GoalSpec`, `HybridFilterSpec`, `HybridPlanSpec`, `LearnableSpec`, `LintFinding`, `ModelError`,
 `MomentMatchingEndpoint`, `MomentProjection`, `PlateSpec`, `PortRole`, `PortSpec`,
 `Template`, `VariableSpec`, `expand_plates`, `fan_out`, `lint`, `observe_interior`, `plate_observations`,
 `migrate_moment_matching`, `moment_matching`, `moment_matching_endpoint`,
@@ -566,8 +566,9 @@ factor name and a `message`. Names include expanded plate scopes.
 facing a categorical goal with the ordinary KL-control objective.
 `unary_mean_field` identifies a split of a single variable with fixed parameters.
 
-Use `compile_template(template, arrays=arrays, lint=True)` to receive the
-same findings as Python warnings after compilation. Separately,
+Pass `arrays=arrays` to also [audit categorical preferences](#categorical-goals-in-nats).
+Use `compile_template(template, arrays=arrays, lint=True)` to receive findings
+as Python warnings after successful compilation. Separately,
 `engine.run(state, n_iters, lint=True)` warns when the run has DELTA
 constraints and zero hardening sweeps. Both options default to quiet.
 
@@ -717,6 +718,37 @@ is negative mutual information under the model’s current belief. The
 uses the label `parameter_aware_epistemic`. The components explain their
 row and enter the total once. Max-product exposes its decoded assignment
 cost through `engine.objective(state)`.
+
+## Categorical goals in nats
+
+Give each observation label a utility in its existing index order. A difference
+of one nat gives preference odds of $e$ to one. Bind the result as the fixed
+categorical goal `c`.
+
+```python
+from cffg.core import GoalSpec, lint
+from cffg.models import build_gridworld
+
+template, arrays = build_gridworld(k=3, steps=1, acc=1.0)
+goal = GoalSpec.from_utilities([0, 0, 2]).hard_avoid([1])
+arrays["c"] = goal.probabilities()  # float32, approximately [0.1192, 0, 0.8808]
+findings = lint(template, arrays=arrays)
+```
+
+For numeric outcome labels, `GoalSpec.from_bands([0, 5, 10], cuts=[5, 10],
+utilities=[-2, 0, 1])` assigns utilities in the same order as the labels.
+A value on a cut enters the upper band. Use `-float("inf")` or
+`.hard_avoid(indices)` for exact zeros. Use `.probabilities(dtype="float64")`
+when the blob needs float64 precision. Conversion raises if a finite utility
+would become a zero or subnormal probability at the chosen precision.
+
+On a substituted categorical observation, numeric lint compares preference
+differences with an upper bound on the information available from one
+observation, in nats. For example, an informative binary channel can supply
+at most $\log 2$ nats (about 0.69). A preference spread of 0.2 nats can
+trigger `goal_epistemic_crossover`. For masked goals, `goal_hard_zero`
+reports reachability from the supplied channel. A zero in `c` excludes an
+outcome from the goal distribution. The dynamics can still reach it.
 
 ## Discrete planning and rolling agents
 
