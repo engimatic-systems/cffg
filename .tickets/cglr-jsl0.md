@@ -40,3 +40,7 @@ A region is a set of acceptable values. A nat measures a log-weight difference. 
 **2026-12-01T18:26:47Z**
 
 Review draft: docs/todo-notes/goal-language.md. Checked the signatures and keyword forms in 38 reference snippets, parsed all six Python blocks, verified local link targets and checked the worked penalty arithmetic. All 31 proposed methods have reference examples. Reviewed the current discrete, Gaussian, hybrid, interval, nonlinear and exponential-family ownership boundaries against source. The checked examples use proposed syntax; no runtime was implemented or tested. Awaiting Cooper’s syntax review before implementation.
+
+**2026-12-02T05:06:19Z**
+
+Revised the proposal to use receiver-specific fluent methods and one terminal over= argument. Window summaries define numeric domains before scoring; per_window scores the resulting rule. Boolean timing methods apply the retained two-valued rule once. The four-reading example shows four nats from per-tick scoring versus two for the episode. Checked all documented operations on syntax-only receivers, including wrong receiver, missing window and repeated timing controls. Rechecked local links, examples, dependency cycles and diff. Awaiting design review.

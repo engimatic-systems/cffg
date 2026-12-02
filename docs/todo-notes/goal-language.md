@@ -1,100 +1,126 @@
 # Goal language · proposed syntax
 
-**Review ticket:** [cglr-jsl0](../../.tickets/cglr-jsl0.md). The proposed namespace below is `from cffg import goals as g`. These are design examples. The existing [categorical GoalSpec API](../../README.md#categorical-goals-in-nats) in PR #278 remains the way to build a fixed categorical prior.
+**Review ticket:** [cglr-jsl0](../../.tickets/cglr-jsl0.md). Examples use the proposed namespace `from cffg import goals as g`. The existing [categorical GoalSpec API](../../README.md#categorical-goals-in-nats) in PR #278 builds a fixed categorical prior.
 
 ```python
-temp = g.obs("temperature")
-comfort = g.prefer(g.between(temp, 18, 22), sd=2)
-room_goal = g.each_step(comfort).over(g.episode())
+comfort = g.var("temperature").between(18, 22).prefer(sd=2).each_step(over=g.episode())
 ```
 
-Every temperature from 18 through 22 is equally good. A reading of 24 costs 0.5 nat relative to a reading inside the band. Each observation in this episode contributes once.
+Read left to right: select temperature, mark the comfort band, choose the cost of leaving it, then apply that cost at each step of the episode. A reading of 24 costs 0.5 nat. Readings of 18 and 22 both cost zero.
 
 ## Reading the notation
 
-An **expression** reads a named observation or computes a value. A **region** tests membership. A **goal** assigns log weight to the result. A **window** identifies the observations that belong to one instance of a temporal goal. A **metric** measures progress within it. Methods build immutable declarations; factor graphs and rolling agents consume them.
+**Value → region → scoring rule → timing.** Each link returns an immutable declaration. The receiver determines which methods are available next:
 
-Sample goals can target a single slice. A rolling declaration specifies a window **and** how to score it: `each_step`, `at_step`, or a goal on a trajectory summary. Tables below use independent examples. Common names are `x = g.obs("x")`, `band = g.between(x, 18, 22)`, and `dock = g.one_of(g.obs("docked"), [1])`. A **family** note identifies a dependence on the variable domain or factor algebra. The family table below gives the current implementation boundary.
+| Receiver | Choose a method | Result |
+|---|---|---|
+| Value (sample or window) | `between`, `near`, `at_least`, `at_most`, `one_of` as its domain permits | Region with the same scope |
+| Region | `allow`, `prefer`, `penalize` | Rule retaining membership and how to score it |
+| Value with a direct utility | `prefer_values`, `minimize`, `maximize` | Rule on the value |
+| Sample rule | `each_step`, `at_step` | Finished rolling goal |
+| Sample rule with two truth scores (allow, fixed miss or fixed event penalty) | `always`, `eventually`, `enter_and_hold` | Finished rolling goal with one score for the window |
+| Sample region | `count`, `duration`, `fraction` | Numeric **window value**; compare or score it just like any other numeric value |
+| Rule on a window value | `per_window` | Finished rolling goal with one score for the summary |
+
+A sample rule can also bind directly to a single graph slice. For a rolling declaration, **pass the window exactly once**, as the required `over=` keyword on the final method. A finished goal has no further builder methods. Use `g` to name variables, combine inputs, or construct windows. Call scoring and timing methods directly on the preceding expression.
+
+The reference tables use `x = g.var("x")`, `band = x.between(18, 22)`, `dock = g.var("docked").one_of([1])`, and `w = g.episode()`. **Family** notes flag dependencies on the observation domain or inference algebra.
 
 ### 1. Name values and regions
 
 | Method or operator | Example | Meaning |
 |---|---|---|
-| `obs(name, *, labels=None)` | `mode = g.obs("mode", labels={"idle": 0, "docked": 1, "moving": 2})` | Bind the exact scoped variable name. An optional categorical label map covers the domain bijectively and preserves the stored indices. **Family: categorical labels only.** |
-| Tuple, indexing, affine arithmetic | `g.near((g.obs("x"), g.obs("y")), (2, 5))` · `g.near(2 * g.obs("flow")[0] + g.obs("inlet") - g.obs("outlet"), 0)` | A vector assembled from scalar observations has the written coordinate order. Indexing, addition, subtraction and multiplication by a finite scalar can express an affine projection of numeric observations; its units must agree with the target. |
-| `near(value, target)` | `g.prefer(g.near(x, 20), sd=2)` | The ideal set is the point 20; the wrapper supplies the falloff. **Family: a Gaussian point preference and an exact continuous equality use different factors.** |
-| `between(value, lo, hi, *, closed="both")` | `g.allow(g.between(x, 18, 22))` | Both bounds are included here. Choose `"left"`, `"right"`, or `"neither"` for other endpoint conventions; ordered bounds may be infinite for a one-sided region. **Family: native interval cells are half-open.** |
-| `at_least(value, bound)` | `g.prefer(g.at_least(g.obs("charge"), 30), loss="linear", nats_per_unit=0.1)` | A charge of 25 costs 0.5 nat; a charge of 35 costs zero. |
-| `at_most(value, bound)` | `g.allow(g.at_most(g.obs("defect_count"), 2))` | Counts 0, 1 and 2 satisfy the ceiling. The bound applies to a declared count or a computed count, in its own units. |
-| `one_of(value, members)` | `g.allow(g.one_of(mode, ["idle", "docked"]))` | All listed labels are admissible. **Family: finite discrete domain; membership uses exact label identity.** |
-| `any_of(*regions)` | `g.allow(g.any_of(g.one_of(g.obs("a"), [1]), g.one_of(g.obs("b"), [1])))` | The joint condition holds when either Boolean is true. Its forecast needs their joint law; separate marginals generally do not determine it. |
-| `all_of(*regions)` | `g.prefer(g.all_of(dock, g.at_least(g.obs("charge"), 80)), miss_cost=3)` | Docking and sufficient charge must coincide. Missing one or both conditions incurs the same three-nat penalty. |
-| `delta(value)` | `g.allow(g.between(g.delta(x), -2, 2))` | Limit the change between consecutive samples. The first change needs an explicit previous observation or saved boundary; otherwise it is unknown. |
+| `g.var(name, *, labels=None)` | `mode = g.var("mode", labels={"idle": 0, "docked": 1, "moving": 2})` | Bind a named observation. An optional label map covers the domain bijectively and preserves its stored indices. **Family: categorical labels only.** |
+| `g.vector(*values)` | `g.vector(g.var("x"), g.var("y")).near((2, 5))` | Stack numeric scalars in the written coordinate order and target that point. |
+| Indexing and affine arithmetic | `(2 * g.var("flow")[0] + g.var("inlet") - g.var("outlet")).near(0)` | Project numeric observations before testing the result. Addition, subtraction and multiplication by a finite scalar must respect units. |
+| `.near(target)` | `x.near(20).prefer(sd=2)` | The ideal set is the point 20; the next method supplies the falloff. **Family: a Gaussian point preference and an exact continuous equality use different factors.** |
+| `.between(lo, hi, *, closed="both")` | `x.between(18, 22).allow()` | Include both bounds by default. Choose `"left"`, `"right"` or `"neither"` for other endpoints; ordered bounds may be infinite. **Family: native interval cells are half-open.** |
+| `.at_least(bound)` | `g.var("charge").at_least(30).prefer(loss="linear", nats_per_unit=0.1)` | A charge of 25 costs 0.5 nat; a charge of 35 costs zero. |
+| `.at_most(bound)` | `g.var("defect_count").at_most(2).allow()` | Counts 0, 1 and 2 satisfy this ceiling. The value may also be a computed count. |
+| `.one_of(members)` | `mode.one_of(["idle", "docked"]).allow()` | Admit either listed label. **Family: exact membership in a finite discrete domain.** |
+| `g.any_of(*regions)` | `g.any_of(g.var("a").one_of([1]), g.var("b").one_of([1])).allow()` | Either Boolean may be true. Forecasting the joint condition generally requires more than the individual marginals. |
+| `g.all_of(*regions)` | `g.all_of(dock, g.var("charge").at_least(80)).prefer(miss_cost=3)` | Docking and sufficient charge must coincide. Missing one or both conditions incurs a single three-nat penalty. |
+| `.delta()` | `x.delta().between(-2, 2).allow()` | Limit change between consecutive samples. The first change is unknown unless a previous observation or saved boundary is available. |
 
-Empty regions, incompatible units, out-of-domain labels and conflicting bindings are authoring errors. A single-slice name resolves against the template. For a rolling window, the builder must map each logical observation name to the corresponding planning slices and executed feedback field. A measured feature already exposed by the model can be named directly. For a moving setpoint, use `g.near(x - g.obs("reference"), 0)` and bind the reference for each planned slice. A derived Boolean may compile into a joint factor or a reusable Boolean edge. Units and label order belong to the binding; matching cardinalities alone do not establish equivalence.
+Empty regions, incompatible units, out-of-domain labels and conflicting bindings are authoring errors. A single-slice name resolves against the template. A rolling builder maps each logical observation name to its planning slices and executed feedback field. For a moving setpoint use `(x - g.var("reference")).near(0)` and bind each planned reference. A derived Boolean may compile into a joint factor or a reusable Boolean edge. Units and label order belong to the binding. For composition, combine values or regions of the same scope (sample or window) before choosing a scoring rule.
 
 ### 2. Specify support, preferences and penalties
 
-All finite scores below are relative log weights in **nats**. Adding a penalty of two nats multiplies relative weight by `exp(-2)`. A finite utility of zero gives unit relative weight. A hard exclusion gives zero weight.
+All finite scores below are relative log weights in **nats**. Adding a two-nat penalty multiplies relative weight by `exp(-2)`. A finite utility of zero gives unit relative weight. A hard exclusion gives zero weight.
 
 | Method | Example | Meaning |
 |---|---|---|
-| `allow(region)` | `g.allow(g.between(x, 5, 35))` | Log weight is zero inside and minus infinity outside. This constrains the modeled goal; a physical system can still produce an excluded observation. |
-| `prefer(region, …)` | `g.prefer(g.between(x, 18, 22), sd=(1, 4))` | Every in-band value has zero penalty. Being 1 unit below or 4 above costs 0.5 nat; the two scales are ordered below, above. |
-| `penalize(region, *, nats)` | `g.penalize(g.one_of(mode, ["idle"]), nats=2)` | Charge two nats when the condition is true. Use this for an undesirable event; `prefer(..., miss_cost=2)` charges when its condition is false. |
-| `prefer_values(value, utilities, *, otherwise)` | `g.prefer_values(mode, {"docked": 2}, otherwise=0)` | Docking has `exp(2)` times the preference weight of idling. Set `otherwise=-math.inf` to exclude unlisted outcomes. **Family: categorical.** |
-| `minimize(value, *, nats_per_unit)` | `g.minimize(g.obs("energy_used"), nats_per_unit=0.2)` | Using five additional units costs one nat everywhere on the domain. A signed quantity can keep improving past zero. |
-| `maximize(value, *, nats_per_unit)` | `g.maximize(g.obs("yield"), nats_per_unit=0.5)` | Two additional units earn one nat of relative preference. **Family: an unbounded linear tilt needs a compatible model and finite integral.** |
+| `.allow()` | `x.between(5, 35).allow()` | Log weight is zero inside and minus infinity outside. A physical system can still produce an excluded observation. |
+| `.prefer(…)` | `band.prefer(sd=(1, 4))` | All in-band values have zero penalty. One unit below or four above costs 0.5 nat; the scales are ordered below, above. |
+| `.penalize(*, nats)` | `mode.one_of(["idle"]).penalize(nats=2)` | Charge when the region is true. A fixed-miss preference charges when it is false. |
+| `.prefer_values(utilities, *, otherwise)` | `mode.prefer_values({"docked": 2}, otherwise=0)` | Docking has `exp(2)` times the preference weight of idling. Set `otherwise=-math.inf` to exclude unlisted outcomes. **Family: categorical.** |
+| `.minimize(*, nats_per_unit)` | `g.var("energy_used").minimize(nats_per_unit=0.2)` | Five additional units cost one nat throughout the domain. A signed quantity can keep improving past zero. |
+| `.maximize(*, nats_per_unit)` | `g.var("yield").maximize(nats_per_unit=0.5)` | Two additional units earn one nat of relative preference. **Family: an unbounded linear tilt needs a compatible model and a finite integral.** |
 
-**Choose one penalty form for `prefer`.** Here `d` is distance outside the ideal region; inside, `d = 0`.
+**Choose one penalty form for `.prefer()`.** Here `d` is distance outside the ideal region; inside, `d = 0`.
 
 | Form | Example | Penalty |
 |---|---|---|
-| Symmetric quadratic | `g.prefer(g.near(x, 20), sd=2)` | The penalty is `0.5 * (d/2)**2`. The falloff scale is in observation units; it equals the distribution’s standard deviation for an untruncated symmetric Gaussian point target. |
-| Asymmetric quadratic | `g.prefer(g.near(x, 20), sd=(1, 4))` | Below the target use 1; above it use 4. This shape is generally non-Gaussian. |
-| Vector quadratic | `g.prefer(g.near(g.obs("position"), [2, 5]), cov=[[4, 1], [1, 2]])` | Use half the squared Mahalanobis distance with this symmetric positive-definite covariance. **Family: Gaussian for an affine value and point target.** |
-| Linear distance | `g.prefer(g.at_most(x, 22), loss="linear", nats_per_unit=2)` | The penalty is `2*d`; at 25 it is six nats. |
-| Fixed miss | `g.prefer(dock, miss_cost=3)` | Missing costs three nats regardless of distance. This form also works on Boolean trajectory predicates. |
+| Symmetric quadratic | `x.near(20).prefer(sd=2)` | The penalty is `0.5 * (d/2)**2`. The scale is in observation units and equals the standard deviation for an untruncated symmetric Gaussian point target. |
+| Asymmetric quadratic | `x.near(20).prefer(sd=(1, 4))` | Below the target use 1; above it use 4. This shape is generally non-Gaussian. |
+| Vector quadratic | `g.var("position").near([2, 5]).prefer(cov=[[4, 1], [1, 2]])` | Use half the squared Mahalanobis distance with this symmetric positive-definite covariance. **Family: Gaussian for an affine value and point target.** |
+| Linear distance | `x.at_most(22).prefer(loss="linear", nats_per_unit=2)` | The penalty is `2*d`; at 25 it is six nats. |
+| Fixed miss | `dock.prefer(miss_cost=3)` | A miss costs three nats. The timing method determines how often membership is assessed. |
 
-In `prefer`, exactly one of `sd`, `cov`, `miss_cost`, or the pair `loss="linear", nats_per_unit=…` is required. Scales must be finite and positive; fixed costs must be finite and nonnegative. The first release vocabulary defines distance for a numeric point, a scalar band or bound, and a union of these regions on the same scalar in the same units (minimum distance). At an excluded open endpoint, membership is false and distance to the region is zero. A hard or fixed-miss goal sees the exclusion; a continuous distance penalty is zero there. Other Boolean combinations accept a fixed miss cost. Covariance applies to vector point targets. A numeric trajectory summary can itself be placed in a scalar band or compared with a bound.
+For `.prefer()`, exactly one of `sd`, `cov`, `miss_cost`, or the pair `loss="linear", nats_per_unit=…` is required. Scales must be finite and positive; fixed costs must be finite and nonnegative. The first release vocabulary defines distance for a numeric point, a scalar band or bound, and a union of these regions on the same scalar in the same units (minimum distance). At an excluded open endpoint, membership is false and distance to the region is zero. A hard or fixed-miss goal sees the exclusion; a continuous distance penalty is zero there. Other Boolean combinations accept a fixed miss cost. Covariance applies to vector point targets. A numeric trajectory summary can itself be placed in a scalar band or compared with a bound.
 
 **Composition and free energy.** Named goals on the same scope add their log weights, so hard supports intersect. Two named penalties charge twice when both fire. An empty intersection is infeasible. A normalized prior requires a finite, strictly positive integral against its declared base measure. Two closed real bands sharing just one endpoint have zero Lebesgue mass even though they intersect. An affine Gaussian observation likelihood normalizes in observation space and may be flat along some state directions. An implementation must retain the normalizers required by the chosen graph objective and state which terms enter its free-energy ledger. A flat half-line or a linear tilt on the whole real line cannot by itself be a normalized continuous prior. Admit it only with a valid factorization and integrability contract. A monitoring cost can still be evaluated on a measured value.
 
 A realized penalty is a property of an outcome. To use it in planning, identify the owning factor and objective: the expected penalty for a 50% chance of a three-nat miss is 1.5 nats; the negative log of the mean weight is about 0.645 nats. These quantities can rank actions differently. Preserve the model’s declared inference semantics (e.g. the expected log preference term of discrete GFE). A binding without a qualified lowering for that objective must report the missing capability.
 
-### 3. Say when a goal applies
+### 3. Choose timing once
 
-A step is one committed successor tick, including a tick explicitly carrying missing or partial DATA. Step 1 is the first such tick after activation. Silence between host events adds no ticks. A boundary reading at activation may seed a previous predicate; it adds zero steps. A planning sweep, a retry of the same event, and a simulated future tick each contribute zero committed events. These examples give a **temporal expression**; use `.over(window)` on the resulting goal.
+Step 1 is the first committed successor tick after activation. An explicit missing or partial reading advances the tick. Silence between events, an inference sweep and a retry of the same event each add zero ticks. A boundary reading at activation may seed a previous predicate.
 
-| Method | Example | Meaning |
+| Final method on a rule | Example | Meaning |
 |---|---|---|
-| `at_step(k, goal)` | `g.at_step(3, g.prefer(dock, miss_cost=2))` | Score the third committed tick after activation. A missing value on that tick leaves the score unknown. |
-| `each_step(goal)` | `g.each_step(g.penalize(dock, nats=1))` | Charge one nat per docked sample, including consecutive samples. A terminal-only score incurs its penalty once. |
-| `eventually(region)` | `g.allow(g.eventually(dock))` | One confirmed docking observation fulfills the goal. Leaving the dock later preserves fulfillment. |
-| `always(region)` | `g.allow(g.always(band))` | Every sample must be in band; one observed excursion violates the goal. Continuous coverage between samples requires a declared time-coverage model. |
-| `enter_and_hold(region, *, by_step)` | `g.allow(g.enter_and_hold(dock, by_step=5))` | Require a first in-region sample by step five and continued membership from that sample through window close. Step five is inclusive. An in-band first sample qualifies; leaving and returning violates this version. |
-| `count(region, *, by="sample")` | `g.allow(g.at_least(g.count(dock, by="entry"), 2))` | Count false-to-true transitions on the sampled path and require two. With `by="sample"`, three consecutive true readings count three times; starting inside without a known preceding false gives no confirmed entry. |
-| `duration(region)` | `g.prefer(g.at_least(g.duration(band), 600), miss_cost=2)` | Charge two nats at close if covered in-band time falls short of 600 seconds. |
-| `fraction(region, *, metric)` | `g.allow(g.at_least(g.fraction(band, metric="elapsed"), 0.90))` | Require 90% of the window's elapsed time in band. With `metric="steps"` the denominator is the number of sample opportunities. |
+| `.at_step(k, *, over)` | `dock.prefer(miss_cost=2).at_step(3, over=w)` | Score the third tick in the window. A missing value on that tick leaves the score unknown. |
+| `.each_step(*, over)` | `dock.penalize(nats=1).each_step(over=w)` | Charge one nat per docked sample, including consecutive samples. |
+| `.eventually(*, over)` | `dock.allow().eventually(over=w)` | Apply the hard rule to “docked at least once.” A confirmed docking fulfills the goal even if the agent later leaves. |
+| `.always(*, over)` | `band.prefer(miss_cost=2).always(over=w)` | Apply the fixed miss to “in band on every tick.” One or more confirmed excursions cost two nats for the whole window. |
+| `.enter_and_hold(*, by_step, over)` | `dock.allow().enter_and_hold(by_step=5, over=w)` | Require a first in-region sample by step five inclusive and continued membership through window close. An in-band first sample qualifies; leaving and returning violates this version. |
+| `.per_window(*, over)` | `dock.count(by="entry").at_least(2).allow().per_window(over=w)` | Score the threshold on the window’s entry count once. |
 
-For a numeric metric such as distance traveled, `g.fraction(band, metric=g.obs("odometer"))` weights intervals by nonnegative increments of that cumulative reading. Elapsed time and odometer distance require declared interval coverage (e.g. a piecewise-constant signal held until its next change). A bare point reading supplies no evidence about an unsampled interval. Denominators include unknown portions; a zero denominator is unknown. Do not silently drop gaps or treat unknowns as failures.
+**Per tick versus once.** For readings 20, 24, 25, 19 and a band of 18–22:
 
-### 4. Choose a window and its identity
+```python
+rule = band.prefer(miss_cost=2)
+per_reading = rule.each_step(over=w)     # 0 + 2 + 2 + 0 = 4 nats
+whole_episode = rule.always(over=w)      # one false window predicate = 2 nats
+```
 
-| Method | Example | Meaning |
+The Boolean timing methods (`.always()`, `.eventually()`, `.enter_and_hold()`) evaluate membership along the path first, then apply the rule **once** to the resulting truth value. The retained rule can be `.allow()`, `.prefer(miss_cost=…)`, or `.penalize(nats=…)`. A Boolean verdict has no distance in degrees, so a distance-based rule used with these methods is an authoring error. Choose `.each_step()` for repeated distance costs. Continuous coverage between samples requires a time-coverage model.
+
+**Numeric summaries define the quantity being scored.** Start from sample membership, derive one value for the window, then choose its region and tolerance. For instance, a shortfall in a time fraction is measured in fractions of the window. Its penalty scale has those units. The window appears only on the terminal `.per_window(over=…)`.
+
+| Window-value method on a sample region | Example | Meaning |
 |---|---|---|
-| `.over(window)` | `g.allow(g.eventually(dock)).over(g.session())` | Scope the whole temporal goal to one instance of the selected window. Replanning preserves its original anchor. |
-| `episode()` | `g.at_step(1, g.allow(band)).over(g.episode())` | Check the first successor in each episode. An explicit episode reset closes this instance and opens the next one. |
-| `session()` | `g.allow(g.eventually(dock)).over(g.session())` | The application supplies the session ID and its open/close events. Restoring a session resumes its progress. |
-| `lifetime()` | `g.allow(g.at_most(g.count(dock), 10)).over(g.lifetime())` | Count across episodes in one agent lineage. A fresh instance starts at zero; a restored lineage retains its count. |
-| `next_steps(n)` | `g.allow(g.eventually(dock)).over(g.next_steps(8))` | This one-shot window closes after eight steps from activation. Replanning at step seven leaves one step. |
-| `trailing_steps(n)` | `g.allow(g.at_most(g.count(dock), 2)).over(g.trailing_steps(8))` | Evaluate a distinct window ending at each committed step after eight committed ticks. Expired samples leave the count; a prior window's verdict stays attributed to that window. |
-| `calendar(start, end)` | `g.allow(g.eventually(dock)).over(g.calendar("2026-12-01T08:00:00Z", "2026-12-01T17:00:00Z"))` | The absolute window includes its start and excludes its end. Restarting at noon preserves the 17:00 deadline. |
-| `calendar_day(zone)` | `g.allow(g.eventually(dock)).over(g.calendar_day("America/Los_Angeles"))` | Open one instance per local civil day. Duration uses actual elapsed seconds between local midnights, including daylight-saving transitions. |
+| `.count(*, by="sample")` | `dock.count(by="entry").at_least(2).allow().per_window(over=w)` | Count false-to-true transitions and require two. With `by="sample"` three docked readings count three times; a docked first reading without a known preceding false gives no confirmed entry. |
+| `.duration()` | `band.duration().at_least(600).prefer(miss_cost=2).per_window(over=w)` | Pay two nats at close if in-band time falls short of 600 seconds. |
+| `.fraction(*, metric)` | `band.fraction(metric="elapsed").at_least(0.9).allow().per_window(over=w)` | Require 90% of the window's elapsed time in band. With `metric="steps"`, the denominator is the number of sample opportunities. |
+
+For distance traveled, `band.fraction(metric=g.var("odometer"))` weights intervals by nonnegative increments of the cumulative reading. Elapsed time and distance require declared interval coverage (e.g. a piecewise-constant signal held until its next change). A bare point reading supplies no evidence about an unsampled interval. Denominators include unknown portions; a zero denominator is unknown.
+
+### 4. Window constructors for the `over=` argument
+
+| Window | Example | Meaning |
+|---|---|---|
+| `g.episode()` | `band.allow().at_step(1, over=g.episode())` | Check the first successor in each episode. An explicit reset closes one instance and opens the next. |
+| `g.session()` | `dock.allow().eventually(over=g.session())` | The host supplies the session ID and open/close events. Restoring a session resumes its progress. |
+| `g.lifetime()` | `dock.count().at_most(10).allow().per_window(over=g.lifetime())` | Count across episodes of one agent lineage. A fresh lineage starts at zero; a restored lineage retains its count. |
+| `g.next_steps(n)` | `dock.allow().eventually(over=g.next_steps(8))` | Close eight steps after activation. Replanning at step seven leaves one step. |
+| `g.trailing_steps(n)` | `dock.count().at_most(2).allow().per_window(over=g.trailing_steps(8))` | Evaluate a distinct eight-step window at each tick once eight have elapsed. Each verdict belongs to its own closing tick. |
+| `g.calendar(start, end)` | `day = g.calendar("2026-12-01T08:00:00Z", "2026-12-01T17:00:00Z")` | Include the start and exclude the end. Restarting at noon preserves the 17:00 deadline. |
+| `g.calendar_day(zone)` | `dock.allow().eventually(over=g.calendar_day("America/Los_Angeles"))` | Open one window per local civil day. Duration uses actual elapsed time between local midnights, including daylight-saving transitions. |
 
 Step indices and lengths are positive integers. Reject a statically impossible offset such as step nine in a fixed eight-step window. The host declares activation and close for each instance. A goal at step eight in an episode that ends at step five closes unknown because its sample never existed. An episode reset leaves calendar windows active. Across an environment reset, preserve their totals but break physical adjacency for entries and deltas; a supplied reset reading can seed the new baseline. Checkpoint restore preserves adjacency. Absolute timestamps require offsets and ordered endpoints. On-time evidence comes from the host's event-time stream, including explicit close/coverage signals when no readings arrive. A metric measures the window; it does not define the identity of the session or shipment being monitored.
 
-Trailing windows are named by their closing tick. Step 1 of a full trailing window is its oldest sample. A planned trailing goal charges each completed window once, so overlapping windows can count a shared sample more than once. For example, three-step window totals of 3 and 3 over four unit penalties contribute 6. Use a single `each_step` episode goal to charge only 4. Checkpoint enough history to expire the correct sample.
+Trailing windows are named by their closing tick. Step 1 of a full trailing window is its oldest sample. A planned trailing goal charges each completed window once, so overlapping windows can count a shared sample more than once. For example, three-step window totals of 3 and 3 over four unit penalties contribute 6. For the same four hits, `band.penalize(nats=1).each_step(over=g.episode())` charges 4. Checkpoint enough history to expire the correct sample.
 
 ## Composed examples
 
@@ -102,11 +128,11 @@ Trailing windows are named by their closing tick. Step 1 of a full trailing wind
 
 ```python
 trip = g.session()
-temp = g.obs("temperature")
+temp = g.var("temperature")
 goals = {
-    "operating_range": g.each_step(g.allow(g.between(temp, 5, 35))).over(trip),
-    "comfort": g.each_step(g.prefer(g.between(temp, 18, 22), sd=2)).over(trip),
-    "energy": g.each_step(g.minimize(g.obs("energy_this_step"), nats_per_unit=0.2)).over(trip),
+    "operating_range": temp.between(5, 35).allow().each_step(over=trip),
+    "comfort": temp.between(18, 22).prefer(sd=2).each_step(over=trip),
+    "energy": g.var("energy_this_step").minimize(nats_per_unit=0.2).each_step(over=trip),
 }
 ```
 
@@ -115,36 +141,35 @@ At 24 degrees and five units of energy, the step is admissible and incurs 1.5 na
 ### Two acceptable targets and a penalty for a simultaneous event
 
 ```python
-stop = g.obs("position")
-targets = g.any_of(g.near(stop, 0), g.near(stop, 20))
-alarm = g.one_of(g.obs("alarm"), [1])
+stop = g.var("position")
+targets = g.any_of(stop.near(0), stop.near(20))
+alarm = g.var("alarm").one_of([1])
 goals = {
-    "destination": g.at_step(8, g.prefer(targets, sd=2)).over(g.next_steps(8)),
-    "docked_during_alarm": g.penalize(g.eventually(g.all_of(dock, alarm)), nats=3).over(g.episode()),
+    "destination": targets.prefer(sd=2).at_step(8, over=g.next_steps(8)),
+    "docked_during_alarm": g.all_of(dock, alarm).penalize(nats=3).eventually(over=g.episode()),
 }
 ```
 
-Either destination is ideal; the terminal position 10 has a 12.5-nat penalty. An episode containing one or more simultaneous dock-and-alarm events incurs exactly three additional nats. **Family:** minimum distance to two targets is a multimodal potential; replacing it with a Gaussian at their average or a normalized Gaussian mixture changes the scores.
+Either destination is ideal; the terminal position 10 has a 12.5-nat penalty. The dock-and-alarm region is formed first, and a confirmed occurrence triggers the three-nat charge once per episode. **Family:** minimum distance to two targets is a multimodal potential; a Gaussian at their average or a normalized Gaussian mixture changes the scores.
 
 ### Dock twice by Friday and preserve fulfillment after restart
 
 ```python
 week = g.calendar("2026-11-30T00:00:00-08:00", "2026-12-04T17:00:00-08:00")
-arrivals = g.count(dock, by="entry")
-delivery = g.allow(g.at_least(arrivals, 2)).over(week)
+delivery = dock.count(by="entry").at_least(2).allow().per_window(over=week)
 ```
 
-Given a preceding undocked reading, the sequence `docked, docked, undocked, docked` fulfills the promise on the fourth reading. A plan that forecasts this sequence can guide action; only committed readings can fulfill the recorded promise. **Family:** a bounded discrete graph can carry a previous-docked bit and a count saturated at two; the rolling-agent adapter would checkpoint their observed counterparts.
+Given a preceding undocked reading, the sequence `docked, docked, undocked, docked` fulfills the promise on the fourth reading. Forecasting that sequence can guide a plan; only committed evidence can fulfill the recorded promise. **Family:** a bounded discrete graph can carry a previous-docked bit and a count saturated at two; the rolling-agent adapter would checkpoint their observed counterparts.
 
 ### A threshold on exposure versus a penalty on each excursion
 
 ```python
 daily = g.calendar_day("America/Los_Angeles")
-coverage = g.fraction(band, metric="elapsed")
-time_in_band = g.prefer(g.at_least(coverage, 0.9), miss_cost=3).over(daily)
+coverage = band.fraction(metric="elapsed")
+time_in_band = coverage.at_least(0.9).prefer(miss_cost=3).per_window(over=daily)
 goals = {
     "time_in_band": time_in_band,
-    "overshoot": g.each_step(g.prefer(g.at_most(x, 22), loss="linear", nats_per_unit=0.1)).over(daily),
+    "overshoot": x.at_most(22).prefer(loss="linear", nats_per_unit=0.1).each_step(over=daily),
 }
 ```
 
