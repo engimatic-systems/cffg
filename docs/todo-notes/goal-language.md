@@ -2,6 +2,8 @@
 
 **Review ticket:** [cglr-jsl0](../../.tickets/cglr-jsl0.md). Examples use the proposed namespace `from cffg import goals as g`. This is a design for review. For v1, `cffg.goals` is the single public goal-authoring API. The [fixed categorical prototype in #278](../../src/cffg/core/goals.py) supplies its numerical backend and the existing [lint audit](../../src/cffg/core/model_lint.py) remains available.
 
+The [categorical sample API](../../README.md#categorical-goals-in-nats) implements the first slice. The remaining [rolling interface](../../.tickets/cgfs-oqid.md) and [numeric goal families](../../.tickets/cgfs-ot9h.md) are future work. Examples of those features describe their intended behavior.
+
 ```python
 comfort = g.var("temperature").between(18, 22).prefer(sd=2).each_step(over=g.episode())
 ```

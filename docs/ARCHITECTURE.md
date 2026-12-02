@@ -138,6 +138,14 @@ flooding/scheduled, single-instance/`vmap`, and current/legacy checkpoint
 decoding. A change that touches one side names the other in its ticket handoff,
 even when the second side is checked and found not applicable.
 
+Single-slice categorical goal authoring lives in `cffg.goals`. Domain and
+utility checks reuse the JAX-free categorical probability compiler. Slice
+lowering resolves named roles against the original template, combines weights
+on each physical edge and returns a copy with ordinary categorical factors and
+the requested native observation constraint. The template and point arrays
+are the complete executable source. Compilation and bundle restore use the
+existing factor paths.
+
 ### 1. Core IR and serialization (`cffg.core`)
 
 A pure-Python (dataclass) representation, independent of JAX:
