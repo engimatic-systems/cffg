@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>When does the agent ask another question? · CFFG goal experiments</title>
+<title>From preference to executed action · CFFG goal experiments</title>
 <style>
   :root {
     --bg-page: #f7f6f1;
@@ -185,7 +185,7 @@
 
   .view-switcher {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 6px;
     margin-bottom: 10px;
   }
@@ -1021,6 +1021,10 @@
     .transport-row .frame-meta { order:2; width:auto; }
     .transport-row .kbd-hint { display:none; }
   }
+#decision-reading {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:12px;margin:0 0 18px;}
+  #decision-reading div {border-left:2px solid var(--border-hairline);padding:2px 10px;}
+  #decision-reading dt {font-weight:650;font-size:.83rem;}
+  #decision-reading dd {margin:4px 0 0;font-size:.84rem;line-height:1.45;color:var(--ink-secondary);overflow-wrap:anywhere;}
 </style>
 </head>
 <body>
@@ -1030,20 +1034,24 @@
       <span>CFFG Model-Builder Field Report · Synthetic Development</span>
       <span id="provenance-short">Native float64 CPU · Deterministic Toy Controls</span>
     </p>
-    <h1>When does the agent ask another question?</h1>
-    <p class="lead-context">Follow a simulated agent as it chooses a question, receives an answer and updates its belief. The five comparisons let you inspect how a different goal or sensor model changes a plan.</p>
+    <h1>Which action did the agent actually take?</h1>
+    <p class="lead-context">The agent took action 0 and succeeded. When we swapped which action worked, it took action 1 and succeeded again. Both native solves used a <strong>99% normalized preference weight for success</strong> (success was weighted 99 times as highly as a miss) and equal prior weights for the actions. The planner assigned <strong>90.867% variational belief</strong> to the working action. The controller always executed the action with the highest belief. The transition table predicts 100% success under that execution rule in each world.</p>
     <div class="meta-strip">
       <span><strong>Author:</strong> Gemini 4 Carbon</span>
       <span><strong>Supervision &amp; Verification:</strong> Codex</span>
-      <span><strong>Scope:</strong> Single deterministic seed (<code>seed = 279</code>) + matched single-solve toy controls</span>
-      <span><strong>Raw Inspection Links:</strong> <a href="experiments.json">experiments.json</a> · <a href="odds.json">odds.json</a> (runs offline from embedded payload)</span>
+      <span><strong>Scope:</strong> Two perfect-control executions, one diagnostic episode (seed 279), and planning comparisons</span>
+      <span><strong>Raw Inspection Links:</strong> <a href="perfect-control-execution.json">Swapped action records</a> · <a href="experiments.json">Diagnostic runs</a> · <a href="odds.json">Odds comparisons</a> · <a href="report-provenance.json">Provenance</a></span>
     </div>
   </header>
 
   <section class="control-deck" aria-label="Experiment and playback controls">
     <span class="view-bar-label">Choose a replay or a model comparison</span>
     <div class="view-switcher" role="group" aria-label="Experiment views">
-      <button type="button" class="view-btn" data-view="episode" aria-pressed="true">
+      <button type="button" class="view-btn" data-view="perfect" aria-pressed="true">
+        <span class="view-btn-title">Perfect control</span>
+        <span class="view-btn-sub">Swap the working action</span>
+      </button>
+      <button type="button" class="view-btn" data-view="episode" aria-pressed="false">
         <span class="view-btn-title">Executed Episode</span>
         <span class="view-btn-sub">2 ticks · 6 recorded stages</span>
       </button>
@@ -1065,7 +1073,7 @@
       </button>
       <button type="button" class="view-btn" data-view="odds" aria-pressed="false">
         <span class="view-btn-title">Preference Odds</span>
-        <span class="view-btn-sub">Target vs physical cap</span>
+        <span class="view-btn-sub">Weights and outcomes</span>
       </button>
     </div>
 
@@ -1076,10 +1084,10 @@
         <button id="next" type="button" class="ctrl-btn" aria-label="Scan forward">Scan forward<span aria-hidden="true"> &rarr;</span></button>
       </div>
       <div class="seek-wrap">
-        <input id="seek" type="range" min="0" max="5" step="1" value="0" aria-label="Seek stage frame">
+        <input id="seek" type="range" min="0" max="1" step="1" value="0" aria-label="Seek stage frame">
       </div>
       <div class="frame-meta">
-        <span id="frame-count" aria-live="polite">Frame 1 of 6</span>
+        <span id="frame-count" aria-live="polite">Frame 1 of 2</span>
         <span class="kbd-hint" aria-hidden="true">&larr;/&rarr; keys step</span>
       </div>
     </div>
@@ -1088,8 +1096,8 @@
   <main>
     <article class="stage-card" aria-labelledby="stage-title">
       <div class="stage-header">
-        <h2 id="stage-title">Tick 1 · Plan — Native H2 GFE Solve</h2>
-        <span id="stage-mode-badge" class="mode-tag mode-executed">Executed Trajectory · Seed 279</span>
+        <h2 id="stage-title">Action 0 works</h2>
+        <span id="stage-mode-badge" class="mode-tag mode-executed">Executed · Perfect control</span>
       </div>
 
       <div id="stage-stepper" class="stage-stepper" role="group" aria-label="Stage frames"></div>
@@ -1098,11 +1106,17 @@
         <p id="stage-annotation"></p>
       </div>
 
+      <dl id="decision-reading" aria-label="How to read this frame">
+        <div><dt>Normalized preference weights</dt><dd id="reading-weights"></dd></div>
+        <div><dt>Variational action belief</dt><dd id="reading-belief"></dd></div>
+        <div><dt>Execution rule</dt><dd id="reading-rule"></dd></div>
+        <div><dt>Predicted and observed outcome</dt><dd id="reading-outcome"></dd></div>
+      </dl>
       <div id="stage-canvas"></div>
     </article>
 
     <section class="bad-news-box" aria-labelledby="bad-news-heading">
-      <h2 id="bad-news-heading">Bad news</h2>
+      <h2 id="bad-news-heading">When an unused sensor changes the plan</h2>
       <ul id="bad-news-list"></ul>
     </section>
 
@@ -1113,22 +1127,22 @@
 
     <section class="section-block" aria-labelledby="success-requirement">
       <h2 id="success-requirement">Can this agent deliver 99% success?</h2>
-      <p>In one attempt, the two actions succeed with probabilities 0.2 and 0.8. The native 99:1 preference puts 89.47% action probability on the better one. Sampling that policy gives 73.68% success. Choosing the better action every time gives 80%, the ceiling for this world.</p>
+      <p>In the noisy model, actions 0 and 1 succeed with probabilities 0.2 and 0.8. A normalized preference weight of 99% for success yields a variational action belief of 89.47% on action 1. If the controller samples from that belief, the model predicts 73.68% success. Always executing action 1 predicts 80%, the highest achievable one-attempt rate. These are calculations from the transition table. This comparison executed neither rule.</p>
       <div class="concept-grid">
         <div class="concept-card">
           <h3>Set a minimum for the executed policy</h3>
-          <p>Write <em>q</em> for the probability of executing the better action. A minimum of 75% requires 0.2 + 0.6<em>q</em> ≥ 0.75. The feasible policy with the lowest free energy uses the better action 11 times out of 12 in expectation. A 99% minimum would require <em>q</em> greater than 1. The experimental check returns <strong>infeasible</strong> and the 80% ceiling.</p>
+          <p>Write <em>p</em> for the probability that the execution rule applies the better action. A minimum of 75% requires 0.2 + 0.6<em>p</em> ≥ 0.75. The feasible policy with the lowest free energy uses the better action 11 times out of 12 in expectation. A 99% minimum would require <em>p</em> greater than 1. The experimental check returns <strong>infeasible</strong> and the 80% ceiling.</p>
         </div>
         <div class="concept-card">
           <h3>Check a world with perfect control</h3>
-          <p>When one action always succeeds and the other always misses, 99% is feasible. With equal habits the native 99:1 preference gives 90.87% sampled success. The same objective with an explicit 99% minimum selects 99% success. In this special model, setting preference odds to 9,801:1 also produces 99% in the native solver.</p>
+          <p>When one action always succeeds and the other always misses, 99% is feasible. With equal action priors, 99:1 preference odds give the working action 90.867% of the variational belief. Sampling would predict 90.867% success. The two executions above used the mode and both succeeded. Here the native objective balances the uniform action prior and the preference weights, giving action-belief odds of √99:1. For a controller that samples, the separate constrained calculation enforces a 99% minimum. In this special model, 9,801:1 preference odds also give the working action 99% belief.</p>
         </div>
         <div class="concept-card">
           <h3>Give retries an explicit deadline</h3>
-          <p>If each attempt has a fresh independent 80% chance and the agent stops at its first success, always choosing the better action gives a 99.2% chance of succeeding within three attempts. Resampling the original policy takes four attempts to reach 99.52%. If the same hidden failure persists across attempts, repeating the better action stays at 80%.</p>
+          <p>If each attempt has a fresh independent 80% chance and the agent stops at its first success, always choosing the better action gives a 99.2% chance of succeeding within three attempts. Drawing a fresh action from the original variational belief for each attempt predicts 99.52% success by attempt four. If the same hidden failure persists across attempts, repeating the better action stays at 80%.</p>
         </div>
       </div>
-      <p>These are exact probabilities under the stated models. The minimum-success calculation is a two-action experiment. <a href="success-requirement.json">Inspect the native results and probability checks.</a></p>
+      <p>The predictions above are exact probabilities under the stated models. The minimum-success calculation is a two-action experiment. <a href="success-requirement.json">Inspect the native results and probability checks.</a></p>
     </section>
 
     <section class="section-block" aria-labelledby="code-heading">
@@ -1140,19 +1154,19 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
       <p>The controls vary the costs and sensor tables. The episode applies an action and filters its result in a separate perception graph.</p>
     </section>
     <section class="section-block" aria-labelledby="semantics-heading">
-      <h2 id="semantics-heading">Reading the Ledger: Units, Probability vs. Odds, and Free Energy</h2>
+      <h2 id="semantics-heading">How to read beliefs, odds and free energy</h2>
       <div class="concept-grid">
         <div class="concept-card">
           <h3>Units &amp; Solver Residuals</h3>
           <p>All variational Free Energies (<code>F</code>) and log-utility preferences are measured in <strong>nats</strong> (natural logarithms; e.g., ordinary BFE filter <code>F = 0.6931 nats = -ln(0.5)</code>). Build-solve-readout timings are wall-clock <strong>seconds (s)</strong> on float64 CPU. The planning solver used a tolerance of <code>1e-10</code>. Each ordinary filter completed in one exact pass. The replay advances through decisions and feedback.</p>
         </div>
         <div class="concept-card">
-          <h3>Probability Mass vs. Pairwise Odds</h3>
-          <p>Compare one named noise question with the same commit action using <code>P(ask_i) / P(commit_0)</code>. This answers a different question from adding the probability of all 16 noise questions. Each is a model probability. Neither is an observed questioning frequency.</p>
+          <h3>Action belief and pairwise odds</h3>
+          <p>Compare the relative beliefs for one noise question and one commit action using <code>q(ask_i) / q(commit_0)</code>. Summing the beliefs for all 16 noise questions gives the chance of asking any noise question <em>if</em> the controller samples from q. The deterministic controller instead takes one action at the mode.</p>
         </div>
         <div class="concept-card">
           <h3>FE Is Not a Model Leaderboard</h3>
-          <p>Native GFE planning includes normalized preference potentials and unqueried port conventions, whereas ordinary BFE filtering omits goal factors. Changing a prior, sensor alphabet or preference changes the objective being scored. Use matched beliefs and action probabilities to understand what changed. Convergence establishes the reported solver criterion.</p>
+          <p>Native GFE planning includes normalized preference potentials and unqueried port conventions, whereas ordinary BFE filtering omits goal factors. Changing a prior, sensor alphabet or preference changes the objective being scored. Compare the resulting state and action beliefs under the matched settings. Convergence establishes the reported solver criterion.</p>
         </div>
       </div>
     </section>
@@ -1160,13 +1174,21 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
     <section class="section-block" aria-labelledby="evidence-heading">
       <h2 id="evidence-heading">Detailed Evidence &amp; Verification Drawers</h2>
 
+      <details class="evidence-drawer">
+        <summary>Reproduce the swapped perfect-control executions</summary>
+        <div class="drawer-body">
+          <p>From this report’s checkout, run <code>uv run --frozen python tools/goal_perfect_control_check.py</code>.
+          It rebuilds the native graph for each action mapping, checks both action beliefs against the recorded values and the analytic solution, then executes the mode against each deterministic table.
+          The <a href="perfect-control-execution.json">original record</a> names the runtime commit and both applied actions.</p>
+        </div>
+      </details>
       <details class="evidence-drawer" id="bfe-sanity-drawer">
         <summary>Ordinary BFE Lowering Sanity Check (Hard Goal Admitted, Independent Enumeration &amp; Automated Checks)</summary>
         <div class="drawer-body" id="bfe-sanity-body"></div>
       </details>
 
       <details class="evidence-drawer">
-        <summary>Complete Native Solver Ledger (All Episode Steps, Paired H2, H1 16-Channel, and Odds Solves)</summary>
+        <summary>Native solver ledger for the diagnostic episode and planning comparisons</summary>
         <div class="drawer-body">
           <div class="table-scroll" id="full-ledger-body"></div>
         </div>
@@ -1177,7 +1199,7 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
   <footer class="provenance-footer" id="provenance-footer"></footer>
 </div>
 
-<script id="evidence" type="application/json">{"diagnostic":{"schema_version":1,"status":"ok","scope":"Synthetic development only. H1 compares two 16-noise-sensor graphs; H2 compares a smaller fixed graph across utility or prior changes. Episode uses a seeded simulator, observes only the applied question and verdict port, and replans after real feedback. Unqueried binary forecasts are a model convention; unqueried ports are missing during filtering.","model":{"condition_values":[0,1],"verdict_labels":["correct","wrong","pending"],"encoding_control":"All 16 queried channels are fair coins for both conditions; each unqueried channel uses the encoding named on the row.","paired_control":"Every H2 row has the same two-stage model. Only the named cost, wrong-verdict utility, or condition prior changes from reference.","episode":"The informative question returns the simulator's fixed hidden bit. The noise question returns an independent fair coin. Non-commit steps return pending. Reward is minus the ask cost, zero for waiting, or the applied verdict utility.","energy":"The native planning ledger includes normalized preferences. Different alphabets and preference normalizers change absolute free energies."},"provenance":{"git_head":"50f3598e6e0f6fe5eb0ea0798d82fbcee8ed64a2","source_sha256":"466ec88fec52a90c61be7e5431e9b1dfcfd98927bb24e567c46df5e2a067924d","driver_sha256":"6fd71f7b570f8c2862b8b4b15deddedfd38a93bea6a691f80ea2b0eb94621a8d","api_sha256":{"src/cffg/goals/__init__.py":"b3effad360e7f116b99e11ce753cb986f83bc4a434a1ee318d03d15a238bfb01","src/cffg/goals/lowering.py":"6fc62a0218e159488a293a6b5133e4dba6477230ca8b64e9456cf2ca8a10a512"},"jax":"0.10.2","numpy":"2.5.1","backend":"cpu","started_utc":"2026-12-02T18:49:35.200540+00:00","finished_utc":"2026-12-02T18:50:33.157967+00:00"},"numerics":{"dtype":"float64","max_iterations":200,"requested_tolerance":1e-10,"reference_absolute_tolerance":1e-08},"controls":{"lowering":{"status":"converged","iterations":1,"compiled_p_substituted_observations":0,"failure":null,"termination":"not_run","outer_residual":null,"inner_residual":0.0,"free_energy":1.171182981502945,"build_solve_readout_s":0.3541488330811262,"method":"g.lower binary BFE","condition_prior":[0.7,0.3],"likelihood":[[0.9,0.2],[0.1,0.8]],"goal_weights":[0,1],"native_posterior":[0.22580645161290328,0.7741935483870968],"reference_posterior":[0.2258064516129032,0.7741935483870968],"reference_free_energy":1.171182981502945,"posterior_max_abs_error":8.326672684688674e-17,"free_energy_abs_error":0.0},"noise_encoding":[{"status":"converged","iterations":156,"compiled_p_substituted_observations":17,"failure":null,"termination":"root_converged","outer_residual":9.007923056144895e-11,"inner_residual":6.661338147750939e-16,"free_energy":15.744800938329703,"build_solve_readout_s":16.08550470904447,"action_names":["ask_0","ask_1","ask_2","ask_3","ask_4","ask_5","ask_6","ask_7","ask_8","ask_9","ask_10","ask_11","ask_12","ask_13","ask_14","ask_15","commit_0","commit_1"],"action_probabilities":[0.05248174723019242,0.05248174724747788,0.052481747245699054,0.05248174724643087,0.052481747245367354,0.05248174724541462,0.05248174724459665,0.05248174724424814,0.0524817472439153,0.05248174723893786,0.0524817472401838,0.05248174724066477,0.05248174723974959,0.05248174723739897,0.05248174723589167,0.05248174723127901,0.13996398925226616,0.02032805489028589],"selected_action":16,"selected_name":"commit_0","condition_prior":[0.99,0.01],"horizon":1,"ask_cost":0.1,"wrong_utility":-2.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":18,"selection":"first exact MAP in the listed action order","encoding":"separate_unavailable","ask_mass":0.839707955857448,"single_ask_to_commit_0_odds":0.3749660717057812},{"status":"converged","iterations":87,"compiled_p_substituted_observations":17,"failure":null,"termination":"root_converged","outer_residual":6.183240505617754e-11,"inner_residual":4.440892098500626e-16,"free_energy":12.17482083923072,"build_solve_readout_s":4.7435117500135675,"action_names":["ask_0","ask_1","ask_2","ask_3","ask_4","ask_5","ask_6","ask_7","ask_8","ask_9","ask_10","ask_11","ask_12","ask_13","ask_14","ask_15","commit_0","commit_1"],"action_probabilities":[0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.3910531017410014,0.056795672624960776],"selected_action":16,"selected_name":"commit_0","condition_prior":[0.99,0.01],"horizon":1,"ask_cost":0.1,"wrong_utility":-2.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":18,"selection":"first exact MAP in the listed action order","encoding":"uniform_binary","ask_mass":0.5521512256340377,"single_ask_to_commit_0_odds":0.08824748211557042}],"paired_h2":{"reference":{"status":"converged","iterations":62,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":8.929293352752176e-11,"inner_residual":1.1102230246251565e-15,"free_energy":4.439695554411692,"build_solve_readout_s":5.708925041020848,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.2675299139827076,0.1337649569913538,0.22543599435072734,0.22543599435072734,0.147833140324484],"selected_action":0,"selected_name":"ask_informative","condition_prior":[0.5,0.5],"horizon":2,"ask_cost":0.1,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"expensive_question":{"status":"converged","iterations":73,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":6.708124318661681e-11,"inner_residual":4.440892098500626e-16,"free_energy":4.4460105414862845,"build_solve_readout_s":5.635786750004627,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.058784411170168416,0.029392205585084208,0.2768765081063521,0.2768765081063521,0.35807036703204326],"selected_action":4,"selected_name":"wait","condition_prior":[0.5,0.5],"horizon":2,"ask_cost":2.5,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"symmetric_verdict":{"status":"converged","iterations":64,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":7.860028104872016e-11,"inner_residual":8.881784197001252e-16,"free_energy":4.281514266438926,"build_solve_readout_s":5.6370122919324785,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.2625858490416289,0.13129292452081442,0.2305100522540257,0.2305100522540257,0.14510112192950522],"selected_action":0,"selected_name":"ask_informative","condition_prior":[0.5,0.5],"horizon":2,"ask_cost":0.1,"wrong_utility":-2.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"confident_prior":{"status":"converged","iterations":64,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":7.978985111285493e-11,"inner_residual":3.197442310920451e-14,"free_energy":4.4713792433184665,"build_solve_readout_s":5.8333035830874,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.2320479624544213,0.14496422492817887,0.4499926491975013,0.0127849178678985,0.16021024555200009],"selected_action":2,"selected_name":"commit_0","condition_prior":[0.99,0.01],"horizon":2,"ask_cost":0.1,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"}}},"checks":{"declared_goals_lowered":true,"all_plans_converged":true,"lower_matches_enumeration":true,"noise_gate_increases_single_ask_odds":true,"question_probability_decreases_with_cost":true,"committed_verdict_mass_higher_when_wrong_is_cheaper":true,"episode_finished":true,"observed_first_question":true,"replan_received_filtered_carry":true,"replan_committed_correct_verdict":true,"filter_matches_enumeration":true,"source_unchanged":true},"episode":{"seed":279,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"state_modes":["start","seen_informative","seen_noise","committed_0","committed_1","settled"],"state_index":"2 * mode_index + condition","step_limit":4,"sensor_labels":{"informative":["zero","one"],"noise":["zero","one"],"verdict":["correct","wrong","pending"]},"clock":"One native H2 plan per physical step, then applied command, then native H1 filter.","frames":[{"tick":1,"belief_before":[0.5,0.5],"full_belief_before":[0.5,0.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"plan":{"status":"converged","iterations":62,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":8.929293352752176e-11,"inner_residual":1.1102230246251565e-15,"free_energy":4.439695554411692,"build_solve_readout_s":6.1233579580439255,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.2675299139827076,0.1337649569913538,0.22543599435072734,0.22543599435072734,0.147833140324484],"selected_action":0,"selected_name":"ask_informative","condition_prior":[0.5,0.5],"horizon":2,"ask_cost":0.1,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"applied_action":0,"applied_name":"ask_informative","observation":{"informative":0,"noise":null,"verdict":2},"reward":-0.1,"filter":{"status":"converged","iterations":1,"compiled_p_substituted_observations":0,"failure":null,"termination":"not_run","outer_residual":null,"inner_residual":0.0,"free_energy":0.6931471805599453,"build_solve_readout_s":0.9562722500413656,"objective":"ordinary BFE, no goal factors","reference_condition_posterior":[1.0,0.0],"reference_observation_probability":0.5,"condition_posterior":[1.0,0.0],"reference_max_abs_error":0.0},"belief_after":[1.0,0.0],"terminal":false,"full_belief_after":[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]},{"tick":2,"belief_before":[1.0,0.0],"full_belief_before":[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"plan":{"status":"converged","iterations":64,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":8.243419132591873e-11,"inner_residual":3.863576125695545e-14,"free_energy":4.472836345832484,"build_solve_readout_s":5.838177499943413,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.23024761681568592,0.14554118048833772,0.45502917262816955,0.008334150009697045,0.16084788005810982],"selected_action":2,"selected_name":"commit_0","condition_prior":[1.0,0.0],"horizon":2,"ask_cost":0.1,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"applied_action":2,"applied_name":"commit_0","observation":{"informative":null,"noise":null,"verdict":0},"reward":2.0,"filter":{"status":"converged","iterations":1,"compiled_p_substituted_observations":0,"failure":null,"termination":"not_run","outer_residual":null,"inner_residual":0.0,"free_energy":0.0,"build_solve_readout_s":0.8066429169848561,"objective":"ordinary BFE, no goal factors","reference_condition_posterior":[1.0,0.0],"reference_observation_probability":1.0,"condition_posterior":[1.0,0.0],"reference_max_abs_error":0.0},"belief_after":[1.0,0.0],"terminal":true,"full_belief_after":[0.0,0.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0]}],"terminal":true,"result":{"status":"terminal","total_reward":1.9,"simulator_condition_for_scoring":0}},"contrasts":{"separate_to_binary_noise_odds_ratio":4.249028558284747,"question_cost":{"cases":["reference","expensive_question"],"question_probability_delta":-0.20874550281253917},"wrong_verdict":{"cases":["reference","symmetric_verdict"],"combined_commit_probability_delta":0.010148115806596747}}},"odds":{"experiment":"Preference odds versus attainable success","status":"passed","scope":"Four separate one-step plans. Success rates come from the known transition table. No actions executed.","dtype":"float64","driver_sha256":"5f7d1c4f143d164accc4b59e498b7617c2ad53e8ae2acdea060b4048fa02ec75","cases":[{"name":"Uniform target","utility_parts_nats":[0.0],"status":"converged","iterations":1,"preference_success":0.5,"action_probabilities":[0.5,0.5],"success_if_sampled":0.5,"attainable_success_under_each_action":[0.2,0.8],"free_energy":0.5004024235381879,"oracle_probability_error":0.0,"oracle_free_energy_error":0.0,"epistemic_owner_count":1},{"name":"3:1 target","utility_parts_nats":[1.0986122886681098],"status":"converged","iterations":32,"preference_success":0.75,"action_probabilities":[0.38076846468259795,0.6192315353174022],"success_if_sampled":0.5715389211904414,"attainable_success_under_each_action":[0.2,0.8],"free_energy":0.6046288746077317,"oracle_probability_error":2.669620080553159e-11,"oracle_free_energy_error":1.1102230246251565e-16,"epistemic_owner_count":1},{"name":"99:1 target","utility_parts_nats":[4.59511985013459],"status":"converged","iterations":34,"preference_success":0.99,"action_probabilities":[0.10532457070154709,0.894675429298453],"success_if_sampled":0.7368052575790719,"attainable_success_under_each_action":[0.2,0.8],"free_energy":1.5000120969198858,"oracle_probability_error":1.1734599403290247e-11,"oracle_free_energy_error":4.440892098500626e-16,"epistemic_owner_count":1},{"name":"Same 99:1 split over two goals","utility_parts_nats":[2.297559925067295,2.297559925067295],"status":"converged","iterations":34,"preference_success":0.99,"action_probabilities":[0.10532457070154709,0.894675429298453],"success_if_sampled":0.7368052575790719,"attainable_success_under_each_action":[0.2,0.8],"free_energy":1.5000120969198858,"oracle_probability_error":1.1734599403290247e-11,"oracle_free_energy_error":4.440892098500626e-16,"epistemic_owner_count":1}]}}</script>
+<script id="evidence" type="application/json">{"diagnostic":{"schema_version":1,"status":"ok","scope":"Synthetic development only. H1 compares two 16-noise-sensor graphs; H2 compares a smaller fixed graph across utility or prior changes. Episode uses a seeded simulator, observes only the applied question and verdict port, and replans after real feedback. Unqueried binary forecasts are a model convention; unqueried ports are missing during filtering.","model":{"condition_values":[0,1],"verdict_labels":["correct","wrong","pending"],"encoding_control":"All 16 queried channels are fair coins for both conditions; each unqueried channel uses the encoding named on the row.","paired_control":"Every H2 row has the same two-stage model. Only the named cost, wrong-verdict utility, or condition prior changes from reference.","episode":"The informative question returns the simulator's fixed hidden bit. The noise question returns an independent fair coin. Non-commit steps return pending. Reward is minus the ask cost, zero for waiting, or the applied verdict utility.","energy":"The native planning ledger includes normalized preferences. Different alphabets and preference normalizers change absolute free energies."},"provenance":{"git_head":"50f3598e6e0f6fe5eb0ea0798d82fbcee8ed64a2","source_sha256":"466ec88fec52a90c61be7e5431e9b1dfcfd98927bb24e567c46df5e2a067924d","driver_sha256":"6fd71f7b570f8c2862b8b4b15deddedfd38a93bea6a691f80ea2b0eb94621a8d","api_sha256":{"src/cffg/goals/__init__.py":"b3effad360e7f116b99e11ce753cb986f83bc4a434a1ee318d03d15a238bfb01","src/cffg/goals/lowering.py":"6fc62a0218e159488a293a6b5133e4dba6477230ca8b64e9456cf2ca8a10a512"},"jax":"0.10.2","numpy":"2.5.1","backend":"cpu","started_utc":"2026-12-02T18:49:35.200540+00:00","finished_utc":"2026-12-02T18:50:33.157967+00:00"},"numerics":{"dtype":"float64","max_iterations":200,"requested_tolerance":1e-10,"reference_absolute_tolerance":1e-08},"controls":{"lowering":{"status":"converged","iterations":1,"compiled_p_substituted_observations":0,"failure":null,"termination":"not_run","outer_residual":null,"inner_residual":0.0,"free_energy":1.171182981502945,"build_solve_readout_s":0.3541488330811262,"method":"g.lower binary BFE","condition_prior":[0.7,0.3],"likelihood":[[0.9,0.2],[0.1,0.8]],"goal_weights":[0,1],"native_posterior":[0.22580645161290328,0.7741935483870968],"reference_posterior":[0.2258064516129032,0.7741935483870968],"reference_free_energy":1.171182981502945,"posterior_max_abs_error":8.326672684688674e-17,"free_energy_abs_error":0.0},"noise_encoding":[{"status":"converged","iterations":156,"compiled_p_substituted_observations":17,"failure":null,"termination":"root_converged","outer_residual":9.007923056144895e-11,"inner_residual":6.661338147750939e-16,"free_energy":15.744800938329703,"build_solve_readout_s":16.08550470904447,"action_names":["ask_0","ask_1","ask_2","ask_3","ask_4","ask_5","ask_6","ask_7","ask_8","ask_9","ask_10","ask_11","ask_12","ask_13","ask_14","ask_15","commit_0","commit_1"],"action_probabilities":[0.05248174723019242,0.05248174724747788,0.052481747245699054,0.05248174724643087,0.052481747245367354,0.05248174724541462,0.05248174724459665,0.05248174724424814,0.0524817472439153,0.05248174723893786,0.0524817472401838,0.05248174724066477,0.05248174723974959,0.05248174723739897,0.05248174723589167,0.05248174723127901,0.13996398925226616,0.02032805489028589],"selected_action":16,"selected_name":"commit_0","condition_prior":[0.99,0.01],"horizon":1,"ask_cost":0.1,"wrong_utility":-2.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":18,"selection":"first exact MAP in the listed action order","encoding":"separate_unavailable","ask_mass":0.839707955857448,"single_ask_to_commit_0_odds":0.3749660717057812},{"status":"converged","iterations":87,"compiled_p_substituted_observations":17,"failure":null,"termination":"root_converged","outer_residual":6.183240505617754e-11,"inner_residual":4.440892098500626e-16,"free_energy":12.17482083923072,"build_solve_readout_s":4.7435117500135675,"action_names":["ask_0","ask_1","ask_2","ask_3","ask_4","ask_5","ask_6","ask_7","ask_8","ask_9","ask_10","ask_11","ask_12","ask_13","ask_14","ask_15","commit_0","commit_1"],"action_probabilities":[0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.3910531017410014,0.056795672624960776],"selected_action":16,"selected_name":"commit_0","condition_prior":[0.99,0.01],"horizon":1,"ask_cost":0.1,"wrong_utility":-2.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":18,"selection":"first exact MAP in the listed action order","encoding":"uniform_binary","ask_mass":0.5521512256340377,"single_ask_to_commit_0_odds":0.08824748211557042}],"paired_h2":{"reference":{"status":"converged","iterations":62,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":8.929293352752176e-11,"inner_residual":1.1102230246251565e-15,"free_energy":4.439695554411692,"build_solve_readout_s":5.708925041020848,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.2675299139827076,0.1337649569913538,0.22543599435072734,0.22543599435072734,0.147833140324484],"selected_action":0,"selected_name":"ask_informative","condition_prior":[0.5,0.5],"horizon":2,"ask_cost":0.1,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"expensive_question":{"status":"converged","iterations":73,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":6.708124318661681e-11,"inner_residual":4.440892098500626e-16,"free_energy":4.4460105414862845,"build_solve_readout_s":5.635786750004627,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.058784411170168416,0.029392205585084208,0.2768765081063521,0.2768765081063521,0.35807036703204326],"selected_action":4,"selected_name":"wait","condition_prior":[0.5,0.5],"horizon":2,"ask_cost":2.5,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"symmetric_verdict":{"status":"converged","iterations":64,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":7.860028104872016e-11,"inner_residual":8.881784197001252e-16,"free_energy":4.281514266438926,"build_solve_readout_s":5.6370122919324785,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.2625858490416289,0.13129292452081442,0.2305100522540257,0.2305100522540257,0.14510112192950522],"selected_action":0,"selected_name":"ask_informative","condition_prior":[0.5,0.5],"horizon":2,"ask_cost":0.1,"wrong_utility":-2.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"confident_prior":{"status":"converged","iterations":64,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":7.978985111285493e-11,"inner_residual":3.197442310920451e-14,"free_energy":4.4713792433184665,"build_solve_readout_s":5.8333035830874,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.2320479624544213,0.14496422492817887,0.4499926491975013,0.0127849178678985,0.16021024555200009],"selected_action":2,"selected_name":"commit_0","condition_prior":[0.99,0.01],"horizon":2,"ask_cost":0.1,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"}}},"checks":{"declared_goals_lowered":true,"all_plans_converged":true,"lower_matches_enumeration":true,"noise_gate_increases_single_ask_odds":true,"question_probability_decreases_with_cost":true,"committed_verdict_mass_higher_when_wrong_is_cheaper":true,"episode_finished":true,"observed_first_question":true,"replan_received_filtered_carry":true,"replan_committed_correct_verdict":true,"filter_matches_enumeration":true,"source_unchanged":true},"episode":{"seed":279,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"state_modes":["start","seen_informative","seen_noise","committed_0","committed_1","settled"],"state_index":"2 * mode_index + condition","step_limit":4,"sensor_labels":{"informative":["zero","one"],"noise":["zero","one"],"verdict":["correct","wrong","pending"]},"clock":"One native H2 plan per physical step, then applied command, then native H1 filter.","frames":[{"tick":1,"belief_before":[0.5,0.5],"full_belief_before":[0.5,0.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"plan":{"status":"converged","iterations":62,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":8.929293352752176e-11,"inner_residual":1.1102230246251565e-15,"free_energy":4.439695554411692,"build_solve_readout_s":6.1233579580439255,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.2675299139827076,0.1337649569913538,0.22543599435072734,0.22543599435072734,0.147833140324484],"selected_action":0,"selected_name":"ask_informative","condition_prior":[0.5,0.5],"horizon":2,"ask_cost":0.1,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"applied_action":0,"applied_name":"ask_informative","observation":{"informative":0,"noise":null,"verdict":2},"reward":-0.1,"filter":{"status":"converged","iterations":1,"compiled_p_substituted_observations":0,"failure":null,"termination":"not_run","outer_residual":null,"inner_residual":0.0,"free_energy":0.6931471805599453,"build_solve_readout_s":0.9562722500413656,"objective":"ordinary BFE, no goal factors","reference_condition_posterior":[1.0,0.0],"reference_observation_probability":0.5,"condition_posterior":[1.0,0.0],"reference_max_abs_error":0.0},"belief_after":[1.0,0.0],"terminal":false,"full_belief_after":[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]},{"tick":2,"belief_before":[1.0,0.0],"full_belief_before":[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"plan":{"status":"converged","iterations":64,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":8.243419132591873e-11,"inner_residual":3.863576125695545e-14,"free_energy":4.472836345832484,"build_solve_readout_s":5.838177499943413,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.23024761681568592,0.14554118048833772,0.45502917262816955,0.008334150009697045,0.16084788005810982],"selected_action":2,"selected_name":"commit_0","condition_prior":[1.0,0.0],"horizon":2,"ask_cost":0.1,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"applied_action":2,"applied_name":"commit_0","observation":{"informative":null,"noise":null,"verdict":0},"reward":2.0,"filter":{"status":"converged","iterations":1,"compiled_p_substituted_observations":0,"failure":null,"termination":"not_run","outer_residual":null,"inner_residual":0.0,"free_energy":0.0,"build_solve_readout_s":0.8066429169848561,"objective":"ordinary BFE, no goal factors","reference_condition_posterior":[1.0,0.0],"reference_observation_probability":1.0,"condition_posterior":[1.0,0.0],"reference_max_abs_error":0.0},"belief_after":[1.0,0.0],"terminal":true,"full_belief_after":[0.0,0.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0]}],"terminal":true,"result":{"status":"terminal","total_reward":1.9,"simulator_condition_for_scoring":0}},"contrasts":{"separate_to_binary_noise_odds_ratio":4.249028558284747,"question_cost":{"cases":["reference","expensive_question"],"question_probability_delta":-0.20874550281253917},"wrong_verdict":{"cases":["reference","symmetric_verdict"],"combined_commit_probability_delta":0.010148115806596747}}},"odds":{"experiment":"Preference odds versus attainable success","status":"passed","scope":"Four separate one-step plans. Success rates come from the known transition table. No actions executed.","dtype":"float64","driver_sha256":"5f7d1c4f143d164accc4b59e498b7617c2ad53e8ae2acdea060b4048fa02ec75","cases":[{"name":"Uniform target","utility_parts_nats":[0.0],"status":"converged","iterations":1,"preference_success":0.5,"action_probabilities":[0.5,0.5],"success_if_sampled":0.5,"attainable_success_under_each_action":[0.2,0.8],"free_energy":0.5004024235381879,"oracle_probability_error":0.0,"oracle_free_energy_error":0.0,"epistemic_owner_count":1},{"name":"3:1 target","utility_parts_nats":[1.0986122886681098],"status":"converged","iterations":32,"preference_success":0.75,"action_probabilities":[0.38076846468259795,0.6192315353174022],"success_if_sampled":0.5715389211904414,"attainable_success_under_each_action":[0.2,0.8],"free_energy":0.6046288746077317,"oracle_probability_error":2.669620080553159e-11,"oracle_free_energy_error":1.1102230246251565e-16,"epistemic_owner_count":1},{"name":"99:1 target","utility_parts_nats":[4.59511985013459],"status":"converged","iterations":34,"preference_success":0.99,"action_probabilities":[0.10532457070154709,0.894675429298453],"success_if_sampled":0.7368052575790719,"attainable_success_under_each_action":[0.2,0.8],"free_energy":1.5000120969198858,"oracle_probability_error":1.1734599403290247e-11,"oracle_free_energy_error":4.440892098500626e-16,"epistemic_owner_count":1},{"name":"Same 99:1 split over two goals","utility_parts_nats":[2.297559925067295,2.297559925067295],"status":"converged","iterations":34,"preference_success":0.99,"action_probabilities":[0.10532457070154709,0.894675429298453],"success_if_sampled":0.7368052575790719,"attainable_success_under_each_action":[0.2,0.8],"free_energy":1.5000120969198858,"oracle_probability_error":1.1734599403290247e-11,"oracle_free_energy_error":4.440892098500626e-16,"epistemic_owner_count":1}]},"perfect_control":{"source_commit":"a34f9a3c03ca713ac4e38d468b56a01e7233ff34","objective":"native categorical GFE","preference_success":0.99,"habit":[0.5,0.5],"execution":"argmax of variational action marginal","runs":[{"working_action":0,"status":"converged","q_action":[0.908674751304553,0.09132524869544703],"applied_action":0,"observed_outcome":"success"},{"working_action":1,"status":"converged","q_action":[0.09132524869544703,0.908674751304553],"applied_action":1,"observed_outcome":"success"}]}}</script>
 <script>
 (function () {
   "use strict";
@@ -1194,6 +1216,7 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
 
   const DIAG = DATA.diagnostic;
   const ODDS = DATA.odds;
+  const PERFECT = DATA.perfect_control;
 
   function fmt(val, digits) {
     if (val === null || val === undefined || Number.isNaN(val)) return "—";
@@ -1261,11 +1284,11 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
 
       const planNote = t === 1
         ? "Entering Tick 1 with flat prior [0.50, 0.50] in mode \"" + modeBeforeName + "\", native H2 GFE solves in " +
-          f.plan.iterations + " iterations (F = " + fmt(f.plan.free_energy, 4) + " nats) and selects MAP action " +
+          f.plan.iterations + " iterations (F = " + fmt(f.plan.free_energy, 4) + " nats) and assigns its highest action belief to " +
           f.plan.selected_name + " (" + fmtPct(f.plan.action_probabilities[f.plan.selected_action], 2) + "). " +
           "No command has touched the simulator yet: sensor ports, step reward, verdict, and hidden condition remain unobserved."
         : "Carrying filtered posterior [1.00, 0.00] in mode \"" + modeBeforeName + "\" into Tick 2 replan (" +
-          f.plan.iterations + " iterations, F = " + fmt(f.plan.free_energy, 4) + " nats), MAP shifts to " +
+          f.plan.iterations + " iterations, F = " + fmt(f.plan.free_energy, 4) + " nats), the largest action belief shifts to " +
           f.plan.selected_name + " at " + fmtPct(f.plan.action_probabilities[f.plan.selected_action], 2) +
           " (" + fmt(f.plan.action_probabilities[f.plan.selected_action], 4) + "). Even under complete belief certainty, soft GFE leaves " +
           fmtPct(1 - f.plan.action_probabilities[f.plan.selected_action], 2) + " posterior mass across all other actions.";
@@ -1404,7 +1427,7 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
           refSolve: null,
           changedParam: "ask_cost = 0.1 (baseline)",
           annotation: "Baseline single-solve H2 plan (prior [0.50, 0.50], wrong_utility = -6.0, ask_cost = 0.1; no actions executed). " +
-            "MAP selects ask_informative at " + fmtPct(ref.action_probabilities[0], 2) +
+            "The largest variational action belief is q(ask_informative) = " + fmtPct(ref.action_probabilities[0], 2) +
             " over commit_0 and commit_1 (" + fmtPct(ref.action_probabilities[2], 2) + " each) and wait (" + fmtPct(ref.action_probabilities[4], 2) + ")."
         },
         {
@@ -1414,9 +1437,9 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
           solve: alt,
           refSolve: ref,
           changedParam: "ask_cost: 0.1 → 2.5",
-          annotation: "Raising ask_cost from 0.1 to 2.5 on the identical two-stage graph changes the probability of asking the informative question by " +
+          annotation: "Raising ask_cost from 0.1 to 2.5 on the identical two-stage graph changes the variational belief on asking the informative question by " +
             fmtSigned(qDelta, 4) + " (" + fmtPct(ref.action_probabilities[0], 2) + " → " + fmtPct(alt.action_probabilities[0], 2) +
-            ") and makes waiting the most probable first action (" + fmtPct(alt.action_probabilities[4], 2) + "). This comparison did not execute that action."
+            ") and gives waiting the largest action belief (" + fmtPct(alt.action_probabilities[4], 2) + "). This comparison did not execute that action."
         }
       ];
     }
@@ -1434,7 +1457,7 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
           refSolve: null,
           changedParam: "wrong_utility = -6.0 (harsher penalty)",
           annotation: "Reference H2 plan with harsher wrong-verdict utility (-6.0 vs +2.0 correct, ask_cost = 0.1, prior [0.50, 0.50]). " +
-            "MAP selects ask_informative (" + fmtPct(ref.action_probabilities[0], 2) + "); combined commit mass (commit_0 + commit_1) is " +
+            "The largest variational action belief is on ask_informative (" + fmtPct(ref.action_probabilities[0], 2) + "); combined commit mass (commit_0 + commit_1) is " +
             fmtPct(refCommitSum, 2) + " (" + fmt(refCommitSum, 4) + "), with F = " + fmt(ref.free_energy, 4) + " nats."
         },
         {
@@ -1444,7 +1467,7 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
           solve: alt,
           refSolve: ref,
           changedParam: "wrong_utility: -6.0 → -2.0",
-          annotation: "Raising the wrong-verdict utility by 4 nats leaves the highest-probability action unchanged. Both plans favor the informative question (" +
+          annotation: "Raising the wrong-verdict utility by 4 nats leaves the action at the mode unchanged. Both plans favor the informative question (" +
             fmtPct(ref.action_probabilities[0], 2) + " vs " + fmtPct(alt.action_probabilities[0], 2) + "). Combined commit mass rises by only " +
             fmtSigned(cDelta, 4) + " (" + fmtPct(refCommitSum, 2) + " → " + fmtPct(altCommitSum, 2) + "). Lower F (" +
             fmt(alt.free_energy, 4) + " vs " + fmt(ref.free_energy, 4) + " nats) is the total for a different goal."
@@ -1473,8 +1496,8 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
         changedParam: "condition_prior: [0.50, 0.50] → [0.99, 0.01]",
         annotation: "Shifting the prior to [0.99, 0.01] flips MAP from ask_informative to commit_0 (" +
           fmtPct(alt.action_probabilities[2], 2) + "), while commit_1 collapses to " + fmtPct(alt.action_probabilities[3], 2) +
-          ". Yet non-commit actions still retain " + fmtPct(1 - alt.action_probabilities[2] - alt.action_probabilities[3], 2) +
-          " combined posterior probability under soft variational planning."
+          ". Non-commit actions retain " + fmtPct(1 - alt.action_probabilities[2] - alt.action_probabilities[3], 2) +
+          " combined variational action belief."
       }
     ];
   }
@@ -1494,7 +1517,7 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
         annotation: "With 16 fair-coin noise sensors and prior [0.99, 0.01], encoding unqueried ports as separate_unavailable gives each single ask_i " +
           fmtPct(sep.action_probabilities[0], 2) + " vs commit_0 " + fmtPct(sep.action_probabilities[16], 2) +
           " (single ask/commit_0 odds = " + fmt(sep.single_ask_to_commit_0_odds, 4) + "). MAP still picks commit_0, yet summing 16 noise channels absorbs " +
-          fmtPct(sep.ask_mass, 2) + " of stochastic policy mass and requires " + sep.iterations + " iterations (" + fmt(sep.build_solve_readout_s, 2) + " s)."
+          fmtPct(sep.ask_mass, 2) + " of the variational action belief and requires " + sep.iterations + " iterations (" + fmt(sep.build_solve_readout_s, 2) + " s)."
       },
       {
         shortLabel: "2 · uniform_binary",
@@ -1513,22 +1536,14 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
 
   function buildOddsFrames() {
     return ODDS.cases.map(function (c, idx) {
-      const ceil = c.attainable_success_under_each_action[1];
-      const floor = c.attainable_success_under_each_action[0];
-      const uStr = c.utility_parts_nats.map(function (u) { return fmt(u, 4); }).join(" + ");
-      let note = "";
-      if (idx === 0) {
-        note = "With 0.0000 nats utility (1:1 target mass = 0.5000), the policy splits [0.5000, 0.5000] across Action 0 (0.20 success) and Action 1 (0.80 success), giving 0.5000 analytical physical success in 1 iteration (F = " + fmt(c.free_energy, 4) + " nats).";
-      } else if (idx === 1) {
-        note = "Declaring 3:1 preference odds (ln 3 = " + uStr + " nats, target mass = 0.7500) shifts P(Action 1) to " + fmt(c.action_probabilities[1], 4) + " (" + fmtPct(c.action_probabilities[1], 2) + "). Analytical physical success under this stochastic policy is 0.2(0.3808) + 0.8(0.6192) = " + fmt(c.success_if_sampled, 4) + " — well below the 0.7500 target.";
-      } else if (idx === 2) {
-        note = "At 99:1 preference odds (ln 99 = " + uStr + " nats, target mass = 0.9900), P(Action 1) reaches " + fmt(c.action_probabilities[1], 4) + " (still leaving " + fmtPct(c.action_probabilities[0], 2) + " on Action 0). Expected physical success is " + fmt(c.success_if_sampled, 4) + ", hard-bounded by the [" + fmt(floor, 2) + ", " + fmt(ceil, 2) + "] transition table (no multi-trial rollouts executed).";
-      } else {
-        note = "Splitting the same 4.5951 nats across two named rules on one goal factor ([" + c.utility_parts_nats.map(function (u) { return fmt(u, 4); }).join(", ") + "] nats, epistemic_owner_count = " + c.epistemic_owner_count + ") reproduces P(Action 1) = " + fmt(c.action_probabilities[1], 6) + ", physical success = " + fmt(c.success_if_sampled, 6) + ", and F = " + fmt(c.free_energy, 6) + " nats identically.";
-      }
+      const split = c.utility_parts_nats.length > 1;
+      const note = (split ? "Two named rules contribute equal halves of the log preference odds to one goal factor. " : "") +
+        "The transition table gives action 0 a 20% chance of success and action 1 an 80% chance. " +
+        "Weighting those chances by the variational action belief predicts " + fmtPct(c.success_if_sampled) +
+        " success under sampling. Always executing action 1 predicts 80%.";
       return {
-        shortLabel: (idx + 1) + " · " + c.name,
-        title: "Preference Odds World · Frame " + (idx + 1) + " — " + c.name,
+        shortLabel: ["1:1 weights", "3:1 weights", "99:1 weights", "99:1 split"][idx],
+        title: ["Equal preference weights", "3:1 preference odds", "99:1 preference odds", "Same 99:1 odds across two rules"][idx],
         caseData: c,
         caseIndex: idx,
         annotation: note
@@ -1537,6 +1552,18 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
   }
 
   const VIEWS = {
+    "perfect": {
+      group: "perfect",
+      modeLabel: "Executed · Deterministic control",
+      isExecuted: true,
+      frames: PERFECT.runs.map(run => ({
+        run,
+        shortLabel: "Action " + run.working_action + " works",
+        title: "Action " + run.working_action + " works",
+        annotation: "Only action " + run.working_action + " produces success in this world. " +
+          "The goal weights and the 50:50 action prior stay the same when the two actions exchange roles."
+      }))
+    },
     "episode": {
       group: "episode",
       modeLabel: "Executed Trajectory · Seed " + DIAG.episode.seed,
@@ -1577,7 +1604,7 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
 
   /* Interactive State & Controls */
   const state = {
-    viewId: "episode",
+    viewId: "perfect",
     frameIdx: 0,
     playing: false,
     timerId: null,
@@ -1723,7 +1750,7 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
 
     const actionBox = el("div", { className: "panel-box" }, [
       el("div", { className: "panel-heading" }, [
-        el("h3", { textContent: "2. Candidate Action Posterior q(u) — All 5 Actions" })
+        el("h3", { textContent: "2. Variational action beliefs q(u) for all five actions" })
       ]),
       refs.planSub,
       actionBarsWrap,
@@ -1866,7 +1893,7 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
       el("div", { className: "kv-strip", style: "margin-top:12px;" }, [
         el("div", { className: "kv-item" }, [el("span", { textContent: "Controlled Change" }), refs.kvChange = el("strong")]),
         el("div", { className: "kv-item" }, [el("span", { textContent: "Ask Cost / Wrong Utility" }), refs.kvParams = el("strong")]),
-        el("div", { className: "kv-item" }, [el("span", { textContent: "Selected MAP Action" }), refs.kvMap = el("strong")]),
+        el("div", { className: "kv-item" }, [el("span", { textContent: "Action at the mode of q" }), refs.kvMap = el("strong")]),
         el("div", { className: "kv-item" }, [el("span", { textContent: "Native Free Energy (F)" }), refs.kvFE = el("strong")])
       ]),
       el("p", { className: "fe-note", textContent: "Note: Free Energy (nats) includes normalized goal preferences. Shifts in F across changed wrong_utility or priors reflect preference normalizers, not a model-quality ranking." })
@@ -1877,7 +1904,7 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
       const badgeSpan = el("span");
       const valSpan = el("span", { className: "bar-val num" });
       const fill = el("div", { className: "bar-fill fill-action" });
-      const marker = el("div", { className: "ref-marker", title: "Reference solve probability" });
+      const marker = el("div", { className: "ref-marker", title: "Reference action belief" });
       const row = el("div", { className: "bar-row" }, [
         el("div", { className: "bar-label-line" }, [
           el("span", { className: "bar-name" }, [el("code", { textContent: aName }), badgeSpan]),
@@ -1895,8 +1922,8 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
 
     refs.h2Ledger = el("div", { className: "ledger-line" });
     const actBox = el("div", { className: "panel-box" }, [
-      el("div", { className: "panel-heading" }, [el("h3", { textContent: "2. Counterfactual Action Posterior q(u)" })]),
-      el("p", { className: "panel-sub", textContent: "Black pin marks the matched Reference solve when viewing a perturbed control." }),
+      el("div", { className: "panel-heading" }, [el("h3", { textContent: "2. Variational action beliefs q(u)" })]),
+      el("p", { className: "panel-sub", textContent: "Black pin marks the matched reference action belief when viewing a comparison." }),
       actWrap,
       refs.h2Ledger
     ]);
@@ -1910,10 +1937,10 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
           el("th", { textContent: "Prior" }),
           el("th", { textContent: "ask_cost" }),
           el("th", { textContent: "wrong_util" }),
-          el("th", { textContent: "P(ask_inf)" }),
-          el("th", { textContent: "P(commit_0)" }),
-          el("th", { textContent: "P(commit_1)" }),
-          el("th", { textContent: "P(wait)" }),
+          el("th", { textContent: "q(ask_inf)" }),
+          el("th", { textContent: "q(commit_0)" }),
+          el("th", { textContent: "q(commit_1)" }),
+          el("th", { textContent: "q(wait)" }),
           el("th", { textContent: "MAP Selected" }),
           el("th", { textContent: "F (nats)" })
         ])
@@ -2031,27 +2058,72 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
     });
   }
 
+  function showDecisionReading(group, frame) {
+    let weights, belief, rule, outcome;
+    if (group === "perfect" || group === "odds") {
+      const executed = group === "perfect";
+      const row = executed ? frame.run : frame.caseData;
+      const c = executed ? PERFECT.preference_success : row.preference_success;
+      weights = "Success " + fmtPct(c, 0) + ", miss " + fmtPct(1 - c, 0) + ".";
+      if (executed) {
+        belief = "q(action " + row.working_action + ") = " + fmtPct(row.q_action[row.working_action], 3) + ".";
+        rule = "Execute the mode. Applied action " + row.applied_action + ".";
+        outcome = "Predicted success for this action: 100%. Observed: " + row.observed_outcome + ".";
+      } else {
+        belief = "q(action 1) = " + fmtPct(row.action_probabilities[1]) + ".";
+        rule = "Compare sampling from q with always taking action 1. Neither rule was executed.";
+        outcome = "Predicted success: " + fmtPct(row.success_if_sampled) + " if sampled, " +
+          fmtPct(row.attainable_success_under_each_action[1], 0) + " for action 1. No observation.";
+      }
+    } else {
+      const episode = group === "episode";
+      const plan = episode ? frame.plan : group === "h2" ? frame.solve : frame.row;
+      const utilities = [2, plan.wrong_utility, 0].map(Math.exp);
+      const total = utilities.reduce((a, b) => a + b, 0);
+      weights = ["Correct", "wrong", "pending"].map((label, i) =>
+        label + " " + fmtPct(utilities[i] / total)).join(", ") + " (verdict goal).";
+      const name = plan.selected_name;
+      belief = "q(" + name + ") = " + fmtPct(plan.action_probabilities[plan.selected_action]) + " at planning.";
+      rule = episode ? (frame.appliedIdx === null ? "Execute the mode next. The command is pending." :
+        "Executed the mode: " + name + ".") : "Mode of q: " + name + ". No command was executed.";
+      const commit = /^commit_([01])$/.exec(name);
+      const forecast = commit ? fmtPct(plan.condition_prior[Number(commit[1])]) + " chance of a correct verdict" : "a pending verdict";
+      outcome = "The model predicts " + forecast + " for this command. " +
+        (episode && frame.appliedIdx !== null ? "Observed verdict: " +
+          DIAG.episode.sensor_labels.verdict[DIAG.episode.frames[frame.tick - 1].observation.verdict] + "." : "No outcome observed here.");
+    }
+    document.getElementById("reading-weights").textContent = weights;
+    document.getElementById("reading-belief").textContent = belief;
+    document.getElementById("reading-rule").textContent = rule;
+    document.getElementById("reading-outcome").textContent = outcome;
+  }
+
   function renderActiveState() {
     const view = VIEWS[state.viewId], frame = view.frames[state.frameIdx];
     if (state.mountedGroup !== view.group) {
+      if (view.group === "perfect") state.refs = buildMetricPanel("Variational belief across the two actions", ["q(action 0)", "q(action 1)"]);
       if (view.group === "episode") mountEpisodeDOM();
       if (view.group === "h2") mountH2DOM();
-      if (view.group === "h1") state.refs = buildMetricPanel("If the agent sampled a command", [
+      if (view.group === "h1") state.refs = buildMetricPanel("Variational beliefs over noise questions and commits", [
         "One specified noise question", "Commit to condition 0", "Any of the 16 noise questions"
       ]);
-      if (view.group === "odds") state.refs = buildMetricPanel("Three probabilities in the same model", [
-        "Success mass in the goal", "Probability of choosing the better action", "Expected success if actions are sampled",
-        "Best attainable success rate"
+      if (view.group === "odds") state.refs = buildMetricPanel("Compare the two execution rules", [
+        "Normalized preference weight for success", "Variational belief q(action 1)", "Predicted success if actions are sampled from q",
+        "Predicted success if action 1 always executes"
       ]);
       state.mountedGroup = view.group;
     }
-    if (view.group === "episode") updateEpisodeDOM(frame);
+    if (view.group === "perfect") {
+      setPercentages(frame.run.q_action);
+      state.refs.note.textContent = "If actions were sampled from q, predicted success would be " +
+        fmtPct(frame.run.q_action[frame.run.working_action], 3) + ". These runs executed the mode.";
+    } else if (view.group === "episode") updateEpisodeDOM(frame);
     else if (view.group === "h2") updateH2DOM(frame);
     else if (view.group === "h1") {
       const r = frame.row;
       setPercentages([r.action_probabilities[0], r.action_probabilities[16], r.ask_mass]);
       state.refs.note.textContent = "One noise question / commit to condition 0: odds " +
-        r.single_ask_to_commit_0_odds.toFixed(5) + ". Highest-probability action: " + r.selected_name +
+        r.single_ask_to_commit_0_odds.toFixed(5) + ". Action at the mode of q: " + r.selected_name +
         ". Native status: " + r.status + ".";
     } else {
       const r = frame.caseData;
@@ -2060,6 +2132,7 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
       state.refs.note.textContent = "Goal utility contributions (nats): " + r.utility_parts_nats.map(n=>fmt(n,3)).join(" + ") +
         ". Native free energy: " + fmt(r.free_energy,6) + " nats; independently checked.";
     }
+    showDecisionReading(view.group, frame);
     stageTitleEl.textContent = frame.title;
     stageAnnotationEl.textContent = frame.annotation;
     stageModeBadge.textContent = view.modeLabel;
@@ -2096,10 +2169,10 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
   });
   document.addEventListener("visibilitychange",()=>{if(document.hidden)stopPlayback();});
 
-  const findings = ["Keep declared target mass, policy choice probability, and environment-bounded physical success separate.", "Raising the question cost from 0.1 to 2.5 made waiting the most likely action in the two-step comparison.", "The matched one-step controls gave single-question odds of 0.3750 versus 0.0882, a 4.249-fold shift from the sensor encoding.", "One seeded synthetic episode shows the perception-action sequence. Benchmark across cases before drawing performance conclusions."];
+  const findings = ["Read the normalized preference weights first, then inspect the variational action belief and the rule used to execute a command. Predict success from the outcome table for that rule.", "Raising the question cost from 0.1 to 2.5 made waiting the action with greatest variational belief in the two-step comparison.", "The matched one-step controls gave single-question odds of 0.3750 versus 0.0882, a 4.249-fold shift from the sensor encoding.", "One seeded synthetic episode shows the perception-action sequence. Benchmark across cases before drawing performance conclusions."];
   document.getElementById("takeaways-list").replaceChildren(...findings.map(t=>el("li",{textContent:t})));
   document.getElementById("bad-news-list").replaceChildren(el("li", {textContent:
-    "A model can make a useless question look informative solely by giving an unqueried sensor its own outcome label. Both one-step models still favored the same individual commit action."}));
+    "A model can make a useless question look informative solely by giving an unqueried sensor its own outcome label. Both one-step models assigned their largest individual action belief to commit_0."}));
   const sanity=DIAG.controls.lowering;
   document.getElementById("bfe-sanity-body").textContent =
     "Hard positive-report goal. Native condition posterior: ["+sanity.native_posterior.map(n=>fmt(n,6)).join(", ")+
@@ -2118,7 +2191,7 @@ g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise
     [name,r.status,r.iterations,fmt(r.free_energy,6)].map(t=>el("td",{textContent:String(t)}))))));
   document.getElementById("full-ledger-body").appendChild(table);
   document.getElementById("provenance-footer").textContent =
-    "Report and annotations by Gemini 4 Carbon. Native runs, scientific review, and playback verification by Codex. Synthetic environment, seed 279.";
+    "Report and annotations by Gemini 4 Carbon. Native runs, scientific review, execution witness and playback verification by Codex. Seed 279 identifies the diagnostic episode.";
   renderActiveState();
 })();
 </script>
