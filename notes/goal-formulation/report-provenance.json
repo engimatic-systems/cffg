@@ -7,12 +7,13 @@
     "3370fd0c-46c9-4df7-b8c4-e524b04784c9"
   ],
   "carbon_draft_sha256": "c0eec31a0ffe71bebfb8b47036a897026b5ef4434df9304cd7e2204dc7782271",
-  "editorial_scope": "Carbon supplied the report, frame annotations, layout, and episode/comparison renderers. Codex reviewed numerical claims and integrated playback, controls, and the closing sections.",
+  "editorial_scope": "Carbon supplied the report, frame annotations, layout, and episode/comparison renderers. Codex reviewed numerical claims and integrated playback, controls, and the closing sections. Codex added the minimum-success follow-up and its two-action feasibility checks.",
   "source_experiment_commit": "50f3598e6e0f6fe5eb0ea0798d82fbcee8ed64a2",
   "template_sha256": "c51b5a0657175397bf346af7700952ba736bb1bb3923bb9a6f528ad1c4f4180c",
   "files": {
-    "index.html": "252208fb1d2c333d4ac6c2027735da57d0bfd4a18c7993967c7fe279f14d2fbc",
+    "index.html": "7819617874413ead1ac02082fdab5ed5e693d866c13560016cf367c29629e59a",
     "experiments.json": "96e950e4e6dd9a687c77b891391c7697361942dd4e51fdd4d68e30ac83f2c2cc",
-    "odds.json": "153b886f0889a35b631535fdefbbc04b82b7d66fffa9e0d06c5b0fbf75734fb1"
+    "odds.json": "153b886f0889a35b631535fdefbbc04b82b7d66fffa9e0d06c5b0fbf75734fb1",
+    "success-requirement.json": "0810fdbadb2fec97c975e6d8416a1e240eafa5e0f133243ecbc25b849d4944ce"
   }
 }

@@ -1111,6 +1111,26 @@
       <ol id="takeaways-list" class="takeaways-list"></ol>
     </section>
 
+    <section class="section-block" aria-labelledby="success-requirement">
+      <h2 id="success-requirement">Can this agent deliver 99% success?</h2>
+      <p>In one attempt, the two actions succeed with probabilities 0.2 and 0.8. The native 99:1 preference puts 89.47% action probability on the better one. Sampling that policy gives 73.68% success. Choosing the better action every time gives 80%, the ceiling for this world.</p>
+      <div class="concept-grid">
+        <div class="concept-card">
+          <h3>Set a minimum for the executed policy</h3>
+          <p>Write <em>q</em> for the probability of executing the better action. A minimum of 75% requires 0.2 + 0.6<em>q</em> ≥ 0.75. The feasible policy with the lowest free energy uses the better action 11 times out of 12 in expectation. A 99% minimum would require <em>q</em> greater than 1. The experimental check returns <strong>infeasible</strong> and the 80% ceiling.</p>
+        </div>
+        <div class="concept-card">
+          <h3>Check a world with perfect control</h3>
+          <p>When one action always succeeds and the other always misses, 99% is feasible. With equal habits the native 99:1 preference gives 90.87% sampled success. The same objective with an explicit 99% minimum selects 99% success. In this special model, setting preference odds to 9,801:1 also produces 99% in the native solver.</p>
+        </div>
+        <div class="concept-card">
+          <h3>Give retries an explicit deadline</h3>
+          <p>If each attempt has a fresh independent 80% chance and the agent stops at its first success, always choosing the better action gives a 99.2% chance of succeeding within three attempts. Resampling the original policy takes four attempts to reach 99.52%. If the same hidden failure persists across attempts, repeating the better action stays at 80%.</p>
+        </div>
+      </div>
+      <p>These are exact probabilities under the stated models. The minimum-success calculation is a two-action experiment. <a href="success-requirement.json">Inspect the native results and probability checks.</a></p>
+    </section>
+
     <section class="section-block" aria-labelledby="code-heading">
       <h2 id="code-heading">Try the formulations</h2>
       <p>These are the scoring rules used by the diagnostic driver. The action and verdict bindings supply the model’s ordered labels.</p>
