@@ -1,0 +1,656 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "scope": "Synthetic development only. H1 compares two 16-noise-sensor graphs; H2 compares a smaller fixed graph across utility or prior changes. Episode uses a seeded simulator, observes only the applied question and verdict port, and replans after real feedback. Unqueried binary forecasts are a model convention; unqueried ports are missing during filtering.",
+  "model": {
+    "condition_values": [
+      0,
+      1
+    ],
+    "verdict_labels": [
+      "correct",
+      "wrong",
+      "pending"
+    ],
+    "encoding_control": "All 16 queried channels are fair coins for both conditions; each unqueried channel uses the encoding named on the row.",
+    "paired_control": "Every H2 row has the same two-stage model. Only the named cost, wrong-verdict utility, or condition prior changes from reference.",
+    "episode": "The informative question returns the simulator's fixed hidden bit. The noise question returns an independent fair coin. Non-commit steps return pending. Reward is minus the ask cost, zero for waiting, or the applied verdict utility.",
+    "energy": "The native planning ledger includes normalized preferences. Different alphabets and preference normalizers change absolute free energies."
+  },
+  "provenance": {
+    "git_head": "50f3598e6e0f6fe5eb0ea0798d82fbcee8ed64a2",
+    "source_sha256": "466ec88fec52a90c61be7e5431e9b1dfcfd98927bb24e567c46df5e2a067924d",
+    "driver_sha256": "6fd71f7b570f8c2862b8b4b15deddedfd38a93bea6a691f80ea2b0eb94621a8d",
+    "api_sha256": {
+      "src/cffg/goals/__init__.py": "b3effad360e7f116b99e11ce753cb986f83bc4a434a1ee318d03d15a238bfb01",
+      "src/cffg/goals/lowering.py": "6fc62a0218e159488a293a6b5133e4dba6477230ca8b64e9456cf2ca8a10a512"
+    },
+    "jax": "0.10.2",
+    "numpy": "2.5.1",
+    "backend": "cpu",
+    "started_utc": "2026-12-02T18:49:35.200540+00:00",
+    "finished_utc": "2026-12-02T18:50:33.157967+00:00"
+  },
+  "numerics": {
+    "dtype": "float64",
+    "max_iterations": 200,
+    "requested_tolerance": 1e-10,
+    "reference_absolute_tolerance": 1e-08
+  },
+  "controls": {
+    "lowering": {
+      "status": "converged",
+      "iterations": 1,
+      "compiled_p_substituted_observations": 0,
+      "failure": null,
+      "termination": "not_run",
+      "outer_residual": null,
+      "inner_residual": 0.0,
+      "free_energy": 1.171182981502945,
+      "build_solve_readout_s": 0.3541488330811262,
+      "method": "g.lower binary BFE",
+      "condition_prior": [
+        0.7,
+        0.3
+      ],
+      "likelihood": [
+        [
+          0.9,
+          0.2
+        ],
+        [
+          0.1,
+          0.8
+        ]
+      ],
+      "goal_weights": [
+        0,
+        1
+      ],
+      "native_posterior": [
+        0.22580645161290328,
+        0.7741935483870968
+      ],
+      "reference_posterior": [
+        0.2258064516129032,
+        0.7741935483870968
+      ],
+      "reference_free_energy": 1.171182981502945,
+      "posterior_max_abs_error": 8.326672684688674e-17,
+      "free_energy_abs_error": 0.0
+    },
+    "noise_encoding": [
+      {
+        "status": "converged",
+        "iterations": 156,
+        "compiled_p_substituted_observations": 17,
+        "failure": null,
+        "termination": "root_converged",
+        "outer_residual": 9.007923056144895e-11,
+        "inner_residual": 6.661338147750939e-16,
+        "free_energy": 15.744800938329703,
+        "build_solve_readout_s": 16.08550470904447,
+        "action_names": [
+          "ask_0",
+          "ask_1",
+          "ask_2",
+          "ask_3",
+          "ask_4",
+          "ask_5",
+          "ask_6",
+          "ask_7",
+          "ask_8",
+          "ask_9",
+          "ask_10",
+          "ask_11",
+          "ask_12",
+          "ask_13",
+          "ask_14",
+          "ask_15",
+          "commit_0",
+          "commit_1"
+        ],
+        "action_probabilities": [
+          0.05248174723019242,
+          0.05248174724747788,
+          0.052481747245699054,
+          0.05248174724643087,
+          0.052481747245367354,
+          0.05248174724541462,
+          0.05248174724459665,
+          0.05248174724424814,
+          0.0524817472439153,
+          0.05248174723893786,
+          0.0524817472401838,
+          0.05248174724066477,
+          0.05248174723974959,
+          0.05248174723739897,
+          0.05248174723589167,
+          0.05248174723127901,
+          0.13996398925226616,
+          0.02032805489028589
+        ],
+        "selected_action": 16,
+        "selected_name": "commit_0",
+        "condition_prior": [
+          0.99,
+          0.01
+        ],
+        "horizon": 1,
+        "ask_cost": 0.1,
+        "wrong_utility": -2.0,
+        "objective": "native GFE (all targeted sensor and verdict outputs use P-substitution)",
+        "named_goals": 18,
+        "selection": "first exact MAP in the listed action order",
+        "encoding": "separate_unavailable",
+        "ask_mass": 0.839707955857448,
+        "single_ask_to_commit_0_odds": 0.3749660717057812
+      },
+      {
+        "status": "converged",
+        "iterations": 87,
+        "compiled_p_substituted_observations": 17,
+        "failure": null,
+        "termination": "root_converged",
+        "outer_residual": 6.183240505617754e-11,
+        "inner_residual": 4.440892098500626e-16,
+        "free_energy": 12.17482083923072,
+        "build_solve_readout_s": 4.7435117500135675,
+        "action_names": [
+          "ask_0",
+          "ask_1",
+          "ask_2",
+          "ask_3",
+          "ask_4",
+          "ask_5",
+          "ask_6",
+          "ask_7",
+          "ask_8",
+          "ask_9",
+          "ask_10",
+          "ask_11",
+          "ask_12",
+          "ask_13",
+          "ask_14",
+          "ask_15",
+          "commit_0",
+          "commit_1"
+        ],
+        "action_probabilities": [
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.03450945160212736,
+          0.3910531017410014,
+          0.056795672624960776
+        ],
+        "selected_action": 16,
+        "selected_name": "commit_0",
+        "condition_prior": [
+          0.99,
+          0.01
+        ],
+        "horizon": 1,
+        "ask_cost": 0.1,
+        "wrong_utility": -2.0,
+        "objective": "native GFE (all targeted sensor and verdict outputs use P-substitution)",
+        "named_goals": 18,
+        "selection": "first exact MAP in the listed action order",
+        "encoding": "uniform_binary",
+        "ask_mass": 0.5521512256340377,
+        "single_ask_to_commit_0_odds": 0.08824748211557042
+      }
+    ],
+    "paired_h2": {
+      "reference": {
+        "status": "converged",
+        "iterations": 62,
+        "compiled_p_substituted_observations": 6,
+        "failure": null,
+        "termination": "root_converged",
+        "outer_residual": 8.929293352752176e-11,
+        "inner_residual": 1.1102230246251565e-15,
+        "free_energy": 4.439695554411692,
+        "build_solve_readout_s": 5.708925041020848,
+        "action_names": [
+          "ask_informative",
+          "ask_noise",
+          "commit_0",
+          "commit_1",
+          "wait"
+        ],
+        "action_probabilities": [
+          0.2675299139827076,
+          0.1337649569913538,
+          0.22543599435072734,
+          0.22543599435072734,
+          0.147833140324484
+        ],
+        "selected_action": 0,
+        "selected_name": "ask_informative",
+        "condition_prior": [
+          0.5,
+          0.5
+        ],
+        "horizon": 2,
+        "ask_cost": 0.1,
+        "wrong_utility": -6.0,
+        "objective": "native GFE (all targeted sensor and verdict outputs use P-substitution)",
+        "named_goals": 8,
+        "selection": "first exact MAP in the listed action order"
+      },
+      "expensive_question": {
+        "status": "converged",
+        "iterations": 73,
+        "compiled_p_substituted_observations": 6,
+        "failure": null,
+        "termination": "root_converged",
+        "outer_residual": 6.708124318661681e-11,
+        "inner_residual": 4.440892098500626e-16,
+        "free_energy": 4.4460105414862845,
+        "build_solve_readout_s": 5.635786750004627,
+        "action_names": [
+          "ask_informative",
+          "ask_noise",
+          "commit_0",
+          "commit_1",
+          "wait"
+        ],
+        "action_probabilities": [
+          0.058784411170168416,
+          0.029392205585084208,
+          0.2768765081063521,
+          0.2768765081063521,
+          0.35807036703204326
+        ],
+        "selected_action": 4,
+        "selected_name": "wait",
+        "condition_prior": [
+          0.5,
+          0.5
+        ],
+        "horizon": 2,
+        "ask_cost": 2.5,
+        "wrong_utility": -6.0,
+        "objective": "native GFE (all targeted sensor and verdict outputs use P-substitution)",
+        "named_goals": 8,
+        "selection": "first exact MAP in the listed action order"
+      },
+      "symmetric_verdict": {
+        "status": "converged",
+        "iterations": 64,
+        "compiled_p_substituted_observations": 6,
+        "failure": null,
+        "termination": "root_converged",
+        "outer_residual": 7.860028104872016e-11,
+        "inner_residual": 8.881784197001252e-16,
+        "free_energy": 4.281514266438926,
+        "build_solve_readout_s": 5.6370122919324785,
+        "action_names": [
+          "ask_informative",
+          "ask_noise",
+          "commit_0",
+          "commit_1",
+          "wait"
+        ],
+        "action_probabilities": [
+          0.2625858490416289,
+          0.13129292452081442,
+          0.2305100522540257,
+          0.2305100522540257,
+          0.14510112192950522
+        ],
+        "selected_action": 0,
+        "selected_name": "ask_informative",
+        "condition_prior": [
+          0.5,
+          0.5
+        ],
+        "horizon": 2,
+        "ask_cost": 0.1,
+        "wrong_utility": -2.0,
+        "objective": "native GFE (all targeted sensor and verdict outputs use P-substitution)",
+        "named_goals": 8,
+        "selection": "first exact MAP in the listed action order"
+      },
+      "confident_prior": {
+        "status": "converged",
+        "iterations": 64,
+        "compiled_p_substituted_observations": 6,
+        "failure": null,
+        "termination": "root_converged",
+        "outer_residual": 7.978985111285493e-11,
+        "inner_residual": 3.197442310920451e-14,
+        "free_energy": 4.4713792433184665,
+        "build_solve_readout_s": 5.8333035830874,
+        "action_names": [
+          "ask_informative",
+          "ask_noise",
+          "commit_0",
+          "commit_1",
+          "wait"
+        ],
+        "action_probabilities": [
+          0.2320479624544213,
+          0.14496422492817887,
+          0.4499926491975013,
+          0.0127849178678985,
+          0.16021024555200009
+        ],
+        "selected_action": 2,
+        "selected_name": "commit_0",
+        "condition_prior": [
+          0.99,
+          0.01
+        ],
+        "horizon": 2,
+        "ask_cost": 0.1,
+        "wrong_utility": -6.0,
+        "objective": "native GFE (all targeted sensor and verdict outputs use P-substitution)",
+        "named_goals": 8,
+        "selection": "first exact MAP in the listed action order"
+      }
+    }
+  },
+  "checks": {
+    "declared_goals_lowered": true,
+    "all_plans_converged": true,
+    "lower_matches_enumeration": true,
+    "noise_gate_increases_single_ask_odds": true,
+    "question_probability_decreases_with_cost": true,
+    "committed_verdict_mass_higher_when_wrong_is_cheaper": true,
+    "episode_finished": true,
+    "observed_first_question": true,
+    "replan_received_filtered_carry": true,
+    "replan_committed_correct_verdict": true,
+    "filter_matches_enumeration": true,
+    "source_unchanged": true
+  },
+  "episode": {
+    "seed": 279,
+    "action_names": [
+      "ask_informative",
+      "ask_noise",
+      "commit_0",
+      "commit_1",
+      "wait"
+    ],
+    "state_modes": [
+      "start",
+      "seen_informative",
+      "seen_noise",
+      "committed_0",
+      "committed_1",
+      "settled"
+    ],
+    "state_index": "2 * mode_index + condition",
+    "step_limit": 4,
+    "sensor_labels": {
+      "informative": [
+        "zero",
+        "one"
+      ],
+      "noise": [
+        "zero",
+        "one"
+      ],
+      "verdict": [
+        "correct",
+        "wrong",
+        "pending"
+      ]
+    },
+    "clock": "One native H2 plan per physical step, then applied command, then native H1 filter.",
+    "frames": [
+      {
+        "tick": 1,
+        "belief_before": [
+          0.5,
+          0.5
+        ],
+        "full_belief_before": [
+          0.5,
+          0.5,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "plan": {
+          "status": "converged",
+          "iterations": 62,
+          "compiled_p_substituted_observations": 6,
+          "failure": null,
+          "termination": "root_converged",
+          "outer_residual": 8.929293352752176e-11,
+          "inner_residual": 1.1102230246251565e-15,
+          "free_energy": 4.439695554411692,
+          "build_solve_readout_s": 6.1233579580439255,
+          "action_names": [
+            "ask_informative",
+            "ask_noise",
+            "commit_0",
+            "commit_1",
+            "wait"
+          ],
+          "action_probabilities": [
+            0.2675299139827076,
+            0.1337649569913538,
+            0.22543599435072734,
+            0.22543599435072734,
+            0.147833140324484
+          ],
+          "selected_action": 0,
+          "selected_name": "ask_informative",
+          "condition_prior": [
+            0.5,
+            0.5
+          ],
+          "horizon": 2,
+          "ask_cost": 0.1,
+          "wrong_utility": -6.0,
+          "objective": "native GFE (all targeted sensor and verdict outputs use P-substitution)",
+          "named_goals": 8,
+          "selection": "first exact MAP in the listed action order"
+        },
+        "applied_action": 0,
+        "applied_name": "ask_informative",
+        "observation": {
+          "informative": 0,
+          "noise": null,
+          "verdict": 2
+        },
+        "reward": -0.1,
+        "filter": {
+          "status": "converged",
+          "iterations": 1,
+          "compiled_p_substituted_observations": 0,
+          "failure": null,
+          "termination": "not_run",
+          "outer_residual": null,
+          "inner_residual": 0.0,
+          "free_energy": 0.6931471805599453,
+          "build_solve_readout_s": 0.9562722500413656,
+          "objective": "ordinary BFE, no goal factors",
+          "reference_condition_posterior": [
+            1.0,
+            0.0
+          ],
+          "reference_observation_probability": 0.5,
+          "condition_posterior": [
+            1.0,
+            0.0
+          ],
+          "reference_max_abs_error": 0.0
+        },
+        "belief_after": [
+          1.0,
+          0.0
+        ],
+        "terminal": false,
+        "full_belief_after": [
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "tick": 2,
+        "belief_before": [
+          1.0,
+          0.0
+        ],
+        "full_belief_before": [
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "plan": {
+          "status": "converged",
+          "iterations": 64,
+          "compiled_p_substituted_observations": 6,
+          "failure": null,
+          "termination": "root_converged",
+          "outer_residual": 8.243419132591873e-11,
+          "inner_residual": 3.863576125695545e-14,
+          "free_energy": 4.472836345832484,
+          "build_solve_readout_s": 5.838177499943413,
+          "action_names": [
+            "ask_informative",
+            "ask_noise",
+            "commit_0",
+            "commit_1",
+            "wait"
+          ],
+          "action_probabilities": [
+            0.23024761681568592,
+            0.14554118048833772,
+            0.45502917262816955,
+            0.008334150009697045,
+            0.16084788005810982
+          ],
+          "selected_action": 2,
+          "selected_name": "commit_0",
+          "condition_prior": [
+            1.0,
+            0.0
+          ],
+          "horizon": 2,
+          "ask_cost": 0.1,
+          "wrong_utility": -6.0,
+          "objective": "native GFE (all targeted sensor and verdict outputs use P-substitution)",
+          "named_goals": 8,
+          "selection": "first exact MAP in the listed action order"
+        },
+        "applied_action": 2,
+        "applied_name": "commit_0",
+        "observation": {
+          "informative": null,
+          "noise": null,
+          "verdict": 0
+        },
+        "reward": 2.0,
+        "filter": {
+          "status": "converged",
+          "iterations": 1,
+          "compiled_p_substituted_observations": 0,
+          "failure": null,
+          "termination": "not_run",
+          "outer_residual": null,
+          "inner_residual": 0.0,
+          "free_energy": 0.0,
+          "build_solve_readout_s": 0.8066429169848561,
+          "objective": "ordinary BFE, no goal factors",
+          "reference_condition_posterior": [
+            1.0,
+            0.0
+          ],
+          "reference_observation_probability": 1.0,
+          "condition_posterior": [
+            1.0,
+            0.0
+          ],
+          "reference_max_abs_error": 0.0
+        },
+        "belief_after": [
+          1.0,
+          0.0
+        ],
+        "terminal": true,
+        "full_belief_after": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "terminal": true,
+    "result": {
+      "status": "terminal",
+      "total_reward": 1.9,
+      "simulator_condition_for_scoring": 0
+    }
+  },
+  "contrasts": {
+    "separate_to_binary_noise_odds_ratio": 4.249028558284747,
+    "question_cost": {
+      "cases": [
+        "reference",
+        "expensive_question"
+      ],
+      "question_probability_delta": -0.20874550281253917
+    },
+    "wrong_verdict": {
+      "cases": [
+        "reference",
+        "symmetric_verdict"
+      ],
+      "combined_commit_probability_delta": 0.010148115806596747
+    }
+  }
+}
