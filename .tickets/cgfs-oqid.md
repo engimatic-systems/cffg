@@ -1,6 +1,6 @@
 ---
 id: cgfs-oqid
-status: open
+status: in_progress
 deps: [cgfs-qdj0]
 links: []
 created: 2026-12-02T18:42:33Z
@@ -31,3 +31,9 @@ Keep wall clocks and session protocols in the deferred scope of the approved spe
 ## Definitions
 
 A port is a named place where a model receives data. A progress state tracks the part of a timed goal decided by real feedback.
+
+## Notes
+
+**2026-12-02T23:39:48Z**
+
+Architecture change path is Learnable or checkpoint feature. Coordinate categorical and Gaussian/hybrid lifecycle, per-source eligible observations, atomic commit/restore and committed versus imagined goal progress. Check current/legacy checkpoints, deterministic retry, host inference and native source round trips. Rolling adapters reuse native schedule and do not add JIT rules.

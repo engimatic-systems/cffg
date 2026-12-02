@@ -1,6 +1,6 @@
 ---
 id: cgfs-ot9h
-status: open
+status: in_progress
 deps: [cgfs-qdj0]
 links: []
 created: 2026-12-02T18:42:33Z
@@ -31,3 +31,9 @@ Timed and rolling bindings belong to cgfs-oqid. Any new factor algebra needs its
 ## Definitions
 
 A lowering gives a declaration native graph factors. A Gaussian target uses a mean and covariance to define relative preference.
+
+## Notes
+
+**2026-12-02T23:39:48Z**
+
+Architecture change paths are IR/source reconstruction and runtime numerical invariants. Use standard serialized factors and native host/JIT, single/batch and auto/flood inference. Compare saved and reloaded source on calibrated Gaussian and interval examples. Exercise proper covariance, exact/empty interval support, f32/f64 and high dimension. No new solver or learned checkpoint shape.
