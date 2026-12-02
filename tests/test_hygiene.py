@@ -61,8 +61,10 @@ def test_todo_notes_name_their_ticket():
     docs/todo-notes must reference a tk ticket id (or say why not)."""
     import re
 
+    tickets = {ticket.stem for ticket in (REPO / ".tickets").glob("*.md")}
     for note in (REPO / "docs" / "todo-notes").glob("*.md"):
         text = note.read_text()
-        assert re.search(r"cff-\w+|Ticket:\*?\*? *none", text), (
+        references = re.findall(r"\b[\w]+-[\w]+\b", text)
+        assert tickets.intersection(references) or re.search(r"Ticket:\*?\*? *none", text), (
             f"{note.name}: no ticket reference — file one or state 'Ticket: none yet'"
         )
