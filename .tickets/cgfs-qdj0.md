@@ -1,6 +1,6 @@
 ---
 id: cgfs-qdj0
-status: in_progress
+status: closed
 deps: []
 links: [cglr-jsl0]
 created: 2026-12-02T18:42:33Z
@@ -31,3 +31,9 @@ cgfs-oqid covers rolling feedback and timing. cgfs-ot9h covers numeric goal fami
 ## Definitions
 
 A nat is a log-weight unit. Lowering turns an authoring rule into native model factors and parameter arrays.
+
+## Notes
+
+**2026-12-02T19:28:54Z**
+
+Qualified on e2619b9 with 3,481 passed and 2 skipped in 595.079 s dashboard wall. All 119 focused checks passed. Changing only the destination in the three-cell corridor reverses the most probable first action, with probability about 0.691 at either preferred endpoint. The original short-suite run on 2ea7a89 exposed a docs ticket-ID check that rejected an existing, valid non-cff prefix. PR #280 corrected that check and its own short suite passed. Both f32/f64 graph readouts, absolute energy, hard support, shared priors and bundle reconstruction are covered. Multi-port rolling feedback and numeric goals remain in cgfs-oqid and cgfs-ot9h. The separate cgfs-11ol report uses a real simulated action and feedback loop.
