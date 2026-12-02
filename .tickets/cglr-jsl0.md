@@ -2,7 +2,7 @@
 id: cglr-jsl0
 status: closed
 deps: []
-links: [cgs-grsh]
+links: [cgs-grsh, cgfs-qdj0]
 created: 2026-12-01T18:20:58Z
 type: task
 priority: 2
