@@ -2,7 +2,7 @@
 id: cgfs-qdj0
 status: closed
 deps: []
-links: [cglr-jsl0]
+links: [cglr-jsl0, cgfs-gook]
 created: 2026-12-02T18:42:33Z
 type: feature
 priority: 1
