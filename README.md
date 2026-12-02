@@ -721,26 +721,50 @@ cost through `engine.objective(state)`.
 
 ## Categorical goals in nats
 
-Give each observation label a utility in its existing index order. A difference
-of one nat gives preference odds of $e$ to one. Bind the result as the fixed
-categorical goal `c`.
+Use `cffg.goals` to name a categorical action, state, or predicted observation.
+Give the labels utilities in **nats**. A utility difference of one gives preference
+odds of $e$ to one. Here a three-cell agent starts in the middle. Choosing the
+right end as its destination makes moving right its most probable first action.
 
 ```python
-from cffg.core import GoalSpec, lint
+from cffg import Engine, compile_template, goals as g
 from cffg.models import build_gridworld
 
-template, arrays = build_gridworld(k=3, steps=1, acc=1.0)
-goal = GoalSpec.from_utilities([0, 0, 2]).hard_avoid([1])
-arrays["c"] = goal.probabilities()  # float32, approximately [0.1192, 0, 0.8808]
-findings = lint(template, arrays=arrays)
+world, points = build_gridworld(k=3, start=1, steps=1, acc=1.0, utility=0)
+position = g.var("position", labels={"left": 0, "middle": 1, "right": 2})
+destination = position.prefer_values({"right": 3}, otherwise=0)
+plan, arrays = g.lower(
+    world, points,
+    bindings={"position": {"role": "predicted_observation", "edge": "x1",
+                            "generator": ("obs1", "out")}},
+    goals={"destination": destination},
+)
+engine = Engine(compile_template(plan, arrays=arrays))
+state = engine.run(engine.init_state(), 100, tol=1e-5).require_converged()
+print(engine.marginals(state)["u1"])  # left, stay, right ≈ [0.154, 0.155, 0.691]
 ```
 
-For numeric outcome labels, `GoalSpec.from_bands([0, 5, 10], cuts=[5, 10],
-utilities=[-2, 0, 1])` assigns utilities in the same order as the labels.
-A value on a cut enters the upper band. Use `-float("inf")` or
-`.hard_avoid(indices)` for exact zeros. Use `.probabilities(dtype="float64")`
-when the blob needs float64 precision. Conversion raises if a finite utility
-would become a zero or subnormal probability at the chosen precision.
+For a fixed categorical goal blob, call `destination.probabilities(dtype="float32")`.
+`position.allow()` assigns equal weights. `position.one_of(["left", "right"]).allow()`
+excludes the middle cell exactly. `position.one_of(["middle"]).penalize(nats=2)`
+charges two nats in the middle. A fixed-miss preference charges outside its region.
+`g.var("level").prefer_bands([0, 5, 10], cuts=[5, 10], utilities=[-2, 0, 1])`
+assigns points on a cut to the upper band. Finite supported probabilities that
+would become zero or subnormal at the requested precision raise an error.
+
+`g.lower` returns a new single-slice model and arrays. It groups named rules by
+physical edge, multiplies their weights with any existing fixed prior and
+normalizes once. The model above starts with a uniform goal (`utility=0`).
+An observation defaults to GFE on a fixed `matrix_cat` output. Its generator
+can be inferred on an open output; supply the factor and role on an interior
+edge. Use `objective="bfe"` on the scoring rule for ordinary conditioning.
+A state or action uses an ordinary categorical prior. Attach to an open
+planning edge or an existing fixed prior. Compact plate templates require
+explicit expansion with matching point arrays before lowering. Priors owned
+by a learner or rolling belief carry keep their existing owner and reject a
+conflicting binding. The first implementation covers
+categorical sample rules; rolling windows and continuous targets are specified
+in the [goal language proposal](docs/todo-notes/goal-language.md).
 
 On a substituted categorical observation, numeric lint compares preference
 differences with an upper bound on the information available from one
