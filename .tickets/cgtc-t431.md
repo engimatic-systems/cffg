@@ -1,6 +1,6 @@
 ---
 id: cgtc-t431
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-02T19:04:03Z
@@ -31,3 +31,9 @@ No related engineering work is deferred.
 ## Definitions
 
 A ticket ID names the corresponding Markdown file in .tickets.
+
+## Notes
+
+**2026-12-02T19:18:48Z**
+
+Qualified 14e9254 on the merged #278/#279 main base. All three hygiene cases and the existing-ticket versus invented-ticket witness passed. The full short suite passed 3,449 tests with two skips, dashboard wall 618.158 seconds. Implementation branch incorporates the same source fix and has its own full-suite receipt.
