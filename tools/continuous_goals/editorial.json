@@ -1,0 +1,9 @@
+{
+  "cli": "agy",
+  "conversation_id": "1fc89a7c-1035-4a74-9b19-373f6204773b",
+  "draft": "A zero-centered prior pulls the posterior mean from the 4 mm target down to 3.2 mm, shifting the distribution so only 56.64% of its probability mass remains inside the 3\u20135 mm interval despite a tight 1 mm goal standard deviation. Similarly, giving out-of-band misses one-quarter weight instead of zero preserves a quarter of the original 80% outside mass, which balances the untouched 20% inside mass to cap the posterior mass in the gauge band at 50%.",
+  "model": "gemini-4-carbon-low",
+  "response_sha256": "ea1f6f0a19eaa1773e0da2a3e0695c4d25ca1f510e0a084b1b2f5e0d02f47b52",
+  "scope": "Gemini 4 Carbon supplied explanatory prose for the tight Gaussian target and the finite miss cost. Codex supervised, edited for precision, authored the rest of the guide and performed all numerical and browser checks.",
+  "status": "SUCCESS"
+}
