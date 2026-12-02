@@ -1,0 +1,2106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When does the agent ask another question? · CFFG goal experiments</title>
+<style>
+  :root {
+    --bg-page: #f7f6f1;
+    --bg-surface: #ffffff;
+    --bg-subtle: #f0eee6;
+    --bg-inset: #e8e5da;
+    --ink-primary: #14171c;
+    --ink-secondary: #3f4652;
+    --ink-muted: #626b78;
+    --border-hairline: #d6d2c4;
+    --border-strong: #9e9989;
+
+    --cond0: #1b4d7e;
+    --cond0-soft: #e4eef7;
+    --cond1: #a84a24;
+    --cond1-soft: #f9ebe4;
+
+    --selected: #14633a;
+    --selected-soft: #e2f3ea;
+    --selected-border: #1e7e4c;
+
+    --applied: #0f3554;
+    --applied-soft: #dde8f2;
+
+    --action-neutral: #465466;
+    --action-track: #ebe8de;
+
+    --sensor-active: #7c4a08;
+    --sensor-soft: #fdf3dc;
+    --sensor-border: #d89b3c;
+
+    --bad-ink: #8a1c1c;
+    --bad-soft: #fdf2f2;
+    --bad-border: #d48a8a;
+
+    --odds-target: #5a3d82;
+    --odds-policy: #1b4d7e;
+    --odds-phys: #14633a;
+
+    --focus-ring: #1b4d7e;
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --bar-ease: 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --bar-ease: 0ms linear;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg-page);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .num, code, table td, table th {
+    font-variant-numeric: tabular-nums;
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    background: var(--bg-subtle);
+    padding: 0.1em 0.35em;
+    border-radius: 3px;
+    color: var(--ink-primary);
+  }
+
+  a {
+    color: var(--cond0);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  a:hover {
+    color: var(--ink-primary);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .report-shell {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 18px 20px 64px;
+  }
+
+  /* Masthead */
+  .masthead {
+    border-bottom: 2px solid var(--ink-primary);
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+    margin: 0 0 6px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    justify-content: space-between;
+  }
+
+  .masthead h1 {
+    font-family: var(--font-serif);
+    font-size: clamp(1.42rem, 2.7vw, 2.15rem);
+    line-height: 1.18;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    margin: 0 0 8px;
+    color: var(--ink-primary);
+  }
+
+  .lead-context {
+    margin: 0 0 8px;
+    font-size: 1.02rem;
+    color: var(--ink-secondary);
+    max-width: 74ch;
+  }
+
+  .meta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-size: 0.82rem;
+    color: var(--ink-muted);
+  }
+
+  .meta-strip strong {
+    color: var(--ink-secondary);
+    font-weight: 600;
+  }
+
+  /* Instrument Control Deck */
+  .control-deck {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(20, 23, 28, 0.05);
+  }
+
+  .view-bar-label {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-muted);
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  .view-switcher {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .view-btn {
+    appearance: none;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    padding: 7px 8px;
+    text-align: left;
+    cursor: pointer;
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    transition: background 120ms ease, border-color 120ms ease;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 48px;
+  }
+
+  .view-btn:hover {
+    background: var(--bg-inset);
+    border-color: var(--border-strong);
+  }
+
+  .view-btn[aria-pressed="true"] {
+    background: var(--ink-primary);
+    border-color: var(--ink-primary);
+    color: #ffffff;
+  }
+
+  .view-btn-title {
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .view-btn-sub {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--ink-muted);
+    line-height: 1.15;
+  }
+
+  .view-btn[aria-pressed="true"] .view-btn-sub {
+    color: #cfd5df;
+  }
+
+  .transport-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-hairline);
+  }
+
+  .transport-buttons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .ctrl-btn {
+    appearance: none;
+    background: var(--bg-surface);
+    color: var(--ink-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 6px 12px;
+    font-family: var(--font-sans);
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 36px;
+    white-space: nowrap;
+  }
+
+  .ctrl-btn:hover {
+    background: var(--bg-subtle);
+  }
+
+  .ctrl-btn.ctrl-primary {
+    background: var(--cond0);
+    border-color: var(--cond0);
+    color: #ffffff;
+    min-width: 74px;
+  }
+
+  .ctrl-btn.ctrl-primary:hover {
+    background: #143b61;
+  }
+
+  .ctrl-btn.at-bound {
+    opacity: 0.48;
+  }
+
+  .seek-wrap {
+    flex: 1 1 180px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 160px;
+  }
+
+  #seek {
+    width: 100%;
+    accent-color: var(--cond0);
+    cursor: pointer;
+    height: 24px;
+    margin: 0;
+  }
+
+  .frame-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+  }
+
+  #frame-count {
+    font-weight: 700;
+    color: var(--ink-primary);
+    background: var(--bg-subtle);
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-hairline);
+    white-space: nowrap;
+  }
+
+  .kbd-hint {
+    font-size: 0.73rem;
+    color: var(--ink-muted);
+  }
+
+  /* Active Stage Card */
+  .stage-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 16px 18px 20px;
+    margin-bottom: 24px;
+  }
+
+  .stage-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-hairline);
+    margin-bottom: 12px;
+  }
+
+  #stage-title {
+    font-family: var(--font-serif);
+    font-size: clamp(1.15rem, 2vw, 1.42rem);
+    font-weight: 700;
+    margin: 0;
+    color: var(--ink-primary);
+  }
+
+  .mode-tag {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    padding: 3px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+    color: var(--ink-secondary);
+    font-weight: 600;
+  }
+
+  .mode-tag.mode-executed {
+    background: var(--applied-soft);
+    border-color: #9cb9d4;
+    color: var(--applied);
+  }
+
+  .mode-tag.mode-counterfactual {
+    background: var(--bg-subtle);
+    border-color: var(--border-strong);
+    color: var(--ink-secondary);
+  }
+
+  /* Stepper strip inside stage */
+  .stage-stepper {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 12px;
+  }
+
+  .step-pill {
+    appearance: none;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-page);
+    color: var(--ink-muted);
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    padding: 4px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+
+  .step-pill:hover {
+    border-color: var(--border-strong);
+    color: var(--ink-primary);
+  }
+
+  .step-pill.is-past {
+    background: var(--bg-subtle);
+    color: var(--ink-secondary);
+  }
+
+  .step-pill.is-active {
+    background: var(--cond0);
+    border-color: var(--cond0);
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  .frame-annotation {
+    background: var(--bg-page);
+    border-left: 3px solid var(--cond0);
+    padding: 10px 13px;
+    margin: 0 0 16px;
+    font-size: 0.95rem;
+    color: var(--ink-primary);
+  }
+
+  .frame-annotation p {
+    margin: 0;
+  }
+
+  /* Two-column workspace inside stage */
+  .board-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .panel-box {
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    padding: 13px 14px;
+    background: #fcfbf8;
+  }
+
+  .panel-box + .panel-box {
+    margin-top: 12px;
+  }
+
+  .panel-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 0 4px;
+  }
+
+  .panel-heading h3 {
+    font-size: 0.88rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-family: var(--font-mono);
+    margin: 0;
+    color: var(--ink-primary);
+  }
+
+  .panel-sub {
+    font-size: 0.8rem;
+    color: var(--ink-muted);
+    margin: 0 0 10px;
+  }
+
+  /* Bars */
+  .bar-group {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .bar-label-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.86rem;
+  }
+
+  .bar-name {
+    font-weight: 600;
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .bar-val {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+  }
+
+  .bar-track {
+    position: relative;
+    height: 18px;
+    background: var(--action-track);
+    border-radius: 3px;
+    overflow: visible;
+    border: 1px solid rgba(20, 23, 28, 0.08);
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width var(--bar-ease), background-color 160ms ease, opacity 160ms ease;
+    min-width: 0;
+  }
+
+  .bar-fill.fill-cond0 {
+    background: var(--cond0);
+  }
+
+  .bar-fill.fill-cond1 {
+    background: var(--cond1);
+  }
+
+  .bar-fill.fill-action {
+    background: var(--action-neutral);
+  }
+
+  .bar-row.is-selected .bar-fill.fill-action {
+    background: var(--selected);
+  }
+
+  .bar-row.is-applied .bar-fill.fill-action {
+    background: var(--applied);
+  }
+
+  .bar-row.is-awaiting .bar-fill.fill-action {
+    opacity: 0.45;
+  }
+
+  .ref-marker {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    background: var(--ink-primary);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .ref-marker::after {
+    content: "";
+    position: absolute;
+    top: -2px;
+    left: -2px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ink-primary);
+  }
+
+  .ceil-marker {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 2px;
+    border-left: 2px dashed var(--bad-ink);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .tag-pill {
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .tag-selected {
+    background: var(--selected-soft);
+    color: var(--selected);
+    border: 1px solid var(--selected-border);
+  }
+
+  .tag-applied {
+    background: var(--applied);
+    color: #ffffff;
+  }
+
+  .tag-delta {
+    background: var(--bg-subtle);
+    color: var(--ink-secondary);
+    border: 1px solid var(--border-hairline);
+  }
+
+  /* Sensor & Environment Readout Grid */
+  .io-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .port-cell {
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    padding: 7px 9px;
+    background: var(--bg-surface);
+  }
+
+  .port-cell.is-queried {
+    background: var(--sensor-soft);
+    border-color: var(--sensor-border);
+  }
+
+  .port-cell.is-correct {
+    background: var(--selected-soft);
+    border-color: var(--selected-border);
+  }
+
+  .port-label {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    display: block;
+  }
+
+  .port-value {
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--ink-primary);
+    margin-top: 2px;
+    display: block;
+  }
+
+  .kv-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    font-size: 0.83rem;
+  }
+
+  .kv-item {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    padding: 7px 9px;
+  }
+
+  .kv-item span {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  .kv-item strong {
+    font-family: var(--font-mono);
+    font-size: 0.86rem;
+    color: var(--ink-primary);
+  }
+
+  .ledger-line {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border-hairline);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--ink-secondary);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
+
+  .fe-note {
+    margin-top: 8px;
+    font-size: 0.79rem;
+    color: var(--ink-muted);
+  }
+
+  /* Odds specific bars */
+  .bar-fill.fill-target {
+    background: var(--odds-target);
+  }
+
+  .bar-fill.fill-policy {
+    background: var(--odds-policy);
+  }
+
+  .bar-fill.fill-phys {
+    background: var(--odds-phys);
+  }
+
+  /* Editorial Sections Below Stage */
+  .section-block {
+    margin-bottom: 26px;
+  }
+
+  .section-block h2 {
+    font-family: var(--font-serif);
+    font-size: 1.35rem;
+    margin: 0 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border-strong);
+    color: var(--ink-primary);
+  }
+
+  .takeaways-list {
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .takeaways-list li {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    padding: 11px 14px;
+    font-size: 0.94rem;
+  }
+
+  .takeaways-list li strong {
+    color: var(--ink-primary);
+  }
+
+  .next-exp {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.86rem;
+    color: var(--ink-secondary);
+  }
+
+  /* Bad News Section */
+  .bad-news-box {
+    background: var(--bad-soft);
+    border: 1px solid var(--bad-border);
+    border-left: 4px solid var(--bad-ink);
+    border-radius: var(--radius-md);
+    padding: 15px 18px;
+    margin-bottom: 26px;
+  }
+
+  .bad-news-box h2 {
+    font-family: var(--font-serif);
+    font-size: 1.32rem;
+    color: var(--bad-ink);
+    margin: 0 0 8px;
+    border: none;
+    padding: 0;
+  }
+
+  .bad-news-box ul {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 0.93rem;
+  }
+
+  /* Concept cards */
+  .concept-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .concept-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    font-size: 0.89rem;
+  }
+
+  .concept-card h3 {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: 0 0 6px;
+    color: var(--cond0);
+  }
+
+  .concept-card p {
+    margin: 0;
+    color: var(--ink-secondary);
+  }
+
+  /* Details / Evidence drawers */
+  details.evidence-drawer {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    margin-bottom: 10px;
+  }
+
+  details.evidence-drawer > summary {
+    padding: 11px 14px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.93rem;
+    color: var(--ink-primary);
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  details.evidence-drawer > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  details.evidence-drawer > summary::after {
+    content: "+ Expand";
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--cond0);
+    white-space: nowrap;
+  }
+
+  details.evidence-drawer[open] > summary {
+    border-bottom: 1px solid var(--border-hairline);
+    background: var(--bg-page);
+  }
+
+  details.evidence-drawer[open] > summary::after {
+    content: "− Collapse";
+  }
+
+  .drawer-body {
+    padding: 14px;
+    font-size: 0.88rem;
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+
+  table.data-table th,
+  table.data-table td {
+    padding: 7px 9px;
+    border-bottom: 1px solid var(--border-hairline);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  table.data-table th {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-secondary);
+    background: var(--bg-page);
+    white-space: nowrap;
+  }
+
+  table.data-table tr.is-current-row {
+    background: var(--cond0-soft);
+  }
+
+  .checks-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .check-chip {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    padding: 5px 8px;
+    border-radius: 3px;
+    border: 1px solid var(--selected-border);
+    background: var(--selected-soft);
+    color: var(--selected);
+  }
+
+  /* Provenance Footer */
+  .provenance-footer {
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 2px solid var(--ink-primary);
+    font-size: 0.83rem;
+    color: var(--ink-secondary);
+  }
+
+  .prov-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 10px 0;
+  }
+
+  .prov-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+  }
+
+  .prov-card h3 {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    margin: 0 0 6px;
+    color: var(--ink-primary);
+  }
+
+  .hash-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    word-break: break-all;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  /* Responsive Breakpoints (including 390px phone) */
+  @media (max-width: 900px) {
+    .view-switcher {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .board-grid {
+      grid-template-columns: 1fr;
+    }
+    .concept-grid {
+      grid-template-columns: 1fr;
+    }
+    .prov-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .report-shell {
+      padding: 12px 12px 48px;
+    }
+    .control-deck {
+      padding: 10px;
+    }
+    .view-switcher {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .view-btn {
+      padding: 6px 7px;
+      min-height: 44px;
+    }
+    .view-btn-title {
+      font-size: 0.78rem;
+    }
+    .transport-buttons {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .ctrl-btn {
+      flex: 1 1 auto;
+      text-align: center;
+      padding: 6px 8px;
+      font-size: 0.81rem;
+    }
+    .seek-wrap {
+      flex: 1 1 100%;
+      order: 3;
+    }
+    .frame-meta {
+      margin-left: 0;
+      width: 100%;
+      justify-content: space-between;
+    }
+    .stage-card {
+      padding: 12px 12px 16px;
+    }
+    .io-grid {
+      grid-template-columns: 1fr;
+    }
+    .kv-strip {
+      grid-template-columns: 1fr;
+    }
+    .bar-label-line {
+      flex-wrap: wrap;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .report-shell { padding-bottom: 126px; }
+    .eyebrow #provenance-short, .meta-strip span:nth-child(2), .meta-strip span:nth-child(3), .view-btn-sub, .stage-stepper { display:none; }
+    .meta-strip { gap:4px 10px; }
+    .view-switcher { margin-bottom:0; }
+    .view-btn { min-height:36px; }
+    .transport-row { position:fixed; left:0; right:0; bottom:0; z-index:5; background:var(--bg-surface); border-top:1px solid var(--border-strong); padding:8px 12px calc(8px + env(safe-area-inset-bottom)); gap:3px 10px; }
+    .transport-buttons { width:100%; }
+    .transport-row .seek-wrap { order:1; flex:1 1 45%; }
+    .transport-row .frame-meta { order:2; width:auto; }
+    .transport-row .kbd-hint { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="report-shell">
+  <header class="masthead">
+    <p class="eyebrow">
+      <span>CFFG Model-Builder Field Report · Synthetic Development</span>
+      <span id="provenance-short">Native float64 CPU · Deterministic Toy Controls</span>
+    </p>
+    <h1>When does the agent ask another question?</h1>
+    <p class="lead-context">Follow a simulated agent as it chooses a question, receives an answer and updates its belief. The five comparisons let you inspect how a different goal or sensor model changes a plan.</p>
+    <div class="meta-strip">
+      <span><strong>Author:</strong> Gemini 4 Carbon</span>
+      <span><strong>Supervision &amp; Verification:</strong> Codex</span>
+      <span><strong>Scope:</strong> Single deterministic seed (<code>seed = 279</code>) + matched single-solve toy controls</span>
+      <span><strong>Raw Inspection Links:</strong> <a href="experiments.json">experiments.json</a> · <a href="odds.json">odds.json</a> (runs offline from embedded payload)</span>
+    </div>
+  </header>
+
+  <section class="control-deck" aria-label="Experiment and playback controls">
+    <span class="view-bar-label">Choose a replay or a model comparison</span>
+    <div class="view-switcher" role="group" aria-label="Experiment views">
+      <button type="button" class="view-btn" data-view="episode" aria-pressed="true">
+        <span class="view-btn-title">Executed Episode</span>
+        <span class="view-btn-sub">2 ticks · 6 recorded stages</span>
+      </button>
+      <button type="button" class="view-btn" data-view="h2-cost" aria-pressed="false">
+        <span class="view-btn-title">H2: Question Cost</span>
+        <span class="view-btn-sub">0.1 vs 2.5 ask cost</span>
+      </button>
+      <button type="button" class="view-btn" data-view="h2-verdict" aria-pressed="false">
+        <span class="view-btn-title">H2: Verdict Penalty</span>
+        <span class="view-btn-sub">-6.0 vs -2.0 wrong util.</span>
+      </button>
+      <button type="button" class="view-btn" data-view="h2-prior" aria-pressed="false">
+        <span class="view-btn-title">H2: Condition Prior</span>
+        <span class="view-btn-sub">50:50 vs 99:1 prior</span>
+      </button>
+      <button type="button" class="view-btn" data-view="h1-noise" aria-pressed="false">
+        <span class="view-btn-title">H1: 16-Ch Noise</span>
+        <span class="view-btn-sub">Unqueried port encoding</span>
+      </button>
+      <button type="button" class="view-btn" data-view="odds" aria-pressed="false">
+        <span class="view-btn-title">Preference Odds</span>
+        <span class="view-btn-sub">Target vs physical cap</span>
+      </button>
+    </div>
+
+    <div class="transport-row">
+      <div class="transport-buttons">
+        <button id="play" type="button" class="ctrl-btn ctrl-primary" aria-label="Play" aria-pressed="false">Play</button>
+        <button id="back" type="button" class="ctrl-btn" aria-label="Scan back"><span aria-hidden="true">&larr; </span>Scan back</button>
+        <button id="next" type="button" class="ctrl-btn" aria-label="Scan forward">Scan forward<span aria-hidden="true"> &rarr;</span></button>
+      </div>
+      <div class="seek-wrap">
+        <input id="seek" type="range" min="0" max="5" step="1" value="0" aria-label="Seek stage frame">
+      </div>
+      <div class="frame-meta">
+        <span id="frame-count" aria-live="polite">Frame 1 of 6</span>
+        <span class="kbd-hint" aria-hidden="true">&larr;/&rarr; keys step</span>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <article class="stage-card" aria-labelledby="stage-title">
+      <div class="stage-header">
+        <h2 id="stage-title">Tick 1 · Plan — Native H2 GFE Solve</h2>
+        <span id="stage-mode-badge" class="mode-tag mode-executed">Executed Trajectory · Seed 279</span>
+      </div>
+
+      <div id="stage-stepper" class="stage-stepper" role="group" aria-label="Stage frames"></div>
+
+      <div class="frame-annotation">
+        <p id="stage-annotation"></p>
+      </div>
+
+      <div id="stage-canvas"></div>
+    </article>
+
+    <section class="bad-news-box" aria-labelledby="bad-news-heading">
+      <h2 id="bad-news-heading">Bad news</h2>
+      <ul id="bad-news-list"></ul>
+    </section>
+
+    <section class="section-block" aria-labelledby="takeaways-heading">
+      <h2 id="takeaways-heading">Takeaways for model builders</h2>
+      <ol id="takeaways-list" class="takeaways-list"></ol>
+    </section>
+
+    <section class="section-block" aria-labelledby="code-heading">
+      <h2 id="code-heading">Try the formulations</h2>
+      <p>These are the scoring rules used by the diagnostic driver. The action and verdict bindings supply the model’s ordered labels.</p>
+      <pre style="overflow-x:auto;padding:12px;background:var(--bg-subtle)"><code>g.var("symptom").allow()
+g.var("action").one_of(questions).penalize(nats=ask_cost)
+g.var("verdict").prefer_values({"correct": 2, "wrong": wrong_utility}, otherwise=0)</code></pre>
+      <p>The controls vary the costs and sensor tables. The episode applies an action and filters its result in a separate perception graph.</p>
+    </section>
+    <section class="section-block" aria-labelledby="semantics-heading">
+      <h2 id="semantics-heading">Reading the Ledger: Units, Probability vs. Odds, and Free Energy</h2>
+      <div class="concept-grid">
+        <div class="concept-card">
+          <h3>Units &amp; Solver Residuals</h3>
+          <p>All variational Free Energies (<code>F</code>) and log-utility preferences are measured in <strong>nats</strong> (natural logarithms; e.g., ordinary BFE filter <code>F = 0.6931 nats = -ln(0.5)</code>). Build-solve-readout timings are wall-clock <strong>seconds (s)</strong> on float64 CPU. The planning solver used a tolerance of <code>1e-10</code>. Each ordinary filter completed in one exact pass. The replay advances through decisions and feedback.</p>
+        </div>
+        <div class="concept-card">
+          <h3>Probability Mass vs. Pairwise Odds</h3>
+          <p>Compare one named noise question with the same commit action using <code>P(ask_i) / P(commit_0)</code>. This answers a different question from adding the probability of all 16 noise questions. Each is a model probability. Neither is an observed questioning frequency.</p>
+        </div>
+        <div class="concept-card">
+          <h3>FE Is Not a Model Leaderboard</h3>
+          <p>Native GFE planning includes normalized preference potentials and unqueried port conventions, whereas ordinary BFE filtering omits goal factors. Changing a prior, sensor alphabet or preference changes the objective being scored. Use matched beliefs and action probabilities to understand what changed. Convergence establishes the reported solver criterion.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-block" aria-labelledby="evidence-heading">
+      <h2 id="evidence-heading">Detailed Evidence &amp; Verification Drawers</h2>
+
+      <details class="evidence-drawer" id="bfe-sanity-drawer">
+        <summary>Ordinary BFE Lowering Sanity Check (Hard Goal Admitted, Independent Enumeration &amp; Automated Checks)</summary>
+        <div class="drawer-body" id="bfe-sanity-body"></div>
+      </details>
+
+      <details class="evidence-drawer">
+        <summary>Complete Native Solver Ledger (All Episode Steps, Paired H2, H1 16-Channel, and Odds Solves)</summary>
+        <div class="drawer-body">
+          <div class="table-scroll" id="full-ledger-body"></div>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="provenance-footer" id="provenance-footer"></footer>
+</div>
+
+<script id="evidence" type="application/json">{"diagnostic":{"schema_version":1,"status":"ok","scope":"Synthetic development only. H1 compares two 16-noise-sensor graphs; H2 compares a smaller fixed graph across utility or prior changes. Episode uses a seeded simulator, observes only the applied question and verdict port, and replans after real feedback. Unqueried binary forecasts are a model convention; unqueried ports are missing during filtering.","model":{"condition_values":[0,1],"verdict_labels":["correct","wrong","pending"],"encoding_control":"All 16 queried channels are fair coins for both conditions; each unqueried channel uses the encoding named on the row.","paired_control":"Every H2 row has the same two-stage model. Only the named cost, wrong-verdict utility, or condition prior changes from reference.","episode":"The informative question returns the simulator's fixed hidden bit. The noise question returns an independent fair coin. Non-commit steps return pending. Reward is minus the ask cost, zero for waiting, or the applied verdict utility.","energy":"The native planning ledger includes normalized preferences. Different alphabets and preference normalizers change absolute free energies."},"provenance":{"git_head":"50f3598e6e0f6fe5eb0ea0798d82fbcee8ed64a2","source_sha256":"466ec88fec52a90c61be7e5431e9b1dfcfd98927bb24e567c46df5e2a067924d","driver_sha256":"6fd71f7b570f8c2862b8b4b15deddedfd38a93bea6a691f80ea2b0eb94621a8d","api_sha256":{"src/cffg/goals/__init__.py":"b3effad360e7f116b99e11ce753cb986f83bc4a434a1ee318d03d15a238bfb01","src/cffg/goals/lowering.py":"6fc62a0218e159488a293a6b5133e4dba6477230ca8b64e9456cf2ca8a10a512"},"jax":"0.10.2","numpy":"2.5.1","backend":"cpu","started_utc":"2026-12-02T18:49:35.200540+00:00","finished_utc":"2026-12-02T18:50:33.157967+00:00"},"numerics":{"dtype":"float64","max_iterations":200,"requested_tolerance":1e-10,"reference_absolute_tolerance":1e-08},"controls":{"lowering":{"status":"converged","iterations":1,"compiled_p_substituted_observations":0,"failure":null,"termination":"not_run","outer_residual":null,"inner_residual":0.0,"free_energy":1.171182981502945,"build_solve_readout_s":0.3541488330811262,"method":"g.lower binary BFE","condition_prior":[0.7,0.3],"likelihood":[[0.9,0.2],[0.1,0.8]],"goal_weights":[0,1],"native_posterior":[0.22580645161290328,0.7741935483870968],"reference_posterior":[0.2258064516129032,0.7741935483870968],"reference_free_energy":1.171182981502945,"posterior_max_abs_error":8.326672684688674e-17,"free_energy_abs_error":0.0},"noise_encoding":[{"status":"converged","iterations":156,"compiled_p_substituted_observations":17,"failure":null,"termination":"root_converged","outer_residual":9.007923056144895e-11,"inner_residual":6.661338147750939e-16,"free_energy":15.744800938329703,"build_solve_readout_s":16.08550470904447,"action_names":["ask_0","ask_1","ask_2","ask_3","ask_4","ask_5","ask_6","ask_7","ask_8","ask_9","ask_10","ask_11","ask_12","ask_13","ask_14","ask_15","commit_0","commit_1"],"action_probabilities":[0.05248174723019242,0.05248174724747788,0.052481747245699054,0.05248174724643087,0.052481747245367354,0.05248174724541462,0.05248174724459665,0.05248174724424814,0.0524817472439153,0.05248174723893786,0.0524817472401838,0.05248174724066477,0.05248174723974959,0.05248174723739897,0.05248174723589167,0.05248174723127901,0.13996398925226616,0.02032805489028589],"selected_action":16,"selected_name":"commit_0","condition_prior":[0.99,0.01],"horizon":1,"ask_cost":0.1,"wrong_utility":-2.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":18,"selection":"first exact MAP in the listed action order","encoding":"separate_unavailable","ask_mass":0.839707955857448,"single_ask_to_commit_0_odds":0.3749660717057812},{"status":"converged","iterations":87,"compiled_p_substituted_observations":17,"failure":null,"termination":"root_converged","outer_residual":6.183240505617754e-11,"inner_residual":4.440892098500626e-16,"free_energy":12.17482083923072,"build_solve_readout_s":4.7435117500135675,"action_names":["ask_0","ask_1","ask_2","ask_3","ask_4","ask_5","ask_6","ask_7","ask_8","ask_9","ask_10","ask_11","ask_12","ask_13","ask_14","ask_15","commit_0","commit_1"],"action_probabilities":[0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.03450945160212736,0.3910531017410014,0.056795672624960776],"selected_action":16,"selected_name":"commit_0","condition_prior":[0.99,0.01],"horizon":1,"ask_cost":0.1,"wrong_utility":-2.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":18,"selection":"first exact MAP in the listed action order","encoding":"uniform_binary","ask_mass":0.5521512256340377,"single_ask_to_commit_0_odds":0.08824748211557042}],"paired_h2":{"reference":{"status":"converged","iterations":62,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":8.929293352752176e-11,"inner_residual":1.1102230246251565e-15,"free_energy":4.439695554411692,"build_solve_readout_s":5.708925041020848,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.2675299139827076,0.1337649569913538,0.22543599435072734,0.22543599435072734,0.147833140324484],"selected_action":0,"selected_name":"ask_informative","condition_prior":[0.5,0.5],"horizon":2,"ask_cost":0.1,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"expensive_question":{"status":"converged","iterations":73,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":6.708124318661681e-11,"inner_residual":4.440892098500626e-16,"free_energy":4.4460105414862845,"build_solve_readout_s":5.635786750004627,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.058784411170168416,0.029392205585084208,0.2768765081063521,0.2768765081063521,0.35807036703204326],"selected_action":4,"selected_name":"wait","condition_prior":[0.5,0.5],"horizon":2,"ask_cost":2.5,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"symmetric_verdict":{"status":"converged","iterations":64,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":7.860028104872016e-11,"inner_residual":8.881784197001252e-16,"free_energy":4.281514266438926,"build_solve_readout_s":5.6370122919324785,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.2625858490416289,0.13129292452081442,0.2305100522540257,0.2305100522540257,0.14510112192950522],"selected_action":0,"selected_name":"ask_informative","condition_prior":[0.5,0.5],"horizon":2,"ask_cost":0.1,"wrong_utility":-2.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"confident_prior":{"status":"converged","iterations":64,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":7.978985111285493e-11,"inner_residual":3.197442310920451e-14,"free_energy":4.4713792433184665,"build_solve_readout_s":5.8333035830874,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.2320479624544213,0.14496422492817887,0.4499926491975013,0.0127849178678985,0.16021024555200009],"selected_action":2,"selected_name":"commit_0","condition_prior":[0.99,0.01],"horizon":2,"ask_cost":0.1,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"}}},"checks":{"declared_goals_lowered":true,"all_plans_converged":true,"lower_matches_enumeration":true,"noise_gate_increases_single_ask_odds":true,"question_probability_decreases_with_cost":true,"committed_verdict_mass_higher_when_wrong_is_cheaper":true,"episode_finished":true,"observed_first_question":true,"replan_received_filtered_carry":true,"replan_committed_correct_verdict":true,"filter_matches_enumeration":true,"source_unchanged":true},"episode":{"seed":279,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"state_modes":["start","seen_informative","seen_noise","committed_0","committed_1","settled"],"state_index":"2 * mode_index + condition","step_limit":4,"sensor_labels":{"informative":["zero","one"],"noise":["zero","one"],"verdict":["correct","wrong","pending"]},"clock":"One native H2 plan per physical step, then applied command, then native H1 filter.","frames":[{"tick":1,"belief_before":[0.5,0.5],"full_belief_before":[0.5,0.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"plan":{"status":"converged","iterations":62,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":8.929293352752176e-11,"inner_residual":1.1102230246251565e-15,"free_energy":4.439695554411692,"build_solve_readout_s":6.1233579580439255,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.2675299139827076,0.1337649569913538,0.22543599435072734,0.22543599435072734,0.147833140324484],"selected_action":0,"selected_name":"ask_informative","condition_prior":[0.5,0.5],"horizon":2,"ask_cost":0.1,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"applied_action":0,"applied_name":"ask_informative","observation":{"informative":0,"noise":null,"verdict":2},"reward":-0.1,"filter":{"status":"converged","iterations":1,"compiled_p_substituted_observations":0,"failure":null,"termination":"not_run","outer_residual":null,"inner_residual":0.0,"free_energy":0.6931471805599453,"build_solve_readout_s":0.9562722500413656,"objective":"ordinary BFE, no goal factors","reference_condition_posterior":[1.0,0.0],"reference_observation_probability":0.5,"condition_posterior":[1.0,0.0],"reference_max_abs_error":0.0},"belief_after":[1.0,0.0],"terminal":false,"full_belief_after":[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]},{"tick":2,"belief_before":[1.0,0.0],"full_belief_before":[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"plan":{"status":"converged","iterations":64,"compiled_p_substituted_observations":6,"failure":null,"termination":"root_converged","outer_residual":8.243419132591873e-11,"inner_residual":3.863576125695545e-14,"free_energy":4.472836345832484,"build_solve_readout_s":5.838177499943413,"action_names":["ask_informative","ask_noise","commit_0","commit_1","wait"],"action_probabilities":[0.23024761681568592,0.14554118048833772,0.45502917262816955,0.008334150009697045,0.16084788005810982],"selected_action":2,"selected_name":"commit_0","condition_prior":[1.0,0.0],"horizon":2,"ask_cost":0.1,"wrong_utility":-6.0,"objective":"native GFE (all targeted sensor and verdict outputs use P-substitution)","named_goals":8,"selection":"first exact MAP in the listed action order"},"applied_action":2,"applied_name":"commit_0","observation":{"informative":null,"noise":null,"verdict":0},"reward":2.0,"filter":{"status":"converged","iterations":1,"compiled_p_substituted_observations":0,"failure":null,"termination":"not_run","outer_residual":null,"inner_residual":0.0,"free_energy":0.0,"build_solve_readout_s":0.8066429169848561,"objective":"ordinary BFE, no goal factors","reference_condition_posterior":[1.0,0.0],"reference_observation_probability":1.0,"condition_posterior":[1.0,0.0],"reference_max_abs_error":0.0},"belief_after":[1.0,0.0],"terminal":true,"full_belief_after":[0.0,0.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0]}],"terminal":true,"result":{"status":"terminal","total_reward":1.9,"simulator_condition_for_scoring":0}},"contrasts":{"separate_to_binary_noise_odds_ratio":4.249028558284747,"question_cost":{"cases":["reference","expensive_question"],"question_probability_delta":-0.20874550281253917},"wrong_verdict":{"cases":["reference","symmetric_verdict"],"combined_commit_probability_delta":0.010148115806596747}}},"odds":{"experiment":"Preference odds versus attainable success","status":"passed","scope":"Four separate one-step plans. Success rates come from the known transition table. No actions executed.","dtype":"float64","driver_sha256":"5f7d1c4f143d164accc4b59e498b7617c2ad53e8ae2acdea060b4048fa02ec75","cases":[{"name":"Uniform target","utility_parts_nats":[0.0],"status":"converged","iterations":1,"preference_success":0.5,"action_probabilities":[0.5,0.5],"success_if_sampled":0.5,"attainable_success_under_each_action":[0.2,0.8],"free_energy":0.5004024235381879,"oracle_probability_error":0.0,"oracle_free_energy_error":0.0,"epistemic_owner_count":1},{"name":"3:1 target","utility_parts_nats":[1.0986122886681098],"status":"converged","iterations":32,"preference_success":0.75,"action_probabilities":[0.38076846468259795,0.6192315353174022],"success_if_sampled":0.5715389211904414,"attainable_success_under_each_action":[0.2,0.8],"free_energy":0.6046288746077317,"oracle_probability_error":2.669620080553159e-11,"oracle_free_energy_error":1.1102230246251565e-16,"epistemic_owner_count":1},{"name":"99:1 target","utility_parts_nats":[4.59511985013459],"status":"converged","iterations":34,"preference_success":0.99,"action_probabilities":[0.10532457070154709,0.894675429298453],"success_if_sampled":0.7368052575790719,"attainable_success_under_each_action":[0.2,0.8],"free_energy":1.5000120969198858,"oracle_probability_error":1.1734599403290247e-11,"oracle_free_energy_error":4.440892098500626e-16,"epistemic_owner_count":1},{"name":"Same 99:1 split over two goals","utility_parts_nats":[2.297559925067295,2.297559925067295],"status":"converged","iterations":34,"preference_success":0.99,"action_probabilities":[0.10532457070154709,0.894675429298453],"success_if_sampled":0.7368052575790719,"attainable_success_under_each_action":[0.2,0.8],"free_energy":1.5000120969198858,"oracle_probability_error":1.1734599403290247e-11,"oracle_free_energy_error":4.440892098500626e-16,"epistemic_owner_count":1}]}}</script>
+<script>
+(function () {
+  "use strict";
+
+  const evidenceNode = document.getElementById("evidence");
+  let DATA;
+  try {
+    DATA = JSON.parse(evidenceNode.textContent);
+  } catch (err) {
+    document.getElementById("stage-annotation").textContent =
+      "Unable to parse embedded JSON payload in #evidence.";
+    return;
+  }
+
+  const DIAG = DATA.diagnostic;
+  const ODDS = DATA.odds;
+
+  function fmt(val, digits) {
+    if (val === null || val === undefined || Number.isNaN(val)) return "—";
+    return Number(val).toFixed(digits);
+  }
+
+  function fmtPct(val, digits) {
+    if (val === null || val === undefined || Number.isNaN(val)) return "—";
+    return (Number(val) * 100).toFixed(digits === undefined ? 2 : digits) + "%";
+  }
+
+  function fmtSci(val) {
+    if (val === null || val === undefined) return "null";
+    if (val === 0) return "0.0";
+    return Number(val).toExponential(2);
+  }
+
+  function fmtSigned(val, digits) {
+    const n = Number(val);
+    const s = n.toFixed(digits === undefined ? 4 : digits);
+    return n > 0 ? "+" + s : s;
+  }
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (k === "className") node.className = attrs[k];
+        else if (k === "textContent") node.textContent = attrs[k];
+        else node.setAttribute(k, attrs[k]);
+      });
+    }
+    if (children) {
+      children.forEach(function (c) {
+        if (c === null || c === undefined) return;
+        if (typeof c === "string") node.appendChild(document.createTextNode(c));
+        else node.appendChild(c);
+      });
+    }
+    return node;
+  }
+
+  /* Build view models directly from embedded JSON */
+  function buildEpisodeFrames() {
+    const ep = DIAG.episode;
+    const frames = [];
+    let runningRewardBefore = 0.0;
+
+    ep.frames.forEach(function (f) {
+      const t = f.tick;
+      const modeBeforeIdx = f.full_belief_before.findIndex(function (v) { return v > 0; });
+      const modeBeforeName = ep.state_modes[Math.floor(Math.max(0, modeBeforeIdx) / 2)];
+      const modeAfterIdx = f.full_belief_after.findIndex(function (v) { return v > 0; });
+      const modeAfterName = ep.state_modes[Math.floor(Math.max(0, modeAfterIdx) / 2)];
+
+      const infObs = f.observation.informative === null
+        ? null
+        : ep.sensor_labels.informative[f.observation.informative] + " (" + f.observation.informative + ")";
+      const noiseObs = f.observation.noise === null
+        ? null
+        : ep.sensor_labels.noise[f.observation.noise] + " (" + f.observation.noise + ")";
+      const verdObs = f.observation.verdict === null
+        ? null
+        : ep.sensor_labels.verdict[f.observation.verdict] + " (" + f.observation.verdict + ")";
+
+      const planNote = t === 1
+        ? "Entering Tick 1 with flat prior [0.50, 0.50] in mode \"" + modeBeforeName + "\", native H2 GFE solves in " +
+          f.plan.iterations + " iterations (F = " + fmt(f.plan.free_energy, 4) + " nats) and selects MAP action " +
+          f.plan.selected_name + " (" + fmtPct(f.plan.action_probabilities[f.plan.selected_action], 2) + "). " +
+          "No command has touched the simulator yet: sensor ports, step reward, verdict, and hidden condition remain unobserved."
+        : "Carrying filtered posterior [1.00, 0.00] in mode \"" + modeBeforeName + "\" into Tick 2 replan (" +
+          f.plan.iterations + " iterations, F = " + fmt(f.plan.free_energy, 4) + " nats), MAP shifts to " +
+          f.plan.selected_name + " at " + fmtPct(f.plan.action_probabilities[f.plan.selected_action], 2) +
+          " (" + fmt(f.plan.action_probabilities[f.plan.selected_action], 4) + "). Even under complete belief certainty, soft GFE leaves " +
+          fmtPct(1 - f.plan.action_probabilities[f.plan.selected_action], 2) + " posterior mass across all other actions.";
+
+      frames.push({
+        shortLabel: "T" + t + " · Plan",
+        title: "Tick " + t + " · Stage 1 (Plan) — Native H2 GFE Policy Solve",
+        stageKind: "plan",
+        tick: t,
+        belief: f.belief_before.slice(),
+        beliefCaption: "Agent belief q(condition) entering planner (mode: " + modeBeforeName + ")",
+        fullBelief: f.full_belief_before.slice(),
+        fullBeliefLabel: "Pre-observation 12-state belief (mode: " + modeBeforeName + ")",
+        plan: f.plan,
+        selectedIdx: f.plan.selected_action,
+        appliedIdx: null,
+        appliedName: "— (not yet executed)",
+        ports: { informative: "— (awaiting action)", noise: "— (awaiting action)", verdict: "— (awaiting action)" },
+        portFlags: { informative: "idle", noise: "idle", verdict: "idle" },
+        stepReward: null,
+        cumReward: runningRewardBefore,
+        filter: null,
+        isTerminalRevealed: false,
+        simConditionText: "Masked (latent simulator bit hidden)",
+        outcomeText: "In progress (awaiting command execution)",
+        annotation: planNote
+      });
+
+      const afterStepReward = runningRewardBefore + f.reward;
+      const readNote = t === 1
+        ? "Command " + f.applied_name + " executes on the seeded simulator (step reward " + fmtSigned(f.reward, 1) +
+          " ask cost). The informative port replies \"" + ep.sensor_labels.informative[f.observation.informative] +
+          "\", noise is unqueried (missing), and verdict reads \"" + ep.sensor_labels.verdict[f.observation.verdict] +
+          "\". Posterior belief stays at [0.50, 0.50] until H1 filtering processes the new port evidence."
+        : "Command " + f.applied_name + " executes on the simulator. Both question channels are unqueried (missing), while the verdict port returns \"" +
+          ep.sensor_labels.verdict[f.observation.verdict] + "\" with step reward " + fmtSigned(f.reward, 1) +
+          " (cumulative reward " + fmtSigned(afterStepReward, 1) + "). Next, the native H1 filter closes out the terminal belief state.";
+
+      frames.push({
+        shortLabel: "T" + t + " · Applied/Read",
+        title: "Tick " + t + " · Stage 2 (Applied / Read) — Execute " + f.applied_name + " & Read Ports",
+        stageKind: "read",
+        tick: t,
+        belief: f.belief_before.slice(),
+        beliefCaption: "Agent belief q(condition) still pre-filter (observation on port, awaiting H1 update)",
+        fullBelief: f.full_belief_before.slice(),
+        fullBeliefLabel: "Pre-filter 12-state belief (mode: " + modeBeforeName + ")",
+        plan: f.plan,
+        selectedIdx: f.plan.selected_action,
+        appliedIdx: f.applied_action,
+        appliedName: f.applied_name,
+        ports: {
+          informative: infObs || "unqueried (missing)",
+          noise: noiseObs || "unqueried (missing)",
+          verdict: verdObs || "unqueried (missing)"
+        },
+        portFlags: {
+          informative: infObs ? "queried" : "missing",
+          noise: noiseObs ? "queried" : "missing",
+          verdict: f.observation.verdict === 0 ? "correct" : "queried"
+        },
+        stepReward: f.reward,
+        cumReward: afterStepReward,
+        filter: null,
+        isTerminalRevealed: false,
+        simConditionText: "Masked (internal simulator scoring register)",
+        outcomeText: f.observation.verdict === 2 ? "Non-terminal (verdict pending)" : "Verdict \"" + ep.sensor_labels.verdict[f.observation.verdict] + "\" received on port",
+        annotation: readNote
+      });
+
+      const filterNote = t === 1
+        ? "Native H1 ordinary BFE filtering (no goal factors, unqueried noise port omitted) updates q(condition) from [0.50, 0.50] to [1.00, 0.00] in " +
+          f.filter.iterations + " iteration (F = " + fmt(f.filter.free_energy, 4) + " nats = -ln 0.5; enumeration error " +
+          fmtSci(f.filter.reference_max_abs_error) + "). Mode advances to \"" + modeAfterName + "\" and carries forward into Tick 2."
+        : "Terminal H1 ordinary BFE filter settles into mode \"" + modeAfterName + "\" with q(condition) = [1.00, 0.00] (F = " +
+          fmt(f.filter.free_energy, 4) + " nats; enumeration error " + fmtSci(f.filter.reference_max_abs_error) +
+          "). Episode terminates at total reward " + fmtSigned(ep.result.total_reward, 1) +
+          ", confirming simulator scoring condition = " + ep.result.simulator_condition_for_scoring + ".";
+
+      frames.push({
+        shortLabel: "T" + t + " · Filter",
+        title: t === 2 && f.terminal
+          ? "Tick " + t + " · Stage 3 (Filter) — Terminal BFE Update & Outcome"
+          : "Tick " + t + " · Stage 3 (Filter) — Native H1 Ordinary BFE Update",
+        stageKind: "filter",
+        tick: t,
+        belief: f.belief_after.slice(),
+        beliefCaption: "Filtered posterior q(condition) = [" + fmt(f.belief_after[0], 4) + ", " + fmt(f.belief_after[1], 4) + "] (mode: " + modeAfterName + ")",
+        fullBelief: f.full_belief_after.slice(),
+        fullBeliefLabel: "Post-filter 12-state belief (mode: " + modeAfterName + ")",
+        plan: f.plan,
+        selectedIdx: f.plan.selected_action,
+        appliedIdx: f.applied_action,
+        appliedName: f.applied_name + " (completed)",
+        ports: {
+          informative: infObs || "unqueried (omitted in filter)",
+          noise: noiseObs || "unqueried (omitted in filter)",
+          verdict: verdObs || "unqueried (omitted in filter)"
+        },
+        portFlags: {
+          informative: infObs ? "queried" : "missing",
+          noise: noiseObs ? "queried" : "missing",
+          verdict: f.observation.verdict === 0 ? "correct" : "queried"
+        },
+        stepReward: f.reward,
+        cumReward: afterStepReward,
+        filter: f.filter,
+        isTerminalRevealed: Boolean(f.terminal),
+        simConditionText: f.terminal
+          ? "Condition " + ep.result.simulator_condition_for_scoring + " (scorer-only; displayed after termination)"
+          : "Masked (latent simulator bit hidden)",
+        outcomeText: f.terminal
+          ? "TERMINAL · Verdict: correct · Total reward: " + fmtSigned(ep.result.total_reward, 1)
+          : "Carry q(c) = [1.00, 0.00] to Tick 2 replan",
+        annotation: filterNote
+      });
+
+      runningRewardBefore = afterStepReward;
+    });
+
+    return frames;
+  }
+
+  function buildH2View(pairKey) {
+    const h2 = DIAG.controls.paired_h2;
+    const ref = h2.reference;
+    if (pairKey === "h2-cost") {
+      const alt = h2.expensive_question;
+      const qDelta = DIAG.contrasts.question_cost.question_probability_delta;
+      return [
+        {
+          shortLabel: "1 · Reference (cost 0.1)",
+          title: "H2 Question Cost · Frame 1 — Reference Solve (ask_cost = 0.1)",
+          caseKey: "reference",
+          solve: ref,
+          refSolve: null,
+          changedParam: "ask_cost = 0.1 (baseline)",
+          annotation: "Baseline single-solve H2 plan (prior [0.50, 0.50], wrong_utility = -6.0, ask_cost = 0.1; no actions executed). " +
+            "MAP selects ask_informative at " + fmtPct(ref.action_probabilities[0], 2) +
+            " over commit_0 and commit_1 (" + fmtPct(ref.action_probabilities[2], 2) + " each) and wait (" + fmtPct(ref.action_probabilities[4], 2) + ")."
+        },
+        {
+          shortLabel: "2 · Expensive Ask (cost 2.5)",
+          title: "H2 Question Cost · Frame 2 — Expensive Question (ask_cost = 2.5)",
+          caseKey: "expensive_question",
+          solve: alt,
+          refSolve: ref,
+          changedParam: "ask_cost: 0.1 → 2.5",
+          annotation: "Raising ask_cost from 0.1 to 2.5 on the identical two-stage graph changes the probability of asking the informative question by " +
+            fmtSigned(qDelta, 4) + " (" + fmtPct(ref.action_probabilities[0], 2) + " → " + fmtPct(alt.action_probabilities[0], 2) +
+            ") and makes waiting the most probable first action (" + fmtPct(alt.action_probabilities[4], 2) + "). This comparison did not execute that action."
+        }
+      ];
+    }
+    if (pairKey === "h2-verdict") {
+      const alt = h2.symmetric_verdict;
+      const cDelta = DIAG.contrasts.wrong_verdict.combined_commit_probability_delta;
+      const refCommitSum = ref.action_probabilities[2] + ref.action_probabilities[3];
+      const altCommitSum = alt.action_probabilities[2] + alt.action_probabilities[3];
+      return [
+        {
+          shortLabel: "1 · Reference (wrong -6.0)",
+          title: "H2 Wrong-Verdict Penalty · Frame 1 — Reference Harsh Penalty (-6.0)",
+          caseKey: "reference",
+          solve: ref,
+          refSolve: null,
+          changedParam: "wrong_utility = -6.0 (harsher penalty)",
+          annotation: "Reference H2 plan with harsher wrong-verdict utility (-6.0 vs +2.0 correct, ask_cost = 0.1, prior [0.50, 0.50]). " +
+            "MAP selects ask_informative (" + fmtPct(ref.action_probabilities[0], 2) + "); combined commit mass (commit_0 + commit_1) is " +
+            fmtPct(refCommitSum, 2) + " (" + fmt(refCommitSum, 4) + "), with F = " + fmt(ref.free_energy, 4) + " nats."
+        },
+        {
+          shortLabel: "2 · Symmetric Verdict (-2.0)",
+          title: "H2 Wrong-Verdict Penalty · Frame 2 — Symmetric Utility (-2.0, Same MAP)",
+          caseKey: "symmetric_verdict",
+          solve: alt,
+          refSolve: ref,
+          changedParam: "wrong_utility: -6.0 → -2.0",
+          annotation: "Raising the wrong-verdict utility by 4 nats leaves the highest-probability action unchanged. Both plans favor the informative question (" +
+            fmtPct(ref.action_probabilities[0], 2) + " vs " + fmtPct(alt.action_probabilities[0], 2) + "). Combined commit mass rises by only " +
+            fmtSigned(cDelta, 4) + " (" + fmtPct(refCommitSum, 2) + " → " + fmtPct(altCommitSum, 2) + "). Lower F (" +
+            fmt(alt.free_energy, 4) + " vs " + fmt(ref.free_energy, 4) + " nats) is the total for a different goal."
+        }
+      ];
+    }
+    const alt = h2.confident_prior;
+    return [
+      {
+        shortLabel: "1 · Reference (50:50 prior)",
+        title: "H2 Condition Prior · Frame 1 — Reference Uninformative Prior ([0.50, 0.50])",
+        caseKey: "reference",
+        solve: ref,
+        refSolve: null,
+        changedParam: "condition_prior = [0.50, 0.50]",
+        annotation: "With symmetric prior [0.50, 0.50] (ask_cost = 0.1, wrong_utility = -6.0), commit_0 and commit_1 tie at " +
+          fmtPct(ref.action_probabilities[2], 2) + " each while MAP favors gathering evidence via ask_informative (" +
+          fmtPct(ref.action_probabilities[0], 2) + ")."
+      },
+      {
+        shortLabel: "2 · Confident Prior (99:1)",
+        title: "H2 Condition Prior · Frame 2 — Confident Prior ([0.99, 0.01])",
+        caseKey: "confident_prior",
+        solve: alt,
+        refSolve: ref,
+        changedParam: "condition_prior: [0.50, 0.50] → [0.99, 0.01]",
+        annotation: "Shifting the prior to [0.99, 0.01] flips MAP from ask_informative to commit_0 (" +
+          fmtPct(alt.action_probabilities[2], 2) + "), while commit_1 collapses to " + fmtPct(alt.action_probabilities[3], 2) +
+          ". Yet non-commit actions still retain " + fmtPct(1 - alt.action_probabilities[2] - alt.action_probabilities[3], 2) +
+          " combined posterior probability under soft variational planning."
+      }
+    ];
+  }
+
+  function buildH1Frames() {
+    const rows = DIAG.controls.noise_encoding;
+    const sep = rows[0];
+    const bin = rows[1];
+    const oddsRatio = DIAG.contrasts.separate_to_binary_noise_odds_ratio;
+    return [
+      {
+        shortLabel: "1 · separate_unavailable",
+        title: "H1 16-Channel Noise Encoding · Frame 1 — separate_unavailable",
+        row: sep,
+        otherRow: bin,
+        oddsRatio: oddsRatio,
+        annotation: "With 16 fair-coin noise sensors and prior [0.99, 0.01], encoding unqueried ports as separate_unavailable gives each single ask_i " +
+          fmtPct(sep.action_probabilities[0], 2) + " vs commit_0 " + fmtPct(sep.action_probabilities[16], 2) +
+          " (single ask/commit_0 odds = " + fmt(sep.single_ask_to_commit_0_odds, 4) + "). MAP still picks commit_0, yet summing 16 noise channels absorbs " +
+          fmtPct(sep.ask_mass, 2) + " of stochastic policy mass and requires " + sep.iterations + " iterations (" + fmt(sep.build_solve_readout_s, 2) + " s)."
+      },
+      {
+        shortLabel: "2 · uniform_binary",
+        title: "H1 16-Channel Noise Encoding · Frame 2 — uniform_binary (4.25× Lower Single-Ask Odds)",
+        row: bin,
+        otherRow: sep,
+        oddsRatio: oddsRatio,
+        annotation: "Switching unqueried channels to uniform_binary cuts each ask_i to " + fmtPct(bin.action_probabilities[0], 2) +
+          " and raises commit_0 to " + fmtPct(bin.action_probabilities[16], 2) + ", dropping single ask/commit_0 odds from " +
+          fmt(sep.single_ask_to_commit_0_odds, 4) + " to " + fmt(bin.single_ask_to_commit_0_odds, 4) + " — a " +
+          fmt(oddsRatio, 3) + "× difference in the single-question odds. Total ask mass differs by a factor of 1.52. The two objectives have F values of " +
+          fmt(sep.free_energy, 2) + " to " + fmt(bin.free_energy, 2) + " nats with different sensor alphabets and goal normalizers."
+      }
+    ];
+  }
+
+  function buildOddsFrames() {
+    return ODDS.cases.map(function (c, idx) {
+      const ceil = c.attainable_success_under_each_action[1];
+      const floor = c.attainable_success_under_each_action[0];
+      const uStr = c.utility_parts_nats.map(function (u) { return fmt(u, 4); }).join(" + ");
+      let note = "";
+      if (idx === 0) {
+        note = "With 0.0000 nats utility (1:1 target mass = 0.5000), the policy splits [0.5000, 0.5000] across Action 0 (0.20 success) and Action 1 (0.80 success), giving 0.5000 analytical physical success in 1 iteration (F = " + fmt(c.free_energy, 4) + " nats).";
+      } else if (idx === 1) {
+        note = "Declaring 3:1 preference odds (ln 3 = " + uStr + " nats, target mass = 0.7500) shifts P(Action 1) to " + fmt(c.action_probabilities[1], 4) + " (" + fmtPct(c.action_probabilities[1], 2) + "). Analytical physical success under this stochastic policy is 0.2(0.3808) + 0.8(0.6192) = " + fmt(c.success_if_sampled, 4) + " — well below the 0.7500 target.";
+      } else if (idx === 2) {
+        note = "At 99:1 preference odds (ln 99 = " + uStr + " nats, target mass = 0.9900), P(Action 1) reaches " + fmt(c.action_probabilities[1], 4) + " (still leaving " + fmtPct(c.action_probabilities[0], 2) + " on Action 0). Expected physical success is " + fmt(c.success_if_sampled, 4) + ", hard-bounded by the [" + fmt(floor, 2) + ", " + fmt(ceil, 2) + "] transition table (no multi-trial rollouts executed).";
+      } else {
+        note = "Splitting the same 4.5951 nats across two named rules on one goal factor ([" + c.utility_parts_nats.map(function (u) { return fmt(u, 4); }).join(", ") + "] nats, epistemic_owner_count = " + c.epistemic_owner_count + ") reproduces P(Action 1) = " + fmt(c.action_probabilities[1], 6) + ", physical success = " + fmt(c.success_if_sampled, 6) + ", and F = " + fmt(c.free_energy, 6) + " nats identically.";
+      }
+      return {
+        shortLabel: (idx + 1) + " · " + c.name,
+        title: "Preference Odds World · Frame " + (idx + 1) + " — " + c.name,
+        caseData: c,
+        caseIndex: idx,
+        annotation: note
+      };
+    });
+  }
+
+  const VIEWS = {
+    "episode": {
+      group: "episode",
+      modeLabel: "Executed Trajectory · Seed " + DIAG.episode.seed,
+      isExecuted: true,
+      frames: buildEpisodeFrames()
+    },
+    "h2-cost": {
+      group: "h2",
+      modeLabel: "Counterfactual Single Solve · No Actions Executed",
+      isExecuted: false,
+      frames: buildH2View("h2-cost")
+    },
+    "h2-verdict": {
+      group: "h2",
+      modeLabel: "Counterfactual Single Solve · No Actions Executed",
+      isExecuted: false,
+      frames: buildH2View("h2-verdict")
+    },
+    "h2-prior": {
+      group: "h2",
+      modeLabel: "Counterfactual Single Solve · No Actions Executed",
+      isExecuted: false,
+      frames: buildH2View("h2-prior")
+    },
+    "h1-noise": {
+      group: "h1",
+      modeLabel: "Counterfactual 18-Action Solve · No Actions Executed",
+      isExecuted: false,
+      frames: buildH1Frames()
+    },
+    "odds": {
+      group: "odds",
+      modeLabel: "Counterfactual 1-Step Plan · Analytical Transition Table",
+      isExecuted: false,
+      frames: buildOddsFrames()
+    }
+  };
+
+  /* Interactive State & Controls */
+  const state = {
+    viewId: "episode",
+    frameIdx: 0,
+    playing: false,
+    timerId: null,
+    mountedGroup: null,
+    refs: {}
+  };
+
+  const playBtn = document.getElementById("play");
+  const backBtn = document.getElementById("back");
+  const nextBtn = document.getElementById("next");
+  const seekInput = document.getElementById("seek");
+  const frameCountEl = document.getElementById("frame-count");
+  const stageTitleEl = document.getElementById("stage-title");
+  const stageModeBadge = document.getElementById("stage-mode-badge");
+  const stageStepperEl = document.getElementById("stage-stepper");
+  const stageAnnotationEl = document.getElementById("stage-annotation");
+  const stageCanvasEl = document.getElementById("stage-canvas");
+  const viewButtons = Array.prototype.slice.call(document.querySelectorAll("[data-view]"));
+
+  function stopPlayback() {
+    if (state.timerId !== null) {
+      window.clearInterval(state.timerId);
+      state.timerId = null;
+    }
+    state.playing = false;
+    playBtn.textContent = "Play";
+    playBtn.setAttribute("aria-label", "Play");
+    playBtn.setAttribute("aria-pressed", "false");
+  }
+
+  function startPlayback() {
+    const frames = VIEWS[state.viewId].frames;
+    if (state.frameIdx >= frames.length - 1) {
+      state.frameIdx = 0;
+      renderActiveState();
+    }
+    state.playing = true;
+    playBtn.textContent = "Pause";
+    playBtn.setAttribute("aria-label", "Pause");
+    playBtn.setAttribute("aria-pressed", "true");
+
+    state.timerId = window.setInterval(function () {
+      const curFrames = VIEWS[state.viewId].frames;
+      if (state.frameIdx < curFrames.length - 1) {
+        state.frameIdx += 1;
+        renderActiveState();
+        if (state.frameIdx >= curFrames.length - 1) {
+          stopPlayback();
+        }
+      } else {
+        stopPlayback();
+      }
+    }, 1250);
+  }
+
+  /* Persistent DOM Builders per View Group (for genuine CSS bar transitions) */
+  function mountEpisodeDOM() {
+    stageCanvasEl.innerHTML = "";
+    const ep = DIAG.episode;
+    const refs = { condBars: [], condVals: [], actionRows: [], actionBars: [], actionVals: [], actionBadges: [] };
+
+    const beliefBarsWrap = el("div", { className: "bar-group" });
+    [0, 1].forEach(function (cIdx) {
+      const valSpan = el("span", { className: "bar-val num" });
+      const fill = el("div", { className: "bar-fill " + (cIdx === 0 ? "fill-cond0" : "fill-cond1") });
+      const row = el("div", { className: "bar-row" }, [
+        el("div", { className: "bar-label-line" }, [
+          el("span", { className: "bar-name", textContent: "Condition " + ep.condition_values_fallback(cIdx) }),
+          valSpan
+        ]),
+        el("div", { className: "bar-track" }, [fill])
+      ]);
+      refs.condBars.push(fill);
+      refs.condVals.push(valSpan);
+      beliefBarsWrap.appendChild(row);
+    });
+
+    refs.beliefSub = el("p", { className: "panel-sub" });
+    const beliefBox = el("div", { className: "panel-box" }, [
+      el("div", { className: "panel-heading" }, [
+        el("h3", { textContent: "1. Agent Posterior Belief q(condition)" })
+      ]),
+      refs.beliefSub,
+      beliefBarsWrap
+    ]);
+
+    refs.portInfCell = el("div", { className: "port-cell" }, [
+      el("span", { className: "port-label", textContent: "Informative Port" }),
+      refs.portInfVal = el("span", { className: "port-value" })
+    ]);
+    refs.portNoiseCell = el("div", { className: "port-cell" }, [
+      el("span", { className: "port-label", textContent: "Noise Port" }),
+      refs.portNoiseVal = el("span", { className: "port-value" })
+    ]);
+    refs.portVerdCell = el("div", { className: "port-cell" }, [
+      el("span", { className: "port-label", textContent: "Verdict Port" }),
+      refs.portVerdVal = el("span", { className: "port-value" })
+    ]);
+
+    const ioBox = el("div", { className: "panel-box" }, [
+      el("div", { className: "panel-heading" }, [
+        el("h3", { textContent: "3. Physical Interface & Seeded Simulator" })
+      ]),
+      el("p", { className: "panel-sub", textContent: "Separates applied command, observed port signals, reward, and latent simulator state." }),
+      el("div", { className: "io-grid" }, [refs.portInfCell, refs.portNoiseCell, refs.portVerdCell]),
+      el("div", { className: "kv-strip" }, [
+        el("div", { className: "kv-item" }, [el("span", { textContent: "Applied Action" }), refs.kvApplied = el("strong")]),
+        el("div", { className: "kv-item" }, [el("span", { textContent: "Step / Cumulative Reward" }), refs.kvReward = el("strong")]),
+        el("div", { className: "kv-item" }, [el("span", { textContent: "Hidden Simulator Condition" }), refs.kvLatent = el("strong")]),
+        el("div", { className: "kv-item" }, [el("span", { textContent: "Episode / Verdict Status" }), refs.kvOutcome = el("strong")])
+      ]),
+      refs.filterLine = el("div", { className: "ledger-line" })
+    ]);
+
+    const actionBarsWrap = el("div", { className: "bar-group" });
+    ep.action_names.forEach(function (aName) {
+      const badgeHolder = el("span");
+      const valSpan = el("span", { className: "bar-val num" });
+      const fill = el("div", { className: "bar-fill fill-action" });
+      const row = el("div", { className: "bar-row" }, [
+        el("div", { className: "bar-label-line" }, [
+          el("span", { className: "bar-name" }, [el("code", { textContent: aName }), badgeHolder]),
+          valSpan
+        ]),
+        el("div", { className: "bar-track" }, [fill])
+      ]);
+      refs.actionRows.push(row);
+      refs.actionBars.push(fill);
+      refs.actionVals.push(valSpan);
+      refs.actionBadges.push(badgeHolder);
+      actionBarsWrap.appendChild(row);
+    });
+
+    refs.planSub = el("p", { className: "panel-sub" });
+    refs.planLedger = el("div", { className: "ledger-line" });
+
+    refs.jointSummary = el("summary", { textContent: "Inspect 12-state joint mode × condition belief vector" });
+    refs.jointBody = el("div", { className: "drawer-body" });
+    const jointDrawer = el("details", { className: "evidence-drawer", style: "margin-top:12px;margin-bottom:0;" }, [
+      refs.jointSummary,
+      refs.jointBody
+    ]);
+
+    const actionBox = el("div", { className: "panel-box" }, [
+      el("div", { className: "panel-heading" }, [
+        el("h3", { textContent: "2. Candidate Action Posterior q(u) — All 5 Actions" })
+      ]),
+      refs.planSub,
+      actionBarsWrap,
+      refs.planLedger,
+      jointDrawer
+    ]);
+
+    const leftCol = el("div", null, [beliefBox, ioBox]);
+    const grid = el("div", { className: "board-grid" }, [leftCol, actionBox]);
+    stageCanvasEl.appendChild(grid);
+    state.refs = refs;
+  }
+
+  DIAG.episode.condition_values_fallback = function (idx) {
+    return DIAG.model.condition_values[idx];
+  };
+
+  function updateEpisodeDOM(frame) {
+    const r = state.refs;
+    r.beliefSub.textContent = frame.beliefCaption;
+    [0, 1].forEach(function (i) {
+      const p = frame.belief[i];
+      r.condBars[i].style.width = (p * 100).toFixed(2) + "%";
+      r.condVals[i].textContent = fmt(p, 4) + " (" + fmtPct(p, 1) + ")";
+    });
+
+    const probs = frame.plan.action_probabilities;
+    r.planSub.textContent = "Horizon " + frame.plan.horizon + " · ask_cost = " + frame.plan.ask_cost +
+      " · wrong_utility = " + frame.plan.wrong_utility + " · MAP rule: " + frame.plan.selection;
+
+    probs.forEach(function (p, idx) {
+      const isSel = idx === frame.selectedIdx;
+      const isApp = idx === frame.appliedIdx;
+      r.actionRows[idx].className = "bar-row" + (isSel ? " is-selected" : "") + (isApp ? " is-applied" : "");
+      r.actionBars[idx].style.width = (p * 100).toFixed(2) + "%";
+      r.actionVals[idx].textContent = fmt(p, 4) + " · " + fmtPct(p, 2);
+
+      r.actionBadges[idx].innerHTML = "";
+      if (isSel) {
+        r.actionBadges[idx].appendChild(el("span", { className: "tag-pill tag-selected", textContent: "Selected MAP" }));
+      }
+      if (isApp) {
+        r.actionBadges[idx].appendChild(document.createTextNode(" "));
+        r.actionBadges[idx].appendChild(el("span", { className: "tag-pill tag-applied", textContent: "Applied" }));
+      }
+    });
+
+    r.planLedger.textContent =
+      "Plan: " + frame.plan.status + " (" + frame.plan.termination + ") · " +
+      frame.plan.iterations + " iters · F = " + fmt(frame.plan.free_energy, 4) + " nats · " +
+      frame.plan.compiled_p_substituted_observations + " P-sub obs · outer res = " +
+      fmtSci(frame.plan.outer_residual) + " · " + fmt(frame.plan.build_solve_readout_s, 2) + " s";
+
+    r.portInfVal.textContent = frame.ports.informative;
+    r.portNoiseVal.textContent = frame.ports.noise;
+    r.portVerdVal.textContent = frame.ports.verdict;
+
+    r.portInfCell.className = "port-cell" + (frame.portFlags.informative === "queried" ? " is-queried" : "");
+    r.portNoiseCell.className = "port-cell" + (frame.portFlags.noise === "queried" ? " is-queried" : "");
+    r.portVerdCell.className = "port-cell" +
+      (frame.portFlags.verdict === "correct" ? " is-correct" : (frame.portFlags.verdict === "queried" ? " is-queried" : ""));
+
+    r.kvApplied.textContent = frame.appliedName;
+    r.kvReward.textContent = (frame.stepReward === null ? "— (pending)" : fmtSigned(frame.stepReward, 1)) +
+      "  |  Total: " + fmtSigned(frame.cumReward, 1);
+    r.kvLatent.textContent = frame.simConditionText;
+    r.kvOutcome.textContent = frame.outcomeText;
+
+    if (frame.filter) {
+      r.filterLine.textContent =
+        "H1 Filter: " + frame.filter.objective + " · " + frame.filter.iterations + " iter · F = " +
+        fmt(frame.filter.free_energy, 4) + " nats · P(obs) = " + fmt(frame.filter.reference_observation_probability, 2) +
+        " · enum abs err = " + fmtSci(frame.filter.reference_max_abs_error) + " · " +
+        fmt(frame.filter.build_solve_readout_s, 2) + " s";
+    } else {
+      r.filterLine.textContent =
+        frame.stageKind === "plan"
+          ? "H1 Filter: not yet run for Tick " + frame.tick + " (awaiting action execution & port read)."
+          : "H1 Filter: queued next — will update posterior belief using only observed ports.";
+    }
+
+    /* Populate 12-state table */
+    const modes = DIAG.episode.state_modes;
+    const tbl = el("table", { className: "data-table" });
+    tbl.appendChild(el("thead", null, [
+      el("tr", null, [
+        el("th", { textContent: "State Mode" }),
+        el("th", { textContent: "Idx (c=0)" }),
+        el("th", { textContent: "q(mode, c=0)" }),
+        el("th", { textContent: "Idx (c=1)" }),
+        el("th", { textContent: "q(mode, c=1)" })
+      ])
+    ]));
+    const tb = el("tbody");
+    modes.forEach(function (mName, mIdx) {
+      const i0 = 2 * mIdx;
+      const i1 = 2 * mIdx + 1;
+      const v0 = frame.fullBelief[i0];
+      const v1 = frame.fullBelief[i1];
+      tb.appendChild(el("tr", { className: (v0 > 0 || v1 > 0) ? "is-current-row" : "" }, [
+        el("td", null, [el("code", { textContent: mName })]),
+        el("td", { textContent: String(i0) }),
+        el("td", { textContent: fmt(v0, 4) }),
+        el("td", { textContent: String(i1) }),
+        el("td", { textContent: fmt(v1, 4) })
+      ]));
+    });
+    tbl.appendChild(tb);
+    r.jointBody.innerHTML = "";
+    r.jointBody.appendChild(el("p", { style: "margin:0 0 8px;color:var(--ink-secondary);" }, [
+      frame.fullBeliefLabel + " (" + DIAG.episode.state_index + ")"
+    ]));
+    r.jointBody.appendChild(tbl);
+  }
+
+  function mountH2DOM() {
+    stageCanvasEl.innerHTML = "";
+    const refSolve = DIAG.controls.paired_h2.reference;
+    const refs = { priorBars: [], priorVals: [], actionRows: [], actionBars: [], actionRefs: [], actionVals: [], actionBadges: [] };
+
+    const priorWrap = el("div", { className: "bar-group" });
+    [0, 1].forEach(function (cIdx) {
+      const valSpan = el("span", { className: "bar-val num" });
+      const fill = el("div", { className: "bar-fill " + (cIdx === 0 ? "fill-cond0" : "fill-cond1") });
+      priorWrap.appendChild(el("div", { className: "bar-row" }, [
+        el("div", { className: "bar-label-line" }, [
+          el("span", { className: "bar-name", textContent: "Condition " + cIdx + " Prior" }),
+          valSpan
+        ]),
+        el("div", { className: "bar-track" }, [fill])
+      ]));
+      refs.priorBars.push(fill);
+      refs.priorVals.push(valSpan);
+    });
+
+    const paramBox = el("div", { className: "panel-box" }, [
+      el("div", { className: "panel-heading" }, [el("h3", { textContent: "1. Condition Prior & Controlled Parameter" })]),
+      el("p", { className: "panel-sub", textContent: "Same two-stage H2 graph across all four runs; only the named parameter changes." }),
+      priorWrap,
+      el("div", { className: "kv-strip", style: "margin-top:12px;" }, [
+        el("div", { className: "kv-item" }, [el("span", { textContent: "Controlled Change" }), refs.kvChange = el("strong")]),
+        el("div", { className: "kv-item" }, [el("span", { textContent: "Ask Cost / Wrong Utility" }), refs.kvParams = el("strong")]),
+        el("div", { className: "kv-item" }, [el("span", { textContent: "Selected MAP Action" }), refs.kvMap = el("strong")]),
+        el("div", { className: "kv-item" }, [el("span", { textContent: "Native Free Energy (F)" }), refs.kvFE = el("strong")])
+      ]),
+      el("p", { className: "fe-note", textContent: "Note: Free Energy (nats) includes normalized goal preferences. Shifts in F across changed wrong_utility or priors reflect preference normalizers, not a model-quality ranking." })
+    ]);
+
+    const actWrap = el("div", { className: "bar-group" });
+    refSolve.action_names.forEach(function (aName) {
+      const badgeSpan = el("span");
+      const valSpan = el("span", { className: "bar-val num" });
+      const fill = el("div", { className: "bar-fill fill-action" });
+      const marker = el("div", { className: "ref-marker", title: "Reference solve probability" });
+      const row = el("div", { className: "bar-row" }, [
+        el("div", { className: "bar-label-line" }, [
+          el("span", { className: "bar-name" }, [el("code", { textContent: aName }), badgeSpan]),
+          valSpan
+        ]),
+        el("div", { className: "bar-track" }, [fill, marker])
+      ]);
+      refs.actionRows.push(row);
+      refs.actionBars.push(fill);
+      refs.actionRefs.push(marker);
+      refs.actionVals.push(valSpan);
+      refs.actionBadges.push(badgeSpan);
+      actWrap.appendChild(row);
+    });
+
+    refs.h2Ledger = el("div", { className: "ledger-line" });
+    const actBox = el("div", { className: "panel-box" }, [
+      el("div", { className: "panel-heading" }, [el("h3", { textContent: "2. Counterfactual Action Posterior q(u)" })]),
+      el("p", { className: "panel-sub", textContent: "Black pin marks the matched Reference solve when viewing a perturbed control." }),
+      actWrap,
+      refs.h2Ledger
+    ]);
+
+    /* Summary matrix of all 4 independent H2 solves */
+    refs.matrixBody = el("tbody");
+    const matrixTbl = el("table", { className: "data-table" }, [
+      el("thead", null, [
+        el("tr", null, [
+          el("th", { textContent: "Independent H2 Run" }),
+          el("th", { textContent: "Prior" }),
+          el("th", { textContent: "ask_cost" }),
+          el("th", { textContent: "wrong_util" }),
+          el("th", { textContent: "P(ask_inf)" }),
+          el("th", { textContent: "P(commit_0)" }),
+          el("th", { textContent: "P(commit_1)" }),
+          el("th", { textContent: "P(wait)" }),
+          el("th", { textContent: "MAP Selected" }),
+          el("th", { textContent: "F (nats)" })
+        ])
+      ]),
+      refs.matrixBody
+    ]);
+
+    const h2Order = [
+      ["reference", "Reference"],
+      ["expensive_question", "Expensive Question"],
+      ["symmetric_verdict", "Symmetric Verdict"],
+      ["confident_prior", "Confident Prior"]
+    ];
+    h2Order.forEach(function (pair) {
+      const k = pair[0];
+      const s = DIAG.controls.paired_h2[k];
+      const tr = el("tr", { "data-h2-row": k }, [
+        el("td", null, [el("strong", { textContent: pair[1] })]),
+        el("td", { textContent: "[" + fmt(s.condition_prior[0], 2) + ", " + fmt(s.condition_prior[1], 2) + "]" }),
+        el("td", { textContent: fmt(s.ask_cost, 1) }),
+        el("td", { textContent: fmt(s.wrong_utility, 1) }),
+        el("td", { textContent: fmtPct(s.action_probabilities[0], 2) }),
+        el("td", { textContent: fmtPct(s.action_probabilities[2], 2) }),
+        el("td", { textContent: fmtPct(s.action_probabilities[3], 2) }),
+        el("td", { textContent: fmtPct(s.action_probabilities[4], 2) }),
+        el("td", null, [el("code", { textContent: s.selected_name })]),
+        el("td", { textContent: fmt(s.free_energy, 4) })
+      ]);
+      refs.matrixBody.appendChild(tr);
+    });
+
+    const matrixWrap = el("div", { className: "panel-box", style: "margin-top:14px;" }, [
+      el("div", { className: "panel-heading" }, [
+        el("h3", { textContent: "Matched H2 Control Matrix (4 Independent Single-Solve Model Runs)" })
+      ]),
+      el("div", { className: "table-scroll", style: "margin-top:8px;" }, [matrixTbl])
+    ]);
+
+    stageCanvasEl.appendChild(el("div", { className: "board-grid" }, [paramBox, actBox]));
+    stageCanvasEl.appendChild(matrixWrap);
+    state.refs = refs;
+  }
+
+  function updateH2DOM(frame) {
+    const r = state.refs;
+    const s = frame.solve;
+    const refS = frame.refSolve;
+
+    [0, 1].forEach(function (i) {
+      const p = s.condition_prior[i];
+      r.priorBars[i].style.width = (p * 100).toFixed(2) + "%";
+      r.priorVals[i].textContent = fmt(p, 2) + " (" + fmtPct(p, 0) + ")";
+    });
+
+    r.kvChange.textContent = frame.changedParam;
+    r.kvParams.textContent = "cost " + fmt(s.ask_cost, 1) + "  |  wrong " + fmt(s.wrong_utility, 1);
+    r.kvMap.textContent = s.selected_name + " (" + fmtPct(s.action_probabilities[s.selected_action], 2) + ")";
+    r.kvFE.textContent = fmt(s.free_energy, 4) + " nats";
+
+    s.action_probabilities.forEach(function (p, idx) {
+      const isSel = idx === s.selected_action;
+      r.actionRows[idx].className = "bar-row" + (isSel ? " is-selected" : "");
+      r.actionBars[idx].style.width = (p * 100).toFixed(2) + "%";
+
+      r.actionBadges[idx].innerHTML = "";
+      if (isSel) {
+        r.actionBadges[idx].appendChild(el("span", { className: "tag-pill tag-selected", textContent: "Selected MAP" }));
+      }
+
+      if (refS) {
+        const refP = refS.action_probabilities[idx];
+        const delta = p - refP;
+        r.actionRefs[idx].style.display = "block";
+        r.actionRefs[idx].style.left = (refP * 100).toFixed(2) + "%";
+        r.actionBadges[idx].appendChild(document.createTextNode(" "));
+        r.actionBadges[idx].appendChild(el("span", { className: "tag-pill tag-delta", textContent: "Δ " + fmtSigned(delta, 4) }));
+      } else {
+        r.actionRefs[idx].style.display = "none";
+      }
+      r.actionVals[idx].textContent = fmt(p, 4) + " · " + fmtPct(p, 2);
+    });
+
+    r.h2Ledger.textContent =
+      s.status + " (" + s.termination + ") · " + s.iterations + " iters · " +
+      s.named_goals + " named goals · " + s.compiled_p_substituted_observations +
+      " P-sub obs · outer res = " + fmtSci(s.outer_residual) + " · " + fmt(s.build_solve_readout_s, 2) + " s";
+
+    Array.prototype.forEach.call(r.matrixBody.querySelectorAll("tr"), function (tr) {
+      tr.className = tr.getAttribute("data-h2-row") === frame.caseKey ? "is-current-row" : "";
+    });
+  }
+
+  function buildMetricPanel(title, labels) {
+    const rows = labels.map(function(label) {
+      const value = el("strong");
+      const bar = el("div", {className: "bar-fill fill-policy"});
+      const row = el("div", {className: "bar-row"}, [
+        el("div", {className: "bar-label-line"}, [el("span", {textContent: label}), value]),
+        el("div", {className: "bar-track"}, [bar])
+      ]);
+      return {value, bar, row};
+    });
+    const note = el("p", {className:"panel-sub"});
+    stageCanvasEl.replaceChildren(el("div", {className:"panel-box"}, [
+      el("h3", {textContent:title}), ...rows.map(r=>r.row), note
+    ]));
+    return {rows, note};
+  }
+
+  function setPercentages(values) {
+    values.forEach(function(value, index) {
+      const row = state.refs.rows[index];
+      row.value.textContent = fmtPct(value, 2);
+      row.bar.style.width = (100*value) + "%";
+    });
+  }
+
+  function renderActiveState() {
+    const view = VIEWS[state.viewId], frame = view.frames[state.frameIdx];
+    if (state.mountedGroup !== view.group) {
+      if (view.group === "episode") mountEpisodeDOM();
+      if (view.group === "h2") mountH2DOM();
+      if (view.group === "h1") state.refs = buildMetricPanel("If the agent sampled a command", [
+        "One specified noise question", "Commit to condition 0", "Any of the 16 noise questions"
+      ]);
+      if (view.group === "odds") state.refs = buildMetricPanel("Three probabilities in the same model", [
+        "Success mass in the goal", "Probability of choosing the better action", "Expected success if actions are sampled",
+        "Best attainable success rate"
+      ]);
+      state.mountedGroup = view.group;
+    }
+    if (view.group === "episode") updateEpisodeDOM(frame);
+    else if (view.group === "h2") updateH2DOM(frame);
+    else if (view.group === "h1") {
+      const r = frame.row;
+      setPercentages([r.action_probabilities[0], r.action_probabilities[16], r.ask_mass]);
+      state.refs.note.textContent = "One noise question / commit to condition 0: odds " +
+        r.single_ask_to_commit_0_odds.toFixed(5) + ". Highest-probability action: " + r.selected_name +
+        ". Native status: " + r.status + ".";
+    } else {
+      const r = frame.caseData;
+      setPercentages([r.preference_success, r.action_probabilities[1], r.success_if_sampled,
+        Math.max(...r.attainable_success_under_each_action)]);
+      state.refs.note.textContent = "Goal utility contributions (nats): " + r.utility_parts_nats.map(n=>fmt(n,3)).join(" + ") +
+        ". Native free energy: " + fmt(r.free_energy,6) + " nats; independently checked.";
+    }
+    stageTitleEl.textContent = frame.title;
+    stageAnnotationEl.textContent = frame.annotation;
+    stageModeBadge.textContent = view.modeLabel;
+    stageModeBadge.className = "mode-tag " + (view.isExecuted ? "mode-executed" : "mode-counterfactual");
+    seekInput.max = String(view.frames.length - 1);
+    seekInput.value = String(state.frameIdx);
+    frameCountEl.textContent = "Frame " + (state.frameIdx+1) + " of " + view.frames.length;
+    backBtn.disabled = state.frameIdx === 0;
+    nextBtn.disabled = state.frameIdx === view.frames.length-1;
+    viewButtons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===state.viewId)));
+    stageStepperEl.replaceChildren(...view.frames.map((step, idx)=>{
+      const button = el("button", {type:"button",className:"step-pill "+(idx===state.frameIdx?"is-active":idx<state.frameIdx?"is-past":""),textContent:step.shortLabel,
+        "aria-current":idx===state.frameIdx ? "step" : "false"});
+      button.onclick=()=>seek(idx);
+      return button;
+    }));
+  }
+
+  function seek(index) {
+    stopPlayback();
+    state.frameIdx = Math.max(0, Math.min(VIEWS[state.viewId].frames.length - 1, index));
+    renderActiveState();
+  }
+  viewButtons.forEach(button=>button.onclick=()=>{state.viewId=button.dataset.view;seek(0);});
+  playBtn.onclick=()=>state.playing ? stopPlayback() : startPlayback();
+  backBtn.onclick=()=>seek(state.frameIdx-1);
+  nextBtn.onclick=()=>seek(state.frameIdx+1);
+  seekInput.oninput=()=>seek(Number(seekInput.value));
+  document.addEventListener("keydown",e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target===seekInput) return;
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+      e.preventDefault();seek(state.frameIdx+(e.key==="ArrowLeft"?-1:1));
+    }
+  });
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stopPlayback();});
+
+  const findings = ["Keep declared target mass, policy choice probability, and environment-bounded physical success separate.", "Raising the question cost from 0.1 to 2.5 made waiting the most likely action in the two-step comparison.", "The matched one-step controls gave single-question odds of 0.3750 versus 0.0882, a 4.249-fold shift from the sensor encoding.", "One seeded synthetic episode shows the perception-action sequence. Benchmark across cases before drawing performance conclusions."];
+  document.getElementById("takeaways-list").replaceChildren(...findings.map(t=>el("li",{textContent:t})));
+  document.getElementById("bad-news-list").replaceChildren(el("li", {textContent:
+    "A model can make a useless question look informative solely by giving an unqueried sensor its own outcome label. Both one-step models still favored the same individual commit action."}));
+  const sanity=DIAG.controls.lowering;
+  document.getElementById("bfe-sanity-body").textContent =
+    "Hard positive-report goal. Native condition posterior: ["+sanity.native_posterior.map(n=>fmt(n,6)).join(", ")+
+    "]. Direct enumeration: ["+sanity.reference_posterior.map(n=>fmt(n,6)).join(", ")+
+    "]. Native free energy "+fmt(sanity.free_energy,6)+" nats; reference "+fmt(sanity.reference_free_energy,6)+" nats.";
+  const table=el("table",{className:"data-table"});
+  const head=el("tr",null,["Native solve","Status","Iterations","F (nats)"].map(t=>el("th",{scope:"col",textContent:t})));
+  table.appendChild(el("thead",null,[head]));
+  const cases=[
+    ...DIAG.episode.frames.flatMap(f=>[["Tick "+f.tick+" plan",f.plan],["Tick "+f.tick+" filter",f.filter]]),
+    ...Object.entries(DIAG.controls.paired_h2),
+    ...DIAG.controls.noise_encoding.map(r=>[r.encoding,r]),
+    ...ODDS.cases.map(r=>[r.name,r]), ["Hard goal reference",sanity]
+  ];
+  table.appendChild(el("tbody",null,cases.map(([name,r])=>el("tr",null,
+    [name,r.status,r.iterations,fmt(r.free_energy,6)].map(t=>el("td",{textContent:String(t)}))))));
+  document.getElementById("full-ledger-body").appendChild(table);
+  document.getElementById("provenance-footer").textContent =
+    "Report and annotations by Gemini 4 Carbon. Native runs, scientific review, and playback verification by Codex. Synthetic environment, seed 279.";
+  renderActiveState();
+})();
+</script>
+</body>
+</html>
