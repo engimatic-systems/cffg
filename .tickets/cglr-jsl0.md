@@ -44,3 +44,7 @@ Review draft: docs/todo-notes/goal-language.md. Checked the signatures and keywo
 **2026-12-02T05:06:19Z**
 
 Revised the proposal to use receiver-specific fluent methods and one terminal over= argument. Window summaries define numeric domains before scoring; per_window scores the resulting rule. Boolean timing methods apply the retained two-valued rule once. The four-reading example shows four nats from per-tick scoring versus two for the episode. Checked all documented operations on syntax-only receivers, including wrong receiver, missing window and repeated timing controls. Rechecked local links, examples, dependency cycles and diff. Awaiting design review.
+
+**2026-12-02T06:24:13Z**
+
+Revised the design in response to the five review threads on #279. One fluent surface reuses the categorical probability compiler. Declared observations, actions and hidden states bind by role. A custom factored world model exposes decision, carry and named DATA interfaces. The adapter wires simultaneous planning goals, filters optional feedback together and checkpoints progress. The worked diagnostic example uses 16 sensor ports and 18 named goals. V1 uses episode and fixed step windows. Existing build_rollout calls are supported. Validation covers the syntax examples, local links, objective arithmetic and the categorical backend controls in float32/64. The proposed rolling contract is a design awaiting review and implementation.
