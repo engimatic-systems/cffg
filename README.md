@@ -744,7 +744,23 @@ state = engine.run(engine.init_state(), 100, tol=1e-5).require_converged()
 print(engine.marginals(state)["u1"])  # left, stay, right ≈ [0.154, 0.155, 0.691]
 ```
 
-For a fixed categorical goal blob, call `destination.probabilities(dtype="float32")`.
+`destination.probabilities(dtype="float32")` gives **normalized preference
+weights** in label order. For example, this rule charges a missed outcome:
+
+```python
+import math
+
+outcome = g.var("outcome", labels={"miss": 0, "success": 1})
+miss_cost = outcome.one_of(["miss"]).penalize(nats=math.log(99))
+print(miss_cost.probabilities())  # preference weights: [0.01, 0.99]
+```
+
+Inference computes action beliefs from the goal, the action prior and the model.
+For a deterministic choice, read the success probability of the action that
+will run. For a randomized choice, average the actions’ success probabilities
+using their execution probabilities. A minimum required success rate needs a
+separate check on that forecast.
+
 `position.allow()` assigns equal weights. `position.one_of(["left", "right"]).allow()`
 excludes the middle cell exactly. `position.one_of(["middle"]).penalize(nats=2)`
 charges two nats in the middle. A fixed-miss preference charges outside its region.
