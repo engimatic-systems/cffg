@@ -55,7 +55,7 @@ EPIC_FILES = {
     "M0 · Foundations": ["test_hygiene.py", "test_core_imports.py", "test_goals.py", "test_goal_authoring.py", "test_goal_lowering.py", "test_model_lint.py", "test_moment_matching_schema.py"],
     "Goal authoring and rolling feedback": [
         "test_goal_numeric.py", "test_goal_timing.py", "test_goal_numeric_lowering.py",
-        "test_goal_finite.py",
+        "test_goal_finite.py", "test_goal_forecast.py",
     ],
     "M1 · Core IR": ["test_ir.py", "test_serialize.py", "test_edits.py", "test_structure_proposals.py", "test_compose.py", "test_inits.py", "test_compiler_contracts.py", "test_compiled.py", "test_topology.py", "test_constraint_details.py", "test_specialized.py", "test_registered.py", "test_resolution.py", "test_assembly.py", "test_structure_operators.py", "test_structure_fragments.py"],
     "M2 · BP Engine": ["test_engine_tree.py", "test_engine_hmm.py", "test_schedule.py", "test_hmm_scan.py", "test_discrete_kernels.py"],
