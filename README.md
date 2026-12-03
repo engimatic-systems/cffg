@@ -769,7 +769,7 @@ assigns points on a cut to the upper band. Finite supported probabilities that
 would become zero or subnormal at the requested precision raise an error.
 
 `g.lower` returns a new single-slice model and arrays. It groups named rules by
-physical edge, multiplies their weights with any existing fixed prior and
+physical categorical edge, multiplies their weights with any existing fixed prior and
 normalizes once. The model above starts with a uniform goal (`utility=0`).
 An observation defaults to GFE on a fixed `matrix_cat` output. Its generator
 can be inferred on an open output; supply the factor and role on an interior
@@ -778,9 +778,7 @@ A state or action uses an ordinary categorical prior. Attach to an open
 planning edge or an existing fixed prior. Compact plate templates require
 explicit expansion with matching point arrays before lowering. Priors owned
 by a learner or rolling belief carry keep their existing owner and reject a
-conflicting binding. The first implementation covers
-categorical sample rules; rolling windows and continuous targets are specified
-in the [goal language proposal](docs/todo-notes/goal-language.md).
+conflicting binding.
 
 On a substituted categorical observation, numeric lint compares preference
 differences with an upper bound on the information available from one
@@ -789,6 +787,108 @@ at most $\log 2$ nats (about 0.69). A preference spread of 0.2 nats can
 trigger `goal_epistemic_crossover`. For masked goals, `goal_hard_zero`
 reports reachability from the supplied channel. A zero in `c` excludes an
 outcome from the goal distribution. The dynamics can still reach it.
+
+## Continuous goals and penalties
+
+Choose a value, a region, then a scoring rule. A rule's `log_weight` gives its
+relative score in nats on a supplied reading. A zero penalty contributes a
+weight of one. A hard exclusion has log weight `-math.inf`.
+
+```python
+from cffg import goals as g
+
+temp = g.var("temperature")
+comfort = temp.between(18, 22).prefer(sd=2)
+assert comfort.log_weight({"temperature": 24}) == -0.5
+cap = temp.at_most(22).prefer(loss="linear", nats_per_unit=2)
+assert cap.log_weight({"temperature": 25}) == -6
+outside_fee = temp.between(18, 22).prefer(miss_cost=3)
+inside_fee = temp.between(18, 22).penalize(nats=3)
+```
+
+`near(target).prefer(sd=s)` gives a quadratic point preference. Use
+`sd=(below, above)` for different falloff scales or `cov=R` for a vector
+point with a positive-definite covariance. `between(lo, hi)` includes the
+lower endpoint by default. `closed=` also accepts `"right"`, `"both"`, or
+`"neither"`. Endpoints affect hard and fixed-miss scores. A distance cost is
+zero at either endpoint. `minimize(nats_per_unit=...)` and `maximize(...)`
+apply a constant utility change per unit throughout a signed domain.
+
+Use indexing, affine arithmetic and `g.vector` to score a projection.
+Use `g.any_of` and `g.all_of` to score one joint event. Which scores can
+influence a plan depends on the bound factor family:
+
+| Family | Native planning example |
+|---|---|
+| Gaussian | `g.var("pose")[0].near(4).prefer(sd=1, objective="bfe")` supplies a normalized Gaussian likelihood on the first coordinate. With an independent standard normal prior on each coordinate, the first posterior is `N(2, 0.5)` (mean, variance); the other coordinates retain their prior. |
+| Interval | `g.var("position").between(4, 6).allow()` admits the half-open interval [4, 6). A fixed miss cost retains finite weight outside it. The interval engine integrates the resulting piecewise-constant weight. |
+| Finite categorical | A named rule can score a label or a joint event on declared finite variables. The graph carries the joint event through its native factors. |
+
+Pass a native sample rule in the same `g.lower(model, arrays, bindings=...,
+goals=...)` call as a categorical rule. Use an affine expression on a
+single bound joint Gaussian edge for a projected Gaussian goal. For ordinary
+Gaussian conditioning of a predicted observation, select `objective="bfe"`.
+The built-in Gaussian mixture and mixture-linear outputs admit a fixed,
+full-output Gaussian preference under GFE. A soft band,
+a hard continuous point, or a linear tilt needs a family capable of carrying
+that shape. A host monitor can still score a measured value.
+
+## Goals on a rolling agent
+
+Give each observation a logical name, the planning edge at each future step,
+and its optional filter DATA port. Supply the model’s decision readout and
+belief carry through its agent declarations. `plan` and `perception` below
+are each a `(template, arrays)` pair. The example assumes the named edges,
+ports and ordered binary domains exist in those templates.
+
+```python
+from cffg import RollingAgent, goals as g
+
+episode = g.episode()
+docked = g.var("dock").one_of([1])
+bindings = {
+    "dock": {"role": "predicted_observation", "edges": ["dock1", "dock2"],
+             "data": "dock_reading"},
+    "beacon": {"role": "predicted_observation", "edges": ["beacon1", "beacon2"],
+               "data": "beacon_reading"},
+}
+agent = RollingAgent.from_templates(
+    plan=plan, filter=perception, bindings=bindings,
+    goals={"destination": docked.prefer(miss_cost=3).each_step(over=episode)},
+    monitors={"arrival": docked.allow().eventually(over=g.next_steps(4))},
+)
+action = agent.act()
+agent.observe(action, {"dock": 1})  # beacon supplies no evidence on this tick
+arrival = agent.goal_records["arrival"]
+```
+
+A goal contributes to planning and has an execution record. A monitor reads
+only committed feedback. Use the action actually applied and pass all available
+readings together. An empty mapping advances one tick. Replanning advances
+none. `RollingAgent(builder, horizon=..., bindings=..., goals=..., monitors=...)`
+also accepts generated windows. Gaussian and known-selector hybrid agents use
+`RollingAgent.from_gaussian_bundles(...)` and keep their pending-decision
+protocol, including `observe(applied, readings, tick=tick)`.
+
+| Timing | What gets scored |
+|---|---|
+| `.each_step(over=w)`, `.at_step(3, over=w)` | Every committed sample, or only the third one. Use `x.delta()` for change from the previous reading. |
+| `.always(over=w)`, `.eventually(over=w)` | A single Boolean verdict for the window. Use a hard rule, a fixed miss cost, or a fixed event penalty. |
+| `.enter_and_hold(by_step=3, over=w)` | Enter by the third tick and stay through the end of the window. |
+| `docked.count(by="entry").at_least(2).allow().per_window(over=w)` | At least two false-to-true transitions. Use `by="sample"` for occupied ticks instead. |
+
+`g.next_steps(n)` anchors a deadline at activation. `g.episode()` ends at
+episode close. Missing feedback preserves uncertainty: false, missing, true
+establishes an entry somewhere in the span. Checkpoints retain that evidence
+across restart. Discrete path goals use finite progress variables when their
+joint forecast can be represented. Inspect `agent.forecast_cutoffs` when
+the planning horizon ends before the obligation. A categorical forecast with
+ambiguous past progress that needs a joint state boundary raises a named
+error. Continuous path conditions can be monitored on real readings.
+Unresolved coupled numeric evidence can leave a verdict unknown. Calendar time
+and required probabilities of success are outside this step-window interface.
+PR #279 preserves the original examples and deferred use cases. To read the
+proposal locally, run `git show 204d406:docs/todo-notes/goal-language.md`.
 
 ## Discrete planning and rolling agents
 
