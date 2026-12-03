@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import copy
 import hashlib
 import json
 from pathlib import Path
@@ -66,7 +67,7 @@ def checkpoint_agent(agent: RollingAgent, path: str | Path) -> None:
     """Write one exact physical-field manifest and all continuation state."""
     mode = _agent_mode(agent)
     data = {
-        "checkpoint_version": np.asarray(_CHECKPOINT_VERSION),
+        "checkpoint_version": np.asarray(2 if agent._named_feedback else _CHECKPOINT_VERSION),
         "agent:mode": np.asarray(mode),
         "plan_structure_hash": np.asarray(agent._plan_structure_hash),
         "filter_structure_hash": np.asarray(agent._filter_structure_hash),
@@ -81,6 +82,24 @@ def checkpoint_agent(agent: RollingAgent, path: str | Path) -> None:
         "episode_tick": np.asarray(agent.episode_tick),
         "rng_state": np.asarray(json.dumps(agent.rng.bit_generator.state)),
     }
+    if agent._named_feedback:
+        data["rolling:program"] = np.asarray(
+            json.dumps(
+                {
+                    "bindings": agent._feedback.identity,
+                    "goals": sorted(agent._goals.goals),
+                    "base_parameters": agent._rolling_base_hash,
+                    "progress": agent._progress.state_dict(),
+                    "planned_from": agent._plan_progress.state_dict(),
+                    "last_episode": (
+                        None
+                        if agent._last_episode_progress is None
+                        else agent._last_episode_progress.state_dict()
+                    ),
+                },
+                allow_nan=False,
+            )
+        )
     if agent._has_legacy_belief:
         data["belief"] = agent.belief
     else:
@@ -130,6 +149,49 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
         else _checkpoint_int(data["checkpoint_version"], "checkpoint_version")
     )
 
+    target = agent
+    if agent._named_feedback != (version == 2):
+        raise ValueError(
+            "checkpoint has an incompatible rolling goal or binding program"
+        )
+    if version == 2:
+        program = _checkpoint_json(data.get("rolling:program"), "rolling:program")
+        if (
+            not isinstance(program, dict)
+            or set(program)
+            != {
+                "bindings",
+                "goals",
+                "base_parameters",
+                "progress",
+                "planned_from",
+                "last_episode",
+            }
+            or program["bindings"] != agent._feedback.identity
+            or program["base_parameters"] != agent._rolling_base_hash
+            or program["goals"] != sorted(agent._goals.goals)
+        ):
+            raise ValueError("checkpoint rolling binding or goal identity differs")
+        # Functional checkpoints contain the solver state of the last *planned*
+        # layout, even after subsequent feedback has advanced the real prefix.
+        agent = copy(target)
+        agent._progress = agent._progress.restored(program["progress"])
+        agent._plan_progress = agent._progress.restored(program["planned_from"])
+        agent._last_episode_progress = (
+            None
+            if program["last_episode"] is None
+            else agent._progress.restored(program["last_episode"])
+        )
+        if (
+            agent._last_episode_progress is not None
+            and not program["last_episode"]["closed"]
+        ):
+            raise ValueError("previous episode checkpoint is still open")
+        layout = agent._goals.layout(agent._plan_progress)
+        if layout != agent._layout:
+            agent.plan = agent._engine_for_progress(agent._plan_progress, layout)
+            agent._layout = layout
+
     if version is None and "agent:version" in fields:
         staged_runtime = _validate_agent_v1_envelope(agent, data, fields)
     elif version is None:
@@ -140,7 +202,7 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
             )
         _validate_legacy_fields(fields)
         staged_runtime = PlanningRuntime(None, agent._planning.refresh_policy)
-    elif version == _CHECKPOINT_VERSION:
+    elif version in (_CHECKPOINT_VERSION, 2):
         staged_runtime = _validate_versioned_envelope(agent, data, fields)
     else:
         raise ValueError(
@@ -160,6 +222,18 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
             f"checkpoint cadence is invalid: tick={staged_tick}, "
             f"episode_tick={staged_episode_tick}"
         )
+
+    if agent._named_feedback and (
+        agent._progress.ticks != staged_episode_tick
+        or agent._plan_progress.ticks > staged_tick
+    ):
+        raise ValueError("checkpoint goal clock differs from agent cadence")
+    if (
+        agent._named_feedback
+        and agent._last_episode_progress is not None
+        and agent._last_episode_progress.ticks > staged_tick - staged_episode_tick
+    ):
+        raise ValueError("checkpoint previous episode exceeds the committed clock")
 
     staged_rng = agent.rng.bit_generator.state
     if "rng_state" in fields:
@@ -202,6 +276,16 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
                 "beliefs or learnable posterior"
             )
 
+    if version == 2:
+        for name in (
+            "_progress",
+            "_plan_progress",
+            "_last_episode_progress",
+            "plan",
+            "_layout",
+        ):
+            setattr(target, name, getattr(agent, name))
+        agent = target
     agent.beliefs = staged_beliefs
     agent.tick = staged_tick
     agent.episode_tick = staged_episode_tick
@@ -312,6 +396,8 @@ def _validate_versioned_envelope(
     goal_fields = {f"goal:prior:{name}" for name in agent.goal_priors}
     pending_fields = {f"goal:pending:{name}" for name in agent.goal_priors}
     required = _CORE_FIELDS | belief_fields | learn_fields | goal_fields
+    if agent._named_feedback:
+        required.add("rolling:program")
     if mode == "functional_mu3":
         required |= _MU3_CONFIG_FIELDS | {"mu3:metadata"}
     missing = sorted(required - fields)

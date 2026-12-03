@@ -47,6 +47,7 @@ Exactness (per family, documented because the FE ledger depends on it):
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import wraps
 from threading import RLock
@@ -458,9 +459,19 @@ class Learnables:
         engine: "Engine",
         result: "RunResult",
         only: tuple[str, ...] | None = None,
+        *,
+        exclude_sources: Iterable[str] = (),
     ) -> None:
-        """Add one converged result's pooled statistics to the posterior."""
-        self._update(engine, result, only, replace=False)
+        """Add one converged result's statistics from eligible source factors."""
+        if isinstance(exclude_sources, str):
+            raise TypeError("exclude_sources must contain factor names")
+        self._update(
+            engine,
+            result,
+            only,
+            replace=False,
+            exclude_sources=frozenset(exclude_sources),
+        )
 
     def replace(
         self,
@@ -479,6 +490,7 @@ class Learnables:
         only: tuple[str, ...] | None,
         *,
         replace: bool,
+        exclude_sources: frozenset[str] = frozenset(),
     ) -> None:
         from cffg.engine import RunResult
 
@@ -496,11 +508,12 @@ class Learnables:
             if name not in self.params:
                 raise KeyError(f"engine declares {name!r}, which this Learnables lacks")
             family = FAMILIES[plan.family]
-            if plan.change_hazard is not None and not plan.sources:
+            sources = tuple(s for s in plan.sources if s not in exclude_sources)
+            if not sources and (plan.sources or plan.change_hazard is not None):
                 continue
             base = self.initial_params[name] if replace else self.params[name]
             candidate = {key: value.copy() for key, value in base.items()}
-            if plan.sources:
+            if sources:
                 if family.readout not in READOUTS:
                     raise KeyError(
                         f"learnable {name!r}: unknown readout {family.readout!r}"
@@ -509,7 +522,7 @@ class Learnables:
                     readouts[family.readout] = READOUTS[family.readout](engine, state)
                 per_node = readouts[family.readout]
                 records = []
-                for source in plan.sources:
+                for source in sources:
                     try:
                         records.append(
                             family.stats(plan.ftype, per_node[source])
