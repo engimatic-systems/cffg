@@ -1,6 +1,7 @@
-"""Evaluate Boolean sample predicates with shared, partially observed categories."""
+"""Evaluate shared categorical and scalar predicates under missing observations."""
 
 from collections import defaultdict
+from math import inf
 
 
 def _leaves(regions):
@@ -24,17 +25,53 @@ def category_domains(regions):
     return domains
 
 
+def _category_patterns(uses, labels):
+    masks = [frozenset(atom.members) for atom in uses]
+    for label in labels:
+        yield tuple(label in mask for mask in masks)
+
+
+def scalar_name(atom):
+    if getattr(atom, "kind", None) in ("between", "at_least", "at_most", "near"):
+        if not isinstance(atom.target, tuple) and getattr(atom.value, "labels", None) is None:
+            return getattr(atom.value, "name", None)
+    return None
+
+
+def _scalar_patterns(uses):
+    # Odd positions are the cuts themselves. Even positions are the open cells,
+    # including the two unbounded tails. Comparison never rounds a cut or midpoint.
+    cuts = set()
+    for atom in uses:
+        if atom.kind == "near":
+            cuts.add(atom.target)
+        else:
+            cuts.update(cut for cut in (atom.lo, atom.hi) if cut not in (-inf, inf))
+    position = {cut: 2 * i + 1 for i, cut in enumerate(sorted(cuts))}
+    last = 2 * len(cuts)
+    ranges = []
+    for atom in uses:
+        if atom.kind == "near":
+            lo = hi = position[atom.target]
+        else:
+            lo = 0 if atom.lo == -inf else position[atom.lo] + (atom.closed not in ("left", "both"))
+            hi = last if atom.hi == inf else position[atom.hi] - (atom.closed not in ("right", "both"))
+        ranges.append((lo, hi))
+    for cell in range(last + 1):
+        yield tuple(lo <= cell <= hi for lo, hi in ranges)
+
+
 def joint_truth(root, sample, previous):
-    """Cofactor only repeated categorical inputs whose missing values can affect truth."""
+    """Use one consistent completion per missing categorical or named scalar input."""
     domains = category_domains((root,))
 
     def evaluate(region, assigned):
+        if id(region) in assigned:
+            return assigned[id(region)]
         children = getattr(region, "children", ())
         if not children:
             if hasattr(region, "members"):
                 name = region.value.name
-                if name in assigned:
-                    return assigned[name] in region.members
                 if sample.get(name) is None and name in domains:
                     return True if set(domains[name]).issubset(region.members) else None
             return region.truth(sample, previous=previous)
@@ -49,30 +86,33 @@ def joint_truth(root, sample, previous):
         if not unknown:
             return not decisive
 
-        # With independent unknown leaves, the three-valued result is exact.
-        # Raw numeric inputs have no declared finite set of completions.
-        atoms = defaultdict(list)
-        numeric = set()
+        groups = defaultdict(list)
         for leaf in _leaves(unknown):
+            if id(leaf) in assigned:
+                continue
             if hasattr(leaf, "members"):
                 name = leaf.value.name
-                if name in domains and name not in assigned and sample.get(name) is None:
-                    atoms[name].append(leaf)
+                if name in domains and sample.get(name) is None:
+                    groups["category", name].append(leaf)
             else:
-                numeric.update(leaf.names)
-        for name, uses in atoms.items():
-            if len(uses) < 2 or name in numeric:
+                name = scalar_name(leaf)
+                if name is not None:
+                    raw = leaf.value.sample_values(sample)
+                    if raw is None or raw == (None,):
+                        groups["scalar", name].append(leaf)
+        for (kind, name), uses in groups.items():
+            if len(uses) < 2:
                 continue
-            # Different labels with the same membership pattern give identical branches.
-            masks = tuple(frozenset(atom.members) for atom in uses)
+            patterns = (_scalar_patterns(uses) if kind == "scalar"
+                        else _category_patterns(uses, domains[name]))
             seen = set()
             answers = set()
-            for label in domains[name]:
-                signature = tuple(label in mask for mask in masks)
-                if signature in seen:
+            for pattern in patterns:
+                if pattern in seen:
                     continue
-                seen.add(signature)
-                answer = evaluate(region, {**assigned, name: label})
+                seen.add(pattern)
+                evidence = dict(zip(map(id, uses), pattern, strict=True))
+                answer = evaluate(region, assigned | evidence)
                 if answer is None:
                     return None
                 answers.add(answer)

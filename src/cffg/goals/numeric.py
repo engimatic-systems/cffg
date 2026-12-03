@@ -5,7 +5,7 @@ from math import hypot, inf, isfinite
 
 import numpy as np
 
-from .numeric_truth import category_domains, joint_truth
+from .numeric_truth import category_domains, joint_truth, scalar_name
 from .numeric_units import validate_numeric_units
 from .numeric_values import components, exact, number
 from .timing import SampleRegionTiming, SampleRuleTiming
@@ -99,7 +99,8 @@ class NumericRegion(SampleRegionTiming):
         """Resolve truth with three-valued Boolean operations on available readings.
 
         Repeated finite categorical inputs share one completion across all terms.
-        Raw numeric inputs without a finite domain retain three-valued semantics.
+        Named scalar bands and points share exact endpoints and open cells.
+        Coupled affine or historical terms can remain unknown.
         """
         if self.children:
             return joint_truth(self, sample, previous)
@@ -110,16 +111,16 @@ class NumericRegion(SampleRegionTiming):
                 self.value.sample_values(sample, previous=previous)
             return True
         values = self.value.sample_values(sample, previous=previous)
-        if values is None:
-            return None
         if self.kind == "near":
+            if values is None:
+                return None
             d = self._point_differences(values)
             if any(v is not None and v != 0 for v in d):
                 return False
             return None if None in d else True
         x = _scalar(values)
         if x is None:
-            return None
+            return True if self.lo == -inf and self.hi == inf and scalar_name(self) is not None else None
         lower = x > self.lo or (x == self.lo and self.closed in ("left", "both"))
         upper = x < self.hi or (x == self.hi and self.closed in ("right", "both"))
         return lower and upper

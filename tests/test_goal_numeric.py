@@ -226,7 +226,7 @@ def test_repeated_missing_labels_are_completed_consistently_in_nested_boolean_ru
     with pytest.raises(ValueError, match="conflicting label maps"):
         g.any_of(red, g.var("a", labels={"red": 1, "green": 0}).one_of(["red"]))
     x = g.var("raw")
-    assert g.any_of(x.at_most(0), x.at_least(0)).truth({}) is None
+    assert g.any_of(x.at_most(0), x.at_least(0)).truth({}) is True
 
 
 def test_unknown_boolean_categories_skip_irrelevant_axes():
@@ -252,3 +252,47 @@ def test_binding_supplies_domain_for_partial_verdicts_and_scoped_count():
         specialize_domains(a.one_of([True]).allow(), {}, {"a": ("discrete", 2)})
     with pytest.raises(ValueError, match="unknown label"):
         specialize_domains(monitor, {"a": {"labels": {"x": 0, "z": 1}}})
+
+def test_missing_named_scalar_resolves_joint_intervals_points_and_real_endpoint_gaps():
+    x = g.var("x")
+    assert x.at_most(math.inf).truth({}) is True
+    assert g.all_of(x.between(-2, 0), x.between(0, 2)).truth({}) is False
+    assert g.all_of(x.between(-2, 0, closed="both"), x.near(0)).truth({}) is None
+    assert g.all_of(x.between(-2, 0), x.near(0)).truth({"x": [None]}) is False
+    negative = x.between(-math.inf, 0)
+    positive = x.between(0, math.inf, closed="neither")
+    assert g.any_of(negative, positive).truth({}) is None
+    assert g.any_of(negative, positive, x.near(0)).truth({}) is True
+    assert g.any_of(negative, x.near(0)).truth({"x": 1}) is False
+
+    for lo, hi in ((1., np.nextafter(1., 2.)), (2**80, 2**80 + 1)):
+        inside = x.between(lo, hi, closed="neither")
+        outside = g.any_of(x.at_most(lo), x.at_least(hi))
+        assert outside.truth({}) is None  # Real points lie strictly between the two cuts.
+        assert g.any_of(inside, outside).truth({}) is True
+        assert g.all_of(inside, outside).truth({}) is False
+
+
+def test_joint_scalar_partition_preserves_partial_feedback_and_affine_unknowns():
+    import itertools
+    x, y = g.var("x"), g.var("y")
+    label = g.var("mode", labels={"A": 0, "B": 1})
+    low = x.at_most(0)
+    high = x.between(0, math.inf, closed="neither")
+    a, b = label.one_of(["A"]), label.one_of(["B"])
+    match = g.any_of(g.all_of(low, a), g.all_of(high, b))
+    different = g.any_of(g.all_of(low, b), g.all_of(high, a))
+    for rule in (match, g.any_of(match, different), g.all_of(match, different)):
+        for v, m in itertools.product((None, 0, 1), (None, "A", "B")):
+            complete = {
+                rule.truth({"x": i, "mode": j})
+                for i in ((-1, 0, 1) if v is None else (v,))
+                for j in (("A", "B") if m is None else (m,))
+            }
+            assert rule.truth({"x": v, "mode": m}) is (complete.pop() if len(complete) == 1 else None)
+    assert g.any_of(low, y.at_least(0)).truth({}) is None
+    for expr in ((x - y), x.delta(), x[0]):
+        assert g.any_of(expr.at_least(0), expr.at_most(0)).truth({}) is None
+    assert x.delta().at_most(math.inf).truth({"x": 5}) is None
+    # A known whole-domain union can still decide a larger, partly unsupported formula.
+    assert g.any_of(low, high, (x-y).near(2)).truth({}) is True
