@@ -1,17 +1,18 @@
 """The receding-horizon agent runtime (M5).
 
-Two compiled engines cover an unbounded episode:
+Planning and perception use separate native engines:
 
 - **plan** — `build_rollout(past=0, steps=H)`: GFE planning window from the
   current belief; read the first control posterior.
 - **filter** — `build_rollout(past=1, steps=1)`: one perception slice; clamp
-  the executed control and received observation, and the smoothed state
+  the executed control and available readings together, and the smoothed state
   marginal becomes the next belief. This *is* the receding-horizon
   constraint flip: the window slides by re-anchoring the prior, not by
   growing the graph.
 
-The belief d is a per-member parameter update (Arena.member_of), so ticks
-never recompile — the same property that lets a Colony vmap many agents.
+Each tick installs the carried beliefs as per-member parameters. Fixed windows
+reuse their compiled engines. A timed goal that changes the active planning
+layout rebuilds the planner from its original template and the committed prefix.
 
 Continual learning runs on declared learnables (cff-x0sv, cffg.learn): the
 model names its conjugate posteriors, and the agent only decides *cadence*,
@@ -39,8 +40,11 @@ GFE-TM composite (LIMITATIONS S1c).
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from copy import copy
 import inspect
 from pathlib import Path
+from operator import index
 from typing import Callable
 
 import jax
@@ -54,6 +58,7 @@ from cffg._agent_checkpoint import (
     static_parameter_hash,
 )
 from cffg._agent_mu3 import PlanningRuntime, functional
+from cffg._rolling_bindings import RollingBindings
 from cffg.action_selection import choose_map_action
 from cffg.compiler import _log_of, compile_template
 from cffg.core.ir import AgentSpec, BeliefBinding, Template
@@ -63,19 +68,86 @@ from cffg.core.validate import validate
 from cffg.engine import Engine, InferenceError, RunResult, RunStatus, State, _replace
 from cffg.learn import Learnables
 
+_NOT_GIVEN = object()
+
 Builder = Callable[..., tuple]  # build_rollout-style: (past, steps) -> (Template, arrays)
 
 
 class RollingAgent:
     @staticmethod
-    def from_gaussian_bundles(plan_path, filter_path, *, n_sweeps=100, tol=1e-7,
-                              select="map", seed=0, on_failure="raise", initial_command=None):
+    def from_gaussian_bundles(
+        plan_path,
+        filter_path,
+        *,
+        n_sweeps=100,
+        tol=1e-7,
+        select="map",
+        seed=0,
+        on_failure="raise",
+        initial_command=None,
+        bindings=None,
+        goals=None,
+        monitors=None,
+    ):
         """Open affine or known-selector windows with a serialized Gaussian boundary."""
         from cffg.gaussian_agent import GaussianRollingAgent
 
         return GaussianRollingAgent(
             plan_path, filter_path, n_sweeps=n_sweeps, tol=tol, select=select,
             seed=seed, on_failure=on_failure, initial_command=initial_command,
+            bindings=bindings, goals=goals, monitors=monitors,
+        )
+
+    @classmethod
+    def from_templates(
+        cls,
+        *,
+        plan,
+        filter,
+        bindings=None,
+        goals=None,
+        monitors=None,
+        horizon=None,
+        plan_spec=None,
+        filter_spec=None,
+        **options,
+    ):
+        """Create a rolling agent from two (Template, point arrays) windows.
+
+        AgentSpec declarations identify the decision and carried beliefs. A custom
+        window can supply an equivalent declaration explicitly as plan_spec or filter_spec.
+        """
+        windows = []
+        for pair, supplied in ((plan, plan_spec), (filter, filter_spec)):
+            template, points = pair
+            if supplied is not None:
+                if template.agent is not None and template.agent != supplied:
+                    raise ValueError(
+                        "supplied AgentSpec disagrees with the serialized window"
+                    )
+                template = copy(template)
+                template.agent = supplied
+            windows.append((template, points))
+        if callable(bindings):
+            bindings = bindings(windows[0][0], windows[1][0])
+        if horizon is None:
+            lengths = {
+                len(f["edges"]) for f in (bindings or {}).values() if f.get("edges")
+            }
+            if len(lengths) > 1:
+                raise ValueError("planning bindings name different horizon lengths")
+            horizon = next(iter(lengths), 1)
+
+        def builder(*, past, steps, **kwargs):
+            return windows[bool(past)]
+
+        return cls(
+            builder,
+            horizon=horizon,
+            bindings=bindings,
+            goals=goals,
+            monitors=monitors,
+            **options,
         )
 
     def __init__(
@@ -83,6 +155,9 @@ class RollingAgent:
         builder: Builder,
         horizon: int,
         *,
+        bindings=None,
+        goals=None,
+        monitors=None,
         learn: tuple[str, ...] = (),
         priors: dict[str, np.ndarray] | None = None,
         episode_learnables: tuple[str, ...] | None = None,
@@ -116,6 +191,9 @@ class RollingAgent:
         ``episode_learnable``. The old ``episode_learnables`` argument remains
         as a compatibility assertion: when supplied it must match what the
         model declares."""
+        if isinstance(horizon, (bool, np.bool_)) or index(horizon) < 1:
+            raise ValueError("horizon must be a positive integer")
+        horizon = index(horizon)
         self.horizon, self.damp, self.n_sweeps, self.select = horizon, damp, n_sweeps, select
         self._jax_enable_x64 = bool(jax.config.jax_enable_x64)
         self.rng = np.random.default_rng(seed)
@@ -154,6 +232,7 @@ class RollingAgent:
             plan_kwargs["mu3"] = True
         if learn:
             plan_kwargs["learn"] = learn
+        plan_kwargs = {k:v for k,v in plan_kwargs.items() if v is not False or _accepts_keyword(builder,k)}
         plan_t, plan_arrays = builder(past=0, steps=horizon, **plan_kwargs)
         # A builder may be a partial with mu3=True. Perception never owns the
         # functional planning message, so override it explicitly here.
@@ -162,7 +241,10 @@ class RollingAgent:
             filt_kwargs["mu3"] = False
         if learn:
             filt_kwargs["learn"] = learn
+        filt_kwargs = {k:v for k,v in filt_kwargs.items() if v is not False or _accepts_keyword(builder,k)}
         filt_t, filt_arrays = builder(past=1, steps=1, **filt_kwargs)
+        if callable(bindings):
+            bindings = bindings(plan_t, filt_t)
         plan_spec = _require_agent_spec(plan_t, "planning")
         filter_spec = _require_agent_spec(filt_t, "perception")
         validate(plan_t)
@@ -175,6 +257,40 @@ class RollingAgent:
         grounded_plan = expand_plates(plan_t)
         grounded_filter = expand_plates(filt_t)
 
+        self._named_feedback = bindings is not None or bool(goals) or bool(monitors)
+        if any(m is not None and not isinstance(m, Mapping) for m in (goals, monitors)):
+            raise TypeError("goals and monitors must be named mappings")
+        rules = [*(goals or {}).values(), *(monitors or {}).values()]
+        self._feedback = RollingBindings(
+            grounded_plan,
+            grounded_filter,
+            {} if bindings is None else bindings,
+            horizon,
+            rules,
+        )
+
+        self._goals = None
+        self._progress = None
+        self._last_episode_progress = None
+        if self._named_feedback:
+            from cffg._rolling_goals import RollingGoals
+
+            self._goals = RollingGoals(
+                grounded_plan,
+                plan_arrays,
+                self._feedback,
+                goals or {},
+                monitors or {},
+                horizon,
+                np.float64 if self._jax_enable_x64 else np.float32,
+            )
+            self._rolling_base_hash = static_parameter_hash(
+                grounded_plan, plan_arrays, grounded_plan.agent, goal_priors=set()
+            )
+            self._progress = self._goals.initial
+            self._plan_progress = self._progress
+            self._layout = self._goals.layout(self._progress)
+            grounded_plan, plan_arrays = self._goals.lower(self._progress, self._layout)
         self.plan = Engine(
             compile_template(grounded_plan, arrays=plan_arrays),
             mu3_samples=mu3_samples,
@@ -273,7 +389,7 @@ class RollingAgent:
         self.tick = 0
         self.episode_tick = 0
 
-    # -- parameter plumbing (no recompiles, ever) -------------------------
+    # -- per-window parameter updates ------------------------------------
 
     def _with_params(self, engine: Engine) -> State:
         st = engine.init_state()
@@ -301,6 +417,16 @@ class RollingAgent:
 
     def act(self) -> int:
         """Plan over the horizon from the current belief; pick a control."""
+        if self._goals is not None:
+            if self._progress.closed:
+                raise ValueError("reset the closed episode before planning")
+            layout = self._goals.layout(self._progress)
+            if self._layout != layout:
+                self.plan = self._engine_for_progress(self._progress, layout)
+                self._layout = layout
+                self._planning.result = None
+                self._planning.refresh()
+            self._plan_progress = self._progress
         st = self._with_params(self.plan)
         run_options = (
             {}
@@ -328,18 +454,69 @@ class RollingAgent:
             return choose_map_action(q, self.rng)
         return int(self.rng.choice(self.n_ctrl, p=q / q.sum()))
 
-    def observe(
-        self, action: int, observation: int
-    ) -> np.ndarray | dict[str, np.ndarray]:
-        """Fold (action, observation) into the belief; conjugate updates."""
-        st = self._with_params(self.filter)
-        st = self.filter.bind_data(
-            st,
-            {
-                self._filter_spec.action_port: action,
-                self._filter_spec.observation_port: observation,
-            },
+    def _engine_for_progress(self, progress, layout):
+        template, points = self._goals.lower(progress, layout)
+        return Engine(
+            compile_template(template, arrays=points),
+            mu3_samples=self.plan.mu3_samples,
+            mu3_min_ess_fraction=self.plan.mu3_min_ess_fraction,
         )
+
+    @property
+    def goal_records(self):
+        return {} if self._progress is None else self._progress.records
+
+    @property
+    def last_episode_goal_records(self):
+        return (
+            {}
+            if self._last_episode_progress is None
+            else self._last_episode_progress.records
+        )
+
+    @property
+    def forecast_cutoffs(self):
+        return {} if self._goals is None else self._goals.cutoffs(self._progress)
+
+    def close_episode(self):
+        """Close the current real-evidence window and return its terminal records."""
+        if self._progress is not None:
+            self._progress = self._progress.close()
+        return self.goal_records
+
+    def observe(
+        self, action: int, observation=_NOT_GIVEN, *, observations=_NOT_GIVEN
+    ) -> np.ndarray | dict[str, np.ndarray]:
+        """Commit an applied command and available readings in one perception solve.
+
+        A mapping uses logical names. Omitted fields and explicit None both
+        clear the corresponding DATA. A single categorical sensor also accepts
+        its stored integer index directly.
+        """
+        if observations is not _NOT_GIVEN:
+            if observation is not _NOT_GIVEN:
+                raise TypeError("supply observation or observations only once")
+            observation = observations
+        if observation is _NOT_GIVEN:
+            raise TypeError(
+                "observe requires feedback; use {} for a tick without readings"
+            )
+        if not self._named_feedback and not isinstance(observation, Mapping):
+            # Retain the legacy single-port value contract of Engine.bind_data.
+            port = self._filter_spec.observation_port
+            writes = {self._filter_spec.action_port: action, port: observation}
+            excluded = set().union(
+                *(
+                    sources
+                    for name, sources in self._feedback.sources.items()
+                    if writes.get(name) is None
+                )
+            )
+            sample = {}
+        else:
+            writes, sample, excluded = self._feedback.feedback(action, observation)
+        st = self.filter.bind_data(self._with_params(self.filter), writes)
+        progress = self._progress.advance(sample) if self._progress is not None else None
         result = self.filter.run(st, 60, tol=1e-12)
         st = result.require_converged()
         marginals = self.filter.marginals(st)
@@ -350,16 +527,13 @@ class RollingAgent:
             )
             for name, binding in self._filter_bindings.items()
         }
-        if self.tick_learnables:
-            self.learnables.accumulate(
-                self.filter, result, only=self.tick_learnables
-            )
-        if self.episode_tick == 0 and self.episode_learnables:
-            # q(z0) smoothed by this episode's first observation — the
-            # sufficient statistic for where episodes start.
-            self.learnables.accumulate(
-                self.filter, result, only=self.episode_learnables
-            )
+        learn = self.tick_learnables + (
+            self.episode_learnables if self.episode_tick == 0 else ()
+        )
+        if learn:
+            selection = {"exclude_sources": excluded} if excluded else {}
+            self.learnables.accumulate(self.filter, result, only=learn, **selection)
+        self._progress = progress
         self.beliefs = next_beliefs
         self.tick += 1
         self.episode_tick += 1
@@ -373,20 +547,32 @@ class RollingAgent:
         self.observe(u, x)
         return u, x
 
-    def reset_episode(self) -> np.ndarray | dict[str, np.ndarray]:
+    def reset_episode(self, *, baseline=None) -> np.ndarray | dict[str, np.ndarray]:
         """Start a new episode and re-anchor each declared learned boundary."""
-        if self._pending_goal_priors is not None:
-            self.goal_priors = {
-                name: alpha.copy()
-                for name, alpha in self._pending_goal_priors.items()
-            }
-            self._pending_goal_priors = None
+        next_progress = previous = None
+        if self._progress is not None:
+            writes, sample = self._feedback.baseline(baseline)
+            if writes:
+                self.filter.bind_data(self._with_params(self.filter), writes)
+            next_progress = self._progress.reset(baseline=sample)
+            previous = self._progress.close()
+        elif baseline is not None:
+            raise ValueError("a reset baseline requires named rolling bindings")
+        beliefs = dict(self.beliefs)
         for name, binding in self._plan_bindings.items():
             if binding.episode_learnable is not None:
-                self.beliefs[name] = _normalize(
+                beliefs[name] = _normalize(
                     self.learnables.expected(binding.episode_learnable).copy(),
                     f"episode learnable {binding.episode_learnable!r}",
                 )
+        if self._pending_goal_priors is not None:
+            self.goal_priors = {
+                name: alpha.copy() for name, alpha in self._pending_goal_priors.items()
+            }
+            self._pending_goal_priors = None
+        self.beliefs = beliefs
+        self._progress = next_progress
+        self._last_episode_progress = previous
         self.episode_tick = 0
         self._planning.invalidate()
         return self._belief_result()

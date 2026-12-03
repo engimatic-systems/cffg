@@ -146,6 +146,23 @@ the requested native observation constraint. The template and point arrays
 are the complete executable source. Compilation and bundle restore use the
 existing factor paths.
 
+Numeric goal declarations live in `goals/numeric*.py`. The host scorer uses
+logical readings and returns relative log weights. Graph lowering selects a
+construction by bound domain and role. Gaussian projections retain the
+normalizer in the observed coordinates, interval cells carry their declared
+piecewise-constant likelihood, and discrete predicates use a finite joint
+relation. A derived verdict supplies one scoring factor. Inference reports
+the objective and convergence behavior of the resulting native graph.
+
+`goals/timing.py` separates committed evidence from forecast state. An
+entry-count monitor retains attainable (count, previous truth) pairs through
+missing observations. The discrete forecast constructs its own progress edges
+from the committed boundary. The categorical and Gaussian rolling adapters
+bind one tick of optional feedback before filtering and accumulating eligible
+emission statistics. Checkpoints identify the binding and goal program along
+with its progress. Gaussian pending commands retain their retry contract.
+The unrolled planning model and filter are separate from host progress.
+
 ### 1. Core IR and serialization (`cffg.core`)
 
 A pure-Python (dataclass) representation, independent of JAX:

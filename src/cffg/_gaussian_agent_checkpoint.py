@@ -1,4 +1,4 @@
-"""Typed v2 checkpoints for Gaussian boundaries, including legacy affine v2."""
+"""Typed checkpoints for Gaussian boundaries and named goal progress."""
 
 from dataclasses import asdict
 import json
@@ -29,7 +29,8 @@ def save(agent, path):
         "proposal": agent._command_array(decision.command if decision else None),
     }
     meta = dict(
-        version=2, identity=agent._identity, tick=agent.tick, episode_tick=agent.episode_tick,
+        version=2 if agent._progress is None else 3, identity=agent._identity,
+        tick=agent.tick, episode_tick=agent.episode_tick,
         preview=pending.preview if pending else None, energy=decision.free_energy if decision else None,
     )
     if not agent._legacy or (pending and pending.feedback is not None):
@@ -43,6 +44,11 @@ def save(agent, path):
             failure=asdict(decision.failure) if decision and decision.failure else None,
             feedback=pending.feedback if pending else None,
             rng=agent._rng.bit_generator.state,
+        )
+    if agent._progress is not None:
+        meta["progress"] = agent._progress.state_dict()
+        meta["last_progress"] = (
+            None if agent._last_progress is None else agent._last_progress.state_dict()
         )
     meta["digest"] = _digest(meta, arrays)
     write_artifact(path, meta, arrays)
@@ -136,8 +142,9 @@ def restore(agent, path):
             raise ValueError("invalid Gaussian agent checkpoint metadata")
         meta = json.loads(str(raw))
         arrays = {name: record[name] for name in fields - {"metadata"}}
+    named = agent._progress is not None
     if (not isinstance(meta, dict) or type(meta.get("version")) is not int
-            or meta["version"] != 2 or meta.get("identity") != agent._identity):
+            or meta["version"] != (3 if named else 2) or meta.get("identity") != agent._identity):
         raise ValueError("incompatible Gaussian agent checkpoint")
     legacy = "mode" not in meta
     metadata = set(_BASE_META)
@@ -150,6 +157,8 @@ def restore(agent, path):
             raise ValueError("incompatible Gaussian checkpoint mode")
         metadata.update({"mode", "status", "held", "failure", "feedback", "rng"})
         expected_arrays.update({"probabilities", *(f"learn:{k}" for k in agent.learnables.state_dict())})
+    if named:
+        metadata.update({"progress", "last_progress"})
     if set(meta) != metadata | {"digest"} or set(arrays) != expected_arrays:
         raise ValueError("invalid Gaussian agent checkpoint inventory")
     if meta.pop("digest") != _digest(meta, arrays):
@@ -164,6 +173,15 @@ def restore(agent, path):
     applied = (agent._command(applied_array, "previous action", exact=True) if episode
                else _empty(applied_array, dtype, "previous action"))
     pending = _stage_pending(agent, meta, arrays, legacy=legacy)
+    progress, last_progress = agent._progress, None
+    if named:
+        progress = progress.restored(meta["progress"])
+        if progress.ticks != episode or (progress.closed and pending is not None):
+            raise ValueError("incompatible Gaussian goal progress cadence")
+        if meta["last_progress"] is not None:
+            last_progress = progress.restored(meta["last_progress"])
+            if not last_progress.closed or last_progress.ticks > tick - episode:
+                raise ValueError("incompatible prior Gaussian episode progress")
     learner, rng = agent.learnables, agent._rng
     if not legacy:
         learner = Learnables.from_persistent_state(agent.filter, learner.initial_params, learner.params)
@@ -171,6 +189,8 @@ def restore(agent, path):
             key.removeprefix("learn:"): value for key, value in arrays.items() if key.startswith("learn:")
         }, exact=True)
         rng = _rng(meta["rng"])
+    plan = agent._planning_engine(progress) if named else agent.plan
     agent._moments, agent._applied, agent._pending = moments, applied, pending
     agent.learnables, agent._rng = learner, rng
+    agent.plan, agent._progress, agent._last_progress = plan, progress, last_progress
     agent.tick, agent.episode_tick = tick, episode
