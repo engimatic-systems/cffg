@@ -1,0 +1,213 @@
+{
+  "alignment": [
+    {
+      "band_mass": 0.22280263433113212,
+      "bfe": 2.958659304044591,
+      "covariance": [
+        [
+          2.0000000000000004,
+          0.0
+        ],
+        [
+          0.0,
+          9.0
+        ]
+      ],
+      "goal_sd": 2.0,
+      "mean": [
+        2.0,
+        2.0
+      ],
+      "precision": 0.25,
+      "prior_band_mass": 0.060597535943081926,
+      "reference": {
+        "band_mass": 0.22280263433113212,
+        "bfe": 2.9586593040445908,
+        "mean_x": 2.0,
+        "variance_x": 2.0
+      },
+      "status": "converged",
+      "target": 4.0,
+      "tolerance_band": [
+        3.0,
+        5.0
+      ]
+    },
+    {
+      "band_mass": 0.5663826906667175,
+      "bfe": 3.323657489421722,
+      "covariance": [
+        [
+          0.7999999999999999,
+          0.0
+        ],
+        [
+          0.0,
+          9.0
+        ]
+      ],
+      "goal_sd": 1.0,
+      "mean": [
+        3.199999999999999,
+        2.0
+      ],
+      "precision": 1.0,
+      "prior_band_mass": 0.060597535943081926,
+      "reference": {
+        "band_mass": 0.566382690666718,
+        "bfe": 3.3236574894217226,
+        "mean_x": 3.2,
+        "variance_x": 0.8
+      },
+      "status": "converged",
+      "target": 4.0,
+      "tolerance_band": [
+        3.0,
+        5.0
+      ]
+    },
+    {
+      "band_mass": 0.5663826906667175,
+      "bfe": 3.323657489421722,
+      "covariance": [
+        [
+          0.7999999999999999,
+          0.0
+        ],
+        [
+          0.0,
+          9.0
+        ]
+      ],
+      "goal_sd": 1.0,
+      "mean": [
+        -3.199999999999999,
+        2.0
+      ],
+      "precision": 1.0,
+      "prior_band_mass": 0.060597535943081926,
+      "reference": {
+        "band_mass": 0.566382690666718,
+        "bfe": 3.3236574894217226,
+        "mean_x": -3.2,
+        "variance_x": 0.8
+      },
+      "status": "converged",
+      "target": -4.0,
+      "tolerance_band": [
+        -5.0,
+        -3.0
+      ]
+    }
+  ],
+  "alignment_prior": {
+    "covariance": [
+      [
+        4.0,
+        0.0
+      ],
+      [
+        0.0,
+        9.0
+      ]
+    ],
+    "mean": [
+      0.0,
+      2.0
+    ]
+  },
+  "backend": "cpu",
+  "driver_sha256": "c517fecb8a09bba1e4271af3893969d5861ecde9668a5856708dc708c832276c",
+  "dtype": "float64",
+  "gauge": [
+    {
+      "band": [
+        4.0,
+        6.0
+      ],
+      "band_mass": 0.5,
+      "bfe": 0.9162907318741549,
+      "bfe_class": "finite",
+      "cells": [
+        [
+          0.0,
+          4.0,
+          0.06249999999999998
+        ],
+        [
+          4.0,
+          6.0,
+          0.25
+        ],
+        [
+          6.0,
+          10.0,
+          0.06249999999999998
+        ]
+      ],
+      "miss_cost": 1.3862943611198906,
+      "outside_weight": 0.25,
+      "prior_band_mass": 0.2,
+      "reference": {
+        "band_mass": 0.5,
+        "bfe": 0.916290731874155,
+        "normalizer": 0.4
+      },
+      "status": "converged"
+    },
+    {
+      "band": [
+        4.0,
+        6.0
+      ],
+      "band_mass": 1.0,
+      "bfe": 1.6094379124341005,
+      "bfe_class": "finite",
+      "cells": [
+        [
+          4.0,
+          6.0,
+          0.5
+        ]
+      ],
+      "miss_cost": null,
+      "outside_weight": 0.0,
+      "prior_band_mass": 0.2,
+      "reference": {
+        "band_mass": 1.0,
+        "bfe": 1.6094379124341003,
+        "normalizer": 0.2
+      },
+      "status": "converged"
+    },
+    {
+      "band": [
+        12.0,
+        14.0
+      ],
+      "band_mass": null,
+      "bfe": null,
+      "bfe_class": "positive_infinity",
+      "cells": [],
+      "miss_cost": null,
+      "outside_weight": 0.0,
+      "prior_band_mass": 0.0,
+      "reference": {
+        "band_mass": null,
+        "bfe": null,
+        "normalizer": 0.0
+      },
+      "status": "infeasible"
+    }
+  ],
+  "gauge_prior": {
+    "density": 0.1,
+    "support": [
+      0.0,
+      10.0
+    ]
+  },
+  "jax_version": "0.10.2",
+  "runtime_sha256": "b9182af257014ac9f56e98fcb8e0baa8c26ebe7d59d77c821d6babe61d0dc2fc",
+  "schema_version": 1
+}

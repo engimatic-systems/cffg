@@ -1,6 +1,6 @@
 ---
 id: ccgr-idh7
-status: in_progress
+status: closed
 deps: [cgfs-ot9h]
 links: []
 created: 2026-12-02T23:49:27Z
@@ -33,3 +33,7 @@ Precision is inverse variance. A miss cost in nats sets the log weight outside t
 **2026-12-02T23:55:18Z**
 
 Development checks use six independent CPU float64 models, each through lower, bundle save/load, compile, run and a public native marginal. Independent Gaussian product and piecewise interval integration check means, covariance, in-band posterior mass, normalization and absolute BFE. Disjoint hard support must return INFEASIBLE with positive infinite BFE. The guide uses an offline local evidence record. No production, selection, test discovery or dependency changes.
+
+**2026-12-03T00:03:12Z**
+
+Sealed on the clean continuation 6ee7a0f16db5fec44508d71e2edb5151c042c1df with JAX_PLATFORMS=cpu uv run --frozen --no-sync python tools/continuous_goals/measure.py --output ROOT. Six serialized native cases passed all independent assertions, including the infeasible case. The tighter goal raises x alignment mass from 22.28% to 56.64%; the swapped target mirrors x and preserves independent y. Gauge posterior mass is 50% with the finite penalty and 100% with the hard band, with positive infinite energy for disjoint hard support. Carbon Low supplied two explanatory sentences, edited and checked by Codex. Hosted and file-mode Playwright checks passed at 390 and 1280 px for six settings, keyboard, playback, status, local links and width. All three served files are byte-identical to the archived output. Evidence SHA256 fcb33d05598e284951532efaed2638bcfa0a105956b0a7962344d553e883d654. Reproduction, numeric source and authorship are recorded in notes/goal-formulation/continuous/provenance.json. Isolated report tooling qualifies by native samples and changed-artifact checks; the production team owns its separate gate.

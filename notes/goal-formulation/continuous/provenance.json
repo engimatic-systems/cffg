@@ -1,0 +1,24 @@
+{
+  "driver_sha256": "c517fecb8a09bba1e4271af3893969d5861ecde9668a5856708dc708c832276c",
+  "editorial": {
+    "cli": "agy",
+    "conversation_id": "1fc89a7c-1035-4a74-9b19-373f6204773b",
+    "draft": "A zero-centered prior pulls the posterior mean from the 4 mm target down to 3.2 mm, shifting the distribution so only 56.64% of its probability mass remains inside the 3\u20135 mm interval despite a tight 1 mm goal standard deviation. Similarly, giving out-of-band misses one-quarter weight instead of zero preserves a quarter of the original 80% outside mass, which balances the untouched 20% inside mass to cap the posterior mass in the gauge band at 50%.",
+    "model": "gemini-4-carbon-low",
+    "response_sha256": "ea1f6f0a19eaa1773e0da2a3e0695c4d25ca1f510e0a084b1b2f5e0d02f47b52",
+    "scope": "Gemini 4 Carbon supplied explanatory prose for the tight Gaussian target and the finite miss cost. Codex supervised, edited for precision, authored the rest of the guide and performed all numerical and browser checks.",
+    "status": "SUCCESS"
+  },
+  "evidence_sha256": "fcb33d05598e284951532efaed2638bcfa0a105956b0a7962344d553e883d654",
+  "guide_sha256": "80fff7e46ed6421fca2a6e7e782c7c15d2153f86354677407fb47f9e0dfd40e6",
+  "guide_template_sha256": "2099790e766c0b523c550f1b51a2dcb3c194d7293d50817368df9bd3725d0614",
+  "reproduction": "Measure two continuous state goals and render the accompanying offline guide.\n\nRun from the repository root on CPU:\nJAX_PLATFORMS=cpu uv run --frozen python tools/continuous_goals/measure.py --output /tmp/continuous-goals",
+  "runtime": {
+    "checkout_commit": "6ee7a0f16db5fec44508d71e2edb5151c042c1df",
+    "committed_source_tree": "ac363e25b5456eb6eb76b851505da2745da87b8c",
+    "last_runtime_commit": "b83750417007199000512ad3db899bc2d0918050",
+    "python_files": 291,
+    "source_sha256": "b9182af257014ac9f56e98fcb8e0baa8c26ebe7d59d77c821d6babe61d0dc2fc",
+    "working_tree_changes": false
+  }
+}
