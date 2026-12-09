@@ -1,6 +1,6 @@
 ---
 id: cff-qj57
-status: open
+status: in_progress
 deps: []
 links: [cff-xo1s]
 created: 2026-12-03T05:12:29Z
@@ -77,3 +77,9 @@ In-place incremental `Arena` slot updates that skip Python `compile_template` ho
 - **`vmap`:** JAX's vectorizing transformation for running one compiled kernel across a batch of model instances.
 - **Warmed bucket signature:** A static bucket key whose module-level `@jax.jit` executable has already been compiled once in the current process.
 - **XLA (Accelerated Linear Algebra):** The compiler backend that translates traced JAX Python functions into native CPU or GPU machine code.
+
+## Notes
+
+**2026-12-09T16:21:59Z**
+
+Pre-rollout prototype at 51 blocks. The deterministic fixture compiles to 90 perception and 65 planning stages (50 GFE composites); 500 blocks gives 94 and 72 stages (499 GFE composites). All 21 revisions compile in both modes. No neighboring planning stage shares the same group with its predecessor. The control-flow experiment therefore uses a switch inside fori_loop, keeping actual local rules, stage order, parameters, and status/ledger checks. It deliberately has no cross-edit bucket reuse. Full State is 2,439,968 bytes including parameters. The unrolled Steihaug executable used 33,482,328 XLA temporary bytes; checkpointing each stage reduced that to 23,890,144. Neither meets a 4,879,936-byte absolute workspace cap. Both budget-4 runs executed two real trust steps and 25,136 inner iterations with BFE 81.34806266453111, identical action probabilities and BUDGET_EXHAUSTED. XLA temporaries cover the full kernel, not only its AD tape. Process RSS includes compilation. Awaiting Cooper on the absolute whole-fallback versus additional-stage-storage interpretation. The generic loop is experimental and did not migrate any Engine execution. Raw results in ~/agent-share/pr285/trust-{memory,checkpointed}.json.
