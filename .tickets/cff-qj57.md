@@ -34,7 +34,7 @@ The architectural cure is to pad arena and stage capacities to reusable size buc
   1.2.1 Tiny `<= 4`-stage fixtures (T-maze, D1) incur at most `15%` warm-latency overhead versus unbucketed execution.
   1.2.2 Medium 50-to-90-stage models incur at most `1.75x` worst-case warm-latency overhead right above a bucket boundary (`B + 1` active rows).
   1.2.3 Net RSS drift across the 20-edit sequence inside an already-warmed bucket signature is at most `32 MiB`.
-  1.2.4 Peak XLA temporary workspace of a real looped `trust_region` fallback is at most twice the existing unrolled `trust_region` temporary workspace on the same fixture. Report the complete fallback footprint and the difference from the unrolled baseline.
+  1.2.4 Measure real checkpointed and unrolled `trust_region` fallbacks. The production fallback may use at most twice the unrolled temporary workspace on the same fixture. Use the faster unrolled derivative path when it fits the cap. Report complete fallback workspace and the delta from the unrolled baseline. Forward stages and the energy ledger remain bucketed by default.
 1.3 The de-risking note verifies the runtime schedule-selection contract when an optional `DATA` port toggles between an observed value and `None` via `bind_data`.
 2.1 Once a capacity and stage bucket signature has been compiled (warmed) once in a process, subsequent structural edits in the 20-edit sequence that remain within that warmed bucket signature trigger zero new XLA compilations on `Engine.run` and `Engine.bfe`.
 2.2 Across 20 sequential within-bucket structural edits and `Engine` rebuilds on the 51-block synthetic wide benchmark, net resident memory (RSS) growth after initial bucket warm-up is at most `32 MiB`.

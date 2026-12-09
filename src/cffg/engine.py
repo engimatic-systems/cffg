@@ -197,7 +197,7 @@ class Engine:
         self._observed_hubs = None
         if (cut_observed_data and schedule == "auto" and program.schedule.kind == "colored"
                 and arena.data_slots and not arena.gauss_groups and not arena.ef_groups):
-            hubs = ObservedHubs(arena, program.step, self._bfe, bucket_policy, stage_unroll_limit)
+            hubs = ObservedHubs(arena, program, self._bfe, bucket_policy, stage_unroll_limit)
             if hubs.ports:
                 self._observed_hubs = hubs
         self._step = program.step

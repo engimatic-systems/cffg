@@ -14,15 +14,14 @@ from cffg import compile_template
 from cffg.lifecycle import StateLifecycle
 from cffg.schedule import build_schedule
 from wide_graph_fixture import blocks, edit_sequence
-from wide_sparse_stages import _execute, factor_tables, sparse_stage_arrays
-from wide_stage_loop import capacity
+from cffg.execution.categorical_program import capacity, execute, factor_tables, sparse_stage_arrays
 
 
 def stage(case, revision):
     template, arrays = fixture(case, revision)
     arena = compile_template(template, arrays=arrays)
-    layout = factor_tables(arena)
-    physical, nstates, _, _, _, _, offsets = layout
+    layout = factor_tables(arena, arena.log_params)
+    physical, nstates, offsets = layout.physical, layout.message_capacity, layout.parameter_indices
     schedule = build_schedule(arena)
     tables, slots, ranks, widths = sparse_stage_arrays(arena, schedule.stages, layout)
     initial = np.asarray(StateLifecycle(arena).uniform_messages())
@@ -32,10 +31,10 @@ def stage(case, revision):
         + [np.asarray(arena.log_params[key]).reshape(-1)[idx] for key, idx in offsets]
     )
     values = jax.device_put(np.pad(values, (0, capacity(len(values)) - len(values))))
-    signature = tuple(x.shape for x in tables), slots.shape, ranks.shape, widths, values.shape
+    signature = tuple(x.shape for x in tables), tuple(x.shape for x in jax.tree.leaves(slots)), ranks.shape, widths, values.shape
     with compile_log(jax) as events:
         output, failure = jax.block_until_ready(
-            _execute(messages, tables, values, slots, ranks, widths)
+            execute(messages, tables, values, slots, ranks, widths)
         )
     if not np.isfinite(np.asarray(output)).all() or int(failure.reason):
         raise RuntimeError("the stage produced a nonfinite or failed factor update")

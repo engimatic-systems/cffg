@@ -12,7 +12,7 @@ from cffg.core.ir import ConstraintKind, ConstraintSpec
 from cffg.models.factored import _Graph
 
 
-def sensors(count):
+def sensors(count, *, positive_channel=False):
     graph = _Graph("fixed categorical sensors")
     goals = []
     for i in range(count):
@@ -24,8 +24,9 @@ def sensors(count):
             graph.factor(name, "categorical", {"out": (edge, len(weights))},
                          param_blobs={"statistic": graph.blob(name, weights)})
         name = f"sensor{i}"
+        channel = [[.6, .1], [.3, .8], [.1, .1]] if positive_channel else [[.7, .1], [.3, .9], [0., 0.]]
         graph.factor(name, "matrix_cat", {"in": (z, 2), "out": (x, 3)},
-                     param_blobs={"matrix": graph.blob(name, [[.7, .1], [.3, .9], [0., 0.]])})
+                     param_blobs={"matrix": graph.blob(name, channel)})
         goals.append(ConstraintSpec(ConstraintKind.P_SUBSTITUTION, name, (("substituted_role", "out"),)))
     template, _ = graph.materialize()
     template.constraints.extend(goals)
@@ -107,3 +108,21 @@ def test_packed_transition_preserves_each_source_precision_and_ownership():
         _log_of(source, out=target)
         np.testing.assert_array_equal(target, expected)
         np.testing.assert_array_equal(source, original)
+
+
+def test_rebuilt_engine_runs_and_reads_energy_without_retracing():
+    first, second = (Engine(sensors(3, positive_channel=True), stage_unroll_limit=0) for _ in range(2))
+    warm = first.run(first.init_state(), 128, tol=1e-6)
+    assert warm.status == RunStatus.CONVERGED and warm.solver_compilations == 0
+    first.bfe(warm.state)
+
+    state = second.init_state()
+    group = second.arena.gfe_groups[0]
+    key = group.name + ":c"
+    goals = state.params[key].at[0].set(np.log([.8, .1, .1]))
+    state = replace(state, params={**state.params, key: goals})
+    with jax.no_tracing():
+        actual = second.run(state, 128, tol=1e-6)
+        energy = second.bfe(actual.state)
+    assert actual.status == RunStatus.CONVERGED
+    assert energy != pytest.approx(first.bfe(warm.state))

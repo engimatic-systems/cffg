@@ -18,11 +18,12 @@ from cffg.schedule_program import make_exact_unit, make_propagate
 
 
 class ObservedHubs:
-    def __init__(self, arena, raw_step, energy, bucket_policy, stage_unroll_limit):
+    def __init__(self, arena, program, energy, bucket_policy, stage_unroll_limit):
         self.arena = arena
         self.packed = PackedForest(arena) if bucket_policy == "auto" and builtin_bp(arena) else None
         self.stage_unroll_limit = stage_unroll_limit
-        self.raw_step = raw_step
+        self.raw_step = program.step
+        self.unpadded_colored_stages = len(program.schedule.stages) if bucket_policy == "none" else None
         self.energy = energy
         self.nodes, self.links, _ = _island_nodes_and_links(arena)
         pairs = {
@@ -90,6 +91,9 @@ class ObservedHubs:
         forest = [_round_stages(r) for r in rounds]
         stages = tuple(_compile_rounds(hubs) + _compile_rounds(forest)
                        + _compile_rounds(forest[::-1]) + _compile_rounds(hubs[::-1]))
+        if (self.unpadded_colored_stages is not None and len(stages) > self.stage_unroll_limit
+                and len(stages) >= self.unpadded_colored_stages):
+            return None
         schedule = Schedule("two_pass", reason="observed DATA: " + ", ".join(ports),
                             stages=stages, rounds=len(hubs) + len(forest))
         @lru_cache(maxsize=1)

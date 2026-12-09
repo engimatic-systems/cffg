@@ -99,56 +99,50 @@ def sentinel_margin(dtype):
 
 
 @partial(jax.jit, static_argnames=("widths",))
-def checked_execute(messages, tables, factor_values, slot_for_state, ranks, widths):
+def checked_execute(messages, tables, factor_values, destinations, factor_ranks, widths):
     reads, sends, factor_index, *control = tables
+    global_states, local_slots = destinations
 
     def step(carry, inputs):
         m, failure, safe = carry
-        start, active_sends, active_stage, width_index = inputs
+        start, dest_start, rank_start, active_stage, width_index = inputs
 
-        def reduce_tuples(width):
+        def reduce_tuples(shape):
+            width, states, slots = shape
             source = jax.lax.dynamic_slice_in_dim(reads, start, width)
             target = jax.lax.dynamic_slice_in_dim(sends, start, width).astype(jnp.int32)
             logits = factor_values[jax.lax.dynamic_slice_in_dim(factor_index, start, width)]
             a, b, c = m[source].T
             values = jnp.stack((logits + b + c, logits + a + c, logits + a + b), axis=1)
-            values = jnp.where(target < m.size, values, -jnp.inf)
-            return _logsum(values.flatten(), target.flatten(), m.size + 1)[: m.size]
+            values = jnp.where(target < states, values, -jnp.inf)
+            sums = _logsum(values.ravel(), jnp.minimum(target, states).ravel(), states + 1)[:states]
+            slot = jax.lax.dynamic_slice_in_dim(local_slots, dest_start, states)
+            dest = jax.lax.dynamic_slice_in_dim(global_states, dest_start, states)
+            ranks = jax.lax.dynamic_slice_in_dim(factor_ranks, rank_start, slots)
+            norms = _logsum(sums, slot, slots + 1)[slot]
+            finite = jnp.isfinite(norms)
+            out = jnp.maximum(jnp.where(finite, sums - jnp.where(finite, norms, 0), 0), NEG)
+            written = dest < m.size
+            bad = written & (jnp.isnan(out) | jnp.isposinf(out))
+            invalid = jax.ops.segment_max(bad.astype(jnp.int32), slot, slots + 1)[:slots] > 0
+            updated = m.at[dest].set(out, mode="drop")
+            valid = jnp.all(~written | (out == NEG) | (jnp.abs(out) < sentinel_margin(m.dtype)))
+            return updated, first_failure(failure, local_failure(ranks, nonfinite=invalid)), safe & valid
 
-        sums = jax.lax.switch(width_index, tuple(partial(reduce_tuples, w) for w in widths))
-        norms = _logsum(sums, slot_for_state, len(ranks))
-        normalizer = norms[slot_for_state]
-        out = jnp.where(
-            jnp.isfinite(normalizer), sums - jnp.where(jnp.isfinite(normalizer), normalizer, 0), 0
-        )
-        out = jnp.maximum(out, NEG)
-        written = active_sends[slot_for_state] & active_stage
-        invalid = (
-            jax.ops.segment_max(
-                (written & (jnp.isnan(out) | jnp.isposinf(out))).astype(jnp.int32),
-                slot_for_state,
-                len(ranks),
-            )
-            > 0
-        )
-        return (
-            jnp.where(written, out, m),
-            first_failure(failure, local_failure(ranks, nonfinite=invalid)),
-            safe & jnp.all(~written | (out == NEG) | (jnp.abs(out) < sentinel_margin(m.dtype))),
-        ), None
+        branches = tuple(partial(reduce_tuples, shape) for shape in widths)
+        return jax.lax.cond(active_stage, lambda: jax.lax.switch(width_index, branches), lambda: carry), None
 
-    return jax.lax.scan(jax.checkpoint(step), (messages, empty_failure(), jnp.asarray(True)), control)[0]
+    initial = messages, empty_failure(), jnp.asarray(True)
+    return jax.lax.scan(jax.checkpoint(step), initial, control)[0]
 
 
-def execute(messages, tables, factor_values, slot_for_state, ranks, widths):
-    return checked_execute(messages, tables, factor_values, slot_for_state, ranks, widths)[:2]
+def execute(messages, tables, factor_values, destinations, ranks, widths):
+    return checked_execute(messages, tables, factor_values, destinations, ranks, widths)[:2]
 
 
 class FactorTables(NamedTuple):
     physical: int
     message_capacity: int
-    slot_capacity: int
-    slot_for_state: np.ndarray
     ranks: np.ndarray
     terms: dict
     parameter_indices: list
@@ -159,8 +153,6 @@ def factor_tables(arena, params):
     starts = np.asarray(arena.message_starts)
     physical = int(starts[-1])
     nstates, nslots = capacity(physical + 1), capacity(len(starts))
-    slot_ids = np.full(nstates, len(starts) - 1, np.int32)
-    slot_ids[:physical] = np.repeat(np.arange(len(starts) - 1), np.diff(starts))
     ranks = np.full(nslots, -1, np.int32)
     owner = FailureIndex(arena)
     offsets = []
@@ -192,11 +184,11 @@ def factor_tables(arena, params):
             dest[:, :n] = starts[outputs] + labels
             ranks[outputs] = member_ranks[row]
             terms[gi, row] = source, dest, ids, outputs
-    return FactorTables(physical, nstates, nslots, slot_ids, ranks, terms, offsets)
+    return FactorTables(physical, nstates, ranks, terms, offsets)
 
 
 def sparse_stage_arrays(arena, stages, layout, *, flood=False):
-    physical, nstates, nslots, slot_ids, ranks, terms, offsets = layout
+    nstates, ranks, terms = layout.message_capacity, layout.ranks, layout.terms
     sentinel = nstates - 1
     if flood:
         levels = [[(s.group, int(row)) for s in stages for row in s.rows]]
@@ -204,35 +196,64 @@ def sparse_stage_arrays(arena, stages, layout, *, flood=False):
         levels = independent_stages(arena, tuple(batches(stages)))
     depth = capacity(len(levels))
     widths_by_stage = [capacity(sum(len(terms[key][2]) for key in level)) for level in levels]
-    widths = tuple(sorted(set(widths_by_stage)))
-    width_index = np.zeros(depth, np.int32)
-    width_index[: len(levels)] = [widths.index(w) for w in widths_by_stage]
-    # Store each level at its own width. A broad equality layer otherwise
-    # reserves the same workspace for every narrow leaf-to-root update.
-    starts = np.zeros(depth, np.int32)
-    starts[:len(levels)] = np.cumsum([0, *widths_by_stage[:-1]])
-    tuples = capacity(sum(widths_by_stage))
-    # Message addresses are unsigned and include one dropped write at nstates.
-    # Keep operand transfers proportional to the address space of this arena.
-    address_dtype = np.uint16 if nstates <= np.iinfo(np.uint16).max else np.int32
-    reads = np.full((tuples, 3), sentinel, address_dtype)
-    sends = np.full((tuples, 3), nstates, address_dtype)
-    indices = np.zeros(tuples, np.int32)
-    active = np.zeros((depth, nslots), bool)
-    for d, nodes in enumerate(levels):
-        i = starts[d]
-        for key in nodes:
-            src, dst, ids, slots = terms[key]
-            j = i + len(ids)
-            reads[i:j], sends[i:j], indices[i:j] = src, dst, ids
-            active[d, slots] = True
-            i = j
-    tables = tuple(
-        map(
-            jax.device_put,
-            (reads, sends, indices, starts, active, np.arange(depth) < len(levels), width_index),
-        )
-    )
-    slot_ids, ranks = jax.device_put(slot_ids), jax.device_put(ranks)
+    # Normalize and scatter only the slots written in each level. A narrow
+    # update in a broad model otherwise scans the whole physical arena.
+    offsets = np.asarray(arena.message_starts)
+    level_slots = [np.concatenate([terms[k][3] for k in nodes]) for nodes in levels]
+    state_counts = [int((offsets[slots + 1] - offsets[slots]).sum()) for slots in level_slots]
+    width_classes = sorted(set(widths_by_stage))
+    shapes = {}
+    for w in width_classes:
+        members = [d for d, size in enumerate(widths_by_stage) if size == w]
+        # A few KiB of local reductions share one shape, even if an edit
+        # moves a small group to the neighboring schedule level.
+        states = max(min(512, nstates), max(state_counts[d] for d in members))
+        slots = max(min(64, len(ranks)), max(len(level_slots[d]) for d in members))
+        shapes[w] = w, capacity(states), 1 << (int(slots) - 1).bit_length()
+    widths = tuple(shapes[w] for w in width_classes)
+    indices = np.zeros(depth, np.int32)
+    indices[:len(levels)] = [width_classes.index(w) for w in widths_by_stage]
 
-    return tables, slot_ids, ranks, widths
+    def pool_sizes(sizes):
+        starts = np.zeros(depth, np.int32)
+        starts[:len(sizes)] = np.cumsum([0, *sizes[:-1]])
+        return starts, capacity(sum(sizes))
+
+    tuple_starts, ntuples = pool_sizes(widths_by_stage)
+    state_starts, nvalues = pool_sizes([shapes[w][1] for w in widths_by_stage])
+    rank_starts, nranks = pool_sizes([shapes[w][2] for w in widths_by_stage])
+    addr_dtype = np.uint16 if nstates <= np.iinfo(np.uint16).max else np.int32
+    reads = np.full((ntuples, 3), sentinel, addr_dtype)
+    sends = np.full((ntuples, 3), nstates, addr_dtype)
+    params = np.zeros(ntuples, np.int32)
+    writes = np.full(nvalues, nstates, addr_dtype)
+    local_slots = np.zeros(nvalues, np.int32)
+    member_ranks = np.full(nranks, -1, np.int32)
+    local_states = np.empty(nstates + 1, np.int32)
+    for d, nodes in enumerate(levels):
+        _, state_width, slot_width = shapes[widths_by_stage[d]]
+        real_slots = level_slots[d]
+        size = state_counts[d]
+        start = state_starts[d]
+        counts = offsets[real_slots + 1] - offsets[real_slots]
+        local = np.repeat(np.arange(len(counts)), counts)
+        start_of_slot = np.repeat(np.cumsum(counts) - counts, counts)
+        real_states = offsets[real_slots][local] + np.arange(size) - start_of_slot
+        writes[start:start + size] = real_states
+        local_slots[start:start + size] = local
+        local_slots[start + size:start + state_width] = slot_width
+        r = rank_starts[d]
+        member_ranks[r:r + len(real_slots)] = ranks[real_slots]
+        local_states[real_states] = np.arange(size)
+        local_states[nstates] = state_width
+        i = tuple_starts[d]
+        for key in nodes:
+            source, dest, ids, _ = terms[key]
+            j = i + len(ids)
+            reads[i:j], sends[i:j], params[i:j] = source, local_states[dest], ids
+            i = j
+    tables = tuple(map(jax.device_put, (
+        reads, sends, params, tuple_starts, state_starts, rank_starts,
+        np.arange(depth) < len(levels), indices,
+    )))
+    return tables, (jax.device_put(writes), jax.device_put(local_slots)), jax.device_put(member_ranks), widths

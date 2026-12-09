@@ -2507,7 +2507,8 @@ discarding a joint correlation. Exact joint rollover remains the separate
     execution owner in `execution/categorical_program.py` converts supported
     factor assignments to runtime gather/scatter tables. Independent updates
     share a level only when their reads and writes preserve stage order. The
-    loop stores each level at its own padded width. Inactive writes drop,
+    loop stores each level at its own padded width and normalizes only the
+    categorical slots written by that level. Inactive writes drop,
     and status and energy reductions use the original members’ ranks and masks.
     The node and interior-edge ledger and the fixed-sensor Newton solve are
     shared with public energy evaluation. Sensor and latent cardinalities stay

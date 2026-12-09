@@ -400,6 +400,8 @@ For reusable structure:
   sum-product islands and fixed, categorical GFE sensors. Numerical parameters,
   message addresses and active rows are inputs to the compiled kernels.
   `Engine(arena, bucket_policy="none")` selects unpadded execution.
+  With padding disabled, a large DATA-conditioned plan falls back to colored
+  sweeps if cutting would expand the unrolled stage count.
   `stage_unroll_limit=4` keeps small schedules unrolled. `Colony` accepts the
   same options. These settings apply at runtime and do not modify saved models.
 - The exact schedule recognizes repeated discrete HMM slices with square transition
