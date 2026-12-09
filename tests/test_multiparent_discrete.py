@@ -115,6 +115,7 @@ def test_tree_and_loopy_evidence(family, x64, loopy):
 
 
 @pytest.mark.parametrize("family", ["noisy_max", "additive_logit"])
+@pytest.mark.slow
 def test_seventeen_binary_parents_and_sixty_four_output_values(family):
     t, a, _ = model(family, large=True)
     with jax.enable_x64(False):

@@ -301,6 +301,7 @@ def test_improper_joint_and_empty_selector_support_are_loud():
     assert result.status is RunStatus.INFEASIBLE
 
 
+@pytest.mark.slow
 def test_sixteen_64_dimensional_parents():
     t, a = Template("wide affine"), {}
     n, d = 16, 64
@@ -352,6 +353,7 @@ def test_continuous_and_selector_parents_share_one_conditional():
         np.testing.assert_allclose(engine.marginals(result.state)[f"s{i}"], probabilities, atol=1e-8)
 
 
+@pytest.mark.slow
 def test_many_selectors_keep_only_the_sum_of_component_counts():
     n = 16
     t, a = Template("independent effects"), {}
