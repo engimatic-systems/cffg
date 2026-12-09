@@ -70,3 +70,7 @@ Does inner_status == 0 certify a finite machine adjoint? No. A stationary initia
 **2026-12-09T16:34:15Z**
 
 The CPU implementation allowlists resolved categorical BP callbacks and schedule handles. It checks the reconstructed candidate chart and actual finite-arithmetic bounds before skipping derivative work. Direct maps and ambiguous cases still get exact diagnostics. A focused run passed 66 cases and the final focused controller, failure and Colony selection passed 48 cases. Wide performance and full suite are the remaining acceptance checks.
+
+**2026-12-09T16:37:28Z**
+
+Wide synchronized, separate-process comparison: 51 blocks, 65 stages, 50 GFE nodes, 256 iterations allowed and tol=1e-8. Both reached the root in 116 candidate sweeps, with identical probabilities, BFE=87.34498237101317, residual 3.8820251745535415e-9 and scaled merit 239.96244079582692. Default omitted the derivative plan, exact requested one. Observed first solve 13.659 s versus 24.799 s (1.82x against a target of 3x); warm medians 0.762 s and 0.741 s. A separate tol=1e-9/budget=200 run required one real trust step and gave identical energy/actions and 2,807 linear iterations. Float32 two-member Colony regression passed. Gather full dashboard evidence before deciding performance disposition.
