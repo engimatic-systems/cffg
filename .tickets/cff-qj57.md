@@ -103,3 +103,7 @@ Verified the two small controls by counting the actual schedule stages. The full
 **2026-12-09T18:42:16Z**
 
 Full compiler branch validation on code head 3bef9b6 passed all 3,605 selected tests in 642.473 s. The first complete run exposed standalone chart compatibility and misplaced registered-kernel ownership checks. Both fixes passed 78 focused tests and the new full gate. The seven added compiler/scheduler tests were included. The 51-block pair improved 3.52x, DATA-hub cutting qualified at 1.88 s, and the approved unrolled fallback measured 35.41 MiB complete XLA footprint, 31.93 MiB temporary, zero change from reference. Perception RSS across 20 edits (36.31 MiB vs 32 MiB target) and the 500-block cold/warm trade-off (13.12 vs 20.94 s cold, 6.82 vs 3.98 s warm) are pending Cooper’s release decision. See the measured tables in #292; #293 tests all five changes together.
+
+**2026-12-09T18:55:44Z**
+
+The combined five-ticket gate passed all 3,655 selected tests in 705.536 s at 4ef605b. Three additional serial fresh-process perception runs on the final code measured +46.77, +39.98, and +31.22 MiB RSS, with zero new compilations apiece. With the original idle measurement (+36.31 MiB), three of four exceeded the original 32 MiB cap. The observed excess reached 14.77 MiB. PR #292 and the combined draft #293 present both release decisions. Keep this ticket in progress pending Cooper’s preferred RSS limit and 500-block planning cold/warm disposition.
