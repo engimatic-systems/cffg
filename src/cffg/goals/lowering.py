@@ -1,4 +1,4 @@
-"""Lower fixed categorical rules into ordinary, serializable graph declarations."""
+"""Lower supported sample goals into native, serializable graph declarations."""
 
 from collections import defaultdict
 from collections.abc import Mapping
@@ -185,17 +185,18 @@ def _install(template, arrays, edge, rules, endpoints, name, dtype):
 
 
 def lower(template, arrays, *, bindings, goals, dtype=np.float32):
-    """Return a private template and arrays with one normalized prior per target edge.
+    """Return a private template and arrays with the bound sample goals.
 
     Each binding declares an edge and its role (predicted_observation, state or
     action). Optional labels map names to indices. An interior observation also
-    needs its generator pair (factor name, 'out'). This slice admits fixed
-    matrix_cat observations, fixed categorical priors and open planning edges.
+    needs its generator pair (factor name, 'out'). Numeric bindings can
+    declare units for a scalar or each coordinate of a vector.
 
     The emitted row is c_i = b_i exp(sum_j u_ji) / Z, with unit base weights
-    on a newly attached factor. The native negative log preference includes
-    +log Z; it scores the calibrated distribution. Each invocation composes
-    the supplied rules with its input model's base prior.
+    on a newly attached categorical factor. Gaussian point rules use a
+    normalized observation-space likelihood. A full-dimensional goal on a
+    mixture output may use the native hybrid GFE composite. Interval bands contribute
+    their declared piecewise-constant log weights to the native forest.
     """
     dtype = np.dtype(dtype)
     if dtype not in (np.dtype("float32"), np.dtype("float64")):
@@ -205,7 +206,21 @@ def lower(template, arrays, *, bindings, goals, dtype=np.float32):
     if goals and template.plates:
         raise ValueError("expand_plates(template) before binding goals so all parameter owners are visible")
     validate(template)
-    grouped = _bound_rules(template, bindings, goals)
+    from .authoring import CategoricalRule
+    from .numeric import NumericRegion, NumericRule
+
+    numeric = {name: rule for name, rule in goals.items() if isinstance(rule, NumericRule)}
+    for name, rule in goals.items():
+        # Naked var.allow() also supports categorical tables. The bound edge
+        # supplies its domain; a unit interval potential keeps the base measure.
+        if (isinstance(rule, CategoricalRule) and isinstance(rule.region, NumericRegion)
+                and rule.region.kind == "whole" and rule._value.labels is None):
+            binding = bindings.get(rule.name)
+            edge = binding.get("edge") if isinstance(binding, Mapping) else None
+            var = template.variables.get(edge) if isinstance(edge, str) else None
+            if var is not None and var.family in ("gaussian", "interval"):
+                numeric[name] = rule.region.allow(objective=rule.objective)
+    grouped = _bound_rules(template, bindings, {k: v for k, v in goals.items() if k not in numeric})
     result = deepcopy(template)
     points = {k: np.array(v, copy=True) for k, v in arrays.items()}
     endpoints = defaultdict(list)
@@ -227,5 +242,13 @@ def lower(template, arrays, *, bindings, goals, dtype=np.float32):
         except ValueError as error:
             ids = ", ".join(rule.name for rule in rules)
             raise ValueError(f"goals [{ids}] on {edge!r}: {error}") from error
+    if numeric:
+        from .finite import install_finite
+
+        numeric = install_finite(result, points, bindings, numeric, dtype)
+    if numeric:
+        from .native import install_numeric
+
+        install_numeric(result, points, bindings, numeric, dtype)
     validate(result)
     return result, points

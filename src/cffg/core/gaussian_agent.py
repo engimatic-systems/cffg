@@ -25,7 +25,11 @@ class GaussianPlanSpec:
 
 @dataclass(frozen=True)
 class GaussianFilterSpec:
-    """The known control contributes B @ applied to the transition offset."""
+    """The known control contributes B @ applied to the transition offset.
+
+    The primary observation port supports the single-vector call form. Other
+    Gaussian DATA ports can be exposed by the named rolling bindings.
+    """
 
     coordinates: tuple[str, ...]
     prior: str
@@ -49,7 +53,10 @@ class HybridPlanSpec:
 
 @dataclass(frozen=True)
 class HybridFilterSpec:
-    """Condition one switching Gaussian transition on the applied selector."""
+    """Condition one switching Gaussian transition on the applied selector.
+
+    The primary observation and any additional named sensors are Gaussian DATA.
+    """
 
     coordinates: tuple[str, ...]
     prior: str
@@ -174,7 +181,7 @@ def validate_window(t: Template, spec) -> list[str]:
             if (getattr(edge, "dim", None) != 0 or edge.cardinality != len(spec.commands)
                     or not any(_same_equality_class(t, spec.action, slot) for slot in selectors)):
                 errors.append("hybrid plan action must be a categorical mixture selector matching the commands")
-        if not names(spec.preview_ports):
+        if not isinstance(spec.preview_ports, tuple) or (spec.preview_ports and not names(spec.preview_ports)):
             return ["Gaussian agent requires distinct named preview ports"]
         ports = set(spec.preview_ports)
     else:
@@ -197,23 +204,24 @@ def validate_window(t: Template, spec) -> list[str]:
         ports = {spec.observation_port, *categorical_ports}
 
     data_ports = {name for name, port in t.ports.items() if port.role is PortRole.DATA}
-    if ports != data_ports or any(
+    required_ports = ports == data_ports if planning else ports <= data_ports
+    if not required_ports or any(
         not getattr(t.variables.get(t.ports[p].variable), "dim", None)
-        for p in (ports & data_ports) - categorical_ports
+        for p in data_ports - categorical_ports
     ):
         errors.append(
-            "hybrid agent ports must cover precisely its declared DATA inputs"
-            if isinstance(spec, (HybridPlanSpec, HybridFilterSpec))
-            else "Gaussian agent ports must cover precisely the Gaussian DATA ports of its window"
+            "Gaussian plan needs its declared Gaussian preview DATA ports"
+            if planning else
+            "Gaussian filter needs its declared DATA inputs and Gaussian sensors"
         )
     readout = spec.action if planning else spec.posterior
     if any(t.ports[p].variable == readout for p in data_ports):
         errors.append("Gaussian agent readout cannot be a DATA edge with a cavity predictive")
-    elif not planning and spec.observation_port in data_ports:
-        observed = t.ports[spec.observation_port].variable
-        if _same_equality_class(t, observed, spec.posterior):
-            errors.append(f"Gaussian filter observation {spec.observation_port!r} clamps posterior "
-                          f"{spec.posterior!r} through equality and gives it zero carry covariance")
+    elif not planning:
+        for port in sorted(data_ports - categorical_ports):
+            if _same_equality_class(t, t.ports[port].variable, spec.posterior):
+                errors.append(f"Gaussian filter observation {port!r} clamps posterior "
+                              f"{spec.posterior!r} through equality and gives it zero carry covariance")
     readers = [blob for factor in t.factors.values() for blob in factor.param_blobs.values()]
     if len(set(dynamic)) != len(dynamic) or any(readers.count(blob) != 1 for blob in dynamic):
         errors.append("Gaussian agent effective offset and boundary prior need dedicated blobs")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from functools import wraps
 from hashlib import sha256
@@ -19,6 +20,9 @@ from cffg.engine import Engine
 from cffg.neural_artifacts import array_digest
 from cffg.params import set_params
 from cffg.runtime_types import FailureDiagnostic, InferenceError, RunStatus, _replace
+
+
+_NOT_GIVEN = object()
 
 
 @dataclass(frozen=True)
@@ -94,10 +98,16 @@ def _synchronized(method):
 
 
 class GaussianRollingAgent:
-    """Carry a proper Gaussian across affine or known-selector hybrid windows."""
+    """Carry a proper Gaussian across affine or known-selector hybrid windows.
+
+    Named bindings connect optional filter readings to independently compiled
+    planning goals and real-feedback monitors. A proposal stays pending until
+    the feedback for its actual command has been filtered successfully.
+    """
 
     def __init__(self, plan_path, filter_path, *, n_sweeps=100, tol=1e-7, select="map",
-                 seed=0, on_failure="raise", initial_command=None):
+                 seed=0, on_failure="raise", initial_command=None, bindings=None, goals=None,
+                 monitors=None):
         if type(n_sweeps) is not int or n_sweeps < 1 or not np.isfinite(tol) or tol <= 0:
             raise ValueError("positive iteration budget and finite positive tolerance required")
         if select not in ("map", "sample"):
@@ -127,14 +137,45 @@ class GaussianRollingAgent:
             ):
                 raise ValueError("Gaussian control requires flat affine or known-selector Gaussian windows")
         _validate_learning(plan, filt)
-        self.plan = Engine(compile_template(plan.template, arrays=plan.arrays))
         self.filter = Engine(compile_template(filt.template, arrays=filt.arrays))
         self.learnables = filt.learnables
-        # Check family, shapes and target ownership at open, before planning.
-        self.learnables.write(self.plan, self.plan.init_state().params)
 
         self._x64 = bool(jax.config.jax_enable_x64)
-        self._dtype = self.plan.init_state().g_eta.dtype
+        self._dtype = self.filter.init_state().g_eta.dtype
+        self._bindings = self._progress = self._last_progress = None
+        self._goals = {}
+        ports = self.filter.arena.gauss_data
+        if bindings is None:
+            if (any(group is not None and (not isinstance(group, Mapping) or group)
+                    for group in (goals, monitors))
+                    or set(ports) != {self._f.observation_port}):
+                raise ValueError("named bindings are required for goals or additional observations")
+            self.plan = Engine(compile_template(plan.template, arrays=plan.arrays))
+            # Check family, shapes and target ownership at open, before planning.
+            self.learnables.write(self.plan, self.plan.init_state().params)
+        else:
+            from cffg._gaussian_rolling_bindings import GaussianBindings, declarations
+            from cffg._rolling_goals import RollingGoals
+
+            self._goals, monitors = declarations(goals, monitors)
+            self._bindings = GaussianBindings(
+                bindings, plan.template, filt.template, ports, dtype=self._dtype,
+                rules=(*self._goals.values(), *monitors.values()),
+            )
+            if (not self._hybrid and any(self._bindings.action in goal.names
+                                         for goal in self._goals.values())):
+                width = len(self._p.commands)
+                edges = self._bindings.fields[self._bindings.action]["edges"]
+                if (self._p.indices != tuple(range(width))
+                        or any(plan.template.variables[edge].dim != width for edge in edges)):
+                    raise ValueError("a planned continuous action goal needs the full command edge")
+            self._goal_program = RollingGoals(
+                plan.template, plan.arrays, self._bindings, self._goals, monitors,
+                self._bindings.horizon, self._dtype,
+            )
+            self._progress = self._goal_program.initial
+            self._plans = {}
+            self.plan = self._planning_engine(self._progress)
         self._dim = len(self._p.coordinates)
         self._nu = len(self._p.commands)
         self._budget = n_sweeps
@@ -145,7 +186,10 @@ class GaussianRollingAgent:
         self._initial_command = None if initial_command is None else self._command(
             initial_command, "initial held action"
         )
-        self._legacy = not self._hybrid and not self.learnables.plans and on_failure == "raise"
+        self._legacy = (
+            self._bindings is None and not self._hybrid and not self.learnables.plans
+            and on_failure == "raise"
+        )
         identity = {
             "structures": [b.manifest["structure_hash"] for b in (plan, filt)],
             "blobs": [b.manifest["blob_sha256"] for b in (plan, filt)],
@@ -157,6 +201,9 @@ class GaussianRollingAgent:
                 prior=_prior_digest(self.learnables.initial_params), select=select, on_failure=on_failure,
                 hold=None if initial_command is None else array_digest({"action": self._command_array(self._initial_command)}),
             )
+        if self._bindings is not None:
+            identity.update(bindings=self._bindings.identity(), goals=sorted(self._goals),
+                            progress=self._progress.state_dict())
         self._identity = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
         prior = plan.template.factors[self._p.prior].param_blobs
         self._initial = _moments(plan.arrays[prior["mean"]], plan.arrays[prior["cov"]],
@@ -167,19 +214,50 @@ class GaussianRollingAgent:
             self._control = _array(filt.arrays[self._f.control_matrix],
                                    (len(self._offset), self._nu), self._dtype, "control matrix")
         self._lock = RLock()
-        self.tick = 0
+        self.tick = self.episode_tick = 0
         self._pending = None
-        self.reset_episode()
+        self._moments, self._applied = self._initial, None
 
     @_synchronized
-    def reset_episode(self):
+    def reset_episode(self, *, baseline=None):
         """Start from the declared initial belief and retain the learned posterior."""
         if self._pending is not None:
             raise ValueError("cannot reset with an outstanding decision")
+        if self._bindings is not None:
+            sample = None if baseline is None else self._bindings.readings(baseline)[1]
+            progress = self._progress.reset(baseline=sample)
+            self._last_progress = self._progress.close()
+            self._progress = progress
+        elif baseline is not None:
+            raise ValueError("a reset baseline requires named bindings")
         self._moments = self._initial
         self._applied = None
         self.episode_tick = 0
         return self.belief
+
+    @_synchronized
+    def close_episode(self):
+        """Close committed goal records after the final applied action."""
+        if self._pending is not None:
+            raise ValueError("cannot close with an outstanding decision")
+        if self._progress is not None:
+            self._progress = self._progress.close()
+        return self.goal_records
+
+    @property
+    @_synchronized
+    def goal_records(self):
+        return {} if self._progress is None else self._progress.records
+
+    @property
+    @_synchronized
+    def last_episode_goal_records(self):
+        return {} if self._last_progress is None else self._last_progress.records
+
+    @property
+    @_synchronized
+    def forecast_cutoffs(self):
+        return {} if self._progress is None else self._goal_program.cutoffs(self._progress)
 
     @property
     @_synchronized
@@ -199,6 +277,15 @@ class GaussianRollingAgent:
     def _command_array(self, value):
         dtype = np.int64 if self._hybrid else self._dtype
         return np.empty(0, dtype) if value is None else np.asarray(value, dtype=dtype)
+
+    def _planning_engine(self, progress):
+        layout = self._goal_program.layout(progress)
+        if layout not in self._plans:
+            template, arrays = self._goal_program.lower(progress, layout)
+            plan = Engine(compile_template(template, arrays=arrays))
+            self.learnables.write(plan, plan.init_state().params)
+            self._plans[layout] = plan
+        return self._plans[layout]
 
     def _run(self, engine, spec, data, updates):
         if bool(jax.config.jax_enable_x64) != self._x64:
@@ -240,7 +327,9 @@ class GaussianRollingAgent:
     @_synchronized
     def propose(self, preview):
         """Stage a decision before physical execution, with selection at most once per tick."""
-        if set(preview) != set(self._p.preview_ports):
+        if self._progress is not None and self._progress.closed:
+            raise ValueError("reset the closed episode before planning")
+        if not isinstance(preview, Mapping) or set(preview) != set(self._p.preview_ports):
             raise ValueError("preview must name every declared planning DATA port")
         data = {}
         for port, value in preview.items():
@@ -248,6 +337,8 @@ class GaussianRollingAgent:
             data[port] = None if value is None else _array(value, (dim,), self._dtype, port)
         key = array_digest({p: np.empty(0, self._dtype) if v is None else v for p, v in data.items()})
         if self._pending is None:
+            if self._bindings is not None:
+                self.plan = self._planning_engine(self._progress)
             try:
                 decision = self._new_decision(data)
             except InferenceError as error:
@@ -268,35 +359,65 @@ class GaussianRollingAgent:
         return replace(decision, command=_copy(decision.command), probabilities=_copy(decision.probabilities))
 
     @_synchronized
-    def observe(self, applied, observation, *, tick):
-        """Commit one applied command and next sensor reading, or predict for None."""
+    def observe(self, applied, observation=_NOT_GIVEN, *, tick, observations=_NOT_GIVEN):
+        """Commit an actual action and optional sensor/monitor feedback."""
         if type(tick) is not int or tick != self.tick or self._pending is None:
             raise ValueError("feedback requires the outstanding decision tick")
+        if observations is not _NOT_GIVEN:
+            if observation is not _NOT_GIVEN:
+                raise TypeError("supply observation or observations only once")
+            observation = observations
+        if observation is _NOT_GIVEN:
+            raise TypeError("observe requires feedback; use {} for a tick without readings")
         applied = self._command(applied, "applied action")
         port = self._f.observation_port
-        if observation is not None:
-            observation = _array(observation, (self.filter.arena.gauss_data[port][1],),
-                                 self._dtype, port)
-        feedback = array_digest({
-            "action": self._command_array(applied),
-            "observation": np.empty(0, self._dtype) if observation is None else observation,
-        })
+        payload = {"action": self._command_array(applied)}
+        progress, missing_sources = self._progress, ()
+        if self._bindings is None:
+            if isinstance(observation, Mapping):
+                if set(observation) - {port}:
+                    raise ValueError(f"observation mapping may only name {port!r}")
+                observation = observation.get(port)
+            if observation is not None:
+                observation = _array(observation, (self.filter.arena.gauss_data[port][1],),
+                                     self._dtype, port)
+            data = {port: observation}
+            payload["observation"] = np.empty(0, self._dtype) if observation is None else observation
+        else:
+            if not isinstance(observation, Mapping):
+                if len(self._bindings.ports) != 1:
+                    raise ValueError("multiple sensor bindings require named feedback")
+                observation = {self._bindings.primary_name(port): observation}
+            data, sample = self._bindings.readings(observation)
+            self._bindings.sample_action(sample, applied)
+            payload["fields"] = np.asarray(json.dumps(sample, sort_keys=True, allow_nan=False))
+            missing_sources = self._bindings.missing_sources(data)
+            progress = progress.advance(sample)
+        feedback = array_digest(payload)
         if self._pending.feedback is not None and self._pending.feedback != feedback:
             raise ValueError("feedback changed for the outstanding decision")
-        self._pending = replace(self._pending, feedback=feedback)
-        data, updates = {port: observation}, {}
+        updates = {}
+        observed = any(value is not None for value in data.values())
         if self._hybrid:
             data[self._f.selector_port] = applied
         else:
-            offset = self._offset + self._control @ applied
+            with np.errstate(over="ignore", invalid="ignore"):
+                offset = self._offset + self._control @ applied
+            if not np.isfinite(offset).all():
+                raise ValueError("applied action produces a nonfinite transition offset")
             updates[self._f.transition] = {"offset": offset}
+        self._pending = replace(self._pending, feedback=feedback)
         result = self._run(self.filter, self._f, data, updates)
         moments = _moments(*self.filter.gaussian_marginal(result.state, self._f.posterior),
                            self._dim, self._dtype)
-        if observation is not None and self.learnables.plans:
+        if observed and self.learnables.plans:
             # The learner commits all posterior owners together after validation.
-            self.learnables.accumulate(self.filter, result)
+            if missing_sources:
+                self.learnables.accumulate(self.filter, result, exclude_sources=missing_sources)
+            else:
+                self.learnables.accumulate(self.filter, result)
         self._moments, self._applied, self._pending = moments, applied, None
+        self._progress = progress
         self.tick += 1
         self.episode_tick += 1
         return self.belief
