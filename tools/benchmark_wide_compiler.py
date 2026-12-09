@@ -9,6 +9,7 @@ import argparse
 import gc
 import json
 import logging
+from math import prod
 import os
 from pathlib import Path
 from unittest.mock import patch
@@ -21,6 +22,7 @@ import sys
 from time import perf_counter
 
 import jax
+from jax.extend.core import Literal
 import numpy as np
 
 from benchmark_ordinary_iteration import compile_log
@@ -28,6 +30,7 @@ from wide_stage_loop import staged_loop
 from wide_graph_fixture import blocks, edit_sequence, wide_window
 
 from cffg import Engine, compile_template
+from cffg.fixed_point import RootProgram
 from cffg.models.rollout import build_rollout
 from cffg.models.tmaze import build_tmaze
 
@@ -53,6 +56,22 @@ def resident_bytes():
     return int(rows.strip()) * 1024
 
 
+def saved_linearization_bytes(program, coordinates, scales, context):
+    """Logical AD residuals, excluding original arguments and compile-time constants."""
+    def tape(point, scale, current_context):
+        _, linear = jax.linearize(lambda y: program.residual(y, current_context) / scale, point)
+        return jax.tree.leaves(linear)
+
+    traced = jax.make_jaxpr(tape)(coordinates, scales, context).jaxpr
+    seen = {id(v) for v in (*traced.invars, *traced.constvars)}
+    total = 0
+    for v in traced.outvars:
+        if id(v) not in seen and not isinstance(v, Literal):
+            seen.add(id(v))
+            total += prod(v.aval.shape) * v.aval.dtype.itemsize
+    return total
+
+
 def measure_trust_workspace(engine, state):
     """Inspect the executable invoked for a real Steihaug step at this shape."""
     original = engine._outer_kernel_plan
@@ -60,10 +79,15 @@ def measure_trust_workspace(engine, state):
                   forward_state_bytes=sum(a.nbytes for a in jax.tree.leaves(state)),
                   trust_calls=0)
 
-    def plan(*args):
-        value = original(*args)
+    def plan(chart, active_state, hard_blocks):
+        value = original(chart, active_state, hard_blocks)
+        program = RootProgram(chart, engine._iter_step, engine._reconstruct,
+                              tuple((i, j) for i, j, _ in hard_blocks))
 
         def trust(*operands):
+            if "logical_ad_residual_bytes" not in report:
+                report["logical_ad_residual_bytes"] = saved_linearization_bytes(
+                    program, operands[0], operands[1], operands[-1])
             compiled = value.trust.lower(*operands).compile()
             stats = compiled.memory_analysis()
             report.update(argument_bytes=stats.argument_size_in_bytes,
