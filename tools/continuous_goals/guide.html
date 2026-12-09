@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Continuous state goals · CFFG model guide</title>
+<style>
+:root{color-scheme:light;--paper:#faf9f6;--ink:#1c302e;--muted:#50625d;--line:#cdd5cc;--prior:#586c71;--belief:#087568;--target:#ae4d21;--accent:#ecf4ef;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}body{margin:0}main,footer{max-width:62rem;margin:auto;padding:0 1.25rem}header{margin:2.2rem 0 1.6rem;max-width:49rem}h1,h2{font-family:Georgia,serif;letter-spacing:-.035em;line-height:1.12;font-weight:500}h1{font-size:clamp(2.6rem,7vw,4.55rem);margin:.32em 0 .2em}h2{font-size:clamp(1.7rem,4vw,2.45rem);margin:.4rem 0}h3{font-size:1.05rem;margin:1.1rem 0 .3rem}p{margin:.45rem 0 .75rem}header p{font-size:1.12rem}a{color:#00645b;text-underline-offset:.17em}button,select,input{font:inherit}button,select{background:#fff;color:var(--ink);border:1px solid #94a59c;border-radius:.4rem;min-height:2.75rem;padding:.38rem .7rem}button{cursor:pointer}button:disabled{cursor:default;color:#68736d;background:#eeefeb}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #a34a13;outline-offset:3px}.nav{border-block:1px solid var(--line);padding:1rem 0;display:flex;align-items:end;gap:.75rem;flex-wrap:wrap}.nav label{display:grid;gap:.2rem}.nav select{max-width:100%}.nav button{min-width:5rem}.nav small,.eyebrow{color:var(--muted)}.eyebrow{font-size:.83rem;letter-spacing:.06em;text-transform:uppercase;font-weight:650}.result{padding-top:1.6rem}.result h2{margin-top:.3rem}.inner{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(16rem,1fr);gap:1.2rem;align-items:start;margin:1.2rem 0}.chart,.readout{background:#fff;border:1px solid var(--line);border-radius:.55rem;padding:1rem}.chart{margin:0}.chart svg{display:block;width:100%;height:auto}.legend{display:flex;flex-wrap:wrap;gap:.25rem 1rem;font-size:.83rem;color:var(--muted);margin:.4rem 0}.legend span::before{content:"";width:1.1rem;display:inline-block;margin-right:.35rem;vertical-align:.23em;border-top:2px solid var(--belief)}.legend .prior::before{border-top:2px dashed var(--prior)}.legend .band::before{border-color:var(--target)}figcaption{color:var(--muted);font-size:.9rem;margin-top:.45rem}.readout{background:var(--accent)}.mass{font:500 clamp(2.5rem,6vw,3.8rem)/1.1 Georgia,serif;margin:.1em 0}.rows{margin:1rem 0 0;font-size:.93rem}.rows div{border-top:1px solid var(--line);padding:.4rem 0;display:flex;justify-content:space-between;gap:1rem}.rows dt,.rows dd{margin:0}.rows dd{text-align:right;font-variant-numeric:tabular-nums}.lesson{max-width:52rem}.methods{border-top:1px solid var(--line);margin:1.8rem 0 1.3rem;padding:.8rem 0}.methods summary{cursor:pointer;font-weight:650}code{font: .88em/1.5 ui-monospace,monospace;overflow-wrap:anywhere}.snippet{display:block;padding:.6rem .8rem;background:#eceee8;border-radius:.4rem}.equation{font-family:Georgia,serif;font-size:1.07rem}.methods p,footer{font-size:.9rem}footer{padding-bottom:2rem;color:var(--muted)}.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}a.skip{position:absolute;left:-999em}a.skip:focus{left:.5rem;top:.3rem;background:#fff;padding:.5em;z-index:3}
+@media(max-width:720px){main,footer{padding-inline:1rem}.inner{grid-template-columns:1fr}.nav label{width:100%}.nav select{width:100%}header{margin-top:1.3rem}.chart{padding:.6rem}.result{padding-top:1.15rem}}
+</style>
+</head>
+<body>
+<a class="skip" href="#scan">Skip to measurements</a>
+<main>
+<header><div class="eyebrow">CFFG model guide</div>
+<h1>Continuous state goals</h1>
+<p>Tightening a toolhead target raised its posterior probability of alignment from <strong id="broad">22.28%</strong> to <strong id="tight">56.64%</strong>. For a gauge, a finite penalty left half the probability outside the band. The same band as a hard constraint admitted only settings inside it. These are state beliefs from six native inference runs.</p>
+</header>
+<section aria-label="Scan six measured settings" id="scan" class="nav">
+<label for="scene"><strong>Measured setting</strong><select id="scene">
+<optgroup label="Toolhead alignment"><option value="0">1 · +4 mm target, 2 mm SD</option><option value="1">2 · +4 mm target, 1 mm SD</option><option value="2">3 · −4 mm target, 1 mm SD</option></optgroup>
+<optgroup label="Gauge acceptance"><option value="3">4 · Finite cost outside [4, 6)</option><option value="4">5 · Hard limit to [4, 6)</option><option value="5">6 · Hard limit to [12, 14)</option></optgroup></select></label>
+<button type="button" id="prev">Previous</button><button type="button" id="next">Next</button><button type="button" id="play">Play scan</button>
+</section>
+<section class="result" aria-labelledby="title">
+<div class="eyebrow" id="case-name"></div><h2 id="title"></h2><p id="setup"></p>
+<div class="inner"><figure class="chart">
+<svg id="plot" viewBox="0 0 460 225" role="img" aria-labelledby="plot-title plot-desc"></svg>
+<div class="legend"><span class="prior">Prior</span><span id="belief-key">Posterior</span><span class="band">Target band</span></div>
+<figcaption id="caption"></figcaption></figure>
+<div class="readout"><strong id="mass-label"></strong><div class="mass" id="mass"></div><div id="prior"></div><dl class="rows" id="values"></dl></div></div>
+<div class="lesson"><h3>How to use this goal</h3><p id="takeaway"></p><code class="snippet" id="expression"></code></div>
+</section>
+<details class="methods"><summary>How the measurements were checked</summary>
+<p>Each of the six settings starts from its original prior. The driver lowers the authored rule using <code>goals.lower</code>, saves and reloads the model bundle, and runs the native <code>Engine</code> on CPU in float64. X and y are independent in the positioning prior. A correlated y coordinate could move when x is conditioned.</p>
+<p>The Gaussian goal uses a normalized density in millimetres. Its target standard deviation sets a precision of 1/SD². We integrate the native x marginal over target ±1 mm. Multiplying the Gaussian prior by the target density independently gives the reference mean and variance. The native Bethe free energy agrees with the negative log predictive density of the target in these units.</p>
+<p>The gauge starts uniform on [0, 10). Each band includes its left endpoint and excludes its right. We integrate the native piecewise-constant posterior over the band. With prior band mass <i>p</i> and outside weight <i>w</i>, the reference normalizer is <span class="equation">Z = p + w(1 − p)</span>, the band mass is <span class="equation">p/Z</span>, and the free energy is <span class="equation">−ln Z</span>. Empty hard support gives Z = 0. All finite checks use an absolute tolerance of 10⁻¹⁰.</p>
+<p>All probabilities describe inferred states. These two models have no actuator, action variable or observed execution outcome.</p>
+<p><a href="evidence.json">Measured values and analytic references (JSON)</a> · <a href="provenance.json">Source and authorship record</a></p>
+</details>
+</main>
+<footer><p id="credit">Gemini 4 Carbon drafted the explanations of goal precision and miss weight. Codex edited the text, ran the native models, and checked each reported value against its analytic reference.</p></footer>
+<div class="sr" role="status" id="announce"></div>
+<script id="evidence" type="application/json">__CONTINUOUS_GOAL_MEASUREMENTS__</script>
+<script>
+"use strict";
+const E = JSON.parse(document.getElementById("evidence").textContent);
+const el = id => document.getElementById(id);
+const pct = x => (100 * x).toFixed(2) + "%";
+const number = x => x.toFixed(3);
+const signed = x => (x < 0 ? "−" : "+") + Math.abs(x);
+const colors = {prior:"#586c71", belief:"#087568", band:"#ae4d21", text:"#425752"};
+let index = 0, timer = null;
+function svg(tag, attrs, text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for (const [k,v] of Object.entries(attrs)) node.setAttribute(k,v);
+  if (text !== undefined) node.textContent=text;
+  el("plot").append(node);
+  return node;
+}
+function line(x1,y1,x2,y2,stroke,extra={}) {
+  svg("line",{x1,y1,x2,y2,stroke,...extra});
+}
+function draw(row,gaussian) {
+  el("plot").replaceChildren();
+  const lo=gaussian?-9:0, hi=gaussian?9:15, top=.55;
+  const X=v=>38+405*(v-lo)/(hi-lo), Y=v=>185-157*v/top;
+  const band=gaussian?row.tolerance_band:row.band;
+  svg("title",{id:"plot-title"},gaussian?"Toolhead x density":"Gauge setting density");
+  svg("desc",{id:"plot-desc"},el("caption").textContent);
+  svg("rect",{x:X(band[0]),width:X(band[1])-X(band[0]),y:25,height:160,fill:"#fbe9dc"});
+  for (const value of [0,.25,.5]) {
+    line(X(lo),Y(value),X(hi),Y(value),"#d5ddd6");
+    svg("text",{x:29,y:Y(value)+4,"text-anchor":"end",fill:colors.text,"font-size":12},String(value));
+  }
+  for (const value of (gaussian?[-8,-4,0,4,8]:[0,2,4,6,8,10,12,14])) {
+    line(X(value),185,X(value),190,colors.text);
+    svg("text",{x:X(value),y:204,"text-anchor":"middle",fill:colors.text,"font-size":12},String(value));
+  }
+  const label=(s,x,y,anchor)=>svg("text",{x,y,"text-anchor":anchor,fill:colors.text,"font-size":12},s);
+  label(gaussian?"Density per mm":"Density per unit",38,15,"start");
+  label(gaussian?"x (mm)":"Gauge setting",443,221,"end");
+  const curve=(mean,sd,color,dash)=>{
+    let d="";
+    for(let i=0;i<=200;i++){
+      const x=lo+(hi-lo)*i/200, z=(x-mean)/sd;
+      const y=Math.exp(-z*z/2)/(sd*Math.sqrt(2*Math.PI));
+      d+=(i?" L":"M")+X(x)+" "+Y(y);
+    }
+    svg("path",{d,fill:"none",stroke:color,"stroke-width":2.8,"stroke-dasharray":dash});
+  };
+  if(gaussian) {
+    curve(E.alignment_prior.mean[0],Math.sqrt(E.alignment_prior.covariance[0][0]),colors.prior,"6 4");
+    curve(row.mean[0],Math.sqrt(row.covariance[0][0]),colors.belief,"none");
+  } else {
+    const prior=E.gauge_prior;
+    line(X(prior.support[0]),Y(prior.density),X(prior.support[1]),Y(prior.density),colors.prior,{"stroke-width":2.5,"stroke-dasharray":"6 4"});
+    if(row.cells.length) {
+      let d="M"+X(prior.support[0])+" "+Y(0);
+      let last=prior.support[0];
+      for(const [a,b,h] of row.cells){
+        if(a>last) d+=" L"+X(last)+" "+Y(0)+" L"+X(a)+" "+Y(0);
+        d+=" L"+X(a)+" "+Y(h)+" L"+X(b)+" "+Y(h);
+        last=b;
+      }
+      d+=" L"+X(last)+" "+Y(0)+" L"+X(prior.support[1])+" "+Y(0);
+      svg("path",{d,fill:"none",stroke:colors.belief,"stroke-width":2.8});
+    }
+  }
+  for (const edge of band) line(X(edge),25,X(edge),185,colors.band,{"stroke-dasharray":"3 4"});
+}
+function values(pairs) {
+  const rows=el("values"); rows.replaceChildren();
+  for (const [key,value] of pairs) {
+    const box=document.createElement("div"), dt=document.createElement("dt"), dd=document.createElement("dd");
+    dt.textContent=key; dd.textContent=value; box.append(dt,dd); rows.append(box);
+  }
+}
+function show(i) {
+  index=i;el("scene").value=String(i);const gaussian=i<3;
+  const r=gaussian?E.alignment[i]:E.gauge[i-3], feasible=r.status==="converged";
+  el("case-name").textContent=gaussian?"Toolhead alignment":"Gauge acceptance";
+  el("title").textContent=gaussian?["Start with a broad x goal","Tighten the same goal","Reverse the target"][i]:
+    ["Give a miss a finite cost","Require the same band","Move the hard band beyond reach"][i-3];
+  el("setup").textContent=gaussian?
+    "The prior puts x at 0 mm with SD 2 mm. The goal places a normalized Gaussian on x at "+signed(r.target)+" mm with SD "+r.goal_sd+" mm.":
+    "The setting starts uniformly distributed on [0, 10). The goal gives weight 1 to settings in ["+r.band.join(", ")+") and "+r.outside_weight+" everywhere else.";
+  el("mass-label").textContent=gaussian?"Posterior within 1 mm of target":"Posterior inside the band";
+  el("mass").textContent=feasible?pct(r.band_mass):"Undefined";
+  el("prior").textContent="Prior probability in this band was "+pct(r.prior_band_mass)+".";
+  el("belief-key").hidden=!feasible;
+  if(gaussian){
+    values([["Goal precision",r.precision+" mm⁻²"],["Posterior x, mean ± SD",number(r.mean[0])+" ± "+number(Math.sqrt(r.covariance[0][0]))+" mm"],["Posterior y, mean ± SD",number(r.mean[1])+" ± "+number(Math.sqrt(r.covariance[1][1]))+" mm"],["Bethe free energy",number(r.bfe)+" nats"]]);
+    el("caption").textContent="The shaded tolerance band spans "+r.tolerance_band.join(" to ")+" mm. Its area under the solid posterior curve is "+pct(r.band_mass)+".";
+    el("takeaway").textContent=i===0?"Use the engineering tolerance to measure alignment. The goal SD describes the width of the target density, while the prior also contributes to the posterior spread.":
+      i===1?gaussianLesson:"Reversing the target mirrors the x belief because its prior is symmetric about zero. The independent y coordinate keeps its prior mean of 2 mm and SD of 3 mm.";
+    el("expression").textContent="goals.var('x')[0].near("+r.target+").prefer(sd="+r.goal_sd+")";
+  }else{
+    values([["Outside miss cost",r.miss_cost===null?"Hard exclusion":number(r.miss_cost)+" nats"],["Outside / inside weight",String(r.outside_weight)],["Native status",r.status],["Bethe free energy",feasible?number(r.bfe)+" nats":"+∞"]]);
+    el("caption").textContent=feasible?"The native posterior assigns "+pct(r.band_mass)+" of its probability to ["+r.band.join(", ")+").":"The prior and the hard band have no overlap. The engine returned infeasible, so there is no posterior curve.";
+    el("takeaway").textContent=i===3?gaugeLesson:i===4?"Use a hard band when every admissible setting must satisfy the limit. The prior gives this band 20% mass, which the engine can condition to 100%.":"Check overlap before setting a hard limit. With zero prior mass in the band, conditioning would require dividing by zero.";
+    el("expression").textContent="goals.var('x').between("+r.band.join(", ")+")"+(r.miss_cost===null?".allow()":".prefer(miss_cost=math.log(4))");
+  }
+  draw(r,gaussian);el("prev").disabled=i===0;el("next").disabled=i===5;
+  el("announce").textContent="Setting "+(i+1)+" of 6. "+el("title").textContent+". "+el("mass-label").textContent+" "+el("mass").textContent+".";
+}
+const gaussianLesson="The zero-centered prior pulls the posterior x mean from the 4 mm target to 3.2 mm. Even with a 1 mm goal SD, only 56.64% of the posterior lies between 3 and 5 mm.";
+const gaugeLesson="Applying quarter weight to the 80% outside the band leaves 20% unnormalized mass outside, equal to the 20% inside. Normalizing gives 50% posterior probability in the band.";
+function stop(){clearInterval(timer);timer=null;el("play").textContent="Play scan";}
+el("scene").onchange=e=>{stop();show(Number(e.target.value));};
+el("prev").onclick=()=>{stop();show(Math.max(0,index-1));};
+el("next").onclick=()=>{stop();show(Math.min(5,index+1));};
+el("play").onclick=()=>{
+  if(timer){stop();return;}
+  if(index===5)show(0);
+  el("play").textContent="Pause";
+  timer=setInterval(()=>{show(index+1);if(index===5)stop();},2800);
+};
+el("broad").textContent=pct(E.alignment[0].band_mass);el("tight").textContent=pct(E.alignment[1].band_mass);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
+show(0);
+</script></body></html>
