@@ -1,0 +1,59 @@
+---
+id: cff-1nhc
+status: open
+deps: []
+links: [cff-ghmd]
+created: 2026-12-03T05:12:29Z
+type: feature
+priority: 2
+assignee: coopwilliams
+tags: [gaussian, hybrid, factors, hierarchy]
+---
+# Support multi-parent continuous and hybrid conditional factors for deep graphs
+
+## Background in Plain English — WHY
+
+On `main`, every continuous Gaussian conditional (`gaussian_linear` and `gaussian_nonlinear`) accepts only one continuous parent variable, and every hybrid switching conditional (`gaussian_mixture_linear`) accepts one continuous parent plus one discrete selector.
+
+When a modeler wants several continuous hidden traits to drive one continuous state or sensor, they must either pack separate variables into one combined vector (losing modular graph edges and independent priors) or chain binary helper factors with artificial noise. When several discrete switches steer a continuous child, the modeler must multiply all discrete state counts into one flat selector variable. Deep continuous and hybrid hierarchies need conditional factors that accept multiple continuous and discrete parent edges directly without vector packing or exponential regime tables.
+
+## Outcomes / Acceptance Criteria — WHAT
+
+1.1 A multi-parent linear-Gaussian factor represents `y = b + sum_{j=1}^m A_j x_j + noise` across two or more distinct Gaussian parent edges with positive-definite innovation covariance.
+1.2 On multi-layer linear-Gaussian factor trees, variable marginals and Bethe free energy match the exact block-joint Gaussian posterior and negative log marginal likelihood within a dtype-scaled tolerance.
+1.3 A factored multi-parent hybrid conditional lets multiple continuous parent edges and/or multiple discrete selector edges steer a Gaussian child with parameter storage and per-update selector work linear in the sum of discrete selector state counts (`sum_j K_j`) at fixed continuous vector dimensions, rather than scaling with the Cartesian product `prod_j K_j` (with polynomial matrix costs in continuous dimension `d` stated separately).
+1.4 Reusing `mixg.py`'s Gaussian first- and second-moment mixture collapse (`docs/DERIVATIONS.md` D3) rather than a general Expectation Propagation engine, every forward, backward, and discrete-selector message and local energy term is derived in `docs/DERIVATIONS.md` and explicitly qualified in `docs/LIMITATIONS.md` as exact for the factored moment-matched Gaussian surrogate (not exact over all `prod_j K_j` joint mixture combinations).
+2.1 Template JSON serialization, `.cffgz` bundles, and plate expansion round-trip multi-parent continuous and hybrid factors without inline parameter arrays.
+3.1 In the hybrid factor, exact log-zero discrete parent states contribute zero mixture weight without `0 * inf` or `NaN`, and empty discrete support reports `RunStatus.INFEASIBLE`; for the pure Gaussian multi-parent factor, discrete zero-support handling is provably `N/A` because Gaussian densities have full continuous support.
+3.2 One or more vacuous (zero-precision) continuous parent cavities remove outgoing precision only along the subspace controlled by those vacuous parents (`range(A_j)`), preserving full informative messages in orthogonal coordinates (for example when independent parents drive separate output coordinates), and improper required combined beliefs report failure and infinite energy.
+3.3 Float32 and float64 updates use square-root, QR, or Schur information-form reductions with `jnp.finfo(dtype)` guards and no literal numeric ridges.
+3.4 Scale checks pass with at least 16 parent edges on one factor and continuous vector dimension at least 64.
+
+## Methodological Suggestions — HOW
+
+These methods are optional suggestions; the implementer may choose another sound design that meets every outcome above.
+
+For `gaussian_multi_linear`, follow `src/cffg/gauss.py`'s rank-safe joint least-squares / left-null-space elimination (or prefix-suffix QR factorization in information/root space) so zero-precision parent cavities project out only their controlled subspaces `range(A_j)` while preserving precision in unaffected coordinates without subtracting infinite covariances. For the factored hybrid conditional (for example `y = b + sum_j A_{j, s_j} x_j + noise`), extend `src/cffg/mixg.py` and `docs/DERIVATIONS.md` D3 by collapsing each other parent's `K_k`-component Gaussian contribution to its mean and covariance before scoring or updating parent `j` across its `K_j` states. If building both the pure Gaussian and hybrid multi-parent families exceeds one context window, split the hybrid family into a dependent child ticket before starting code.
+
+Architecture change-path rows: **New factor or rule family** and **New IR field** (variadic or indexed parent role bindings).
+
+Duplicated execution surfaces checked:
+- `host/JIT`: host propriety checks and JIT-compiled Gaussian/hybrid stage kernels must agree on information parameters, propriety flags, and local energies.
+- `flooding/scheduled`: synchronous sweeps and colored/exact schedules must both execute the new groups, including two-pass exact tree schedules on pure multi-parent linear-Gaussian forests.
+- `single-instance/vmap`: `Colony` batched execution must run the multi-parent Gaussian kernel across batches; document whether the multi-parent hybrid plan supports `vmap` in v1 or matches existing `mixg` batching rules.
+- `current/legacy checkpoint`: deliberately excluded (`N/A`) in v1 because joint MNIW learning over multi-parent matrix tuples is deferred to future work; fixed parameter blobs use standard bundle loading.
+
+## Future work
+
+Conjugate MNIW parameter learning across multiple continuous parent matrices and multi-drive Gaussian gates on `recurrence_link` (`sum_j w_j^T x_j`) are deferred to follow-up tickets. Sibling ticket `cff-ghmd` tracks deep multi-parent discrete factors.
+
+## Definitions
+
+- **Bethe free energy (BFE):** The sum of factor-local energy and entropy terms minus edge-entropy overcounting corrections; on an acyclic linear-Gaussian factor tree it equals minus the log marginal likelihood.
+- **Cavity belief:** The incoming belief on an edge formed by multiplying all incident messages except the factor's own outgoing message.
+- **Information form (`eta`, `Lambda`):** Representing a Gaussian message by its precision matrix `Lambda = Sigma^{-1}` and precision-weighted mean `eta = Lambda mu`, which represents an uninformative vacuous message cleanly as `(0, 0)` and partial subspace information with a positive-semidefinite `Lambda`.
+- **Matrix-Normal Inverse-Wishart (MNIW):** The conjugate prior distribution over a linear-Gaussian factor's transition matrix, offset, and noise covariance.
+- **Moment matching (Gaussian mixture collapse):** Projecting a Gaussian mixture onto the single Gaussian distribution with the same first and second moments, as implemented in `src/cffg/mixg.py` (`docs/DERIVATIONS.md` D3).
+- **QR / Schur reduction:** Numerically stable matrix decompositions for marginalizing Gaussian variables and projecting out vacuous subspaces without inverting singular or ill-conditioned matrices.
+- **Vacuous message:** A zero-precision message carrying no information about a variable.
+- **`vmap`:** JAX's vectorizing transformation for running one compiled kernel across a batch of model instances.
