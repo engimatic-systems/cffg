@@ -34,7 +34,7 @@ The architectural cure is to pad arena and stage capacities to reusable size buc
   1.2.1 Tiny `<= 4`-stage fixtures (T-maze, D1) incur at most `15%` warm-latency overhead versus unbucketed execution.
   1.2.2 Medium 50-to-90-stage models incur at most `1.75x` worst-case warm-latency overhead right above a bucket boundary (`B + 1` active rows).
   1.2.3 Net RSS drift across the 20-edit sequence inside an already-warmed bucket signature is at most `32 MiB`.
-  1.2.4 Peak reverse-mode autodiff RAM under `trust_region` across looped stages stays within `2x` unrolled forward arena state (via stage checkpointing and/or `cff-xo1s`).
+  1.2.4 Peak XLA temporary workspace of a real looped `trust_region` fallback is at most twice the existing unrolled `trust_region` temporary workspace on the same fixture. Report the complete fallback footprint and the difference from the unrolled baseline.
 1.3 The de-risking note verifies the runtime schedule-selection contract when an optional `DATA` port toggles between an observed value and `None` via `bind_data`.
 2.1 Once a capacity and stage bucket signature has been compiled (warmed) once in a process, subsequent structural edits in the 20-edit sequence that remain within that warmed bucket signature trigger zero new XLA compilations on `Engine.run` and `Engine.bfe`.
 2.2 Across 20 sequential within-bucket structural edits and `Engine` rebuilds on the 51-block synthetic wide benchmark, net resident memory (RSS) growth after initial bucket warm-up is at most `32 MiB`.
@@ -87,3 +87,7 @@ Pre-rollout prototype at 51 blocks. The deterministic fixture compiles to 90 per
 **2026-12-09T16:34:06Z**
 
 Separated the derivative residuals from Steihaug workspace. For the first actual trust step on the same 51-block fixture, the distinct derived arrays captured by jax.linearize total 30,555,024 bytes unrolled and 11,311,074 bytes with per-stage checkpointing. The count excludes direct inputs, compile constants and duplicate JAX variables. These logical sizes precede XLA fusion and buffer reuse. Full XLA temporary storage remains 33,482,328 and 23,890,144 bytes respectively. Both proxies independently exceed the 4,879,936-byte absolute target. The benchmark now reports both. Checked the measurement against the known 32-byte saved derivative of an eight-entry sine. Pending Cooper’s choice on the memory requirement.
+
+**2026-12-09T17:10:35Z**
+
+Cooper clarified criterion 1.2.4. The cap is twice unrolled trust_region XLA temporary workspace, 66,964,656 bytes on this 51-block fixture. The checkpointed fallback used 23,890,144 bytes, a reduction of 9,592,184 from the unrolled 33,482,328 bytes. Full process peak RSS was 9.16 GiB vs 3.80 GiB unrolled, including tracing and compilation. The existing solver workspace need not be reduced.
