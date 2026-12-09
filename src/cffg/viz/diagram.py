@@ -47,6 +47,8 @@ GLYPHS = {
     "categorical": "Cat",
     "matrix_cat": "T",
     "transition_mixture": "TM",
+    "noisy_max": "Max",
+    "additive_logit": "Σℓ",
     "equality": "=",
     "dirichlet": "Dir",
     "interval_potential": "φ",
