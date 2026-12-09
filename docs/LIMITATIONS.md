@@ -95,7 +95,8 @@ is outside this factorization; replanning every tick recovers much of it in
 practice but is not the same object. The costly-cue behavioral tier makes this
 boundary executable: the open-loop second-action marginal is not treated as a
 conditional policy, while replanning after the cue chooses the indicated arm
-and improves realized return over the BFE ablation.
+and improves realized return over the BFE ablation. S4 provides a separate
+causal search when callers need a conditional commitment.
 
 **H6. Globalized GFE is still non-convex.** Part II §4.5 documents that the
 naive fixed-point iteration can diverge, and its local Newton solve does not
@@ -479,6 +480,9 @@ actions within each step. Its variational score includes the joint entropy of ad
 It recovers the two-step switch. The method can still miss dependence across
 an intervening action. In the D3.6 example the best Markov approximation gives
 opposite first and third pushes 50% probability against an exact 83.7%.
+A width-three action clique recovers the exact 83.7% on this three-step
+example. Width four also represents the full joint on any four-step chain.
+Longer chains can retain dependencies beyond the chosen clique width.
 Convergence establishes stationarity within the declared approximation.
 At fixed dimensions a sweep scales linearly with horizon. The number of sweeps
 depends on the model. The host solver exposes numerical range failures.
@@ -1009,6 +1013,16 @@ retains its factorization. Inputs must provide proper causal observation
 kernels and finite preferences in [0, 1]. A zero preference at a reached
 history excludes that policy. An observation history of zero physical mass
 has zero cost and no executable action.
+
+The host `ContingentSearch` accepts a categorical controlled hidden-state
+model with up to six reading layers. It returns the D17 MAP commitment and
+its physical expected loss at zero pruning tolerance. Every action expansion
+consumes the modeler's `max_nodes` budget. Dense, fully reachable trees can
+exhaust that budget. A positive `prune_prob_tol` can leave branches open and
+their upper loss bound infinite. A partial policy makes no feasibility claim
+for a skipped branch with a hard exclusion. The actual conditioned belief
+is retained there for `replan_from`. The host search has no serialized
+prefix tables or full-policy Gibbs readout.
 
 With a constant branching factor `B` and `A` actions per stage, depth two
 has `1+B+B²` histories. The largest prefix has `A³` states, and each

@@ -876,7 +876,10 @@ paired admission use the same live-label comparison of A and Q.
 
 For shared per-stage transition matrices and covariances, `hybrid_goal_innovations`
 prepares Gaussian innovation terms and `hybrid_goal_paired` minimizes the
-D3.6 variational objective with a first-order Markov distribution over actions.
+D3.6 variational objective with a first-order Markov distribution over actions
+by default. For clique widths three and four, `hybrid_goal_cliques` conditions
+the innovation moments and backward costs on the suffix of live action labels.
+Successive cliques share their separator marginal.
 It returns named marginals, adjacent pairs, an absolute variational score and
 a convergence status. Work per sweep is linear in horizon at fixed dimensions.
 Paired admission rejects action-dependent A or Q within a stage. The exact
@@ -3189,6 +3192,10 @@ source of truth for readiness, scope, and status.
 - A fixed two-level categorical hierarchy is implemented in §5. Extending the
   binding to continuous states, additional levels or learned transition
   parameters requires corresponding message and ledger rules.
+- `cffg.contingent_search.ContingentSearch` enumerates reachable causal branches
+  directly from normalized transition and sensor tables. Its budget counts
+  action evaluations and its results own the beliefs needed for a conditional
+  replan. D17 derives the loss bounds and commitment.
 - `cffg.models.contingent.build_contingent` expands one or two categorical
   observation layers into action-prefix variables. Copy-and-append transitions
   share the pre-observation actions. Balanced equality trees connect each

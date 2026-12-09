@@ -22,6 +22,22 @@ def _distribution(logits):
     return result
 
 
+def _conditional(log_prior, costs, magnitude):
+    eps = np.finfo(np.float64).eps
+    logits = log_prior - (costs - costs.min(axis=1, keepdims=True))
+    best = np.argmax(logits, axis=1)[:, None]
+    relative = logits - np.take_along_axis(logits, best, axis=1)
+    error = eps * (magnitude + np.take_along_axis(magnitude, best, axis=1))
+    # Large common scores can erase an order-one relative preference.
+    unresolved = error > np.sqrt(eps) * np.maximum(1.0, abs(relative))
+    np.put_along_axis(unresolved, best, False, axis=1)
+    if np.any(unresolved):
+        raise FloatingPointError(
+            "paired goal costs cannot resolve competing action odds"
+        )
+    return _distribution(relative)
+
+
 def _mix(previous, kernel):
     pairs = previous[:, None] * kernel
     if np.any((previous[:, None] > 0) & (kernel > 0) & (pairs == 0)):
@@ -81,11 +97,14 @@ class PairedGoalScore:
             previous_size = prior.size
         return kernels
 
+    def _reachable(self, t, rows, reachable):
+        return np.any(rows[reachable] > 0, axis=0)
+
     def _validated(self, kernels):
         """Normalize numerical input rows; an unreachable row may be unspecified."""
         reachable = np.ones(1, dtype=bool)
         validated = []
-        for rows, prior in zip(kernels, self.priors, strict=True):
+        for t, (rows, prior) in enumerate(zip(kernels, self.priors, strict=True)):
             rows = np.asarray(rows)
             if (
                 rows.shape != (reachable.size, prior.size)
@@ -103,7 +122,7 @@ class PairedGoalScore:
                 raise ValueError(
                     "conditional action rows must be normalized on reachable support"
                 )
-            reachable = np.any(rows[reachable] > 0, axis=0)
+            reachable = self._reachable(t, rows, reachable)
             validated.append(
                 np.divide(
                     rows,
@@ -170,24 +189,12 @@ class PairedGoalScore:
         mass = np.ones(1)
         before = np.zeros((1, self.steps[0].pushes.shape[1]))
         updated = []
-        eps = np.finfo(np.float64).eps
         for step, (linear, offsets, linear_scale, scale) in zip(
             self.steps, tables, strict=True
         ):
             costs = before @ linear.T + offsets
-            logits = step.log_prior - (costs - costs.min(axis=1, keepdims=True))
-            best = np.argmax(logits, axis=1)[:, None]
-            relative = logits - np.take_along_axis(logits, best, axis=1)
             magnitude = abs(before) @ linear_scale.T + scale
-            error = eps * (magnitude + np.take_along_axis(magnitude, best, axis=1))
-            # Large common scores can erase an order-one relative preference.
-            unresolved = error > np.sqrt(eps) * np.maximum(1.0, abs(relative))
-            np.put_along_axis(unresolved, best, False, axis=1)
-            if np.any(unresolved):
-                raise FloatingPointError(
-                    "paired goal costs cannot resolve competing action odds"
-                )
-            kernel = _distribution(relative)
+            kernel = _conditional(step.log_prior, costs, magnitude)
             updated.append(kernel)
             if step.next_map is not None:
                 mass, reverse, _ = _mix(mass, kernel)
@@ -198,6 +205,15 @@ class PairedGoalScore:
     def sweep(self, kernels):
         return self._sweep(self._validated(kernels))
 
+    def _moments(self, t, mass, kernel, before, covariance):
+        step = self.steps[t]
+        mass, reverse, _ = _mix(mass, kernel)
+        mixed = reverse.T @ before
+        centered = before[:, None, :] - mixed
+        covariance = np.einsum("ij,ide->jde", reverse, covariance)
+        covariance += np.einsum("ij,ijd,ije->jde", reverse, centered, centered)
+        return mass, mixed + step.pushes, covariance, float(-mass @ step.log_prior)
+
     def _evaluate(self, kernels):
         mass = np.ones(1)
         dim = self.steps[0].pushes.shape[1]
@@ -205,15 +221,11 @@ class PairedGoalScore:
         covariance = np.zeros((1, dim, dim))
         goal_terms = [self.base_nll]
         action_terms, entropies, relative_terms = [], [], []
-        for step, cost, kernel in zip(self.steps, self.costs, kernels, strict=True):
+        for t, (step, cost, kernel) in enumerate(zip(self.steps, self.costs, kernels, strict=True)):
             entropies.append(float(-mass @ xlogy(kernel, kernel).sum(axis=1)))
-            mass, reverse, _ = _mix(mass, kernel)
-            action_terms.append(float(-mass @ step.log_prior))
-            mixed = reverse.T @ before
-            centered = before[:, None, :] - mixed
-            covariance = np.einsum("ij,ide->jde", reverse, covariance)
-            covariance += np.einsum("ij,ijd,ije->jde", reverse, centered, centered)
-            predicted = mixed + step.pushes
+            mass, predicted, covariance, action_cost = self._moments(
+                t, mass, kernel, before, covariance)
+            action_terms.append(action_cost)
             shift = predicted @ step.observation.T
             error = step.error - shift
             squared = np.sum((error @ step.precision) * error, axis=1)
@@ -301,7 +313,7 @@ class PairedGoalScore:
 
 
 @np.errstate(over="raise", invalid="raise", divide="raise", under="ignore")
-def solve_paired(chain, max_sweeps):
+def solve_paired(chain, max_sweeps, clique_width=2):
     """Optimize the Markov action law, returning the last evaluated iterate."""
     if isinstance(max_sweeps, (bool, np.bool_)):
         raise ValueError("max_sweeps must be a nonnegative integer")
@@ -311,7 +323,12 @@ def solve_paired(chain, max_sweeps):
         raise ValueError("max_sweeps must be a nonnegative integer") from error
     if budget < 0:
         raise ValueError("max_sweeps must be a nonnegative integer")
-    model = PairedGoalScore(chain)
+    if clique_width == 2:
+        model = PairedGoalScore(chain)
+    else:
+        from cffg.hybrid_goal_cliques import CliqueGoalScore
+
+        model = CliqueGoalScore(chain, clique_width)
     kernels = model.initial()
     (goal, action, entropy), previous = model._evaluate(kernels)
     trace = [math.fsum((goal, action, -entropy))]
@@ -333,11 +350,18 @@ def solve_paired(chain, max_sweeps):
         previous, kernels = current, updated
         if converged:
             break
-    probabilities, logs, pairs = model._readouts(kernels)
+    if clique_width == 2:
+        probabilities, logs, pairs = model._readouts(kernels)
+        first = model.selectors[0]
+        cliques = {(first,): probabilities[first], **pairs}
+    else:
+        probabilities, logs, pairs, cliques = model.readouts(kernels)
     return PairedHybridGoalPlan(
         action_probabilities=probabilities,
         action_log_probabilities=logs,
         pair_probabilities=pairs,
+        clique_probabilities=cliques,
+        clique_width=clique_width,
         expected_goal_nll=goal,
         expected_action_nll=action,
         path_entropy=entropy,
