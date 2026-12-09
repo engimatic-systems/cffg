@@ -26,9 +26,7 @@ from jax.extend.core import Literal
 import numpy as np
 
 from benchmark_ordinary_iteration import compile_log
-from wide_stage_loop import bucketed_loop, staged_loop
-from wide_sparse_stages import sparse_loop
-from wide_bucket_ledger import bucket_ledger
+from wide_stage_loop import staged_loop
 from wide_graph_fixture import blocks, edit_sequence, wide_window
 
 from cffg import Engine, compile_template
@@ -124,14 +122,12 @@ def measure(args, profile):
     bindings = {p.name: 0 for p in template.ports.values() if p.role.value == "data"}
     with compile_log(jax) as events:
         start = perf_counter()
-        experiments = {"sparse": sparse_loop, "bucketed": bucketed_loop,
-                       "loop": partial(staged_loop, checkpoint=False),
+        experiments = {"loop": partial(staged_loop, checkpoint=False),
                        "checkpointed": partial(staged_loop, checkpoint=True)}
         schedule = nullcontext()
         if args.stages in experiments:
             schedule = patch("cffg.schedule_program.make_propagate", experiments[args.stages])
-        ledger = patch("cffg.engine._make_bfe", bucket_ledger) if args.packed_ledger else nullcontext()
-        with schedule, ledger:
+        with schedule:
             engine = Engine(compile_template(template, arrays=arrays), cut_observed_data=args.cut_observed_data,
                             bucket_policy="auto" if args.stages == "auto" else "none")
         state = engine.bind_data(engine.init_state(), bindings)
@@ -203,11 +199,10 @@ def main():
     parser.add_argument("--cut-observed-data", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--budget", type=int, default=200)
     parser.add_argument("--tol", type=float, default=1e-9)
-    parser.add_argument("--packed-ledger", action="store_true", help="use the bucketed fixture ledger")
     parser.add_argument("--edits", action="store_true")
     parser.add_argument("--warm-revisions", type=int, nargs="+", default=[],
                         help="warm representative bucket signatures before measuring edits (0 is the base)")
-    parser.add_argument("--stages", choices=("auto", "unrolled", "loop", "checkpointed", "bucketed", "sparse"), default="auto")
+    parser.add_argument("--stages", choices=("auto", "unrolled", "loop", "checkpointed"), default="auto")
     parser.add_argument("--trust-memory", action="store_true", help="measure XLA buffers during an actual fallback")
     parser.add_argument("--gradient", action="store_true", help="request exact root diagnostics on supporting versions")
     parser.add_argument("--output", type=Path, required=True)
@@ -226,7 +221,7 @@ def main():
     logging.getLogger("jax").propagate = False
     profile = blocks(args.blocks)
     records = []
-    report = dict(case=args.case, packed_ledger=args.packed_ledger, stage_execution=args.stages, blocks=args.blocks, solver=args.solver, budget=args.budget,
+    report = dict(case=args.case, stage_execution=args.stages, blocks=args.blocks, solver=args.solver, budget=args.budget,
                   jax=jax.__version__, tol=args.tol, revisions=records)
     revisions = (profile, *(edit_sequence(profile) if args.edits else ()))
     if args.warm_revisions:
