@@ -34,3 +34,7 @@ Which Wren port segments are authoritative? arena.data_slots and StateLifecycle.
 **2026-12-09T17:18:05Z**
 
 Implemented exact observed forests, external-port dispatch and Colony selection. Four focused tests passed in 6.34 s, including positive, sparse, contradictory, vacuous and float32 inputs. On the small two-reading example, observing 0 gives -log(0.36); observing 1 gives -log(0.26). Rebinding after an inferred zero now agrees with a fresh solve. The wide 51-block comparison is running before choosing stage fusion.
+
+**2026-12-09T17:23:25Z**
+
+The 51-block wide perception model converged with identical energy 81.23005135407297 in nine colored sweeps or one conditioned pass. Fusing all 260 conditioned stages into one executable cost 135.36 s cold versus 9.96 s for colored; warm medians were 10.79 ms and 24.32 ms. Replaced whole-graph fusion on wide forests with reusable local categorical updates and independently compiled support, flooding certificate and the existing free-energy callable. The 5-row padded-stage regression preserves all active and unwritten coordinates. All five focused tests pass. Final cold timings for the separated kernels follow.

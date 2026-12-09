@@ -80,3 +80,29 @@ def test_colony_members_choose_schedules_from_their_own_clamps():
         assert results[member].status == ref.status == RunStatus.CONVERGED
         assert results[member].iterations == ref.iterations
         np.testing.assert_allclose(results[member].state.messages, ref.state.messages)
+
+
+def test_partially_filled_categorical_stage_preserves_unwritten_slots():
+    from cffg.execution.categorical_stages import categorical_propagate
+    from cffg.schedule import BatchStage
+    from cffg.schedule_program import make_propagate
+
+    graph = _Graph("five active matrix rows")
+    for i in range(6):
+        edges = {"out": (f"y{i}", 3), "in": (f"x{i}", 2)}
+        graph.factor(f"sensor{i}", "matrix_cat", edges, param_blobs={
+            "matrix": graph.blob(f"A{i}", [[1, 0], [0, 0.25], [0, 0.75]])})
+        graph.port(f"Y{i}", f"y{i}", 3, PortRole.DATA)
+        graph.port(f"X{i}", f"x{i}", 2, PortRole.DATA)
+    template, _ = graph.materialize()
+    arena = compile_template(template, arrays=graph.arrays)
+    engine = Engine(arena)
+    state = engine.bind_data(engine.init_state(), {f"X{i}": i % 2 for i in range(6)})
+    group = next(i for i, g in enumerate(arena.groups) if g.type == "matrix_cat")
+    stages = (BatchStage("disc", group, np.array([5, 3, 0, 2, 4])),)
+    args = (state.messages, state.g_eta, state.g_lam, state.ef_eta, state.g_obs,
+            state.g_mask, state.ef_obs, state.ef_mask, state.params)
+    result = categorical_propagate(arena, stages)(*args)
+    reference = make_propagate(arena, stages)(*args)
+    np.testing.assert_array_equal(result[0], reference[0])
+    np.testing.assert_array_equal(result[-1], reference[-1])

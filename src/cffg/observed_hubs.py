@@ -8,11 +8,12 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg.compiled import NEG
+from cffg.execution.categorical_stages import categorical_propagate
 from cffg.runtime_types import _replace
 from cffg.schedule import (
     Schedule, _compile_rounds, _island_nodes_and_links, _round_stages, build_rounds,
 )
-from cffg.schedule_program import make_exact_unit, make_propagate
+from cffg.schedule_program import make_exact_unit, make_propagate, make_support_check
 
 
 class ObservedHubs:
@@ -88,6 +89,11 @@ class ObservedHubs:
                        + _compile_rounds(forest[::-1]) + _compile_rounds(hubs[::-1]))
         schedule = Schedule("two_pass", reason="observed DATA: " + ", ".join(ports),
                             stages=stages, rounds=len(hubs) + len(forest))
+        if len(stages) > 16:
+            propagate = categorical_propagate(self.arena, stages)
+            unit = make_exact_unit(self.arena, propagate, self.raw_step, self.energy,
+                                   support_check=eqx.filter_jit(make_support_check(self.arena)))
+            return schedule, unit
         propagate = make_propagate(self.arena, stages)
         unit = make_exact_unit(self.arena, propagate, self.raw_step, self.energy)
         return schedule, eqx.filter_jit(unit)
