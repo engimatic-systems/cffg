@@ -13,10 +13,18 @@ from cffg.models.factored import _Graph
 def shared_sensor(first, second):
     graph = _Graph("two readings of one hidden cause")
     for name, matrix in (("f", first), ("g", second)):
-        graph.factor(name, "matrix_cat", {"in": ("z", 2), "out": ("x", 2)},
-                     param_blobs={"matrix": graph.blob(name, matrix)})
-    graph.factor("prior", "categorical", {"out": ("z", 2)},
-                 param_blobs={"statistic": graph.blob("p", [0.4, 0.6])})
+        graph.factor(
+            name,
+            "matrix_cat",
+            {"in": ("z", 2), "out": ("x", 2)},
+            param_blobs={"matrix": graph.blob(name, matrix)},
+        )
+    graph.factor(
+        "prior",
+        "categorical",
+        {"out": ("z", 2)},
+        param_blobs={"statistic": graph.blob("p", [0.4, 0.6])},
+    )
     graph.port("X", "x", 2, PortRole.DATA)
     template, edges = graph.materialize()
     return template, graph.arrays, edges["factor", "prior", "out"]
@@ -82,27 +90,26 @@ def test_colony_members_choose_schedules_from_their_own_clamps():
         np.testing.assert_allclose(results[member].state.messages, ref.state.messages)
 
 
-def test_partially_filled_categorical_stage_preserves_unwritten_slots():
-    from cffg.execution.categorical_stages import categorical_propagate
-    from cffg.schedule import BatchStage
-    from cffg.schedule_program import make_propagate
+def test_runtime_parameter_replacement_reindexes_supported_tuples():
+    from dataclasses import replace
 
-    graph = _Graph("five active matrix rows")
-    for i in range(6):
-        edges = {"out": (f"y{i}", 3), "in": (f"x{i}", 2)}
-        graph.factor(f"sensor{i}", "matrix_cat", edges, param_blobs={
-            "matrix": graph.blob(f"A{i}", [[1, 0], [0, 0.25], [0, 0.75]])})
-        graph.port(f"Y{i}", f"y{i}", 3, PortRole.DATA)
-        graph.port(f"X{i}", f"x{i}", 2, PortRole.DATA)
-    template, _ = graph.materialize()
-    arena = compile_template(template, arrays=graph.arrays)
-    engine = Engine(arena)
-    state = engine.bind_data(engine.init_state(), {f"X{i}": i % 2 for i in range(6)})
-    group = next(i for i, g in enumerate(arena.groups) if g.type == "matrix_cat")
-    stages = (BatchStage("disc", group, np.array([5, 3, 0, 2, 4])),)
-    args = (state.messages, state.g_eta, state.g_lam, state.ef_eta, state.g_obs,
-            state.g_mask, state.ef_obs, state.ef_mask, state.params)
-    result = categorical_propagate(arena, stages)(*args)
-    reference = make_propagate(arena, stages)(*args)
-    np.testing.assert_array_equal(result[0], reference[0])
-    np.testing.assert_array_equal(result[-1], reference[-1])
+    t, a, latent = shared_sensor(np.eye(2), np.eye(2))
+    engine = Engine(compile_template(t, arrays=a))
+    reference = Engine(engine.arena, cut_observed_data=False)
+    state = engine.bind_data(engine.init_state(), {"X": 1})
+    first = engine.run(state, 50, tol=1e-8)
+    assert first.status == RunStatus.CONVERGED
+    group = next(g for g in engine.arena.groups if g.type == "matrix_cat")
+    path = dict(group.parameter_paths)["logf"]
+    params = dict(state.params)
+    # Open one previously forbidden likelihood at each sensor.
+    params[path] = params[path].at[:, 1, 0].set(np.log(0.4)).at[:, 0, 0].set(np.log(0.6))
+    changed = replace(state, params=params)
+    second = engine.run(changed, 80, tol=1e-8)
+    check = reference.run(changed, 80, tol=1e-8)
+    assert second.status == check.status == RunStatus.CONVERGED
+    assert engine.bfe(second.state) == pytest.approx(reference.bfe(check.state))
+    np.testing.assert_allclose(
+        engine.marginals(second.state)[latent], reference.marginals(check.state)[latent]
+    )
+    assert engine.bfe(first.state) == pytest.approx(-np.log(0.6))
