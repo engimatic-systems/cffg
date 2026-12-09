@@ -268,8 +268,8 @@ def outer_phases(
     device_candidate = None
     if stage_kernel is not None and candidate_budget:
         device_candidate, candidate_context = stage_kernel(chart, candidate_limit)
-    while candidate_iterations < candidate_budget:
-        if device_candidate is not None:
+    while candidate_budget:
+        if device_candidate is not None and candidate_iterations < candidate_budget:
             result = yield ChartCall(device_candidate, (
                 current, mapped, jnp.asarray(local_residual),
                 candidate_context, jnp.int32(candidate_budget - candidate_iterations),
@@ -279,7 +279,7 @@ def outer_phases(
             outer_map_evaluations += int(result.maps)
             proposed, successor = jax.tree.map(jnp.asarray, (result.current, result.mapped))
             inner = result.inner
-            if count and bool(result.advance) and candidate_iterations + count < candidate_budget:
+            if count and bool(result.advance):
                 # Recheck the terminal candidate with the standalone undamped map.
                 # Batch fusion can round a boundary differently from a single sweep.
                 successor, inner, code, _ = map_evidence(outer_map(proposed))
@@ -293,8 +293,6 @@ def outer_phases(
             current, mapped = proposed, successor
             inner_residual = float(inner)
             deltas.extend(np.asarray(result.deltas)[:count].tolist())
-            if candidate_iterations == candidate_budget:
-                break
 
         raw_residual = _array_delta(current, mapped)
         if raw_residual <= effective_tol:
@@ -363,6 +361,8 @@ def outer_phases(
                     linear_iterations, solver_compilations,
                 )
 
+        if candidate_iterations == candidate_budget:
+            break
         next_arrays = OuterArrays(
             *(0.5 * left + 0.5 * right
               for left, right in zip(current, mapped))

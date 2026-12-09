@@ -371,6 +371,9 @@ def test_positive_sensor_candidate_skips_only_the_unrequested_gradient(schedule,
             pytest.fail("certified candidate requested the derivative kernel plan")
         patch.setattr(engine, "_outer_kernel_plan", forbidden)
         root = engine.run(state, 128, tol=1e-8, outer_solver=solver)
+        # The last damped sweep can be the first certifiable one.
+        boundary = engine.run(state, 2 * root.iterations, tol=1e-8, outer_solver=solver)
+        assert boundary.iterations == root.iterations and boundary.outer_gradient_norm is None
     exact = engine.run(state, 128, tol=1e-8, outer_solver=solver, compute_root_gradient=True)
     assert root.status is exact.status is RunStatus.CONVERGED
     assert root.termination_reason == exact.termination_reason
