@@ -112,6 +112,7 @@ from cffg.runtime_types import (
     _replace as _replace,  # noqa: PLC0414
 )
 from cffg.schedule import Schedule, eliminated_slot_sets
+from cffg.observed_hubs import ObservedHubs
 from cffg.schedule_program import ScheduleProgram, build_schedule_program
 
 
@@ -143,6 +144,7 @@ class Engine:
         arena: Arena,
         schedule: str | Schedule = "auto",
         *,
+        cut_observed_data: bool = True,
         mu3_samples: int = 256,
         mu3_min_ess_fraction: float = 0.1,
     ):
@@ -182,6 +184,12 @@ class Engine:
         )
         self._schedule_program = program
         self.schedule = program.schedule
+        self._observed_hubs = None
+        if (cut_observed_data and schedule == "auto" and program.schedule.kind == "colored"
+                and arena.data_slots and not arena.gauss_groups and not arena.ef_groups):
+            hubs = ObservedHubs(arena, program.step, self._bfe)
+            if hubs.ports:
+                self._observed_hubs = hubs
         self._step = program.step
         self._iter_step = program.iter_step
         self._propagate = program.propagate
@@ -341,7 +349,22 @@ class Engine:
         None clears their masks while retaining the cached values. Invalid input
         leaves the supplied state intact.
         """
-        return self._state_lifecycle.bind_data(state, observations)
+        bound = self._state_lifecycle.bind_data(state, observations)
+        if self._observed_hubs is not None:
+            return self._observed_hubs.reset_changed_evidence(
+                state, bound, observations, self._state_lifecycle
+            )
+        return bound
+
+    def schedule_for(self, state: State) -> Schedule:
+        """Schedule selected by the state's current external DATA bindings."""
+        selected = self._conditioned_exact(state)
+        return self.schedule if selected is None else selected[0]
+
+    def _conditioned_exact(self, state):
+        if self._observed_hubs is not None:
+            return self._observed_hubs.for_mask(self._observed_hubs.mask(state))
+        return None
 
     # -- execution --------------------------------------------------------
 
@@ -472,6 +495,10 @@ class Engine:
             harden_last = 0
         if self._can_run_exact(n_iters, damp, harden_last):
             return self._run_exact(state, tol)
+        if self._observed_hubs is not None and n_iters > 0 and damp == 0 and not harden_last:
+            selected = self._conditioned_exact(state)
+            if selected is not None:
+                return self._run_exact(state, tol, unit=selected[1])
         has_gfe = bool(
             self.arena.gfe_groups
             or self.arena.gfe_tm_groups
@@ -611,9 +638,10 @@ class Engine:
             mu3_statuses=mu3_statuses,
         )
 
-    def _run_exact(self, state: State, tol: float | None) -> RunResult:
+    def _run_exact(self, state: State, tol: float | None, *, unit=None) -> RunResult:
         outcome = ExactRunStrategy(
-            self._exact_unit, self.arena.semiring, self._state_is_finite, self.objective
+            self._exact_unit if unit is None else unit, self.arena.semiring,
+            self._state_is_finite, self.objective
         ).run(state, tol)
         return run_results.finalize_exact(outcome, factor_names=self._failure_names)
     @staticmethod

@@ -132,7 +132,7 @@ def measure(args, profile):
             schedule = patch("cffg.schedule_program.make_propagate", experiments[args.stages])
         ledger = patch("cffg.engine._make_bfe", bucket_ledger) if args.packed_ledger else nullcontext()
         with schedule, ledger:
-            engine = Engine(compile_template(template, arrays=arrays))
+            engine = Engine(compile_template(template, arrays=arrays), cut_observed_data=args.cut_observed_data)
         state = engine.bind_data(engine.init_state(), bindings)
         memory = measure_trust_workspace(engine, state) if args.trust_memory else None
         built = perf_counter()
@@ -162,7 +162,8 @@ def measure(args, profile):
                 raise RuntimeError("warm run changed the status or free energy")
     record = dict(
         stages=len(engine.schedule.stages), prime_stages=len(engine.schedule.prime_stages),
-        schedule=engine.schedule.kind, gfe_nodes=sum(len(g.members) for g in engine.arena.gfe_groups),
+        schedule=engine.schedule_for(state).kind, selected_stages=len(engine.schedule_for(state).stages),
+        gfe_nodes=sum(len(g.members) for g in engine.arena.gfe_groups),
         status=result.status.value, termination=result.termination_reason.value,
         iterations=result.iterations, accepted=result.accepted_steps, rejected=result.rejected_steps,
         linear_iterations=result.linear_iterations, solver_compilations=result.solver_compilations,
@@ -192,7 +193,8 @@ def main():
     parser.add_argument("case", choices=("perception", "planning", "tmaze", "d1"))
     parser.add_argument("--blocks", type=int, default=51)
     parser.add_argument("--warm", type=int, default=3)
-    parser.add_argument("--solver", choices=("picard", "trust_region"), default="trust_region")
+    parser.add_argument("--solver", choices=("auto", "picard", "trust_region"), default="auto")
+    parser.add_argument("--cut-observed-data", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--budget", type=int, default=200)
     parser.add_argument("--tol", type=float, default=1e-9)
     parser.add_argument("--packed-ledger", action="store_true", help="use the bucketed fixture ledger")

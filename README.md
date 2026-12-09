@@ -391,6 +391,11 @@ For reusable structure:
   and 4,096 port records. Direct compilation built the 4,096 named DATA
   ports and 16,384 message slots from the shared pixel declaration, with
   zero copies of those records.
+- A hard categorical DATA reading can make a cyclic BP graph into a forest.
+  `engine.schedule_for(state)` shows the schedule for that state's readings.
+  Clearing a reading with `bind_data(state, {"port": None})` restores the
+  schedule appropriate to the remaining observations. Use
+  `Engine(arena, cut_observed_data=False)` to keep the original schedule.
 - The exact schedule recognizes repeated discrete HMM slices with square transition
   and emission matrices, ternary state equalities, and DATA emission ports. Its
   forward and backward scans return every directed message for the usual

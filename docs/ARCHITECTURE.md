@@ -688,6 +688,16 @@ Compilation has two phases, mirroring PGMax:
    Structure edits rebuild the arena and compiled functions; observations and
    parameters are state inputs. Static shapes throughout.
 
+For an ordinary categorical BP graph, a hard observation at a leaf of an
+equality tree fixes the common label. `ObservedHubs` inspects the external
+DATA messages in the supplied state. If removing the observed equality trees
+leaves a forest, the schedule sends each reading outward, solves the forest,
+and returns all likelihood messages toward the observed ports. The original
+factor and edge ledger, support check and flooding certificate verify the
+reconstructed messages. The schedule cache keys on the set of observed ports.
+Colony partitions members by that set. A changed reading releases inferred
+exact zeros before the next solve while preserving all external observations.
+
 Grounding derives variable degree and port incidence in linear passes over the
 factor endpoints and ports. Validation owns the port invariant; arena layout
 derives the same transient indexes for conditioned-output checks and dangling
