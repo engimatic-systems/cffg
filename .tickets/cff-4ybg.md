@@ -46,3 +46,7 @@ Seven warm samples in separate, idle CPU processes: the public colored baseline 
 **2026-12-09T17:41:54Z**
 
 Cooper set the release condition: enable DATA cuts only if reusable kernels beat the 9.96 s original cold result (or a shorter gated schedule wins both cold and warm), otherwise remove them. The combined prototype reached 6.79 s with matching energy. Integrated the shared packed tuple traversal, independent flooding certificate, complete support predicate and reused ledger on the public path. Removed the 15.95 s per-factor implementation. A parameter replacement that opens a new state reindexes its support and round-trips a previous State. Final standalone timing and gate follow.
+
+**2026-12-09T17:47:40Z**
+
+Cooper set a 9.96 s cold cutoff for the default. Clean-process 51-block public perception: 1.722998 s cold, 21.6501 ms median of seven warm runs, one certified pass, physical BFE 81.230051354073. The same-host unconditioned reference took 10.388 s / 25.73 ms / nine sweeps. The qualifying packed DATA schedule is enabled by default. Final full suite next.
