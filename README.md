@@ -348,9 +348,9 @@ The shipped factor vocabulary is:
 |---|---|---|
 | Discrete | `categorical`, `matrix_cat`, `transition_mixture`, `noisy_max`, `additive_logit`, `dirichlet`, `equality` | Priors, transitions, multi-parent conditionals, parameter edges, copies |
 | Hard constraint | `alldifferent`, `exactly_k`, `at_most_k`, `table` | Exact indicator potentials with combinatorial message rules |
-| Gaussian | `gaussian`, `gaussian_linear`, `gaussian_nonlinear` | Priors, affine conditionals, registered nonlinear means |
+| Gaussian | `gaussian`, `gaussian_linear`, `gaussian_affine`, `gaussian_nonlinear` | Priors, affine conditionals, registered nonlinear means |
 | Scalar exponential family | `gamma`, `beta`, `poisson_obs`, `bernoulli_obs` | Conjugate positive-rate and probability models with conditioned observations |
-| Hybrid | `gaussian_mixture`, `gaussian_mixture_linear`, `recurrence_link`, `gaussian_prec` | Switching Gaussian factors, recurrent logits, uncertain precision |
+| Hybrid | `gaussian_mixture`, `gaussian_mixture_linear`, `gaussian_affine_mixture`, `recurrence_link`, `gaussian_prec` | Switching Gaussian factors, recurrent logits, uncertain precision |
 
 The four serialized constraint kinds are `delta`, `mean_field`,
 `p_substitution`, and `moment_matching`. Endpoint moment matching must name the

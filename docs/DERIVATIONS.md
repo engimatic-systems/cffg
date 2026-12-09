@@ -5185,8 +5185,13 @@ restored when returning to the physical units. For proper inputs the
 last determinant is one. On a singular face its factors are the nonzero
 eigenvalues of $L^{-1}BB^T L^{-T}$. If their number is smaller than the
 number of free incoming coordinates, the combined belief is improper and
-the node energy is infinite. The implementation uses scale-relative rank
-decisions from the active dtype, Cholesky solves and output-size matrices.
+the node energy is infinite. Numerically, QR compresses the null-direction
+equations and their tilts together as each parent enters the sum. An SVD of
+the whitened design determines rank using a dtype-relative tolerance on
+singular values before they are squared. This preserves resolvable,
+nearly parallel directions in float32. A roundoff bound on each
+matrix-vector product identifies null axes annihilated by their transform.
+All solves and compressed designs use output-size matrices.
 For $m$ equal-width, $d$-dimensional parents, the local computation uses
 $O(m d^3)$ arithmetic and $O(m d^2)$ storage. The standard edge entropy
 corrections give $-\log Z$ on linear Gaussian trees.
@@ -5229,4 +5234,6 @@ The respective matrix costs are $O(d^3)$ and $O(d^2)$ per component.
 The executable authorities in `tests/test_multiparent_gaussian.py` cover a
 two-layer block posterior, rotated message algebra through a free direction,
 an improper unanchored cycle, exact selector zeros, the projected and physical
-mixture scores, 16 vector parents and 16 selectors.
+mixture scores, 16 vector parents and 16 selectors. The rank regressions cover
+nearly parallel free directions in float32 and a transform that annihilates
+a null axis in float64.
