@@ -24,6 +24,8 @@ def discrete_zero_support(
         for support in incoming[1:]:
             joint = joint & support
         return ~jnp.all(jnp.any(joint, axis=-1))
+    if plan.kernel.binding.supported is not None:
+        return ~jnp.all(plan.kernel.binding.supported(incoming, params, plan.cards))
     n = len(plan.members)
     support = log_support(discrete_potential(plan, params))
     for role, card in enumerate(plan.cards):

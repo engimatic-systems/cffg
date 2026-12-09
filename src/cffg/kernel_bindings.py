@@ -89,6 +89,8 @@ class DiscreteBinding(ImmutableRecord):
     bp: DiscreteMode
     vmp: DiscreteMode | None = None
     semirings: frozenset[str] = frozenset({"sum", "max"})
+    # Optional Boolean support reduction for a factored potential, [M] per group.
+    supported: Callable | None = None
     arena: str = field(default="discrete", init=False)
 
     @property
