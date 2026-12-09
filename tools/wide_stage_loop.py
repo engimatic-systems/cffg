@@ -13,6 +13,7 @@ import numpy as np
 from jax.scipy.special import logsumexp
 
 from cffg.compiled import NEG
+from cffg.execution.categorical_program import capacity
 from cffg.execution.failures import FailureIndex
 from cffg.failure_facts import empty_failure, first_failure, local_failure, nonfinite_rows
 from cffg.schedule import BatchStage
@@ -45,17 +46,6 @@ def staged_loop(arena, stages, executors, *, checkpoint, unroll_limit=4, **kwarg
     propagate.scan_registerized = ()
     propagate.hmm_fused = ()
     return propagate
-
-
-def capacity(n):
-    """Capacities at each power of two and the midpoint to the next."""
-    if n <= 1:
-        return 1
-    floor = 1 << (int(n).bit_length() - 1)
-    for limit in (floor, floor + floor // 2, 2 * floor):
-        if n <= limit:
-            return limit
-    raise ValueError(f"no bucket for {n}")
 
 
 def bucketed_loop(arena, stages, executors, *, unroll_limit=4, **kwargs):

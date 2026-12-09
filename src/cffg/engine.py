@@ -113,6 +113,7 @@ from cffg.runtime_types import (
 )
 from cffg.schedule import Schedule, eliminated_slot_sets
 from cffg.observed_hubs import ObservedHubs
+from cffg.execution.categorical_planning import BucketedPlanning, validate_policy
 from cffg.schedule_program import ScheduleProgram, build_schedule_program
 
 
@@ -145,9 +146,12 @@ class Engine:
         schedule: str | Schedule = "auto",
         *,
         cut_observed_data: bool = True,
+        bucket_policy: str = "auto",
+        stage_unroll_limit: int = 4,
         mu3_samples: int = 256,
         mu3_min_ess_fraction: float = 0.1,
     ):
+        validate_policy(bucket_policy, stage_unroll_limit)
         if mu3_samples <= 0:
             raise ValueError("mu3_samples must be positive")
         if not 0.0 < mu3_min_ess_fraction <= 1.0:
@@ -178,16 +182,23 @@ class Engine:
         raw_bfe = _make_bfe(arena)
         self._ledger = ObjectiveLedger(arena, raw_bfe)
         self._bfe = eqx.filter_jit(raw_bfe)
+        def bucketed(schedule):
+            return bucket_policy == "auto" and BucketedPlanning.supports(arena, schedule, stage_unroll_limit)
+
         program = build_schedule_program(
             arena, schedule, SCHEDULED_EXECUTORS,
-            make_sweep=make_sweep, free_energy=raw_bfe,
+            make_sweep=make_sweep, free_energy=raw_bfe, checkpoint_if=bucketed,
         )
+        self._bucketed = BucketedPlanning(arena, program) if bucketed(program.schedule) else None
+        if self._bucketed is not None:
+            self._bfe = self._bucketed.energy(self._bfe)
+            program = self._bucketed.schedule()
         self._schedule_program = program
         self.schedule = program.schedule
         self._observed_hubs = None
         if (cut_observed_data and schedule == "auto" and program.schedule.kind == "colored"
                 and arena.data_slots and not arena.gauss_groups and not arena.ef_groups):
-            hubs = ObservedHubs(arena, program.step, self._bfe)
+            hubs = ObservedHubs(arena, program.step, self._bfe, bucket_policy, stage_unroll_limit)
             if hubs.ports:
                 self._observed_hubs = hubs
         self._step = program.step
@@ -612,6 +623,8 @@ class Engine:
             hardening=tuple(self.arena.delta_slot_groups),
             eliminated=self._outer_eliminated,
             root_certificate=None if compute_root_gradient else CategoricalRootCertificate.from_engine(self),
+            host_categorical=(not compiled and self._bucketed is not None
+                              and self._bucketed.usable(states[0].messages, states[0].params)),
             kernel_provider=self._outer_kernel_plan,
             stage_kernel=self._outer_kernels.stage if compiled else None, ledger=self._bfe,
             iter_step=self._iter_step,
@@ -651,6 +664,8 @@ class Engine:
         return state_is_finite(state)
 
     def _has_zero_support(self, state: State) -> bool:
+        if self._bucketed is not None and self._bucketed.usable(state.messages, state.params):
+            return not self._bucketed.supported(state.messages, state.params)
         return self._checks.has_zero_support(state)
 
     # -- readouts ---------------------------------------------------------

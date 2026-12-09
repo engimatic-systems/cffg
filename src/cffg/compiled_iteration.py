@@ -91,6 +91,11 @@ class CompiledIteration:
         self.is_max = engine.arena.semiring == "max"
         self.objective = engine.objective if self.is_max else None
         self.allow_undefined = allows_initial_undefined_energy(engine.arena)
+        self._bucket_engine = (
+            engine if getattr(engine, "_bucketed", None) is not None
+            and all(a is b for a, b in zip(hooks[:3], engine._ordinary_hooks, strict=True))
+            and hooks[3:] == (None, None) else None
+        )
         self._index_engine = engine if allow_indexed else None
         self._indexed = None
         controls = ("n_iters", "harden_last", "defer_hard", "damp")
@@ -283,6 +288,14 @@ class CompiledIteration:
         return p.state, facts
 
     def run_single(self, state, *, n_iters, damp, harden_last, tol):
+        engine = self._bucket_engine
+        if engine is not None and engine._bucketed.usable(state.messages, state.params):
+            from cffg.iteration import run_iterations
+            return run_iterations(
+                state, engine._iteration_program(), services=engine._iteration_services(),
+                policy=engine._iteration_policy(state, tol), n_iters=n_iters,
+                damp=damp, harden_last=harden_last,
+            )
         state, facts = self._execute(state, tolerance(state.messages.dtype, tol), damp,
                                      n_iters, harden_last, batched=False)
         return _host_outcome(state, facts)

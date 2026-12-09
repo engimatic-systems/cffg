@@ -49,6 +49,7 @@ class OuterTrustRegionStrategy:
     adaptive_gaussian: bool = False
     startup: StartupProgram | None = None
     root_certificate: CategoricalRootCertificate | None = None
+    host_categorical: bool = False
     stage_kernel: Callable | None = None
     ledger: Callable | None = None
 
@@ -313,6 +314,7 @@ class OuterTrustRegionStrategy:
                             chart, state, hard_blocks
                         ),
                         root_certificate=certificate,
+                        host_categorical=self.host_categorical,
                         candidate_limit=(
                             0 if self.adaptive_gaussian or self.services.update_functional is not None else 128
                         ),

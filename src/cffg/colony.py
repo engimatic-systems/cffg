@@ -114,7 +114,10 @@ class _SpawnStructure:
 
 
 class Colony:
-    def __init__(self, *, schedule: str = "auto", cut_observed_data: bool = True):
+    def __init__(self, *, schedule: str = "auto", cut_observed_data: bool = True,
+                 bucket_policy: str = "auto", stage_unroll_limit: int = 4):
+        self.bucket_policy = bucket_policy
+        self.stage_unroll_limit = stage_unroll_limit
         self.cut_observed_data = cut_observed_data
         self.schedule = schedule
         self.engines: dict[str, Engine] = {}
@@ -150,7 +153,8 @@ class Colony:
                 key, deepcopy(declarations), providers, deepcopy(expanded),
                 plan, data, jax.config.x64_enabled,
             )
-            engine = Engine(arena, schedule=self.schedule, cut_observed_data=self.cut_observed_data)
+            engine = Engine(arena, schedule=self.schedule, cut_observed_data=self.cut_observed_data,
+                            bucket_policy=self.bucket_policy, stage_unroll_limit=self.stage_unroll_limit)
         else:
             data = cached.resolve(template, arrays)
             compatible = next(
@@ -162,7 +166,8 @@ class Colony:
                 # custom packer admits another valid numeric source shape.
                 key = f"{fingerprint}:{len(bucket)}"
                 new = replace(cached, key=key, resolved=data, x64=jax.config.x64_enabled)
-                engine = Engine(cached.plan.assemble(data), schedule=self.schedule, cut_observed_data=self.cut_observed_data)
+                engine = Engine(cached.plan.assemble(data), schedule=self.schedule, cut_observed_data=self.cut_observed_data,
+                            bucket_policy=self.bucket_policy, stage_unroll_limit=self.stage_unroll_limit)
             else:
                 key, engine = compatible.key, self.engines[compatible.key]
 

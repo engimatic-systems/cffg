@@ -53,7 +53,7 @@ def ledger_tables(arena, layout):
         left.extend(arena.message_indices(e.slot0, e.card))
         right.extend(arena.message_indices(e.slot1, e.card))
         owners.extend([i] * e.card)
-        interior.append(e.interior)
+        interior.append(e.interior and e.name not in arena.gfe_x_edges)
     edges = _rows((np.asarray(left, np.int32), np.asarray(right, np.int32)), owners, len(interior))
     interior = np.pad(interior, (0, capacity(len(interior)) - len(interior)))
     return nodes, edges, jax.device_put(interior)
@@ -111,6 +111,9 @@ class PackedForest:
         self.paths = tuple(path for g in arena.groups for _, path in g.parameter_paths)
 
     def admits(self, state):
+        return self.representable(state.messages, state.params)
+
+    def representable(self, messages, params):
         # Omitting a forbidden tuple is equivalent to dense NEG arithmetic
         # when every finite sum of the other three operands stays above NEG.
         limit = abs(NEG) / 8
@@ -119,12 +122,12 @@ class PackedForest:
             a = np.asarray(values)
             return np.all((a == NEG) | (np.abs(a) < limit))
 
-        leaves = tuple(state.params[p] for p in self.paths)
+        leaves = tuple(params[p] for p in self.paths)
         if self._checked is None or not all(
             a is b for a, b in zip(self._checked[0], leaves, strict=True)
         ):
             self._checked = leaves, all(representable(v) for v in leaves)
-        return self._checked[1] and representable(state.messages)
+        return self._checked[1] and representable(messages)
 
     def data(self, params, dtype):
         leaves = tuple(params[p] for p in self.paths)

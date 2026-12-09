@@ -13,7 +13,7 @@ from math import prod
 import os
 from pathlib import Path
 from unittest.mock import patch
-from contextlib import ExitStack, nullcontext
+from contextlib import nullcontext
 from functools import partial
 import resource
 from statistics import median
@@ -27,7 +27,7 @@ import numpy as np
 
 from benchmark_ordinary_iteration import compile_log
 from wide_stage_loop import bucketed_loop, staged_loop
-from wide_sparse_stages import sparse_certification_sweep, sparse_forest, sparse_loop
+from wide_sparse_stages import sparse_loop
 from wide_bucket_ledger import bucket_ledger
 from wide_graph_fixture import blocks, edit_sequence, wide_window
 
@@ -120,16 +120,6 @@ def measure_trust_workspace(engine, state):
 
 
 def measure(args, profile):
-    # The observed schedule is selected lazily inside run once the DATA inputs
-    # are known. Keep its experimental dispatch active for that whole solve.
-    with ExitStack() as experiments:
-        if args.case == "perception" and args.stages == "sparse" and args.cut_observed_data:
-            experiments.enter_context(patch("cffg.engine.make_sweep", sparse_certification_sweep))
-            experiments.enter_context(patch("cffg.observed_hubs.categorical_propagate", sparse_forest))
-        return _measure(args, profile)
-
-
-def _measure(args, profile):
     template, arrays = fixture(args.case, profile)
     bindings = {p.name: 0 for p in template.ports.values() if p.role.value == "data"}
     with compile_log(jax) as events:
@@ -142,7 +132,8 @@ def _measure(args, profile):
             schedule = patch("cffg.schedule_program.make_propagate", experiments[args.stages])
         ledger = patch("cffg.engine._make_bfe", bucket_ledger) if args.packed_ledger else nullcontext()
         with schedule, ledger:
-            engine = Engine(compile_template(template, arrays=arrays), cut_observed_data=args.cut_observed_data)
+            engine = Engine(compile_template(template, arrays=arrays), cut_observed_data=args.cut_observed_data,
+                            bucket_policy="auto" if args.stages == "auto" else "none")
         state = engine.bind_data(engine.init_state(), bindings)
         memory = measure_trust_workspace(engine, state) if args.trust_memory else None
         built = perf_counter()
@@ -212,13 +203,17 @@ def main():
     parser.add_argument("--tol", type=float, default=1e-9)
     parser.add_argument("--packed-ledger", action="store_true", help="use the bucketed fixture ledger")
     parser.add_argument("--edits", action="store_true")
-    parser.add_argument("--stages", choices=("unrolled", "loop", "checkpointed", "bucketed", "sparse"), default="unrolled")
+    parser.add_argument("--warm-revisions", type=int, nargs="+", default=[],
+                        help="warm representative bucket signatures before measuring edits (0 is the base)")
+    parser.add_argument("--stages", choices=("auto", "unrolled", "loop", "checkpointed", "bucketed", "sparse"), default="auto")
     parser.add_argument("--trust-memory", action="store_true", help="measure XLA buffers during an actual fallback")
     parser.add_argument("--gradient", action="store_true", help="request exact root diagnostics on supporting versions")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.edits and args.case not in ("perception", "planning"):
         parser.error("--edits requires a wide model")
+    if args.warm_revisions and (not args.edits or any(i < 0 or i > 20 for i in args.warm_revisions)):
+        parser.error("--warm-revisions requires --edits and revision numbers from 0 through 20")
     if not np.isfinite(args.tol) or args.tol < 0:
         parser.error("--tol must be finite and nonnegative")
     if args.warm < 0 or args.budget < 1:
@@ -231,7 +226,15 @@ def main():
     records = []
     report = dict(case=args.case, packed_ledger=args.packed_ledger, stage_execution=args.stages, blocks=args.blocks, solver=args.solver, budget=args.budget,
                   jax=jax.__version__, tol=args.tol, revisions=records)
-    for revision in (profile, *(edit_sequence(profile) if args.edits else ())):
+    revisions = (profile, *(edit_sequence(profile) if args.edits else ()))
+    if args.warm_revisions:
+        report["warmup"] = []
+        for index in dict.fromkeys(args.warm_revisions):
+            example = measure(args, revisions[index])
+            report["warmup"].append(dict(revision=index, compiles=example["run_bfe_xla_compilations"],
+                                         targets=example["run_bfe_compile_targets"]))
+            gc.collect()
+    for revision in revisions:
         record = measure(args, revision)
         gc.collect()
         record["resident_bytes"] = resident_bytes()

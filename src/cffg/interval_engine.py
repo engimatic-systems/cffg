@@ -55,8 +55,12 @@ class IntervalEngine(Engine):
     """Interval-only forest specialization; ordinary models keep their original state layout."""
 
     def __init__(
-        self, arena, schedule="auto", *, mu3_samples=256, mu3_min_ess_fraction=0.1, cut_observed_data=True
+        self, arena, schedule="auto", *, mu3_samples=256, mu3_min_ess_fraction=0.1, cut_observed_data=True,
+        bucket_policy="auto", stage_unroll_limit=4,
     ):
+        from cffg.execution.categorical_planning import validate_policy
+
+        validate_policy(bucket_policy, stage_unroll_limit)
         if mu3_samples != 256 or mu3_min_ess_fraction != 0.1:
             raise ValueError("interval forests have no sampled evaluator")
         self.arena = arena

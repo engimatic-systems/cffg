@@ -56,6 +56,15 @@ class OuterChart:
     block_slices: tuple[tuple[int, int], ...]
     proper_reference: bool
     ef_shape: tuple[int, ...]
+    host_categorical: bool = False
+
+    @cached_property
+    def categorical_indices(self):
+        blocks = self.categorical
+        coords = np.concatenate([b.coordinates for b in blocks])
+        refs = np.repeat([b.reference for b in blocks], [len(b.coordinates) for b in blocks])
+        support = np.concatenate([b.support for b in blocks])
+        return coords, refs, support
 
     @property
     def size(self) -> int:
@@ -71,9 +80,21 @@ class OuterChart:
         return self.program.metrics(self)
 
     def pack(self, arrays: OuterArrays, metrics=None) -> jax.Array:
+        if self.host_categorical and not isinstance(arrays.messages, jax.core.Tracer):
+            coords, refs, _ = self.categorical_indices
+            m = np.asarray(arrays.messages)
+            return jax.device_put(m[coords] - m[refs])
         return self.program.pack(arrays, self.metrics if metrics is None else metrics)
 
     def unpack(self, coordinates, base=None, metrics=None) -> OuterArrays:
+        if self.host_categorical and not isinstance(coordinates, jax.core.Tracer):
+            arrays = self.base if base is None else base
+            if not isinstance(arrays.messages, jax.core.Tracer):
+                cols, _, support = self.categorical_indices
+                m = np.array(arrays.messages)
+                m[support] = 0
+                m[cols] = np.asarray(coordinates)
+                return arrays._replace(messages=jax.device_put(m))
         return self.program.unpack(coordinates, self.base if base is None else base,
                                    self.metrics if metrics is None else metrics)
 

@@ -18,9 +18,10 @@ from cffg.schedule_program import make_exact_unit, make_propagate
 
 
 class ObservedHubs:
-    def __init__(self, arena, raw_step, energy):
+    def __init__(self, arena, raw_step, energy, bucket_policy, stage_unroll_limit):
         self.arena = arena
-        self.packed = PackedForest(arena) if builtin_bp(arena) else None
+        self.packed = PackedForest(arena) if bucket_policy == "auto" and builtin_bp(arena) else None
+        self.stage_unroll_limit = stage_unroll_limit
         self.raw_step = raw_step
         self.energy = energy
         self.nodes, self.links, _ = _island_nodes_and_links(arena)
@@ -91,7 +92,7 @@ class ObservedHubs:
                        + _compile_rounds(forest[::-1]) + _compile_rounds(hubs[::-1]))
         schedule = Schedule("two_pass", reason="observed DATA: " + ", ".join(ports),
                             stages=stages, rounds=len(hubs) + len(forest))
-        if self.packed is not None and len(stages) > 4:
+        if self.packed is not None and len(stages) > self.stage_unroll_limit:
             return schedule, self.packed.unit(tuple(ports), stages)
         propagate = make_propagate(self.arena, stages)
         unit = make_exact_unit(self.arena, propagate, self.raw_step, self.energy)

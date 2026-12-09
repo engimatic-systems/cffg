@@ -684,16 +684,20 @@ def gfe_update(log_d, a_param, logc, k_max, learned=False, return_diagnostics=Fa
     )
 
 
+def gfe_stationary_energy(zbar, potential):
+    """Physical GFE at a stationary latent belief, including its negative entropy."""
+    return -(zbar * potential).sum(-1) + (zbar * _safe_log(zbar)).sum(-1)
+
+
 def gfe_energy_stats(log_d, abar, hbar, logc, *, components=False):
     """Composite FE term from arbitrary ``E[A]``/``E[h(A)]`` moments."""
 
     def one(a_mean, h_mean, lc, ld):
         zbar = _gfe_solve(a_mean, h_mean, lc, ld)
         rho = _gfe_rho(a_mean, h_mean, lc, zbar)
-        lz = _safe_log(zbar)
-        state_negative_entropy = (zbar * lz).sum(-1)
-        total = -(zbar * rho).sum(-1) + state_negative_entropy
+        total = gfe_stationary_energy(zbar, rho)
         if components:
+            state_negative_entropy = (zbar * _safe_log(zbar)).sum(-1)
             qx = a_mean @ zbar
             extrinsic = -(qx * lc).sum(-1)
             epistemic = (qx * _safe_log(qx)).sum(-1) + zbar @ h_mean
