@@ -71,6 +71,13 @@ class DiscreteMode(ImmutableRecord):
 
 
 @dataclass(frozen=True)
+class FixedSupportBound(ImmutableRecord):
+    """Infinity-norm gain bound for one particular sum-product callback."""
+    message: Callable
+    gain: Callable
+
+
+@dataclass(frozen=True)
 class DiscreteBinding(ImmutableRecord):
     """Finite discrete factors using local padded log-message blocks.
 
@@ -93,7 +100,7 @@ class DiscreteBinding(ImmutableRecord):
     supported: Callable | None = None
     # Infinity-norm sensitivity of normalized BP on a fixed support face.
     # Return None when the live callback cannot supply this bound.
-    fixed_support_gain: Callable | None = None
+    fixed_support_bound: FixedSupportBound | None = None
     arena: str = field(default="discrete", init=False)
 
     @property
@@ -170,7 +177,7 @@ class GaussianBinding(ImmutableRecord):
     centered_statistics: Callable | None = None
     point_trainable: bool | None = None
     # Exact forest elimination removes this factor's coordinates from a categorical root.
-    exact_root_elimination: bool = False
+    exact_elimination_message: Callable | None = None
     arena: str = field(default="gaussian", init=False)
 
     @property

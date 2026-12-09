@@ -55,8 +55,11 @@ class CategoricalRootCertificate:
             if group.kernel is None:  # Structural equality.
                 bound = 2 * (len(group.cards) - 1)
             else:
-                capability = group.kernel.binding.fixed_support_gain
-                bound = capability(group.cards) if capability is not None else None
+                binding = group.kernel.binding
+                capability = binding.fixed_support_bound
+                if capability is None or capability.message is not binding.bp.message:
+                    return None
+                bound = capability.gain(group.cards)
             if bound is None or not np.isfinite(bound) or bound < 0:
                 return None
             gain = max(gain, bound)
@@ -65,8 +68,10 @@ class CategoricalRootCertificate:
         # their own chart sensitivity bound.
         eliminated = engine._outer_eliminated.get("gaussian", ())
         for group in arena.gauss_groups:
-            if group.kernel is not None and not group.kernel.binding.exact_root_elimination:
-                return None
+            if group.kernel is not None:
+                binding = group.kernel.binding
+                if binding.exact_elimination_message is not binding.message:
+                    return None
             if any(slot not in eliminated for slot in np.asarray(group.scatter).flat):
                 return None
         program = engine._schedule_program
@@ -89,10 +94,11 @@ class CategoricalRootCertificate:
         for group in self.arena.groups:
             if group.kernel is None:
                 continue
-            paths = dict(group.parameter_paths)
-            for spec in group.kernel.binding.parameters.values():
-                value = np.asarray(params[paths[spec.key]])
-                active = value != NEG if spec.transform == "probability_to_log" else True
+            log_keys = {spec.key for spec in group.kernel.binding.parameters.values()
+                        if spec.transform == "probability_to_log"}
+            for key, path in group.parameter_paths:
+                value = np.asarray(params[path])
+                active = value != NEG if key in log_keys else True
                 if not np.isfinite(value).all() or np.any(active & (np.abs(value) > limit)):
                     return False
         gain = 1.

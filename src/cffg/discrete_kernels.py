@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 
 from cffg.core.ir import FACTOR_TYPES
-from cffg.kernel_bindings import DiscreteBinding, DiscreteMode, ParameterSpec
+from cffg.kernel_bindings import DiscreteBinding, DiscreteMode, FixedSupportBound, ParameterSpec
 
 
 def _shape(order):
@@ -87,6 +87,7 @@ def install(register, kernel, hostile):
         spec = ParameterSpec(
             _shape(order), "logf", "probability_to_log", axis, permutation, True
         )
+        bp = _bp(name)
         register(
             kernel(
                 FACTOR_TYPES[name],
@@ -99,9 +100,9 @@ def install(register, kernel, hostile):
                     ("logf",),
                     _pack(role, spec),
                     lambda params, cards: params["logf"],
-                    _bp(name),
+                    bp,
                     _vmp(name),
-                    fixed_support_gain=_fixed_support_gain(name),
+                    fixed_support_bound=FixedSupportBound(bp.message, _fixed_support_gain(name)),
                 ),
             )
         )
