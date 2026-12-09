@@ -4637,6 +4637,55 @@ $.9(4)+.1(-4)-1=2.2$. Its two-reading parity task requires a distinct
 action at each level to realize the analytic gain of $0.75$. These are
 expected-utility comparisons for the specified preference tables.
 
+### Pruning causal policy trees
+
+For a state belief $b$ and chosen action $a$, form the joint array
+$J_a(o,s)=A(o,s)(B_a b)_s$. Its row sums $p_o$ are physical reading
+probabilities. The conditional state on a positive row is $b_o=J_a(o,:)/p_o$.
+With $n$ actions remaining the Bellman equation is
+
+$$V_n(b)=\min_a\sum_{o:p_o>0}p_o[-\log c_o+V_{n-1}(b_o)],\qquad V_0=0.$$
+
+The shared action at this stage constrains every successor. After a reading,
+each successor can choose independently, which justifies moving the minimum
+inside its own subtree. Equal complete-policy priors cancel in D17's MAP
+comparison, including when two choices have different reachable subtrees.
+Visit actions in model order to preserve the first minimizing commitment.
+
+Write $m=\min_o(-\log c_o)$ and $M=\max_o(-\log c_o)$. Each unread
+positive-probability subtree with $k$ actions costs at least $km$ and at most
+$kM$. The upper bound can be infinite. Summing actual completed losses and
+the lower bound on unfinished readings gives an admissible action bound. An
+action can be discarded once that bound exceeds an incumbent upper bound.
+The implementation allows rounding slack before discarding. A bounded
+action counter reports exhaustion even on a fully reachable tree.
+
+Threshold pruning compares cumulative physical reach in log space. At a
+skipped positive history, store the posterior and return the interval
+$[km,kM]$. A parent action uses the reach-weighted child intervals. Search
+selects the smallest lower bound, so its lower endpoint bounds the optimal
+loss and its upper endpoint bounds the chosen partial policy's completion.
+An unexpanded history has no precommitted action. On observing it, solve
+again at reach one. This can report infeasibility if every continuation
+reaches a forbidden outcome. The complete-policy Gibbs partition and its
+action marginals are available from the shallow tree template.
+
+`tests/test_contingent_search.py` enumerates up to 32,768 complete binary
+policies independently and checks first-action ties, both precisions,
+unreachable histories and infeasible realized continuations.
+
+For four actions and seven possible readings, the costly-cue task has 400
+potential decision histories. An immediate arm choice is irreversible.
+With reward magnitude 4, cue accuracy 0.9 and cue price 2.8, search buys
+the cue and gains $0.9(4)+0.1(-4)-2.8=0.4$ relative to choosing an arm.
+The fixed H5 plan and the every-tick `RollingAgent` both choose an arm
+first. Their physical losses are 16.091373 nats each, versus 15.691373
+for the contingent plan. At cue price 1, every-tick replanning also buys
+the cue and matches the commitment at 13.978375 nats. The fixed H5 loss
+is 19.178375. `tools/hierarchy/compare_contingent_search.py` executes
+each policy and averages over every reachable observation, including each
+filter and replan on the rolling path.
+
 ### Measured size and execution cost
 
 The same four-action, seven-reading paid-cue model gives the following costs

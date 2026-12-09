@@ -40,3 +40,7 @@ A commitment specifies an action for each observation history. Physical loss ave
 **2026-12-09T16:11:34Z**
 
 Does D17 optimize policy count, posterior mass, or physical loss? Its uniform full-policy prior makes joint MAP minimize physical loss. Unreachable continuations have zero cost, and exact ties select the first available action. An unexamined positive branch can have infinite loss. Source: docs/DERIVATIONS.md D17 and models/contingent_validation.py; confidence high.
+
+**2026-12-09T16:16:58Z**
+
+Implementation and focused validation: 11 new cases passed in 0.36 s. Enumeration checks every depth-1, 2 and 3 binary commitment in both precisions. At depth 3 with 400 potential histories, cue price 2.8 gives search loss 15.691373 vs 16.091373 for each measured H5 baseline. At price 1, rolling H5 ties search. Final short-suite validation will cover this commit together with the sibling hybrid change.

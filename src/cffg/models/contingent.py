@@ -173,6 +173,16 @@ def build_contingent(name, *, observations, preferences, open_loop=False, dtype=
     return t, arrays
 
 
+def rollout_distributions(d, A, Bs, c, dtype):
+    """Normalize admitted producer roundoff before propagating physical mass."""
+    def distribution(x):
+        a = _probabilities(x, dtype, True).astype(np.float64)
+        return a / a.sum(axis=-1, keepdims=True)
+
+    return (distribution(d), distribution(np.asarray(A).T).T,
+            distribution(np.swapaxes(Bs, 1, 2)).transpose(0, 2, 1), distribution(c))
+
+
 def build_contingent_rollout(name, *, depth, d, A, Bs, c, open_loop=False,
                              dtype=np.float32, max_entries=1_000_000, max_histories=256):
     """Expand a categorical controlled hidden-state model for depth+1 actions.
@@ -198,15 +208,7 @@ def build_contingent_rollout(name, *, depth, d, A, Bs, c, open_loop=False,
     if dtype not in (np.dtype("float32"), np.dtype("float64")):
         raise ValueError("Contingent policies support float32 and float64")
 
-    def distribution(x):
-        # Normalize admitted producer roundoff in double before propagating mass.
-        a = _probabilities(x, dtype, True).astype(np.float64)
-        return a / a.sum(axis=-1, keepdims=True)
-
-    initial = distribution(d)
-    sensor = distribution(np.asarray(A).T).T
-    transitions = distribution(np.swapaxes(Bs, 1, 2)).transpose(0, 2, 1)
-    goals = distribution(c)
+    initial, sensor, transitions, goals = rollout_distributions(d, A, Bs, c, dtype)
     transition_support = transitions > 0
     sensor_support = sensor > 0
     kernels, preferences = [], []

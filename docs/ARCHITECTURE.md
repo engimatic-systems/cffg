@@ -3155,6 +3155,10 @@ source of truth for readiness, scope, and status.
 - A fixed two-level categorical hierarchy is implemented in §5. Extending the
   binding to continuous states, additional levels or learned transition
   parameters requires corresponding message and ledger rules.
+- `cffg.contingent_search.ContingentSearch` enumerates reachable causal branches
+  directly from normalized transition and sensor tables. Its budget counts
+  action evaluations and its results own the beliefs needed for a conditional
+  replan. D17 derives the loss bounds and commitment.
 - `cffg.models.contingent.build_contingent` expands one or two categorical
   observation layers into action-prefix variables. Copy-and-append transitions
   share the pre-observation actions. Balanced equality trees connect each
