@@ -1,12 +1,11 @@
 """Compact sum-product rules for ordinal causes and additive categorical logits."""
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-from jax.scipy.special import logsumexp as _logsumexp
 
 
 def _logs(values):
+    import jax.numpy as jnp
+
     from cffg.compiled import NEG
     return jnp.where(values == NEG, -jnp.inf, values)
 
@@ -20,6 +19,9 @@ def _split(table, cards):
 
 def _sum_logs(x, *, axis, keepdims=False):
     # A structural zero has zero tangent on the fixed support face.
+    import jax.numpy as jnp
+    from jax.scipy.special import logsumexp as _logsumexp
+
     empty = jnp.isneginf(x).all(axis=axis, keepdims=True)
     value = _logsumexp(jnp.where(empty, 0, x), axis=axis, keepdims=True)
     result = jnp.where(empty, -jnp.inf, value)
@@ -27,29 +29,40 @@ def _sum_logs(x, *, axis, keepdims=False):
 
 
 def _add_logs(a, b):
+    import jax.numpy as jnp
+
     empty = jnp.isneginf(a) & jnp.isneginf(b)
     out = jnp.logaddexp(jnp.where(empty, 0, a), jnp.where(empty, 0, b))
     return jnp.where(empty, -jnp.inf, out)
 
 
 def _cdf(p, *, reverse=False):
+    import jax
+
     return jax.lax.associative_scan(_add_logs, p, axis=p.ndim - 1, reverse=reverse)
 
 
 def _maximum(p, q):
     """Log mass of the maximum of two independent ordinal variables."""
+    import jax.numpy as jnp
+
     below = jnp.concatenate((jnp.full_like(p[..., :1], -jnp.inf), _cdf(p)[..., :-1]), axis=-1)
     return _add_logs(p + _cdf(q), q + below)
 
 
 def _reverse_max(likelihood, other):
     """Integrate likelihood(max(level, other)) at each possible level."""
+    import jax.numpy as jnp
+
     tail = _cdf(other + likelihood, reverse=True)
     above = jnp.concatenate((tail[..., 1:], jnp.full_like(tail[..., :1], -jnp.inf)), axis=-1)
     return _add_logs(likelihood + _cdf(other), above)
 
 
 def _noisy(inputs, params, cards):
+    import jax
+    import jax.numpy as jnp
+
     contributions = tuple(_split(_logs(params["causes"]), cards))
     parent = jnp.stack([_sum_logs(t + incoming[:, None, :], axis=-1)
                         for t, incoming in zip(contributions, inputs[1:], strict=True)])
@@ -69,6 +82,8 @@ def _noisy(inputs, params, cards):
 
 
 def _components(params, cards):
+    import jax
+
     count = len(cards) - 1
     for weights in _split(params["weights"], cards):
         centered = weights - weights.max(axis=1, keepdims=True)
@@ -77,6 +92,8 @@ def _components(params, cards):
 
 
 def _additive(inputs, params, cards):
+    import jax.numpy as jnp
+
     components = tuple(_components(params, cards))
     summaries = [_sum_logs(h + d[:, None, :], axis=-1) for h, d in zip(components, inputs[1:], strict=True)]
     prefix = [jnp.zeros_like(inputs[0])]
@@ -99,6 +116,7 @@ def _mode(rule):
         return inputs, rule(inputs, params, cards)
 
     def message(incoming, params, cards, width, reduction):
+        import jax.numpy as jnp
         from cffg.compiled import NEG
         _, outputs = evaluate(incoming, params, cards)
         rows = []
@@ -110,6 +128,7 @@ def _mode(rule):
         return jnp.stack(rows, axis=1)
 
     def energy(incoming, params, cards):
+        import jax.numpy as jnp
         inputs, outputs = evaluate(incoming, params, cards)
         log_z = _sum_logs(inputs[0] + outputs[0], axis=-1)
         total = -log_z
@@ -124,6 +143,8 @@ def _mode(rule):
 
 
 def _noisy_supported(incoming, params, cards):
+    import jax.numpy as jnp
+
     from cffg.compiled import NEG
     live = params["leak"] != NEG
     for support, table in zip(incoming[1:], _split(params["causes"], cards), strict=True):
@@ -135,11 +156,15 @@ def _noisy_supported(incoming, params, cards):
 
 
 def _additive_supported(incoming, params, cards):
+    import jax.numpy as jnp
+
     return jnp.stack([jnp.any(m, axis=-1) for m in incoming]).all(axis=0)
 
 
 def _dense_noisy(params, cards):
     """An explicitly requested joint readout necessarily has Cartesian size."""
+    import jax.numpy as jnp
+
     p = _logs(params["leak"])
     for i, table in enumerate(_split(_logs(params["causes"]), cards)):
         table = jnp.moveaxis(table, 1, -1)
