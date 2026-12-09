@@ -2513,7 +2513,8 @@ discarding a joint correlation. Exact joint rollover remains the separate
     shared with public energy evaluation. Sensor and latent cardinalities stay
     exact. New numerical parameters refresh support and address data. Mixed
     precision, extreme sentinel arithmetic and custom kernels retain native
-    rule execution. Derivative fallback rematerializes each stage in its loop.
+    rule execution. The trust solver differentiates the original unrolled stages
+    when it needs an actual Steihaug step or an explicit gradient.
     `bucket_policy` and `stage_unroll_limit` are runtime compiler choices.
   - mixed (iterative structures present — vmp beads, GFE composites, hard
     constraints, hybrid mixtures, recurrence links, gaussian_prec): each

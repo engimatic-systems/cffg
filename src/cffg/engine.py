@@ -182,14 +182,13 @@ class Engine:
         raw_bfe = _make_bfe(arena)
         self._ledger = ObjectiveLedger(arena, raw_bfe)
         self._bfe = eqx.filter_jit(raw_bfe)
-        def bucketed(schedule):
-            return bucket_policy == "auto" and BucketedPlanning.supports(arena, schedule, stage_unroll_limit)
-
         program = build_schedule_program(
             arena, schedule, SCHEDULED_EXECUTORS,
-            make_sweep=make_sweep, free_energy=raw_bfe, checkpoint_if=bucketed,
+            make_sweep=make_sweep, free_energy=raw_bfe,
         )
-        self._bucketed = BucketedPlanning(arena, program) if bucketed(program.schedule) else None
+        self._bucketed = None
+        if bucket_policy == "auto" and BucketedPlanning.supports(arena, program.schedule, stage_unroll_limit):
+            self._bucketed = BucketedPlanning(arena, program)
         if self._bucketed is not None:
             self._bfe = self._bucketed.energy(self._bfe)
             program = self._bucketed.schedule()

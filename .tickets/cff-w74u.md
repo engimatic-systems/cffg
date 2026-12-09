@@ -50,3 +50,7 @@ Whole-Engine production validation now uses shape-keyed BP, fixed GFE and physic
 **2026-12-09T18:06:46Z**
 
 Compiler packing now validates the transition axis directly, writes each log potential into its final contiguous group row at native precision, and gives the immutable arena ownership of fresh buffers from the three exact built-in packers. Overrides still receive separate snapshots. On joint/move/domain/before0 (9×504×56), the host packer peak fell from 6,354,957 to 2,289,184 bytes with bitwise-identical values. Removing the duplicate snapshot then reduced full 51-block resolve peak from 5,960,669 to 3,960,986 bytes. Sources: discrete_kernels._pack, kernels.packed_parameters, registered.packing.pack_discrete and FrozenArray. CPU RSS through 20 public perception edits cleared the 32 MiB limit at 31.61 MiB in the first post-packing run; repeating after narrowing the scheduled reductions.
+
+**2026-12-09T18:07:04Z**
+
+Cooper selected the faster unrolled derivative fallback when its complete XLA temporary workspace is within the 2× cap. The 51-block reference measured 33,482,328 B (31.93 MiB), versus 23,890,144 B (22.78 MiB) for per-stage checkpointing. The latter instrumented run took 500.5 s vs 116.6 s for 25,136 linear iterations. Public forward solves and energy remain bucketed. The production derivative dispatch now uses native unrolled stages; remeasuring its full footprint against the reference.

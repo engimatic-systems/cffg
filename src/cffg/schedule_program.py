@@ -58,7 +58,6 @@ def build_schedule_program(
     *,
     make_sweep: Callable[[Arena, bool], Sweep],
     free_energy: FreeEnergy,
-    checkpoint_if: Callable[[Schedule], bool] | None = None,
 ) -> ScheduleProgram:
     """Compose existing sweeps and local executors without owning their math."""
     raw_step = make_sweep(arena, False)
@@ -91,20 +90,13 @@ def build_schedule_program(
         return ScheduleProgram(schedule, step, step,
                                startup=make_startup_program(arena, make_sweep))
 
-    checkpoint = checkpoint_if is not None and checkpoint_if(schedule)
-
-    def propagation(stages):
-        if checkpoint:
-            return make_propagate(arena, stages, executors, checkpoint_stages=True)
-        return make_propagate(arena, stages, executors)
-
-    island = propagation(schedule.stages)
+    island = make_propagate(arena, schedule.stages, executors)
     prime = reconstruct = None
     if schedule.prime_stages:
         prime_raw = (
             island
             if schedule.prime_stages is schedule.stages
-            else propagation(schedule.prime_stages)
+            else make_propagate(arena, schedule.prime_stages, executors)
         )
         prime = eqx.filter_jit(prime_raw)
     if schedule.kind == "mixed":
@@ -113,7 +105,7 @@ def build_schedule_program(
             # Forest-only priming and reconstruction use the same stage tuple.
             reconstruct = (
                 prime if schedule.forest_stages is schedule.prime_stages
-                else eqx.filter_jit(propagation(schedule.forest_stages))
+                else eqx.filter_jit(make_propagate(arena, schedule.forest_stages, executors))
             )
 
         def iter_step(
@@ -360,7 +352,7 @@ def make_exact_unit(
 
 def make_propagate(
     arena: Arena, stages: tuple, executors: ScheduledExecutors = SCHEDULED_EXECUTORS, *,
-    fuse_hmm: bool = True, checkpoint_stages: bool = False,
+    fuse_hmm: bool = True,
 ):
     """Compile a stage list into one jittable propagation function.
 
@@ -381,24 +373,6 @@ def make_propagate(
     def propagate(
         messages, g_eta, g_lam, ef_eta, g_obs, g_mask, ef_obs, ef_mask, params
     ):
-        if checkpoint_stages and stage_fns:
-            context = g_obs, g_mask, ef_obs, ef_mask, params
-
-            def branch(fn):
-                def apply(carry):
-                    *arrays, failure = carry
-                    *updated, local = fn(*arrays, *context)
-                    return (*updated, first_failure(failure, local))
-                return apply
-
-            branches = tuple(map(branch, stage_fns))
-
-            @jax.checkpoint
-            def stage(index, carry):
-                return jax.lax.switch(index, branches, carry)
-
-            return jax.lax.fori_loop(0, len(branches), stage,
-                                     (messages, g_eta, g_lam, ef_eta, empty_failure()))
         failure = empty_failure()
         for fn in stage_fns:
             messages, g_eta, g_lam, ef_eta, stage_failure = fn(
