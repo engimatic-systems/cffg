@@ -49,8 +49,8 @@ class OuterTrustRegionStrategy:
     adaptive_gaussian: bool = False
     startup: StartupProgram | None = None
     root_certificate: CategoricalRootCertificate | None = None
-    host_categorical: bool = False
     stage_kernel: Callable | None = None
+    compiled_trust: bool = True
     ledger: Callable | None = None
 
     def run(self, state, n_iters, *, tol, harden_last):
@@ -308,13 +308,12 @@ class OuterTrustRegionStrategy:
                         infeasible,
                         n_iters=remaining - (proposal.rounds if proposal is not None else 0),
                         tol=solver_tol,
-                        stage_kernel=stage_kernel,
+                        stage_kernel=stage_kernel, compiled_trust=self.compiled_trust,
                         eliminated=self.eliminated,
                         kernel_factory=lambda chart, state=state: self.kernel_provider(
                             chart, state, hard_blocks
                         ),
                         root_certificate=certificate,
-                        host_categorical=self.host_categorical,
                         candidate_limit=(
                             0 if self.adaptive_gaussian or self.services.update_functional is not None else 128
                         ),

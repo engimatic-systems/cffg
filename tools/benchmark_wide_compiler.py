@@ -129,7 +129,7 @@ def measure(args, profile):
             schedule = patch("cffg.schedule_program.make_propagate", experiments[args.stages])
         with schedule:
             engine = Engine(compile_template(template, arrays=arrays), cut_observed_data=args.cut_observed_data,
-                            bucket_policy="auto" if args.stages == "auto" else "none")
+                            bucket_policy=args.stages if args.stages in ("auto", "bucketed") else "none")
         state = engine.bind_data(engine.init_state(), bindings)
         memory = measure_trust_workspace(engine, state) if args.trust_memory else None
         built = perf_counter()
@@ -202,7 +202,7 @@ def main():
     parser.add_argument("--edits", action="store_true")
     parser.add_argument("--warm-revisions", type=int, nargs="+", default=[],
                         help="warm representative bucket signatures before measuring edits (0 is the base)")
-    parser.add_argument("--stages", choices=("auto", "unrolled", "loop", "checkpointed"), default="auto")
+    parser.add_argument("--stages", choices=("auto", "bucketed", "unrolled", "loop", "checkpointed"), default="auto")
     parser.add_argument("--trust-memory", action="store_true", help="measure XLA buffers during an actual fallback")
     parser.add_argument("--gradient", action="store_true", help="request exact root diagnostics on supporting versions")
     parser.add_argument("--output", type=Path, required=True)

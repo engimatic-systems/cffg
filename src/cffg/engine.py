@@ -113,8 +113,19 @@ from cffg.runtime_types import (
 )
 from cffg.schedule import Schedule, eliminated_slot_sets
 from cffg.observed_hubs import ObservedHubs
-from cffg.execution.categorical_planning import BucketedPlanning, validate_policy
+from cffg.execution.bucketed import validate_policy
+from cffg.iteration_checks import make_iteration_support
+from cffg.execution.layout_cache import programs as shared_programs
 from cffg.schedule_program import ScheduleProgram, build_schedule_program
+
+
+def _programs(arena, schedule, policy):
+    energy = _make_bfe(arena)
+    program = build_schedule_program(
+        arena, schedule, SCHEDULED_EXECUTORS,
+        make_sweep=make_sweep, free_energy=energy, bucket_policy=policy,
+    )
+    return program, eqx.filter_jit(energy), make_iteration_support(arena)
 
 
 class Engine:
@@ -146,7 +157,7 @@ class Engine:
         schedule: str | Schedule = "auto",
         *,
         cut_observed_data: bool = True,
-        bucket_policy: str = "auto",
+        bucket_policy: Literal["auto", "bucketed", "none"] = "auto",
         stage_unroll_limit: int = 4,
         mu3_samples: int = 256,
         mu3_min_ess_fraction: float = 0.1,
@@ -179,19 +190,11 @@ class Engine:
                     },
                 )
             )
-        raw_bfe = _make_bfe(arena)
-        self._ledger = ObjectiveLedger(arena, raw_bfe)
-        self._bfe = eqx.filter_jit(raw_bfe)
-        program = build_schedule_program(
-            arena, schedule, SCHEDULED_EXECUTORS,
-            make_sweep=make_sweep, free_energy=raw_bfe,
-        )
-        self._bucketed = None
-        if bucket_policy == "auto" and BucketedPlanning.supports(arena, program.schedule, stage_unroll_limit):
-            self._bucketed = BucketedPlanning(arena, program)
-        if self._bucketed is not None:
-            self._bfe = self._bucketed.energy(self._bfe)
-            program = self._bucketed.schedule()
+        if bucket_policy != "none":
+            program, self._bfe, self._iteration_support = shared_programs(arena, schedule, bucket_policy, _programs)
+        else:
+            program, self._bfe, self._iteration_support = _programs(arena, schedule, bucket_policy)
+        self._ledger = ObjectiveLedger(arena, self._bfe)
         self._schedule_program = program
         self.schedule = program.schedule
         self._observed_hubs = None
@@ -362,11 +365,7 @@ class Engine:
         None clears their masks while retaining the cached values. Invalid input
         leaves the supplied state intact.
         """
-        bound = self._state_lifecycle.bind_data(
-            state, observations, host=self._bucketed is not None
-            and not isinstance(state.messages, jax.core.Tracer)
-            and len(state.messages.devices()) == 1 and state.messages.device.platform == "cpu"
-        )
+        bound = self._state_lifecycle.bind_data(state, observations)
         if self._observed_hubs is not None:
             return self._observed_hubs.reset_changed_evidence(
                 state, bound, observations, self._state_lifecycle
@@ -381,8 +380,7 @@ class Engine:
     def _conditioned_exact(self, state):
         if self._observed_hubs is not None:
             hubs = self._observed_hubs
-            if hubs.packed is None or hubs.packed.admits(state):
-                return hubs.for_mask(hubs.mask(state))
+            return hubs.for_mask(hubs.mask(state))
         return None
 
     # -- execution --------------------------------------------------------
@@ -629,10 +627,9 @@ class Engine:
             hardening=tuple(self.arena.delta_slot_groups),
             eliminated=self._outer_eliminated,
             root_certificate=None if compute_root_gradient else CategoricalRootCertificate.from_engine(self),
-            host_categorical=(not compiled and self._bucketed is not None
-                              and self._bucketed.usable(states[0].messages, states[0].params)),
             kernel_provider=self._outer_kernel_plan,
-            stage_kernel=self._outer_kernels.stage if compiled else None, ledger=self._bfe,
+            stage_kernel=self._outer_kernels.stage if compiled or self._schedule_program.bucketed else None,
+            compiled_trust=compiled, ledger=self._bfe,
             iter_step=self._iter_step,
             prime=self._prime,
             reconstruct=self._reconstruct,
@@ -670,8 +667,6 @@ class Engine:
         return state_is_finite(state)
 
     def _has_zero_support(self, state: State) -> bool:
-        if self._bucketed is not None and self._bucketed.usable(state.messages, state.params):
-            return not self._bucketed.supported(state.messages, state.params)
         return self._checks.has_zero_support(state)
 
     # -- readouts ---------------------------------------------------------
@@ -861,11 +856,6 @@ class Engine:
         )
 
     def bfe(self, state: State) -> float:
-        hubs = self._observed_hubs
-        if (hubs is not None and hubs.packed is not None
-                and self._bfe is self._ordinary_hooks[2] and hubs.packed.current is not None
-                and hubs.packed.admits(state)):
-            return hubs.packed.energy(state)
         return self._ledger.free_energy(
             state,
             evaluate=self._bfe,

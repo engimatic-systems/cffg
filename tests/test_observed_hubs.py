@@ -118,20 +118,19 @@ def test_runtime_parameter_replacement_reindexes_supported_tuples():
 def test_packed_forest_preserves_parameter_precision_and_exact_zero_arithmetic():
     from dataclasses import replace
 
-    from cffg.execution.categorical_forest import PackedForest
-
     with jax.enable_x64(True):
         t, arrays, _ = shared_sensor(np.eye(2), np.eye(2))
-        engine = Engine(compile_template(t, arrays=arrays))
-        state = engine.init_state()
-        packed = PackedForest(engine.arena)
-        assert packed.admits(state)
-        key = packed.paths[0]
+        arena = compile_template(t, arrays=arrays)
+        packed = Engine(arena, bucket_policy="bucketed")
+        reference = Engine(arena)
+        state = packed.bind_data(packed.init_state(), {"X": 1})
+        key = next(iter(state.params))
         params = {**state.params, key: state.params[key].astype(np.float32)}
-        assert not packed.admits(replace(state, params=params))
-        # At this magnitude, NEG + logit is distinguishable from exact NEG.
-        extreme = replace(state, messages=state.messages.at[0].set(1e28))
-        assert not packed.admits(extreme)
+        for trial in (replace(state, params=params), replace(state, messages=state.messages.at[0].set(1e28))):
+            expected = reference.run(trial, 50, tol=1e-8)
+            actual = packed.run(trial, 50, tol=1e-8)
+            assert actual.status == expected.status
+            np.testing.assert_allclose(actual.state.messages, expected.state.messages)
 
 
 def test_opt_out_avoids_expanding_the_unrolled_conditioned_schedule():

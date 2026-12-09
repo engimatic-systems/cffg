@@ -58,7 +58,7 @@ class IntervalEngine(Engine):
         self, arena, schedule="auto", *, mu3_samples=256, mu3_min_ess_fraction=0.1, cut_observed_data=True,
         bucket_policy="auto", stage_unroll_limit=4,
     ):
-        from cffg.execution.categorical_planning import validate_policy
+        from cffg.execution.bucketed import validate_policy
 
         validate_policy(bucket_policy, stage_unroll_limit)
         if mu3_samples != 256 or mu3_min_ess_fraction != 0.1:

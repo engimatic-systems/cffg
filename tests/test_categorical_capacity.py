@@ -33,13 +33,13 @@ def sensors(count, *, positive_channel=False):
     return compile_template(template, arrays=graph.arrays)
 
 
-@pytest.mark.parametrize(("x64", "count"), [(False, 3), (True, 33)])
+@pytest.mark.parametrize(("x64", "count"), [(False, 3), (True, 3), pytest.param(True, 33, marks=pytest.mark.slow)])
 def test_bucketed_gfe_matches_unpadded_messages_ledger_and_status(x64, count):
     with jax.enable_x64(x64):
         arena = sensors(count)
-        packed = Engine(arena, stage_unroll_limit=0)
+        packed = Engine(arena, bucket_policy="bucketed")
         reference = Engine(arena, bucket_policy="none")
-        assert packed._bucketed is not None and reference._bucketed is None
+        assert packed._schedule_program.bucketed and not reference._schedule_program.bucketed
         tolerance = 128 * np.finfo(np.float64 if x64 else np.float32).eps
         state = packed.init_state()
         for solver, options in (("picard", {"damp": .25}), ("trust_region", {})):
@@ -65,7 +65,7 @@ def test_bucket_controls_and_empty_factor_support():
     for kwargs in ({"bucket_policy": "invalid"}, {"stage_unroll_limit": -1}):
         with pytest.raises(ValueError):
             Engine(arena, **kwargs)
-    packed = Engine(arena, stage_unroll_limit=0)
+    packed = Engine(arena, bucket_policy="bucketed")
     reference = Engine(arena, bucket_policy="none")
     state = packed.init_state()
     key = dict(arena.groups[0].parameter_paths)["logf"]
@@ -78,7 +78,7 @@ def test_bucket_controls_and_empty_factor_support():
 
 def test_failed_sensor_retains_its_real_factor_rank_with_padding():
     arena = sensors(3)
-    packed = Engine(arena, stage_unroll_limit=0)
+    packed = Engine(arena, bucket_policy="bucketed")
     reference = Engine(arena, bucket_policy="none")
     state = packed.init_state()
     group = arena.gfe_groups[0]
@@ -111,7 +111,7 @@ def test_packed_transition_preserves_each_source_precision_and_ownership():
 
 
 def test_rebuilt_engine_runs_and_reads_energy_without_retracing():
-    first, second = (Engine(sensors(3, positive_channel=True), stage_unroll_limit=0) for _ in range(2))
+    first, second = (Engine(sensors(3, positive_channel=True), bucket_policy="bucketed") for _ in range(2))
     warm = first.run(first.init_state(), 128, tol=1e-6)
     assert warm.status == RunStatus.CONVERGED and warm.solver_compilations == 0
     first.bfe(warm.state)
@@ -126,3 +126,97 @@ def test_rebuilt_engine_runs_and_reads_energy_without_retracing():
         energy = second.bfe(actual.state)
     assert actual.status == RunStatus.CONVERGED
     assert energy != pytest.approx(first.bfe(warm.state))
+
+
+@pytest.mark.parametrize("family", ["noisy_max", "additive_logit", "gaussian_affine"])
+def test_rewired_parent_roles_reuse_compiled_propagation(family):
+    from copy import deepcopy
+    from test_multiparent_discrete import model
+    from test_multiparent_gaussian import gaussian_tree
+
+    if family == "gaussian_affine":
+        template, arrays = gaussian_tree()
+        # Exchange two same-dimension inputs to separate affine nodes.
+        left, right = ("z", "x0"), ("y", "x1")
+    else:
+        template, arrays, _ = model(family)
+        left, right = ("y_factor", "x0"), ("y_factor", "x1")
+    edited = deepcopy(template)
+    a, b = (template.factors[name].edges[role] for name, role in (left, right))
+    for (name, role), edge in ((left, b), (right, a)):
+        factor = edited.factors[name]
+        edited.factors[name] = replace(factor, edges={**factor.edges, role: edge})
+
+    def propagation(t, policy):
+        engine = Engine(compile_template(t, arrays=arrays), bucket_policy=policy)
+        state = engine.init_state()
+        if family == "gaussian_affine":
+            state = engine.bind_data(state, {"data": np.array([.4, -.2])})
+        assert engine._schedule_program.bucketed == (policy == "bucketed")
+        assert engine.schedule.kind == "two_pass"
+        return engine._propagate, (state.messages, state.g_eta, state.g_lam, state.ef_eta,
+                                   state.g_obs, state.g_mask, state.ef_obs, state.ef_mask, state.params)
+
+    baseline, args = propagation(template, "bucketed")
+    before = baseline(*args)
+    reference, args = propagation(edited, "none")
+    expected = reference(*args)
+    assert any(not np.array_equal(a, b) for a, b in zip(before[:4], expected[:4], strict=True))
+    updated, args = propagation(edited, "bucketed")
+    with jax.no_tracing():
+        actual = updated(*args)
+    for x, y in zip(jax.tree.leaves(actual), jax.tree.leaves(expected), strict=True):
+        np.testing.assert_allclose(x, y, atol=1e-10)
+
+
+@pytest.mark.parametrize("family", ["noisy_max", "additive_logit"])
+def test_bucketed_colony_runs_edited_parameters_without_compiling(family):
+    from cffg.colony import Colony
+    from test_multiparent_discrete import model
+    t, a, _ = model(family, loopy=True)
+
+    def replicas(shift):
+        colony = Colony(bucket_policy="bucketed")
+        for prior in ([.85-shift, .15+shift], [.35+shift, .65-shift]):
+            colony.spawn(t, {**a, "prior_a/statistic": np.array(prior)})
+        engine, = colony.engines.values()
+        assert engine._schedule_program.bucketed and engine.schedule.kind == "colored"
+        return colony
+
+    baseline = replicas(0).run(80, tol=1e-8)
+    edited = replicas(.12)
+    reference = {i: edited.engines[item.key].run(item.state, 80, tol=1e-8)
+                 for i, item in edited.instances.items()}
+    with jax.no_tracing():
+        actual = edited.run(80, tol=1e-8)
+    for i, result in actual.items():
+        assert result.status == reference[i].status == RunStatus.CONVERGED
+        assert not np.allclose(baseline[i].state.messages, result.state.messages)
+        np.testing.assert_allclose(result.state.messages, reference[i].state.messages, atol=1e-8)
+
+
+def test_active_member_count_changes_inside_a_bucket_under_vmap():
+    import equinox as eqx
+    from cffg.schedule import BatchStage
+    from cffg.schedule_program import make_propagate
+
+    arena = sensors(4)
+    engine = Engine(arena)
+    state = engine.init_state()
+    args = (state.messages, state.g_eta, state.g_lam, state.ef_eta, state.g_obs,
+            state.g_mask, state.ef_obs, state.ef_mask, state.params)
+    batch = jax.tree.map(lambda x: np.stack((x, x)), args)
+    @eqx.filter_jit
+    def apply(program, operands):
+        return jax.vmap(lambda args: program(*args))(operands)
+
+    def stages(rows, bucketed):
+        return make_propagate(arena, (BatchStage("disc", 0, np.array(rows)),), bucketed=bucketed)
+
+    full = apply(stages([0, 1, 2, 3], True), batch)
+    reference = apply(stages([3, 2, 0], False), batch)
+    changed = stages([3, 2, 0], True)
+    with jax.no_tracing():
+        edited = apply(changed, batch)
+    np.testing.assert_allclose(edited[0], reference[0])
+    assert np.any(np.asarray(edited[0]) != np.asarray(full[0]))

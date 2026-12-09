@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import NamedTuple
 
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -31,15 +32,7 @@ def root_context(chart: OuterChart, state: State, hard_values=()) -> RootContext
                        state.ef_mask, state.params, tuple(hard_values), chart.metrics)
 
 
-@dataclass(frozen=True)
-class RootProgram:
-    """Fixed chart, dynamic model context, and complete approximation dependence."""
-
-    chart: OuterChart
-    iter_step: Sweep
-    reconstruct: Propagation | None
-    hard_indices: tuple[tuple[np.ndarray, np.ndarray], ...] = ()
-
+class _ArrayUpdates:
     def reconstruct_arrays(self, arrays, context: RootContext):
         if self.reconstruct is None:
             return arrays, empty_failure()
@@ -48,10 +41,6 @@ class RootProgram:
             context.g_obs, context.g_mask, context.ef_obs, context.ef_mask, context.params,
         )
         return OuterArrays(*values[:4]), values[4] if len(values) > 4 else empty_failure()
-
-    def arrays(self, value, context: RootContext) -> OuterArrays:
-        arrays = chart_arrays(self.chart, value, context.base, context.metrics)
-        return self.reconstruct_arrays(arrays, context)[0]
 
     def map_arrays(self, arrays, context: RootContext):
         messages, g_eta, g_lam, ef_eta, residual, status, *auxiliary = self.iter_step(
@@ -62,6 +51,27 @@ class RootProgram:
             messages = messages.at[i0].set(hot).at[i1].set(hot)
         return (OuterArrays(messages, g_eta, g_lam, ef_eta), residual, status,
                 auxiliary[0] if auxiliary else empty_failure())
+
+
+
+class RootMap(_ArrayUpdates, eqx.Module):
+    """Only the schedule and hard slots enter a damped candidate sweep."""
+    iter_step: Sweep
+    reconstruct: Propagation | None
+    hard_indices: tuple
+
+
+@dataclass(frozen=True)
+class RootProgram(_ArrayUpdates):
+    """Fixed chart, dynamic model context, and complete approximation dependence."""
+    chart: OuterChart
+    iter_step: Sweep
+    reconstruct: Propagation | None
+    hard_indices: tuple[tuple[np.ndarray, np.ndarray], ...] = ()
+
+    def arrays(self, value, context: RootContext) -> OuterArrays:
+        arrays = chart_arrays(self.chart, value, context.base, context.metrics)
+        return self.reconstruct_arrays(arrays, context)[0]
 
     def update(self, value, context: RootContext):
         return self.map_arrays(self.arrays(value, context), context)[:3]

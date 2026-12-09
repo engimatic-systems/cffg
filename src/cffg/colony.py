@@ -12,6 +12,7 @@ the host (bind_data / read marginals), never by merging graphs.
 from __future__ import annotations
 
 from copy import deepcopy
+from typing import Literal
 from dataclasses import dataclass, replace
 
 import jax
@@ -117,7 +118,7 @@ class _SpawnStructure:
 
 class Colony:
     def __init__(self, *, schedule: str = "auto", cut_observed_data: bool = True,
-                 bucket_policy: str = "auto", stage_unroll_limit: int = 4):
+                 bucket_policy: Literal["auto", "bucketed", "none"] = "auto", stage_unroll_limit: int = 4):
         self.bucket_policy = bucket_policy
         self.stage_unroll_limit = stage_unroll_limit
         self.cut_observed_data = cut_observed_data

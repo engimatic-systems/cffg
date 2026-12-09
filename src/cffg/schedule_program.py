@@ -16,6 +16,7 @@ from jax.scipy.special import logsumexp
 
 from cffg.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.compiled import NEG, Arena
+from cffg.execution.bucketed import bucket_runs
 from cffg.execution.failures import FailureIndex
 from cffg.execution.owners import SCHEDULED_EXECUTORS, ScheduledExecutors
 from cffg.execution.parameters import constraint_parameters
@@ -49,6 +50,7 @@ class ScheduleProgram:
     exact_unit: ExactUnit | None = None
     scan_registerized: tuple[bool, ...] = ()
     startup: StartupProgram | None = None
+    bucketed: bool = False
 
 
 def build_schedule_program(
@@ -58,6 +60,7 @@ def build_schedule_program(
     *,
     make_sweep: Callable[[Arena, bool], Sweep],
     free_energy: FreeEnergy,
+    bucket_policy: str = "auto",
 ) -> ScheduleProgram:
     """Compose existing sweeps and local executors without owning their math."""
     raw_step = make_sweep(arena, False)
@@ -74,8 +77,13 @@ def build_schedule_program(
         schedule = selection
     else:
         schedule = build_schedule(arena, selection)
+    bucketed = bucket_policy == "bucketed"
+
+    def propagation(stages):
+        return make_propagate(arena, stages, executors, bucketed=bucketed)
+
     if schedule.kind == "two_pass":
-        raw = make_propagate(arena, schedule.stages, executors)
+        raw = propagation(schedule.stages)
         return ScheduleProgram(
             schedule,
             step,
@@ -84,19 +92,20 @@ def build_schedule_program(
             exact_unit=eqx.filter_jit(
                 make_exact_unit(arena, raw, raw_step, free_energy, executors)
             ),
+            bucketed=bucketed,
             scan_registerized=raw.scan_registerized,
         )
     if schedule.kind not in ("colored", "mixed"):
         return ScheduleProgram(schedule, step, step,
                                startup=make_startup_program(arena, make_sweep))
 
-    island = make_propagate(arena, schedule.stages, executors)
+    island = propagation(schedule.stages)
     prime = reconstruct = None
     if schedule.prime_stages:
         prime_raw = (
             island
             if schedule.prime_stages is schedule.stages
-            else make_propagate(arena, schedule.prime_stages, executors)
+            else propagation(schedule.prime_stages)
         )
         prime = eqx.filter_jit(prime_raw)
     if schedule.kind == "mixed":
@@ -105,80 +114,12 @@ def build_schedule_program(
             # Forest-only priming and reconstruction use the same stage tuple.
             reconstruct = (
                 prime if schedule.forest_stages is schedule.prime_stages
-                else eqx.filter_jit(make_propagate(arena, schedule.forest_stages, executors))
+                else eqx.filter_jit(propagation(schedule.forest_stages))
             )
 
-        def iter_step(
-            messages,
-            g_eta,
-            g_lam,
-            g_obs,
-            g_mask,
-            ef_eta,
-            ef_obs,
-            ef_mask,
-            params,
-            damp=0.0,
-            harden=True,
-        ):
-            messages, g_eta, g_lam, ef_eta, ir, ic, failure = phase_step(
-                messages,
-                g_eta,
-                g_lam,
-                g_obs,
-                g_mask,
-                ef_eta,
-                ef_obs,
-                ef_mask,
-                params,
-                damp,
-                harden,
-            )
-            messages, g_eta, g_lam, ef_eta, island_failure = island(
-                messages,
-                g_eta,
-                g_lam,
-                ef_eta,
-                g_obs,
-                g_mask,
-                ef_obs,
-                ef_mask,
-                params,
-            )
-            return messages, g_eta, g_lam, ef_eta, ir, ic, first_failure(failure, island_failure)
+        iter_step = eqx.Partial(_mixed_step, phase_step, island)
     else:
-
-        def iter_step(
-            messages,
-            g_eta,
-            g_lam,
-            g_obs,
-            g_mask,
-            ef_eta,
-            ef_obs,
-            ef_mask,
-            params,
-            damp=0.0,
-            harden=True,
-        ):
-            """One colored sweep, with damping after all stage writes."""
-            m2, e2, l2, f2, failure = island(
-                messages,
-                g_eta,
-                g_lam,
-                ef_eta,
-                g_obs,
-                g_mask,
-                ef_obs,
-                ef_mask,
-                params,
-            )
-            m2 = damp * messages + (1.0 - damp) * m2
-            e2 = damp * g_eta + (1.0 - damp) * e2
-            l2 = damp * g_lam + (1.0 - damp) * l2
-            f2 = damp * ef_eta + (1.0 - damp) * f2
-            zero = jnp.asarray(0.0, dtype=m2.dtype)
-            return m2, e2, l2, f2, zero, jnp.asarray(0), failure
+        iter_step = eqx.Partial(_colored_step, island)
 
     return ScheduleProgram(
         schedule,
@@ -186,11 +127,88 @@ def build_schedule_program(
         eqx.filter_jit(iter_step),
         prime=prime,
         reconstruct=reconstruct,
+        bucketed=bucketed,
         scan_registerized=island.scan_registerized,
         startup=make_startup_program(arena, make_sweep,
                                      skip_scheduled=schedule.kind == "mixed",
                                      propagate=island),
     )
+
+
+def _mixed_step(
+    phase_step,
+    island,
+    messages,
+    g_eta,
+    g_lam,
+    g_obs,
+    g_mask,
+    ef_eta,
+    ef_obs,
+    ef_mask,
+    params,
+    damp=0.0,
+    harden=True,
+):
+    messages, g_eta, g_lam, ef_eta, ir, ic, failure = phase_step(
+        messages,
+        g_eta,
+        g_lam,
+        g_obs,
+        g_mask,
+        ef_eta,
+        ef_obs,
+        ef_mask,
+        params,
+        damp,
+        harden,
+    )
+    messages, g_eta, g_lam, ef_eta, island_failure = island(
+        messages,
+        g_eta,
+        g_lam,
+        ef_eta,
+        g_obs,
+        g_mask,
+        ef_obs,
+        ef_mask,
+        params,
+    )
+    return messages, g_eta, g_lam, ef_eta, ir, ic, first_failure(failure, island_failure)
+
+
+def _colored_step(
+    island,
+    messages,
+    g_eta,
+    g_lam,
+    g_obs,
+    g_mask,
+    ef_eta,
+    ef_obs,
+    ef_mask,
+    params,
+    damp=0.0,
+    harden=True,
+):
+    """One colored sweep, with damping after all stage writes."""
+    m2, e2, l2, f2, failure = island(
+        messages,
+        g_eta,
+        g_lam,
+        ef_eta,
+        g_obs,
+        g_mask,
+        ef_obs,
+        ef_mask,
+        params,
+    )
+    m2 = damp * messages + (1.0 - damp) * m2
+    e2 = damp * g_eta + (1.0 - damp) * e2
+    l2 = damp * g_lam + (1.0 - damp) * l2
+    f2 = damp * ef_eta + (1.0 - damp) * f2
+    zero = jnp.asarray(0.0, dtype=m2.dtype)
+    return m2, e2, l2, f2, zero, jnp.asarray(0), failure
 
 
 def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, failures=None):
@@ -352,7 +370,7 @@ def make_exact_unit(
 
 def make_propagate(
     arena: Arena, stages: tuple, executors: ScheduledExecutors = SCHEDULED_EXECUTORS, *,
-    fuse_hmm: bool = True,
+    fuse_hmm: bool = True, bucketed: bool = False,
 ):
     """Compile a stage list into one jittable propagation function.
 
@@ -363,26 +381,39 @@ def make_propagate(
     restricted synchronous step of the mixed loop."""
     op = jnp.max if arena.semiring == "max" else logsumexp
     failures = FailureIndex(arena)
-    stage_fns = [
-        _batch_stage_fn(arena, s, op, executors, failures=failures)
-        if isinstance(s, BatchStage)
-        else _scan_stage_fn(arena, s, op, executors, fuse_hmm=fuse_hmm)
-        for s in stages
-    ]
+    stage_fns = []
+    runs = bucket_runs(arena, stages, op, executors, failures) if bucketed else stages
+    for run in runs:
+        if isinstance(run, BatchStage):
+            fn = _batch_stage_fn(arena, run, op, executors, failures=failures)
+        elif callable(run):
+            fn = run
+        else:
+            fn = _scan_stage_fn(arena, run, op, executors, fuse_hmm=fuse_hmm)
+        stage_fns.append(fn)
 
-    def propagate(
-        messages, g_eta, g_lam, ef_eta, g_obs, g_mask, ef_obs, ef_mask, params
+    return StageSequence(tuple(stage_fns))
+
+
+class StageSequence(eqx.Module):
+    """Keep numeric stage operands visible when the sequence is passed to JIT."""
+    stages: tuple
+
+    @property
+    def scan_registerized(self):
+        return tuple(fn.registerized for fn in self.stages if hasattr(fn, "registerized"))
+
+    @property
+    def hmm_fused(self):
+        return tuple(fn.hmm_fused for fn in self.stages if hasattr(fn, "hmm_fused"))
+
+    def __call__(
+        self, messages, g_eta, g_lam, ef_eta, g_obs, g_mask, ef_obs, ef_mask, params
     ):
         failure = empty_failure()
-        for fn in stage_fns:
+        for fn in self.stages:
             messages, g_eta, g_lam, ef_eta, stage_failure = fn(
                 messages, g_eta, g_lam, ef_eta, g_obs, g_mask, ef_obs, ef_mask, params
             )
             failure = first_failure(failure, stage_failure)
         return messages, g_eta, g_lam, ef_eta, failure
-
-    propagate.scan_registerized = tuple(
-        fn.registerized for fn in stage_fns if hasattr(fn, "registerized")
-    )
-    propagate.hmm_fused = tuple(fn.hmm_fused for fn in stage_fns if hasattr(fn, "hmm_fused"))
-    return propagate

@@ -46,15 +46,15 @@ def execute_gaussian(
 def ef_parameters(
     plan: EfGroupPlan, params: Parameters, rows: Rows = None
 ) -> dict[str, jax.Array]:
+    return {key: params[path] if rows is None else params[path][rows]
+            for key, path in ef_parameter_paths(plan)}
+
+
+def ef_parameter_paths(plan: EfGroupPlan):
     if plan.type == "equality":
-        return {}
-    kernel = kernels.KERNELS[plan.type]
-    return {
-        key: params[f"{plan.name}:{key}"]
-        if rows is None
-        else params[f"{plan.name}:{key}"][rows]
-        for key in kernel.param_keys
-    }
+        return ()
+    return tuple((key, f"{plan.name}:{key}") for key in kernels.KERNELS[plan.type].param_keys)
+
 
 
 def execute_ef(

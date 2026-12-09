@@ -2,8 +2,10 @@
 
 from dataclasses import replace
 from functools import partial
+from collections.abc import Callable
 from typing import NamedTuple
 
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -77,31 +79,19 @@ def _host_outcome(state, p):
     )
 
 
-class CompiledIteration:
-    """One cached scalar loop, vectorized over independent Colony members."""
+def _state_energy(energy, state):
+    return energy(state.messages, state.g_eta, state.g_lam, state.g_obs, state.g_mask,
+                  state.ef_eta, state.ef_obs, state.ef_mask, state.params)
 
-    def __init__(self, engine, hooks, *, executors=SCHEDULED_EXECUTORS, allow_indexed=True):
-        self.hooks = hooks
-        self.step, self.prime, energy, override_energy, _ = hooks
-        self.bad_support = make_iteration_support(engine.arena, executors)
-        self.energy = override_energy or (lambda s: energy(
-            s.messages, s.g_eta, s.g_lam, s.g_obs, s.g_mask,
-            s.ef_eta, s.ef_obs, s.ef_mask, s.params,
-        ))
-        self.is_max = engine.arena.semiring == "max"
-        self.objective = engine.objective if self.is_max else None
-        self.allow_undefined = allows_initial_undefined_energy(engine.arena)
-        self._bucket_engine = (
-            engine if getattr(engine, "_bucketed", None) is not None
-            and all(a is b for a, b in zip(hooks[:3], engine._ordinary_hooks, strict=True))
-            and hooks[3:] == (None, None) else None
-        )
-        self._index_engine = engine if allow_indexed else None
-        self._indexed = None
-        controls = ("n_iters", "harden_last", "defer_hard", "damp")
-        self.single = jax.jit(self._single, static_argnames=controls)
-        self.batch = jax.jit(self._batch, static_argnames=controls)
-        self.resume_hard = jax.jit(self._resume, static_argnames=("budget", "batched", "damp"))
+
+class IterationLoop(eqx.Module):
+    """The scalar and vmapped device loops share the same numerical operands."""
+    step: Callable
+    prime: Callable | None
+    energy: Callable
+    bad_support: Callable
+    is_max: bool
+    allow_undefined: bool
 
     def _initial(self, state, n_iters):
         finite = _state_finite(state)
@@ -233,7 +223,7 @@ class CompiledIteration:
     def _phases(self, p, tol, damp, n_iters, harden_last, defer_hard):
         active = p.reason == Reason.RUNNING
         if self.prime is not None and n_iters:
-            p = jax.lax.cond(active, self._primed, lambda current: current, p)
+            p = jax.lax.cond(active, lambda current: self._primed(current), lambda current: current, p)
         p = p._replace(phase=jnp.where(active, FailurePhase.SOFT, p.phase))
         if n_iters > harden_last:
             p = self._phase(p, tol, damp, False, n_iters - harden_last)
@@ -243,22 +233,45 @@ class CompiledIteration:
             p = self._hard(p, tol, damp, harden_last)
         return self._finish(p)
 
-    def _resume(self, p, reason, residual, tol, damp, *, budget, batched):
+    @eqx.filter_jit
+    def resume(self, p, reason, residual, tol, damp, *, budget, batched):
         p = p._replace(reason=reason, residual=residual)
         def finish(current):
             return self._finish(self._hard(current, tol, damp, budget))
         return jax.vmap(finish)(p) if batched else finish(p)
 
-    def _single(self, state, tol, damp, *, n_iters, harden_last, defer_hard=False):
+    @eqx.filter_jit
+    def single(self, state, tol, damp, *, n_iters, harden_last, defer_hard=False):
         return self._phases(self._initial(state, n_iters), tol, damp, n_iters, harden_last, defer_hard)
 
-    def _batch(self, states, tol, damp, *, n_iters, harden_last, defer_hard=False):
+    @eqx.filter_jit
+    def batch(self, states, tol, damp, *, n_iters, harden_last, defer_hard=False):
         p = jax.vmap(partial(self._initial, n_iters=n_iters))(states)
         phases = jax.vmap(partial(self._phases, tol=tol, damp=damp,
                                   n_iters=n_iters, harden_last=harden_last, defer_hard=defer_hard))
         # A vmapped cond selects elementwise. Keep an outer scalar guard so
         # an entirely rejected batch never executes even the forest prime.
         return jax.lax.cond(jnp.any(p.reason == Reason.RUNNING), phases, lambda x: x, p)
+
+
+class CompiledIteration:
+    """One cached scalar loop, vectorized over independent Colony members."""
+
+    def __init__(self, engine, hooks, *, executors=SCHEDULED_EXECUTORS, allow_indexed=True):
+        self.hooks = hooks
+        step, prime, energy, override_energy, _ = hooks
+        support = (engine._iteration_support if executors is SCHEDULED_EXECUTORS
+                   else make_iteration_support(engine.arena, executors))
+        state_energy = override_energy or eqx.Partial(_state_energy, energy)
+        self.is_max = engine.arena.semiring == "max"
+        self.objective = engine.objective if self.is_max else None
+        self.allow_undefined = allows_initial_undefined_energy(engine.arena)
+        self._index_engine = engine if allow_indexed else None
+        self._indexed = None
+        loop = IterationLoop(step, prime, state_energy, support, self.is_max, self.allow_undefined)
+        self.single = loop.single
+        self.batch = loop.batch
+        self.resume_hard = loop.resume
 
     def _certified(self, p, *, batched):
         # NumPy and XLA softmax can break nearly tied rounded probabilities
@@ -288,14 +301,6 @@ class CompiledIteration:
         return p.state, facts
 
     def run_single(self, state, *, n_iters, damp, harden_last, tol):
-        engine = self._bucket_engine
-        if engine is not None and engine._bucketed.usable(state.messages, state.params):
-            from cffg.iteration import run_iterations
-            return run_iterations(
-                state, engine._iteration_program(), services=engine._iteration_services(),
-                policy=engine._iteration_policy(state, tol), n_iters=n_iters,
-                damp=damp, harden_last=harden_last, host_arrays=True,
-            )
         state, facts = self._execute(state, tolerance(state.messages.dtype, tol), damp,
                                      n_iters, harden_last, batched=False)
         return _host_outcome(state, facts)

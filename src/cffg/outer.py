@@ -7,7 +7,7 @@ Coordinate and derivative-kernel exports retain their existing import paths.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Callable
 
 import jax
@@ -122,9 +122,9 @@ def outer_phases(
     root_certificate: Callable | None = None,
     adaptive_gaussian: bool = False,
     initial_failure: FailureAt | None = None,
-    host_categorical: bool = False,
     _support_restarts: int = 0,
     stage_kernel=None,
+    compiled_trust=True,
 ):
     """Globalize one fixed-support deterministic outer map."""
     current = initial
@@ -170,9 +170,6 @@ def outer_phases(
     )
     while True:
         chart = build_outer_chart(arena, current, eliminated)
-        use_host_chart = host_categorical and chart.categorical and not (chart.vectors or chart.precisions)
-        if use_host_chart:
-            chart = replace(chart, host_categorical=True)
         coordinates = chart_coordinates(chart, current)
 
         def evaluate(value):
@@ -246,12 +243,7 @@ def outer_phases(
         break
 
     residual_fn = lambda value: evaluate(value)[0] - value
-    if use_host_chart:
-        initial_residual = np.asarray(mapped_coordinates) - np.asarray(coordinates)
-        initial_norm = np.linalg.norm(initial_residual)
-        coordinate_norm = np.linalg.norm(np.asarray(coordinates))
-    else:
-        initial_residual, initial_norm, coordinate_norm = _initial_distances(coordinates, mapped_coordinates)
+    initial_residual, initial_norm, coordinate_norm = _initial_distances(coordinates, mapped_coordinates)
     residual_scale = chart.residual_scale(initial_residual)
     if adaptive_gaussian:
         # Gaussian whitening already fixes units; initial residuals must not reweight equations.
@@ -277,18 +269,6 @@ def outer_phases(
     device_candidate = None
     if stage_kernel is not None and candidate_budget:
         device_candidate, candidate_context = stage_kernel(chart, candidate_limit)
-    def array_delta(left, right):
-        if use_host_chart:
-            return float(np.max(np.abs(np.asarray(left.messages) - np.asarray(right.messages)), initial=0))
-        return _array_delta(left, right)
-
-    def distance_from(left, right):
-        if use_host_chart:
-            value = np.asarray(left)
-            diff = np.asarray(right) - value
-            return diff, np.max(np.abs(diff) / (1 + np.abs(value)), initial=0)
-        return _coordinate_distance(left, right)
-
     while candidate_budget:
         if device_candidate is not None and candidate_iterations < candidate_budget:
             result = yield ChartCall(device_candidate, (
@@ -315,11 +295,11 @@ def outer_phases(
             inner_residual = float(inner)
             deltas.extend(np.asarray(result.deltas)[:count].tolist())
 
-        raw_residual = array_delta(current, mapped)
+        raw_residual = _array_delta(current, mapped)
         if raw_residual <= effective_tol:
             coordinates = chart_coordinates(chart, current)
             mapped_coordinates = chart_coordinates(chart, mapped)
-            _, distance = distance_from(coordinates, mapped_coordinates)
+            _, distance = _coordinate_distance(coordinates, mapped_coordinates)
             outer_residual = float(distance)
             current_energy = energy(current)
             mapped_energy = energy(mapped)
@@ -340,7 +320,7 @@ def outer_phases(
                     # propagation. Certify that same representative of the face.
                     representative = chart_arrays(chart, coordinates)
                     check, checked_map, inner, code, _ = evaluate(coordinates)
-                    forward_residual, distance = distance_from(coordinates, check)
+                    forward_residual, distance = _coordinate_distance(coordinates, check)
                     checked_energy = energy(checked_map)
                     reference_energy = energy(representative)
                     if (int(code) == 0 and np.isfinite(float(inner)) and _finite(checked_map)
@@ -352,9 +332,8 @@ def outer_phases(
                         certified = root_certificate(representative, checked_map,
                                                      forward_residual, residual_scale)
                 if certified:
-                    scaled = forward_residual / (np.asarray(residual_scale) if use_host_chart else residual_scale)
-                    merit = float(0.5 * (np.vdot(scaled, scaled) if use_host_chart
-                                         else jnp.vdot(scaled, scaled)).real)
+                    scaled = forward_residual / residual_scale
+                    merit = float(0.5 * jnp.vdot(scaled, scaled).real)
                     gradient_norm = None
                     reason = _root_reason(merit)
                 else:
@@ -385,12 +364,11 @@ def outer_phases(
 
         if candidate_iterations == candidate_budget:
             break
-        if use_host_chart:
-            mean = 0.5 * np.asarray(current.messages) + 0.5 * np.asarray(mapped.messages)
-            next_arrays = current._replace(messages=jax.device_put(mean))
-        else:
-            next_arrays = OuterArrays(*(0.5 * left + 0.5 * right for left, right in zip(current, mapped)))
-        deltas.append(array_delta(current, next_arrays))
+        next_arrays = OuterArrays(
+            *(0.5 * left + 0.5 * right
+              for left, right in zip(current, mapped))
+        )
+        deltas.append(_array_delta(current, next_arrays))
         current = next_arrays
         candidate_iterations += 1
         mapped, local_residual, local_code, fact = map_evidence(outer_map(current))
@@ -514,7 +492,7 @@ def outer_phases(
     trust_kernel = plan.trust
 
     completed = 0
-    if stage_kernel is not None and chart.size and n_iters:
+    if compiled_trust and stage_kernel is not None and chart.size and n_iters:
         # Trace storage is bounded by iterations, never by the size of the arena.
         capacity = 1 << (n_iters - 1).bit_length()
         device_trust, context = stage_kernel(chart, capacity, plan.trust)
@@ -624,7 +602,7 @@ def outer_phases(
                 solver_compilations + restarted.solver_compilations,
                 offset_failure(restarted.failure, candidate_iterations + iteration),
             )
-        residual, distance = distance_from(coordinates, mapped_coordinates)
+        residual, distance = _coordinate_distance(coordinates, mapped_coordinates)
         outer_residual = float(distance)
         current_energy = energy(current)
         mapped_energy = energy(mapped)

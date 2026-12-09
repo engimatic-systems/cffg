@@ -707,12 +707,9 @@ DATA messages in the supplied state. If removing the observed equality trees
 leaves a forest, the schedule sends each reading outward, solves the forest,
 and returns all likelihood messages toward the observed ports. The original
 factor and edge ledger, support check and flooding certificate verify the
-reconstructed messages. For wide built-in categorical forests the runtime
-groups supported joint assignments by their active factor and state. Shared
-JAX executables take bucket-shaped addresses, log weights, and stage masks.
-Changing a parameter rebuilds its supported assignments from the supplied
-State. The same compiled energy function serves the terminal check and public
-energy readout. The schedule cache keys on the set of observed ports.
+reconstructed messages. Both compiler policies use the registered local
+factor updates and the ordinary energy ledger to solve these stages.
+The schedule cache keys on the set of observed ports.
 Colony partitions members by that set. A changed reading releases inferred
 exact zeros before the next solve while preserving all external observations.
 
@@ -2519,21 +2516,16 @@ discarding a joint correlation. Exact joint rollover remains the separate
     (no two adjacent factors share a color) under the ordinary convergence
     loop — same fixed points as flooding, information travels further per
     sweep.
-  - CPU categorical BP islands with built-in sum-product rules and fixed GFE
-    sensors can reuse bucketed executables across structural edits. The
-    execution owner in `execution/categorical_program.py` converts supported
-    factor assignments to runtime gather/scatter tables. Independent updates
-    share a level only when their reads and writes preserve stage order. The
-    loop stores each level at its own padded width and normalizes only the
-    categorical slots written by that level. Inactive writes drop,
-    and status and energy reductions use the original members’ ranks and masks.
-    The node and interior-edge ledger and the fixed-sensor Newton solve are
-    shared with public energy evaluation. Sensor and latent cardinalities stay
-    exact. New numerical parameters refresh support and address data. Mixed
-    precision, extreme sentinel arithmetic and custom kernels retain native
-    rule execution. The trust solver differentiates the original unrolled stages
-    when it needs an actual Steihaug step or an explicit gradient.
-    `bucket_policy` and `stage_unroll_limit` are runtime compiler choices.
+  - With `bucket_policy="bucketed"`, ScheduleProgram batches ordinary stages
+    through the same local executors as flooding. Equal-width runs of one
+    group scan dynamic address tables on device. The member capacity rounds up
+    to a power of two. Inactive rows read valid inputs, drop every scatter and
+    contribute no failure facts. Existing specialized scans and the synchronous
+    mixed phase keep their registered updates. Both the device candidate and
+    Colony can trace the resulting program. The public state keeps its compact
+    shape. The fused solver and ledger reuse matching static layouts, while
+    individual batch kernels specialize on the registered rule and padded shapes.
+    The default fixed-topology policy keeps unrolled batch stages.
   - mixed (iterative structures present — vmp beads, GFE composites, hard
     constraints, hybrid mixtures, recurrence links, gaussian_prec): each
     undamped outer map updates the iterative phase synchronously, then

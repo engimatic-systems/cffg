@@ -8,8 +8,6 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg.compiled import NEG
-from cffg.execution.categorical_program import builtin_bp
-from cffg.execution.categorical_forest import PackedForest
 from cffg.runtime_types import _replace
 from cffg.schedule import (
     Schedule, _compile_rounds, _island_nodes_and_links, _round_stages, build_rounds,
@@ -20,7 +18,7 @@ from cffg.schedule_program import make_exact_unit, make_propagate
 class ObservedHubs:
     def __init__(self, arena, program, energy, bucket_policy, stage_unroll_limit):
         self.arena = arena
-        self.packed = PackedForest(arena) if bucket_policy == "auto" and builtin_bp(arena) else None
+        self.bucket_policy = bucket_policy
         self.stage_unroll_limit = stage_unroll_limit
         self.raw_step = program.step
         self.unpadded_colored_stages = len(program.schedule.stages) if bucket_policy == "none" else None
@@ -96,14 +94,9 @@ class ObservedHubs:
             return None
         schedule = Schedule("two_pass", reason="observed DATA: " + ", ".join(ports),
                             stages=stages, rounds=len(hubs) + len(forest))
-        @lru_cache(maxsize=1)
-        def reference():
-            propagate = make_propagate(self.arena, stages)
-            return eqx.filter_jit(make_exact_unit(self.arena, propagate, self.raw_step, self.energy))
-
-        if self.packed is not None and len(stages) > self.stage_unroll_limit:
-            return schedule, self.packed.unit(tuple(ports), stages, reference)
-        return schedule, reference()
+        propagate = make_propagate(self.arena, stages, bucketed=self.bucket_policy == "bucketed")
+        unit = make_exact_unit(self.arena, propagate, self.raw_step, self.energy)
+        return schedule, eqx.filter_jit(unit)
 
     @cached_property
     def inferred(self):

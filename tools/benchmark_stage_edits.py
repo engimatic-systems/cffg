@@ -1,4 +1,4 @@
-"""Measure reuse of the standalone packed BP stage executable through 20 edits."""
+"""Measure reuse of the native scheduled factor kernels through 20 edits."""
 
 import argparse
 import gc
@@ -14,30 +14,25 @@ from cffg import compile_template
 from cffg.lifecycle import StateLifecycle
 from cffg.schedule import build_schedule
 from wide_graph_fixture import blocks, edit_sequence
-from cffg.execution.categorical_program import capacity, execute, factor_tables, sparse_stage_arrays
+from cffg.schedule_program import make_propagate
 
 
 def stage(case, revision):
     template, arrays = fixture(case, revision)
     arena = compile_template(template, arrays=arrays)
-    layout = factor_tables(arena, arena.log_params)
-    physical, nstates, offsets = layout.physical, layout.message_capacity, layout.parameter_indices
-    schedule = build_schedule(arena)
-    tables, slots, ranks, widths = sparse_stage_arrays(arena, schedule.stages, layout)
-    initial = np.asarray(StateLifecycle(arena).uniform_messages())
-    messages = jax.device_put(np.pad(initial, (0, nstates - physical)))
-    values = np.concatenate(
-        [np.zeros(1, dtype=initial.dtype)]
-        + [np.asarray(arena.log_params[key]).reshape(-1)[idx] for key, idx in offsets]
-    )
-    values = jax.device_put(np.pad(values, (0, capacity(len(values)) - len(values))))
-    signature = tuple(x.shape for x in tables), tuple(x.shape for x in jax.tree.leaves(slots)), ranks.shape, widths, values.shape
+    stages = build_schedule(arena).stages
+    program = make_propagate(arena, stages, bucketed=True)
+    lifecycle = StateLifecycle(arena)
+    state = lifecycle.init_state(lifecycle.initial_parameters())
     with compile_log(jax) as events:
-        output, failure = jax.block_until_ready(
-            execute(messages, tables, values, slots, ranks, widths)
-        )
-    if not np.isfinite(np.asarray(output)).all() or int(failure.reason):
-        raise RuntimeError("the stage produced a nonfinite or failed factor update")
+        *buffers, failure = jax.block_until_ready(program(
+            state.messages, state.g_eta, state.g_lam, state.ef_eta, state.g_obs, state.g_mask,
+            state.ef_obs, state.ef_mask, state.params,
+        ))
+    if not all(np.isfinite(buffer).all() for buffer in buffers) or int(failure.reason):
+        raise RuntimeError("the schedule produced a nonfinite or failed factor update")
+    signature = tuple((s.kind, s.group, s.rows.shape) if hasattr(s, "rows")
+                      else ("scan", s.length) for s in stages)
     return signature, sum(e["phase"] == "XLA compilation" for e in events)
 
 

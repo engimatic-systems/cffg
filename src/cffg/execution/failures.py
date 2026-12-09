@@ -59,60 +59,8 @@ class FailureIndex:
               discrete_dtype=None, gaussian_dtypes=None, ef_dtype=None):
         """Check only written coordinates, separating log support from parameters."""
         ids = self.ids(plan, rows) if ids is None else ids
-        out = delta.outgoing
-        blocks = []
-        prior_blocks = []
-
-        def add(values, log=False, dtype=None):
-            blocks.extend((value if dtype is None else value.astype(dtype), log)
-                          for value in jax.tree.leaves(values))
-
-        def gaussian(values):
-            eta_dtype, precision_dtype = gaussian_dtypes or (None, None)
-            for value in values:
-                add(value.eta, dtype=eta_dtype)
-                add(value.precision, dtype=precision_dtype)
-
-        def categorical(values, cards):
-            if values.ndim == 2:
-                values = values[None, ...]
-            for role, card in enumerate(cards):
-                add(values[:, role, :card], True, discrete_dtype)
-
-        if isinstance(out, DirichletMessages):
-            categorical(out.structural, plan.cards)
-            add(out.counts, dtype=discrete_dtype)
-            prior_blocks.append((plan.priors, out.prior))
-        elif isinstance(out, GfeMessages):
-            add(out.latent[:, :plan.cards[1]], True, discrete_dtype)
-            add(out.log_prediction[:, :plan.cards[0]], True, discrete_dtype)
-            add(out.goal_prediction, dtype=discrete_dtype)
-            if out.goal_prior is not None:
-                prior_blocks.append((plan.goal_priors, out.goal_prior))
-        elif isinstance(out, TransitionMessages):
-            for value, card in zip(out, plan.cards, strict=True):
-                add(value[:, :card], True, discrete_dtype)
-        elif isinstance(out, HybridMessages):
-            add(out.selector[:, :plan.k_sel], True, discrete_dtype)
-            gaussian(out.gaussian)
-        elif isinstance(out, RecurrenceMessages):
-            add(out.destination[:, :plan.cards[0]], True, discrete_dtype)
-            add(out.source[:, :plan.cards[1]], True, discrete_dtype)
-            gaussian((out.drive,))
-        elif isinstance(out, PrecisionMessages):
-            gaussian((out.gaussian,))
-            add(out.precision_parameter, dtype=ef_dtype)
-        elif kind == "disc":
-            categorical(out, plan.cards)
-        elif kind == "gauss":
-            gaussian(out)
-        else:
-            add(out, dtype=ef_dtype)
-
-        invalid = jnp.zeros(ids.shape, dtype=bool)
-        for value, log in blocks:
-            invalid |= nonfinite_rows(value, log_support=log)
-        fact = local_failure(ids, status=delta.status, reasons=delta.failure_reason, nonfinite=invalid)
+        fact, prior_blocks = output_failure(plan, delta, kind, ids,
+                                            discrete_dtype, gaussian_dtypes, ef_dtype)
         for members, value in prior_blocks:
             if discrete_dtype is not None:
                 value = value.astype(discrete_dtype)
@@ -121,6 +69,72 @@ class FailureIndex:
                 prior_ids = prior_ids[rows]
             fact = simultaneous_failure(fact, local_failure(prior_ids, nonfinite=nonfinite_rows(value)))
         return fact
+
+
+def output_failure(plan, delta, kind, ids, discrete_dtype=None, gaussian_dtypes=None,
+                   ef_dtype=None, active=None):
+    """Attribute written rows, excluding inactive batch padding."""
+    out = delta.outgoing
+    blocks = []
+    prior_blocks = []
+
+    def add(values, log=False, dtype=None):
+        blocks.extend((value if dtype is None else value.astype(dtype), log)
+                      for value in jax.tree.leaves(values))
+
+    def gaussian(values):
+        eta_dtype, precision_dtype = gaussian_dtypes or (None, None)
+        for value in values:
+            add(value.eta, dtype=eta_dtype)
+            add(value.precision, dtype=precision_dtype)
+
+    def categorical(values, cards):
+        if values.ndim == 2:
+            values = values[None, ...]
+        for role, card in enumerate(cards):
+            add(values[:, role, :card], True, discrete_dtype)
+
+    if isinstance(out, DirichletMessages):
+        categorical(out.structural, plan.cards)
+        add(out.counts, dtype=discrete_dtype)
+        prior_blocks.append((plan.priors, out.prior))
+    elif isinstance(out, GfeMessages):
+        add(out.latent[:, :plan.cards[1]], True, discrete_dtype)
+        add(out.log_prediction[:, :plan.cards[0]], True, discrete_dtype)
+        add(out.goal_prediction, dtype=discrete_dtype)
+        if out.goal_prior is not None:
+            prior_blocks.append((plan.goal_priors, out.goal_prior))
+    elif isinstance(out, TransitionMessages):
+        for value, card in zip(out, plan.cards, strict=True):
+            add(value[:, :card], True, discrete_dtype)
+    elif isinstance(out, HybridMessages):
+        add(out.selector[:, :plan.k_sel], True, discrete_dtype)
+        gaussian(out.gaussian)
+    elif isinstance(out, RecurrenceMessages):
+        add(out.destination[:, :plan.cards[0]], True, discrete_dtype)
+        add(out.source[:, :plan.cards[1]], True, discrete_dtype)
+        gaussian((out.drive,))
+    elif isinstance(out, PrecisionMessages):
+        gaussian((out.gaussian,))
+        add(out.precision_parameter, dtype=ef_dtype)
+    elif kind == "disc":
+        categorical(out, plan.cards)
+    elif kind == "gauss":
+        gaussian(out)
+    else:
+        add(out, dtype=ef_dtype)
+
+    invalid = jnp.zeros(ids.shape, dtype=bool)
+    for value, log in blocks:
+        invalid |= nonfinite_rows(value, log_support=log)
+    status = delta.status
+    if active is not None:
+        invalid &= active
+        if status is not None:
+            status = jnp.where(active, status, 0)
+    fact = local_failure(ids, status=status, reasons=delta.failure_reason, nonfinite=invalid)
+    return fact, prior_blocks
+
 
 
 def pooled_goal_failure(arena, messages):

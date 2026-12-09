@@ -37,7 +37,7 @@ class _ObservationWrites:
         self.add(mask_name, (row,), (value is not None,))
         self.add(values_name, indices, value)
 
-    def apply(self, state, *, host=False):
+    def apply(self, state):
         updates = {}
         for name, parts in self.parts.items():
             buffer = getattr(state, name)
@@ -58,14 +58,6 @@ class _ObservationWrites:
                     payload[start:end] = values
                 start = end
             updates[name] = (buffer, addresses, payload)
-        if host:
-            changed = {}
-            for name, (buffer, indices, values) in updates.items():
-                host_buffer = np.array(buffer)
-                live = indices >= 0
-                host_buffer[indices[live]] = values[live]
-                changed[name] = jax.device_put(host_buffer, buffer.device)
-            return _replace(state, **changed) if changed else state
         return _replace(state, **_scatter_observations(updates)) if updates else state
 
 
@@ -148,7 +140,7 @@ class StateLifecycle:
             rows[self.arena.message_indices(e.slot1, e.card)] = initial
         return jax.device_put(rows.astype(jax.dtypes.canonicalize_dtype(rows.dtype), copy=False))
 
-    def bind_data(self, state: State, observations: dict, *, host=False) -> State:
+    def bind_data(self, state: State, observations: dict) -> State:
         """Validate the partial host update, then scatter just its named observations."""
         writes = _ObservationWrites()
         for port, value in observations.items():
@@ -194,7 +186,7 @@ class StateLifecycle:
                     f"no DATA port {port!r}; have "
                     f"{sorted([*self.arena.data_slots, *self.arena.gauss_data, *self.arena.ef_data])}"
                 )
-        return writes.apply(state, host=host)
+        return writes.apply(state)
 
     def with_goal_priors(self, state: State, priors: dict[str, np.ndarray]) -> State:
         """Install trial priors on a fresh state without accumulating sweeps.
