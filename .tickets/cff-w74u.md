@@ -1,6 +1,6 @@
 ---
 id: cff-w74u
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-09T17:11:32Z
@@ -30,3 +30,7 @@ A bucket is capacity reserved for a range of active row counts. XLA temporary wo
 **2026-12-09T17:11:44Z**
 
 Side research: Wren has 15 GFE cardinality pairs and 50 active members, with the largest 17x32. The original planning edit sequence changes member counts within an already present set of cardinality pairs. Bucket rows first, retain exact GFE cardinality. Use normalized uniform dummy sensor columns/preferences and cavity before Newton, mask status and energy before reduction, drop inactive scatters, keep static result indices separate from failure ranks. The 504x56x9 deterministic transition has 504 supported entries out of 254,016, so universal table padding would greatly inflate work. The ordinary single-engine reference actually evaluates the dense path. Sources: rules.gfe_update_stats, gfe_energy_stats, execution/synchronous.py, execution/failures.py, execution/indexed_transition.py, and fixture group counts. High confidence in shape inventory and mathematical dummy row; wall time requires benchmark.
+
+**2026-12-09T17:26:25Z**
+
+Measured two candidate designs on the real 65-stage planning fixture before default migration. One groups stage dispatch by factor and row capacity, pads B+1 widths (including 17) to the next capacity and drops all inactive scatters and failures. A second derives three independent levels from read/write hazards, pools supported assignments across arities, and reduces them in indexed log space. Both match the reference 60 sweeps and physical BFE 87.34498239806976. Initial speed measurements while validation was active are exploratory; isolated cold and warm comparisons follow.
