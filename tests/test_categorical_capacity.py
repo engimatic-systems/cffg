@@ -73,3 +73,22 @@ def test_bucket_controls_and_empty_factor_support():
         result = engine.run(empty, 5, tol=1e-8)
         assert result.status == RunStatus.INFEASIBLE
         assert engine.bfe(empty) == float("inf")
+
+
+def test_failed_sensor_retains_its_real_factor_rank_with_padding():
+    arena = sensors(3)
+    packed = Engine(arena, stage_unroll_limit=0)
+    reference = Engine(arena, bucket_policy="none")
+    state = packed.init_state()
+    group = arena.gfe_groups[0]
+    key = group.name + ":A"
+    # Exponentiating this finite log weight overflows in the local solver.
+    bad = np.log(np.finfo(state.messages.dtype).max) * 2
+    params = {**state.params, key: state.params[key].at[-1, 0, 0].set(bad)}
+    changed = replace(state, params=params)
+    actual = packed.run(changed, 6, tol=1e-7, outer_solver="picard")
+    expected = reference.run(changed, 6, tol=1e-7, outer_solver="picard")
+    assert actual.status == expected.status == RunStatus.DIVERGED
+    assert actual.iterations == expected.iterations
+    assert actual.failure == expected.failure
+    assert actual.failure is not None

@@ -294,7 +294,7 @@ class CompiledIteration:
             return run_iterations(
                 state, engine._iteration_program(), services=engine._iteration_services(),
                 policy=engine._iteration_policy(state, tol), n_iters=n_iters,
-                damp=damp, harden_last=harden_last,
+                damp=damp, harden_last=harden_last, host_arrays=True,
             )
         state, facts = self._execute(state, tolerance(state.messages.dtype, tol), damp,
                                      n_iters, harden_last, batched=False)

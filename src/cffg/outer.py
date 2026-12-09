@@ -483,12 +483,7 @@ def outer_phases(
     mapped_coordinates, mapped, local_residual, local_code, fact = evaluate(coordinates)
     inner_residual = float(local_residual)
     inner_code = int(local_code)
-    if chart.host_categorical:
-        initial_residual = np.asarray(mapped_coordinates) - np.asarray(coordinates)
-        initial_norm = np.linalg.norm(initial_residual)
-        coordinate_norm = np.linalg.norm(np.asarray(coordinates))
-    else:
-        initial_residual, initial_norm, coordinate_norm = _initial_distances(coordinates, mapped_coordinates)
+    initial_residual, initial_norm, coordinate_norm = _initial_distances(coordinates, mapped_coordinates)
     residual_scale = chart.residual_scale(initial_residual)
     if adaptive_gaussian:
         # Whitened coordinates are dimensionless; initially exact rows retain unit weight.

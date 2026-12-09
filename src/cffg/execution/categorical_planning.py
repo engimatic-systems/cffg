@@ -113,12 +113,13 @@ class BucketedPlanning:
 
     @staticmethod
     def supports(arena, schedule, limit):
-        return not (schedule.kind not in ("mixed", "colored") or not arena.groups
-                or len(schedule.stages) <= limit or not builtin_bp(arena)
-                or any((arena.gauss_groups, arena.prec_groups, arena.ef_groups, arena.mix_groups,
-                        arena.dirichlet_groups, arena.constraint_groups, arena.gfe_tm_groups,
-                        arena.hybrid_gfe_groups, arena.recurrence_groups, len(arena.delta_pairs)))
-                or any(g.learned or g.goal_learned or g.mu3 for g in arena.gfe_groups))
+        other_families = (arena.gauss_groups, arena.prec_groups, arena.ef_groups,
+                          arena.mix_groups, arena.dirichlet_groups, arena.constraint_groups,
+                          arena.gfe_tm_groups, arena.hybrid_gfe_groups, arena.recurrence_groups)
+        return (schedule.kind in ("mixed", "colored") and bool(arena.groups)
+                and len(schedule.stages) > limit and builtin_bp(arena)
+                and not any(other_families) and not len(arena.delta_pairs)
+                and all(not (g.learned or g.goal_learned or g.mu3) for g in arena.gfe_groups))
 
     def __init__(self, arena, program):
         self.arena = arena
@@ -191,8 +192,12 @@ class BucketedPlanning:
             return self.program.iter_step(messages, eta, lam, go, gm, ef, eo, em, params, damp, harden)
         data, sensors = self._data(messages, params)
         before = self.forest.padded(messages, data)
-        outputs = self._local_outputs(messages, before, data, sensors)
-        updated, residual, status, failure, phase_safe = _phase(before, sensors, outputs, damp)
+        if sensors:
+            outputs = self._local_outputs(messages, before, data, sensors)
+            updated, residual, status, failure, phase_safe = _phase(before, sensors, outputs, damp)
+        else:
+            updated, phase_safe = before, True
+            residual, status, failure = jnp.zeros((), messages.dtype), jnp.int32(0), empty_failure()
         updated, other, stage_safe = self._propagate(updated, data, self.program.schedule.stages)
         if not bool(phase_safe & stage_safe):
             return self.program.iter_step(messages, eta, lam, go, gm, ef, eo, em, params, damp, harden)

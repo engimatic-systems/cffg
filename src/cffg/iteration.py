@@ -46,13 +46,14 @@ class IterationServices:
 
 
 def step_facts(
-    old: State, new: State, inner_residual, inner_code, *, functional_delta=0.0
+    old: State, new: State, inner_residual, inner_code, *, functional_delta=0.0, host_arrays=False
 ) -> StepFacts:
     """Preserve non-finite changes and host precision in fixed-shape facts."""
+    xp = np if host_arrays else jnp
     changes = [
         functional_delta,
         *(
-            float(jnp.max(jnp.abs(getattr(new, name) - getattr(old, name))))
+            float(xp.max(xp.abs(xp.asarray(getattr(new, name)) - xp.asarray(getattr(old, name)))))
             for name in ("messages", "g_eta", "g_lam", "ef_eta")
             if getattr(old, name).size
         ),
@@ -239,6 +240,7 @@ def run_iterations(
     n_iters: int,
     damp: float,
     harden_last: int,
+    host_arrays: bool = False,
 ) -> IterationOutcome:
     """Run the existing soft/hard phases and return facts, not a public status."""
     progress = IterationProgress(policy)
@@ -295,7 +297,7 @@ def run_iterations(
                 candidate,
                 inner_residual,
                 inner_code,
-                functional_delta=functional_delta,
+                functional_delta=functional_delta, host_arrays=host_arrays,
             )
             current = candidate
             progress.record_failure(auxiliary[0] if auxiliary else empty_failure())
