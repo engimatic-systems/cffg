@@ -396,6 +396,12 @@ For reusable structure:
   Clearing a reading with `bind_data(state, {"port": None})` restores the
   schedule appropriate to the remaining observations. Use
   `Engine(arena, cut_observed_data=False)` to keep the original schedule.
+- Editable CPU models use reusable categorical kernels for large scheduled
+  sum-product islands and fixed, categorical GFE sensors. Numerical parameters,
+  message addresses and active rows are inputs to the compiled kernels.
+  `Engine(arena, bucket_policy="none")` selects unpadded execution.
+  `stage_unroll_limit=4` keeps small schedules unrolled. `Colony` accepts the
+  same options. These settings apply at runtime and do not modify saved models.
 - The exact schedule recognizes repeated discrete HMM slices with square transition
   and emission matrices, ternary state equalities, and DATA emission ports. Its
   forward and backward scans return every directed message for the usual

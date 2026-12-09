@@ -180,6 +180,8 @@ def measure(args, profile):
         value = getattr(result, name)
         record[name] = value if value is None or np.isfinite(value) else str(value)
     if args.edits:
+        record["build_compile_targets"] = [e["target"] for e in events[:start_run_events]
+                                           if e["phase"] == "XLA compilation"]
         record["run_bfe_compile_targets"] = [e["target"] for e in solve_compilations]
     if memory is not None:
         if not memory["trust_calls"]:

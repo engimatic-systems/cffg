@@ -37,7 +37,7 @@ class _ObservationWrites:
         self.add(mask_name, (row,), (value is not None,))
         self.add(values_name, indices, value)
 
-    def apply(self, state):
+    def apply(self, state, *, host=False):
         updates = {}
         for name, parts in self.parts.items():
             buffer = getattr(state, name)
@@ -58,6 +58,14 @@ class _ObservationWrites:
                     payload[start:end] = values
                 start = end
             updates[name] = (buffer, addresses, payload)
+        if host:
+            changed = {}
+            for name, (buffer, indices, values) in updates.items():
+                host_buffer = np.array(buffer)
+                live = indices >= 0
+                host_buffer[indices[live]] = values[live]
+                changed[name] = jax.device_put(host_buffer, buffer.device)
+            return _replace(state, **changed) if changed else state
         return _replace(state, **_scatter_observations(updates)) if updates else state
 
 
@@ -107,7 +115,10 @@ class StateLifecycle:
 
     def initial_parameters(self) -> dict[str, jax.Array]:
         """Convert defaults using the precision setting active at this call."""
-        params = {name: jnp.asarray(p) for name, p in self.arena.log_params.items()}
+        params = {}
+        for name, p in self.arena.log_params.items():
+            host = np.asarray(p)
+            params[name] = jax.device_put(host.astype(jax.dtypes.canonicalize_dtype(host.dtype), copy=False))
         for key, dtype, error in self.changing_count_errors:
             if params[key].dtype.str == dtype:
                 raise ValueError(error)
@@ -136,9 +147,9 @@ class StateLifecycle:
             initial = 0.0 if e.param_shape else -np.log(e.card)
             rows[self.arena.message_indices(e.slot0, e.card)] = initial
             rows[self.arena.message_indices(e.slot1, e.card)] = initial
-        return jnp.asarray(rows)
+        return jax.device_put(rows.astype(jax.dtypes.canonicalize_dtype(rows.dtype), copy=False))
 
-    def bind_data(self, state: State, observations: dict) -> State:
+    def bind_data(self, state: State, observations: dict, *, host=False) -> State:
         """Validate the partial host update, then scatter just its named observations."""
         writes = _ObservationWrites()
         for port, value in observations.items():
@@ -184,7 +195,7 @@ class StateLifecycle:
                     f"no DATA port {port!r}; have "
                     f"{sorted([*self.arena.data_slots, *self.arena.gauss_data, *self.arena.ef_data])}"
                 )
-        return writes.apply(state)
+        return writes.apply(state, host=host)
 
     def with_goal_priors(self, state: State, priors: dict[str, np.ndarray]) -> State:
         """Install trial priors on a fresh state without accumulating sweeps.

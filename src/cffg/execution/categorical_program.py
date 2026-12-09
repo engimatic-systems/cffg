@@ -100,13 +100,16 @@ def sentinel_margin(dtype):
 
 @partial(jax.jit, static_argnames=("widths",))
 def checked_execute(messages, tables, factor_values, slot_for_state, ranks, widths):
+    reads, sends, factor_index, *control = tables
+
     def step(carry, inputs):
         m, failure, safe = carry
-        reads, sends, factor_index, active_sends, active_stage, width_index = inputs
+        start, active_sends, active_stage, width_index = inputs
 
         def reduce_tuples(width):
-            source, target = reads[:width], sends[:width]
-            logits = factor_values[factor_index[:width]]
+            source = jax.lax.dynamic_slice_in_dim(reads, start, width)
+            target = jax.lax.dynamic_slice_in_dim(sends, start, width).astype(jnp.int32)
+            logits = factor_values[jax.lax.dynamic_slice_in_dim(factor_index, start, width)]
             a, b, c = m[source].T
             values = jnp.stack((logits + b + c, logits + a + c, logits + a + b), axis=1)
             values = jnp.where(target < m.size, values, -jnp.inf)
@@ -134,7 +137,7 @@ def checked_execute(messages, tables, factor_values, slot_for_state, ranks, widt
             safe & jnp.all(~written | (out == NEG) | (jnp.abs(out) < sentinel_margin(m.dtype))),
         ), None
 
-    return jax.lax.scan(jax.checkpoint(step), (messages, empty_failure(), jnp.asarray(True)), tables)[0]
+    return jax.lax.scan(jax.checkpoint(step), (messages, empty_failure(), jnp.asarray(True)), control)[0]
 
 
 def execute(messages, tables, factor_values, slot_for_state, ranks, widths):
@@ -204,23 +207,30 @@ def sparse_stage_arrays(arena, stages, layout, *, flood=False):
     widths = tuple(sorted(set(widths_by_stage)))
     width_index = np.zeros(depth, np.int32)
     width_index[: len(levels)] = [widths.index(w) for w in widths_by_stage]
-    tuples = max(widths)
-    reads = np.full((depth, tuples, 3), sentinel, np.int32)
-    sends = np.full((depth, tuples, 3), nstates, np.int32)
-    indices = np.zeros((depth, tuples), np.int32)
+    # Store each level at its own width. A broad equality layer otherwise
+    # reserves the same workspace for every narrow leaf-to-root update.
+    starts = np.zeros(depth, np.int32)
+    starts[:len(levels)] = np.cumsum([0, *widths_by_stage[:-1]])
+    tuples = capacity(sum(widths_by_stage))
+    # Message addresses are unsigned and include one dropped write at nstates.
+    # Keep operand transfers proportional to the address space of this arena.
+    address_dtype = np.uint16 if nstates <= np.iinfo(np.uint16).max else np.int32
+    reads = np.full((tuples, 3), sentinel, address_dtype)
+    sends = np.full((tuples, 3), nstates, address_dtype)
+    indices = np.zeros(tuples, np.int32)
     active = np.zeros((depth, nslots), bool)
     for d, nodes in enumerate(levels):
-        i = 0
+        i = starts[d]
         for key in nodes:
             src, dst, ids, slots = terms[key]
             j = i + len(ids)
-            reads[d, i:j], sends[d, i:j], indices[d, i:j] = src, dst, ids
+            reads[i:j], sends[i:j], indices[i:j] = src, dst, ids
             active[d, slots] = True
             i = j
     tables = tuple(
         map(
             jax.device_put,
-            (reads, sends, indices, active, np.arange(depth) < len(levels), width_index),
+            (reads, sends, indices, starts, active, np.arange(depth) < len(levels), width_index),
         )
     )
     slot_ids, ranks = jax.device_put(slot_ids), jax.device_put(ranks)

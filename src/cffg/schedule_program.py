@@ -201,11 +201,12 @@ def build_schedule_program(
     )
 
 
-def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS):
+def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, failures=None):
     """Executor for one BatchStage: fire a member subset of one group,
     reading the *current* arrays (sequential semantics — the whole point of
     a directed schedule) and scattering all of its outgoing roles."""
-    failures = FailureIndex(arena)
+    if failures is None:
+        failures = FailureIndex(arena)
     if stage.kind == "disc":
         g = arena.groups[stage.group]
         rows = stage.rows
@@ -369,8 +370,9 @@ def make_propagate(
     GFE, constraints, hybrid, prec) never appear as stages — they run in the
     restricted synchronous step of the mixed loop."""
     op = jnp.max if arena.semiring == "max" else logsumexp
+    failures = FailureIndex(arena)
     stage_fns = [
-        _batch_stage_fn(arena, s, op, executors)
+        _batch_stage_fn(arena, s, op, executors, failures=failures)
         if isinstance(s, BatchStage)
         else _scan_stage_fn(arena, s, op, executors, fuse_hmm=fuse_hmm)
         for s in stages

@@ -112,7 +112,7 @@ EPIC_FILES = {
         "test_adaptive_runtime.py",
         "test_execution.py",
         "test_execution_specialized.py",
-        "test_schedule_program.py", "test_observed_hubs.py",
+        "test_schedule_program.py", "test_observed_hubs.py", "test_categorical_capacity.py",
         "test_lifecycle.py",
         "test_iteration.py",
         "test_compiled_iteration.py",

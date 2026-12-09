@@ -360,7 +360,11 @@ class Engine:
         None clears their masks while retaining the cached values. Invalid input
         leaves the supplied state intact.
         """
-        bound = self._state_lifecycle.bind_data(state, observations)
+        bound = self._state_lifecycle.bind_data(
+            state, observations, host=self._bucketed is not None
+            and not isinstance(state.messages, jax.core.Tracer)
+            and len(state.messages.devices()) == 1 and state.messages.device.platform == "cpu"
+        )
         if self._observed_hubs is not None:
             return self._observed_hubs.reset_changed_evidence(
                 state, bound, observations, self._state_lifecycle

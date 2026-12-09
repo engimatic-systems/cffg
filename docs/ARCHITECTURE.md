@@ -2502,6 +2502,19 @@ discarding a joint correlation. Exact joint rollover remains the separate
     (no two adjacent factors share a color) under the ordinary convergence
     loop — same fixed points as flooding, information travels further per
     sweep.
+  - CPU categorical BP islands with built-in sum-product rules and fixed GFE
+    sensors can reuse bucketed executables across structural edits. The
+    execution owner in `execution/categorical_program.py` converts supported
+    factor assignments to runtime gather/scatter tables. Independent updates
+    share a level only when their reads and writes preserve stage order. The
+    loop stores each level at its own padded width. Inactive writes drop,
+    and status and energy reductions use the original members’ ranks and masks.
+    The node and interior-edge ledger and the fixed-sensor Newton solve are
+    shared with public energy evaluation. Sensor and latent cardinalities stay
+    exact. New numerical parameters refresh support and address data. Mixed
+    precision, extreme sentinel arithmetic and custom kernels retain native
+    rule execution. Derivative fallback rematerializes each stage in its loop.
+    `bucket_policy` and `stage_unroll_limit` are runtime compiler choices.
   - mixed (iterative structures present — vmp beads, GFE composites, hard
     constraints, hybrid mixtures, recurrence links, gaussian_prec): each
     undamped outer map updates the iterative phase synchronously, then

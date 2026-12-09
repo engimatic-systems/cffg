@@ -10,7 +10,7 @@ import numpy as np
 from cffg import efrules, rules
 from cffg.compiled import NEG
 from cffg.execution.categorical_forest import PackedForest, ledger
-from cffg.execution.categorical_program import builtin_bp, capacity, execute, sparse_stage_arrays
+from cffg.execution.categorical_program import builtin_bp, capacity, checked_execute, sentinel_margin, sparse_stage_arrays
 from cffg.execution.failures import FailureIndex, simultaneous_failure
 from cffg.failure_facts import empty_failure, first_failure, local_failure, nonfinite_rows
 
@@ -33,17 +33,16 @@ class Sensors(NamedTuple):
 
 
 def _sensors(arena, params, layout, dtype):
-    # Keep the latent dimension exact: it determines the gauge-reduced Newton
-    # system. Extra outcomes have identically zero channel mass.
-    by_latent = {}
+    # Exact sensor and latent dimensions preserve the Newton residual and
+    # stopping boundary. Only the independent batch axis is padded.
+    by_cards = {}
     for group in arena.gfe_groups:
-        by_latent.setdefault(group.cards[1], []).append(group)
+        by_cards.setdefault(tuple(group.cards), []).append(group)
     ranks = FailureIndex(arena)
     result = []
-    for ki, groups in sorted(by_latent.items()):
+    for (ko, ki), groups in sorted(by_cards.items()):
         size = sum(len(g.members) for g in groups)
         rows = capacity(size)
-        ko = capacity(max(g.cards[0] for g in groups))
         incoming = np.full((rows, ki), layout.message_capacity - 1, np.int32)
         latent = np.full((rows, ki), layout.message_capacity, np.int32)
         outcome = np.full((rows, ko), layout.message_capacity, np.int32)
@@ -99,7 +98,9 @@ def _phase(before, sensors, outputs, damp):
         residual = jnp.maximum(residual, out[2])
         status = jnp.maximum(status, out[3])
         failure = simultaneous_failure(failure, out[4])
-    return _blend(before, updated, damp), residual, status, failure
+    updated = _blend(before, updated, damp)
+    safe = jnp.all((updated == NEG) | (jnp.abs(updated) < sentinel_margin(before.dtype)))
+    return updated, residual, status, failure, safe
 
 
 @jax.jit
@@ -145,7 +146,7 @@ class BucketedPlanning:
         if key not in data.members:
             data.members[key] = sparse_stage_arrays(self.arena, stages, data.layout)
         tables, slots, ranks, widths = data.members[key]
-        return execute(messages, tables, data.values, slots, ranks, widths)
+        return checked_execute(messages, tables, data.values, slots, ranks, widths)
 
     @staticmethod
     def _compact(messages, size):
@@ -178,7 +179,9 @@ class BucketedPlanning:
             if not self.usable(messages, params):
                 return original(messages, eta, lam, ef, go, gm, eo, em, params)
             data, _ = self._data(messages, params)
-            updated, failure = self._propagate(self.forest.padded(messages, data), data, stages)
+            updated, failure, safe = self._propagate(self.forest.padded(messages, data), data, stages)
+            if not bool(safe):
+                return original(messages, eta, lam, ef, go, gm, eo, em, params)
             return self._compact(updated, len(messages)), eta, lam, ef, failure
 
         return propagate
@@ -189,8 +192,10 @@ class BucketedPlanning:
         data, sensors = self._data(messages, params)
         before = self.forest.padded(messages, data)
         outputs = self._local_outputs(messages, before, data, sensors)
-        updated, residual, status, failure = _phase(before, sensors, outputs, damp)
-        updated, other = self._propagate(updated, data, self.program.schedule.stages)
+        updated, residual, status, failure, phase_safe = _phase(before, sensors, outputs, damp)
+        updated, other, stage_safe = self._propagate(updated, data, self.program.schedule.stages)
+        if not bool(phase_safe & stage_safe):
+            return self.program.iter_step(messages, eta, lam, go, gm, ef, eo, em, params, damp, harden)
         if not sensors:
             updated = _blend(before, updated, damp)
         return self._compact(updated, len(messages)), eta, lam, ef, residual, status, first_failure(failure, other)
