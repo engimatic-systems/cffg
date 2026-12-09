@@ -38,3 +38,7 @@ Measured two candidate designs on the real 65-stage planning fixture before defa
 **2026-12-09T17:29:15Z**
 
 Added a separate ledger experiment. Pooled categorical factors, interior-edge entropy, and fixed observation GFE terms use dynamic bucketed arrays; unused GFE members get a uniform proper channel and zero energy contribution. The original per-group GFE Newton and entropy cutoff are retained. The first wide trial matched physical free energy to 9e-14 and the reference sixty iterations. Final isolated comparisons include traditional and packed ledger modes; this tooling does not by itself migrate either public controller.
+
+**2026-12-09T17:42:07Z**
+
+Through the public trust solver, the final 20-edit diagnostic before adapter migration matched the original posteriors and statuses but grew 2894.69 MiB net and recompiled on every edit (three events on an identical return graph). The stage-only program needed zero new compilations inside two warmed perception signatures and one planning signature. Complete results at ~/agent-share/pr285/full-planning-edits.json. Idle benchmarks: packed trust 8.545 s cold/0.8001 s warm vs 15.512/0.8285 unrolled, identical 116 iterations, max action error 8.3e-17. The boundary row solver and both tiny controls met warm bounds. Cooper requires the observed path to beat 9.96 s cold, otherwise drop it. The production DATA implementation is moving into #291. Next migrate whole public forward/energy wrappers to dynamically supplied operands, then repeat all 20 edits and the cold pair.

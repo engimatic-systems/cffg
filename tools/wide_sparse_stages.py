@@ -139,10 +139,13 @@ def packed_values(params, offsets, dtype):
     return jnp.pad(values, (0, capacity(len(values)) - len(values)))
 
 
-def sparse_stage_arrays(arena, stages, layout):
+def sparse_stage_arrays(arena, stages, layout, *, flood=False):
     physical, nstates, nslots, slot_ids, ranks, terms, offsets = layout
     sentinel = nstates - 1
-    levels = independent_stages(arena, stages)
+    if flood:
+        levels = [[(s.group, int(row)) for s in stages for row in s.rows]]
+    else:
+        levels = independent_stages(arena, stages)
     depth = capacity(len(levels))
     widths_by_stage = [capacity(sum(len(terms[key][2]) for key in level)) for level in levels]
     widths = tuple(sorted(set(widths_by_stage)))
@@ -172,7 +175,7 @@ def sparse_stage_arrays(arena, stages, layout):
     return tables, slot_ids, ranks, widths
 
 
-def sparse_loop(arena, stages, executors, *, unroll_limit=4, **kwargs):
+def sparse_loop(arena, stages, executors, *, unroll_limit=4, flood=False, **kwargs):
     if (
         len(stages) <= unroll_limit
         or arena.semiring != "sum"
@@ -186,7 +189,7 @@ def sparse_loop(arena, stages, executors, *, unroll_limit=4, **kwargs):
 
     layout = factor_tables(arena)
     physical, nstates, _, _, _, _, offsets = layout
-    tables, slot_ids, ranks, widths = sparse_stage_arrays(arena, stages, layout)
+    tables, slot_ids, ranks, widths = sparse_stage_arrays(arena, stages, layout, flood=flood)
 
     def propagate(messages, eta, lam, ef, go, gm, eo, em, params):
         values = packed_values(params, offsets, messages.dtype)
@@ -197,3 +200,36 @@ def sparse_loop(arena, stages, executors, *, unroll_limit=4, **kwargs):
     propagate.scan_registerized = ()
     propagate.hmm_fused = ()
     return propagate
+
+
+def sparse_forest(arena, stages):
+    from cffg.execution.categorical_stages import _batches
+    from cffg.execution.owners import SCHEDULED_EXECUTORS
+
+    return sparse_loop(arena, tuple(_batches(stages)), SCHEDULED_EXECUTORS, unroll_limit=0)
+
+
+def sparse_certification_sweep(arena, skip_scheduled=False):
+    from cffg.execution.owners import SCHEDULED_EXECUTORS
+    from cffg.execution.synchronous import make_sweep
+
+    if skip_scheduled or arena.gfe_groups:
+        return make_sweep(arena, skip_scheduled)
+    groups = tuple(
+        BatchStage("disc", i, np.arange(len(g.members))) for i, g in enumerate(arena.groups)
+    )
+    propagate = sparse_loop(arena, groups, SCHEDULED_EXECUTORS, unroll_limit=0, flood=True)
+
+    def step(messages, eta, lam, go, gm, ef, eo, em, params, damp=0.0, harden=True):
+        updated, eta, lam, ef, failure = propagate(messages, eta, lam, ef, go, gm, eo, em, params)
+        return (
+            damp * messages + (1 - damp) * updated,
+            eta,
+            lam,
+            ef,
+            jnp.zeros((), messages.dtype),
+            jnp.int32(0),
+            failure,
+        )
+
+    return step

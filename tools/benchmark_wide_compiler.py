@@ -13,7 +13,7 @@ from math import prod
 import os
 from pathlib import Path
 from unittest.mock import patch
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from functools import partial
 import resource
 from statistics import median
@@ -27,7 +27,7 @@ import numpy as np
 
 from benchmark_ordinary_iteration import compile_log
 from wide_stage_loop import bucketed_loop, staged_loop
-from wide_sparse_stages import sparse_loop
+from wide_sparse_stages import sparse_certification_sweep, sparse_forest, sparse_loop
 from wide_bucket_ledger import bucket_ledger
 from wide_graph_fixture import blocks, edit_sequence, wide_window
 
@@ -120,6 +120,16 @@ def measure_trust_workspace(engine, state):
 
 
 def measure(args, profile):
+    # The observed schedule is selected lazily inside run once the DATA inputs
+    # are known. Keep its experimental dispatch active for that whole solve.
+    with ExitStack() as experiments:
+        if args.case == "perception" and args.stages == "sparse" and args.cut_observed_data:
+            experiments.enter_context(patch("cffg.engine.make_sweep", sparse_certification_sweep))
+            experiments.enter_context(patch("cffg.observed_hubs.categorical_propagate", sparse_forest))
+        return _measure(args, profile)
+
+
+def _measure(args, profile):
     template, arrays = fixture(args.case, profile)
     bindings = {p.name: 0 for p in template.ports.values() if p.role.value == "data"}
     with compile_log(jax) as events:
@@ -151,7 +161,8 @@ def measure(args, profile):
         start_run_events = len(events)
         result, energy, first_solve_seconds = run()
         end = perf_counter()
-        run_compiles = sum(e["phase"] == "XLA compilation" for e in events[start_run_events:])
+        solve_compilations = [e for e in events[start_run_events:] if e["phase"] == "XLA compilation"]
+        run_compiles = len(solve_compilations)
     samples = []
     if result.status.value == "converged":
         for _ in range(args.warm):
@@ -177,6 +188,8 @@ def measure(args, profile):
     for name in ("outer_residual", "outer_merit", "outer_gradient_norm"):
         value = getattr(result, name)
         record[name] = value if value is None or np.isfinite(value) else str(value)
+    if args.edits:
+        record["run_bfe_compile_targets"] = [e["target"] for e in solve_compilations]
     if memory is not None:
         if not memory["trust_calls"]:
             raise RuntimeError("the run never entered a trust-region step; reduce --budget")
