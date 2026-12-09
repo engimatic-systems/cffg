@@ -91,6 +91,9 @@ class DiscreteBinding(ImmutableRecord):
     semirings: frozenset[str] = frozenset({"sum", "max"})
     # Optional Boolean support reduction for a factored potential, [M] per group.
     supported: Callable | None = None
+    # Infinity-norm sensitivity of normalized BP on a fixed support face.
+    # Return None when the live callback cannot supply this bound.
+    fixed_support_gain: Callable | None = None
     arena: str = field(default="discrete", init=False)
 
     @property
@@ -166,6 +169,8 @@ class GaussianBinding(ImmutableRecord):
     taylor_linearize: Callable | None = None
     centered_statistics: Callable | None = None
     point_trainable: bool | None = None
+    # Exact forest elimination removes this factor's coordinates from a categorical root.
+    exact_root_elimination: bool = False
     arena: str = field(default="gaussian", init=False)
 
     @property

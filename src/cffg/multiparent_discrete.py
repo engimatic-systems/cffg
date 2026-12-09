@@ -181,6 +181,12 @@ def _dense_additive(params, cards):
     return total
 
 
+def _fixed_support_gain(cards):
+    # Each input cavity contributes a conditional expectation; log normalization
+    # subtracts another expectation of the same perturbation.
+    return 2 * (len(cards) - 1)
+
+
 def install(register, kernel, hostile):
     from cffg.core.ir import FACTOR_TYPES
     from cffg.kernel_bindings import DiscreteBinding, ParameterSpec
@@ -216,4 +222,5 @@ def install(register, kernel, hostile):
 
         register(kernel(FACTOR_TYPES[name], f"cffg.discrete.{name}", "1.0.0", hostile=hostile,
                         binding=DiscreteBinding(("out",), specs, names, pack, potential,
-                                                _mode(rule), semirings=frozenset({"sum"}), supported=supported)))
+                                                _mode(rule), semirings=frozenset({"sum"}), supported=supported,
+                                                fixed_support_gain=_fixed_support_gain)))

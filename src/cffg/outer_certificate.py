@@ -5,18 +5,8 @@ from math import log
 
 import numpy as np
 
-from cffg import rules
 from cffg.compiled import NEG, Arena
-from cffg.kernels import BUILTIN_KERNELS
 from cffg.schedule import ScanStage
-
-
-_BP_RULES = {
-    "categorical": rules.bp_categorical,
-    "equality": rules.bp_equality,
-    "matrix_cat": rules.bp_matrix_cat,
-    "transition_mixture": rules.bp_transition_mixture,
-}
 
 
 def _path_depth(arena, stages):
@@ -24,6 +14,8 @@ def _path_depth(arena, stages):
     depths = np.zeros(arena.n_slots, dtype=np.int64)
 
     def fire(element, rows):
+        if element.kind != "disc":
+            return
         group = arena.groups[element.group]
         reads = depths[np.asarray(group.gather)[rows]]
         writes = np.asarray(group.scatter)[rows]
@@ -45,51 +37,71 @@ def _path_depth(arena, stages):
 class CategoricalRootCertificate:
     arena: Arena
     depth: int
+    bp_gain: float
 
     @classmethod
     def from_engine(cls, engine):
         arena = engine.arena
         if (arena.semiring != "sum" or not arena.gfe_groups or arena.gfe_tm_groups
                 or arena.hybrid_gfe_groups or arena.dirichlet_groups or arena.constraint_groups
-                or arena.gauss_groups or arena.mix_groups or arena.recurrence_groups
+                or arena.mix_groups or arena.recurrence_groups
                 or arena.prec_groups or arena.ef_groups or arena.mu3_groups
                 or any(g.learned or g.goal_learned for g in arena.gfe_groups)):
             return None
+        gain = 1.
         for group in arena.groups:
-            if (group.mode != "bp" or group.type not in _BP_RULES
-                    or rules.BP_UPDATES.get(group.type) is not _BP_RULES[group.type]):
+            if group.mode != "bp":
                 return None
-            if group.type == "equality" and group.kernel is None:
-                continue
-            if (group.type not in ("categorical", "matrix_cat", "transition_mixture")
-                    or group.kernel is not BUILTIN_KERNELS[group.type]):
+            if group.kernel is None:  # Structural equality.
+                bound = 2 * (len(group.cards) - 1)
+            else:
+                capability = group.kernel.binding.fixed_support_gain
+                bound = capability(group.cards) if capability is not None else None
+            if bound is None or not np.isfinite(bound) or bound < 0:
+                return None
+            gain = max(gain, bound)
+        # With no cross-family factors, an eliminated Gaussian forest has no
+        # path to a free root coordinate. Cyclic Gaussian coordinates need
+        # their own chart sensitivity bound.
+        eliminated = engine._outer_eliminated.get("gaussian", ())
+        for group in arena.gauss_groups:
+            if group.kernel is not None and not group.kernel.binding.exact_root_elimination:
+                return None
+            if any(slot not in eliminated for slot in np.asarray(group.scatter).flat):
                 return None
         program = engine._schedule_program
         if engine._iter_step is not program.iter_step or engine._reconstruct is not program.reconstruct:
             return None
         depth = 1 + sum(_path_depth(arena, stages) for stages in
                         (engine.schedule.stages, engine.schedule.forest_stages))
-        return cls(arena, depth)
+        return cls(arena, depth, gain)
 
     def accepts(self, params, before, after, residual, scale):
-        if any(device.platform != "cpu" for device in before.messages.devices()):
-            return False
         dtype = before.messages.dtype
         if dtype not in (np.dtype("float32"), np.dtype("float64")):
             return False
         info = np.finfo(dtype)
         limit = log(info.max)
         incoming, outgoing = map(np.asarray, (before.messages, after.messages))
-        for value in (incoming, outgoing, *(np.asarray(v) for v in params.values())):
-            # Keep genuine logits distinct from the structural sentinel across
-            # small chart shifts, additions and exponentiation of fixed tables.
+        for value in (incoming, outgoing):
             if not np.isfinite(value).all() or np.any((value != NEG) & (np.abs(value) > limit)):
                 return False
+        for group in self.arena.groups:
+            if group.kernel is None:
+                continue
+            paths = dict(group.parameter_paths)
+            for spec in group.kernel.binding.parameters.values():
+                value = np.asarray(params[paths[spec.key]])
+                active = value != NEG if spec.transform == "probability_to_log" else True
+                if not np.isfinite(value).all() or np.any(active & (np.abs(value) > limit)):
+                    return False
         gain = 1.
         for group in self.arena.gfe_groups:
             log_a = np.asarray(params[group.name + ":A"], dtype=np.float64)
             log_c = np.asarray(params[group.name + ":c"])
             m, k = group.cards
+            if not np.isfinite(log_a).all() or not np.isfinite(log_c).all() or np.any(abs(log_c) > limit):
+                return False
             if np.any(log_a <= -limit / 4) or np.any(log_c == NEG) or np.any(log_a > 0):
                 return False
             a = np.exp(log_a)
@@ -129,9 +141,8 @@ class CategoricalRootCertificate:
         min_scale = float(np.min(scale, initial=1.))
         if min_scale <= 0 or not np.isfinite(min_scale):
             return False
-        # An ordinary BP row combines at most two normalized cavities. Each
-        # contributes at most two in the infinity norm. GFE rows run in parallel.
-        log_gradient = (self.depth * log(4.) + log(gain) + 2 * log(n)
+        # Compose declared row sensitivities along the longest scheduled path.
+        log_gradient = (self.depth * log(self.bp_gain) + log(gain) + 2 * log(n)
                         + log(max(1., float(np.max(abs(scaled), initial=0.)))) - log(min_scale))
         return 2 * log_gradient < limit - log(16.)
 
