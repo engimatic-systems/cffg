@@ -1,6 +1,6 @@
 ---
 id: cps-dgm2
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-09T16:11:34Z
@@ -44,3 +44,7 @@ Which representation meets D3.6 time bounds? Each separator has up to w−1 labe
 **2026-12-09T16:20:21Z**
 
 Focused validation passed 46 tests covering both hybrid planners and causal search. Width 3 recovered endpoint opposition 0.8370395293, versus 0.5 at width 2. At horizon 30, widths 3 and 4 converged in five and seven sweeps with consistent overlap marginals. Final dashboard gate is pending.
+
+**2026-12-09T16:32:53Z**
+
+Both sparse clique widths and the compatible width-two default passed the final dashboard run (3,598 passed, 2 skipped). PR #287 includes the width-three exact probability and the T=30 convergence counts.

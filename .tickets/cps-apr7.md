@@ -1,6 +1,6 @@
 ---
 id: cps-apr7
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-09T16:11:34Z
@@ -44,3 +44,7 @@ Does D17 optimize policy count, posterior mass, or physical loss? Its uniform fu
 **2026-12-09T16:16:58Z**
 
 Implementation and focused validation: 11 new cases passed in 0.36 s. Enumeration checks every depth-1, 2 and 3 binary commitment in both precisions. At depth 3 with 400 potential histories, cue price 2.8 gives search loss 15.691373 vs 16.091373 for each measured H5 baseline. At price 1, rolling H5 ties search. Final short-suite validation will cover this commit together with the sibling hybrid change.
+
+**2026-12-09T16:32:53Z**
+
+Validated the final code with the complete dashboard run: 3,598 passed, 2 skipped, no failures. The measured 652.809 s exceeds the 600 s target. The 11 discrete cases took 0.36 s in the focused suite. The higher-price advantage and lower-price tie are reported in PR #287.
