@@ -1,6 +1,6 @@
 ---
 id: cff-ghmd
-status: in_progress
+status: closed
 deps: []
 links: [cff-1nhc]
 created: 2026-12-03T05:12:28Z
@@ -79,3 +79,7 @@ Implemented native Noisy-MAX contractions and additive-logit Hölder messages/en
 **2026-12-09T17:04:28Z**
 
 The full integration run caught missing diagram glyphs and README vocabulary entries. Added both named families to the public factor table and assigned short labels on rendered graphs. The two previously failing checks pass after the fix. A fresh full suite follows.
+
+**2026-12-09T17:16:10Z**
+
+Final dashboard at 69284a0 accounted for all 3,602 selected cases: 3,600 passed, two skipped, zero failures, 656.192 s on four workers. The 18 multi-parent cases used 39.983 aggregate worker seconds; the slowest was the 17-parent Noisy-MAX test at 5.150 s. The inherited baseline also exceeded the 600 s target (646.911 s). Kept the specified large and hostile cases. Reviewed the rendered labels and README vocabulary tests, ticket dependencies and whitespace; PR #289 is ready.
