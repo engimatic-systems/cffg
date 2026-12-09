@@ -92,3 +92,18 @@ def test_failed_sensor_retains_its_real_factor_rank_with_padding():
     assert actual.iterations == expected.iterations
     assert actual.failure == expected.failure
     assert actual.failure is not None
+
+
+def test_packed_transition_preserves_each_source_precision_and_ownership():
+    from cffg.compiler import _log_of
+
+    # One promoted buffer contains rows calculated at different native precisions.
+    a = np.array([0., np.nextafter(np.float32(0), np.float32(1)), .3, .7], np.float32)
+    b = np.array([.01, .2, .3, .49], np.float64)
+    output = np.empty((2, 4), np.float64)
+    for source, target in zip((a, b), output, strict=True):
+        original = source.copy()
+        expected = np.where(source > 0, np.log(np.maximum(source, np.finfo(source.dtype).tiny)), NEG)
+        _log_of(source, out=target)
+        np.testing.assert_array_equal(target, expected)
+        np.testing.assert_array_equal(source, original)

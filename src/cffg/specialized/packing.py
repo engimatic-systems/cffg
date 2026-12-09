@@ -279,7 +279,7 @@ def _stack_prec_means(
     return np.stack(means)
 
 
-def _log_of(arr: np.ndarray) -> np.ndarray:
+def _log_of(arr: np.ndarray, *, out: np.ndarray | None = None) -> np.ndarray:
     """Elementwise log with exact zeros mapped to NEG, the engine's finite
     log-zero (semantically zero: exp(NEG) == 0, and NEG - NEG == 0).
 
@@ -290,7 +290,17 @@ def _log_of(arr: np.ndarray) -> np.ndarray:
     float dtype; positive subnormals clamp to log(tiny), which is finite.
     """
     dtype = arr.dtype if np.issubdtype(arr.dtype, np.floating) else np.float64
-    return np.where(arr > 0.0, np.log(np.maximum(arr, np.finfo(dtype).tiny)), NEG)
+    if out is None:
+        out = np.empty_like(arr, dtype=dtype)
+    if out.dtype != dtype:
+        # A group can mix float32 and float64 blobs. Evaluate each log in its
+        # source precision before storing it in the promoted group array.
+        out[...] = _log_of(arr)
+        return out
+    np.maximum(arr, np.finfo(dtype).tiny, out=out)
+    np.log(out, out=out)
+    np.copyto(out, NEG, where=~(arr > 0))
+    return out
 
 
 def _expect(name: str, arr: np.ndarray, shape: tuple[int, ...]) -> None:
@@ -308,6 +318,6 @@ def _stochastic(name: str, arr: np.ndarray, *, role: str = "conditional") -> Non
     sums = arr.sum(axis=0)
     if not np.allclose(sums, 1.0, atol=1e-6):
         raise CompileError(
-            f"factor {name!r}: {role} not column-stochastic (col sums {sums}); "
+            f"factor {name!r}: {role} not column-stochastic (col sums {sums.ravel()}); "
             "true-FE semantics require normalized factors"
         )

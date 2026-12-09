@@ -5,6 +5,7 @@ from dataclasses import replace
 import numpy as np
 
 from cffg import kernels
+from cffg._immutable import FrozenArray
 from cffg.compiler_errors import CompileError
 from cffg.core.ir import Template
 
@@ -34,6 +35,10 @@ def pack_discrete(template, draft, resolved, semiring, *, validated=None):
             validate_discrete_shapes(plan, packed, semiring)
     except (ValueError, TypeError, KeyError, AttributeError) as error:
         raise CompileError(f"kernel {kernel.impl_id!r}: {error}") from error
+    # These built-in packers allocate independent row buffers. A registered
+    # override can retain its own array and must still be snapshotted.
+    if plan.type in ("categorical", "matrix_cat", "transition_mixture") and kernel is kernels.BUILTIN_KERNELS[plan.type]:
+        return {paths[key]: FrozenArray._take_ownership(value) for key, value in packed.items()}
     return {paths[key]: value for key, value in packed.items()}
 
 

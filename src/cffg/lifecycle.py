@@ -117,8 +117,7 @@ class StateLifecycle:
         """Convert defaults using the precision setting active at this call."""
         params = {}
         for name, p in self.arena.log_params.items():
-            host = np.asarray(p)
-            params[name] = jax.device_put(host.astype(jax.dtypes.canonicalize_dtype(host.dtype), copy=False))
+            params[name] = jax.device_put(np.asarray(p, dtype=jax.dtypes.canonicalize_dtype(p.dtype)))
         for key, dtype, error in self.changing_count_errors:
             if params[key].dtype.str == dtype:
                 raise ValueError(error)

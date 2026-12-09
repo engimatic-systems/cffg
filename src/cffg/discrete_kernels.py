@@ -29,14 +29,13 @@ def _pack(role, spec):
             }
             value = resolved[factor.param_blobs[role]]
             _expect(name, value, spec.shape(sizes))
-            columns = np.moveaxis(value, spec.probability_axis, 0).reshape(
-                value.shape[spec.probability_axis], -1
-            )
-            _stochastic(name, columns, role=role)
-            if spec.permutation:
-                value = value.transpose(spec.permutation)
-            rows.append(_log_of(value))
-        return {"logf": np.stack(rows)}
+            _stochastic(name, np.moveaxis(value, spec.probability_axis, 0), role=role)
+            rows.append(value.transpose(spec.permutation) if spec.permutation else value)
+        dtypes = [row.dtype if np.issubdtype(row.dtype, np.floating) else np.float64 for row in rows]
+        packed = np.empty((len(rows), *rows[0].shape), dtype=np.result_type(*dtypes))
+        for i, row in enumerate(rows):
+            _log_of(row, out=packed[i])
+        return {"logf": packed}
 
     return pack
 

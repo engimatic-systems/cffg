@@ -72,6 +72,14 @@ class FrozenArray(NDArrayOperatorsMixin):
         object.__setattr__(self, "_array", array)
 
     @classmethod
+    def _take_ownership(cls, array):
+        """Publish a fresh internal allocation whose producer keeps no aliases."""
+        if not array.flags.owndata or array.dtype.hasobject:
+            raise ValueError("owned publication requires an independent numerical array")
+        array.setflags(write=False)
+        return cls._from_owned(array)
+
+    @classmethod
     def _from_owned(cls, array):
         result = object.__new__(cls)
         object.__setattr__(result, "_array", array)
