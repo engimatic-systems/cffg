@@ -289,3 +289,19 @@ def install(register, kernel, hostile):
                 ),
             )
         )
+
+    affine = dict(linear, matrix=ParameterSpec(
+        lambda sizes: (sizes["out"], sum(d for r, d in sizes.items() if r != "out")), "A"))
+
+    def affine_messages(*args):
+        from cffg.multiparent_gaussian import messages
+        return messages(*args)
+
+    def affine_energy(*args):
+        from cffg.multiparent_gaussian import energy
+        return energy(*args)
+
+    register(kernel(FACTOR_TYPES["gaussian_affine"], "cffg.gaussian.gaussian_affine", "1.0.0",
+                    hostile=hostile, binding=GaussianBinding(
+                        ("out",), affine, tuple(spec.key for spec in affine.values()), _pack(affine),
+                        affine_messages, affine_energy, GaussianConditioning("out", validate_observation))))

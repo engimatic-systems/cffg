@@ -100,7 +100,7 @@ def _group_keys(t, claims, gauss_data_ports, registry):
             continue
         f = t.factors[fname]
         ft = FACTOR_TYPES[f.type]
-        roles = ft.edge_roles
+        roles = ft.resolved_roles(f.edges)
         if ft.family == "gaussian" or (
             ft.family == "any" and t.variables[f.edges[roles[0]]].dim > 0
         ):
@@ -222,7 +222,7 @@ def lower_registered(
             discrete.append(EqualityReference(key, tuple(members)))
             continue
         kind, cards, mode = key
-        roles = FACTOR_TYPES[kind].edge_roles
+        roles = FACTOR_TYPES[kind].resolved_roles(template.factors[members[0]].edges)
         name = f"{mode}:{kind}:{'x'.join(map(str, cards))}"
         gather, scatter = _addresses(topology, members, roles)
         kernel = registry.bindings.get(kind)
@@ -269,7 +269,7 @@ def lower_registered(
             continue
         kind, dims, base, observed, configuration = key
         kernel = registry.for_factor(template.factors[members[0]])
-        roles = FACTOR_TYPES[base].edge_roles
+        roles = FACTOR_TYPES[base].resolved_roles(template.factors[members[0]].edges)
         name = f"gauss:{kind}:{'x'.join(map(str, dims))}"
         if configuration:
             import hashlib

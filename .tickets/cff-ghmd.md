@@ -1,6 +1,6 @@
 ---
 id: cff-ghmd
-status: open
+status: closed
 deps: []
 links: [cff-1nhc]
 created: 2026-12-03T05:12:28Z
@@ -61,3 +61,25 @@ Conjugate or variational parameter learning over multi-parent discrete weights a
 - **Prefix-suffix scan:** Computing the product of all elements except index `j` by combining the product of elements before `j` with the product of elements after `j`, avoiding division.
 - **Vacuous message:** A uniform log-space message that adds no information when combined with other incoming messages.
 - **`vmap`:** JAX's vectorizing transformation for running one compiled kernel across a batch of model instances.
+
+## Notes
+
+**2026-12-09T16:40:11Z**
+
+Implementation research for PR #285. Q: how can exact Noisy-MAX and a bounded additive-logit factor avoid the parent Cartesian product? A: convolve each parent’s ordinal contribution with a running maximum. For mass functions p and g, mass at k is p(k)G(k)+P(k-1)g(k). Reverse the convolution to obtain each parent cavity in another linear pass; no division by a zero CDF is needed. The exact node energy uses the local joint identity F_node=sum_j E_q[log incoming_j]-log Z_node. For additive logits choose positive weights alpha_j summing to one and distribute the bias. Hölder upper bounds the softmax normalizer by the product of the per-parent normalizers with scaled logits. The resulting positive star potential is a pointwise lower bound on the conditional, hence its exact tree negative log evidence upper bounds the original one. Report loopy errors separately. Source: D17/support conventions, src/cffg/kernel_bindings.py, src/cffg/execution/support.py, src/cffg/kernel_runtime.py and src/cffg/registered/lowering.py; high confidence in the identities, dense oracles and integration remain to be implemented. A native implementation must replace dense support checks on both host and JIT paths and preserve explicit joint readouts. Use 17 binary parents to strictly exceed 65,536 assignments.
+
+**2026-12-09T16:40:38Z**
+
+Change path: New factor or rule family. Implement fixed out plus ordered x0 through xN roles and compact BP messages/energy. Mirror exact support on host and compiled scheduled checks. Flooding/scheduled and single-instance/Colony must agree; current/legacy checkpoints N/A because parameters are fixed. Round-trip source JSON, bundle and plate declarations. Use explicit log zeros, empty support, vacuous input, both dtypes and 17 binary parents with 64 child states as executable acceptance cases.
+
+**2026-12-09T16:46:17Z**
+
+Implemented native Noisy-MAX contractions and additive-logit Hölder messages/energy in log space. Exact zero support is checked on host and device with no Cartesian potential allocation. Explicit joint readouts alone request Cartesian output. The binary test has 17 separate parent edges, 64 child states and a largest packed table of 2,176 entries. Independent f64 tree F=1.08469203 for Noisy-MAX. The additive physical F=1.27439794 and surrogate F=2.48296303; its largest marginal error was 0.11314229. On the two-shared-parent DAG, Noisy-MAX loopy F=1.39751554 vs 1.34325052 enumerated, maximum marginal error 0.03768894; additive loopy F=2.85595972 vs 2.17355471 physical and error 0.23392931. Tested sparse support, runtime NaNs, arity edits via Studio and programmatically, .cffgz and replicated factors. Full gate remains.
+
+**2026-12-09T17:04:28Z**
+
+The full integration run caught missing diagram glyphs and README vocabulary entries. Added both named families to the public factor table and assigned short labels on rendered graphs. The two previously failing checks pass after the fix. A fresh full suite follows.
+
+**2026-12-09T17:16:10Z**
+
+Final dashboard at 69284a0 accounted for all 3,602 selected cases: 3,600 passed, two skipped, zero failures, 656.192 s on four workers. The 18 multi-parent cases used 39.983 aggregate worker seconds; the slowest was the 17-parent Noisy-MAX test at 5.150 s. The inherited baseline also exceeded the 600 s target (646.911 s). Kept the specified large and hostile cases. Reviewed the rendered labels and README vocabulary tests, ticket dependencies and whitespace; PR #289 is ready.

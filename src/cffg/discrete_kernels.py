@@ -95,3 +95,6 @@ def install(register, kernel, hostile):
                 ),
             )
         )
+
+    from cffg.multiparent_discrete import install as install_multiparent
+    install_multiparent(register, kernel, hostile)

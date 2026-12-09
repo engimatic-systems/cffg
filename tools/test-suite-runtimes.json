@@ -26,27 +26,27 @@
       "workers": 4
     },
     {
-      "case_seconds": 2524.155,
-      "commit": "19e189a",
-      "completed_at": "2026-12-09T16:48:46.760436+00:00",
+      "case_seconds": 2796.837,
+      "commit": "08c4f41",
+      "completed_at": "2026-12-09T17:30:47.140078+00:00",
       "failed": 0,
       "pytest_exit_code": 0,
       "result": "passed",
       "selection": "not slow",
-      "test_count": 3592,
-      "wall_seconds": 668.625,
+      "test_count": 3618,
+      "wall_seconds": 731.489,
       "workers": 4
     },
     {
-      "case_seconds": 2478.264,
-      "commit": "333bc93",
-      "completed_at": "2026-12-09T16:32:30.789476+00:00",
+      "case_seconds": 2498.711,
+      "commit": "69284a0",
+      "completed_at": "2026-12-09T17:15:33.068886+00:00",
       "failed": 0,
       "pytest_exit_code": 0,
       "result": "passed",
       "selection": "not slow",
-      "test_count": 3600,
-      "wall_seconds": 652.809,
+      "test_count": 3602,
+      "wall_seconds": 656.192,
       "workers": 4
     }
   ],

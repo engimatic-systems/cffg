@@ -74,18 +74,29 @@ def _check_factors(t: Template) -> list[str]:
         if not ft.requires_function and f.function is not None:
             problems.append(f"factor {f.name!r}: this type does not accept a mean function")
         if ft.variadic:
-            n = len(f.edges)
-            want = {f"x{i}" for i in range(n)}
+            n = len(f.edges) - len(ft.edge_roles)
+            want = set(ft.resolved_roles(f.edges))
             if n < 2 or set(f.edges) != want:
+                fixed = f" and fixed roles {ft.edge_roles}" if ft.edge_roles else ""
                 problems.append(
                     f"factor {f.name!r}: variadic type {f.type!r} needs contiguous edge "
-                    f"roles x0..x{{n-1}} (n >= 2), got {sorted(f.edges)}"
+                    f"roles x0..x{{n-1}} (n >= 2){fixed}, got {sorted(f.edges)}"
                 )
         elif set(f.edges) != set(ft.edge_roles):
             problems.append(
                 f"factor {f.name!r}: edge roles {sorted(f.edges)} != required {sorted(ft.edge_roles)}"
             )
-        for role in ft.param_roles:
+        if ft.selector_parameters:
+            if "s0" not in f.edges:
+                problems.append(f"factor {f.name!r}: a factored mixture needs a selector s0")
+            if f.param_edges:
+                problems.append(f"factor {f.name!r}: factored mixture parameters require fixed blobs")
+            for role, variable in f.edges.items():
+                family = "discrete" if role.startswith("s") else "gaussian"
+                if variable in t.variables and t.variables[variable].family != family:
+                    problems.append(f"factor {f.name!r}: role {role!r} needs a {family} edge")
+        parameters = ft.resolved_parameters(f.edges)
+        for role in parameters:
             sources = (role in f.param_edges) + (role in f.param_blobs)
             if sources != 1:
                 problems.append(
@@ -93,7 +104,7 @@ def _check_factors(t: Template) -> list[str]:
                     f"one of edge/blob, got {sources}"
                 )
         for role in set(f.param_edges) | set(f.param_blobs):
-            if role not in ft.param_roles:
+            if role not in parameters:
                 problems.append(f"factor {f.name!r}: unknown param role {role!r}")
         for role, var in f.all_edges().items():
             if var not in t.variables:

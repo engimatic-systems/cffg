@@ -299,8 +299,20 @@ function factorForm(add=false) {
       return [...JSON.parse(v.before),{action:name?'replace_factor':'add_factor',spec:{...f,name:v.name,type:v.type,edges:JSON.parse(v.edges),param_blobs:JSON.parse(v.params),param_edges:JSON.parse(v.param_edges)}}];});
   inputs.type.onchange=()=>{
     const def=state.caps.factors[inputs.type.value];
-    inputs.edges.value=JSON.stringify(Object.fromEntries(def.edge_roles.map(role=>[role,f.edges[role] || ''])),null,2);
-    inputs.params.value=JSON.stringify(Object.fromEntries(def.param_roles.map(role=>[role,f.param_blobs[role] || ''])),null,2);
+    const roles=[...def.edge_roles], params=[...def.param_roles];
+    if(def.variadic){
+      const previous=Object.keys(f.edges);
+      const selectors=def.selector_parameters?.length
+        ? Math.max(1,previous.filter(role=>/^s[0-9]+$/.test(role)).length) : 0;
+      const parents=Math.max(0,2-selectors,previous.filter(role=>/^x[0-9]+$/.test(role)).length);
+      for(let i=0;i<parents;i++) roles.push('x'+i);
+      for(let i=0;i<selectors;i++){
+        roles.push('s'+i);
+        for(const name of def.selector_parameters) params.push(name+i);
+      }
+    }
+    inputs.edges.value=JSON.stringify(Object.fromEntries(roles.map(role=>[role,f.edges[role] || ''])),null,2);
+    inputs.params.value=JSON.stringify(Object.fromEntries(params.map(role=>[role,f.param_blobs[role] || ''])),null,2);
   };
 }
 function setArray() {
