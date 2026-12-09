@@ -59,7 +59,7 @@ EPIC_FILES = {
         "test_goal_rolling.py", "test_gaussian_rolling_goals.py",
     ],
     "M1 · Core IR": ["test_ir.py", "test_serialize.py", "test_edits.py", "test_structure_proposals.py", "test_compose.py", "test_inits.py", "test_compiler_contracts.py", "test_compiled.py", "test_topology.py", "test_constraint_details.py", "test_specialized.py", "test_registered.py", "test_resolution.py", "test_assembly.py", "test_structure_operators.py", "test_structure_fragments.py"],
-    "M2 · BP Engine": ["test_engine_tree.py", "test_engine_hmm.py", "test_schedule.py", "test_hmm_scan.py", "test_discrete_kernels.py"],
+    "M2 · BP Engine": ["test_engine_tree.py", "test_engine_hmm.py", "test_schedule.py", "test_hmm_scan.py", "test_discrete_kernels.py", "test_multiparent_discrete.py"],
     "M3 · VMP + GFE": [
         "test_vmp.py",
         "test_gfe.py",

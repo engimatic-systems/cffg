@@ -719,6 +719,27 @@ uses the label `parameter_aware_epistemic`. The components explain their
 row and enter the total once. Max-product exposes its decoded assignment
 cost through `engine.objective(state)`.
 
+### Categorical conditionals with several parents
+
+Declare a child role `out` and consecutive parent roles `x0`, `x1`, … .
+For example, three independent causes of an ordinal severity can be declared
+as a single factor with separate parent edges.
+
+```python
+FactorSpec("severity", "noisy_max",
+           edges={"out": "severity_level", "x0": "heat", "x1": "load", "x2": "wear"},
+           param_blobs={"leak": "background_pmf", "causes": "cause_pmfs"})
+```
+
+For a child with $C$ levels, store `leak` as a length-$C$ probability
+vector. Store `causes` as a $C$-row column-stochastic table, concatenating
+the parent columns in numeric role order. Binary child levels give a
+Noisy-OR. For additive categorical logits, use `type="additive_logit"`,
+with a length-$C$ `bias` and a `weights` table of the same layout.
+Inference uses the Hölder lower potential specified in D19. Its tree free
+energy upper bounds the physical negative log evidence. Both types support
+sum-product and external parameter blobs.
+
 ## Categorical goals in nats
 
 Use `cffg.goals` to name a categorical action, state, or predicted observation.
