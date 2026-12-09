@@ -1269,6 +1269,25 @@ and `cov` to the child offset and positive-definite innovation covariance.
 The child can be a DATA port. Binding a value conditions the parents,
 and clearing it restores their prediction.
 
+For independent selector effects, use `gaussian_affine_mixture`. In this
+example a continuous load and two discrete operating modes affect a sensor.
+
+```python
+FactorSpec("sensor", "gaussian_affine_mixture",
+           edges={"out": "reading", "x0": "load", "s0": "driver", "s1": "mode"},
+           param_blobs={"matrix": "sensor_transforms", "offset": "sensor_offset",
+                        "cov": "sensor_noise", "component_mean0": "driver_means",
+                        "component_cov0": "driver_covs", "component_mean1": "mode_means",
+                        "component_cov1": "mode_covs"})
+```
+
+Every selector effect has child dimension $d$. Its blob shapes are
+`(K, d)` and `(K, d, d)`. Put the continuous parent transforms first in
+`matrix`, followed by a $d$-column transform per selector in numeric order.
+D3 projects each effect onto a Gaussian. D20 gives the messages, the
+reported energy and their relation to the physical mixture. Both declarations
+round-trip through JSON, plates and bundles and support Colony runs.
+
 ## Nonlinear and neural Gaussian models
 
 A `gaussian_nonlinear` factor references a serialized `FunctionSpec`.

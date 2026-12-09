@@ -1136,6 +1136,19 @@ Both rules use fixed blobs and sum-product. A request for the full joint
 node belief materializes the requested Cartesian output. Ordinary messages,
 support checks, energy and edge marginals use compact contractions.
 
+### Multi-parent affine Gaussian models
+
+`gaussian_affine` is exact on linear Gaussian trees with proper combined
+beliefs. Flat incoming directions survive as subspaces, and an unanchored
+joint belief has infinite energy. `gaussian_affine_mixture` accepts fixed
+transforms and independent Gaussian selector effects. Its D3 projections
+retain each effect’s first two moments. The reported projected energy can
+fall on either side of the physical mixture score. Selector-dependent
+joint transforms, a separate parameter table per selector combination, and
+conjugate learning of the parent matrix blocks are outside this family.
+Both the pure and factored hybrid support single-instance and batched
+Colony execution. Their declarations and numeric blobs remain separate.
+
 ## The one-paragraph honest summary
 
 The implemented library is a transparent, compositional factor-graph and active-

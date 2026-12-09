@@ -5114,3 +5114,43 @@ decisions from the active dtype, Cholesky solves and output-size matrices.
 For $m$ equal-width, $d$-dimensional parents, the local computation uses
 $O(m d^3)$ arithmetic and $O(m d^2)$ storage. The standard edge entropy
 corrections give $-\log Z$ on linear Gaussian trees.
+
+### Independent selector effects
+
+A factored hybrid declares a private Gaussian effect $u_j$ for each selector
+$s_j$, with $p(u_j\mid s_j=k)=N(m_{jk},V_{jk})$. The child conditional is
+$N(y;b+\sum_i A_i x_i+\sum_j D_j u_j,R)$. The shared continuous transforms
+are fixed. Applying D3 locally to each effect uses the incoming selector
+weights $w_{jk}$ to send the Gaussian with moments
+
+$$
+\bar m_j=\sum_k w_{jk}m_{jk},\qquad
+\bar V_j=\sum_k w_{jk}[V_{jk}+(m_{jk}-\bar m_j)(m_{jk}-\bar m_j)^T].
+$$
+
+After this projection the affine update above supplies all forward and
+backward continuous messages, including a cavity likelihood $l_j(u)$ for
+each effect. The outgoing selector message at label $k$ is
+$\int N(u;m_{jk},V_{jk})\,l_j(u)\,du$. It uses D3's Gaussian evidence and
+keeps every exact-zero incoming selector weight excluded from its belief.
+For a proper Gaussian cavity with moments $(a,C)$ the score is proportional
+to $N(a;m_{jk},C+V_{jk})$. D3 also handles neutral cavities.
+
+The energy of the represented source factor is the central affine node
+term plus one D3 mixture node term and the internal Gaussian edge entropy
+for each effect. In each mixture node the tilted selector responsibilities
+are proportional to $w_{jk}$ times the outgoing selector score. The local
+energy is $\sum_k q_k[\log q_k+
+\mathrm{KL}(q(u\mid k)\Vert N(m_{jk},V_{jk}))]$. Original graph edges
+keep the usual entropy corrections. In plain English, each selector can shift
+and broaden the child distribution. Conditioning one selector integrates
+the other effects through their Gaussian summaries. The messages and ledger
+implement that specified projection. Exact enumeration of the physical
+mixture can give a different energy and different marginals. At fixed $d$,
+the component work and stored component parameters grow as $\sum_j K_j$.
+The respective matrix costs are $O(d^3)$ and $O(d^2)$ per component.
+
+The executable authorities in `tests/test_multiparent_gaussian.py` cover a
+two-layer block posterior, rotated message algebra through a free direction,
+an improper unanchored cycle, exact selector zeros, the projected and physical
+mixture scores, 16 vector parents and 16 selectors.

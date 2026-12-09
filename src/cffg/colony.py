@@ -110,6 +110,8 @@ class _SpawnStructure:
     def resolve(self, incoming, arrays):
         template = (replace(self.expanded, blobs=expanded_blob_refs(incoming))
                     if incoming.plates else incoming)
+        if not incoming.plates and isinstance(self.plan, _CompilationPlan) and self.plan.lowered_mixtures:
+            template = replace(self.expanded, blobs=incoming.blobs)
         return self.plan.resolve(template, arrays, None, reuse=self.resolved)
 
 
