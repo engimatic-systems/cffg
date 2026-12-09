@@ -92,10 +92,16 @@ def _logsum(values, ids, size):
     return jnp.where(total > 0, jnp.log(jnp.where(total > 0, total, 1)) + shift, -jnp.inf)
 
 
+def sentinel_margin(dtype):
+    # With three incoming terms, a potential and a normalization constant,
+    # staying below this margin leaves a dense forbidden logit exactly NEG.
+    return abs(np.spacing(np.asarray(NEG, dtype=dtype))) / 16
+
+
 @partial(jax.jit, static_argnames=("widths",))
-def execute(messages, tables, factor_values, slot_for_state, ranks, widths):
+def checked_execute(messages, tables, factor_values, slot_for_state, ranks, widths):
     def step(carry, inputs):
-        m, failure = carry
+        m, failure, safe = carry
         reads, sends, factor_index, active_sends, active_stage, width_index = inputs
 
         def reduce_tuples(width):
@@ -125,9 +131,14 @@ def execute(messages, tables, factor_values, slot_for_state, ranks, widths):
         return (
             jnp.where(written, out, m),
             first_failure(failure, local_failure(ranks, nonfinite=invalid)),
+            safe & jnp.all(~written | (out == NEG) | (jnp.abs(out) < sentinel_margin(m.dtype))),
         ), None
 
-    return jax.lax.scan(jax.checkpoint(step), (messages, empty_failure()), tables)[0]
+    return jax.lax.scan(jax.checkpoint(step), (messages, empty_failure(), jnp.asarray(True)), tables)[0]
+
+
+def execute(messages, tables, factor_values, slot_for_state, ranks, widths):
+    return checked_execute(messages, tables, factor_values, slot_for_state, ranks, widths)[:2]
 
 
 class FactorTables(NamedTuple):

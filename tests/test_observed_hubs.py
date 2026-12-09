@@ -113,3 +113,22 @@ def test_runtime_parameter_replacement_reindexes_supported_tuples():
         engine.marginals(second.state)[latent], reference.marginals(check.state)[latent]
     )
     assert engine.bfe(first.state) == pytest.approx(-np.log(0.6))
+
+
+def test_packed_forest_preserves_parameter_precision_and_exact_zero_arithmetic():
+    from dataclasses import replace
+
+    from cffg.execution.categorical_forest import PackedForest
+
+    with jax.enable_x64(True):
+        t, arrays, _ = shared_sensor(np.eye(2), np.eye(2))
+        engine = Engine(compile_template(t, arrays=arrays))
+        state = engine.init_state()
+        packed = PackedForest(engine.arena)
+        assert packed.admits(state)
+        key = packed.paths[0]
+        params = {**state.params, key: state.params[key].astype(np.float32)}
+        assert not packed.admits(replace(state, params=params))
+        # At this magnitude, NEG + logit is distinguishable from exact NEG.
+        extreme = replace(state, messages=state.messages.at[0].set(1e28))
+        assert not packed.admits(extreme)

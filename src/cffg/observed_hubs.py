@@ -92,11 +92,14 @@ class ObservedHubs:
                        + _compile_rounds(forest[::-1]) + _compile_rounds(hubs[::-1]))
         schedule = Schedule("two_pass", reason="observed DATA: " + ", ".join(ports),
                             stages=stages, rounds=len(hubs) + len(forest))
+        @lru_cache(maxsize=1)
+        def reference():
+            propagate = make_propagate(self.arena, stages)
+            return eqx.filter_jit(make_exact_unit(self.arena, propagate, self.raw_step, self.energy))
+
         if self.packed is not None and len(stages) > self.stage_unroll_limit:
-            return schedule, self.packed.unit(tuple(ports), stages)
-        propagate = make_propagate(self.arena, stages)
-        unit = make_exact_unit(self.arena, propagate, self.raw_step, self.energy)
-        return schedule, eqx.filter_jit(unit)
+            return schedule, self.packed.unit(tuple(ports), stages, reference)
+        return schedule, reference()
 
     @cached_property
     def inferred(self):
