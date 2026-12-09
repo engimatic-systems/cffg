@@ -346,7 +346,7 @@ The shipped factor vocabulary is:
 
 | Family | Built-in factors | What is represented |
 |---|---|---|
-| Discrete | `categorical`, `matrix_cat`, `transition_mixture`, `dirichlet`, `equality` | Priors, transitions, controlled transitions, parameter edges, copies |
+| Discrete | `categorical`, `matrix_cat`, `transition_mixture`, `noisy_max`, `additive_logit`, `dirichlet`, `equality` | Priors, transitions, multi-parent conditionals, parameter edges, copies |
 | Hard constraint | `alldifferent`, `exactly_k`, `at_most_k`, `table` | Exact indicator potentials with combinatorial message rules |
 | Gaussian | `gaussian`, `gaussian_linear`, `gaussian_nonlinear` | Priors, affine conditionals, registered nonlinear means |
 | Scalar exponential family | `gamma`, `beta`, `poisson_obs`, `bernoulli_obs` | Conjugate positive-rate and probability models with conditioned observations |
