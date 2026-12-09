@@ -50,3 +50,7 @@ Cooper set the release condition: enable DATA cuts only if reusable kernels beat
 **2026-12-09T17:47:40Z**
 
 Cooper set a 9.96 s cold cutoff for the default. Clean-process 51-block public perception: 1.722998 s cold, 21.6501 ms median of seven warm runs, one certified pass, physical BFE 81.230051354073. The same-host unconditioned reference took 10.388 s / 25.73 ms / nine sweeps. The qualifying packed DATA schedule is enabled by default. Final full suite next.
+
+**2026-12-09T17:50:32Z**
+
+Numerical review found two exact-support edge cases. A float32 factor in a float64 state must retain its native normalization precision, and positive logits within a few ulps of the finite NEG sentinel can make an omitted tuple distinguishable from zero. Admission now checks live dtypes and one-sixteenth of the sentinel spacing. Every stage verifies its output bound and replays the same unpadded conditioned schedule if it crosses that margin. Six focused cases pass. Source: rules.bp_categorical, runtime_checks._np_log_support, IEEE-754 spacing. A fresh suite will certify this final head.

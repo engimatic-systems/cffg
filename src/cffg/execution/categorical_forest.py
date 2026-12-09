@@ -11,7 +11,8 @@ from cffg.compiled import NEG
 from cffg.execution.categorical_program import (
     _logsum,
     capacity,
-    execute,
+    checked_execute,
+    sentinel_margin,
     factor_tables,
     sparse_stage_arrays,
 )
@@ -111,13 +112,11 @@ class PackedForest:
         self.paths = tuple(path for g in arena.groups for _, path in g.parameter_paths)
 
     def admits(self, state):
-        # Omitting a forbidden tuple is equivalent to dense NEG arithmetic
-        # when every finite sum of the other three operands stays above NEG.
-        limit = abs(NEG) / 8
+        limit = sentinel_margin(state.messages.dtype)
 
         def representable(values):
             a = np.asarray(values)
-            return np.all((a == NEG) | (np.abs(a) < limit))
+            return a.dtype == state.messages.dtype and np.all((a == NEG) | (np.abs(a) < limit))
 
         leaves = tuple(state.params[p] for p in self.paths)
         if self._checked is None or not all(
@@ -162,7 +161,7 @@ class PackedForest:
         value, _ = ledger(self.padded(state.messages, data), data.values, *data.ledger)
         return float(value)
 
-    def unit(self, key, stages):
+    def unit(self, key, stages, reference):
         def update(messages, eta, lam, go, gm, ef, eo, em, params):
             data = self.data(params, messages.dtype)
             if key not in data.members:
@@ -172,9 +171,11 @@ class PackedForest:
             padded = self.padded(messages, data)
             _, before = ledger(padded, data.values, *data.ledger)
             tables, slots, ranks, widths = data.members[key]
-            updated, failure = execute(padded, tables, data.values, slots, ranks, widths)
+            updated, failure, safe = checked_execute(padded, tables, data.values, slots, ranks, widths)
             tables, slots, ranks, widths = data.flood
-            successor, check = execute(updated, tables, data.values, slots, ranks, widths)
+            successor, check, verified = checked_execute(updated, tables, data.values, slots, ranks, widths)
+            if not bool(safe & verified):
+                return reference()(messages, eta, lam, go, gm, ef, eo, em, params)
             failure = first_failure(
                 in_phase(failure, FailurePhase.PROPAGATION),
                 in_phase(check, FailurePhase.CERTIFICATION),
