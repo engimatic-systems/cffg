@@ -119,10 +119,10 @@ class PackedForest:
             return a.dtype == state.messages.dtype and np.all((a == NEG) | (np.abs(a) < limit))
 
         leaves = tuple(state.params[p] for p in self.paths)
-        if self._checked is None or not all(
+        if self._checked is None or self._checked[2] != state.messages.dtype or not all(
             a is b for a, b in zip(self._checked[0], leaves, strict=True)
         ):
-            self._checked = leaves, all(representable(v) for v in leaves)
+            self._checked = leaves, all(representable(v) for v in leaves), state.messages.dtype
         return self._checked[1] and representable(state.messages)
 
     def data(self, params, dtype):
