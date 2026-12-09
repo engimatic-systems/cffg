@@ -71,3 +71,7 @@ Implementation research for PR #285. Q: how can exact Noisy-MAX and a bounded ad
 **2026-12-09T16:40:38Z**
 
 Change path: New factor or rule family. Implement fixed out plus ordered x0 through xN roles and compact BP messages/energy. Mirror exact support on host and compiled scheduled checks. Flooding/scheduled and single-instance/Colony must agree; current/legacy checkpoints N/A because parameters are fixed. Round-trip source JSON, bundle and plate declarations. Use explicit log zeros, empty support, vacuous input, both dtypes and 17 binary parents with 64 child states as executable acceptance cases.
+
+**2026-12-09T16:46:17Z**
+
+Implemented native Noisy-MAX contractions and additive-logit Hölder messages/energy in log space. Exact zero support is checked on host and device with no Cartesian potential allocation. Explicit joint readouts alone request Cartesian output. The binary test has 17 separate parent edges, 64 child states and a largest packed table of 2,176 entries. Independent f64 tree F=1.08469203 for Noisy-MAX. The additive physical F=1.27439794 and surrogate F=2.48296303; its largest marginal error was 0.11314229. On the two-shared-parent DAG, Noisy-MAX loopy F=1.39751554 vs 1.34325052 enumerated, maximum marginal error 0.03768894; additive loopy F=2.85595972 vs 2.17355471 physical and error 0.23392931. Tested sparse support, runtime NaNs, arity edits via Studio and programmatically, .cffgz and replicated factors. Full gate remains.
