@@ -1,0 +1,71 @@
+{
+  "scope": "Known binary action tables. Exact model probabilities, no sampled outcomes.",
+  "original_one_attempt": {
+    "native_99_to_1": {
+      "name": "99:1 target",
+      "utility_parts_nats": [
+        4.59511985013459
+      ],
+      "status": "converged",
+      "iterations": 34,
+      "preference_success": 0.99,
+      "action_probabilities": [
+        0.10532457070154709,
+        0.894675429298453
+      ],
+      "success_if_sampled": 0.7368052575790719,
+      "attainable_success_under_each_action": [
+        0.2,
+        0.8
+      ],
+      "free_energy": 1.5000120969198858,
+      "oracle_probability_error": 1.1734599403290247e-11,
+      "oracle_free_energy_error": 4.440892098500626e-16,
+      "epistemic_owner_count": 1
+    },
+    "minimum_99_percent": {
+      "status": "infeasible",
+      "ceiling": 0.8
+    },
+    "minimum_75_percent": {
+      "status": "binding",
+      "probability_of_better_action": 0.9166666666666666,
+      "success_if_sampled": 0.75
+    }
+  },
+  "perfect_control_one_attempt": {
+    "native_success_with_99_to_1": 0.908674751304553,
+    "minimum_99_percent": {
+      "status": "binding",
+      "probability_of_better_action": 0.99,
+      "success_if_sampled": 0.99
+    },
+    "native_success_with_9801_to_1": 0.989999999999338
+  },
+  "at_least_one_success_by_attempts_1_to_4": {
+    "independent_attempts": {
+      "always_better": [
+        0.8,
+        0.9600000000000001,
+        0.992,
+        0.9984000000000001
+      ],
+      "resample_original_policy": [
+        0.7368052575790719,
+        0.9307285275619812,
+        0.9817681126545572,
+        0.9952014631062687
+      ]
+    },
+    "same_hidden_failure_on_every_attempt_always_better": [
+      0.8,
+      0.8,
+      0.8,
+      0.8
+    ]
+  },
+  "source_sha256": {
+    "goal_success_requirement.py": "72738e12f964c6b0ea32360ecd88fd3187b5c7af794b4fc1b8706e8fb6657180",
+    "goal_odds_experiment.py": "5f7d1c4f143d164accc4b59e498b7617c2ad53e8ae2acdea060b4048fa02ec75"
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "experiment": "Preference odds versus attainable success",
+  "status": "passed",
+  "scope": "Four separate one-step plans. Success rates come from the known transition table. No actions executed.",
+  "dtype": "float64",
+  "driver_sha256": "5f7d1c4f143d164accc4b59e498b7617c2ad53e8ae2acdea060b4048fa02ec75",
+  "cases": [
+    {
+      "name": "Uniform target",
+      "utility_parts_nats": [
+        0.0
+      ],
+      "status": "converged",
+      "iterations": 1,
+      "preference_success": 0.5,
+      "action_probabilities": [
+        0.5,
+        0.5
+      ],
+      "success_if_sampled": 0.5,
+      "attainable_success_under_each_action": [
+        0.2,
+        0.8
+      ],
+      "free_energy": 0.5004024235381879,
+      "oracle_probability_error": 0.0,
+      "oracle_free_energy_error": 0.0,
+      "epistemic_owner_count": 1
+    },
+    {
+      "name": "3:1 target",
+      "utility_parts_nats": [
+        1.0986122886681098
+      ],
+      "status": "converged",
+      "iterations": 32,
+      "preference_success": 0.75,
+      "action_probabilities": [
+        0.38076846468259795,
+        0.6192315353174022
+      ],
+      "success_if_sampled": 0.5715389211904414,
+      "attainable_success_under_each_action": [
+        0.2,
+        0.8
+      ],
+      "free_energy": 0.6046288746077317,
+      "oracle_probability_error": 2.669620080553159e-11,
+      "oracle_free_energy_error": 1.1102230246251565e-16,
+      "epistemic_owner_count": 1
+    },
+    {
+      "name": "99:1 target",
+      "utility_parts_nats": [
+        4.59511985013459
+      ],
+      "status": "converged",
+      "iterations": 34,
+      "preference_success": 0.99,
+      "action_probabilities": [
+        0.10532457070154709,
+        0.894675429298453
+      ],
+      "success_if_sampled": 0.7368052575790719,
+      "attainable_success_under_each_action": [
+        0.2,
+        0.8
+      ],
+      "free_energy": 1.5000120969198858,
+      "oracle_probability_error": 1.1734599403290247e-11,
+      "oracle_free_energy_error": 4.440892098500626e-16,
+      "epistemic_owner_count": 1
+    },
+    {
+      "name": "Same 99:1 split over two goals",
+      "utility_parts_nats": [
+        2.297559925067295,
+        2.297559925067295
+      ],
+      "status": "converged",
+      "iterations": 34,
+      "preference_success": 0.99,
+      "action_probabilities": [
+        0.10532457070154709,
+        0.894675429298453
+      ],
+      "success_if_sampled": 0.7368052575790719,
+      "attainable_success_under_each_action": [
+        0.2,
+        0.8
+      ],
+      "free_energy": 1.5000120969198858,
+      "oracle_probability_error": 1.1734599403290247e-11,
+      "oracle_free_energy_error": 4.440892098500626e-16,
+      "epistemic_owner_count": 1
+    }
+  ]
+}

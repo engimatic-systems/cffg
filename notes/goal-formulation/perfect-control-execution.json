@@ -1,0 +1,32 @@
+{
+  "source_commit": "a34f9a3c03ca713ac4e38d468b56a01e7233ff34",
+  "objective": "native categorical GFE",
+  "preference_success": 0.99,
+  "habit": [
+    0.5,
+    0.5
+  ],
+  "execution": "argmax of variational action marginal",
+  "runs": [
+    {
+      "working_action": 0,
+      "status": "converged",
+      "q_action": [
+        0.908674751304553,
+        0.09132524869544703
+      ],
+      "applied_action": 0,
+      "observed_outcome": "success"
+    },
+    {
+      "working_action": 1,
+      "status": "converged",
+      "q_action": [
+        0.09132524869544703,
+        0.908674751304553
+      ],
+      "applied_action": 1,
+      "observed_outcome": "success"
+    }
+  ]
+}

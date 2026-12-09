@@ -1,6 +1,6 @@
 ---
 id: cgfs-11ol
-status: in_progress
+status: closed
 deps: [cgfs-qdj0]
 links: []
 created: 2026-12-02T18:42:33Z
@@ -31,3 +31,9 @@ Large confirmatory benchmarks require a separate decision after Cooper inspects 
 ## Definitions
 
 A counterfactual is a separately solved comparison. An episode is a sequence in which the selected action is applied and its obtained reading informs the next decision.
+
+## Notes
+
+**2026-12-02T19:13:32Z**
+
+Measured exploratory controls at 50f3598 using production source 2ea7a89. All 12 diagnostic checks passed. One seeded simulator episode applied a question, returned signal zero, filtered, then replanned and committed correctly. Independent binary GFE probability errors were at most 2.67e-11 with calibrated native energies agreeing within 1e-8 nats. Gemini 4 Carbon using agy authored the scientific report, frame annotations and visual presentation. Codex reviewed the numbers, finished playback integration and edited the interpretation. Verified all 18 frames in six views on desktop 1280 and mobile 390, forward/back, range seek, keyboard and play/pause/terminal playback. Hosted and offline copies match the measured artifacts. The report lives in notes/goal-formulation and agent-share/cffg-goal-formulation/index.html. The separate driver and static artifacts have no runtime, schema, discovery or pass/fail role in CFFG; both evidence producers, independent oracles and browser behavior are their focused qualification.
