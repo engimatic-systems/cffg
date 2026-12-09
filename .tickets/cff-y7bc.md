@@ -1,7 +1,7 @@
 ---
 id: cff-y7bc
 status: open
-deps: []
+deps: [cps-apr7, cps-dgm2]
 links: []
 created: 2026-12-03T05:12:29Z
 type: feature
@@ -65,3 +65,9 @@ Amortized value heuristics or learned branch-pruning policies beyond exact admis
 - **`UNEXPANDED` vs `UNREACHABLE` history:** An `UNREACHABLE` history has exact physical probability zero (`r_h = 0`) and needs no action; an `UNEXPANDED` history has positive physical probability (`0 < r_h < prune_prob_tol`) that was skipped under probability pruning and requires on-demand replanning (`step_or_replan`) if entered at execution time.
 - **Vacuous prior / channel:** A uniform prior or observation likelihood carrying zero information.
 - **`vmap`:** JAX's vectorizing transformation for evaluating one compiled function across a batch of branches or instances.
+
+## Notes
+
+**2026-12-09T16:12:01Z**
+
+Implementation split, prerequisite --> dependent. Both roots are ready in parallel. cps-apr7 (causal search) --> cff-y7bc <-- cps-dgm2 (hybrid cliques). The parent closes only after both sets of measurements.
