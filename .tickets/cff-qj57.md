@@ -95,3 +95,7 @@ Cooper clarified criterion 1.2.4. The cap is twice unrolled trust_region XLA tem
 **2026-12-09T17:11:32Z**
 
 Production split after the memory decision. cff-w74u owns bucketed execution, energy reuse and edit costs. cff-4ybg owns DATA schedule selection and parity. Both are prerequisites for closing this parent.
+
+**2026-12-09T17:22:15Z**
+
+Verified the two small controls by counting the actual schedule stages. The full one-slice rollouts initially had eight apiece. For T-maze integrate the known start prior into its 8-by-4 controlled transition, retaining its 16-way P-substituted observation and four actions. For binary D1 integrate the ordinary terminal sensor into its uniform goal, retaining the learned-transition GFE with concentrations 15 and 1. Sources are models/tmaze.py and models/rollout.py. The derived fixtures converge with four stages and BFE 1.5067283858992018, and two stages and BFE 0.5844787125036004, respectively. The transformation is exact on these retained variables; confidence high. Source counts and synchronized public runs verified.

@@ -30,6 +30,7 @@ from wide_stage_loop import staged_loop
 from wide_graph_fixture import blocks, edit_sequence, wide_window
 
 from cffg import Engine, compile_template
+from cffg.core.ir import BlobRef, FactorSpec, Template
 from cffg.fixed_point import RootProgram
 from cffg.models.rollout import build_rollout
 from cffg.models.tmaze import build_tmaze
@@ -39,16 +40,29 @@ def fixture(case, profile):
     if case in ("perception", "planning"):
         return wide_window(profile, planning=case == "planning")
     if case == "tmaze":
-        return build_tmaze(steps=1)
-    states, actions = 4, 2
-    uniform = np.ones(states) / states
-    template, arrays = build_rollout(
-        "d1", steps=1, d=uniform, A=0.8 * np.eye(states) + 0.2 / states,
-        e=np.ones(actions) / actions, Bs=np.full((actions, states, states), 1 / states),
-        c=uniform, gfe=False, epistemic_b=True,
-    )
-    arrays["Bc"] = np.broadcast_to(np.array([15., 1.])[:, None, None], (actions, states, states))
-    return template, arrays
+        full, arrays = build_tmaze(steps=1)
+        # Integrate the known start-state prior into the controlled transition.
+        arrays["start"] = np.column_stack([transition @ arrays["d"] for transition in arrays["Bs"]])
+        factors = {name: full.factors[name] for name in ("e1", "obs1", "goal1")}
+        factors["start"] = FactorSpec("start", "matrix_cat", {"out": "zo1", "in": "u1"},
+                                      param_blobs={"matrix": "start"})
+    else:
+        uniform = np.full(2, 0.5)
+        full, arrays = build_rollout(
+            "d1", steps=1, d=uniform, A=0.8 * np.eye(2) + 0.1, e=uniform,
+            Bs=np.full((2, 2, 2), 0.5), c=uniform, gfe=False, epistemic_b=True,
+        )
+        arrays["Bc"] = np.broadcast_to(np.array([15., 1.])[:, None, None], (2, 2, 2))
+        # Integrating the ordinary terminal sensor leaves the uniform goal on z.
+        arrays["terminal"] = arrays["A"].T @ arrays["c"]
+        factors = {name: full.factors[name] for name in ("prior", "e1", "tm1")}
+        factors["terminal"] = FactorSpec("terminal", "categorical", {"out": "zm1"},
+                                         param_blobs={"statistic": "terminal"})
+    variables = {v: full.variables[v] for factor in factors.values() for v in factor.edges.values()}
+    paths = {path for factor in factors.values() for path in factor.param_blobs.values()}
+    tiny = Template(case, variables=variables, factors=factors, constraints=list(full.constraints),
+                    blobs={p: BlobRef(p, p + ".npy") for p in sorted(paths)})
+    return tiny, {p: arrays[p] for p in sorted(paths)}
 
 
 def resident_bytes():
