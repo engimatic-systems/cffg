@@ -92,18 +92,8 @@ def _execute(messages, tables, factor_values, slot_for_state, ranks, widths):
     return jax.lax.scan(jax.checkpoint(step), (messages, empty_failure()), tables)[0]
 
 
-def sparse_loop(arena, stages, executors, *, unroll_limit=4, **kwargs):
-    if (
-        len(stages) <= unroll_limit
-        or arena.semiring != "sum"
-        or any(not isinstance(s, BatchStage) or s.kind != "disc" for s in stages)
-        or any(
-            g.type not in ("categorical", "matrix_cat", "transition_mixture", "equality")
-            for g in arena.groups
-        )
-    ):
-        return make_propagate(arena, stages, executors, **kwargs)
-
+def factor_tables(arena):
+    """Supported tuples and the numerical parameter addresses for this source."""
     starts = np.asarray(arena.message_starts)
     physical = int(starts[-1])
     nstates, nslots = capacity(physical + 1), capacity(len(starts))
@@ -139,6 +129,30 @@ def sparse_loop(arena, stages, executors, *, unroll_limit=4, **kwargs):
             dest[:, :n] = starts[outputs] + labels
             ranks[outputs] = owner.ranks([name])[0]
             terms[gi, row] = source, dest, ids, outputs
+    return physical, nstates, nslots, slot_ids, ranks, terms, offsets
+
+
+def packed_values(params, offsets, dtype):
+    values = jnp.concatenate(
+        [jnp.zeros(1, dtype)] + [params[path].reshape(-1)[idx] for path, idx in offsets]
+    )
+    return jnp.pad(values, (0, capacity(len(values)) - len(values)))
+
+
+def sparse_loop(arena, stages, executors, *, unroll_limit=4, **kwargs):
+    if (
+        len(stages) <= unroll_limit
+        or arena.semiring != "sum"
+        or any(not isinstance(s, BatchStage) or s.kind != "disc" for s in stages)
+        or any(
+            g.type not in ("categorical", "matrix_cat", "transition_mixture", "equality")
+            for g in arena.groups
+        )
+    ):
+        return make_propagate(arena, stages, executors, **kwargs)
+
+    physical, nstates, nslots, slot_ids, ranks, terms, offsets = factor_tables(arena)
+    sentinel = nstates - 1
     levels = independent_stages(arena, stages)
     depth = capacity(len(levels))
     widths_by_stage = [capacity(sum(len(terms[key][2]) for key in level)) for level in levels]
@@ -167,10 +181,7 @@ def sparse_loop(arena, stages, executors, *, unroll_limit=4, **kwargs):
     slot_ids, ranks = jax.device_put(slot_ids), jax.device_put(ranks)
 
     def propagate(messages, eta, lam, ef, go, gm, eo, em, params):
-        values = jnp.concatenate(
-            [jnp.zeros(1, messages.dtype)]
-            + [params[path].reshape(-1)[idx] for path, idx in offsets]
-        )
+        values = packed_values(params, offsets, messages.dtype)
         padded = jnp.pad(messages, (0, nstates - physical))
         result, failure = _execute(padded, tables, values, slot_ids, ranks, widths)
         return result[:physical], eta, lam, ef, failure

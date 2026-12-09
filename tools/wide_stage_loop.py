@@ -49,6 +49,8 @@ def staged_loop(arena, stages, executors, *, checkpoint, unroll_limit=4, **kwarg
 
 def capacity(n):
     """Capacities at each power of two and the midpoint to the next."""
+    if n <= 1:
+        return 1
     floor = 1 << (int(n).bit_length() - 1)
     for limit in (floor, floor + floor // 2, 2 * floor):
         if n <= limit:

@@ -34,3 +34,7 @@ Side research: Wren has 15 GFE cardinality pairs and 50 active members, with the
 **2026-12-09T17:26:25Z**
 
 Measured two candidate designs on the real 65-stage planning fixture before default migration. One groups stage dispatch by factor and row capacity, pads B+1 widths (including 17) to the next capacity and drops all inactive scatters and failures. A second derives three independent levels from read/write hazards, pools supported assignments across arities, and reduces them in indexed log space. Both match the reference 60 sweeps and physical BFE 87.34498239806976. Initial speed measurements while validation was active are exploratory; isolated cold and warm comparisons follow.
+
+**2026-12-09T17:29:15Z**
+
+Added a separate ledger experiment. Pooled categorical factors, interior-edge entropy, and fixed observation GFE terms use dynamic bucketed arrays; unused GFE members get a uniform proper channel and zero energy contribution. The original per-group GFE Newton and entropy cutoff are retained. The first wide trial matched physical free energy to 9e-14 and the reference sixty iterations. Final isolated comparisons include traditional and packed ledger modes; this tooling does not by itself migrate either public controller.

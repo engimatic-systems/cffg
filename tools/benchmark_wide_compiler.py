@@ -28,6 +28,7 @@ import numpy as np
 from benchmark_ordinary_iteration import compile_log
 from wide_stage_loop import bucketed_loop, staged_loop
 from wide_sparse_stages import sparse_loop
+from wide_bucket_ledger import bucket_ledger
 from wide_graph_fixture import blocks, edit_sequence, wide_window
 
 from cffg import Engine, compile_template
@@ -129,7 +130,8 @@ def measure(args, profile):
         schedule = nullcontext()
         if args.stages in experiments:
             schedule = patch("cffg.schedule_program.make_propagate", experiments[args.stages])
-        with schedule:
+        ledger = patch("cffg.engine._make_bfe", bucket_ledger) if args.packed_ledger else nullcontext()
+        with schedule, ledger:
             engine = Engine(compile_template(template, arrays=arrays))
         state = engine.bind_data(engine.init_state(), bindings)
         memory = measure_trust_workspace(engine, state) if args.trust_memory else None
@@ -193,6 +195,7 @@ def main():
     parser.add_argument("--solver", choices=("picard", "trust_region"), default="trust_region")
     parser.add_argument("--budget", type=int, default=200)
     parser.add_argument("--tol", type=float, default=1e-9)
+    parser.add_argument("--packed-ledger", action="store_true", help="use the bucketed fixture ledger")
     parser.add_argument("--edits", action="store_true")
     parser.add_argument("--stages", choices=("unrolled", "loop", "checkpointed", "bucketed", "sparse"), default="unrolled")
     parser.add_argument("--trust-memory", action="store_true", help="measure XLA buffers during an actual fallback")
@@ -211,7 +214,7 @@ def main():
     logging.getLogger("jax").propagate = False
     profile = blocks(args.blocks)
     records = []
-    report = dict(case=args.case, stage_execution=args.stages, blocks=args.blocks, solver=args.solver, budget=args.budget,
+    report = dict(case=args.case, packed_ledger=args.packed_ledger, stage_execution=args.stages, blocks=args.blocks, solver=args.solver, budget=args.budget,
                   jax=jax.__version__, tol=args.tol, revisions=records)
     for revision in (profile, *(edit_sequence(profile) if args.edits else ())):
         record = measure(args, revision)
