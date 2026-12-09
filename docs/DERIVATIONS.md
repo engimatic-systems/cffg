@@ -2328,10 +2328,33 @@ The cff-weff production implementation follows the
   must cover repeated outer-root and particle-moment block alternations. For
   other plans this is only a candidate phase: success still requires an
   independently evaluated undamped residual, converged inner status, feasible
-  unchanged support, finite stationary `ledger.make_belief_energy` ledger, and the matrix-free
-  merit-gradient diagnostic. Failure to certify transfers the remaining
+  unchanged support and finite stationary `ledger.make_belief_energy` ledger.
+  By default the host evaluates the matrix-free merit gradient unless the
+  categorical certificate below proves its finiteness. Failure to find a root transfers the remaining
   iteration budget and latest valid state to the unchanged trust-region
   controller.
+- For a fixed positive categorical sensor with column-stochastic channel
+  $A$, write $z$ for the latent softmax and $q=Az$ for the prediction.
+  Differentiating the local stationarity equations in logit coordinates
+  gives $I+M$ modulo constants, with
+  $M_{ij}=\sum_o A_{oi}A_{oj}z_j/q_o$. Every row of $M$ sums to one and
+  dominates $\beta z^T$, where $\beta=\min_o\min_i A_{oi}/\max_i A_{oi}>0$.
+  On the quotient by constants the oscillation of $Mx$ is bounded by
+  $(1-\beta)$ times that of $x$. The inverse of $I+M$ therefore exists
+  there, with oscillation norm at most $1/\beta$. Centering and fixing the
+  reference coordinate gives a conservative inverse bound $k/\beta$
+  for $k$ latent states. The implicit function theorem and composition with
+  ordinary sum-product updates give a finite derivative on the fixed face.
+  In plain English, positive sensor entries keep each predicted outcome
+  reachable and bound the sensitivity of the inner solution to its inputs.
+  The executable CPU check also bounds floating-point error in forming the
+  local Jacobian and solving with pivoted LU, then checks exponent headroom
+  along the actual schedule and in the squared gradient norm. It rechecks
+  support, feasibility and the ledger at the representative decoded from the
+  chart. An inconclusive bound requests the existing derivative diagnostic.
+  The sparse-prior test in `tests/test_outer_gfe_formalism.py` compares both
+  controllers with explicit differentiation, and `tests/test_outer_failures.py`
+  exercises a finite root with an undefined derivative in both precisions.
 - Forest factor-written messages are eliminated only on exact conditional
   islands; external half-edges remain fixed, and cyclic BP messages remain in
   the chart. Hard δ support is frozen once for its phase; multiple δ variables

@@ -1,6 +1,6 @@
 ---
 id: cff-xo1s
-status: open
+status: in_progress
 deps: []
 links: [cff-qj57]
 created: 2026-12-03T05:12:29Z
@@ -60,3 +60,13 @@ Extending static `C^1` active-support certificates to smooth nonlinear `Function
 - **Steihaug trust-region solver:** The matrix-free truncated conjugate-gradient globalization method entered when damped forward sweeps fail to converge.
 - **Vacuous message:** A neutral message that adds no information when combined with other incoming messages.
 - **`vmap`:** JAX's vectorizing transformation for running one compiled kernel across a batch of model instances.
+
+## Notes
+
+**2026-12-09T16:23:25Z**
+
+Does inner_status == 0 certify a finite machine adjoint? No. A stationary initial GFE iterate never forms its Newton Jacobian. On a fixed positive categorical channel the reduced logit Jacobian is the centered coordinate representation of I+M, where M_ij=sum_o A_oi A_oj z_j/q_o is row stochastic and contracts logit oscillation by at most 1−b for row minimum/maximum ratio b>0. Admit only identity-checked built-in sum-product families with dtype headroom. Unsupported maps, structural-zero sensor rows, learned parameters and unsupported derivative blocks retain the original reverse check. Sources: src/cffg/rules.py _simplex_solve_raw and _implicit_gfe_solution_jvp, outer_trust.py; confidence high.
+
+**2026-12-09T16:34:15Z**
+
+The CPU implementation allowlists resolved categorical BP callbacks and schedule handles. It checks the reconstructed candidate chart and actual finite-arithmetic bounds before skipping derivative work. Direct maps and ambiguous cases still get exact diagnostics. A focused run passed 66 cases and the final focused controller, failure and Colony selection passed 48 cases. Wide performance and full suite are the remaining acceptance checks.
