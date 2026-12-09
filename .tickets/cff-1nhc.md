@@ -67,3 +67,7 @@ Implementation research for PR #285. Q: how can distinct affine Gaussian parents
 **2026-12-09T16:49:06Z**
 
 Change path: New factor or rule family. Pure Gaussian grouping resolves fixed out and ordered continuous parents, including observed output; compare host and compiled schedules, per-instance and Colony, JSON/plates/bundles. Fixed parameters have no legacy learning checkpoint. Hybrid selector contributions are independent additive Gaussian offsets with shared continuous transforms and D3 projected messages. Compare selectivities, child moments, backward information and local energy to enumerated small surrogates. Preserve informative orthogonal subspaces with vacuum messages and require a proper combined continuous belief for finite energy. F32/F64 and 16 parents of dimension 64 form the hostile scale case.
+
+**2026-12-09T17:04:10Z**
+
+Rank-safety research: can a Gram matrix distinguish independent near-parallel vacuous parents in float32? Forming the Gram matrix squares the condition number and can erase a resolvable singular direction. Use QR-compressed augmented equations and a direct SVD of the whitened design. A transformed null vector that vanishes by cancellation also needs a matrix-vector roundoff bound before column normalization. Source: output-space elimination in D20 and analytic fixtures with a 1e-4 separating angle and an exactly annihilated null axis. Both focused regressions pass, as do the other 14 affine/hybrid cases. Confidence is high for the tested ranks and dtype-scaled thresholds.

@@ -53,6 +53,8 @@ GLYPHS = {
     "interval_activation": "f",
     "gaussian": "𝒩",
     "gaussian_linear": "𝒩A",
+    "gaussian_affine": "𝒩Σ",
+    "gaussian_affine_mixture": "𝒩MΣ",
     "gaussian_nonlinear": "𝒩g",
     "gaussian_mixture": "𝒩M",
     "gaussian_mixture_linear": "𝒩MA",

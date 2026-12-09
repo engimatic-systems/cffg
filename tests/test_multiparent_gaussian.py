@@ -374,3 +374,34 @@ def test_many_selectors_keep_only_the_sum_of_component_counts():
     mean, cov = e.gaussian_marginals(r.state)["out"]
     np.testing.assert_allclose(mean, [0.5 * n])
     np.testing.assert_allclose(cov, [[1.0 + 0.75 * n]])
+
+
+def test_float32_resolves_nearly_parallel_free_directions():
+    from cffg.multiparent_gaussian import energy, messages
+
+    with jax.enable_x64(False):
+        delta = 1e-4
+        matrix = jnp.array([[1.0, 1.0], [0.0, delta]])
+        params = dict(A=matrix[None], b=jnp.zeros((1, 2)), W=jnp.eye(2)[None])
+        e = jnp.zeros((1, 3, 2))
+        l = jnp.zeros((1, 3, 2, 2))
+        args = (e, l, params, (2, 1, 1), 0, jnp.zeros((1, 2)), jnp.array([True]))
+        outgoing = messages(*args)
+        np.testing.assert_array_equal(outgoing[0][1], np.zeros((1, 2, 2)))
+        np.testing.assert_allclose(energy(*args), [np.log(delta)], atol=1e-4, rtol=0)
+
+
+def test_annihilated_null_direction_cannot_normalize_the_joint():
+    from cffg.multiparent_gaussian import energy, messages
+
+    with jax.enable_x64(True):
+        h = jnp.array([[1.0, 1.0, 0.0], [0.0, 1.0, 1.0]])
+        # The first parent's one flat axis is (-1, 1, -1). It cannot change y.
+        params = dict(
+            A=jnp.column_stack((h, jnp.zeros(2)))[None], b=jnp.zeros((1, 2)), W=jnp.eye(2)[None]
+        )
+        e = jnp.zeros((1, 3, 3))
+        l = jnp.zeros((1, 3, 3, 3)).at[0, 1].set(h.T @ h).at[0, 2, 0, 0].set(1)
+        args = (e, l, params, (2, 3, 1), 0, jnp.zeros((1, 2)), jnp.array([True]))
+        np.testing.assert_allclose(messages(*args)[0][1][0], 0.5 * np.eye(2), atol=1e-12)
+        assert np.isinf(energy(*args)[0])
