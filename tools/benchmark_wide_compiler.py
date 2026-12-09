@@ -121,20 +121,22 @@ def measure(args, profile):
             solve_options["compute_root_gradient"] = True
 
         def run():
+            started_solve = perf_counter()
             result = engine.run(state, args.budget, tol=1e-9, **solve_options)
             jax.block_until_ready(result.state.messages)
+            solve_seconds = perf_counter() - started_solve
             energy = float(jax.block_until_ready(engine.bfe(result.state)))
-            return result, energy
+            return result, energy, solve_seconds
 
         start_run_events = len(events)
-        result, energy = run()
+        result, energy, first_solve_seconds = run()
         end = perf_counter()
         run_compiles = sum(e["phase"] == "XLA compilation" for e in events[start_run_events:])
     samples = []
     if result.status.value == "converged":
         for _ in range(args.warm):
             then = perf_counter()
-            warm, value = run()
+            warm, value, _ = run()
             samples.append(perf_counter() - then)
             if warm.status != result.status or value != energy:
                 raise RuntimeError("warm run changed the status or free energy")
@@ -144,12 +146,16 @@ def measure(args, profile):
         status=result.status.value, termination=result.termination_reason.value,
         iterations=result.iterations, accepted=result.accepted_steps, rejected=result.rejected_steps,
         linear_iterations=result.linear_iterations, solver_compilations=result.solver_compilations,
+        first_solve_seconds=first_solve_seconds,
         build_seconds=built - start, cold_seconds=end - start, warm_seconds=samples,
         warm_median_seconds=median(samples) if samples else None,
         energy=energy if np.isfinite(energy) else str(energy),
         run_bfe_xla_compilations=run_compiles,
         xla_compilations=sum(e["phase"] == "XLA compilation" for e in events),
     )
+    for name in ("outer_residual", "outer_merit", "outer_gradient_norm"):
+        value = getattr(result, name)
+        record[name] = value if value is None or np.isfinite(value) else str(value)
     if memory is not None:
         if not memory["trust_calls"]:
             raise RuntimeError("the run never entered a trust-region step; reduce --budget")
