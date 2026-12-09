@@ -1,6 +1,6 @@
 ---
 id: cff-4ybg
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-09T17:11:32Z
@@ -54,3 +54,7 @@ Cooper set a 9.96 s cold cutoff for the default. Clean-process 51-block public p
 **2026-12-09T17:50:32Z**
 
 Numerical review found two exact-support edge cases. A float32 factor in a float64 state must retain its native normalization precision, and positive logits within a few ulps of the finite NEG sentinel can make an omitted tuple distinguishable from zero. Admission now checks live dtypes and one-sixteenth of the sentinel spacing. Every stage verifies its output bound and replays the same unpadded conditioned schedule if it crosses that margin. Six focused cases pass. Source: rules.bp_categorical, runtime_checks._np_log_support, IEEE-754 spacing. A fresh suite will certify this final head.
+
+**2026-12-09T18:16:52Z**
+
+Final head with the dtype and sentinel guards repeated the 51-block benchmark at 1.697578 s cold, 22.3181 ms warm (7 samples), 1 certified sweep and BFE 81.230051354073. The default clears Cooper’s 9.96 s gate. Final dashboard completed 3,598 tests with zero failures in 759.488 s. The observed-hub cases accounted for 7.216 worker-seconds. The suite time is above the 600 s project target; coverage was retained.

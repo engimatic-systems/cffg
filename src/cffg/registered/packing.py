@@ -37,8 +37,7 @@ def pack_discrete(template, draft, resolved, semiring, *, validated=None):
         raise CompileError(f"kernel {kernel.impl_id!r}: {error}") from error
     # These built-in packers allocate independent row buffers. A registered
     # override can retain its own array and must still be snapshotted.
-    if (plan.type in ("categorical", "matrix_cat", "transition_mixture")
-            and kernel is kernels.BUILTIN_KERNELS[plan.type]):
+    if any(kernel is owner for owner in kernels.OWNED_ROW_KERNELS):
         return {paths[key]: FrozenArray._take_ownership(value) for key, value in packed.items()}
     return {paths[key]: value for key, value in packed.items()}
 

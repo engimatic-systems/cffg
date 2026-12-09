@@ -704,6 +704,8 @@ _BUILTIN_TRANSITION_KERNEL = KERNELS["transition_mixture"]
 
 # A replacement registration must use its own executor, even under the same type name.
 BUILTIN_MATRIX_CAT = KERNELS["matrix_cat"]
+# These packers allocate fresh numerical rows and keep no aliases.
+OWNED_ROW_KERNELS = (KERNELS["categorical"], BUILTIN_MATRIX_CAT, _BUILTIN_TRANSITION_KERNEL)
 
 from cffg.gaussian_kernels import install as _install_gaussian
 
