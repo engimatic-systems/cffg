@@ -1,7 +1,7 @@
 ---
 id: cff-qj57
 status: in_progress
-deps: []
+deps: [cff-w74u, cff-4ybg]
 links: [cff-xo1s]
 created: 2026-12-03T05:12:29Z
 type: feature
@@ -91,3 +91,7 @@ Separated the derivative residuals from Steihaug workspace. For the first actual
 **2026-12-09T17:10:35Z**
 
 Cooper clarified criterion 1.2.4. The cap is twice unrolled trust_region XLA temporary workspace, 66,964,656 bytes on this 51-block fixture. The checkpointed fallback used 23,890,144 bytes, a reduction of 9,592,184 from the unrolled 33,482,328 bytes. Full process peak RSS was 9.16 GiB vs 3.80 GiB unrolled, including tracing and compilation. The existing solver workspace need not be reduced.
+
+**2026-12-09T17:11:32Z**
+
+Production split after the memory decision. cff-w74u owns bucketed execution, energy reuse and edit costs. cff-4ybg owns DATA schedule selection and parity. Both are prerequisites for closing this parent.

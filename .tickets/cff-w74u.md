@@ -1,0 +1,32 @@
+---
+id: cff-w74u
+status: open
+deps: []
+links: []
+created: 2026-12-09T17:11:32Z
+type: task
+priority: 2
+assignee: coopwilliams
+parent: cff-qj57
+tags: [compiler, schedule, performance]
+---
+# Reuse bucketed categorical stage plans and energy across structural edits
+
+## Background
+Wren rebuilds engines as the graph changes. A closure over each set of factor and parameter addresses forces XLA to compile the same calculations again. The memory comparison approved by Cooper measures total temporary workspace relative to the unrolled trust-region fallback.
+
+## Outcomes
+Implement cff-qj57 criteria 1.2.1–1.2.4, 2.1–2.3, the bucket controls in 2.5, and 3.1.1–3.3. Compare 51- and 500-block public runs and the 20-edit sequence against unrolled execution. Record cold compile plus first solve and energy, warm costs at capacity boundaries, XLA counts, peak fallback workspace and steady process memory. Keep opt-out and tiny-graph behavior. Retain exact support, statuses, failure attribution, and energy under both precisions.
+
+## Method
+Architecture change path ‘Runtime numerical or status invariant.’ Compare host/JIT, flooding/scheduled, single/Colony; model serialization and learning checkpoints are unchanged. Exercise sparse and empty support, vacuous messages, dtype-scaled guards, and large cardinalities. Reuse shape-specific local rules and supply active indices and ranks at runtime. Evaluate padding and checkpointing in the benchmark before enabling migration by default.
+
+## Definitions
+A bucket is capacity reserved for a range of active row counts. XLA temporary workspace is the compiler's intermediate storage for one whole executable. Net RSS is the change in resident process memory after warm-up. DATA-conditioned scheduling is handled separately.
+
+
+## Notes
+
+**2026-12-09T17:11:44Z**
+
+Side research: Wren has 15 GFE cardinality pairs and 50 active members, with the largest 17x32. The original planning edit sequence changes member counts within an already present set of cardinality pairs. Bucket rows first, retain exact GFE cardinality. Use normalized uniform dummy sensor columns/preferences and cavity before Newton, mask status and energy before reduction, drop inactive scatters, keep static result indices separate from failure ranks. The 504x56x9 deterministic transition has 504 supported entries out of 254,016, so universal table padding would greatly inflate work. The ordinary single-engine reference actually evaluates the dense path. Sources: rules.gfe_update_stats, gfe_energy_stats, execution/synchronous.py, execution/failures.py, execution/indexed_transition.py, and fixture group counts. High confidence in shape inventory and mathematical dummy row; wall time requires benchmark.
