@@ -1,6 +1,6 @@
 ---
 id: cff-ghmd
-status: open
+status: in_progress
 deps: []
 links: [cff-1nhc]
 created: 2026-12-03T05:12:28Z
@@ -67,3 +67,7 @@ Conjugate or variational parameter learning over multi-parent discrete weights a
 **2026-12-09T16:40:11Z**
 
 Implementation research for PR #285. Q: how can exact Noisy-MAX and a bounded additive-logit factor avoid the parent Cartesian product? A: convolve each parent’s ordinal contribution with a running maximum. For mass functions p and g, mass at k is p(k)G(k)+P(k-1)g(k). Reverse the convolution to obtain each parent cavity in another linear pass; no division by a zero CDF is needed. The exact node energy uses the local joint identity F_node=sum_j E_q[log incoming_j]-log Z_node. For additive logits choose positive weights alpha_j summing to one and distribute the bias. Hölder upper bounds the softmax normalizer by the product of the per-parent normalizers with scaled logits. The resulting positive star potential is a pointwise lower bound on the conditional, hence its exact tree negative log evidence upper bounds the original one. Report loopy errors separately. Source: D17/support conventions, src/cffg/kernel_bindings.py, src/cffg/execution/support.py, src/cffg/kernel_runtime.py and src/cffg/registered/lowering.py; high confidence in the identities, dense oracles and integration remain to be implemented. A native implementation must replace dense support checks on both host and JIT paths and preserve explicit joint readouts. Use 17 binary parents to strictly exceed 65,536 assignments.
+
+**2026-12-09T16:40:38Z**
+
+Change path: New factor or rule family. Implement fixed out plus ordered x0 through xN roles and compact BP messages/energy. Mirror exact support on host and compiled scheduled checks. Flooding/scheduled and single-instance/Colony must agree; current/legacy checkpoints N/A because parameters are fixed. Round-trip source JSON, bundle and plate declarations. Use explicit log zeros, empty support, vacuous input, both dtypes and 17 binary parents with 64 child states as executable acceptance cases.

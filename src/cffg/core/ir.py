@@ -362,7 +362,13 @@ class FactorType:
     family: str = "discrete"  # "discrete" | "gaussian" | "any" | "constraint"
     variadic: bool = False  # edges are x0..x{n-1} for a runtime-chosen n
     requires_function: bool = False
-    # (hard-constraint factors: alldifferent over any arity — cff-e8zk)
+
+    def resolved_roles(self, edges):
+        """Canonical role order for this factor instance after validation."""
+        if not self.variadic:
+            return self.edge_roles
+        count = len(edges) - len(self.edge_roles)
+        return self.edge_roles + tuple(f"x{i}" for i in range(count))
 
 
 FACTOR_TYPES: dict[str, FactorType] = {}
