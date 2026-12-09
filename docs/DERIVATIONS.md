@@ -2347,7 +2347,11 @@ The cff-weff production implementation follows the
   ordinary sum-product updates give a finite derivative on the fixed face.
   In plain English, positive sensor entries keep each predicted outcome
   reachable and bound the sensitivity of the inner solution to its inputs.
-  The executable CPU check also bounds floating-point error in forming the
+  For a normalized sum-product row on a fixed support face, each of the
+  other input roles contributes at most two in the infinity norm (the
+  difference of two conditional expectations). A separate Gaussian forest
+  contributes no coordinates to this derivative after exact elimination.
+  The executable check also bounds floating-point error in forming the
   local Jacobian and solving with pivoted LU, then checks exponent headroom
   along the actual schedule and in the squared gradient norm. It rechecks
   support, feasibility and the ledger at the representative decoded from the

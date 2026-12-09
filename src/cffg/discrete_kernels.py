@@ -54,6 +54,15 @@ def _bp(name):
     return DiscreteMode(message, energy)
 
 
+def _fixed_support_gain(name):
+    def gain(cards):
+        from cffg import rules
+        if rules.BP_UPDATES[name] is not getattr(rules, "bp_" + name):
+            return None
+        return max(1, 2 * (len(cards) - 1))
+    return gain
+
+
 def _vmp(name):
     def message(beliefs, params, cards, width):
         from cffg.rules import VMP_UPDATES
@@ -92,6 +101,7 @@ def install(register, kernel, hostile):
                     lambda params, cards: params["logf"],
                     _bp(name),
                     _vmp(name),
+                    fixed_support_gain=_fixed_support_gain(name),
                 ),
             )
         )

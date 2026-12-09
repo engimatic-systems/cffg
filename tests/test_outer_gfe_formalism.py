@@ -421,3 +421,46 @@ def test_float32_batched_candidates_certify_each_member():
             assert np.isfinite(expected[iid].outer_gradient_norm)
             np.testing.assert_allclose(root.state.messages, expected[iid].state.messages,
                                        atol=64 * np.finfo(np.float32).eps, rtol=0)
+
+
+@pytest.mark.parametrize("family", ["noisy_max", "additive_logit", "gaussian_affine"])
+def test_multi_parent_planning_root_uses_binding_certificate(family):
+    from cffg.core.ir import ConstraintKind, ConstraintSpec
+    from cffg.models.factored import _Graph
+
+    graph = _Graph("multi-parent planning")
+    def node(name, kind, edges, **tables):
+        graph.factor(name, kind, edges, param_blobs={
+            key: graph.blob(name + "/" + key, value) for key, value in tables.items()
+        })
+
+    if family == "gaussian_affine":
+        node("prior", "categorical", {"out": ("latent", 2)}, statistic=[.6, .4])
+    else:
+        edges = {"out": ("latent", 2)}
+        for i in range(3):
+            edge = (f"parent{i}", 2)
+            edges[f"x{i}"] = edge
+            node(f"prior{i}", "categorical", {"out": edge}, statistic=[.6, .4])
+        tables = (dict(leak=[.8, .2], causes=np.tile([[.9, .3], [.1, .7]], (1, 3)))
+                  if family == "noisy_max" else dict(bias=[.1, -.1], weights=np.tile(np.eye(2), (1, 3))))
+        node("conditional", family, edges, **tables)
+    node("sensor", "matrix_cat", {"in": ("latent", 2), "out": ("x", 2)}, matrix=[[.7, .2], [.3, .8]])
+    node("goal", "categorical", {"out": ("x", 2)}, statistic=[.3, .7])
+    template, _ = graph.materialize()
+    template.constraints.append(ConstraintSpec(ConstraintKind.P_SUBSTITUTION, "sensor",
+                                                (("substituted_role", "out"),)))
+    arrays = dict(graph.arrays)
+    if family == "gaussian_affine":
+        from cffg.core.compose import merge
+        from test_multiparent_gaussian import gaussian_tree
+        forest, parameters = gaussian_tree()
+        template = merge(template, forest, "sensor and affine forest")
+        arrays.update(parameters)
+    engine = Engine(compile_template(template, arrays=arrays))
+    state = engine.init_state()
+    if family == "gaussian_affine":
+        state = engine.bind_data(state, {"data": np.array([.2, .7])})
+    root = engine.run(state, 128, tol=1e-8)
+    assert root.status is RunStatus.CONVERGED
+    assert root.outer_gradient_norm is None and root.solver_compilations == 0

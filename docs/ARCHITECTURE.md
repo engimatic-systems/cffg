@@ -1334,8 +1334,9 @@ check/ledger/functional callbacks. It returns `OuterOutcome`, not a public
 status. `outer.py` owns host trust-region control; `outer_chart.py` owns chart
 geometry, `outer_coordinates.py` owns grouped compiled coordinate conversion,
 and `outer_trust.py` owns compiled trust steps and root diagnostics.
-For CPU sum-product graphs with supported fixed categorical sensors,
-`outer_certificate.py` verifies the concrete BP callbacks, sensor parameters,
+For sum-product graphs with fixed categorical sensors, registered BP bindings
+provide fixed-support sensitivity bounds. Exact Gaussian forest bindings can
+participate when their slots have been eliminated. The certificate checks sensor parameters,
 support and numerical bounds described in D7.6. Both controllers can then
 return a candidate root without requesting an outer derivative kernel.
 Other charts continue through the matrix-free root diagnostic.

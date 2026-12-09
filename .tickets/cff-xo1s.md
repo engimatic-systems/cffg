@@ -1,6 +1,6 @@
 ---
 id: cff-xo1s
-status: closed
+status: in_progress
 deps: []
 links: [cff-qj57]
 created: 2026-12-03T05:12:29Z
@@ -90,3 +90,11 @@ Cooper accepted the measured 1.842x original-Wren and 1.8155x synthetic cold spe
 **2026-12-09T17:47:11Z**
 
 Final dashboard after the iteration-128 handoff fix: 3590 passed, 2 skipped, 730.258 s. Original Wren cold 13.145 vs 24.214 seconds, 1.842x accepted by Cooper, matching action probabilities and physical GFE. Full-run wall time exceeds the 600 s project target; all selected cases completed.
+
+**2026-12-09T23:32:31Z**
+
+PR 293 review: runtime numerical or status invariant row. Check host and compiled candidate, single and Colony, fixed support, custom callbacks, float32 overflow, ill-conditioned or vacuous Gaussian blocks. Serialization N/A.
+
+**2026-12-09T23:36:49Z**
+
+Research question: which new groups have a finite fixed-face derivative? Each normalized BP output changes by at most twice the sum of the other cavity perturbations. An independent, fully eliminated Gaussian forest contributes no chart coordinates; active Gaussian charts need a separate sensitivity proof and use root diagnostics. Sources: multiparent_discrete.py, multiparent_gaussian.py, schedule.eliminated_slot_sets, outer_strategy.py, D7. High confidence. Positive-sensor joint planning fixtures passed for noisy_max, additive_logit and an observed affine Gaussian forest. The mutable BP registry override still disables certification.
