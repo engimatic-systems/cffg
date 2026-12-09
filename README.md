@@ -738,7 +738,9 @@ Noisy-OR. For additive categorical logits, use `type="additive_logit"`,
 with a length-$C$ `bias` and a `weights` table of the same layout.
 Inference uses the Hölder lower potential specified in D19. Its tree free
 energy upper bounds the physical negative log evidence. Both types support
-sum-product and external parameter blobs.
+sum-product and external parameter blobs. The static Hölder potential factors across
+parents once the child is clamped. Evidence for one parent therefore cannot
+explain away another parent through this factor.
 
 ## Categorical goals in nats
 
