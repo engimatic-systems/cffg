@@ -215,7 +215,7 @@ class Colony:
 
     def run(
         self, n_iters: int, *, damp: float = 0.0, tol: float | None = None,
-        outer_solver: str = "auto",
+        outer_solver: str = "auto", compute_root_gradient: bool = False,
     ) -> dict[int, RunResult]:
         """Run each structure batch and return one truthful result per instance.
 
@@ -258,12 +258,15 @@ class Colony:
                 )
                 if batch_trust:
                     results = engine._run_outer_batch(
-                        states, n_iters, tol=tol,
+                        states, n_iters, tol=tol, compute_root_gradient=compute_root_gradient,
                         harden_last=n_iters if len(engine.arena.delta_pairs) else 0,
                     )
                 else:
-                    results = [engine.run(state, n_iters, tol=tol, harden_last=n_iters,
-                                          outer_solver=outer_solver) for state in states]
+                    results = [
+                        engine.run(state, n_iters, tol=tol, harden_last=n_iters,
+                                   outer_solver=outer_solver, compute_root_gradient=compute_root_gradient)
+                        for state in states
+                    ]
                 for iid, result in zip(iids, results, strict=True):
                     self.instances[iid].state = result.state
                     self.last_results[iid] = result

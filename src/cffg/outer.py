@@ -51,7 +51,7 @@ class OuterSolveResult:
     free_energies: tuple[float, ...]
     outer_residual: float
     merit: float
-    gradient_norm: float
+    gradient_norm: float | None
     trust_radius: float
     accepted_steps: int
     rejected_steps: int
@@ -119,6 +119,7 @@ def outer_phases(
     eliminated: dict[str, frozenset[int]] | None = None,
     kernel_factory: Callable[[OuterChart], OuterKernelPlan] | None = None,
     candidate_limit: int = 128,
+    root_certificate: Callable | None = None,
     adaptive_gaussian: bool = False,
     initial_failure: FailureAt | None = None,
     _support_restarts: int = 0,
@@ -314,25 +315,47 @@ def outer_phases(
                 and ledger_stationary
                 and chart.proper_reference
             ):
-                if kernel_factory is None:
-                    root_diagnostics = _make_root_diagnostics(residual_fn)
-                    root_merit, root_gradient = root_diagnostics(
-                        coordinates, residual_scale
-                    )
+                certified = False
+                if root_certificate is not None:
+                    # The derivative program decodes chart coordinates before
+                    # propagation. Certify that same representative of the face.
+                    representative = chart_arrays(chart, coordinates)
+                    check, checked_map, inner, code, _ = evaluate(coordinates)
+                    forward_residual, distance = _coordinate_distance(coordinates, check)
+                    checked_energy = energy(checked_map)
+                    reference_energy = energy(representative)
+                    if (int(code) == 0 and np.isfinite(float(inner)) and _finite(checked_map)
+                            and np.isfinite(reference_energy) and np.isfinite(checked_energy)
+                            and abs(checked_energy - reference_energy) <= effective_tol * (1 + abs(reference_energy))
+                            and not infeasible(representative) and not infeasible(checked_map)
+                            and not chart.support_changed(checked_map.messages)
+                            and float(distance) <= effective_tol):
+                        certified = root_certificate(representative, checked_map,
+                                                     forward_residual, residual_scale)
+                if certified:
+                    scaled = forward_residual / residual_scale
+                    merit = float(0.5 * jnp.vdot(scaled, scaled).real)
+                    gradient_norm = None
+                    reason = _root_reason(merit)
                 else:
-                    plan = kernel_factory(chart)
-                    solver_compilations += int(plan.compiled)
-                    root_merit, root_gradient = plan.root_diagnostics(
-                        coordinates, residual_scale, plan.context
-                    )
-                outer_map_evaluations += 1
-                merit = float(root_merit)
-                gradient_norm = float(root_gradient)
+                    if kernel_factory is None:
+                        root_diagnostics = _make_root_diagnostics(residual_fn)
+                        root_merit, root_gradient = root_diagnostics(coordinates, residual_scale)
+                    else:
+                        plan = kernel_factory(chart)
+                        solver_compilations += int(plan.compiled)
+                        root_merit, root_gradient = plan.root_diagnostics(
+                            coordinates, residual_scale, plan.context
+                        )
+                    outer_map_evaluations += 1
+                    merit = float(root_merit)
+                    gradient_norm = float(root_gradient)
+                    reason = _root_reason(merit, gradient_norm)
                 deltas.append(outer_residual)
                 if not energies or energies[-1] != current_energy:
                     energies.append(current_energy)
                 return OuterSolveResult(
-                    current, _root_reason(merit, gradient_norm),
+                    current, reason,
                     candidate_iterations, tuple(deltas), tuple(energies),
                     outer_residual, merit, gradient_norm, radius, accepted,
                     rejected, inner_residual, inner_code,
@@ -396,6 +419,7 @@ def outer_phases(
                 eliminated=eliminated,
                 kernel_factory=kernel_factory,
                 candidate_limit=candidate_limit,
+                root_certificate=root_certificate,
                 adaptive_gaussian=adaptive_gaussian,
                 _support_restarts=restarts,
                 stage_kernel=stage_kernel,
@@ -552,6 +576,7 @@ def outer_phases(
                 eliminated=eliminated,
                 kernel_factory=kernel_factory,
                 candidate_limit=candidate_limit,
+                root_certificate=root_certificate,
                 adaptive_gaussian=adaptive_gaussian,
                 _support_restarts=restarts,
                 stage_kernel=stage_kernel,

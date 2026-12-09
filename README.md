@@ -628,6 +628,11 @@ Reconstruction has its own `reconstruction` phase. Rejected trials and shadow
 proposals that recover do not become run failures; a collapsed trust region
 names a failed trial only when every trial at that step was invalid.
 
+On a certified categorical candidate root, the outer solver reports the
+forward `outer_residual` and `outer_merit` and sets `outer_gradient_norm=None`.
+Use `engine.run(..., compute_root_gradient=True)` to request the exact
+merit-gradient norm.
+
 Converged results have `failure=None`. Diagnostics are run-local and are not
 saved in agent checkpoints: a restored cached unsuccessful result can also
 have `failure=None`. Always use `status` to decide whether inference succeeded.
