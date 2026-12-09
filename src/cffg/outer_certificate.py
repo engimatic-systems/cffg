@@ -79,13 +79,11 @@ class CategoricalRootCertificate:
             return False
         info = np.finfo(dtype)
         limit = log(info.max)
-        if not all(np.isfinite(v).all() for v in map(np.asarray, params.values())):
-            return False
         incoming, outgoing = map(np.asarray, (before.messages, after.messages))
         for value in (incoming, outgoing, *(np.asarray(v) for v in params.values())):
             # Keep genuine logits distinct from the structural sentinel across
             # small chart shifts, additions and exponentiation of fixed tables.
-            if np.any((value != NEG) & (np.abs(value) > limit)):
+            if not np.isfinite(value).all() or np.any((value != NEG) & (np.abs(value) > limit)):
                 return False
         gain = 1.
         for group in self.arena.gfe_groups:
