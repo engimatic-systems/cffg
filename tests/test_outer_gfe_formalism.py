@@ -393,3 +393,28 @@ def test_replaced_bp_callback_disables_the_root_certificate(monkeypatch):
     original = rules.BP_UPDATES["transition_mixture"]
     monkeypatch.setitem(rules.BP_UPDATES, "transition_mixture", lambda *args: original(*args))
     assert CategoricalRootCertificate.from_engine(engine) is None
+
+
+def test_float32_batched_candidates_certify_each_member():
+    from cffg.colony import Colony
+
+    with jax.enable_x64(False):
+        colony = Colony(schedule="flood")
+        expected = {}
+        for d in ([1., 0.], [0., 1.]):
+            template, arrays = build_rollout(
+                "colony positive sensor", steps=1, d=np.array(d),
+                A=np.array([[.75, .2], [.25, .8]]), c=np.array([.6, .4]),
+                e=np.full(2, .5), Bs=np.array([np.eye(2), [[0, 1], [1, 0]]]),
+            )
+            iid = colony.spawn(template, arrays)
+            engine = colony.engines[colony.instances[iid].key]
+            expected[iid] = engine.run(colony.instances[iid].state, 128, tol=1e-7,
+                                       compute_root_gradient=True)
+        same_structure = colony.run(128, tol=1e-7, outer_solver="compiled_trust_region")
+        for iid, root in same_structure.items():
+            assert root.status is expected[iid].status is RunStatus.CONVERGED
+            assert root.outer_gradient_norm is None and root.solver_compilations == 0
+            assert np.isfinite(expected[iid].outer_gradient_norm)
+            np.testing.assert_allclose(root.state.messages, expected[iid].state.messages,
+                                       atol=64 * np.finfo(np.float32).eps, rtol=0)
