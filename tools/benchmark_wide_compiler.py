@@ -136,7 +136,7 @@ def measure(args, profile):
 
         def run():
             started_solve = perf_counter()
-            result = engine.run(state, args.budget, tol=1e-9, **solve_options)
+            result = engine.run(state, args.budget, tol=args.tol, **solve_options)
             jax.block_until_ready(result.state.messages)
             solve_seconds = perf_counter() - started_solve
             energy = float(jax.block_until_ready(engine.bfe(result.state)))
@@ -188,6 +188,7 @@ def main():
     parser.add_argument("--warm", type=int, default=3)
     parser.add_argument("--solver", choices=("picard", "trust_region"), default="trust_region")
     parser.add_argument("--budget", type=int, default=200)
+    parser.add_argument("--tol", type=float, default=1e-9)
     parser.add_argument("--edits", action="store_true")
     parser.add_argument("--stages", choices=("unrolled", "loop", "checkpointed"), default="unrolled")
     parser.add_argument("--trust-memory", action="store_true", help="measure XLA buffers during an actual fallback")
@@ -196,6 +197,8 @@ def main():
     args = parser.parse_args()
     if args.edits and args.case not in ("perception", "planning"):
         parser.error("--edits requires a wide model")
+    if not np.isfinite(args.tol) or args.tol < 0:
+        parser.error("--tol must be finite and nonnegative")
     if args.warm < 0 or args.budget < 1:
         parser.error("--warm must be nonnegative and --budget positive")
     jax.config.update("jax_platforms", "cpu")
@@ -205,7 +208,7 @@ def main():
     profile = blocks(args.blocks)
     records = []
     report = dict(case=args.case, stage_execution=args.stages, blocks=args.blocks, solver=args.solver, budget=args.budget,
-                  jax=jax.__version__, revisions=records)
+                  jax=jax.__version__, tol=args.tol, revisions=records)
     for revision in (profile, *(edit_sequence(profile) if args.edits else ())):
         record = measure(args, revision)
         gc.collect()
