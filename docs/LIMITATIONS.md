@@ -480,6 +480,9 @@ actions within each step. Its variational score includes the joint entropy of ad
 It recovers the two-step switch. The method can still miss dependence across
 an intervening action. In the D3.6 example the best Markov approximation gives
 opposite first and third pushes 50% probability against an exact 83.7%.
+A width-three action clique recovers the exact 83.7% on this three-step
+example. Width four also represents the full joint on any four-step chain.
+Longer chains can retain dependencies beyond the chosen clique width.
 Convergence establishes stationarity within the declared approximation.
 At fixed dimensions a sweep scales linearly with horizon. The number of sweeps
 depends on the model. The host solver exposes numerical range failures.

@@ -395,3 +395,46 @@ def test_auto_rechecks_dynamics_when_a_previously_excluded_label_becomes_live():
         switching = engine.plan_hybrid(_replace(initial, params=params))
         assert switching.mode == "exact" and switching.path_count == 3 * 2**6
         np.testing.assert_allclose(switching.action_probabilities["z6"], [0.25, 0.5, 0.25])
+
+
+@pytest.mark.parametrize("width", [3, 4])
+@pytest.mark.parametrize("x64", [True, False])
+def test_full_clique_recovers_dense_action_joint_and_evidence(width, x64):
+    template, arrays, obs = _pushes(width)
+    with jax.enable_x64(x64):
+        engine = Engine(compile_template(template, arrays=arrays))
+        state = engine.bind_data(engine.init_state(), obs)
+        result = engine.plan_hybrid(state, mode="paired", clique_width=width)
+    paths, prior, sensor = _retained_scores(template, arrays, obs)
+    log_z = logsumexp(prior + sensor)
+    names = tuple(f"z{i}" for i in range(width))
+    joint = result.clique_probabilities[names]
+    tolerance = 256 * np.finfo(np.float64 if x64 else np.float32).eps
+    assert result.converged and result.clique_width == width
+    np.testing.assert_allclose(joint[tuple(paths.T)], np.exp(prior + sensor - log_z),
+                               atol=tolerance, rtol=tolerance)
+    np.testing.assert_allclose(result.free_energy, -log_z, atol=tolerance, rtol=tolerance)
+    assert np.count_nonzero(joint) == len(paths)
+    for t in range(width - 1):
+        summed = joint.sum(axis=tuple(i for i in range(width) if i not in (t, t + 1)))
+        np.testing.assert_allclose(result.pair_probabilities[names[t:t + 2]], summed, atol=tolerance)
+    if width == 3:
+        assert 1 - np.trace(joint.sum(axis=1)) == pytest.approx(.83704, abs=1e-5)
+
+
+def test_sliding_action_cliques_at_horizon_thirty():
+    template, arrays, obs = _pushes(30)
+    engine = Engine(compile_template(template, arrays=arrays))
+    state = engine.bind_data(engine.init_state(), obs)
+    for width in (3, 4):
+        result = engine.plan_hybrid(state, clique_width=width)
+        assert result.clique_width == width and result.converged
+        assert np.all(np.diff(result.trace) <= 256 * np.finfo(float).eps * result.free_energy)
+        for t in range(width, 30):
+            names = tuple(f"z{i}" for i in range(t - width, t + 1))
+            left = result.clique_probabilities[names[:-1]].sum(axis=0)
+            right = result.clique_probabilities[names[1:]].sum(axis=-1)
+            np.testing.assert_allclose(left, right, atol=128 * np.finfo(float).eps)
+    for invalid in (True, 1, 5, 3.5):
+        with pytest.raises(ValueError, match="clique_width"):
+            engine.plan_hybrid(state, clique_width=invalid)

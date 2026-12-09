@@ -861,7 +861,10 @@ paired admission use the same live-label comparison of A and Q.
 
 For shared per-stage transition matrices and covariances, `hybrid_goal_innovations`
 prepares Gaussian innovation terms and `hybrid_goal_paired` minimizes the
-D3.6 variational objective with a first-order Markov distribution over actions.
+D3.6 variational objective with a first-order Markov distribution over actions
+by default. For clique widths three and four, `hybrid_goal_cliques` conditions
+the innovation moments and backward costs on the suffix of live action labels.
+Successive cliques share their separator marginal.
 It returns named marginals, adjacent pairs, an absolute variational score and
 a convergence status. Work per sweep is linear in horizon at fixed dimensions.
 Paired admission rejects action-dependent A or Q within a stage. The exact

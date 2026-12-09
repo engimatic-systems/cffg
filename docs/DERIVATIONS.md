@@ -823,6 +823,33 @@ adjacent opposite-push case, arbitrary action conditionals and row optima.
 
 ---
 
+#### Wider action cliques
+
+At width $w$ the row index is the suffix $h$ of at most $w-1$ preceding
+actions. Write $h'=\\mathrm{suffix}_{w-1}(h,k)$. A forward pass assigns
+mass $q(h)K_t(k\\mid h)$ to the extension $(h,k)$ and sums extensions with
+the same $h'$ to form its marginal. Normalize those incoming masses to
+obtain the weights for the conditional mean and total covariance at $h'$.
+The entropy contribution is $\\sum_h q(h)H(K_t(\\cdot\\mid h))$. A prefix
+shorter than $w$ retains all its actions.
+
+The same quadratic value recursion uses $V_{t+1,h'}$ in place of the
+single-label value. All histories share the curvature, so the prefix
+covariance cancels in the conditional best response. Compare the resulting
+costs across $k$ for each $h$, then advance the prefix moments with the
+updated row. In the wider implementation a reference suffix always takes
+the first live action. Its common quadratic and linear terms can be removed
+from comparisons; the expected deviations and their rounding-error scales
+propagate with the actual conditional probabilities.
+
+The implementation visits at most $K^w$ one-action extensions per stage,
+for $O(TK^w)$ work at fixed continuous dimensions. It stores the extensions
+in C order, so summing out the oldest label is a reduction along the first
+axis. `tests/test_hybrid_goal_paired.py` compares full three- and four-action
+cliques against independent path integration and checks overlapping
+marginals at horizon 30. In the three-step swap, the width-three endpoint
+opposition probability is 0.8370395293, equal to the full joint.
+
 ## D4 — Gaussian conjugate learning: sufficient stats, NIW/MNIW/Gamma, gaussian_prec (cff-7c5o)
 
 ### D4.1 The plain-English version

@@ -1,6 +1,6 @@
 ---
 id: cps-dgm2
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-09T16:11:34Z
@@ -34,3 +34,13 @@ The sibling discrete search ticket covers contingent execution after observation
 
 An action clique stores the joint law of consecutive actions. The separator is the overlapping sequence shared by neighboring cliques. Horizon means the number of planned actions.
 
+
+## Notes
+
+**2026-12-09T16:16:58Z**
+
+Which representation meets D3.6 time bounds? Each separator has up to w−1 labels. Enumerate only its K single-label extensions and project each extension to its suffix. A dense matrix over separator pairs would exceed O(T K^w). Test the endpoint joint on the swap because both adjacent pairs are uniform. Sources: DERIVATIONS D3.6, hybrid_goal_paired.py; confidence high.
+
+**2026-12-09T16:20:21Z**
+
+Focused validation passed 46 tests covering both hybrid planners and causal search. Width 3 recovered endpoint opposition 0.8370395293, versus 0.5 at width 2. At horizon 30, widths 3 and 4 converged in five and seven sweeps with consistent overlap marginals. Final dashboard gate is pending.

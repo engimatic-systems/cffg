@@ -1194,6 +1194,15 @@ Paired mode has a sweep budget (default 128) and no path-count limit. On
 budget exhaustion the result describes the last scored distribution.
 `plan.log_evidence` is `None` for paired inference.
 
+For delayed coordination, pass `clique_width=3` or `4` to paired mode.
+`plan.clique_probabilities["z0", "z1", "z2"]` gives the joint over three
+successive selectors in a width-three plan. Summing its middle axis gives
+the endpoint joint. On the three-step swap, the probability of opposite
+endpoint pushes is 0.83704 at width three and 0.5 at the default width two.
+A sweep costs O(T Kʷ) at fixed continuous dimensions, with width w and up
+to K live actions per step. Exact enumeration in auto mode still follows
+the path-count rule below.
+
 Use `mode="exact"` for reference evidence, with an explicit `max_paths` if
 the model exceeds the default enumeration budget of 4,096. Set
 `mode="paired"` to request paired inference even on a small shared chain.
