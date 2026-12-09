@@ -1,6 +1,6 @@
 ---
 id: cff-1nhc
-status: in_progress
+status: closed
 deps: []
 links: [cff-ghmd]
 created: 2026-12-03T05:12:29Z
@@ -71,3 +71,7 @@ Change path: New factor or rule family. Pure Gaussian grouping resolves fixed ou
 **2026-12-09T17:04:10Z**
 
 Rank-safety research: can a Gram matrix distinguish independent near-parallel vacuous parents in float32? Forming the Gram matrix squares the condition number and can erase a resolvable singular direction. Use QR-compressed augmented equations and a direct SVD of the whitened design. A transformed null vector that vanishes by cancellation also needs a matrix-vector roundoff bound before column normalization. Source: output-space elimination in D20 and analytic fixtures with a 1e-4 separating angle and an exactly annihilated null axis. Both focused regressions pass, as do the other 14 affine/hybrid cases. Confidence is high for the tested ranks and dtype-scaled thresholds.
+
+**2026-12-09T17:31:01Z**
+
+Final dashboard on 08c4f41 accounted for 3,618 selected cases. 3,616 passed, two skipped, zero failures in 731.489 s. The 16 Gaussian/hybrid cases used 79.931 aggregate worker seconds; the slowest was the combined pure Gaussian bundle, replica and Colony case at 10.634 s. The preceding discrete suite took 656.192 s. Additional development ran during this gate, so the elapsed difference is not an isolated estimate of Gaussian test cost. Preserved the required 64-dimensional, sparse, float32 and serialization coverage. Ready for review in PR #290; the independent-effect Gaussian projection has no general bound on full-mixture negative log evidence.
