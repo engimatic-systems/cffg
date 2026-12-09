@@ -57,3 +57,9 @@ Conjugate MNIW parameter learning across multiple continuous parent matrices and
 - **QR / Schur reduction:** Numerically stable matrix decompositions for marginalizing Gaussian variables and projecting out vacuous subspaces without inverting singular or ill-conditioned matrices.
 - **Vacuous message:** A zero-precision message carrying no information about a variable.
 - **`vmap`:** JAX's vectorizing transformation for running one compiled kernel across a batch of model instances.
+
+## Notes
+
+**2026-12-09T16:40:11Z**
+
+Implementation research for PR #285. Q: how can distinct affine Gaussian parents send backward information when another incoming cavity is vacuous? A: integrate the other parents and output likelihood in residual space using the existing information-form elimination, then pull the residual potential back along the target transform (A_j^T eta and A_j^T Lambda A_j). Explicitly preserve nullspaces; a vacuous parent erases only its image directions. Concatenating incoming information blocks inside the local algebra allows reuse of linear_forward, linear_energy and linear_observed_energy while retaining separate graph edges. A first factored hybrid can use an additive selector offset per parent with shared continuous transforms. The D3 moment projection then lives on the same support subspace, and context probabilities factorize across selectors. Arbitrary selector-dependent nullspaces need a new moment contract. Source: src/cffg/gauss.py (linear and observed kernels), src/cffg/mixg.py, docs/DERIVATIONS.md D3, analytic Gaussian marginalization. High confidence in the Gaussian elimination identity; hybrid surrogate must still be derived and tested against path enumeration.

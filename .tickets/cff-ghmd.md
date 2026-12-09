@@ -61,3 +61,9 @@ Conjugate or variational parameter learning over multi-parent discrete weights a
 - **Prefix-suffix scan:** Computing the product of all elements except index `j` by combining the product of elements before `j` with the product of elements after `j`, avoiding division.
 - **Vacuous message:** A uniform log-space message that adds no information when combined with other incoming messages.
 - **`vmap`:** JAX's vectorizing transformation for running one compiled kernel across a batch of model instances.
+
+## Notes
+
+**2026-12-09T16:40:11Z**
+
+Implementation research for PR #285. Q: how can exact Noisy-MAX and a bounded additive-logit factor avoid the parent Cartesian product? A: convolve each parent’s ordinal contribution with a running maximum. For mass functions p and g, mass at k is p(k)G(k)+P(k-1)g(k). Reverse the convolution to obtain each parent cavity in another linear pass; no division by a zero CDF is needed. The exact node energy uses the local joint identity F_node=sum_j E_q[log incoming_j]-log Z_node. For additive logits choose positive weights alpha_j summing to one and distribute the bias. Hölder upper bounds the softmax normalizer by the product of the per-parent normalizers with scaled logits. The resulting positive star potential is a pointwise lower bound on the conditional, hence its exact tree negative log evidence upper bounds the original one. Report loopy errors separately. Source: D17/support conventions, src/cffg/kernel_bindings.py, src/cffg/execution/support.py, src/cffg/kernel_runtime.py and src/cffg/registered/lowering.py; high confidence in the identities, dense oracles and integration remain to be implemented. A native implementation must replace dense support checks on both host and JIT paths and preserve explicit joint readouts. Use 17 binary parents to strictly exceed 65,536 assignments.
