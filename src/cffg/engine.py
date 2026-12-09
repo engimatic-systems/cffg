@@ -363,7 +363,9 @@ class Engine:
 
     def _conditioned_exact(self, state):
         if self._observed_hubs is not None:
-            return self._observed_hubs.for_mask(self._observed_hubs.mask(state))
+            hubs = self._observed_hubs
+            if hubs.packed is None or hubs.packed.admits(state):
+                return hubs.for_mask(hubs.mask(state))
         return None
 
     # -- execution --------------------------------------------------------
@@ -838,6 +840,11 @@ class Engine:
         )
 
     def bfe(self, state: State) -> float:
+        hubs = self._observed_hubs
+        if (hubs is not None and hubs.packed is not None
+                and self._bfe is self._ordinary_hooks[2] and hubs.packed.current is not None
+                and hubs.packed.admits(state)):
+            return hubs.packed.energy(state)
         return self._ledger.free_energy(
             state,
             evaluate=self._bfe,

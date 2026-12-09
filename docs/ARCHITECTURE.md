@@ -694,7 +694,12 @@ DATA messages in the supplied state. If removing the observed equality trees
 leaves a forest, the schedule sends each reading outward, solves the forest,
 and returns all likelihood messages toward the observed ports. The original
 factor and edge ledger, support check and flooding certificate verify the
-reconstructed messages. The schedule cache keys on the set of observed ports.
+reconstructed messages. For wide built-in categorical forests the runtime
+groups supported joint assignments by their active factor and state. Shared
+JAX executables take bucket-shaped addresses, log weights, and stage masks.
+Changing a parameter rebuilds its supported assignments from the supplied
+State. The same compiled energy function serves the terminal check and public
+energy readout. The schedule cache keys on the set of observed ports.
 Colony partitions members by that set. A changed reading releases inferred
 exact zeros before the next solve while preserving all external observations.
 

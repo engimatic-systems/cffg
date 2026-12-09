@@ -308,13 +308,12 @@ def make_exact_unit(
     raw_step: Sweep,
     raw_bfe: FreeEnergy,
     executors: ScheduledExecutors = SCHEDULED_EXECUTORS,
-    *, support_check=None,
 ) -> ExactUnit:
     """Fuse propagation, certification, support and the supplied ledger.
 
     The unjitted stage pipeline and callbacks form one XLA computation.
     """
-    support_bad = support_check if support_check is not None else make_support_check(arena, executors)
+    support_bad = make_support_check(arena, executors)
     is_max = arena.semiring == "max"
 
     def exact_unit(

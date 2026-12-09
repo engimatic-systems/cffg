@@ -8,17 +8,19 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg.compiled import NEG
-from cffg.execution.categorical_stages import categorical_propagate
+from cffg.execution.categorical_program import builtin_bp
+from cffg.execution.categorical_forest import PackedForest
 from cffg.runtime_types import _replace
 from cffg.schedule import (
     Schedule, _compile_rounds, _island_nodes_and_links, _round_stages, build_rounds,
 )
-from cffg.schedule_program import make_exact_unit, make_propagate, make_support_check
+from cffg.schedule_program import make_exact_unit, make_propagate
 
 
 class ObservedHubs:
     def __init__(self, arena, raw_step, energy):
         self.arena = arena
+        self.packed = PackedForest(arena) if builtin_bp(arena) else None
         self.raw_step = raw_step
         self.energy = energy
         self.nodes, self.links, _ = _island_nodes_and_links(arena)
@@ -89,11 +91,8 @@ class ObservedHubs:
                        + _compile_rounds(forest[::-1]) + _compile_rounds(hubs[::-1]))
         schedule = Schedule("two_pass", reason="observed DATA: " + ", ".join(ports),
                             stages=stages, rounds=len(hubs) + len(forest))
-        if len(stages) > 16:
-            propagate = categorical_propagate(self.arena, stages)
-            unit = make_exact_unit(self.arena, propagate, self.raw_step, self.energy,
-                                   support_check=eqx.filter_jit(make_support_check(self.arena)))
-            return schedule, unit
+        if self.packed is not None and len(stages) > 4:
+            return schedule, self.packed.unit(tuple(ports), stages)
         propagate = make_propagate(self.arena, stages)
         unit = make_exact_unit(self.arena, propagate, self.raw_step, self.energy)
         return schedule, eqx.filter_jit(unit)
