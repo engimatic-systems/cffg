@@ -139,6 +139,9 @@ binding may supply a compact local support test shared by host and compiled
 execution. D19's families use that test and their own BP/energy callbacks.
 Full joint readouts explicitly request the dense potential.
 
+D20's `gaussian_affine` uses the same ordered continuous roles and the
+registered Gaussian DATA contract. The node solves cavity and energy equations in output space.
+
 Duplicated execution surfaces are deliberate review pairs: host/JIT,
 flooding/scheduled, single-instance/`vmap`, and current/legacy checkpoint
 decoding. A change that touches one side names the other in its ticket handoff,

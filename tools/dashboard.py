@@ -169,7 +169,7 @@ EPIC_FILES = {
         "test_viz_svg.py",
     ],
     "M9 · Gaussian": [
-        "test_gauss_rules.py", "test_kalman.py", "test_gaussian_kernels.py",
+        "test_gauss_rules.py", "test_kalman.py", "test_gaussian_kernels.py", "test_multiparent_gaussian.py",
         "test_gaussian_tap_execution.py",
         "test_gaussian_tap_oracle.py",
         "test_first_order_precision.py",
