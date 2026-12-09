@@ -1,6 +1,6 @@
 ---
 id: cff-xo1s
-status: in_progress
+status: closed
 deps: []
 links: [cff-qj57]
 created: 2026-12-03T05:12:29Z
@@ -86,3 +86,7 @@ The original Wren planning window at df1c7b0 reaches its root on candidate 128, 
 **2026-12-09T17:10:58Z**
 
 Cooper accepted the measured 1.842x original-Wren and 1.8155x synthetic cold speedups and requested revising this ticket’s 3x requirement. Criterion 3.1 now records the measured gain and still requires posterior and free-energy parity. The separate compiler cold-start target in cff-qj57 remains in force.
+
+**2026-12-09T17:47:11Z**
+
+Final dashboard after the iteration-128 handoff fix: 3590 passed, 2 skipped, 730.258 s. Original Wren cold 13.145 vs 24.214 seconds, 1.842x accepted by Cooper, matching action probabilities and physical GFE. Full-run wall time exceeds the 600 s project target; all selected cases completed.
