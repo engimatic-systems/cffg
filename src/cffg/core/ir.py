@@ -406,6 +406,8 @@ register_factor_type(FactorType("matrix_cat", edge_roles=("out", "in"), param_ro
 register_factor_type(
     FactorType("transition_mixture", edge_roles=("out", "in", "selector"), param_roles=("matrices",))
 )
+register_factor_type(FactorType("gaussian_affine", ("out",), ("matrix", "offset", "cov"),
+                               family="gaussian", variadic=True))
 register_factor_type(FactorType("noisy_max", ("out",), ("leak", "causes"), variadic=True))
 register_factor_type(FactorType("additive_logit", ("out",), ("bias", "weights"), variadic=True))
 register_factor_type(FactorType("dirichlet", edge_roles=("out",), param_roles=("counts",)))

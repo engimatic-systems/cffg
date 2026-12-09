@@ -1260,6 +1260,15 @@ learned 31 gate vectors and exhausted the same four-update budget. Held-out
 log likelihood rose by 0.013 nats per observation vector at this size.
 [All sizes, both generators and calibration limits](docs/LIMITATIONS.md#measured-recurrence-topology-tradeoffs).
 
+### Several Gaussian parents and selector effects
+
+Use `gaussian_affine` for $y=b+\sum_j A_j x_j+e$, with $e$ Gaussian.
+Declare the child as `out` and parents as `x0`, `x1`, … . Bind `matrix`
+to the horizontal concatenation of the parent transforms. Bind `offset`
+and `cov` to the child offset and positive-definite innovation covariance.
+The child can be a DATA port. Binding a value conditions the parents,
+and clearing it restores their prediction.
+
 ## Nonlinear and neural Gaussian models
 
 A `gaussian_nonlinear` factor references a serialized `FunctionSpec`.
