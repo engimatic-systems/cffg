@@ -1145,7 +1145,9 @@ independent leak. Tree marginals and evidence are exact. Cycles between
 shared parents and several children receive ordinary loopy Bethe inference.
 `additive_logit` uses a subnormalized Hölder potential. Its tree free energy
 upper bounds the physical negative log evidence, while its marginals can
-shift in either direction. Loopy free energies carry no global bound.
+shift in either direction. Loopy free energies carry no global bound. The static Hölder potential factors across
+parents once the child is clamped. Evidence for one parent therefore cannot
+explain away another parent through this factor.
 Both rules use fixed blobs and sum-product. A request for the full joint
 node belief materializes the requested Cartesian output. Ordinary messages,
 support checks, energy and edge marginals use compact contractions.
