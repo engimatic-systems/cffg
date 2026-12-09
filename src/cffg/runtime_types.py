@@ -107,7 +107,7 @@ class RunResult:
     mu3_statuses: tuple[RunStatus, ...] = ()
     outer_residual: float = float("nan")
     outer_merit: float = float("nan")
-    outer_gradient_norm: float = float("nan")
+    outer_gradient_norm: float | None = float("nan")
     trust_radius: float = float("nan")
     accepted_steps: int = 0
     rejected_steps: int = 0

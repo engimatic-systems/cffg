@@ -77,6 +77,7 @@ from cffg.outer import (
     OuterKernelPlan,
 )
 from cffg.outer import OuterTerminationReason as OuterTerminationReason  # noqa: PLC0414
+from cffg.outer_certificate import CategoricalRootCertificate
 from cffg.outer_kernels import OuterKernelProvider
 from cffg.outer_strategy import OuterServices, OuterTrustRegionStrategy
 from cffg.outer_structure import OuterStructure
@@ -419,6 +420,7 @@ class Engine:
         damp: float = 0.0,
         harden_last: int | None = None,
         outer_solver: str = "auto",
+        compute_root_gradient: bool = False,
         lint: bool = False,
     ) -> RunResult:
         """Flood up to ``n_iters`` sweeps and return explicit termination data.
@@ -447,7 +449,9 @@ class Engine:
         Mixed-GFE plans use the proof-backed trust-region residual solver by
         default. ``damp`` remains a Picard/flooding parameter and is rejected
         for that path; select ``outer_solver="picard"`` explicitly to retain
-        the legacy fixed-damping iteration as a diagnostic. For deterministic
+        the legacy fixed-damping iteration as a diagnostic. Set
+        ``compute_root_gradient=True`` to request the exact merit gradient
+        when a smooth categorical candidate already meets primal tolerance. For deterministic
         GFE, ``outer_solver="compiled_trust_region"`` runs fixed-support phases
         on device. It trades extra first-call compilation and memory for reuse.
 
@@ -521,11 +525,14 @@ class Engine:
                         or n_iters == 1):
                     return proposal
                 return after_directed_attempt(self._run_outer_trust_region(
-                    state, n_iters - 1, tol=tol, harden_last=0))
+                    state, n_iters - 1, tol=tol, harden_last=0,
+                    compute_root_gradient=compute_root_gradient))
             if outer_solver == "compiled_trust_region":
-                return self._run_outer_batch([state], n_iters, tol=tol, harden_last=harden_last)[0]
+                return self._run_outer_batch([state], n_iters, tol=tol, harden_last=harden_last,
+                                             compute_root_gradient=compute_root_gradient)[0]
             return self._run_outer_trust_region(
-                state, n_iters, tol=tol, harden_last=harden_last
+                state, n_iters, tol=tol, harden_last=harden_last,
+                compute_root_gradient=compute_root_gradient,
             )
 
         if self._mu3_lifecycle is not None or "_update_mu3" in vars(self):
@@ -589,17 +596,20 @@ class Engine:
         *,
         tol: float | None,
         harden_last: int,
+        compute_root_gradient: bool = False,
     ) -> RunResult:
         return self._run_outer_batch(
             [state], n_iters, tol=tol, harden_last=harden_last, compiled=False,
+            compute_root_gradient=compute_root_gradient,
         )[0]
 
-    def _run_outer_batch(self, states, n_iters, *, tol, harden_last, compiled=True):
+    def _run_outer_batch(self, states, n_iters, *, tol, harden_last, compiled=True, compute_root_gradient=False):
         from cffg.outer_batch import run_phases
         strategy = OuterTrustRegionStrategy(
             structure=OuterStructure.from_arena(self.arena),
             hardening=tuple(self.arena.delta_slot_groups),
             eliminated=self._outer_eliminated,
+            root_certificate=None if compute_root_gradient else CategoricalRootCertificate.from_engine(self),
             kernel_provider=self._outer_kernel_plan,
             stage_kernel=self._outer_kernels.stage if compiled else None, ledger=self._bfe,
             iter_step=self._iter_step,

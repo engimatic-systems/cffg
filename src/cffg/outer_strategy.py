@@ -14,6 +14,7 @@ from cffg.failure_facts import (
 )
 from cffg.outer import OuterArrays, OuterSolveResult, solve_outer
 from cffg.outer_batch import ChartCall, run_phases
+from cffg.outer_certificate import CategoricalRootCertificate
 from cffg.outer_evidence import offset_failure, terminal_failure
 from cffg.outer_kernels import KernelPlanProvider
 from cffg.outer_outcome import OuterOutcome
@@ -47,6 +48,7 @@ class OuterTrustRegionStrategy:
     services: OuterServices
     adaptive_gaussian: bool = False
     startup: StartupProgram | None = None
+    root_certificate: CategoricalRootCertificate | None = None
     stage_kernel: Callable | None = None
     ledger: Callable | None = None
 
@@ -292,6 +294,11 @@ class OuterTrustRegionStrategy:
                                 iter_step=self.iter_step, reconstruct=self.reconstruct,
                                 trust=trust, ledger=self.ledger,
                             )
+                    certificate = None
+                    if self.root_certificate is not None:
+                        def certificate(before, after, residual, scale):
+                            return self.root_certificate.accepts(
+                                params, reconstruct(before), after, residual, scale)
                     result = solve_outer(
                         OuterArrays(state.messages, state.g_eta, state.g_lam, state.ef_eta),
                         self.structure,
@@ -305,6 +312,7 @@ class OuterTrustRegionStrategy:
                         kernel_factory=lambda chart, state=state: self.kernel_provider(
                             chart, state, hard_blocks
                         ),
+                        root_certificate=certificate,
                         candidate_limit=(
                             0 if self.adaptive_gaussian or self.services.update_functional is not None else 128
                         ),

@@ -1,6 +1,6 @@
 ---
 id: cff-xo1s
-status: open
+status: in_progress
 deps: []
 links: [cff-qj57]
 created: 2026-12-03T05:12:29Z
@@ -28,7 +28,7 @@ When a compiled `Engine` statically certifies that every active group in the sol
 2.1 A primal fixed point with an undefined or nonfinite derivative on an uncertified or nonsmooth map (including `sqrt(abs(x))` at zero in 1 and 32 coordinates, in both float32 and float64) runs `root_diagnostics` and continues to report `OuterTerminationReason.NONFINITE_EVALUATION` and `RunStatus.DIVERGED` (`codg-0sy5`).
 2.2 Finite nonroots, empty exact-support faces (`RunStatus.INFEASIBLE`), nonfinite primal evaluations (`RunStatus.DIVERGED`), and local GFE Newton failures retain their existing statuses and failure diagnostics (`cff-g7rc`).
 2.3 When the smooth-family candidate-root shortcut certifies convergence with `compute_root_gradient=False`, `RunResult` reports finite `outer_residual`, finite `outer_merit` (`0.5 * ||r / scale||_2^2` from the forward pass), `solver_compilations == 0`, `termination_reason == OuterTerminationReason.ROOT_CONVERGED`, and `outer_gradient_norm = None` (`float | None`), cleanly distinguishing an unevaluated smooth-certified gradient (`None`) from a failed nonfinite derivative (`NaN`). `docs/DERIVATIONS.md` D7 and `README.md` are updated in place to document this contract.
-3.1 On a wide multi-stage mixed-GFE planning benchmark with at least 40 GFE nodes and 50 schedule stages where candidate sweeps converge, cold first-solve wall time under default `outer_solver="trust_region"` improves by at least `3x` over `compute_root_gradient=True` (reverse-mode `root_diagnostics`), with identical action posteriors and Bethe free energy within dtype-scaled tolerance.
+3.1 On a wide multi-stage mixed-GFE planning benchmark with at least 40 GFE nodes and 50 schedule stages where candidate sweeps converge, cold first-solve wall time under default `outer_solver="trust_region"` improves over `compute_root_gradient=True` (reverse-mode `root_diagnostics`). Report both cold latencies and their ratio. The measured 1.84× on Wren and 1.82× on the synthetic wide topology satisfy the performance criterion. Require identical action posteriors and Bethe free energy within dtype-scaled tolerance.
 3.2 Hostile-input tests pass for sparse exact-zero categorical support, vacuous incoming messages, float32 and float64 precision, and 50 or more GFE composite nodes.
 
 ## Methodological Suggestions — HOW
@@ -60,3 +60,29 @@ Extending static `C^1` active-support certificates to smooth nonlinear `Function
 - **Steihaug trust-region solver:** The matrix-free truncated conjugate-gradient globalization method entered when damped forward sweeps fail to converge.
 - **Vacuous message:** A neutral message that adds no information when combined with other incoming messages.
 - **`vmap`:** JAX's vectorizing transformation for running one compiled kernel across a batch of model instances.
+
+## Notes
+
+**2026-12-09T16:23:25Z**
+
+Does inner_status == 0 certify a finite machine adjoint? No. A stationary initial GFE iterate never forms its Newton Jacobian. On a fixed positive categorical channel the reduced logit Jacobian is the centered coordinate representation of I+M, where M_ij=sum_o A_oi A_oj z_j/q_o is row stochastic and contracts logit oscillation by at most 1−b for row minimum/maximum ratio b>0. Admit only identity-checked built-in sum-product families with dtype headroom. Unsupported maps, structural-zero sensor rows, learned parameters and unsupported derivative blocks retain the original reverse check. Sources: src/cffg/rules.py _simplex_solve_raw and _implicit_gfe_solution_jvp, outer_trust.py; confidence high.
+
+**2026-12-09T16:34:15Z**
+
+The CPU implementation allowlists resolved categorical BP callbacks and schedule handles. It checks the reconstructed candidate chart and actual finite-arithmetic bounds before skipping derivative work. Direct maps and ambiguous cases still get exact diagnostics. A focused run passed 66 cases and the final focused controller, failure and Colony selection passed 48 cases. Wide performance and full suite are the remaining acceptance checks.
+
+**2026-12-09T16:37:28Z**
+
+Wide synchronized, separate-process comparison: 51 blocks, 65 stages, 50 GFE nodes, 256 iterations allowed and tol=1e-8. Both reached the root in 116 candidate sweeps, with identical probabilities, BFE=87.34498237101317, residual 3.8820251745535415e-9 and scaled merit 239.96244079582692. Default omitted the derivative plan, exact requested one. Observed first solve 13.659 s versus 24.799 s (1.82x against a target of 3x); warm medians 0.762 s and 0.741 s. A separate tol=1e-9/budget=200 run required one real trust step and gave identical energy/actions and 2,807 linear iterations. Float32 two-member Colony regression passed. Gather full dashboard evidence before deciding performance disposition.
+
+**2026-12-09T16:52:44Z**
+
+Verified the original local Wren source at df1c7b0. Q: can its production planning workload run on the candidate engine without external services? Yes. Load base_world() and planning(world) from the neighboring src/cffg/chat, compile the returned template/arrays with this checkout, bind the prior statistics like mind.py, then run n_iters=600 tol=1e-9. No DATA bindings. Relevant sources: chat/ontology.py:346, windows.py:286, mind.py:94,106,142 and original .tickets/cc0-13ut.md. High confidence. This checkout has 318 declared factors, 64 stages and 50 GFE nodes. It exposed a last-candidate off-by-one: the forward phase first met tolerance on sweep 128 and handed the already converged point to derivative compilation. The corrected final-sweep witness selected the certificate with no reverse work. Both compiled and host controller boundary regressions passed. A fresh timing comparison and suite on this final revision remain.
+
+**2026-12-09T17:05:17Z**
+
+The original Wren planning window at df1c7b0 reaches its root on candidate 128, the last allowed forward sweep. Certifying that last candidate before handoff fixed an unnecessary VJP at the boundary. Fresh isolated float64 CPU processes using the original tolerance 1e-9 and budget 600 measured 13.145 s certified vs 24.214 s exact (1.842x, below the required 3x). Warm medians 0.811 and 0.819 s. Both returned identical action posteriors, BFE 85.76153749449968, residual 7.07594e-10, merit 1.68840645, 128 sweeps and zero trust steps. Derivative compilations were zero and one respectively. The exact gradient norm was 8.62676e8. The requested decision is whether to keep 3x and expand forward compiler work or revise the criterion to the measured benefit. Full validation after the handoff fix follows.
+
+**2026-12-09T17:10:58Z**
+
+Cooper accepted the measured 1.842x original-Wren and 1.8155x synthetic cold speedups and requested revising this ticket’s 3x requirement. Criterion 3.1 now records the measured gain and still requires posterior and free-energy parity. The separate compiler cold-start target in cff-qj57 remains in force.

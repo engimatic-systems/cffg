@@ -135,20 +135,22 @@ def measure(args, profile):
             solve_options["compute_root_gradient"] = True
 
         def run():
-            result = engine.run(state, args.budget, tol=1e-9, **solve_options)
+            started_solve = perf_counter()
+            result = engine.run(state, args.budget, tol=args.tol, **solve_options)
             jax.block_until_ready(result.state.messages)
+            solve_seconds = perf_counter() - started_solve
             energy = float(jax.block_until_ready(engine.bfe(result.state)))
-            return result, energy
+            return result, energy, solve_seconds
 
         start_run_events = len(events)
-        result, energy = run()
+        result, energy, first_solve_seconds = run()
         end = perf_counter()
         run_compiles = sum(e["phase"] == "XLA compilation" for e in events[start_run_events:])
     samples = []
     if result.status.value == "converged":
         for _ in range(args.warm):
             then = perf_counter()
-            warm, value = run()
+            warm, value, _ = run()
             samples.append(perf_counter() - then)
             if warm.status != result.status or value != energy:
                 raise RuntimeError("warm run changed the status or free energy")
@@ -159,12 +161,16 @@ def measure(args, profile):
         status=result.status.value, termination=result.termination_reason.value,
         iterations=result.iterations, accepted=result.accepted_steps, rejected=result.rejected_steps,
         linear_iterations=result.linear_iterations, solver_compilations=result.solver_compilations,
+        first_solve_seconds=first_solve_seconds,
         build_seconds=built - start, cold_seconds=end - start, warm_seconds=samples,
         warm_median_seconds=median(samples) if samples else None,
         energy=energy if np.isfinite(energy) else str(energy),
         run_bfe_xla_compilations=run_compiles,
         xla_compilations=sum(e["phase"] == "XLA compilation" for e in events),
     )
+    for name in ("outer_residual", "outer_merit", "outer_gradient_norm"):
+        value = getattr(result, name)
+        record[name] = value if value is None or np.isfinite(value) else str(value)
     if memory is not None:
         if not memory["trust_calls"]:
             raise RuntimeError("the run never entered a trust-region step; reduce --budget")
@@ -184,6 +190,7 @@ def main():
     parser.add_argument("--solver", choices=("auto", "picard", "trust_region"), default="auto")
     parser.add_argument("--cut-observed-data", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--budget", type=int, default=200)
+    parser.add_argument("--tol", type=float, default=1e-9)
     parser.add_argument("--edits", action="store_true")
     parser.add_argument("--stages", choices=("unrolled", "loop", "checkpointed"), default="unrolled")
     parser.add_argument("--trust-memory", action="store_true", help="measure XLA buffers during an actual fallback")
@@ -192,6 +199,8 @@ def main():
     args = parser.parse_args()
     if args.edits and args.case not in ("perception", "planning"):
         parser.error("--edits requires a wide model")
+    if not np.isfinite(args.tol) or args.tol < 0:
+        parser.error("--tol must be finite and nonnegative")
     if args.warm < 0 or args.budget < 1:
         parser.error("--warm must be nonnegative and --budget positive")
     jax.config.update("jax_platforms", "cpu")
@@ -201,7 +210,7 @@ def main():
     profile = blocks(args.blocks)
     records = []
     report = dict(case=args.case, stage_execution=args.stages, blocks=args.blocks, solver=args.solver, budget=args.budget,
-                  jax=jax.__version__, revisions=records)
+                  jax=jax.__version__, tol=args.tol, revisions=records)
     for revision in (profile, *(edit_sequence(profile) if args.edits else ())):
         record = measure(args, revision)
         gc.collect()

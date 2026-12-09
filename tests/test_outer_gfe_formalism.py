@@ -355,3 +355,69 @@ def test_one_update_corridor_is_globalized_without_changing_the_equations():
     assert np.isfinite(energy_tail).all() and np.isfinite(delta_tail).all()
     assert np.ptp(energy_tail) > 20.0
     assert delta_tail.min() > 1.0
+
+
+@pytest.mark.parametrize("schedule", ["auto", "flood"])
+@pytest.mark.parametrize("solver", ["trust_region", "compiled_trust_region"])
+def test_positive_sensor_candidate_skips_only_the_unrequested_gradient(schedule, solver, monkeypatch):
+    # Initial messages are vacuous. The prior and transitions contain log zeros.
+    t, a = build_rollout("positive sensor", steps=1, d=np.array([1., 0.]),
+                         A=np.array([[.75, .2], [.25, .8]]), c=np.array([.6, .4]),
+                         e=np.array([.5, .5]), Bs=np.array([np.eye(2), [[0, 1], [1, 0]]]))
+    engine = Engine(compile_template(t, arrays=a), schedule=schedule)
+    state = engine.init_state()
+    with monkeypatch.context() as patch:
+        def forbidden(*args):
+            pytest.fail("certified candidate requested the derivative kernel plan")
+        patch.setattr(engine, "_outer_kernel_plan", forbidden)
+        root = engine.run(state, 128, tol=1e-8, outer_solver=solver)
+        # The last damped sweep can be the first certifiable one.
+        boundary = engine.run(state, 2 * root.iterations, tol=1e-8, outer_solver=solver)
+        assert boundary.iterations == root.iterations and boundary.outer_gradient_norm is None
+    exact = engine.run(state, 128, tol=1e-8, outer_solver=solver, compute_root_gradient=True)
+    assert root.status is exact.status is RunStatus.CONVERGED
+    assert root.termination_reason == exact.termination_reason
+    assert root.solver_compilations == 0 and exact.solver_compilations == 1
+    assert root.outer_gradient_norm is None and np.isfinite(exact.outer_gradient_norm)
+    assert root.outer_merit == pytest.approx(exact.outer_merit, abs=32 * np.finfo(float).eps)
+    assert root.outer_residual == exact.outer_residual
+    np.testing.assert_array_equal(root.state.messages, exact.state.messages)
+
+
+def test_replaced_bp_callback_disables_the_root_certificate(monkeypatch):
+    from cffg import rules
+    from cffg.outer_certificate import CategoricalRootCertificate
+
+    template, arrays = build_rollout("callback", steps=1, d=np.full(2, .5),
+                                     A=np.array([[.75, .2], [.25, .8]]), c=np.full(2, .5),
+                                     e=np.full(2, .5), Bs=np.stack([np.eye(2)] * 2))
+    engine = Engine(compile_template(template, arrays=arrays))
+    assert CategoricalRootCertificate.from_engine(engine) is not None
+    original = rules.BP_UPDATES["transition_mixture"]
+    monkeypatch.setitem(rules.BP_UPDATES, "transition_mixture", lambda *args: original(*args))
+    assert CategoricalRootCertificate.from_engine(engine) is None
+
+
+def test_float32_batched_candidates_certify_each_member():
+    from cffg.colony import Colony
+
+    with jax.enable_x64(False):
+        colony = Colony(schedule="flood")
+        expected = {}
+        for d in ([1., 0.], [0., 1.]):
+            template, arrays = build_rollout(
+                "colony positive sensor", steps=1, d=np.array(d),
+                A=np.array([[.75, .2], [.25, .8]]), c=np.array([.6, .4]),
+                e=np.full(2, .5), Bs=np.array([np.eye(2), [[0, 1], [1, 0]]]),
+            )
+            iid = colony.spawn(template, arrays)
+            engine = colony.engines[colony.instances[iid].key]
+            expected[iid] = engine.run(colony.instances[iid].state, 128, tol=1e-7,
+                                       compute_root_gradient=True)
+        same_structure = colony.run(128, tol=1e-7, outer_solver="compiled_trust_region")
+        for iid, root in same_structure.items():
+            assert root.status is expected[iid].status is RunStatus.CONVERGED
+            assert root.outer_gradient_norm is None and root.solver_compilations == 0
+            assert np.isfinite(expected[iid].outer_gradient_norm)
+            np.testing.assert_allclose(root.state.messages, expected[iid].state.messages,
+                                       atol=64 * np.finfo(np.float32).eps, rtol=0)
