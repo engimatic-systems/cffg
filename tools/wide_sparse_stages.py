@@ -139,19 +139,8 @@ def packed_values(params, offsets, dtype):
     return jnp.pad(values, (0, capacity(len(values)) - len(values)))
 
 
-def sparse_loop(arena, stages, executors, *, unroll_limit=4, **kwargs):
-    if (
-        len(stages) <= unroll_limit
-        or arena.semiring != "sum"
-        or any(not isinstance(s, BatchStage) or s.kind != "disc" for s in stages)
-        or any(
-            g.type not in ("categorical", "matrix_cat", "transition_mixture", "equality")
-            for g in arena.groups
-        )
-    ):
-        return make_propagate(arena, stages, executors, **kwargs)
-
-    physical, nstates, nslots, slot_ids, ranks, terms, offsets = factor_tables(arena)
+def sparse_stage_arrays(arena, stages, layout):
+    physical, nstates, nslots, slot_ids, ranks, terms, offsets = layout
     sentinel = nstates - 1
     levels = independent_stages(arena, stages)
     depth = capacity(len(levels))
@@ -179,6 +168,25 @@ def sparse_loop(arena, stages, executors, *, unroll_limit=4, **kwargs):
         )
     )
     slot_ids, ranks = jax.device_put(slot_ids), jax.device_put(ranks)
+
+    return tables, slot_ids, ranks, widths
+
+
+def sparse_loop(arena, stages, executors, *, unroll_limit=4, **kwargs):
+    if (
+        len(stages) <= unroll_limit
+        or arena.semiring != "sum"
+        or any(not isinstance(s, BatchStage) or s.kind != "disc" for s in stages)
+        or any(
+            g.type not in ("categorical", "matrix_cat", "transition_mixture", "equality")
+            for g in arena.groups
+        )
+    ):
+        return make_propagate(arena, stages, executors, **kwargs)
+
+    layout = factor_tables(arena)
+    physical, nstates, _, _, _, _, offsets = layout
+    tables, slot_ids, ranks, widths = sparse_stage_arrays(arena, stages, layout)
 
     def propagate(messages, eta, lam, ef, go, gm, eo, em, params):
         values = packed_values(params, offsets, messages.dtype)
