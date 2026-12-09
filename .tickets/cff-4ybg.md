@@ -38,3 +38,7 @@ Implemented exact observed forests, external-port dispatch and Colony selection.
 **2026-12-09T17:23:25Z**
 
 The 51-block wide perception model converged with identical energy 81.23005135407297 in nine colored sweeps or one conditioned pass. Fusing all 260 conditioned stages into one executable cost 135.36 s cold versus 9.96 s for colored; warm medians were 10.79 ms and 24.32 ms. Replaced whole-graph fusion on wide forests with reusable local categorical updates and independently compiled support, flooding certificate and the existing free-energy callable. The 5-row padded-stage regression preserves all active and unwritten coordinates. All five focused tests pass. Final cold timings for the separated kernels follow.
+
+**2026-12-09T17:34:58Z**
+
+Seven warm samples in separate, idle CPU processes: the public colored baseline was 10.388 s cold/25.73 ms warm, and the wide per-factor conditioned implementation was 15.947 s/19.18 ms. Peak process RSS decreased from 1,454,587,904 to 1,405,468,672 bytes. A combined packed traversal + packed ledger prototype was 6.787 s/37.28 ms. It also converged in one pass and differed in BFE by 8e-14 nats. The per-factor and packed paths favor different workloads. Cooper has been asked which default to qualify; the isolated cold/warm measurements are in PR #291.
