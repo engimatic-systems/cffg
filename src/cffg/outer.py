@@ -170,7 +170,8 @@ def outer_phases(
     )
     while True:
         chart = build_outer_chart(arena, current, eliminated)
-        if host_categorical and chart.categorical and not (chart.vectors or chart.precisions):
+        use_host_chart = host_categorical and chart.categorical and not (chart.vectors or chart.precisions)
+        if use_host_chart:
             chart = replace(chart, host_categorical=True)
         coordinates = chart_coordinates(chart, current)
 
@@ -245,7 +246,7 @@ def outer_phases(
         break
 
     residual_fn = lambda value: evaluate(value)[0] - value
-    if chart.host_categorical:
+    if use_host_chart:
         initial_residual = np.asarray(mapped_coordinates) - np.asarray(coordinates)
         initial_norm = np.linalg.norm(initial_residual)
         coordinate_norm = np.linalg.norm(np.asarray(coordinates))
@@ -277,12 +278,12 @@ def outer_phases(
     if stage_kernel is not None and candidate_budget:
         device_candidate, candidate_context = stage_kernel(chart, candidate_limit)
     def array_delta(left, right):
-        if chart.host_categorical:
+        if use_host_chart:
             return float(np.max(np.abs(np.asarray(left.messages) - np.asarray(right.messages)), initial=0))
         return _array_delta(left, right)
 
     def distance_from(left, right):
-        if chart.host_categorical:
+        if use_host_chart:
             value = np.asarray(left)
             diff = np.asarray(right) - value
             return diff, np.max(np.abs(diff) / (1 + np.abs(value)), initial=0)
@@ -351,8 +352,8 @@ def outer_phases(
                         certified = root_certificate(representative, checked_map,
                                                      forward_residual, residual_scale)
                 if certified:
-                    scaled = forward_residual / (np.asarray(residual_scale) if chart.host_categorical else residual_scale)
-                    merit = float(0.5 * (np.vdot(scaled, scaled) if chart.host_categorical
+                    scaled = forward_residual / (np.asarray(residual_scale) if use_host_chart else residual_scale)
+                    merit = float(0.5 * (np.vdot(scaled, scaled) if use_host_chart
                                          else jnp.vdot(scaled, scaled)).real)
                     gradient_norm = None
                     reason = _root_reason(merit)
@@ -384,7 +385,7 @@ def outer_phases(
 
         if candidate_iterations == candidate_budget:
             break
-        if chart.host_categorical:
+        if use_host_chart:
             mean = 0.5 * np.asarray(current.messages) + 0.5 * np.asarray(mapped.messages)
             next_arrays = current._replace(messages=jax.device_put(mean))
         else:
