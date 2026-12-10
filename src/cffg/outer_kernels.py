@@ -60,8 +60,8 @@ def _residual(value, context):
 
 
 @lru_cache(maxsize=128)
-def _derivatives(size):
-    return _make_trust_kernel(_residual, size), _make_root_diagnostics(_residual)
+def _derivatives(size, trust_factory, diagnostics_factory):
+    return trust_factory(_residual, size), diagnostics_factory(_residual)
 
 
 @jax.jit
@@ -116,9 +116,10 @@ class OuterKernelProvider:
     def plan(self, chart, state, hard_blocks, *, iter_step, reconstruct, belief_kernel=None):
         context = self._context(chart, state, hard_blocks, iter_step, reconstruct, belief_kernel)
         leaves, structure = jax.tree.flatten(context)
-        key = structure, tuple((a.shape, a.dtype) for a in leaves)
+        factories = _make_trust_kernel, _make_root_diagnostics
+        key = structure, tuple((a.shape, a.dtype) for a in leaves), factories, _propose
         compiled = key not in self.cache
         if compiled:
-            self.cache[key] = (*_derivatives(chart.size), None if belief_kernel is None else _propose)
+            self.cache[key] = (*_derivatives(chart.size, *factories), None if belief_kernel is None else _propose)
         trust, diagnostics, proposal = self.cache[key]
         return OuterKernelPlan(trust, diagnostics, context, compiled, proposal)

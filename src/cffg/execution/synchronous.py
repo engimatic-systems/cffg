@@ -294,8 +294,7 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
             delta = (_execute_discrete(*local) if discrete_executor is None else discrete_executor(*local))
             failure = simultaneous_failure(failure, failures.delta(g, delta, "disc", discrete_dtype=messages.dtype))
             out = delta.outgoing
-            new = _set_disc_rows(arena, new, g.scatter, g.cards, out,
-                                 unique=getattr(g, "reserved", None) is False)
+            new = _set_disc_rows(arena, new, g.scatter, g.cards, out)
         for g in arena.dirichlet_groups:
             inc2 = _disc_both(arena, messages, g.gather_both, g.cards)
             delta = _composites.execute_dirichlet(

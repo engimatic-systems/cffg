@@ -72,11 +72,11 @@ def _set_disc_rows(
     slots: np.ndarray,
     cards: tuple[int, ...],
     rows: jax.Array,
-    *,
-    unique=False,
 ) -> jax.Array:
     """Scatter a shape-local ``[..., R, local_k]`` rule output exactly."""
-    # Each live directed output has one writer in a simultaneous batch.
+    # Compiled tight batches fire disjoint directed outputs. Reserved rows
+    # can share a discard address, which precludes the uniqueness promise.
+    unique = getattr(arena, "unique_message_writes", False)
     if len(cards) == 1:
         indices = arena.message_indices(slots[..., 0], cards[0])
         return messages.at[indices].set(rows[..., 0, :cards[0]], unique_indices=unique)

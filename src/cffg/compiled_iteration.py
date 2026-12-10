@@ -310,7 +310,7 @@ class CompiledIteration:
         if isinstance(params, ReservedParameters):
             state = _replace(state, params=params.banks)
         run = self.program._batch if batched else self.program._single
-        defer = self.is_max and 0 < harden_last < n_iters and tol.delta != -np.inf
+        defer = self.is_max and 0 < harden_last < n_iters and bool(tol.delta != -np.inf)
         p = run(state, tol, damp, n_iters=n_iters, harden_last=harden_last, defer_hard=defer)
         if defer:
             reason, residual = self._certified(p, batched=batched, params=params)

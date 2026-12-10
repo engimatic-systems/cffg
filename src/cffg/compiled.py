@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from cffg.capacity import CapacitySpec
+from cffg import capacity
 from cffg import kernels
 from cffg.core.ir import VariableDomain
 from cffg._immutable import FrozenArray, ImmutableRecord
@@ -547,7 +547,7 @@ class Arena(ImmutableRecord):
     endpoints: Mapping[str, tuple[tuple[str, str], ...]] = field(default_factory=dict)
     ports: Mapping[str, ExteriorPort] = field(default_factory=dict)
 
-    reservation: CapacitySpec | None = None
+    reservation: capacity.CapacitySpec | None = None
 
     @cached_property
     def reserved_layout(self):

@@ -63,8 +63,8 @@ def test_compiler_delegates_final_construction_once(monkeypatch):
     template, arrays = model("hmm")
     assembled = []
 
-    def capture(*args):
-        result = assemble_arena(*args)
+    def capture(*args, **options):
+        result = assemble_arena(*args, **options)
         assembled.append(result)
         return result
 

@@ -274,6 +274,10 @@ class RuntimeArena:
     exterior_slots: object
     data_indices: object
 
+    @property
+    def unique_message_writes(self):
+        return bool(self.groups) and not self.groups[0].reserved
+
     def message_indices(self, slots, card):
         return slots[..., None] + jnp.arange(card, dtype=self.message_starts.dtype)
 

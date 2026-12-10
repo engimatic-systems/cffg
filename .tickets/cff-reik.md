@@ -101,3 +101,7 @@ Implemented shape-keyed packed addresses and stage rows for tight sweeps, the co
 **2026-12-10T16:16:19Z**
 
 A same-shape HMM equality-role swap can change both the optimized recurrence proof and the needed register sources. Tight stage operands now encode those routing decisions and use the generic flat scan when a dependency spans more than one preceding step. Source: execution/scans.py, execution/hmm_scan.py and the public HMM rewire test. A compiler-generated simultaneous batch writes disjoint active directed slots; combining role scatters allows a single transfer and a sparse linear transpose. The last completed native small/medium tight comparison improved 51-block planning warm median from 0.743 to 0.681s at 1e-8. Remaining paired measurements and full validation are under way.
+
+**2026-12-10T16:31:38Z**
+
+The first full dashboard selected 3670 tests and exposed failures including a poisoned cross-engine derivative factory cache and traced soft/hard transition control. Cached compiled derivative factories now key on both factory identities and physical chart size, and the controller resolves hard-phase deferral on the host. A test replacement returning NaN used to make unrelated subsequent GFE runs diverge after 5 iterations at zero residual. Restoring the factory cache key recovered convergence with merit-gradient norm 1.39e-12. Sources: outer_kernels.py and the seven ordered regression cases; high confidence. All 45 cases that failed in the initial dashboard pass in one process.

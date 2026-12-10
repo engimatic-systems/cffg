@@ -44,7 +44,13 @@ def copies(template, count):
 
 @pytest.mark.parametrize(
     "family",
-    ["noisy_max", "additive_logit", "gaussian_affine", "gaussian_affine_mixture"],
+    [
+        "noisy_max",
+        "additive_logit",
+        "gaussian_affine",
+        "gaussian_affine_mixture",
+        "gamma_poisson",
+    ],
 )
 @pytest.mark.parametrize("schedule", ["auto", "flood"])
 def test_reserved_growth(family, schedule):
@@ -53,6 +59,10 @@ def test_reserved_growth(family, schedule):
 
     if family == "gaussian_affine":
         template, data = gaussian_tree()
+    elif family == "gamma_poisson":
+        from test_ef_engine import gamma_poisson
+
+        template, data = gamma_poisson(1)
     elif family == "gaussian_affine_mixture":
         template, data = hybrid_case()
     else:
@@ -68,6 +78,8 @@ def test_reserved_growth(family, schedule):
         gaussian_slots=arena.n_gslots,
         gaussian_eta_values=arena.n_g_eta_values,
         gaussian_precision_values=arena.n_g_lam_values,
+        ef_slots=arena.n_efslots,
+        ef_observations=arena.n_ef_obs,
         observation_rows=arena.n_obs_rows,
         observation_values=arena.n_g_obs_values,
         group_rows={
@@ -89,6 +101,8 @@ def test_reserved_growth(family, schedule):
                 state,
                 {name: [1.0, -0.3] for name in graph.ports if name.endswith("/data")},
             )
+        if family == "gamma_poisson":
+            state = engine.bind_data(state, {name: 3 for name in graph.ports})
         result = engine.run(state, 40, tol=1e-5)
         return result, engine.bfe(result.state)
 
@@ -303,4 +317,6 @@ def test_sparse_support_and_failure_ranks_across_capacity_buckets(x64, count):
             assert rejected.failure == FailureDiagnostic(
                 "empty_support", None, "initialization", 0
             )
-        np.testing.assert_allclose(*energies, atol=16 * np.finfo(np.float64 if x64 else np.float32).eps)
+        np.testing.assert_allclose(
+            *energies, atol=16 * np.finfo(np.float64 if x64 else np.float32).eps
+        )

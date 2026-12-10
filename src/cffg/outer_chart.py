@@ -59,6 +59,10 @@ class OuterChart:
     coordinate_capacity: int | None = None
 
     @property
+    def active(self):
+        return self.program.tables.active
+
+    @property
     def face(self):
         return self.program.tables.face
 

@@ -118,3 +118,7 @@ Implemented automatic and explicit capacity limits, reserved parameter views, na
 **2026-12-10T16:17:40Z**
 
 The clamped 51-block perception forest has 260 independent group batches with 104 distinct (group, width) combinations. Tight execution now packs the exact active row IDs and fires those exact widths in one scan. Standalone tests for observation, clearing, contradictory evidence and per-member schedules: 4 passed.
+
+**2026-12-10T16:31:38Z**
+
+Reserved Gamma–Poisson growth with bound observations runs and evaluates BFE under no_tracing on both automatic and flooding schedules. Conjugate energy and iteration counts match tight. Padded trust-region coordinates now use the active Krylov dimension for exhaustion. A 52-block planning boundary comparison measured 0.633s reserved versus 0.381s tight (1.66×, under 1.75×).

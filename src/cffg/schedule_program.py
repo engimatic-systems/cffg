@@ -347,8 +347,7 @@ def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, f
             )
             failure = failures.delta(g, delta, "disc", rows=rows, ids=ids(g, rows), discrete_dtype=messages.dtype)
             out = jnp.maximum(delta.outgoing, NEG)
-            messages = _set_disc_rows(arena, messages, destinations(scatter, messages.size), g.cards, out,
-                                      unique=getattr(g, "reserved", None) is False and active is None)
+            messages = _set_disc_rows(arena, messages, destinations(scatter, messages.size), g.cards, out)
             return messages, g_eta, g_lam, ef_eta, failure
 
         return fn
