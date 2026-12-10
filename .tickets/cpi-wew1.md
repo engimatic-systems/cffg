@@ -21,7 +21,7 @@ ContingentSearch takes one state index and one observation index. Building dense
 4. Demonstrate bounded work on a factored model with unreachable observation histories.
 
 ## Methodological Suggestions — HOW
-Reuse template inference for conditional beliefs and compare with the flat oracle on an analytically tractable model.
+These suggestions are optional; the implementer may choose another sound method. Reuse template inference for conditional beliefs and compare with the flat oracle on an analytically tractable model. Architecture change-path row: **Runtime numerical or status invariant** (`src/cffg/contingent_search.py`, `src/cffg/engine.py`). Duplicated execution surfaces: `host/JIT` and `single-instance/vmap` branch rollouts must agree; `flooding/scheduled` applies to each underlying single-step `Engine` solve; `current/legacy checkpoint` is deliberately excluded (`N/A`) unless search settings are persisted in `.cffgz`.
 
 ## Future work
 This extends cff-y7bc. No further work identified.

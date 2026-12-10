@@ -20,7 +20,7 @@ Observing a child in the current static Hölder approximation leaves its parents
 3. Check that the updates and reported free energy use the same approximation, including sparse support, float32, vacuous inputs, and large parent sets.
 
 ## Methodological Suggestions — HOW
-Compare a shifted-Jensen, Bouchard, or Pólya–Gamma tilt around the sum of the expected parent weights. Consult D8 and D18. Quantify marginal and evidence error against the static product.
+These suggestions are optional; the implementer may choose another sound method. Compare a shifted-Jensen, Bouchard, or Pólya–Gamma tilt around the sum of the expected parent weights. Consult D8 and D18, and quantify marginal and evidence error against the static product. Architecture change-path row: **New factor or rule family** (`src/cffg/multiparent_discrete.py`, `docs/DERIVATIONS.md` D19). Duplicated execution surfaces: `host/JIT`, `flooding/scheduled`, and `single-instance/vmap` (`Colony`) must agree; `current/legacy checkpoint` is deliberately excluded (`N/A`) while parameter blobs remain fixed.
 
 ## Future work
 This extends the conditional introduced in cff-ghmd. No further work identified.
