@@ -87,10 +87,14 @@ def test_bfe_reuses_tree_executable_on_cycle():
     tree = Engine(chain(_PATH, [0.6, 0.4]))
     cyclic = Engine(chain(_CYCLE, [0.3, 0.7]))
     assert (tree.schedule.kind, cyclic.schedule.kind) == ("two_pass", "colored")
-    tree.bfe(tree.init_state())
+    initial = tree.init_state()
+    tree.bfe(initial)
+    tree.run(initial, 8, schedule="flood")
     state = cyclic.init_state()
     with jax.no_tracing():
         assert np.isfinite(cyclic.bfe(state))
+        result = cyclic.run(state, 8, schedule="flood")
+        assert np.isfinite(cyclic.bfe(result.state))
 
 
 @pytest.mark.parametrize(
@@ -101,6 +105,7 @@ def test_bfe_reuses_tree_executable_on_cycle():
         "gaussian_affine",
         "gaussian_affine_mixture",
         "hybrid_gfe",
+        "gamma_poisson",
     ],
 )
 def test_registered_kernels_reuse_dynamic_addresses(family):
@@ -112,6 +117,10 @@ def test_registered_kernels_reuse_dynamic_addresses(family):
         template, arrays = gaussian_tree()
     elif family == "gaussian_affine_mixture":
         template, arrays = hybrid_case()
+    elif family == "gamma_poisson":
+        from test_ef_engine import gamma_poisson
+
+        template, arrays = gamma_poisson()
     elif family == "hybrid_gfe":
         template, arrays = _prior_template()
     else:
@@ -122,6 +131,8 @@ def test_registered_kernels_reuse_dynamic_addresses(family):
         state = engine.init_state()
         if family == "gaussian_affine":
             state = engine.bind_data(state, {"data": [1.0, -0.3]})
+        if family == "gamma_poisson":
+            state = engine.bind_data(state, {k: i + 1 for i, k in enumerate(t.ports)})
         result = engine.run(state, 100, tol=1e-6)
         return result, engine.bfe(result.state)
 
