@@ -122,7 +122,15 @@ def build_schedule_program(
                 else propagation(schedule.forest_stages)[0]
             )
 
-        iter_step = Partial(_native_mixed_step if tables is not None else _mixed_step, phase_step, island)
+        if tables is None:
+            mixed = _reference_mixed_step
+        elif arena.reservation is None:
+            mixed = _native_mixed_step
+        else:
+            # The reserved island also runs as a standalone priming program.
+            # Reuse that executable in the host-controlled trust iterations.
+            mixed = _mixed_step
+        iter_step = Partial(mixed, phase_step, island)
     else:
         iter_step = Partial(_native_colored_step if tables is not None else _colored_step, island)
 
@@ -225,7 +233,7 @@ def _colored_step(
 
 _native_mixed_step = jax.jit(_mixed_step, static_argnames=("harden",))
 _native_colored_step = jax.jit(_colored_step, static_argnames=("harden",))
-_mixed_step = eqx.filter_jit(_mixed_step)
+_reference_mixed_step = eqx.filter_jit(_mixed_step)
 _colored_step = eqx.filter_jit(_colored_step)
 
 
