@@ -70,20 +70,23 @@ class StateLifecycle:
     gaussian_segments: Mapping[str, range] = field(init=False, repr=False)
     gaussian_validators: Mapping[str, Callable] = field(init=False, repr=False)
 
+    parameter_rows: tuple = field(init=False, repr=False)
     changing_count_errors: tuple[tuple[str, str, str], ...] = field(init=False, repr=False)
 
     def __post_init__(self):
         a = self.arena
+        from cffg.reserved_parameters import parameter_layout
+        object.__setattr__(self, "parameter_rows", parameter_layout(a))
         object.__setattr__(self, "changing_count_errors", initial_count_errors(a))
         message_starts = np.asarray(a.message_starts)
         gaussian_starts = np.asarray(a.g_obs_starts)
         object.__setattr__(self, "categorical_segments", FrozenMap({
-            port: range(message_starts[slot], message_starts[slot + 1])
+            port: range(message_starts[slot], message_starts[slot] + a.edges[a.ports[port].variable].card)
             for port, slot in a.data_slots.items()
         }))
         object.__setattr__(self, "gaussian_segments", FrozenMap({
-            port: range(gaussian_starts[row], gaussian_starts[row + 1])
-            for port, (row, _) in a.gauss_data.items()
+            port: range(gaussian_starts[row], gaussian_starts[row] + dim)
+            for port, (row, dim) in a.gauss_data.items()
         }))
         validators = {
             int(row): group.kernel.binding.conditioning.validate
@@ -107,7 +110,11 @@ class StateLifecycle:
 
     def initial_parameters(self) -> dict[str, jax.Array]:
         """Convert defaults using the precision setting active at this call."""
-        params = {name: jnp.asarray(p) for name, p in self.arena.log_params.items()}
+        if self.arena.reservation is None:
+            params = {name: jnp.asarray(p) for name, p in self.arena.log_params.items()}
+        else:
+            from cffg.reserved_parameters import ReservedParameters
+            params = ReservedParameters.pack(self.arena.log_params, self.parameter_rows)
         for key, dtype, error in self.changing_count_errors:
             if params[key].dtype.str == dtype:
                 raise ValueError(error)
@@ -129,10 +136,15 @@ class StateLifecycle:
         )
 
     def uniform_messages(self) -> jax.Array:
-        rows = np.empty(self.arena.n_message_values)
+        rows = np.zeros(self.arena.n_message_values)
         for e in self.arena.edges.values():
             if e.dim or e.ef:
                 continue  # gaussian/EF slots live in their own arenas
+            if self.arena.reservation is not None and not e.param_shape:
+                width = self.arena.reservation.domain(e.card)
+                if width != e.card:
+                    for slot in (e.slot0, e.slot1):
+                        rows[self.arena.message_indices(slot, width)[e.card:]] = NEG
             initial = 0.0 if e.param_shape else -np.log(e.card)
             rows[self.arena.message_indices(e.slot0, e.card)] = initial
             rows[self.arena.message_indices(e.slot1, e.card)] = initial

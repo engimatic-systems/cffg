@@ -19,20 +19,25 @@ def discrete_zero_support(
     params: dict[str, jax.Array],
 ) -> jax.Array:
     """Whether any local factor belief has empty exact support."""
+    def empty(rows):
+        if getattr(plan, "reserved", False):
+            rows = rows | (plan.members < 0)
+        return ~jnp.all(rows)
+
     if plan.type == "equality":
         joint = incoming[0]
         for support in incoming[1:]:
             joint = joint & support
-        return ~jnp.all(jnp.any(joint, axis=-1))
+        return empty(jnp.any(joint, axis=-1))
     if plan.kernel.binding.supported is not None:
-        return ~jnp.all(plan.kernel.binding.supported(incoming, params, plan.cards))
+        return empty(plan.kernel.binding.supported(incoming, params, plan.cards))
     n = len(plan.members)
     support = log_support(discrete_potential(plan, params))
     for role, card in enumerate(plan.cards):
         shape = [n] + [1] * len(plan.cards)
         shape[1 + role] = card
         support = support & incoming[role].reshape(shape)
-    return ~jnp.all(jnp.any(support.reshape(n, -1), axis=-1))
+    return empty(jnp.any(support.reshape(n, -1), axis=-1))
 
 
 def constraint_zero_support(

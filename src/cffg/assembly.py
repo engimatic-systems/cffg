@@ -5,6 +5,7 @@ from dataclasses import replace
 import numpy as np
 
 from cffg.assembly_checks import validate_assembly
+from cffg.capacity import reserve_arena
 from cffg.compiled import Arena, ExteriorPort
 from cffg.registered.contracts import RegisteredPlanDrafts
 from cffg.resolution.contracts import ResolvedCompileData
@@ -18,6 +19,7 @@ def assemble_arena(
     drafts: SpecializedPlanDrafts,
     data: ResolvedCompileData,
     semiring: str,
+    *, reserve=False,
 ) -> Arena:
     """Join stage values; reuse published parameters, prefixes and plans."""
     validate_assembly(topology, registered, drafts, data, semiring)
@@ -47,7 +49,7 @@ def assemble_arena(
         (fam, np.array(pairs, dtype=np.int64)) for fam, pairs in sorted(by_fam.items())
     ]
 
-    return Arena(
+    arena = Arena(
         template_name=data.template_name,
         n_slots=topology.n_slots,
         message_starts=data.message_starts,
@@ -91,3 +93,4 @@ def assemble_arena(
         learn_plans=data.learn_plans,
         has_declared_constraints=bool(topology.constraints),
     )
+    return reserve_arena(arena, reserve)

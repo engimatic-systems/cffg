@@ -8,10 +8,12 @@ to runtime State, never to these shared plans or their initial parameters.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from functools import cached_property
 from dataclasses import dataclass, field
 
 import numpy as np
 
+from cffg.capacity import CapacitySpec
 from cffg import kernels
 from cffg.core.ir import VariableDomain
 from cffg._immutable import FrozenArray, ImmutableRecord
@@ -544,6 +546,13 @@ class Arena(ImmutableRecord):
     # Share immutable source incidence and boundary names with host readouts.
     endpoints: Mapping[str, tuple[tuple[str, str], ...]] = field(default_factory=dict)
     ports: Mapping[str, ExteriorPort] = field(default_factory=dict)
+
+    reservation: CapacitySpec | None = None
+
+    @cached_property
+    def reserved_layout(self):
+        from cffg.reserved_layout import ReservedLayout
+        return None if self.reservation is None else ReservedLayout.build(self)
 
     @property
     def support_slot_groups(self):

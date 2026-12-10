@@ -22,8 +22,8 @@ def _column(plan, column):
     return item[1:] if item[0] == "r" else None
 
 
-def hmm_roles(arena, stage, plans):
-    """Recognize the actual data ports, phase order and every register dependency."""
+def hmm_shape(arena, stage):
+    """Return the matrix element for a shape admitting the HMM recurrence."""
     if (arena.semiring != "sum" or len(stage.elems) != 2
             or any(e.kind != "disc" for e in stage.elems)
             or BP_UPDATES["matrix_cat"] is not bp_matrix_cat
@@ -43,6 +43,17 @@ def hmm_roles(arena, stage, plans):
             or matrix.cards != (k, k) or equality.cards != (k, k, k)
             or mr.shape != (stage.length, 2) or er.shape != (stage.length, 1)):
         return None
+    return m
+
+
+def hmm_roles(arena, stage, plans):
+    """Prove the actual data ports, phase order and every register dependency."""
+    m = hmm_shape(arena, stage)
+    if m is None:
+        return None
+    q = 1 - m
+    matrix, equality = (arena.groups[stage.elems[i].group] for i in (m, q))
+    mr, er = stage.elems[m].rows, stage.elems[q].rows
     data = set(arena.data_slots.values())
     observed = [c for c in range(2) if all(slot in data for slot in matrix.gather[mr[:, c], 0])]
     if len(observed) != 1:

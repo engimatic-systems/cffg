@@ -63,7 +63,13 @@ def pooled_prediction(
     plan: GoalParameterPlan, predictions: Mapping[str, jax.Array]
 ) -> jax.Array:
     """Sum original member predictions, never replicated pooled messages."""
-    parts = [predictions[name][jnp.asarray(rows)] for name, rows in plan.group_rows]
+    parts = []
+    for group in plan.group_rows:
+        name, rows = group
+        values = predictions[name][jnp.asarray(rows)]
+        if getattr(group, "active", None) is not None:
+            values = jnp.where(group.active[:, None], values, 0.)
+        parts.append(values)
     return jnp.concatenate(parts, axis=0).sum(axis=0)
 
 

@@ -101,6 +101,8 @@ class DiscreteBinding(ImmutableRecord):
     # Infinity-norm sensitivity of normalized BP on a fixed support face.
     # Return None when the live callback cannot supply this bound.
     fixed_support_bound: FixedSupportBound | None = None
+    # Packed log potential whose axes follow the structural roles.
+    dense_log_parameter: str | None = None
     arena: str = field(default="discrete", init=False)
 
     @property

@@ -12,7 +12,6 @@ from jax.tree_util import Partial
 import equinox as eqx
 import jax
 import jax.numpy as jnp
-import numpy as np
 from jax.scipy.special import logsumexp
 
 from cffg.execution.transport import gaussian_tap_parameters as _tap_parameters
@@ -63,16 +62,17 @@ def build_schedule_program(
     make_sweep: Callable[[Arena, bool], Sweep],
     free_energy: FreeEnergy,
     tables=None,
+    stage_unroll_limit=4,
 ) -> ScheduleProgram:
     """Compose existing sweeps and local executors without owning their math."""
     def sweep(skip):
         if tables is None:
             return eqx.filter_jit(make_sweep(arena, skip))
-        return Partial(shared.sweep, tables, skip)
+        return Partial(_restricted_sweep if skip else _full_sweep, tables)
 
     def propagation(stages):
         if tables is not None:
-            stage_tables = StageTables.build(arena, stages)
+            stage_tables = StageTables.build(arena, stages, stage_unroll_limit)
             return Partial(_propagate_rows, tables, stage_tables), stage_tables.registerized
         raw = make_propagate(arena, stages, executors)
         return eqx.filter_jit(raw), raw.scan_registerized
@@ -97,7 +97,7 @@ def build_schedule_program(
             step,
             step,
             propagate=raw,
-            exact_unit=(Partial(_exact, tables, raw, step, free_energy) if tables is not None
+            exact_unit=(_exact_operation(arena, tables, raw, step, free_energy) if tables is not None
                         else eqx.filter_jit(make_exact_unit(arena, raw, step, free_energy, executors))),
             scan_registerized=registerized,
         )
@@ -122,9 +122,9 @@ def build_schedule_program(
                 else propagation(schedule.forest_stages)[0]
             )
 
-        iter_step = Partial(_mixed_step, phase_step, island)
+        iter_step = Partial(_native_mixed_step if tables is not None else _mixed_step, phase_step, island)
     else:
-        iter_step = Partial(_colored_step, island)
+        iter_step = Partial(_native_colored_step if tables is not None else _colored_step, island)
 
     return ScheduleProgram(
         schedule,
@@ -139,7 +139,14 @@ def build_schedule_program(
     )
 
 
-@eqx.filter_jit
+def _full_sweep(tables, *args):
+    return shared.sweep(tables, False, *args)
+
+
+def _restricted_sweep(tables, *args):
+    return shared.sweep(tables, True, *args)
+
+
 def _mixed_step(
     phase_step, island,
     messages,
@@ -181,7 +188,6 @@ def _mixed_step(
     return messages, g_eta, g_lam, ef_eta, ir, ic, first_failure(failure, island_failure)
 
 
-@eqx.filter_jit
 def _colored_step(
     island,
     messages,
@@ -217,12 +223,27 @@ def _colored_step(
 
 
 
-def exact_for_stages(arena, tables, stages, step, energy):
-    propagation = Partial(_propagate_rows, tables, StageTables.build(arena, stages))
-    return Partial(_exact, tables, propagation, step, energy)
+_native_mixed_step = jax.jit(_mixed_step, static_argnames=("harden",))
+_native_colored_step = jax.jit(_colored_step, static_argnames=("harden",))
+_mixed_step = eqx.filter_jit(_mixed_step)
+_colored_step = eqx.filter_jit(_colored_step)
 
 
-@eqx.filter_jit
+def exact_for_stages(arena, tables, stages, step, energy, stage_unroll_limit=4):
+    propagation = Partial(_propagate_rows, tables, StageTables.build(arena, stages, stage_unroll_limit))
+    return _exact_operation(arena, tables, propagation, step, energy)
+
+
+def _exact_operation(arena, tables, propagate, step, energy):
+    if arena.reservation is None:
+        return Partial(_exact, tables, propagate, step, energy)
+    # Keep large reserved executables reusable by the public energy, flooding
+    # and support entry points, including after the exact pass.
+    return make_exact_unit(arena, propagate, step, energy,
+                           support_bad=Partial(_support, tables))
+
+
+@jax.jit
 def _exact(tables, propagate, step, energy, *args):
     return make_exact_unit(tables.unpack(), propagate, step, energy)(*args)
 
@@ -233,32 +254,70 @@ def _propagate_rows(tables, stages, messages, g_eta, g_lam, ef_eta, *observation
     op = jnp.max if arena.semiring == "max" else logsumexp
     failure = empty_failure()
     ranks = FailureRanks()
+    if stages.layout.branches:
+        def branch(kind, index, size):
+            def fire(operands):
+                buffers, row_ids = operands
+                row_ids = row_ids[:size]
+                rows = jnp.maximum(row_ids, 0)
+                update = _batch_stage_fn(arena, BatchStage(kind, index, rows), op, failures=ranks,
+                                         active=row_ids >= 0)
+                *arrays, fact = update(*buffers[:4], *observations)
+                return (*arrays, first_failure(buffers[-1], fact))
+            return fire
+
+        branches = (lambda operands: operands[0], *(branch(*key) for key in stages.layout.branches))
+
+        @jax.checkpoint
+        def instruction(buffers, item):
+            return jax.lax.switch(item[0], branches, (buffers, item[1:])), None
+
+        return jax.lax.scan(instruction, (messages, g_eta, g_lam, ef_eta, failure), stages.indices)[0]
+
     for stage, plan, slots in stages.stages():
         if isinstance(stage, BatchStage):
             update = _batch_stage_fn(arena, stage, op, failures=ranks)
-        elif plan.hmm_roles is not None:
-            update = hmm_update(arena, stage, plan.hmm_roles, ranks, jnp)
-        elif plan.registers is not None:
-            update = _registerized_scan_fn(arena, stage, plan.registers, op,
-                                           failures=ranks, initial_slots=slots)
-        else:
+        elif plan.registers is None:
             update = _flat_scan_fn(arena, stage, op, failures=ranks)
+        else:
+            selectors = tuple(tuple(s.read(stages.indices) for s in row) for row in plan.registers)
+            register = _registerized_scan_fn(arena, stage, None, op, failures=ranks,
+                                             initial_slots=slots, selectors=selectors)
+            mode, column = plan.mode.read(stages.indices)
+            branches = [_flat_scan_fn(arena, stage, op, failures=ranks), register]
+            if plan.hmm_matrix is not None:
+                m = plan.hmm_matrix
+                branches.append(hmm_update(arena, stage, (m, 1-m, column, 1-column), ranks, jnp))
+            *buffers, fact = jax.lax.switch(mode, branches, messages, g_eta, g_lam, ef_eta, *observations)
+            messages, g_eta, g_lam, ef_eta = buffers
+            failure = first_failure(failure, fact)
+            continue
         messages, g_eta, g_lam, ef_eta, fact = update(messages, g_eta, g_lam, ef_eta, *observations)
         failure = first_failure(failure, fact)
     return messages, g_eta, g_lam, ef_eta, failure
 
 
 @jax.jit
+def _support(tables, messages, params):
+    return make_support_check(tables.unpack())(messages, params)
+
+
 def iteration_support(tables, state):
-    return make_support_check(tables.unpack())(state.messages, state.params)
+    return _support(tables, state.messages, state.params)
 
 
-def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, failures=None):
+def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, failures=None, active=None):
     """Executor for one BatchStage: fire a member subset of one group,
     reading the *current* arrays (sequential semantics — the whole point of
     a directed schedule) and scattering all of its outgoing roles."""
     if failures is None:
         failures = FailureIndex(arena)
+    def destinations(scatter, end):
+        return scatter if active is None else jnp.where(active[:, None], scatter, end)
+
+    def ids(group, rows):
+        return None if active is None else jnp.where(active, group.members[rows], -1)
+
     if stage.kind == "disc":
         g = arena.groups[stage.group]
         rows = stage.rows
@@ -269,9 +328,10 @@ def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, f
             delta = executors.discrete(
                 g, inc, executors.parameters(g, params, rows), op
             )
-            failure = failures.delta(g, delta, "disc", rows=rows, discrete_dtype=messages.dtype)
+            failure = failures.delta(g, delta, "disc", rows=rows, ids=ids(g, rows), discrete_dtype=messages.dtype)
             out = jnp.maximum(delta.outgoing, NEG)
-            messages = _set_disc_rows(arena, messages, scatter, g.cards, out)
+            messages = _set_disc_rows(arena, messages, destinations(scatter, messages.size), g.cards, out,
+                                      unique=getattr(g, "reserved", None) is False and active is None)
             return messages, g_eta, g_lam, ef_eta, failure
 
         return fn
@@ -288,9 +348,9 @@ def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, f
             delta = executors.exponential_family(
                 g, ef_eta[jnp.asarray(gather)], executors.ef_parameters(g, params, rows), obs, mask
             )
-            failure = failures.delta(g, delta, "ef", rows=rows, ef_dtype=ef_eta.dtype)
+            failure = failures.delta(g, delta, "ef", rows=rows, ids=ids(g, rows), ef_dtype=ef_eta.dtype)
             out = delta.outgoing.astype(ef_eta.dtype)
-            ef_eta = ef_eta.at[jnp.asarray(scatter).reshape(-1)].set(out.reshape(-1, out.shape[-1]))
+            ef_eta = ef_eta.at[jnp.asarray(destinations(scatter, ef_eta.shape[0])).reshape(-1)].set(out.reshape(-1, out.shape[-1]))
             return messages, g_eta, g_lam, ef_eta, failure
 
         return fn
@@ -308,10 +368,11 @@ def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, f
         delta = executors.gaussian(
             g, inc_e, inc_l, _tap_parameters(g, executors.parameters(g, params, rows), g_obs, g_mask, rows), y, mk
         )
-        failure = failures.delta(g, delta, "gauss", rows=rows, gaussian_dtypes=(g_eta.dtype, g_lam.dtype))
+        failure = failures.delta(g, delta, "gauss", rows=rows, ids=ids(g, rows), gaussian_dtypes=(g_eta.dtype, g_lam.dtype))
         for r, (oe, ol) in enumerate(delta.outgoing):
             g_eta, g_lam = _set_gauss_block(
-                arena, g_eta, g_lam, scatter[:, r], g.dims[r], oe, ol
+                arena, g_eta, g_lam, (scatter[:, r] if active is None else
+                                     jnp.where(active, scatter[:, r], arena.g_eta_starts.size - 1)), g.dims[r], oe, ol
             )
         return messages, g_eta, g_lam, ef_eta, failure
 
@@ -330,11 +391,15 @@ def make_support_check(
 
     def check(messages, params):
         bad = jnp.asarray(False)
-        for card, pairs in edge_buckets:
+        for bucket in edge_buckets:
+            card, pairs = bucket
             support = _jax_log_support(
                 messages[arena.message_indices(pairs[:, 0], card)]
             ) & _jax_log_support(messages[arena.message_indices(pairs[:, 1], card)])
-            bad |= ~jnp.all(jnp.any(support, axis=-1))
+            empty = ~jnp.any(support, axis=-1)
+            if getattr(bucket, "active", None) is not None:
+                empty &= bucket.active.astype(bool)
+            bad |= jnp.any(empty)
         for group in arena.groups:
             supports = [
                 _jax_log_support(
@@ -356,18 +421,34 @@ def make_support_check(
     return check
 
 
+@jax.jit
+def _exact_deltas(verified, messages):
+    delta = jnp.asarray(0.0, dtype=messages[0].dtype)
+    rel = jnp.asarray(0.0, dtype=messages[0].dtype)
+    for a, b in zip(verified, messages, strict=True):
+        if a.size:
+            diff = jnp.abs(a - b)
+            delta = jnp.maximum(delta, jnp.max(diff))
+            # Per-entry scaling prevents a huge Gaussian precision from
+            # widening the certificate for an unrelated discrete chain.
+            rel = jnp.maximum(rel, jnp.max(diff / (1.0 + jnp.abs(b))))
+    return delta, rel
+
+
 def make_exact_unit(
     arena: Arena,
     propagate: Propagation,
     raw_step: Sweep,
     raw_bfe: FreeEnergy,
     executors: ScheduledExecutors = SCHEDULED_EXECUTORS,
+    *, support_bad=None,
 ) -> ExactUnit:
     """Fuse propagation, certification, support and the supplied ledger.
 
     The unjitted stage pipeline and callbacks form one XLA computation.
     """
-    support_bad = make_support_check(arena, executors)
+    if support_bad is None:
+        support_bad = make_support_check(arena, executors)
     is_max = arena.semiring == "max"
 
     def exact_unit(
@@ -384,15 +465,7 @@ def make_exact_unit(
             in_phase(failure, FailurePhase.PROPAGATION),
             in_phase(certificate_failure, FailurePhase.CERTIFICATION),
         )
-        delta = jnp.asarray(0.0, dtype=m.dtype)
-        rel = jnp.asarray(0.0, dtype=m.dtype)
-        for a, b in ((vm, m), (ve, e), (vl, l), (vf, f)):
-            if a.size:
-                diff = jnp.abs(a - b)
-                delta = jnp.maximum(delta, jnp.max(diff))
-                # Per-entry scaling prevents a huge Gaussian precision from
-                # widening the certificate for an unrelated discrete chain.
-                rel = jnp.maximum(rel, jnp.max(diff / (1.0 + jnp.abs(b))))
+        delta, rel = _exact_deltas((vm, ve, vl, vf), (m, e, l, f))
         fe = (
             jnp.asarray(jnp.nan, dtype=m.dtype)
             if is_max

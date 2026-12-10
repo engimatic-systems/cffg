@@ -23,6 +23,7 @@ from cffg.iteration_tolerance import energy_within, tolerance
 from cffg.iteration_types import IterationOutcome, IterationReason as Reason
 from cffg.ledger import make_belief_energy
 from cffg.runtime_types import State, _replace
+from cffg.reserved_parameters import ReservedParameters
 
 
 class _Progress(NamedTuple):
@@ -290,32 +291,36 @@ class CompiledIteration:
             support, self.is_max, self.allow_undefined,
         )
 
-    def _certified(self, p, *, batched):
+    def _certified(self, p, *, batched, params=None):
         # NumPy and XLA softmax can break nearly tied rounded probabilities
         # differently. Decode with the public objective once at stationarity,
         # also before a soft-to-hard transition whose eligibility it controls.
         reason, residual = (np.array(x) for x in (p.reason, p.residual))
+        state = _replace(p.state, params=params) if isinstance(params, ReservedParameters) else p.state
         indices = np.flatnonzero(reason == Reason.MAX_STATIONARY)
         for i in indices:
-            s = jax.tree.map(lambda x: x[i], p.state) if batched else p.state
+            s = jax.tree.map(lambda x: x[i], state) if batched else state
             if not np.isfinite(self.objective(s)):
                 reason.flat[i] = Reason.OBJECTIVE_NONFINITE
                 residual.flat[i] = np.inf
         return reason, residual
 
     def _execute(self, state, tol, damp, n_iters, harden_last, *, batched):
+        params = state.params
+        if isinstance(params, ReservedParameters):
+            state = _replace(state, params=params.banks)
         run = self.program._batch if batched else self.program._single
         defer = self.is_max and 0 < harden_last < n_iters and tol.delta != -np.inf
         p = run(state, tol, damp, n_iters=n_iters, harden_last=harden_last, defer_hard=defer)
         if defer:
-            reason, residual = self._certified(p, batched=batched)
+            reason, residual = self._certified(p, batched=batched, params=params)
             p = self.program._resume(p, reason, residual, tol, damp, budget=harden_last, batched=batched)
         facts = jax.device_get(p._replace(state=None))
         if self.is_max and tol.delta != -np.inf:
             reason, residual = self._certified(p._replace(reason=facts.reason, residual=facts.residual),
-                                               batched=batched)
+                                               batched=batched, params=params)
             facts = facts._replace(reason=reason, residual=residual)
-        return p.state, facts
+        return (_replace(p.state, params=params) if isinstance(params, ReservedParameters) else p.state), facts
 
     def run_single(self, state, *, n_iters, damp, harden_last, tol):
         state, facts = self._execute(state, tolerance(state.messages.dtype, tol), damp,
@@ -335,7 +340,7 @@ class CompiledIteration:
                     and engine.schedule.kind in ("flood", "two_pass")
                     and all(group.mode == "bp" for group in arena.groups)
                     and not arena.dirichlet_groups and not arena.gfe_groups and not arena.gfe_tm_groups
-                    and has_indexable_transition(arena)):
+                    and arena.reservation is None and has_indexable_transition(arena)):
                 indexed = IndexedTransitions(arena, dtype)
                 if indexed:
                     rules = indexed.operands()

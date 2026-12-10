@@ -16,6 +16,7 @@ from cffg.execution.transport import _disc_both, _disc_rows
 from cffg.kernel_runtime import discrete_energy as _disc_energy
 from cffg.kernel_runtime import discrete_potential as _disc_potential
 from cffg.kernel_runtime import parameters as _kernel_params
+from cffg.reserved_parameters import numeric_parameters
 from cffg.runtime_types import State
 from cffg.schedule_contracts import FreeEnergy, Parameters
 
@@ -98,7 +99,7 @@ class ObjectiveLedger:
                 state.ef_eta,
                 state.ef_obs,
                 state.ef_mask,
-                state.params,
+                numeric_parameters(state.params),
             )
         )
 
@@ -197,14 +198,18 @@ def make_belief_energy(arena: Arena, *, detailed=False, discrete_energy=None):
         total = terms.add_constraint_terms(total, arena, messages, params, report)
         total = terms.add_gfe_terms(total, arena, messages, params, report)
         total = terms.add_transition_gfe_terms(total, arena, messages, params, report)
-        for card, pairs in arena.interior_slot_groups:
+        for pair_group in arena.interior_slot_groups:
+            card, pairs = pair_group
             lq = efrules.CATEGORICAL.product(
                 messages[arena.message_indices(pairs[:, 0], card)],
                 messages[arena.message_indices(pairs[:, 1], card)],
             )
             if report is not None:
                 report.edges("categorical", pairs, efrules.CATEGORICAL.entropy(lq))
-            total = total + efrules.CATEGORICAL.entropy_total(lq)
+            if getattr(pair_group, "active", None) is None:
+                total = total + efrules.CATEGORICAL.entropy_total(lq)
+            else:
+                total = total + jnp.where(pair_group.active, efrules.CATEGORICAL.entropy(lq), 0.).sum()
         return (total, report.blocks) if detailed else total
 
     return bfe

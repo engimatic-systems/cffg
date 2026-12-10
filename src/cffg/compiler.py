@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
+from cffg.capacity import CapacitySpec
 from cffg.assembly import assemble_arena
 from cffg.compiled import (
     NEG,
@@ -117,6 +118,7 @@ def compile_template(
     root: str | Path | None = None,
     semiring: str = "sum",
     lint: bool = False,
+    reserve: bool | CapacitySpec = False,
 ) -> Arena | IntervalForest:
     """Ground `t` into an Arena. Blob data comes from `arrays` (name -> array,
     wins) or is loaded from `root`/blob.path. With `lint=True`, report the
@@ -129,11 +131,11 @@ def compile_template(
     field beads, P-substitution/GFE composites, and Gaussian/EF/hybrid groups."""
     expanded, plan = _prepare_compilation(t, semiring)
     sources = {} if lint and isinstance(plan, _CompilationPlan) else None
-    if sources is None:
-        data = plan.resolve(expanded, arrays, root)
-    else:
-        data = plan.resolve(expanded, arrays, root, capture_sources=sources)
-    arena = plan.assemble(data)
+    options = {"capture_sources": sources} if sources is not None else {}
+    if reserve is not False and isinstance(plan, _CompilationPlan):
+        options["reserved_shapes"] = True
+    data = plan.resolve(expanded, arrays, root, **options)
+    arena = plan.assemble(data, reserve=reserve)
     if lint:
         import warnings
 
@@ -154,9 +156,9 @@ class _CompilationPlan:
             template, arrays, root, self.topology, self.registered, self.specialized, **options
         )
 
-    def assemble(self, data):
+    def assemble(self, data, *, reserve=False):
         return assemble_arena(
-            self.topology, self.registered, self.specialized, data, self.specialized.semiring
+            self.topology, self.registered, self.specialized, data, self.specialized.semiring, reserve=reserve
         )
 
 
@@ -167,7 +169,9 @@ class _IntervalCompilationPlan:
     def resolve(self, template, arrays, root, *, reuse=None):
         return compile_interval_forest(template, arrays, root, self.semiring)
 
-    def assemble(self, data):
+    def assemble(self, data, *, reserve=False):
+        if reserve is not False:
+            raise ValueError("interval forests use their own fixed-capacity representation")
         return data
 
 

@@ -320,7 +320,7 @@ def _restore_learning(document, values, arena):
     return learning
 
 
-def load_bundle(path: str | Path) -> LoadedBundle:
+def load_bundle(path: str | Path, *, reserve=False) -> LoadedBundle:
     """Validate and load a complete schema-2 archive.
 
     Validate point parameters and restore the declared learning state from
@@ -328,14 +328,14 @@ def load_bundle(path: str | Path) -> LoadedBundle:
     """
     try:
         with zipfile.ZipFile(path) as archive:
-            return _load_archive(archive)
+            return _load_archive(archive, reserve)
     except BundleError:
         raise
     except (ValueError, KeyError, TypeError, AttributeError, IndexError, EOFError, zipfile.BadZipFile) as error:
         raise BundleError(f"invalid bundle: {error}") from error
 
 
-def _load_archive(archive):
+def _load_archive(archive, reserve=False):
     from cffg.compiler import compile_template
 
     names = _check_members(archive)
@@ -389,7 +389,7 @@ def _load_archive(archive):
     expected_members = {"model.json", "manifest.json", *paths.values(), *learning_members}
     if names != expected_members:
         raise BundleError(f"unexpected ZIP members {sorted(names - expected_members)}")
-    arena = compile_template(template, arrays=arrays)
+    arena = compile_template(template, arrays=arrays, reserve=reserve)
     learning = _restore_learning(inventory, {
         member: _read_array(archive, member) for member in learning_members
     }, arena)

@@ -10,6 +10,7 @@ from cffg.failure_facts import FailurePhase, FailureReason, empty_failure, first
 from cffg.outer_chart import OuterArrays, build_outer_chart
 from cffg.outer_evidence import terminal_failure
 from cffg.outer_outcome import OuterOutcome
+from cffg.reserved_parameters import numeric_parameters
 from cffg.runtime_types import OuterTerminationReason, State, _replace
 
 
@@ -40,7 +41,7 @@ def run_startup(program: StartupProgram, structure, eliminated, services, state,
 
     while True:
         check = program.inspect(state.g_eta, state.g_lam, state.g_obs, state.g_mask,
-                                state.params, eligible, admitted)
+                                numeric_parameters(state.params), eligible, admitted)
         if int(check.failure.reason) != 0:
             if iterations == 0:
                 iterations = 1
@@ -56,7 +57,7 @@ def run_startup(program: StartupProgram, structure, eliminated, services, state,
 
         result = program.step(
             state.messages, state.g_eta, state.g_lam, state.g_obs, state.g_mask,
-            state.ef_eta, state.ef_obs, state.ef_mask, state.params, eligible, admitted,
+            state.ef_eta, state.ef_obs, state.ef_mask, numeric_parameters(state.params), eligible, admitted,
         )
         sweep = result.sweep
         state = _replace(state, messages=sweep[0], g_eta=sweep[1], g_lam=sweep[2], ef_eta=sweep[3])

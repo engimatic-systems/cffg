@@ -117,6 +117,7 @@ EPIC_FILES = {
         "test_iteration.py",
         "test_compiled_iteration.py",
         "test_arena_tables.py",
+        "test_capacity.py",
         "test_observed_hubs.py",
         "test_indexed_transition.py",
         "test_iteration_checks.py",

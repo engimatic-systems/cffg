@@ -97,3 +97,7 @@ Cooper confirmed the tight scheduled-run key includes kind and per-stage group/w
 **2026-12-10T15:46:47Z**
 
 Implemented shape-keyed packed addresses and stage rows for tight sweeps, the common ledger, scheduled and exact transport, ordinary scalar and batched iteration, and chart/derivative execution. Numeric member ranks are joined to names by the caller. Focused tests include host-reference, bundle/agent and hostile cases. New public guards cover tree-to-cycle energy/flood, preserved-stage rewires and registered discrete, continuous and hybrid plans. Initial timings overlapped the long benchmark and did not qualify warm latency. Performance qualification and the final dashboard gate are pending.
+
+**2026-12-10T16:16:19Z**
+
+A same-shape HMM equality-role swap can change both the optimized recurrence proof and the needed register sources. Tight stage operands now encode those routing decisions and use the generic flat scan when a dependency spans more than one preceding step. Source: execution/scans.py, execution/hmm_scan.py and the public HMM rewire test. A compiler-generated simultaneous batch writes disjoint active directed slots; combining role scatters allows a single transfer and a sparse linear transpose. The last completed native small/medium tight comparison improved 51-block planning warm median from 0.743 to 0.681s at 1e-8. Remaining paired measurements and full validation are under way.

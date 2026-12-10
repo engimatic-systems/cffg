@@ -116,7 +116,8 @@ class _SpawnStructure:
 
 
 class Colony:
-    def __init__(self, *, schedule: str = "auto", cut_observed_data: bool = True):
+    def __init__(self, *, schedule: str = "auto", cut_observed_data: bool = True, reserve=False):
+        self.reserve = reserve
         self.cut_observed_data = cut_observed_data
         self.schedule = schedule
         self.engines: dict[str, Engine] = {}
@@ -145,8 +146,9 @@ class Colony:
         new = None
         if cached is None:
             expanded, plan = _prepare_compilation(template, "sum")
-            data = plan.resolve(expanded, arrays, None)
-            arena = plan.assemble(data)
+            options = {"reserved_shapes": True} if self.reserve is not False and hasattr(plan, "registered") else {}
+            data = plan.resolve(expanded, arrays, None, **options)
+            arena = plan.assemble(data, reserve=self.reserve)
             key = fingerprint if not bucket else f"{fingerprint}:{len(bucket)}"
             new = _SpawnStructure(
                 key, deepcopy(declarations), providers, deepcopy(expanded),
@@ -164,7 +166,7 @@ class Colony:
                 # custom packer admits another valid numeric source shape.
                 key = f"{fingerprint}:{len(bucket)}"
                 new = replace(cached, key=key, resolved=data, x64=jax.config.x64_enabled)
-                engine = Engine(cached.plan.assemble(data), schedule=self.schedule, cut_observed_data=self.cut_observed_data)
+                engine = Engine(cached.plan.assemble(data, reserve=self.reserve), schedule=self.schedule, cut_observed_data=self.cut_observed_data)
             else:
                 key, engine = compatible.key, self.engines[compatible.key]
 
@@ -175,7 +177,8 @@ class Colony:
         if isinstance(data, IntervalForest):
             state = engine.init_from_arena(data)
         else:
-            params = {name: jnp.asarray(value) for name, value in data.log_params.items()}
+            params = (data.log_params if engine.arena.reservation is not None else
+                      {name: jnp.asarray(value) for name, value in data.log_params.items()})
             state = engine._init_state_with_params(params)
         if observations:
             state = engine.bind_data(state, observations)

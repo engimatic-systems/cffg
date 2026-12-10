@@ -1,6 +1,5 @@
 """Shared derivative programs over dynamic chart, schedule and state operands."""
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import lru_cache, partial
 from typing import NamedTuple, Protocol
@@ -106,7 +105,8 @@ class OuterKernelProvider:
             self._operations = hooks, tuple(_BoundOperation.bind(op) for op in hooks)
         execution = _Execution(chart.program.tables, *self._operations[1],
                                tuple((i, j) for i, j, _ in hard_blocks))
-        return root_context(chart, state, tuple(hot for _, _, hot in hard_blocks))._replace(execution=execution)
+        return root_context(chart, state, tuple(hot for _, _, hot in hard_blocks))._replace(
+            execution=execution)
 
     def stage(self, chart, state, hard_blocks, *, iter_step, reconstruct, capacity, trust=None, ledger=None):
         kernel = _stage(capacity, trust)

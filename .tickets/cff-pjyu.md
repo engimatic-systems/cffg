@@ -1,6 +1,6 @@
 ---
 id: cff-pjyu
-status: open
+status: in_progress
 deps: [cff-reik]
 links: [cff-reik, cff-xo1s]
 created: 2026-12-10T15:16:28Z
@@ -110,3 +110,7 @@ The tight numerical path is on this branch in b4d1ebb. Research on the required 
 **2026-12-10T15:50:00Z**
 
 Implemented the observed-DATA forest schedule with shared numeric exact propagation. Checked observe, clear, rebind, conflicting observations, float32/64 and simultaneous Colony members with different masks. Focused observed-hub and Colony failure suites: 21 passed.
+
+**2026-12-10T16:16:19Z**
+
+Implemented automatic and explicit capacity limits, reserved parameter views, native tiled stages, masked GFE coordinates and energies, bundle/learning round trips and batched growth. Research on the wide fixture found repeated transition and Newton code by domain shape; pooling through 32 reduces fixed GFE groups from 11 to 7 but increases the estimated cubic work from 239k to 500k. Sources: reserved_layout.py, wide_graph_fixture.py, exact kernel timing. This is an experiment, not a qualification. Earlier post-warm 20-edit results were zero new compilations on both models; RSS ranged from 12.7 to 37.6 MiB for perception and 30.3 to 33.7 MiB for planning across runs. Numeric routing and GFE primal/implicit-gradient regression coverage passed in the 37-test focused run. The dashboard and performance gates remain pending.

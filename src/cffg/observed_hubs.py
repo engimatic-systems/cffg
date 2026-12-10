@@ -15,7 +15,8 @@ from cffg.schedule_program import exact_for_stages
 
 
 class ObservedHubs:
-    def __init__(self, arena, tables, raw_step, energy):
+    def __init__(self, arena, tables, raw_step, energy, stage_unroll_limit=4):
+        self.stage_unroll_limit = stage_unroll_limit
         self.tables = tables
         self.arena = arena
         self.raw_step = raw_step
@@ -36,7 +37,8 @@ class ObservedHubs:
                 self.neighbors[b].append(a)
         self.ports = {}
         for port, slot in arena.data_slots.items():
-            start, stop = arena.message_starts[slot:slot + 2]
+            start = arena.message_starts[slot]
+            stop = start + arena.edges[arena.ports[port].variable].card
             if slot in pairs and stop - start > 1:
                 self.ports[port] = (pairs[slot], slice(start, stop))
         self.for_mask = lru_cache(maxsize=16)(self._build)
@@ -88,15 +90,14 @@ class ObservedHubs:
                        + _compile_rounds(forest[::-1]) + _compile_rounds(hubs[::-1]))
         schedule = Schedule("two_pass", reason="observed DATA: " + ", ".join(ports),
                             stages=stages, rounds=len(hubs) + len(forest))
-        return schedule, exact_for_stages(self.arena, self.tables, stages, self.raw_step, self.energy)
+        return schedule, exact_for_stages(self.arena, self.tables, stages, self.raw_step, self.energy, self.stage_unroll_limit)
 
     @cached_property
     def inferred(self):
         result = np.zeros(self.arena.message_starts[-1], dtype=bool)
         for group in self.arena.groups:
-            for slot in np.asarray(group.scatter).flat:
-                lo, hi = self.arena.message_starts[slot:slot + 2]
-                result[lo:hi] = True
+            for role, card in enumerate(group.cards):
+                result[self.arena.message_indices(group.scatter[:, role], card)] = True
         return result
 
     def reset_changed_evidence(self, before, after, observations, lifecycle):

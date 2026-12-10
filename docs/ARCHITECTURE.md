@@ -696,10 +696,10 @@ Compilation has two phases, mirroring PGMax:
    messages live in one flat log-space tensor per direction with gather/scatter
    index maps. One synchronous sweep and the BFE ledger are jitted. Exact
    two-pass schedules fuse propagation, certification, support checks, and the
-   ledger; periodic scheduled stages use `jax.lax.scan`. The general
-   flooding/colored/mixed convergence loop remains Python host control flow.
-   Structure edits rebuild the arena and compiled functions; observations and
-   parameters are state inputs. Static shapes throughout.
+   ledger. Periodic scheduled stages use `jax.lax.scan`. Ordinary iterative
+   runs use a compiled convergence loop. Structure edits rebuild the host
+   arena and its numeric addressing tables. Matching table layouts reuse
+   compiled executables.
 
 Grounding derives variable degree and port incidence in linear passes over the
 factor endpoints and ports. Validation owns the port invariant; arena layout
@@ -1629,6 +1629,24 @@ the scheduled program. Flooding and the scalar ledger each use their own
 schedule-independent entry point. Scalar and batched iteration pass the same
 tables through the loop. The outer solver also receives the chart indices,
 support face, hardening indices and current metrics as operands.
+
+With capacity reservation, assembly retains the host's original domains and
+member addresses for learning, readout, and serialization. It groups compatible
+dense log potentials and fixed GFE channels in domain buckets up to 16 states.
+The parameter mapping presents active slices and passes capacity-sized banks
+to JAX. Padded factor rows read valid parameters and carry negative failure
+ranks. Their writes use discard addresses and the ledger masks their energies.
+The GFE simplex solver excludes padded states from its normalization and pins
+the gauge on the last real state in both the Newton solve and its derivative.
+The outer chart masks unused coordinates and uses the active dimension for
+numerical stopping scales.
+
+Reserved directed schedules store a bounded stream of group selectors and
+row indices. An instruction fires part of an independent depth or color
+class. Tile width accounts for the size of the local dense potential.
+`stage_unroll_limit` controls folding of consecutive equal-width batches
+in tight execution. Numeric source selectors route chain inputs to a
+prefetched message or the appropriate current or previous register.
 
 `execution/transport.py` supplies shared shape-local gathers and scatters.
 `execution/scans.py` owns registerized and flat scan execution.

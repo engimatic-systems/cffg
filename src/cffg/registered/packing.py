@@ -17,7 +17,7 @@ def _layout_matches(packed, paths, validated):
     )
 
 
-def pack_discrete(template, draft, resolved, semiring, *, validated=None):
+def pack_discrete(template, draft, resolved, semiring, *, validated=None, reserved_shapes=False):
     if draft.problem:
         raise CompileError(draft.problem)
     if draft.path_problem:
@@ -30,14 +30,14 @@ def pack_discrete(template, draft, resolved, semiring, *, validated=None):
         )
         from cffg.kernel_runtime import validate_discrete_shapes
 
-        if not _layout_matches(packed, paths, validated):
+        if not reserved_shapes and not _layout_matches(packed, paths, validated):
             validate_discrete_shapes(plan, packed, semiring)
     except (ValueError, TypeError, KeyError, AttributeError) as error:
         raise CompileError(f"kernel {kernel.impl_id!r}: {error}") from error
     return {paths[key]: value for key, value in packed.items()}
 
 
-def pack_gaussian(template, draft, plan, resolved, *, validated=None):
+def pack_gaussian(template, draft, plan, resolved, *, validated=None, reserved_shapes=False):
     kernel = draft.kernel
     paths = dict(draft.parameter_paths)
     try:
@@ -46,7 +46,7 @@ def pack_gaussian(template, draft, plan, resolved, *, validated=None):
         packed = kernels.packed_parameters(
             kernel, template, list(draft.members), resolved
         )
-        if not _layout_matches(packed, paths, validated):
+        if not reserved_shapes and not _layout_matches(packed, paths, validated):
             # Taps are attached after abstract kernel admission on the fresh path.
             validate_gaussian_shapes(replace(plan, taps=()) if plan.taps else plan, packed)
     except (ValueError, TypeError, KeyError, AttributeError) as error:

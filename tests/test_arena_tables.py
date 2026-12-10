@@ -13,14 +13,24 @@ def chain(links, prior):
     factors = {}
     arrays = {"left": np.array(prior), "right": np.array([0.55, 0.45])}
     for name, edge in (("left", "0"), ("right", "4")):
-        factors[name] = FactorSpec(name, "categorical", {"out": edge}, param_blobs={"statistic": name})
+        factors[name] = FactorSpec(
+            name, "categorical", {"out": edge}, param_blobs={"statistic": name}
+        )
     for i, (source, target) in enumerate(links):
         name = f"matrix{i}"
-        factors[name] = FactorSpec(name, "matrix_cat", {"in": str(source), "out": str(target)},
-                                   param_blobs={"matrix": name})
+        factors[name] = FactorSpec(
+            name,
+            "matrix_cat",
+            {"in": str(source), "out": str(target)},
+            param_blobs={"matrix": name},
+        )
         arrays[name] = np.array([[0.85 - 0.15 * i, 0.15], [0.15 + 0.15 * i, 0.85]])
-    template = Template("rewired", variables=variables, factors=factors,
-                        blobs={k: BlobRef(k, k) for k in arrays})
+    template = Template(
+        "rewired",
+        variables=variables,
+        factors=factors,
+        blobs={k: BlobRef(k, k) for k in arrays},
+    )
     return compile_template(template, arrays=arrays)
 
 
@@ -29,12 +39,23 @@ def relabel_wires(template):
 
     # Reverse the lexical order of the variable names (and hence physical
     # slots), preserving domains, factor dispatch and the schedule pattern.
-    names = {old: f"wire_{i:02}" for i, old in enumerate(sorted(template.variables, reverse=True))}
-    return replace(template,
-                    variables={names[k]: replace(v, name=names[k]) for k, v in template.variables.items()},
-                    factors={k: replace(f, edges={r: names[e] for r, e in f.edges.items()})
-                             for k, f in template.factors.items()},
-                    ports={k: replace(p, variable=names[p.variable]) for k, p in template.ports.items()})
+    names = {
+        old: f"wire_{i:02}"
+        for i, old in enumerate(sorted(template.variables, reverse=True))
+    }
+    return replace(
+        template,
+        variables={
+            names[k]: replace(v, name=names[k]) for k, v in template.variables.items()
+        },
+        factors={
+            k: replace(f, edges={r: names[e] for r, e in f.edges.items()})
+            for k, f in template.factors.items()
+        },
+        ports={
+            k: replace(p, variable=names[p.variable]) for k, p in template.ports.items()
+        },
+    )
 
 
 _PATH = ((0, 1), (1, 2), (2, 3), (3, 4))
@@ -72,8 +93,16 @@ def test_bfe_reuses_tree_executable_on_cycle():
         assert np.isfinite(cyclic.bfe(state))
 
 
-@pytest.mark.parametrize("family", ["noisy_max", "additive_logit", "gaussian_affine",
-                                    "gaussian_affine_mixture", "hybrid_gfe"])
+@pytest.mark.parametrize(
+    "family",
+    [
+        "noisy_max",
+        "additive_logit",
+        "gaussian_affine",
+        "gaussian_affine_mixture",
+        "hybrid_gfe",
+    ],
+)
 def test_registered_kernels_reuse_dynamic_addresses(family):
     from test_hybrid_gfe import _prior_template
     from test_multiparent_discrete import model
@@ -92,7 +121,7 @@ def test_registered_kernels_reuse_dynamic_addresses(family):
         engine = Engine(compile_template(t, arrays=data))
         state = engine.init_state()
         if family == "gaussian_affine":
-            state = engine.bind_data(state, {"data": [1., -0.3]})
+            state = engine.bind_data(state, {"data": [1.0, -0.3]})
         result = engine.run(state, 100, tol=1e-6)
         return result, engine.bfe(result.state)
 
@@ -106,13 +135,17 @@ def test_registered_kernels_reuse_dynamic_addresses(family):
 
 
 def test_colony_rewire_batches_only_state():
-    from cffg.colony import Colony
     from test_multiparent_discrete import model
+
+    from cffg.colony import Colony
 
     def solve(template, params):
         colony = Colony(schedule="flood")
         for contrast in (0.25, 0.75):
-            learned = {**params, "prior_a/statistic": np.array([contrast, 1 - contrast])}
+            learned = {
+                **params,
+                "prior_a/statistic": np.array([contrast, 1 - contrast]),
+            }
             colony.spawn(template, learned)
         return colony.run(5)
 
@@ -123,3 +156,29 @@ def test_colony_rewire_batches_only_state():
     for i in warm:
         np.testing.assert_allclose(warm[i].free_energies, result[i].free_energies)
     assert not np.allclose(result[0].free_energies, result[1].free_energies)
+
+
+def test_hmm_scan_reuses_executable_after_equality_roles_change():
+    from dataclasses import replace
+
+    from test_hmm_scan import fixture
+
+    def solve(t):
+        engine = Engine.from_template(t, arrays=arrays)
+        state = engine.init_state()
+        result = engine.run(state, 1)
+        return engine.bfe(result.require_converged())
+
+    template, arrays = fixture(5, 2)
+    expected = solve(template)
+    for names in (("eq3",), tuple(n for n in template.factors if n.startswith("eq"))):
+        factors = dict(template.factors)
+        for name in names:
+            g = factors[name]
+            factors[name] = replace(
+                g, edges={**g.edges, "b": g.edges["c"], "c": g.edges["b"]}
+            )
+        with jax.no_tracing():
+            np.testing.assert_allclose(
+                solve(replace(template, factors=factors)), expected, atol=1e-11
+            )

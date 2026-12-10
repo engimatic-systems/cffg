@@ -103,6 +103,7 @@ def install(register, kernel, hostile):
                     lambda params, cards: params["logf"],
                     bp,
                     _vmp(name),
+                    dense_log_parameter="logf",
                     fixed_support_bound=FixedSupportBound(bp.message, _fixed_support_gain(name)),
                 ),
             )

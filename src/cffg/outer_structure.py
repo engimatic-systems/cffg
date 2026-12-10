@@ -17,6 +17,8 @@ class OuterStructure(ImmutableRecord):
     g_eta_starts: FrozenArray
     g_lam_starts: FrozenArray
 
+    reservation: object = None
+
     @classmethod
     def from_arena(cls, arena: Arena) -> "OuterStructure":
         return cls(
@@ -25,6 +27,7 @@ class OuterStructure(ImmutableRecord):
             arena.message_starts,
             arena.g_eta_starts,
             arena.g_lam_starts,
+            arena.reservation,
         )
 
     def message_indices(self, slots: np.ndarray | int, card: int) -> np.ndarray:

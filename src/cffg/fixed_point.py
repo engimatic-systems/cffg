@@ -10,6 +10,7 @@ import numpy as np
 
 from cffg.outer import OuterArrays, OuterChart, chart_arrays, chart_coordinates
 from cffg.runtime_types import State
+from cffg.reserved_parameters import numeric_parameters
 from cffg.schedule_contracts import Propagation, Sweep
 from cffg.failure_facts import empty_failure
 from cffg.outer_coordinates import ChartMetrics
@@ -29,7 +30,7 @@ class RootContext(NamedTuple):
 
 def root_context(chart: OuterChart, state: State, hard_values=()) -> RootContext:
     return RootContext(chart.base, state.g_obs, state.g_mask, state.ef_obs,
-                       state.ef_mask, state.params, tuple(hard_values), chart.metrics)
+                       state.ef_mask, numeric_parameters(state.params), tuple(hard_values), chart.metrics)
 
 
 @dataclass(frozen=True)
@@ -75,7 +76,9 @@ class RootProgram:
 
     def residual(self, value, context: RootContext):
         mapped, _, _ = self.update(value, context)
-        return chart_coordinates(self.chart, mapped, context.metrics) - value
+        residual = chart_coordinates(self.chart, mapped, context.metrics) - value
+        active = getattr(self.chart, "active", None)
+        return residual if active is None else jnp.where(active, residual, 0.)
 
     def energy(self, value, context: RootContext, belief_kernel: Callable):
         arrays = self.arrays(value, context)

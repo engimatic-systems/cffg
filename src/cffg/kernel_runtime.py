@@ -129,10 +129,10 @@ def _abstract_parameters(packed):
                  for key, value in sorted(packed.items()))
 
 
-def validate_discrete_shapes(group, packed, semiring):
+def validate_discrete_shapes(group, packed, semiring, *, row_count=None):
     """Validate all declared modes once per binding, dtype and packed shape."""
     abstract = _AbstractGroup(KernelIdentity(group.kernel), group.type, group.roles,
-                              range(len(group.members)), cards=group.cards)
+                              range(len(group.members) if row_count is None else row_count), cards=group.cards)
     _check_discrete_shapes(abstract, _abstract_parameters(packed), semiring,
                            jax.dtypes.canonicalize_dtype(np.float64))
 
@@ -251,9 +251,10 @@ def gaussian_readout(
     return values
 
 
-def validate_gaussian_shapes(group, packed):
+def validate_gaussian_shapes(group, packed, *, row_count=None):
     abstract = _AbstractGroup(KernelIdentity(group.kernel), group.type, group.roles,
-                              range(len(group.members)), dims=group.dims, observed_role=group.observed_role)
+                              range(len(group.members) if row_count is None else row_count),
+                              dims=group.dims, observed_role=group.observed_role)
     _check_gaussian_shapes(abstract, _abstract_parameters(packed), jax.dtypes.canonicalize_dtype(np.float64))
 
 
