@@ -93,6 +93,11 @@ class StateChecks:
                 if not np.all(np.any(joint, axis=-1)):
                     return True
                 continue
+            if group.kernel.binding.supported is not None:
+                live = group.kernel.binding.supported(supports, _kernel_params(group, state.params), group.cards)
+                if not np.all(live):
+                    return True
+                continue
             factor_support = _np_log_support(
                 _disc_potential(group, _kernel_params(group, state.params))
             )

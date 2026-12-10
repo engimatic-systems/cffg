@@ -107,7 +107,14 @@ def validate_discrete_shapes(group, packed, semiring):
     }
     dtype = jax.dtypes.canonicalize_dtype(np.float64)
     m, r, width = len(group.members), len(group.cards), max(group.cards)
-    jax.eval_shape(lambda p: discrete_potential(group, p), params)
+    if group.kernel.binding.supported is None:
+        jax.eval_shape(lambda p: discrete_potential(group, p), params)
+    else:
+        support = tuple(jax.ShapeDtypeStruct((m, card), jnp.bool_) for card in group.cards)
+        mask = jax.eval_shape(
+            lambda masks, p: group.kernel.binding.supported(masks, p, group.cards), support, params)
+        if mask.shape != (m,) or mask.dtype != jnp.bool_:
+            raise ValueError(f"group {group.name!r}: support must return one boolean per member")
     modes = ("bp", "vmp") if group.kernel.binding.vmp is not None else ("bp",)
     for mode in modes:
         plan = replace(group, mode=mode)

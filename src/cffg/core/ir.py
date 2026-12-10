@@ -362,7 +362,13 @@ class FactorType:
     family: str = "discrete"  # "discrete" | "gaussian" | "any" | "constraint"
     variadic: bool = False  # edges are x0..x{n-1} for a runtime-chosen n
     requires_function: bool = False
-    # (hard-constraint factors: alldifferent over any arity — cff-e8zk)
+
+    def resolved_roles(self, edges):
+        """Canonical role order for this factor instance after validation."""
+        if not self.variadic:
+            return self.edge_roles
+        count = len(edges) - len(self.edge_roles)
+        return self.edge_roles + tuple(f"x{i}" for i in range(count))
 
 
 FACTOR_TYPES: dict[str, FactorType] = {}
@@ -400,6 +406,8 @@ register_factor_type(FactorType("matrix_cat", edge_roles=("out", "in"), param_ro
 register_factor_type(
     FactorType("transition_mixture", edge_roles=("out", "in", "selector"), param_roles=("matrices",))
 )
+register_factor_type(FactorType("noisy_max", ("out",), ("leak", "causes"), variadic=True))
+register_factor_type(FactorType("additive_logit", ("out",), ("bias", "weights"), variadic=True))
 register_factor_type(FactorType("dirichlet", edge_roles=("out",), param_roles=("counts",)))
 register_factor_type(
     FactorType("equality", edge_roles=("a", "b", "c"), symmetric_domain=True, family="any")
