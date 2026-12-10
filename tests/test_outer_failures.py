@@ -316,7 +316,8 @@ def test_reconstruction_origin_precedes_downstream_nan(monkeypatch):
         "improper_cavity", engine._failure_names[rank], "reconstruction", 1)
 
 
-@pytest.mark.parametrize(("x64", "size"), [(False, 1), (True, 32)])
+@pytest.mark.parametrize("x64", [False, True])
+@pytest.mark.parametrize("size", [1, 32])
 def test_root_with_undefined_merit_derivative_diverges(scalar_chart, x64, size):
     def mapping(arrays):
         value = jnp.sqrt(jnp.abs(arrays.messages))
@@ -359,7 +360,7 @@ def test_public_controller_reports_divergence_for_unusable_root_diagnostic(monke
     monkeypatch.setattr(outer_kernels, "_make_root_diagnostics",
                         lambda residual: lambda *args: (0., float("nan")))
     engine = engine_for("gfe")
-    result = engine.run(engine.init_state(), 128, tol=1e-8, outer_solver=mode)
+    result = engine.run(engine.init_state(), 128, tol=1e-8, outer_solver=mode, compute_root_gradient=True)
     assert result.status is RunStatus.DIVERGED
     assert result.termination_reason is Reason.NONFINITE_EVALUATION
     assert np.isnan(result.outer_gradient_norm)

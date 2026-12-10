@@ -285,6 +285,7 @@ def install(register, kernel, hostile):
                     centered_statistics=_compiled_statistics(
                         centered_prior_statistics if name == "gaussian" else centered_linear_statistics
                     ),
+                    exact_elimination_message=message,
                     moment_projections=frozenset({"gaussian_first_second"}),
                 ),
             )
@@ -304,4 +305,5 @@ def install(register, kernel, hostile):
     register(kernel(FACTOR_TYPES["gaussian_affine"], "cffg.gaussian.gaussian_affine", "1.0.0",
                     hostile=hostile, binding=GaussianBinding(
                         ("out",), affine, tuple(spec.key for spec in affine.values()), _pack(affine),
-                        affine_messages, affine_energy, GaussianConditioning("out", validate_observation))))
+                        affine_messages, affine_energy, GaussianConditioning("out", validate_observation),
+                        exact_elimination_message=affine_messages)))

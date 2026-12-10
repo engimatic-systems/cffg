@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 
 from cffg.core.ir import FACTOR_TYPES
-from cffg.kernel_bindings import DiscreteBinding, DiscreteMode, ParameterSpec
+from cffg.kernel_bindings import DiscreteBinding, DiscreteMode, FixedSupportBound, ParameterSpec
 
 
 def _shape(order):
@@ -55,6 +55,15 @@ def _bp(name):
     return DiscreteMode(message, energy)
 
 
+def _fixed_support_gain(name):
+    def gain(cards):
+        from cffg import rules
+        if rules.BP_UPDATES[name] is not getattr(rules, "bp_" + name):
+            return None
+        return max(1, 2 * (len(cards) - 1))
+    return gain
+
+
 def _vmp(name):
     def message(beliefs, params, cards, width):
         from cffg.rules import VMP_UPDATES
@@ -79,6 +88,7 @@ def install(register, kernel, hostile):
         spec = ParameterSpec(
             _shape(order), "logf", "probability_to_log", axis, permutation, True
         )
+        bp = _bp(name)
         register(
             kernel(
                 FACTOR_TYPES[name],
@@ -91,8 +101,9 @@ def install(register, kernel, hostile):
                     ("logf",),
                     _pack(role, spec),
                     lambda params, cards: params["logf"],
-                    _bp(name),
+                    bp,
                     _vmp(name),
+                    fixed_support_bound=FixedSupportBound(bp.message, _fixed_support_gain(name)),
                 ),
             )
         )
