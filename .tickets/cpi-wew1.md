@@ -28,4 +28,3 @@ This extends cff-y7bc. No further work identified.
 
 ## Definitions
 A contingent policy chooses later actions using earlier observations. A reachable history is a sequence of actions and observations with positive probability.
-
