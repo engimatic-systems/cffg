@@ -47,6 +47,7 @@ class StageLayout:
     stages: tuple[_Stage, ...]
     branches: tuple = ()
     width: int = 0
+    instruction_count: int = 0
 
 
 class StageTables(NamedTuple):
@@ -153,6 +154,26 @@ class StageTables(NamedTuple):
         return cls(
             StageLayout(tuple(compiled)),
             jax.device_put(np.concatenate(blocks) if blocks else np.empty(0, np.int32)),
+        )
+
+    @classmethod
+    def batch_stream(cls, stages):
+        """Pack a long directed pass without duplicating equal-shaped rule bodies."""
+        branches = {}
+        instructions, rows = [], []
+        offset = 0
+        for stage in stages:
+            key = stage.kind, stage.group, len(stage.rows)
+            selector = branches.setdefault(key, len(branches) + 1)
+            instructions.append((selector, offset))
+            rows.append(stage.rows)
+            offset += len(stage.rows)
+        addresses = np.concatenate((np.asarray(instructions).ravel(), *rows)).astype(
+            np.int32
+        )
+        return cls(
+            StageLayout((), tuple(branches), instruction_count=len(stages)),
+            jax.device_put(addresses),
         )
 
     @classmethod

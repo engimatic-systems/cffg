@@ -230,7 +230,12 @@ _colored_step = eqx.filter_jit(_colored_step)
 
 
 def exact_for_stages(arena, tables, stages, step, energy, stage_unroll_limit=4):
-    propagation = Partial(_propagate_rows, tables, StageTables.build(arena, stages, stage_unroll_limit))
+    if (arena.reservation is None and len(stages) > stage_unroll_limit
+            and all(isinstance(stage, BatchStage) for stage in stages)):
+        rows = StageTables.batch_stream(stages)
+    else:
+        rows = StageTables.build(arena, stages, stage_unroll_limit)
+    propagation = Partial(_propagate_rows, tables, rows)
     return _exact_operation(arena, tables, propagation, step, energy)
 
 
@@ -255,13 +260,25 @@ def _propagate_rows(tables, stages, messages, g_eta, g_lam, ef_eta, *observation
     failure = empty_failure()
     ranks = FailureRanks()
     if stages.layout.branches:
+        count = stages.layout.instruction_count
+        if count:
+            instructions = stages.indices[:2*count].reshape(count, 2)
+            row_bank = stages.indices[2*count:]
+        else:
+            instructions = stages.indices
+
         def branch(kind, index, size):
             def fire(operands):
-                buffers, row_ids = operands
-                row_ids = row_ids[:size]
-                rows = jnp.maximum(row_ids, 0)
+                buffers, operand = operands
+                if count:
+                    rows = jax.lax.dynamic_slice_in_dim(row_bank, operand[0], size)
+                    active = None
+                else:
+                    row_ids = operand[:size]
+                    rows = jnp.maximum(row_ids, 0)
+                    active = row_ids >= 0
                 update = _batch_stage_fn(arena, BatchStage(kind, index, rows), op, failures=ranks,
-                                         active=row_ids >= 0)
+                                         active=active)
                 *arrays, fact = update(*buffers[:4], *observations)
                 return (*arrays, first_failure(buffers[-1], fact))
             return fire
@@ -272,7 +289,7 @@ def _propagate_rows(tables, stages, messages, g_eta, g_lam, ef_eta, *observation
         def instruction(buffers, item):
             return jax.lax.switch(item[0], branches, (buffers, item[1:])), None
 
-        return jax.lax.scan(instruction, (messages, g_eta, g_lam, ef_eta, failure), stages.indices)[0]
+        return jax.lax.scan(instruction, (messages, g_eta, g_lam, ef_eta, failure), instructions)[0]
 
     for stage, plan, slots in stages.stages():
         if isinstance(stage, BatchStage):
