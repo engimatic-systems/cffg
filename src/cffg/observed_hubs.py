@@ -16,13 +16,16 @@ from cffg.schedule_program import make_exact_unit, make_propagate
 
 
 class ObservedHubs:
-    def __init__(self, arena, program, energy, bucket_policy, stage_unroll_limit):
+    def __init__(self, arena, program, energy, bucket_policy, stage_unroll_limit, *, operands=None):
         self.arena = arena
         self.bucket_policy = bucket_policy
         self.stage_unroll_limit = stage_unroll_limit
         self.raw_step = program.step
-        self.unpadded_colored_stages = len(program.schedule.stages) if bucket_policy == "none" else None
+        colored = len(program.schedule.stages)
+        limit_expansion = bucket_policy == "none" or (bucket_policy == "auto" and colored > stage_unroll_limit)
+        self.unpadded_colored_stages = colored if limit_expansion else None
         self.energy = energy
+        self.operands = operands
         self.nodes, self.links, _ = _island_nodes_and_links(arena)
         pairs = {
             int(slot): ("disc", gi, mi)
@@ -95,7 +98,7 @@ class ObservedHubs:
         schedule = Schedule("two_pass", reason="observed DATA: " + ", ".join(ports),
                             stages=stages, rounds=len(hubs) + len(forest))
         propagate = make_propagate(self.arena, stages, bucketed=self.bucket_policy == "bucketed")
-        unit = make_exact_unit(self.arena, propagate, self.raw_step, self.energy)
+        unit = make_exact_unit(self.arena, propagate, self.raw_step, self.energy, operands=self.operands)
         return schedule, eqx.filter_jit(unit)
 
     @cached_property

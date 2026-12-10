@@ -61,9 +61,10 @@ def build_schedule_program(
     make_sweep: Callable[[Arena, bool], Sweep],
     free_energy: FreeEnergy,
     bucket_policy: str = "auto",
+    operands=None,
 ) -> ScheduleProgram:
     """Compose existing sweeps and local executors without owning their math."""
-    raw_step = make_sweep(arena, False)
+    raw_step = make_sweep(arena, False) if operands is None else operands.operation(make_sweep, False)
     step = eqx.filter_jit(raw_step)
     if isinstance(selection, Schedule):
         if selection.kind != "flood":
@@ -90,7 +91,7 @@ def build_schedule_program(
             step,
             propagate=eqx.filter_jit(raw),
             exact_unit=eqx.filter_jit(
-                make_exact_unit(arena, raw, raw_step, free_energy, executors)
+                make_exact_unit(arena, raw, raw_step, free_energy, executors, operands=operands)
             ),
             bucketed=bucketed,
             scan_registerized=raw.scan_registerized,
@@ -109,7 +110,7 @@ def build_schedule_program(
         )
         prime = eqx.filter_jit(prime_raw)
     if schedule.kind == "mixed":
-        phase_step = make_sweep(arena, True)
+        phase_step = make_sweep(arena, True) if operands is None else operands.operation(make_sweep, True)
         if schedule.forest_stages:
             # Forest-only priming and reconstruction use the same stage tuple.
             reconstruct = (
@@ -217,9 +218,9 @@ def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, f
     a directed schedule) and scattering all of its outgoing roles."""
     if failures is None:
         failures = FailureIndex(arena)
+    rows = np.asarray(stage.rows, dtype=np.int32)
     if stage.kind == "disc":
         g = arena.groups[stage.group]
-        rows = stage.rows
         gather, scatter = np.asarray(g.gather[rows]), np.asarray(g.scatter[rows])
 
         def fn(messages, g_eta, g_lam, ef_eta, g_obs, g_mask, ef_obs, ef_mask, params):
@@ -236,7 +237,6 @@ def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, f
 
     if stage.kind == "ef":
         g = arena.ef_groups[stage.group]
-        rows = stage.rows
         gather, scatter = np.asarray(g.gather[rows]), np.asarray(g.scatter[rows])
         obs_rows = np.asarray(g.obs_rows[rows]) if g.obs_rows is not None else None
 
@@ -254,7 +254,6 @@ def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, f
         return fn
 
     g = arena.gauss_groups[stage.group]
-    rows = stage.rows
     gather, scatter = np.asarray(g.gather[rows]), np.asarray(g.scatter[rows])
     obs_rows = np.asarray(g.obs_rows[rows]) if g.obs_rows is not None else None
 
@@ -284,14 +283,7 @@ def make_support_check(
     NEG is the reserved log-zero value. No magnitude threshold is applied.
     Constraint parameters are current instance inputs, like factor potentials.
     """
-    by_card: dict[int, list[list[int]]] = {}
-    for e in arena.edges.values():
-        if not e.dim and not e.ef and not e.param_shape:
-            by_card.setdefault(e.card, []).append([e.slot0, e.slot1])
-    edge_buckets = [
-        (card, np.asarray(pairs, dtype=np.int64).reshape(-1, 2))
-        for card, pairs in sorted(by_card.items())
-    ]
+    edge_buckets = arena.support_slot_groups
 
     def check(messages, params):
         bad = jnp.asarray(False)
@@ -327,45 +319,45 @@ def make_exact_unit(
     raw_step: Sweep,
     raw_bfe: FreeEnergy,
     executors: ScheduledExecutors = SCHEDULED_EXECUTORS,
+    *, operands=None,
 ) -> ExactUnit:
     """Fuse propagation, certification, support and the supplied ledger.
 
     The unjitted stage pipeline and callbacks form one XLA computation.
     """
-    support_bad = make_support_check(arena, executors)
-    is_max = arena.semiring == "max"
+    check = (make_support_check(arena, executors) if operands is None
+             else operands.operation(make_support_check, executors))
+    return eqx.Partial(_exact, check, arena.semiring == "max", propagate, raw_step, raw_bfe)
 
-    def exact_unit(
-        messages, g_eta, g_lam, g_obs, g_mask, ef_eta, ef_obs, ef_mask, params
-    ):
-        pre_bad = support_bad(messages, params)
-        m, e, l, f, failure = propagate(
-            messages, g_eta, g_lam, ef_eta, g_obs, g_mask, ef_obs, ef_mask, params
-        )
-        vm, ve, vl, vf, _, _, certificate_failure = raw_step(
-            m, e, l, g_obs, g_mask, f, ef_obs, ef_mask, params, 0.0, False
-        )
-        failure = first_failure(
-            in_phase(failure, FailurePhase.PROPAGATION),
-            in_phase(certificate_failure, FailurePhase.CERTIFICATION),
-        )
-        delta = jnp.asarray(0.0, dtype=m.dtype)
-        rel = jnp.asarray(0.0, dtype=m.dtype)
-        for a, b in ((vm, m), (ve, e), (vl, l), (vf, f)):
-            if a.size:
-                diff = jnp.abs(a - b)
-                delta = jnp.maximum(delta, jnp.max(diff))
-                # Per-entry scaling prevents a huge Gaussian precision from
-                # widening the certificate for an unrelated discrete chain.
-                rel = jnp.maximum(rel, jnp.max(diff / (1.0 + jnp.abs(b))))
-        fe = (
-            jnp.asarray(jnp.nan, dtype=m.dtype)
-            if is_max
-            else raw_bfe(m, e, l, g_obs, g_mask, f, ef_obs, ef_mask, params)
-        )
-        return m, e, l, f, delta, rel, fe, pre_bad, support_bad(m, params), failure
 
-    return exact_unit
+def _exact(support_bad, is_max, propagate, raw_step, raw_bfe,
+           messages, g_eta, g_lam, g_obs, g_mask, ef_eta, ef_obs, ef_mask, params):
+    pre_bad = support_bad(messages, params)
+    m, e, l, f, failure = propagate(
+        messages, g_eta, g_lam, ef_eta, g_obs, g_mask, ef_obs, ef_mask, params
+    )
+    vm, ve, vl, vf, _, _, certificate_failure = raw_step(
+        m, e, l, g_obs, g_mask, f, ef_obs, ef_mask, params, 0.0, False
+    )
+    failure = first_failure(
+        in_phase(failure, FailurePhase.PROPAGATION),
+        in_phase(certificate_failure, FailurePhase.CERTIFICATION),
+    )
+    delta = jnp.asarray(0.0, dtype=m.dtype)
+    rel = jnp.asarray(0.0, dtype=m.dtype)
+    for a, b in ((vm, m), (ve, e), (vl, l), (vf, f)):
+        if a.size:
+            diff = jnp.abs(a - b)
+            delta = jnp.maximum(delta, jnp.max(diff))
+            # Per-entry scaling prevents a huge Gaussian precision from
+            # widening the certificate for an unrelated discrete chain.
+            rel = jnp.maximum(rel, jnp.max(diff / (1.0 + jnp.abs(b))))
+    fe = (
+        jnp.asarray(jnp.nan, dtype=m.dtype)
+        if is_max
+        else raw_bfe(m, e, l, g_obs, g_mask, f, ef_obs, ef_mask, params)
+    )
+    return m, e, l, f, delta, rel, fe, pre_bad, support_bad(m, params), failure
 
 
 def make_propagate(

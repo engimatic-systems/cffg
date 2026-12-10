@@ -70,3 +70,7 @@ Research question: which compilation boundaries must share operands? SchedulePro
 **2026-12-09T23:48:18Z**
 
 Replaced the categorical interpreter with device scans calling ScheduledExecutors. The three family rewire tests compare native propagation with the unrolled schedule under jax.no_tracing. Changed active-row counts and batched parameter edits also run under no_tracing. 500-block CPU planning at the release settings (budget 256, tol 1e-8) converged in 102 iterations, cold 20.47 s, warm median 3.889 s over three runs, zero derivative compilations. The standalone planning-stage harness measured zero new compilations over its 20 warmed edits; this measures stages only. Artifact: /tmp/cffg-293-stage-edits.json.
+
+**2026-12-10T00:10:07Z**
+
+The native sweep, physical ledger and ordinary support predicate now receive incidence tables through their existing numerical owners. Public Engine.run plus Engine.bfe under jax.no_tracing reuse a warmed exact solve after an actual parent rewire for noisy_max, additive_logit, and gaussian_affine. A two-member loopy Colony reuses the vmapped executable across parent rewires for both discrete families. Eleven independent fixtures compared the bucketed sweep and BFE with their unpadded counterparts, including parameter-edge learning, EF, hybrid GFE and recurrence. Forced slow selection: all five wide multi-parent and 33-sensor cases passed.

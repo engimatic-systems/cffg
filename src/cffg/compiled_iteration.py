@@ -266,7 +266,7 @@ class CompiledIteration:
         self.is_max = engine.arena.semiring == "max"
         self.objective = engine.objective if self.is_max else None
         self.allow_undefined = allows_initial_undefined_energy(engine.arena)
-        self._index_engine = engine if allow_indexed else None
+        self._index_engine = engine if allow_indexed and not engine._schedule_program.bucketed else None
         self._indexed = None
         loop = IterationLoop(step, prime, state_energy, support, self.is_max, self.allow_undefined)
         self.single = loop.single
@@ -288,7 +288,7 @@ class CompiledIteration:
 
     def _execute(self, state, tol, damp, n_iters, harden_last, *, batched):
         run = self.batch if batched else self.single
-        defer = self.is_max and 0 < harden_last < n_iters and tol.delta != -np.inf
+        defer = self.is_max and 0 < harden_last < n_iters and bool(tol.delta != -np.inf)
         p = run(state, tol, damp, n_iters=n_iters, harden_last=harden_last, defer_hard=defer)
         if defer:
             reason, residual = self._certified(p, batched=batched)

@@ -129,7 +129,7 @@ def test_rebuilt_engine_runs_and_reads_energy_without_retracing():
 
 
 @pytest.mark.parametrize("family", ["noisy_max", "additive_logit", "gaussian_affine"])
-def test_rewired_parent_roles_reuse_compiled_propagation(family):
+def test_rewired_parent_roles_reuse_compiled_engine_and_ledger(family):
     from copy import deepcopy
     from test_multiparent_discrete import model
     from test_multiparent_gaussian import gaussian_tree
@@ -147,44 +147,51 @@ def test_rewired_parent_roles_reuse_compiled_propagation(family):
         factor = edited.factors[name]
         edited.factors[name] = replace(factor, edges={**factor.edges, role: edge})
 
-    def propagation(t, policy):
+    def setup(t, policy):
         engine = Engine(compile_template(t, arrays=arrays), bucket_policy=policy)
         state = engine.init_state()
         if family == "gaussian_affine":
             state = engine.bind_data(state, {"data": np.array([.4, -.2])})
         assert engine._schedule_program.bucketed == (policy == "bucketed")
         assert engine.schedule.kind == "two_pass"
-        return engine._propagate, (state.messages, state.g_eta, state.g_lam, state.ef_eta,
-                                   state.g_obs, state.g_mask, state.ef_obs, state.ef_mask, state.params)
+        return engine, state
 
-    baseline, args = propagation(template, "bucketed")
-    before = baseline(*args)
-    reference, args = propagation(edited, "none")
-    expected = reference(*args)
-    assert any(not np.array_equal(a, b) for a, b in zip(before[:4], expected[:4], strict=True))
-    updated, args = propagation(edited, "bucketed")
+    def solve(engine, state):
+        result = engine.run(state, 8, tol=1e-8)
+        assert result.status == RunStatus.CONVERGED
+        return result.state, engine.bfe(result.state)
+
+    before, _ = solve(*setup(template, "bucketed"))
+    expected, expected_energy = solve(*setup(edited, "none"))
+    fields = ("messages", "g_eta", "g_lam", "ef_eta")
+    assert any(not np.array_equal(getattr(before, f), getattr(expected, f)) for f in fields)
+    updated, state = setup(edited, "bucketed")
     with jax.no_tracing():
-        actual = updated(*args)
-    for x, y in zip(jax.tree.leaves(actual), jax.tree.leaves(expected), strict=True):
-        np.testing.assert_allclose(x, y, atol=1e-10)
+        actual, energy = solve(updated, state)
+    assert energy == pytest.approx(expected_energy)
+    for field in fields:
+        np.testing.assert_allclose(getattr(actual, field), getattr(expected, field), atol=1e-10)
 
 
 @pytest.mark.parametrize("family", ["noisy_max", "additive_logit"])
-def test_bucketed_colony_runs_edited_parameters_without_compiling(family):
+def test_bucketed_colony_rewires_parents_without_compiling(family):
     from cffg.colony import Colony
     from test_multiparent_discrete import model
     t, a, _ = model(family, loopy=True)
 
-    def replicas(shift):
+    def replicas(template):
         colony = Colony(bucket_policy="bucketed")
-        for prior in ([.85-shift, .15+shift], [.35+shift, .65-shift]):
-            colony.spawn(t, {**a, "prior_a/statistic": np.array(prior)})
+        for prior in ([.85, .15], [.35, .65]):
+            colony.spawn(template, {**a, "prior_a/statistic": np.array(prior)})
         engine, = colony.engines.values()
         assert engine._schedule_program.bucketed and engine.schedule.kind == "colored"
         return colony
 
-    baseline = replicas(0).run(80, tol=1e-8)
-    edited = replicas(.12)
+    baseline = replicas(t).run(80, tol=1e-8)
+    factor = t.factors["y_factor"]
+    edges = {**factor.edges, "x0": factor.edges["x2"], "x2": factor.edges["x0"]}
+    rewired = replace(t, factors={**t.factors, factor.name: replace(factor, edges=edges)})
+    edited = replicas(rewired)
     reference = {i: edited.engines[item.key].run(item.state, 80, tol=1e-8)
                  for i, item in edited.instances.items()}
     with jax.no_tracing():

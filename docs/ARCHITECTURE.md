@@ -2518,13 +2518,16 @@ discarding a joint correlation. Exact joint rollover remains the separate
     sweep.
   - With `bucket_policy="bucketed"`, ScheduleProgram batches ordinary stages
     through the same local executors as flooding. Equal-width runs of one
-    group scan dynamic address tables on device. The member capacity rounds up
+    group scan dynamic address tables on device. Longer interleaved sequences
+    dispatch to their registered batches in one device scan. The member capacity rounds up
     to a power of two. Inactive rows read valid inputs, drop every scatter and
     contribute no failure facts. Existing specialized scans and the synchronous
     mixed phase keep their registered updates. Both the device candidate and
     Colony can trace the resulting program. The public state keeps its compact
-    shape. The fused solver and ledger reuse matching static layouts, while
-    individual batch kernels specialize on the registered rule and padded shapes.
+    shape. The fused sweep, support check, and scalar ledger take the graph
+    incidence tables as device operands. Rewiring a parent can reuse a whole
+    solve when its registered rules, operand shapes, and control flow match.
+    Edits that change those signatures can compile new executables.
     The default fixed-topology policy keeps unrolled batch stages.
   - mixed (iterative structures present — vmp beads, GFE composites, hard
     constraints, hybrid mixtures, recurrence links, gaussian_prec): each

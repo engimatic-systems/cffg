@@ -404,7 +404,8 @@ For reusable structure:
   A new rule, shape, or enclosing program layout can require compilation.
   `bucket_policy="none"` requests unpadded stages and keeps the original
   colored schedule if DATA conditioning would expand a plan beyond
-  `stage_unroll_limit` (default 4).
+  `stage_unroll_limit` (default 4). The default policy also avoids expanding
+  an unrolled colored schedule that already exceeds that limit.
 - The exact schedule recognizes repeated discrete HMM slices with square transition
   and emission matrices, ternary state equalities, and DATA emission ports. Its
   forward and backward scans return every directed message for the usual

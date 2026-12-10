@@ -585,6 +585,22 @@ class Arena(ImmutableRecord):
         ]
 
     @property
+    def support_slot_groups(self):
+        by_card = {}
+        for edge in self.edges.values():
+            if not edge.dim and not edge.ef and not edge.param_shape:
+                by_card.setdefault(edge.card, []).append((edge.slot0, edge.slot1))
+        return tuple((card, np.asarray(pairs, dtype=np.int64)) for card, pairs in sorted(by_card.items()))
+
+    @property
+    def gaussian_entropy_groups(self):
+        slots = {self.edges[name].slot0: row for name, row in self.gaussian_taps.items()}
+        return tuple(
+            (dim, pairs, np.asarray([slots.get(int(pair[0]), -1) for pair in pairs]) if slots else None)
+            for dim, pairs in self.gauss_interior
+        )
+
+    @property
     def delta_slot_groups(self) -> list[tuple[int, np.ndarray]]:
         """Delta-constrained logical slot pairs grouped by cardinality."""
         if not len(self.delta_pairs):

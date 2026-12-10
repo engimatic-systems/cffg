@@ -38,14 +38,19 @@ class Layout:
     callbacks: tuple = field(compare=False)
 
 
-def programs(arena, selection, policy, factory):
-    # Numeric defaults belong to each instance. Fused sweeps and the ledger
-    # consume State.params, so caching their closures needs only the layout.
-    structure = replace(arena, log_params={})
+def registered_callbacks():
     registries = (rules.BP_UPDATES, rules.NODE_ENERGIES, rules.VMP_UPDATES, rules.VMP_ENERGIES,
                   kernels.KERNELS)
     callbacks = tuple((name, fn) for registry in registries for name, fn in registry.items())
     callbacks += (("gaussian equality", gauss.equality_messages),)
+    return callbacks
+
+
+def programs(arena, selection, policy, factory):
+    # Numeric defaults belong to each instance. Fused sweeps and the ledger
+    # consume State.params, so caching their closures needs only the layout.
+    structure = replace(arena, log_params={})
+    callbacks = registered_callbacks()
     signature = (_key(structure), _key(selection), jax.config.x64_enabled,
                  tuple((k, id(v)) for k, v in callbacks))
     return _build(Layout(signature, structure, selection, callbacks), policy, factory)

@@ -64,7 +64,8 @@ class OuterKernelProvider:
 
         indices = tuple((i0, i1) for i0, i1, _ in hard_blocks)
         hard_key = _hard_signature(hard_blocks)
-        key = (structural_signature(chart), hard_key, id(iter_step), id(reconstruct), capacity, trust, ledger)
+        control = (id(trust), id(ledger)) if trust is not None else None
+        key = (structural_signature(chart), hard_key, id(iter_step), id(reconstruct), capacity, control)
         if key not in self.stages:
             if trust is None:
                 mapping = RootMap(iter_step, reconstruct, indices)

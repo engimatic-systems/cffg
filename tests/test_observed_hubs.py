@@ -136,8 +136,10 @@ def test_packed_forest_preserves_parameter_precision_and_exact_zero_arithmetic()
 def test_opt_out_avoids_expanding_the_unrolled_conditioned_schedule():
     t, a, _ = shared_sensor(np.eye(2), np.eye(2))
     arena = compile_template(t, arrays=a)
-    packed = Engine(arena, stage_unroll_limit=0)
+    packed = Engine(arena)
+    fixed = Engine(arena, stage_unroll_limit=0)
     unpadded = Engine(arena, bucket_policy="none", stage_unroll_limit=0)
     state = packed.bind_data(packed.init_state(), {"X": 1})
     assert len(packed.schedule_for(state).stages) >= len(unpadded.schedule.stages)
     assert unpadded.schedule_for(state) is unpadded.schedule
+    assert fixed.schedule_for(state) is fixed.schedule

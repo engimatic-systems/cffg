@@ -36,7 +36,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import replace
-from functools import cached_property
+from functools import cached_property, lru_cache, partial
 from math import isfinite
 from typing import Literal
 
@@ -115,17 +115,22 @@ from cffg.schedule import Schedule, eliminated_slot_sets
 from cffg.observed_hubs import ObservedHubs
 from cffg.execution.bucketed import validate_policy
 from cffg.iteration_checks import make_iteration_support
-from cffg.execution.layout_cache import programs as shared_programs
+from cffg.execution.layout_cache import programs as shared_programs, registered_callbacks
+from cffg.execution.operands import Operands
 from cffg.schedule_program import ScheduleProgram, build_schedule_program
 
 
 def _programs(arena, schedule, policy):
-    energy = _make_bfe(arena)
+    operands = Operands.from_arena(arena, registered_callbacks()) if policy == "bucketed" else None
+    energy = _make_bfe(arena) if operands is None else operands.operation(_make_bfe)
+    support = make_iteration_support(arena) if operands is None else operands.operation(make_iteration_support)
     program = build_schedule_program(
         arena, schedule, SCHEDULED_EXECUTORS,
-        make_sweep=make_sweep, free_energy=energy, bucket_policy=policy,
+        make_sweep=make_sweep, free_energy=energy, bucket_policy=policy, operands=operands,
     )
-    return program, eqx.filter_jit(energy), make_iteration_support(arena)
+    energy = eqx.filter_jit(energy)
+    observed = lru_cache(maxsize=4)(partial(ObservedHubs, arena, program, energy, policy, operands=operands))
+    return program, energy, support, observed
 
 
 class Engine:
@@ -191,16 +196,17 @@ class Engine:
                 )
             )
         if bucket_policy != "none":
-            program, self._bfe, self._iteration_support = shared_programs(arena, schedule, bucket_policy, _programs)
+            artifacts = shared_programs(arena, schedule, bucket_policy, _programs)
         else:
-            program, self._bfe, self._iteration_support = _programs(arena, schedule, bucket_policy)
+            artifacts = _programs(arena, schedule, bucket_policy)
+        program, self._bfe, self._iteration_support, observed = artifacts
         self._ledger = ObjectiveLedger(arena, self._bfe)
         self._schedule_program = program
         self.schedule = program.schedule
         self._observed_hubs = None
         if (cut_observed_data and schedule == "auto" and program.schedule.kind == "colored"
                 and arena.data_slots and not arena.gauss_groups and not arena.ef_groups):
-            hubs = ObservedHubs(arena, program, self._bfe, bucket_policy, stage_unroll_limit)
+            hubs = observed(stage_unroll_limit)
             if hubs.ports:
                 self._observed_hubs = hubs
         self._step = program.step
