@@ -107,3 +107,7 @@ Full compiler branch validation on code head 3bef9b6 passed all 3,605 selected t
 **2026-12-09T18:55:44Z**
 
 The combined five-ticket gate passed all 3,655 selected tests in 705.536 s at 4ef605b. Three additional serial fresh-process perception runs on the final code measured +46.77, +39.98, and +31.22 MiB RSS, with zero new compilations apiece. With the original idle measurement (+36.31 MiB), three of four exceeded the original 32 MiB cap. The observed excess reached 14.77 MiB. PR #292 and the combined draft #293 present both release decisions. Keep this ticket in progress pending Cooper’s preferred RSS limit and 500-block planning cold/warm disposition.
+
+**2026-12-10T00:21:02Z**
+
+The PR 293 dashboard on 23f3e50 passed all 3,660 non-slow cases in 591.867 s (four workers). Five opt-in wide cases also passed. Final default 500-block planning: 102 iterations, zero solver compilations, cold 20.495 s, warm median 3.971 s, against 3.98 s fixed-topology baseline. The stage-only planning harness with representative revisions 0 and 2 warmed recorded 2 further XLA compilations; earlier full-revision prewarming answered a different question. See benchmark_stage_edits.py and benchmark_wide_compiler.py.

@@ -74,3 +74,7 @@ Replaced the categorical interpreter with device scans calling ScheduledExecutor
 **2026-12-10T00:10:07Z**
 
 The native sweep, physical ledger and ordinary support predicate now receive incidence tables through their existing numerical owners. Public Engine.run plus Engine.bfe under jax.no_tracing reuse a warmed exact solve after an actual parent rewire for noisy_max, additive_logit, and gaussian_affine. A two-member loopy Colony reuses the vmapped executable across parent rewires for both discrete families. Eleven independent fixtures compared the bucketed sweep and BFE with their unpadded counterparts, including parameter-edge learning, EF, hybrid GFE and recurrence. Forced slow selection: all five wide multi-parent and 33-sensor cases passed.
+
+**2026-12-10T00:21:52Z**
+
+A fresh CPU process warmed one 3/5-parent additive_logit tree, then rebuilt it after each of 20 distinct parent permutations. All 21 public run+BFE evaluations converged with distinct physical energies. The edits caused zero new XLA compilations and +0.25 MiB net RSS. This measures new wiring at a fixed native signature. Receipt: ~/agent-share/pr285/pr293-parent-rewires.json.
