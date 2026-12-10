@@ -111,3 +111,7 @@ The combined five-ticket gate passed all 3,655 selected tests in 705.536 s at 4e
 **2026-12-10T00:21:02Z**
 
 The PR 293 dashboard on 23f3e50 passed all 3,660 non-slow cases in 591.867 s (four workers). Five opt-in wide cases also passed. Final default 500-block planning: 102 iterations, zero solver compilations, cold 20.495 s, warm median 3.971 s, against 3.98 s fixed-topology baseline. The stage-only planning harness with representative revisions 0 and 2 warmed recorded 2 further XLA compilations; earlier full-revision prewarming answered a different question. See benchmark_stage_edits.py and benchmark_wide_compiler.py.
+
+**2026-12-10T00:25:42Z**
+
+The review changes for native stages, root certification and warm fixed-topology planning are on PR 293. Rebuilt, same-signature graphs pass the whole-solve zero-compilation checks. The previous memory budget with two wide-model warmups is still open: cff-w74u has the first-pass and warmed replay measurements, plus the next affected surface. Keep this ticket in progress for the first encounter with new native shapes.
