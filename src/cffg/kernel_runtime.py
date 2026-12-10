@@ -4,8 +4,8 @@ These adapters never gather from a global message arena. In particular a
 registerized scan can call them with its existing small local carry blocks.
 """
 
-from dataclasses import replace
-from functools import partial
+from dataclasses import dataclass, replace
+from functools import lru_cache, partial
 
 import jax
 import jax.numpy as jnp
@@ -92,20 +92,54 @@ def discrete_readout(group, incoming, params):
     return values
 
 
-def validate_discrete_shapes(group, packed, semiring):
-    """Abstract evaluation at compilation; no callback sees concrete data.
+@dataclass(frozen=True, eq=False)
+class KernelIdentity:
+    kernel: object
 
-    Structural declarations and host packing remain JAX-independent. This
-    numerical check is imported only when compiling an executable arena.
-    It validates every declared mode, not only the model's current bead.
-    """
-    params = {
-        key: jax.ShapeDtypeStruct(
-            value.shape, jax.dtypes.canonicalize_dtype(value.dtype)
-        )
-        for key, value in packed.items()
-    }
-    dtype = jax.dtypes.canonicalize_dtype(np.float64)
+    def __hash__(self):
+        return id(self.kernel)
+
+    def __eq__(self, other):
+        return isinstance(other, KernelIdentity) and self.kernel is other.kernel
+
+    @property
+    def binding(self):
+        return self.kernel.binding
+
+
+@dataclass(frozen=True)
+class _AbstractGroup:
+    kernel: KernelIdentity
+    name: str
+    roles: tuple
+    members: range
+    cards: tuple = ()
+    dims: tuple = ()
+    mode: str = "bp"
+    observed_role: int | None = None
+    taps: tuple = ()
+
+    @property
+    def observed_dim(self):
+        return self.dims[self.observed_role]
+
+
+def _abstract_parameters(packed):
+    return tuple((key, jax.ShapeDtypeStruct(value.shape, jax.dtypes.canonicalize_dtype(value.dtype)))
+                 for key, value in sorted(packed.items()))
+
+
+def validate_discrete_shapes(group, packed, semiring):
+    """Validate all declared modes once per binding, dtype and packed shape."""
+    abstract = _AbstractGroup(KernelIdentity(group.kernel), group.type, group.roles,
+                              range(len(group.members)), cards=group.cards)
+    _check_discrete_shapes(abstract, _abstract_parameters(packed), semiring,
+                           jax.dtypes.canonicalize_dtype(np.float64))
+
+
+@lru_cache(maxsize=512)
+def _check_discrete_shapes(group, parameters, semiring, dtype):
+    params = dict(parameters)
     m, r, width = len(group.members), len(group.cards), max(group.cards)
     if group.kernel.binding.supported is None:
         jax.eval_shape(lambda p: discrete_potential(group, p), params)
@@ -218,13 +252,14 @@ def gaussian_readout(
 
 
 def validate_gaussian_shapes(group, packed):
-    params = {
-        key: jax.ShapeDtypeStruct(
-            value.shape, jax.dtypes.canonicalize_dtype(value.dtype)
-        )
-        for key, value in packed.items()
-    }
-    dtype = jax.dtypes.canonicalize_dtype(np.float64)
+    abstract = _AbstractGroup(KernelIdentity(group.kernel), group.type, group.roles,
+                              range(len(group.members)), dims=group.dims, observed_role=group.observed_role)
+    _check_gaussian_shapes(abstract, _abstract_parameters(packed), jax.dtypes.canonicalize_dtype(np.float64))
+
+
+@lru_cache(maxsize=512)
+def _check_gaussian_shapes(group, parameters, dtype):
+    params = dict(parameters)
     m, r, width = len(group.members), len(group.roles), max(group.dims)
     eta = jax.ShapeDtypeStruct((m, r, width), dtype)
     precision = jax.ShapeDtypeStruct((m, r, width, width), dtype)

@@ -1,6 +1,6 @@
 """Indexed sum-product contractions for sparse built-in transition tables."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import prod
 from weakref import WeakValueDictionary
 
@@ -33,6 +33,7 @@ def has_indexable_transition(arena):
     return any(_eligible_group(group) for group in arena.groups)
 
 
+@jax.tree_util.register_dataclass
 @dataclass(frozen=True)
 class _Atoms:
     indices: tuple[np.ndarray, ...]
@@ -45,9 +46,10 @@ class _Atoms:
         return tuple(rows[factors[broadcast], role, self.indices[role]] for role in roles)
 
 
+@jax.tree_util.register_dataclass
 @dataclass(frozen=True)
 class _IndexedTransition:
-    cards: tuple[int, ...]
+    cards: tuple[int, ...] = field(metadata={"static": True})
     joint: _Atoms
     outputs: tuple[_Atoms, ...]
 
@@ -126,7 +128,7 @@ class _IndexedTransition:
         return jnp.where(valid, efrules.CATEGORICAL.energy(joint, factor), jnp.nan)
 
     def zero_support(self, incoming):
-        factors = np.arange(self.joint.present.shape[0])[:, None]
+        factors = jnp.arange(self.joint.present.shape[0])[:, None]
         support = jnp.asarray(self.joint.present)
         for role, values in enumerate(incoming):
             support &= values[factors, self.joint.indices[role]]
@@ -147,7 +149,7 @@ class IndexedTransitions:
             path = dict(group.parameter_paths)["logf"]
             dense = np.asarray(arena.log_params[path], dtype=dtype)
             if (plan := _IndexedTransition.pack(dense)) is not None:
-                self._groups[group.name] = (group, plan)
+                self._groups[group.name] = plan
                 self._values[path] = dense
 
     def __bool__(self):
@@ -175,21 +177,26 @@ class IndexedTransitions:
                 self._matches[key] = value
         return True
 
-    def _plan(self, group):
-        selected = self._groups.get(group.name)
-        return selected[1] if selected and selected[0] is group else None
+    def operands(self):
+        return IndexedRules(jax.device_put({name: plan for name, plan in self._groups.items()}))
+
+
+@jax.tree_util.register_dataclass
+@dataclass(frozen=True)
+class IndexedRules:
+    groups: dict
 
     def message(self, group, incoming, params, reduction):
-        if (plan := self._plan(group)) is not None:
+        if (plan := self.groups.get(group.name)) is not None:
             return ExecutionDelta(plan.messages(incoming))
         return SCHEDULED_EXECUTORS.discrete(group, incoming, params, reduction)
 
     def energy(self, group, incoming, params):
-        if (plan := self._plan(group)) is not None:
+        if (plan := self.groups.get(group.name)) is not None:
             return plan.energy(incoming)
         return discrete_energy(group, incoming, params)
 
     def zero_support(self, group, incoming, params):
-        if (plan := self._plan(group)) is not None:
+        if (plan := self.groups.get(group.name)) is not None:
             return plan.zero_support(incoming)
         return SCHEDULED_EXECUTORS.discrete_zero_support(group, incoming, params)

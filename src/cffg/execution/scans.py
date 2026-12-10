@@ -106,31 +106,17 @@ def _classify_scan(arena: Arena, stage):
     return plans
 
 
-def _registerized_scan_fn(
-    arena: Arena, stage, plans, op, executors=SCHEDULED_EXECUTORS
-):
-    """Registerized executor: the scan carries only the small message blocks
-    that cross steps; pre-stage inputs are prefetched [S, ...] tensors,
-    outputs are stacked by the scan and scattered into the flat arrays once
-    at the end. This is the executor that makes a chain cost what a
-    hand-written ``lax.scan`` smoother costs — no dynamic gather/scatter on
-    the flat arena inside the loop."""
-    elems = stage.elems
-    failures = FailureIndex(arena)
-    metas = []
-    for ei, elem in enumerate(elems):
-        g = _scan_group_of(arena, elem)
-        ga, sc = g.gather[elem.rows], g.scatter[elem.rows]  # [S, m, R]
-        metas.append((elem, g, ga, sc))
+def _col_plans(plan, m):
+    if plan[0] == "mix":
+        return plan[1]
+    if plan[0] == "table":
+        return (("s",),) * m
+    _, we, wr, d = plan
+    return tuple(("r", we, wr, wc, d) for wc in range(m))
 
-    def _col_plans(plan, m):
-        if plan[0] == "mix":
-            return plan[1]
-        if plan[0] == "table":
-            return (("s",),) * m
-        _, we, wr, d = plan
-        return tuple(("r", we, wr, wc, d) for wc in range(m))
 
+
+def register_slots(metas, plans):
     # Carried registers: (we, wr) consumed with d=1 anywhere. Their step-0
     # value is the pre-stage message at each reader's first gather slot;
     # unread entries default to the writer's own step-0 slots (any finite
@@ -145,6 +131,29 @@ def _registerized_scan_fn(
                         _, _, _, we_sc = metas[cp[1]]
                         reg_init_slots[key] = we_sc[0, :, cp[2]].copy()
                     reg_init_slots[key][cp[3]] = ga[0, c, r]
+
+    return reg_init_slots
+
+
+def _registerized_scan_fn(
+    arena: Arena, stage, plans, op, executors=SCHEDULED_EXECUTORS, *, failures=None, initial_slots=None
+):
+    """Registerized executor: the scan carries only the small message blocks
+    that cross steps; pre-stage inputs are prefetched [S, ...] tensors,
+    outputs are stacked by the scan and scattered into the flat arrays once
+    at the end. This is the executor that makes a chain cost what a
+    hand-written ``lax.scan`` smoother costs — no dynamic gather/scatter on
+    the flat arena inside the loop."""
+    elems = stage.elems
+    if failures is None:
+        failures = FailureIndex(arena)
+    metas = []
+    for ei, elem in enumerate(elems):
+        g = _scan_group_of(arena, elem)
+        ga, sc = g.gather[elem.rows], g.scatter[elem.rows]  # [S, m, R]
+        metas.append((elem, g, ga, sc))
+
+    reg_init_slots = register_slots(metas, plans) if initial_slots is None else initial_slots
 
     def fn(messages, g_eta, g_lam, ef_eta, g_obs, g_mask, ef_obs, ef_mask, params):
         xs = []
@@ -355,14 +364,15 @@ def _scan_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, fu
     return fn
 
 
-def _flat_scan_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS):
+def _flat_scan_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, failures=None):
     """Fallback ScanStage executor: S structurally identical rounds as one
     ``lax.scan`` over the flat arrays. All flat value indices are
     precomputed [S, ...] tables fed through the scan inputs, so
     trace/compile cost is O(1) in S while the executed work stays the same
     as the unrolled rounds."""
     metas, xs = [], []
-    failures = FailureIndex(arena)
+    if failures is None:
+        failures = FailureIndex(arena)
     for elem in stage.elems:
         if elem.kind == "disc":
             g = arena.groups[elem.group]

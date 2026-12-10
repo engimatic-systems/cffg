@@ -57,6 +57,8 @@ from cffg.execution import (
     parameters as _parameters,
 )
 from cffg.execution.owners import SCHEDULED_EXECUTORS
+from cffg.arena_tables import ArenaTables
+from cffg.execution.shared import belief_energy
 from cffg.execution.synchronous import make_sweep
 from cffg.execution.transport import _disc_both as _disc_both  # noqa: PLC0414
 from cffg.execution.transport import _disc_rows as _disc_rows  # noqa: PLC0414
@@ -92,7 +94,7 @@ from cffg.readouts import sensing as _sensing_readouts
 from cffg.readouts.selection import EdgeSelection
 from cffg.readouts.types import DirichletMarginal as DirichletMarginal  # noqa: PLC0414
 from cffg.readouts.types import EfMarginal as EfMarginal  # noqa: PLC0414
-from cffg.runtime_checks import StateChecks, state_is_finite
+from cffg.runtime_checks import state_is_finite
 from cffg.runtime_types import (
     InferenceError as InferenceError,  # noqa: PLC0414
 )
@@ -112,7 +114,7 @@ from cffg.runtime_types import (
     _replace as _replace,  # noqa: PLC0414
 )
 from cffg.schedule import Schedule, eliminated_slot_sets
-from cffg.schedule_program import ScheduleProgram, build_schedule_program
+from cffg.schedule_program import ScheduleProgram, build_schedule_program, iteration_support
 
 
 class Engine:
@@ -151,6 +153,8 @@ class Engine:
         if not 0.0 < mu3_min_ess_fraction <= 1.0:
             raise ValueError("mu3_min_ess_fraction must be in (0, 1]")
         self.arena = arena
+        self._schedule_selection = schedule
+        self._alternate_engines = {}
         self._failure_names = FailureIndex(arena).names
         self._state_lifecycle = StateLifecycle(arena)
         for group in arena.groups:
@@ -173,12 +177,12 @@ class Engine:
                     },
                 )
             )
-        raw_bfe = _make_bfe(arena)
-        self._ledger = ObjectiveLedger(arena, raw_bfe)
-        self._bfe = eqx.filter_jit(raw_bfe)
+        self.tables = ArenaTables.from_arena(arena)
+        self._bfe = jax.tree_util.Partial(belief_energy, self.tables)
+        self._ledger = ObjectiveLedger(arena, self._bfe)
         program = build_schedule_program(
             arena, schedule, SCHEDULED_EXECUTORS,
-            make_sweep=make_sweep, free_energy=raw_bfe,
+            make_sweep=make_sweep, free_energy=self._bfe, tables=self.tables,
         )
         self._schedule_program = program
         self.schedule = program.schedule
@@ -195,7 +199,6 @@ class Engine:
         )
         self._outer_kernels = OuterKernelProvider()
         self._outer_kernel_cache = self._outer_kernels.cache
-        self._checks = StateChecks(arena)
         self.directed_chain_plan = recognize_directed_chain(arena) if schedule == "auto" else None
         self._directed = (DirectedChain(arena, self.directed_chain_plan)
                           if self.directed_chain_plan is not None else None)
@@ -402,6 +405,7 @@ class Engine:
         outer_solver: str = "auto",
         compute_root_gradient: bool = False,
         lint: bool = False,
+        schedule: str | None = None,
     ) -> RunResult:
         """Flood up to ``n_iters`` sweeps and return explicit termination data.
 
@@ -452,6 +456,19 @@ class Engine:
         the elementwise dtype-scaled mixed absolute/relative certificate
         (also with ``tol=None`` — the schedule proves the fixed point, so no
         sweep budget applies)."""
+        if schedule is not None and schedule != self._schedule_selection:
+            if schedule not in ("auto", "flood", "two_pass"):
+                raise ValueError(f"unknown schedule {schedule!r}")
+            if schedule not in self._alternate_engines:
+                self._alternate_engines[schedule] = Engine(
+                    self.arena, schedule, mu3_samples=self.mu3_samples,
+                    mu3_min_ess_fraction=self.mu3_min_ess_fraction,
+                )
+            return self._alternate_engines[schedule].run(
+                state, n_iters, tol=tol, damp=damp, harden_last=harden_last,
+                outer_solver=outer_solver, compute_root_gradient=compute_root_gradient, lint=lint,
+            )
+
         if n_iters < 0:
             raise ValueError("n_iters must be non-negative")
         if outer_solver not in ("auto", "trust_region", "compiled_trust_region", "picard"):
@@ -624,7 +641,7 @@ class Engine:
         return state_is_finite(state)
 
     def _has_zero_support(self, state: State) -> bool:
-        return self._checks.has_zero_support(state)
+        return bool(iteration_support(self.tables, state))
 
     # -- readouts ---------------------------------------------------------
 

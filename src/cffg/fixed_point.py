@@ -24,6 +24,7 @@ class RootContext(NamedTuple):
     params: Mapping[str, jax.Array]
     hard_values: tuple[jax.Array, ...] = ()
     metrics: ChartMetrics | None = None
+    execution: object = None
 
 
 def root_context(chart: OuterChart, state: State, hard_values=()) -> RootContext:

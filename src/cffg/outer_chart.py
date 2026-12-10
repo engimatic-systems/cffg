@@ -58,6 +58,10 @@ class OuterChart:
     ef_shape: tuple[int, ...]
 
     @property
+    def face(self):
+        return self.program.tables.face
+
+    @property
     def size(self) -> int:
         return self.block_slices[-1][1] if self.block_slices else 0
 
@@ -71,10 +75,10 @@ class OuterChart:
         return self.program.metrics(self)
 
     def pack(self, arrays: OuterArrays, metrics=None) -> jax.Array:
-        return self.program.pack(arrays, self.metrics if metrics is None else metrics)
+        return self.program.tables.pack(arrays, self.metrics if metrics is None else metrics)
 
     def unpack(self, coordinates, base=None, metrics=None) -> OuterArrays:
-        return self.program.unpack(coordinates, self.base if base is None else base,
+        return self.program.tables.unpack(coordinates, self.base if base is None else base,
                                    self.metrics if metrics is None else metrics)
 
 

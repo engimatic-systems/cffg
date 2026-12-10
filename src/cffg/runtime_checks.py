@@ -45,18 +45,9 @@ class StateChecks:
     edge_groups: tuple[tuple[int, FrozenArray], ...] = field(init=False, repr=False)
 
     def __post_init__(self):
-        by_card: dict[int, list[list[int]]] = {}
-        for edge in self.arena.edges.values():
-            if not edge.dim and not edge.ef and not edge.param_shape:
-                by_card.setdefault(edge.card, []).append([edge.slot0, edge.slot1])
-        object.__setattr__(
-            self,
-            "edge_groups",
-            tuple(
-                (card, FrozenArray(np.asarray(pairs, dtype=np.int64).reshape(-1, 2)))
-                for card, pairs in sorted(by_card.items())
-            ),
-        )
+        object.__setattr__(self, "edge_groups", tuple(
+            (card, FrozenArray(pairs)) for card, pairs in self.arena.support_slot_groups
+        ))
 
     def has_zero_support(self, state: State) -> bool:
         """Whether an edge or ordinary factor belief has empty exact support.

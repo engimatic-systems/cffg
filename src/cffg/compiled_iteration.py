@@ -2,7 +2,10 @@
 
 from dataclasses import replace
 from functools import partial
+from collections.abc import Callable
 from typing import NamedTuple
+
+import equinox as eqx
 
 import jax
 import jax.numpy as jnp
@@ -10,10 +13,12 @@ import numpy as np
 
 from cffg.failure_facts import FailureAt, FailurePhase, empty_failure, empty_failure_at, record_failure
 from cffg.execution.indexed_transition import IndexedTransitions, has_indexable_transition
+from cffg.execution.failures import FailureRanks
 from cffg.execution.owners import SCHEDULED_EXECUTORS
 from cffg.execution.synchronous import make_sweep
 from cffg.iteration import allows_initial_undefined_energy
 from cffg.iteration_checks import make_iteration_support
+from cffg.schedule_program import iteration_support
 from cffg.iteration_tolerance import energy_within, tolerance
 from cffg.iteration_types import IterationOutcome, IterationReason as Reason
 from cffg.ledger import make_belief_energy
@@ -77,26 +82,34 @@ def _host_outcome(state, p):
     )
 
 
-class CompiledIteration:
-    """One cached scalar loop, vectorized over independent Colony members."""
+def _evaluate_state(energy, state):
+    return energy(state.messages, state.g_eta, state.g_lam, state.g_obs, state.g_mask,
+                  state.ef_eta, state.ef_obs, state.ef_mask, state.params)
 
-    def __init__(self, engine, hooks, *, executors=SCHEDULED_EXECUTORS, allow_indexed=True):
-        self.hooks = hooks
-        self.step, self.prime, energy, override_energy, _ = hooks
-        self.bad_support = make_iteration_support(engine.arena, executors)
-        self.energy = override_energy or (lambda s: energy(
-            s.messages, s.g_eta, s.g_lam, s.g_obs, s.g_mask,
-            s.ef_eta, s.ef_obs, s.ef_mask, s.params,
-        ))
-        self.is_max = engine.arena.semiring == "max"
-        self.objective = engine.objective if self.is_max else None
-        self.allow_undefined = allows_initial_undefined_energy(engine.arena)
-        self._index_engine = engine if allow_indexed else None
-        self._indexed = None
-        controls = ("n_iters", "harden_last", "defer_hard", "damp")
-        self.single = jax.jit(self._single, static_argnames=controls)
-        self.batch = jax.jit(self._batch, static_argnames=controls)
-        self.resume_hard = jax.jit(self._resume, static_argnames=("budget", "batched", "damp"))
+
+@eqx.filter_jit
+def _indexed_step(tables, rules, *args):
+    return make_sweep(tables.unpack(), failures=FailureRanks(), discrete_executor=rules.message)(*args)
+
+
+@jax.jit
+def _indexed_energy(tables, rules, *args):
+    return make_belief_energy(tables.unpack(), discrete_energy=rules.energy)(*args)
+
+
+@jax.jit
+def _indexed_support(tables, rules, state):
+    executors = replace(SCHEDULED_EXECUTORS, discrete_zero_support=rules.zero_support)
+    return make_iteration_support(tables.unpack(), executors)(state)
+
+
+class _IterationProgram(eqx.Module):
+    step: Callable
+    prime: Callable | None
+    energy: Callable
+    bad_support: Callable
+    is_max: bool
+    allow_undefined: bool
 
     def _initial(self, state, n_iters):
         finite = _state_finite(state)
@@ -228,7 +241,7 @@ class CompiledIteration:
     def _phases(self, p, tol, damp, n_iters, harden_last, defer_hard):
         active = p.reason == Reason.RUNNING
         if self.prime is not None and n_iters:
-            p = jax.lax.cond(active, self._primed, lambda current: current, p)
+            p = jax.lax.cond(active, lambda current: self._primed(current), lambda current: current, p)
         p = p._replace(phase=jnp.where(active, FailurePhase.SOFT, p.phase))
         if n_iters > harden_last:
             p = self._phase(p, tol, damp, False, n_iters - harden_last)
@@ -238,15 +251,18 @@ class CompiledIteration:
             p = self._hard(p, tol, damp, harden_last)
         return self._finish(p)
 
+    @eqx.filter_jit
     def _resume(self, p, reason, residual, tol, damp, *, budget, batched):
         p = p._replace(reason=reason, residual=residual)
         def finish(current):
             return self._finish(self._hard(current, tol, damp, budget))
         return jax.vmap(finish)(p) if batched else finish(p)
 
+    @eqx.filter_jit
     def _single(self, state, tol, damp, *, n_iters, harden_last, defer_hard=False):
         return self._phases(self._initial(state, n_iters), tol, damp, n_iters, harden_last, defer_hard)
 
+    @eqx.filter_jit
     def _batch(self, states, tol, damp, *, n_iters, harden_last, defer_hard=False):
         p = jax.vmap(partial(self._initial, n_iters=n_iters))(states)
         phases = jax.vmap(partial(self._phases, tol=tol, damp=damp,
@@ -254,6 +270,25 @@ class CompiledIteration:
         # A vmapped cond selects elementwise. Keep an outer scalar guard so
         # an entirely rejected batch never executes even the forest prime.
         return jax.lax.cond(jnp.any(p.reason == Reason.RUNNING), phases, lambda x: x, p)
+
+
+class CompiledIteration:
+    """Host result handling for the shared scalar and batched loops."""
+
+    def __init__(self, engine, hooks, *, support=None, allow_indexed=True):
+        self.hooks = hooks
+        step, prime, energy, override_energy, _ = hooks
+        self.is_max = engine.arena.semiring == "max"
+        self.objective = engine.objective if self.is_max else None
+        self.allow_undefined = allows_initial_undefined_energy(engine.arena)
+        self._index_engine = engine if allow_indexed else None
+        self._indexed = None
+        if support is None:
+            support = jax.tree_util.Partial(iteration_support, engine.tables)
+        self.program = _IterationProgram(
+            step, prime, override_energy or jax.tree_util.Partial(_evaluate_state, energy),
+            support, self.is_max, self.allow_undefined,
+        )
 
     def _certified(self, p, *, batched):
         # NumPy and XLA softmax can break nearly tied rounded probabilities
@@ -269,12 +304,12 @@ class CompiledIteration:
         return reason, residual
 
     def _execute(self, state, tol, damp, n_iters, harden_last, *, batched):
-        run = self.batch if batched else self.single
+        run = self.program._batch if batched else self.program._single
         defer = self.is_max and 0 < harden_last < n_iters and tol.delta != -np.inf
         p = run(state, tol, damp, n_iters=n_iters, harden_last=harden_last, defer_hard=defer)
         if defer:
             reason, residual = self._certified(p, batched=batched)
-            p = self.resume_hard(p, reason, residual, tol, damp, budget=harden_last, batched=batched)
+            p = self.program._resume(p, reason, residual, tol, damp, budget=harden_last, batched=batched)
         facts = jax.device_get(p._replace(state=None))
         if self.is_max and tol.delta != -np.inf:
             reason, residual = self._certified(p._replace(reason=facts.reason, residual=facts.residual),
@@ -289,8 +324,7 @@ class CompiledIteration:
 
     def _indexed_batch(self, states):
         dtype = states[0].messages.dtype
-        if (dtype not in (np.dtype(np.float32), np.dtype(np.float64))
-                or getattr(states[0].messages.device, "platform", None) != "cpu"):
+        if dtype not in (np.dtype(np.float32), np.dtype(np.float64)):
             return None
         if self._index_engine is not None:
             engine, self._index_engine = self._index_engine, None
@@ -304,12 +338,13 @@ class CompiledIteration:
                     and has_indexable_transition(arena)):
                 indexed = IndexedTransitions(arena, dtype)
                 if indexed:
-                    hooks = (make_sweep(arena, discrete_executor=indexed.message), None,
-                             make_belief_energy(arena, discrete_energy=indexed.energy), None, None)
-                    executors = replace(SCHEDULED_EXECUTORS, discrete_zero_support=indexed.zero_support)
-                    self._indexed = (indexed, CompiledIteration(
-                        engine, hooks, executors=executors, allow_indexed=False,
-                    ))
+                    rules = indexed.operands()
+                    bind = jax.tree_util.Partial
+                    hooks = (bind(_indexed_step, engine.tables, rules), None,
+                             bind(_indexed_energy, engine.tables, rules), None, None)
+                    self._indexed = indexed, CompiledIteration(
+                        engine, hooks, support=bind(_indexed_support, engine.tables, rules), allow_indexed=False,
+                    )
         if self._indexed is not None:
             indexed, runner = self._indexed
             if indexed.matches(states):

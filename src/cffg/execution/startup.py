@@ -2,15 +2,17 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import NamedTuple
 
 import equinox as eqx
 import jax
+from jax.tree_util import Partial
 import jax.numpy as jnp
 from jax.custom_batching import sequential_vmap
 
 from cffg.execution.contracts import ExecutionDelta, GaussianMessage
-from cffg.execution.failures import FailureIndex, simultaneous_failure
+from cffg.execution.failures import FailureIndex, FailureRanks, simultaneous_failure
 from cffg.execution.registered import execute_gaussian
 from cffg.execution.transport import _gauss_rows, _obs_rows
 from cffg.failure_facts import FailureFact, FailureReason, empty_failure, first_failure, local_failure
@@ -42,13 +44,39 @@ class StartupProgram:
     step: Callable
 
 
-def make_startup_program(arena, make_sweep, *, skip_scheduled=False, propagate=None):
+@eqx.filter_jit
+def _execute(tables, operation, skip_scheduled, propagate, *args, **kwargs):
+    from cffg.execution.synchronous import make_sweep
+    program = _startup(tables.unpack(), make_sweep, skip_scheduled, propagate, FailureRanks())
+    return getattr(program, operation)(*args, **kwargs)
+
+
+@lru_cache(maxsize=2)
+def _sequential_step(skip_scheduled):
+    @jax.jit
+    @sequential_vmap
+    def apply(tables, propagate, *args):
+        from cffg.execution.synchronous import make_sweep
+        return _startup(tables.unpack(), make_sweep, skip_scheduled, propagate, FailureRanks()).step(*args)
+    return apply
+
+
+def make_startup_program(arena, make_sweep, *, skip_scheduled=False, propagate=None, tables=None):
     """Compose a guarded sweep; no energy, convergence or persistent state."""
     groups = tuple(g for g in arena.gauss_groups if g.kernel is not None and g.kernel.binding.iterative)
     if not groups:
         return None
+    if tables is not None:
+        return StartupProgram(Partial(_execute, tables, "eligibility", skip_scheduled, propagate),
+                              Partial(_execute, tables, "inspect", skip_scheduled, propagate),
+                              Partial(_sequential_step(skip_scheduled), tables, propagate))
+    raw = _startup(arena, make_sweep, skip_scheduled, propagate, FailureIndex(arena))
+    return StartupProgram(eqx.filter_jit(raw.eligibility), eqx.filter_jit(raw.inspect), eqx.filter_jit(sequential_vmap(raw.step)))
+
+
+def _startup(arena, make_sweep, skip_scheduled, propagate, failures):
+    groups = tuple(g for g in arena.gauss_groups if g.kernel is not None and g.kernel.binding.iterative)
     indices = {g.name: i for i, g in enumerate(groups)}
-    failures = FailureIndex(arena)
 
     def local_metadata(group, eta, precision, params, observation, mask):
         callback = group.kernel.binding.admission
@@ -96,7 +124,6 @@ def make_startup_program(arena, make_sweep, *, skip_scheduled=False, propagate=N
             readiness.append(r)
         return StartupCheck(tuple(readiness), failure, pending)
 
-    @sequential_vmap
     def step(messages, g_eta, g_lam, g_obs, g_mask, ef_eta, ef_obs, ef_mask,
              params, eligible, admitted):
         before = inspect(g_eta, g_lam, g_obs, g_mask, params, eligible, admitted)
@@ -143,7 +170,7 @@ def make_startup_program(arena, make_sweep, *, skip_scheduled=False, propagate=N
             return jax.lax.map(one, (eta, precision, parameters, y, present,
                                      owned_eta, owned_precision, defer, reasons))
 
-        raw = make_sweep(arena, skip_scheduled, _gaussian_executor=guarded)
+        raw = make_sweep(arena, skip_scheduled, _gaussian_executor=guarded, failures=failures)
         sweep = raw(messages, g_eta, g_lam, g_obs, g_mask, ef_eta, ef_obs, ef_mask, params, 0., False)
         if propagate is not None:
             m, e, p, ef, fact = propagate(*sweep[:4], g_obs, g_mask, ef_obs, ef_mask, params)
@@ -153,4 +180,4 @@ def make_startup_program(arena, make_sweep, *, skip_scheduled=False, propagate=N
         after = inspect(sweep[1], sweep[2], g_obs, g_mask, params, eligible, next_admitted)
         return StartupResult(sweep, next_admitted, after)
 
-    return StartupProgram(eqx.filter_jit(eligibility), eqx.filter_jit(inspect), eqx.filter_jit(step))
+    return StartupProgram(eligibility, inspect, step)

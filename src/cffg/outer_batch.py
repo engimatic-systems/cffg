@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 import jax
-import numpy as np
+import jax.numpy as jnp
 
 
 @dataclass(frozen=True)
@@ -43,7 +43,7 @@ def run_phases(members):
                 index, arguments = group[0]
                 pending.append((index, kernel.one(*arguments)))
                 continue
-            inputs = jax.tree.map(lambda *rows: np.stack(rows), *(args for _, args in group))
+            inputs = jax.tree.map(lambda *rows: jnp.stack(rows), *(args for _, args in group))
             rows = jax.device_get(kernel.many(*inputs))
             for i, (index, _) in enumerate(group):
                 pending.append((index, jax.tree.map(lambda values: values[i], rows)))

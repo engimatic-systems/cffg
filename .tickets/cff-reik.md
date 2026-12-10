@@ -89,3 +89,11 @@ Directly unlocks `cff-pjyu` (`compile_template(..., reserve=...)`), which pads `
 **2026-12-10T15:28:41Z**
 
 Opened feature/arena-reservation from main at effec9d. The current auto scheduler selects exact two-pass for a forest and colored iteration for a cyclic BP component. A rewire can change this selection while preserving arena shapes and registered kernels. Awaiting Cooper on whether the first run of a newly selected schedule kind must reuse the warmed executable. This determines the static executable key for both tickets. The 20-edit reserved benchmark has its own explicit zero-compilation gate.
+
+**2026-12-10T15:36:30Z**
+
+Cooper confirmed the tight scheduled-run key includes kind and per-stage group/width signature. Energy and flooding must reuse the warmed executable even for a tree-to-cycle rewire. Reserved runs must reuse warmed kinds over the entire edit sequence. Runtime numerical or status invariant row and the four paired surfaces are listed above. Research: scalar ledger needs numeric segment offsets, entropy pairs, tap rows, group rows and goal-pooling indices. Outer code also captures chart gathers, hard indices and schedule hooks. Host join owns names. Sources: ledger_terms.py, compiled_iteration.py, outer_coordinates.py, outer_kernels.py (high confidence, source inspection).
+
+**2026-12-10T15:46:47Z**
+
+Implemented shape-keyed packed addresses and stage rows for tight sweeps, the common ledger, scheduled and exact transport, ordinary scalar and batched iteration, and chart/derivative execution. Numeric member ranks are joined to names by the caller. Focused tests include host-reference, bundle/agent and hostile cases. New public guards cover tree-to-cycle energy/flood, preserved-stage rewires and registered discrete, continuous and hybrid plans. Initial timings overlapped the long benchmark and did not qualify warm latency. Performance qualification and the final dashboard gate are pending.

@@ -248,7 +248,7 @@ def _constraint_writes(arena: Arena, messages: jax.Array, params, op, failures):
 
 
 def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
-               _gaussian_executor=_execute_gaussian, discrete_executor=None) -> Sweep:
+               _gaussian_executor=_execute_gaussian, discrete_executor=None, failures=None) -> Sweep:
     """The synchronous sweep. With ``skip_scheduled=True`` (the mixed-mode
     phase step) the plain BP discrete groups, Gaussian groups, and
     EF groups are omitted — the directed island passes own them — while
@@ -259,7 +259,8 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
         [g for g in arena.groups if g.mode != "bp"] if skip_scheduled else arena.groups
     )
     op = jnp.max if arena.semiring == "max" else logsumexp
-    failures = FailureIndex(arena)
+    if failures is None:
+        failures = FailureIndex(arena)
 
     def step(
         messages: jax.Array,
@@ -455,7 +456,7 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
         # δ-hardened controls make states truly impossible. exp(NEG) == 0
         # either way, so clamping changes nothing semantically.
         new = jnp.maximum(new, NEG)
-        if harden and len(arena.delta_pairs):
+        if harden and arena.delta_slot_groups:
             # δ form constraint: project each constrained edge onto a pointmass
             # at the argmax of its current marginal (both slots one-hot).
             for card, pairs in arena.delta_slot_groups:

@@ -1613,6 +1613,16 @@ formulas, outer elimination policy or public termination decisions.
 `schedule_contracts.py` names those callable inputs and outputs. They are
 trusted host handles, never serialized model or runtime-State data.
 
+The host arena owns variable names, member names and readout addresses.
+`ArenaTables` packs numerical addresses and failure ranks into a device buffer.
+The tight executor uses physical offsets for discrete messages. Its stage
+operand contains the selected rows for each batch and the initial register
+slots for chain scans. Array shapes, rule bindings and stage widths select
+the scheduled program. Flooding and the scalar ledger each use their own
+schedule-independent entry point. Scalar and batched iteration pass the same
+tables through the loop. The outer solver also receives the chart indices,
+support face, hardening indices and current metrics as operands.
+
 `execution/transport.py` supplies shared shape-local gathers and scatters.
 `execution/scans.py` owns registerized and flat scan execution.
 `execution/hmm_scan.py` specializes sum-product stages with one shipped square

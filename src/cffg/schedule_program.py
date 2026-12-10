@@ -7,6 +7,7 @@ factor mathematics nor public termination policy is defined here.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from jax.tree_util import Partial
 
 import equinox as eqx
 import jax
@@ -16,12 +17,15 @@ from jax.scipy.special import logsumexp
 
 from cffg.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.compiled import NEG, Arena
-from cffg.execution.failures import FailureIndex
+from cffg.execution import shared
+from cffg.execution.failures import FailureIndex, FailureRanks
 from cffg.execution.owners import SCHEDULED_EXECUTORS, ScheduledExecutors
 from cffg.execution.parameters import constraint_parameters
 from cffg.execution.startup import StartupProgram, make_startup_program
 from cffg.execution.scans import _flat_scan_fn as _flat_scan_fn
-from cffg.execution.scans import _scan_stage_fn
+from cffg.execution.scans import _registerized_scan_fn, _scan_stage_fn
+from cffg.execution.hmm_scan import hmm_update
+from cffg.execution.stage_tables import StageTables
 from cffg.execution.support import constraint_zero_support
 from cffg.execution.support import log_support as _jax_log_support
 from cffg.execution.transport import (
@@ -58,10 +62,22 @@ def build_schedule_program(
     *,
     make_sweep: Callable[[Arena, bool], Sweep],
     free_energy: FreeEnergy,
+    tables=None,
 ) -> ScheduleProgram:
     """Compose existing sweeps and local executors without owning their math."""
-    raw_step = make_sweep(arena, False)
-    step = eqx.filter_jit(raw_step)
+    def sweep(skip):
+        if tables is None:
+            return eqx.filter_jit(make_sweep(arena, skip))
+        return Partial(shared.sweep, tables, skip)
+
+    def propagation(stages):
+        if tables is not None:
+            stage_tables = StageTables.build(arena, stages)
+            return Partial(_propagate_rows, tables, stage_tables), stage_tables.registerized
+        raw = make_propagate(arena, stages, executors)
+        return eqx.filter_jit(raw), raw.scan_registerized
+
+    step = sweep(False)
     if isinstance(selection, Schedule):
         if selection.kind != "flood":
             expected = build_schedule(arena, "auto")
@@ -75,133 +91,173 @@ def build_schedule_program(
     else:
         schedule = build_schedule(arena, selection)
     if schedule.kind == "two_pass":
-        raw = make_propagate(arena, schedule.stages, executors)
+        raw, registerized = propagation(schedule.stages)
         return ScheduleProgram(
             schedule,
             step,
             step,
-            propagate=eqx.filter_jit(raw),
-            exact_unit=eqx.filter_jit(
-                make_exact_unit(arena, raw, raw_step, free_energy, executors)
-            ),
-            scan_registerized=raw.scan_registerized,
+            propagate=raw,
+            exact_unit=(Partial(_exact, tables, raw, step, free_energy) if tables is not None
+                        else eqx.filter_jit(make_exact_unit(arena, raw, step, free_energy, executors))),
+            scan_registerized=registerized,
         )
     if schedule.kind not in ("colored", "mixed"):
         return ScheduleProgram(schedule, step, step,
-                               startup=make_startup_program(arena, make_sweep))
+                               startup=make_startup_program(arena, make_sweep, tables=tables))
 
-    island = make_propagate(arena, schedule.stages, executors)
+    island, registerized = propagation(schedule.stages)
     prime = reconstruct = None
     if schedule.prime_stages:
-        prime_raw = (
+        prime = (
             island
             if schedule.prime_stages is schedule.stages
-            else make_propagate(arena, schedule.prime_stages, executors)
+            else propagation(schedule.prime_stages)[0]
         )
-        prime = eqx.filter_jit(prime_raw)
     if schedule.kind == "mixed":
-        phase_step = make_sweep(arena, True)
+        phase_step = sweep(True)
         if schedule.forest_stages:
             # Forest-only priming and reconstruction use the same stage tuple.
             reconstruct = (
                 prime if schedule.forest_stages is schedule.prime_stages
-                else eqx.filter_jit(make_propagate(arena, schedule.forest_stages, executors))
+                else propagation(schedule.forest_stages)[0]
             )
 
-        def iter_step(
-            messages,
-            g_eta,
-            g_lam,
-            g_obs,
-            g_mask,
-            ef_eta,
-            ef_obs,
-            ef_mask,
-            params,
-            damp=0.0,
-            harden=True,
-        ):
-            messages, g_eta, g_lam, ef_eta, ir, ic, failure = phase_step(
-                messages,
-                g_eta,
-                g_lam,
-                g_obs,
-                g_mask,
-                ef_eta,
-                ef_obs,
-                ef_mask,
-                params,
-                damp,
-                harden,
-            )
-            messages, g_eta, g_lam, ef_eta, island_failure = island(
-                messages,
-                g_eta,
-                g_lam,
-                ef_eta,
-                g_obs,
-                g_mask,
-                ef_obs,
-                ef_mask,
-                params,
-            )
-            return messages, g_eta, g_lam, ef_eta, ir, ic, first_failure(failure, island_failure)
+        iter_step = Partial(_mixed_step, phase_step, island)
     else:
-
-        def iter_step(
-            messages,
-            g_eta,
-            g_lam,
-            g_obs,
-            g_mask,
-            ef_eta,
-            ef_obs,
-            ef_mask,
-            params,
-            damp=0.0,
-            harden=True,
-        ):
-            """One colored sweep, with damping after all stage writes."""
-            m2, e2, l2, f2, failure = island(
-                messages,
-                g_eta,
-                g_lam,
-                ef_eta,
-                g_obs,
-                g_mask,
-                ef_obs,
-                ef_mask,
-                params,
-            )
-            m2 = damp * messages + (1.0 - damp) * m2
-            e2 = damp * g_eta + (1.0 - damp) * e2
-            l2 = damp * g_lam + (1.0 - damp) * l2
-            f2 = damp * ef_eta + (1.0 - damp) * f2
-            zero = jnp.asarray(0.0, dtype=m2.dtype)
-            return m2, e2, l2, f2, zero, jnp.asarray(0), failure
+        iter_step = Partial(_colored_step, island)
 
     return ScheduleProgram(
         schedule,
         step,
-        eqx.filter_jit(iter_step),
+        iter_step,
         prime=prime,
         reconstruct=reconstruct,
-        scan_registerized=island.scan_registerized,
+        scan_registerized=registerized,
         startup=make_startup_program(arena, make_sweep,
                                      skip_scheduled=schedule.kind == "mixed",
-                                     propagate=island),
+                                     propagate=island, tables=tables),
     )
 
 
-def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS):
+@eqx.filter_jit
+def _mixed_step(
+    phase_step, island,
+    messages,
+    g_eta,
+    g_lam,
+    g_obs,
+    g_mask,
+    ef_eta,
+    ef_obs,
+    ef_mask,
+    params,
+    damp=0.0,
+    harden=True,
+):
+    messages, g_eta, g_lam, ef_eta, ir, ic, failure = phase_step(
+        messages,
+        g_eta,
+        g_lam,
+        g_obs,
+        g_mask,
+        ef_eta,
+        ef_obs,
+        ef_mask,
+        params,
+        damp,
+        harden,
+    )
+    messages, g_eta, g_lam, ef_eta, island_failure = island(
+        messages,
+        g_eta,
+        g_lam,
+        ef_eta,
+        g_obs,
+        g_mask,
+        ef_obs,
+        ef_mask,
+        params,
+    )
+    return messages, g_eta, g_lam, ef_eta, ir, ic, first_failure(failure, island_failure)
+
+
+@eqx.filter_jit
+def _colored_step(
+    island,
+    messages,
+    g_eta,
+    g_lam,
+    g_obs,
+    g_mask,
+    ef_eta,
+    ef_obs,
+    ef_mask,
+    params,
+    damp=0.0,
+    harden=True,
+):
+    """One colored sweep, with damping after all stage writes."""
+    m2, e2, l2, f2, failure = island(
+        messages,
+        g_eta,
+        g_lam,
+        ef_eta,
+        g_obs,
+        g_mask,
+        ef_obs,
+        ef_mask,
+        params,
+    )
+    m2 = damp * messages + (1.0 - damp) * m2
+    e2 = damp * g_eta + (1.0 - damp) * e2
+    l2 = damp * g_lam + (1.0 - damp) * l2
+    f2 = damp * ef_eta + (1.0 - damp) * f2
+    zero = jnp.asarray(0.0, dtype=m2.dtype)
+    return m2, e2, l2, f2, zero, jnp.asarray(0), failure
+
+
+
+@eqx.filter_jit
+def _exact(tables, propagate, step, energy, *args):
+    return make_exact_unit(tables.unpack(), propagate, step, energy)(*args)
+
+
+@jax.jit
+def _propagate_rows(tables, stages, messages, g_eta, g_lam, ef_eta, *observations):
+    arena = tables.unpack()
+    op = jnp.max if arena.semiring == "max" else logsumexp
+    failure = empty_failure()
+    ranks = FailureRanks()
+    for stage, plan, slots in stages.stages():
+        if isinstance(stage, BatchStage):
+            update = _batch_stage_fn(arena, stage, op, failures=ranks)
+        elif plan.hmm_roles is not None:
+            update = hmm_update(arena, stage, plan.hmm_roles, ranks, jnp)
+        elif plan.registers is not None:
+            update = _registerized_scan_fn(arena, stage, plan.registers, op,
+                                           failures=ranks, initial_slots=slots)
+        else:
+            update = _flat_scan_fn(arena, stage, op, failures=ranks)
+        messages, g_eta, g_lam, ef_eta, fact = update(messages, g_eta, g_lam, ef_eta, *observations)
+        failure = first_failure(failure, fact)
+    return messages, g_eta, g_lam, ef_eta, failure
+
+
+@jax.jit
+def iteration_support(tables, state):
+    return make_support_check(tables.unpack())(state.messages, state.params)
+
+
+def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, failures=None):
     """Executor for one BatchStage: fire a member subset of one group,
     reading the *current* arrays (sequential semantics — the whole point of
     a directed schedule) and scattering all of its outgoing roles."""
-    failures = FailureIndex(arena)
+    if failures is None:
+        failures = FailureIndex(arena)
     if stage.kind == "disc":
         g = arena.groups[stage.group]
         rows = stage.rows
-        gather, scatter = np.asarray(g.gather[rows]), np.asarray(g.scatter[rows])
+        gather, scatter = g.gather[rows], g.scatter[rows]
 
         def fn(messages, g_eta, g_lam, ef_eta, g_obs, g_mask, ef_obs, ef_mask, params):
             inc = _disc_rows(arena, messages, gather, g.cards)
@@ -218,32 +274,32 @@ def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS):
     if stage.kind == "ef":
         g = arena.ef_groups[stage.group]
         rows = stage.rows
-        gather, scatter = np.asarray(g.gather[rows]), np.asarray(g.scatter[rows])
-        obs_rows = np.asarray(g.obs_rows[rows]) if g.obs_rows is not None else None
+        gather, scatter = g.gather[rows], g.scatter[rows]
+        obs_rows = g.obs_rows[rows] if g.obs_rows is not None else None
 
         def fn(messages, g_eta, g_lam, ef_eta, g_obs, g_mask, ef_obs, ef_mask, params):
-            obs = ef_obs[obs_rows] if obs_rows is not None else None
-            mask = ef_mask[obs_rows] if obs_rows is not None else None
+            obs = ef_obs[jnp.asarray(obs_rows)] if obs_rows is not None else None
+            mask = ef_mask[jnp.asarray(obs_rows)] if obs_rows is not None else None
             delta = executors.exponential_family(
-                g, ef_eta[gather], executors.ef_parameters(g, params, rows), obs, mask
+                g, ef_eta[jnp.asarray(gather)], executors.ef_parameters(g, params, rows), obs, mask
             )
             failure = failures.delta(g, delta, "ef", rows=rows, ef_dtype=ef_eta.dtype)
             out = delta.outgoing.astype(ef_eta.dtype)
-            ef_eta = ef_eta.at[scatter.reshape(-1)].set(out.reshape(-1, out.shape[-1]))
+            ef_eta = ef_eta.at[jnp.asarray(scatter).reshape(-1)].set(out.reshape(-1, out.shape[-1]))
             return messages, g_eta, g_lam, ef_eta, failure
 
         return fn
 
     g = arena.gauss_groups[stage.group]
     rows = stage.rows
-    gather, scatter = np.asarray(g.gather[rows]), np.asarray(g.scatter[rows])
-    obs_rows = np.asarray(g.obs_rows[rows]) if g.obs_rows is not None else None
+    gather, scatter = g.gather[rows], g.scatter[rows]
+    obs_rows = g.obs_rows[rows] if g.obs_rows is not None else None
 
     def fn(messages, g_eta, g_lam, ef_eta, g_obs, g_mask, ef_obs, ef_mask, params):
         inc_e, inc_l = _gauss_rows(arena, g_eta, g_lam, gather, g.dims)
         y = mk = None
         if g.obs_rows is not None:
-            y, mk = _obs_rows(arena, g_obs, obs_rows, g.observed_dim), g_mask[obs_rows]
+            y, mk = _obs_rows(arena, g_obs, obs_rows, g.observed_dim), g_mask[jnp.asarray(obs_rows)]
         delta = executors.gaussian(
             g, inc_e, inc_l, _tap_parameters(g, executors.parameters(g, params, rows), g_obs, g_mask, rows), y, mk
         )
@@ -265,14 +321,7 @@ def make_support_check(
     NEG is the reserved log-zero value. No magnitude threshold is applied.
     Constraint parameters are current instance inputs, like factor potentials.
     """
-    by_card: dict[int, list[list[int]]] = {}
-    for e in arena.edges.values():
-        if not e.dim and not e.ef and not e.param_shape:
-            by_card.setdefault(e.card, []).append([e.slot0, e.slot1])
-    edge_buckets = [
-        (card, np.asarray(pairs, dtype=np.int64).reshape(-1, 2))
-        for card, pairs in sorted(by_card.items())
-    ]
+    edge_buckets = arena.support_slot_groups
 
     def check(messages, params):
         bad = jnp.asarray(False)

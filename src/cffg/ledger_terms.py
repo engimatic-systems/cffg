@@ -6,7 +6,6 @@ order across extracted groups rather than regrouping their sums.
 
 import jax
 import jax.numpy as jnp
-import numpy as np
 
 from cffg.execution.parameters import recurrence_parameters
 from cffg import csp, efrules, gauss, hybrid_gfe, kernels, mixg, recurrence
@@ -44,13 +43,11 @@ def gaussian_energy(arena, g_eta, g_lam, g_obs, g_mask, params, report=None):
         parameters = _tap_parameters(g, _kernel_params(g, params), g_obs, g_mask)
         values = _gauss_energy(g, inc_e, inc_l, parameters, y, mk)
         total = total + sum_nodes(g, values, report)
-    for d, pairs in arena.gauss_interior:
+    for (d, pairs), rows in zip(arena.gauss_interior, arena.gaussian_entropy_rows, strict=True):
         l0 = g_lam[arena.g_lam_indices(pairs[:, 0], d)]
         l1 = g_lam[arena.g_lam_indices(pairs[:, 1], d)]
-        if arena.gaussian_taps:
-            slots = {arena.edges[name].slot0: row for name, row in arena.gaussian_taps.items()}
-            rows = np.array([slots.get(int(pair[0]), -1) for pair in pairs])
-            fixed = (rows >= 0) & (g_mask[np.maximum(rows, 0)] != 0)
+        if rows is not None:
+            fixed = (rows >= 0) & (g_mask[jnp.maximum(rows, 0)] != 0)
             # Supply a proper unused operand to the entropy primitive on eliminated coordinates.
             l0 = jnp.where(fixed[:, None, None], jnp.eye(d, dtype=l0.dtype), l0)
             l1 = jnp.where(fixed[:, None, None], 0., l1)
