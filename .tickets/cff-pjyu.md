@@ -1,6 +1,6 @@
 ---
 id: cff-pjyu
-status: in_progress
+status: closed
 deps: [cff-reik]
 links: [cff-reik, cff-xo1s]
 created: 2026-12-10T15:16:28Z
@@ -42,7 +42,7 @@ Once `cff-reik` passes numeric `ArenaTables` dynamically into module-level `@jax
   2.1.4 batched `Colony.run`
 2.2 **20-edit memory and cold-start benchmark gate (`tools/wide_compiler_benchmark.py`):**
   2.2.1 Once the reserved bucket signature is warmed, executing the 20-edit structural sequence (adding/removing blocks, states, and parent dependencies within bucket capacity) triggers **zero** new XLA compilations on `Engine.run` and `Engine.bfe` and at most `32 MiB` net process RSS growth on both perception and planning workloads.
-  2.2.2 Fresh-process cold compile + synchronized first `Engine.run` and `Engine.bfe` wall time on the 51-block perception + planning pair improves by at least `3x` over the pre-refactor unrolled baseline.
+  2.2.2 Reserved execution achieves at least a **1.4× uncached cold-start speedup** over the pre-refactor unrolled baseline on the 51-block perception and planning pair. Measure each workload in a fresh process with the JAX compilation cache disabled. Sum the wall times for template compilation, engine construction and the synchronized first calls to `Engine.run` and `Engine.bfe` using the same solver settings on both versions.
   2.2.3 Right above a bucket boundary (`B + 1` active rows under `reserve=True`), warm-solve latency on 50-to-90-stage fixtures is at most `1.75x` the unpadded `reserve=False` solve on the identical schedule.
 2.3 **Single-flag Workload A ↔ Workload B lifecycle gate:** An automated end-to-end test:
   2.3.1 Starts in **Workload A** (`reserve=False`), runs inference, updates `Learnables`, and persists/restores state via `.cffgz` (and carried boundary beliefs).
@@ -130,3 +130,7 @@ Qualified the implementation through e5a6965 on CPU. After a single warm-up, eac
 **2026-12-10T16:54:03Z**
 
 Criterion 2.2.2 remains open. With the synchronized cold interval, JAX compilation cache disabled, 51 blocks, tol=1e-8 and budget=256, the pre-refactor unrolled pair took 10.792 + 14.049 = 24.841 s. Reserved execution took 6.717 + 10.570 = 17.288 s, a 1.437x speedup. The 3x limit is 8.280 s combined. Independent parallel lowering reached 14.24 s in a prototype. Broader fixed-domain pooling through cardinality 80 reached 12.08 s but raised warm perception from 0.024 s to 0.085 s. The 32-state pooling trial also exceeded the edit memory cap at 45.23 MiB for planning. Neither experiment was adopted. Reuse within the native mixed island is committed. The outstanding compiler cost is the distinct typed reductions and fixed-goal Newton code in propagation, sweep and energy. Next investigation: amortize lowering for those signatures across groups while keeping the native registered rules, the active-coordinate GFE derivative and the passing warm, memory and zero-compilation bounds. The acceptance threshold is unchanged.
+
+**2026-12-10T18:21:04Z**
+
+Cooper accepted a 1.4× floor for criterion 2.2.2. The 51-block pair measured 24.841 s unrolled and 17.288 s reserved, a 1.437× uncached speedup. Keep automatic domain bucketing through 16 states and exact cardinalities above 16. Pooling through 80 states increased warm perception latency from 24 ms to 85 ms. A separate trial through 32 states raised net planning RSS to 45.23 MiB over 20 edits, above the 32 MiB cap. With the 16-state cutoff, all 20 edits compiled zero new executables on each workload. Net RSS grew by 21.375 MiB for perception and 21.766 MiB for planning. The revised criterion and the other acceptance gates are satisfied.
