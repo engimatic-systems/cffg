@@ -1,0 +1,85 @@
+---
+id: cff-reik
+status: open
+deps: []
+links: [cff-xo1s, cff-pjyu]
+created: 2026-12-10T15:16:28Z
+type: task
+priority: 2
+assignee: coopwilliams
+tags: [compiler, refactor, performance]
+---
+# Pass Arena incidence and mask tables as dynamic JAX operands across all JIT entry points
+
+## Background in Plain English — WHY
+
+Rewiring a parent-child edge or rebuilding an `Engine` currently triggers a full XLA trace and allocates fresh native PJRT and LLVM machine code even when every tensor shape and factor cardinality is unchanged.
+
+Today `compile_template` produces `Arena` incidence and addressing tables (`gather`, `scatter`, `edge_pairs`, `ext_slots`, `obs_slots`, per-group indices in `GroupPlan`, and goal-parameter pooling indices in `GoalParameterPlan`) as Python and NumPy fields on `Arena`, alongside host-only Python string diagnostics (`Arena.member_of` and `FailureIndex` labels). All five JIT-compiled subsystems in the runtime close over those `Arena` attributes in Python closures or bind `@jax.jit` per instance:
+
+1. `ScheduleProgram` (`make_propagate`, `make_exact_unit`, `make_support_check`)
+2. `execution/synchronous.py` (`make_sweep`)
+3. `ledger.py` (`make_belief_energy`, currently compiled separately by `CompiledIteration` and `Engine.bfe`)
+4. `CompiledIteration` (both single-instance `Engine.run` and batched `Colony.run` under `jax.vmap`)
+5. `outer.py` (`OuterChart` and `OuterKernelProvider` for `trust_region` and candidate-root certification)
+
+An earlier downstream prototype attempted to side-step these closures with a CPU-only categorical interpreter covering five discrete factor types. That approach failed to generalize across multi-parent discrete (`noisy_max`, `additive_logit`), continuous and hybrid (`gaussian_affine`, `gaussian_affine_mixture`), GFE `trust_region` planning, GPU execution, and `Colony`.
+
+The clean architectural prerequisite is to split numeric addressing from host string labels and pass a pure-JAX numeric `ArenaTables` PyTree as an explicit dynamic operand into module-level `@jax.jit` callables keyed only on static array shapes, dtypes, semiring, and registered kernel signature. Once topology indices are dynamic JAX array values rather than closure constants, any two compiled models with matching static shapes share one compiled XLA executable across CPU and GPU, and `compile_template(..., reserve=...)` (`cff-pjyu`) can reserve capacity headroom one layer earlier in `assembly.py`.
+
+## Outcomes / Acceptance Criteria — WHAT
+
+1.1 A pure-JAX runtime operand structure (such as `ArenaTables`, registered as a JAX PyTree with numeric JAX array leaves and zero Python string or arbitrary host-object leaves) carries incidence (`gather`, `scatter`), edge-entropy pairs, external and observation slot maps, per-group gather/scatter/parameter indices, goal-parameter pooling indices, and boolean active-slot masks as explicit dynamic arguments across all five compiled entry points:
+  1.1.1 `ScheduleProgram` (`make_propagate`, `make_exact_unit`, `make_support_check`)
+  1.1.2 `execution/synchronous.py` (`make_sweep`)
+  1.1.3 `ledger.py` (`make_belief_energy`, shared between `CompiledIteration` and `Engine.bfe` so free energy compiles once per static signature)
+  1.1.4 `CompiledIteration` (both single-instance `Engine.run` and batched `Colony.run` under `jax.vmap`)
+  1.1.5 `outer.py` (`OuterChart` and `OuterKernelProvider`, including `trust_region` and candidate-root smoothness certification)
+1.2 Host-only string metadata (`Arena.member_of`, variable/factor names, and human-readable `FailureDiagnostic` attribution) stays strictly on the host outside traced JAX functions, mapping numeric failure ranks back to names after device execution returns.
+2.1 **Zero-retrace wiring invariance (`jax.no_tracing()`):** Given two separately compiled `Template` instances with identical static array shapes and domain sizes/dimensions but different parent-child wiring and parameters, warming `Engine.run` and `Engine.bfe` on the first model and running `Engine.run` and `Engine.bfe` on the second model inside `with jax.no_tracing():` completes with zero retraces across every registered factor and solver family:
+  2.1.1 standard discrete (`categorical`, `matrix_cat`, `transition_mixture`, discrete GFE)
+  2.1.2 multi-parent discrete (`noisy_max`, `additive_logit`)
+  2.1.3 continuous and hybrid (`gaussian_prior`, `gaussian_linear`, `gaussian_affine`, `gaussian_mixture`, `gaussian_affine_mixture`, scalar exponential-family, hybrid GFE)
+  2.1.4 outer-loop `trust_region` planning (`OuterKernelProvider`)
+  2.1.5 batched `Colony.run`
+2.2 **Generality and anti-shortcut invariants:**
+  2.2.1 Zero factor-type string allowlists; dispatch routes uniformly through registered `FactorKernel` and `GroupPlan` contracts.
+  2.2.2 Zero `isinstance(..., jax.core.Tracer)` bailouts or Python host fallbacks inside traced execution paths.
+  2.2.3 Zero `jax.default_backend() == "cpu"` or platform locks; kernels remain backend-agnostic JAX across CPU and GPU.
+  2.2.4 Zero per-sweep or per-stage host NumPy copies (`np.asarray` or host callbacks) inside `CompiledIteration`, `ScheduleProgram`, or `OuterKernelProvider`.
+  2.2.5 Zero trace-time dataclass reflection inside inner stage loops where static PyTree registration suffices.
+3.1 Beliefs, Bethe and Generalised free energies, iteration counts, `RunStatus`, and `FailureDiagnostic` outputs match host reference sweeps (`iteration.py`) and pre-refactor values within dtype-scaled tolerance across `float32` and `float64`.
+3.2 Hostile-input regressions pass under dynamic `ArenaTables` dispatch for exact-zero (`NEG`) sparse categorical support, vacuous incoming messages, `float32` precision, and 10x-to-100x domain/factor counts.
+3.3 Fixed-topology warm-solve wall time on T-maze, D1, and the 51-block and 500-block wide perception and planning benchmarks (`tools/wide_compiler_benchmark.py`) regresses by at most `5%` against the pre-refactor baseline.
+
+## Methodological Suggestions — HOW
+
+These suggestions are optional; the implementer may choose another clean internal factoring that satisfies every acceptance criterion above.
+
+Separate `Arena` cleanly into three concerns:
+1. **Static executable key** (hashable tuple of group kernel identifiers, static tensor shapes, dtypes, semiring, solver mode, and static schedule structure) used to cache module-level `@jax.jit` callables.
+2. **Dynamic `ArenaTables` PyTree** (JAX integer index arrays and boolean active masks allocated once at `compile_template` / `Engine` construction) passed explicitly alongside `State` into sweeps, stage programs, free-energy evaluation, and outer-solver steps.
+3. **Host diagnostic tables** (`member_of`, `FailureIndex`, variable/port name maps) consulted only on the host when formatting readouts or failure reports.
+
+Ensure `Engine.bfe` calls the exact same module-level compiled `make_belief_energy` callable used by `CompiledIteration` rather than tracing a second closure. Verify `jax.vmap` over `Colony` batches `State` (and per-member parameters/observations) against shared `ArenaTables` without re-compiling per member.
+
+Architecture change-path row: **Runtime numerical or status invariant** (`src/cffg/assembly.py`, `src/cffg/compiled.py`, `src/cffg/schedule_program.py`, `src/cffg/execution/synchronous.py`, `src/cffg/execution/transport.py`, `src/cffg/compiled_iteration.py`, `src/cffg/ledger.py`, `src/cffg/outer.py`, `src/cffg/engine.py`, `src/cffg/colony.py`, and `docs/ARCHITECTURE.md`).
+
+Duplicated execution surfaces checked:
+- `host/JIT`: host reference sweeps (`iteration.py`, `runtime_checks.py`) and dynamic-operand JIT executables must agree on beliefs, free energy, support checks, and failure attribution.
+- `flooding/scheduled`: synchronous sweeps (`make_sweep`) and scheduled/exact stage programs (`make_propagate`, `make_exact_unit`) consume the same `ArenaTables` operands.
+- `single-instance/vmap`: `Engine.run` and `Colony.run` (`jax.vmap`) share module-level compiled executables without per-instance retracing.
+- `current/legacy checkpoint`: structurally irrelevant (`N/A`) because template JSON, `.cffgz` archives, and `Learnables` checkpoint schemas do not change; verify existing `tests/test_bundle.py` and `tests/test_agent.py` suites pass unchanged.
+
+## Future work
+
+Directly unlocks `cff-pjyu` (`compile_template(..., reserve=...)`), which pads `Arena` and `ArenaTables` capacities one layer earlier in `assembly.py` so adding new variables and factors (`N -> N+1`, `M -> M+1`) reuses warmed XLA executables with zero recompilation.
+
+## Definitions
+
+- **`ArenaTables`:** A JAX-registered PyTree holding only numeric addressing arrays (`gather`, `scatter`, group/ledger indices, and boolean active-slot masks) passed dynamically into `@jax.jit` functions instead of being captured in Python closures.
+- **`FailureIndex`:** Host-side mapping from numeric factor/edge rank to human-readable template identifiers used when reporting divergence or empty-support diagnostics.
+- **`jax.no_tracing()`:** JAX context manager that raises an immediate error if any `@jax.jit` function traces Python code instead of hitting an already-compiled XLA executable cache entry.
+- **`NEG`:** The engine's dtype-scaled log-space constant representing exact zero probability.
+- **PJRT / LLVM executable cache:** Native compiled machine-code objects retained by XLA for each distinct traced static computation graph.
+- **Static executable key:** The hashable compile-time signature (array shapes, dtypes, semiring, and kernel identities) on which module-level `@jax.jit` compilation caches.

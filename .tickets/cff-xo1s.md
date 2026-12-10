@@ -2,7 +2,7 @@
 id: cff-xo1s
 status: closed
 deps: []
-links: [cff-qj57]
+links: [cff-qj57, cff-reik, cff-pjyu]
 created: 2026-12-03T05:12:29Z
 type: feature
 priority: 2

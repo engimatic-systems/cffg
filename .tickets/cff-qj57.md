@@ -1,6 +1,6 @@
 ---
 id: cff-qj57
-status: in_progress
+status: closed
 deps: [cff-w74u, cff-4ybg]
 links: [cff-xo1s]
 created: 2026-12-03T05:12:29Z
@@ -99,3 +99,7 @@ Production split after the memory decision. cff-w74u owns bucketed execution, en
 **2026-12-09T17:22:15Z**
 
 Verified the two small controls by counting the actual schedule stages. The full one-slice rollouts initially had eight apiece. For T-maze integrate the known start prior into its 8-by-4 controlled transition, retaining its 16-way P-substituted observation and four actions. For binary D1 integrate the ordinary terminal sensor into its uniform goal, retaining the learned-transition GFE with concentrations 15 and 1. Sources are models/tmaze.py and models/rollout.py. The derived fixtures converge with four stages and BFE 1.5067283858992018, and two stages and BFE 0.5844787125036004, respectively. The transformation is exact on these retained variables; confidence high. Source counts and synchronized public runs verified.
+
+**2026-12-10T15:18:30Z**
+
+Superseded by the two-ticket Arena reservation refactor: cff-reik (dynamic pure-JAX ArenaTables across all five JIT entry points) --> cff-pjyu (explicit compile_template(..., reserve=...) capacity reservation in assembly.py, homogeneous stage folding, DATA-hub cutting, and single-flag Workload A <-> Workload B transitions). Retaining tools/wide_compiler_benchmark.py from PR #286; rejecting downstream VM-only categorical padding (PRs #291/#292) because padding downstream of compile_template leaked 35 compilations (+8.8 GiB RSS) on first-pass edits and did not generalize to multi-parent, Gaussian, OuterChart GFE, or Colony.

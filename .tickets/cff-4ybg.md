@@ -1,6 +1,6 @@
 ---
 id: cff-4ybg
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-09T17:11:32Z
@@ -30,3 +30,7 @@ A DATA clamp is an external observation fixing one label. Equality factors copy 
 **2026-12-09T17:11:44Z**
 
 Which Wren port segments are authoritative? arena.data_slots and StateLifecycle.bind_data set only the external message, with exact NEG outside one label for observations and a uniform message for None. On the 51-block perception fixture move and probe have 2 and 46 equality nodes; conditioned removal of those equality dependencies makes the remaining 303-factor graph a forest. Source: lifecycle.StateLifecycle, registered.lowering._conditioning, schedule._island_nodes_and_links and the synthetic fixture. High confidence for this topology; require parity against ordinary BP for contradictory evidence and missing observations.
+
+**2026-12-10T15:18:30Z**
+
+Superseded along with parent cff-qj57 by cff-reik --> cff-pjyu (criterion 1.3 folds observed-DATA hub schedule simplification into the unified ArenaTables / compile_template(..., reserve=...) design without a separate categorical-only forest executor).
