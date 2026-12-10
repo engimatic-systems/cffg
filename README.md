@@ -991,6 +991,28 @@ native tree Bethe energies in nats. `policy.expected_loss` sums its observed
 negative log preferences. For direct history tables use `build_contingent`;
 both builders produce a template and arrays suitable for `save_bundle`.
 
+For deeper commitments, pass the same causal model to the host policy search.
+It accepts up to six future readings before the final action.
+
+```python
+from cffg.contingent_search import ContingentSearch, SearchStatus
+
+search = ContingentSearch(depth=4, d=cue.initial_state(), Bs=cue.transition_stack(),
+                          A=cue.observation_matrix(task), c=cue.goal_statistic(task))
+plan = search.solve(prune_prob_tol=0.0, max_nodes=100_000)
+if plan.status is SearchStatus.OPTIMAL:
+    action = plan.action()
+    loss = plan.expected_loss
+```
+
+With a positive probability threshold, a partial plan reports loss bounds.
+Reading an omitted positive-mass branch raises `BranchLookupError` with
+status `UNEXPANDED`. Call `plan.replan_from(history)` at the first such branch
+to solve from the observed belief. Check the returned status before taking
+an action. An impossible reading has status `UNREACHABLE`. The action budget
+counts evaluations across all candidate policies and yields `BUDGET_EXHAUSTED`
+when the search cannot certify a commitment within that budget.
+
 This planner is opt-in. Existing agents retain their priors and default
 horizons. In the example above, increasing to depth two generated 57 histories
 and 73,392 CPT entries across factor instances. Shared tables occupied 95,424
@@ -1171,6 +1193,15 @@ O(T K²) for T steps and up to K live actions at fixed continuous dimensions.
 Paired mode has a sweep budget (default 128) and no path-count limit. On
 budget exhaustion the result describes the last scored distribution.
 `plan.log_evidence` is `None` for paired inference.
+
+For delayed coordination, pass `clique_width=3` or `4` to paired mode.
+`plan.clique_probabilities["z0", "z1", "z2"]` gives the joint over three
+successive selectors in a width-three plan. Summing its middle axis gives
+the endpoint joint. On the three-step swap, the probability of opposite
+endpoint pushes is 0.83704 at width three and 0.5 at the default width two.
+A sweep costs O(T Kʷ) at fixed continuous dimensions, with width w and up
+to K live actions per step. Exact enumeration in auto mode still follows
+the path-count rule below.
 
 Use `mode="exact"` for reference evidence, with an explicit `max_paths` if
 the model exceeds the default enumeration budget of 4,096. Set

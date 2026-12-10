@@ -1,7 +1,7 @@
 ---
 id: cff-y7bc
-status: open
-deps: []
+status: closed
+deps: [cps-apr7, cps-dgm2]
 links: []
 created: 2026-12-03T05:12:29Z
 type: feature
@@ -65,3 +65,13 @@ Amortized value heuristics or learned branch-pruning policies beyond exact admis
 - **`UNEXPANDED` vs `UNREACHABLE` history:** An `UNREACHABLE` history has exact physical probability zero (`r_h = 0`) and needs no action; an `UNEXPANDED` history has positive physical probability (`0 < r_h < prune_prob_tol`) that was skipped under probability pruning and requires on-demand replanning (`step_or_replan`) if entered at execution time.
 - **Vacuous prior / channel:** A uniform prior or observation likelihood carrying zero information.
 - **`vmap`:** JAX's vectorizing transformation for evaluating one compiled function across a batch of branches or instances.
+
+## Notes
+
+**2026-12-09T16:12:01Z**
+
+Implementation split, prerequisite --> dependent. Both roots are ready in parallel. cps-apr7 (causal search) --> cff-y7bc <-- cps-dgm2 (hybrid cliques). The parent closes only after both sets of measurements.
+
+**2026-12-09T16:32:53Z**
+
+Both implementation children are complete on feature/contingent-policy-search in PR #287. Full uv run python tools/dashboard.py --run-suite completed in 652.809 s with 3,598 passed, 2 skipped and no failures. Previous run 646.911 s. The complete suite exceeds 600 s. The price-2.8 cue experiment improved 0.4 over fixed and rolling H5. At price 1 rolling and contingent tie. These limits and the two scalable clique comparisons are visible in the PR. Awaiting normal review.

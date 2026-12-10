@@ -265,11 +265,13 @@ class Engine:
         self, state: State, *, mode: Literal["auto", "paired", "exact"] = "auto",
         max_paths: int | None = None,
         max_sweeps: int | None = None,
+        clique_width: int = 2,
     ) -> _hybrid_goal_planning.HybridGoalPlan | _hybrid_goal_planning.PairedHybridGoalPlan:
         """Condition a switching affine Gaussian chain on its bound goal DATA.
 
         Auto enumerates up to 64 supported action sequences. Above that cutoff
         it uses paired inference when live actions share A and Q at every step.
+        The variational law couples clique_width consecutive actions (2, 3, or 4).
         Switching A or Q requires exact enumeration. max_paths caps enumeration
         (default 4096). max_sweeps caps paired inference (default 128). A lower
         path budget also lowers the exact-first cutoff. Explicit modes select
@@ -277,6 +279,7 @@ class Engine:
         """
         return _hybrid_goal_planning.plan_hybrid(
             self.arena, state, mode=mode, max_paths=max_paths, max_sweeps=max_sweeps,
+            clique_width=clique_width,
         )
 
     def hybrid_gfe_diagnostics(

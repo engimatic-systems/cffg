@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import operator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import ClassVar
 
 import numpy as np
@@ -55,6 +55,8 @@ class PairedHybridGoalPlan:
     sweeps: int
     converged: bool
     trace: tuple[float, ...]
+    clique_width: int = 2
+    clique_probabilities: dict[tuple[str, ...], np.ndarray] = field(default_factory=dict)
 
     @property
     def status(self) -> RunStatus:
@@ -176,8 +178,13 @@ def _budget(value, name, minimum):
     raise ValueError(f"{name} must be an integer >= {minimum}")
 
 
-def plan_hybrid(arena, state, *, mode="auto", max_paths=None, max_sweeps=None):
+def plan_hybrid(arena, state, *, mode="auto", max_paths=None, max_sweeps=None, clique_width=2):
     """Choose a supported solver using the supplied state's live action paths."""
+    clique_width = _budget(clique_width, "clique_width", 2)
+    if clique_width > 4:
+        raise ValueError("clique_width must be 2, 3 or 4")
+    if mode == "exact" and clique_width != 2:
+        raise ValueError("clique_width applies to variational planning")
     if mode not in ("auto", "paired", "exact"):
         raise ValueError("mode must be 'auto', 'paired' or 'exact'")
     if mode == "paired" and max_paths is not None:
@@ -201,6 +208,6 @@ def plan_hybrid(arena, state, *, mode="auto", max_paths=None, max_sweeps=None):
                     return _plan(chain, path_count)
             from cffg.hybrid_goal_paired import solve_paired
 
-            return solve_paired(chain, sweep_limit)
+            return solve_paired(chain, sweep_limit, clique_width)
     except (OverflowError, np.linalg.LinAlgError) as error:
         raise FloatingPointError("hybrid goal calculation is numerically unresolved") from error

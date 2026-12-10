@@ -159,6 +159,7 @@ EPIC_FILES = {
         "test_hierarchy.py",
         "test_hierarchy_checkpoint.py",
         "test_contingent_policy.py",
+        "test_contingent_search.py",
     ],
     "M8 · Plotting": [
         "test_viz_diagram.py",
