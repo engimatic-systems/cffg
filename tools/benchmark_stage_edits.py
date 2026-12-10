@@ -31,44 +31,44 @@ def stage(case, revision):
         ))
     if not all(np.isfinite(buffer).all() for buffer in buffers) or int(failure.reason):
         raise RuntimeError("the schedule produced a nonfinite or failed factor update")
-    signature = tuple((s.kind, s.group, s.rows.shape) if hasattr(s, "rows")
-                      else ("scan", s.length) for s in stages)
-    return signature, sum(e["phase"] == "XLA compilation" for e in events)
+    return sum(e["phase"] == "XLA compilation" for e in events)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=("perception", "planning"))
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--warm-revisions", type=int, nargs="+",
+                        help="representative revision indices (0 is the initial graph)")
     args = parser.parse_args()
     jax.config.update("jax_platforms", "cpu")
     jax.config.update("jax_enable_x64", True)
     jax.config.update("jax_enable_compilation_cache", False)
     profile = blocks()
     edits = list(edit_sequence(profile))
-    signatures = set()
     warm_compiles = 0
-    for revision in (profile, *edits):
-        signature, count = stage(args.case, revision)
-        signatures.add(signature)
-        warm_compiles += count
+    revisions = (profile, *edits)
+    warm_indices = args.warm_revisions or ([0, 9] if args.case == "perception" else [0, 2])
+    if any(index < 0 or index >= len(revisions) for index in warm_indices):
+        parser.error("warm revision indices must be between 0 and 20")
+    for index in dict.fromkeys(warm_indices):
+        warm_compiles += stage(args.case, revisions[index])
         gc.collect()
     baseline = resident_bytes()
     records = []
     for i, revision in enumerate(edits, 1):
-        signature, count = stage(args.case, revision)
+        count = stage(args.case, revision)
         gc.collect()
         records.append(
             dict(
                 revision=i,
-                known_signature=signature in signatures,
                 compiles=count,
                 resident_bytes=resident_bytes(),
             )
         )
     report = dict(
         case=args.case,
-        warm_signatures=len(signatures),
+        warm_revisions=warm_indices,
         warm_compilations=warm_compiles,
         edits=records,
         net_rss_bytes=records[-1]["resident_bytes"] - baseline,
