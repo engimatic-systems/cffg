@@ -1,6 +1,6 @@
 ---
 id: cff-reik
-status: in_progress
+status: closed
 deps: []
 links: [cff-xo1s, cff-pjyu]
 created: 2026-12-10T15:16:28Z
@@ -105,3 +105,7 @@ A same-shape HMM equality-role swap can change both the optimized recurrence pro
 **2026-12-10T16:31:38Z**
 
 The first full dashboard selected 3670 tests and exposed failures including a poisoned cross-engine derivative factory cache and traced soft/hard transition control. Cached compiled derivative factories now key on both factory identities and physical chart size, and the controller resolves hard-phase deferral on the host. A test replacement returning NaN used to make unrelated subsequent GFE runs diverge after 5 iterations at zero residual. Restoring the factory cache key recovered convergence with merit-gradient norm 1.39e-12. Sources: outer_kernels.py and the seven ordered regression cases; high confidence. All 45 cases that failed in the initial dashboard pass in one process.
+
+**2026-12-10T16:53:32Z**
+
+Validated all five compiled surfaces on the implementation branch. Tree-to-cycle reuse passes under jax.no_tracing() for standalone Engine.bfe and the public Engine.run(..., schedule="flood") override. Tight native runs retain per-stage group and active-width specialization. Scalar EF wiring, registered discrete/Gaussian factors, mixed GFE derivatives and batched Colony all have regression coverage. At e5a6965 the full dashboard completed with 3,671 passed and two skipped, zero failures across four workers (909.249 s). This exceeds the 600 s timing target. Other CPU-intensive test workers were running on the host at completion. The slowest tests were existing PCGym and tied-model fit cases at 43.2 s and 36.3 s. No coverage was removed. CPU warm medians against effec9d, in milliseconds (before to after): T-maze 6.23 to 4.58; D1 18.51 to 12.71; 51-block perception 24.04 to 12.37; 500-block perception 149.42 to 116.17; 51-block planning 742.68 to 681.36; 500-block planning 4049.17 to 2033.15. Wide public runs used tol=1e-8 and budget=256. Planning matched free energy, action posterior and iteration counts, and DATA-conditioned perception certified the same free energy in one pass. Receipts: ~/agent-share/arena-reservation/{base-*,tight-*}.json. CPU measurements only.
