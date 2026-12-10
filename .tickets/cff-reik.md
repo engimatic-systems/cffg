@@ -1,6 +1,6 @@
 ---
 id: cff-reik
-status: open
+status: in_progress
 deps: []
 links: [cff-xo1s, cff-pjyu]
 created: 2026-12-10T15:16:28Z
@@ -83,3 +83,9 @@ Directly unlocks `cff-pjyu` (`compile_template(..., reserve=...)`), which pads `
 - **`NEG`:** The engine's dtype-scaled log-space constant representing exact zero probability.
 - **PJRT / LLVM executable cache:** Native compiled machine-code objects retained by XLA for each distinct traced static computation graph.
 - **Static executable key:** The hashable compile-time signature (array shapes, dtypes, semiring, and kernel identities) on which module-level `@jax.jit` compilation caches.
+
+## Notes
+
+**2026-12-10T15:28:41Z**
+
+Opened feature/arena-reservation from main at effec9d. The current auto scheduler selects exact two-pass for a forest and colored iteration for a cyclic BP component. A rewire can change this selection while preserving arena shapes and registered kernels. Awaiting Cooper on whether the first run of a newly selected schedule kind must reuse the warmed executable. This determines the static executable key for both tickets. The 20-edit reserved benchmark has its own explicit zero-compilation gate.
