@@ -1,7 +1,7 @@
 ---
 id: cff-qj57
-status: open
-deps: []
+status: in_progress
+deps: [cff-w74u, cff-4ybg]
 links: [cff-xo1s]
 created: 2026-12-03T05:12:29Z
 type: feature
@@ -34,7 +34,7 @@ The architectural cure is to pad arena and stage capacities to reusable size buc
   1.2.1 Tiny `<= 4`-stage fixtures (T-maze, D1) incur at most `15%` warm-latency overhead versus unbucketed execution.
   1.2.2 Medium 50-to-90-stage models incur at most `1.75x` worst-case warm-latency overhead right above a bucket boundary (`B + 1` active rows).
   1.2.3 Net RSS drift across the 20-edit sequence inside an already-warmed bucket signature is at most `32 MiB`.
-  1.2.4 Peak reverse-mode autodiff RAM under `trust_region` across looped stages stays within `2x` unrolled forward arena state (via stage checkpointing and/or `cff-xo1s`).
+  1.2.4 Peak XLA temporary workspace of a real looped `trust_region` fallback is at most twice the existing unrolled `trust_region` temporary workspace on the same fixture. Report the complete fallback footprint and the difference from the unrolled baseline.
 1.3 The de-risking note verifies the runtime schedule-selection contract when an optional `DATA` port toggles between an observed value and `None` via `bind_data`.
 2.1 Once a capacity and stage bucket signature has been compiled (warmed) once in a process, subsequent structural edits in the 20-edit sequence that remain within that warmed bucket signature trigger zero new XLA compilations on `Engine.run` and `Engine.bfe`.
 2.2 Across 20 sequential within-bucket structural edits and `Engine` rebuilds on the 51-block synthetic wide benchmark, net resident memory (RSS) growth after initial bucket warm-up is at most `32 MiB`.
@@ -77,3 +77,25 @@ In-place incremental `Arena` slot updates that skip Python `compile_template` ho
 - **`vmap`:** JAX's vectorizing transformation for running one compiled kernel across a batch of model instances.
 - **Warmed bucket signature:** A static bucket key whose module-level `@jax.jit` executable has already been compiled once in the current process.
 - **XLA (Accelerated Linear Algebra):** The compiler backend that translates traced JAX Python functions into native CPU or GPU machine code.
+
+## Notes
+
+**2026-12-09T16:21:59Z**
+
+Pre-rollout prototype at 51 blocks. The deterministic fixture compiles to 90 perception and 65 planning stages (50 GFE composites); 500 blocks gives 94 and 72 stages (499 GFE composites). All 21 revisions compile in both modes. No neighboring planning stage shares the same group with its predecessor. The control-flow experiment therefore uses a switch inside fori_loop, keeping actual local rules, stage order, parameters, and status/ledger checks. It deliberately has no cross-edit bucket reuse. Full State is 2,439,968 bytes including parameters. The unrolled Steihaug executable used 33,482,328 XLA temporary bytes; checkpointing each stage reduced that to 23,890,144. Neither meets a 4,879,936-byte absolute workspace cap. Both budget-4 runs executed two real trust steps and 25,136 inner iterations with BFE 81.34806266453111, identical action probabilities and BUDGET_EXHAUSTED. XLA temporaries cover the full kernel, not only its AD tape. Process RSS includes compilation. Awaiting Cooper on the absolute whole-fallback versus additional-stage-storage interpretation. The generic loop is experimental and did not migrate any Engine execution. Raw results in ~/agent-share/pr285/trust-{memory,checkpointed}.json.
+
+**2026-12-09T16:34:06Z**
+
+Separated the derivative residuals from Steihaug workspace. For the first actual trust step on the same 51-block fixture, the distinct derived arrays captured by jax.linearize total 30,555,024 bytes unrolled and 11,311,074 bytes with per-stage checkpointing. The count excludes direct inputs, compile constants and duplicate JAX variables. These logical sizes precede XLA fusion and buffer reuse. Full XLA temporary storage remains 33,482,328 and 23,890,144 bytes respectively. Both proxies independently exceed the 4,879,936-byte absolute target. The benchmark now reports both. Checked the measurement against the known 32-byte saved derivative of an eight-entry sine. Pending Cooper’s choice on the memory requirement.
+
+**2026-12-09T17:10:35Z**
+
+Cooper clarified criterion 1.2.4. The cap is twice unrolled trust_region XLA temporary workspace, 66,964,656 bytes on this 51-block fixture. The checkpointed fallback used 23,890,144 bytes, a reduction of 9,592,184 from the unrolled 33,482,328 bytes. Full process peak RSS was 9.16 GiB vs 3.80 GiB unrolled, including tracing and compilation. The existing solver workspace need not be reduced.
+
+**2026-12-09T17:11:32Z**
+
+Production split after the memory decision. cff-w74u owns bucketed execution, energy reuse and edit costs. cff-4ybg owns DATA schedule selection and parity. Both are prerequisites for closing this parent.
+
+**2026-12-09T17:22:15Z**
+
+Verified the two small controls by counting the actual schedule stages. The full one-slice rollouts initially had eight apiece. For T-maze integrate the known start prior into its 8-by-4 controlled transition, retaining its 16-way P-substituted observation and four actions. For binary D1 integrate the ordinary terminal sensor into its uniform goal, retaining the learned-transition GFE with concentrations 15 and 1. Sources are models/tmaze.py and models/rollout.py. The derived fixtures converge with four stages and BFE 1.5067283858992018, and two stages and BFE 0.5844787125036004, respectively. The transformation is exact on these retained variables; confidence high. Source counts and synchronized public runs verified.
