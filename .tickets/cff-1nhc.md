@@ -1,6 +1,6 @@
 ---
 id: cff-1nhc
-status: open
+status: closed
 deps: []
 links: [cff-ghmd]
 created: 2026-12-03T05:12:29Z
@@ -63,3 +63,15 @@ Conjugate MNIW parameter learning across multiple continuous parent matrices and
 **2026-12-09T16:40:11Z**
 
 Implementation research for PR #285. Q: how can distinct affine Gaussian parents send backward information when another incoming cavity is vacuous? A: integrate the other parents and output likelihood in residual space using the existing information-form elimination, then pull the residual potential back along the target transform (A_j^T eta and A_j^T Lambda A_j). Explicitly preserve nullspaces; a vacuous parent erases only its image directions. Concatenating incoming information blocks inside the local algebra allows reuse of linear_forward, linear_energy and linear_observed_energy while retaining separate graph edges. A first factored hybrid can use an additive selector offset per parent with shared continuous transforms. The D3 moment projection then lives on the same support subspace, and context probabilities factorize across selectors. Arbitrary selector-dependent nullspaces need a new moment contract. Source: src/cffg/gauss.py (linear and observed kernels), src/cffg/mixg.py, docs/DERIVATIONS.md D3, analytic Gaussian marginalization. High confidence in the Gaussian elimination identity; hybrid surrogate must still be derived and tested against path enumeration.
+
+**2026-12-09T16:49:06Z**
+
+Change path: New factor or rule family. Pure Gaussian grouping resolves fixed out and ordered continuous parents, including observed output; compare host and compiled schedules, per-instance and Colony, JSON/plates/bundles. Fixed parameters have no legacy learning checkpoint. Hybrid selector contributions are independent additive Gaussian offsets with shared continuous transforms and D3 projected messages. Compare selectivities, child moments, backward information and local energy to enumerated small surrogates. Preserve informative orthogonal subspaces with vacuum messages and require a proper combined continuous belief for finite energy. F32/F64 and 16 parents of dimension 64 form the hostile scale case.
+
+**2026-12-09T17:04:10Z**
+
+Rank-safety research: can a Gram matrix distinguish independent near-parallel vacuous parents in float32? Forming the Gram matrix squares the condition number and can erase a resolvable singular direction. Use QR-compressed augmented equations and a direct SVD of the whitened design. A transformed null vector that vanishes by cancellation also needs a matrix-vector roundoff bound before column normalization. Source: output-space elimination in D20 and analytic fixtures with a 1e-4 separating angle and an exactly annihilated null axis. Both focused regressions pass, as do the other 14 affine/hybrid cases. Confidence is high for the tested ranks and dtype-scaled thresholds.
+
+**2026-12-09T17:31:01Z**
+
+Final dashboard on 08c4f41 accounted for 3,618 selected cases. 3,616 passed, two skipped, zero failures in 731.489 s. The 16 Gaussian/hybrid cases used 79.931 aggregate worker seconds; the slowest was the combined pure Gaussian bundle, replica and Colony case at 10.634 s. The preceding discrete suite took 656.192 s. Additional development ran during this gate, so the elapsed difference is not an isolated estimate of Gaussian test cost. Preserved the required 64-dimensional, sparse, float32 and serialization coverage. Ready for review in PR #290; the independent-effect Gaussian projection has no general bound on full-mixture negative log evidence.

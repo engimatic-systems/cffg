@@ -269,7 +269,7 @@ def lower_registered(
             continue
         kind, dims, base, observed, configuration = key
         kernel = registry.for_factor(template.factors[members[0]])
-        roles = FACTOR_TYPES[base].edge_roles
+        roles = FACTOR_TYPES[base].resolved_roles(template.factors[members[0]].edges)
         name = f"gauss:{kind}:{'x'.join(map(str, dims))}"
         if configuration:
             import hashlib

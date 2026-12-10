@@ -348,9 +348,9 @@ The shipped factor vocabulary is:
 |---|---|---|
 | Discrete | `categorical`, `matrix_cat`, `transition_mixture`, `noisy_max`, `additive_logit`, `dirichlet`, `equality` | Priors, transitions, multi-parent conditionals, parameter edges, copies |
 | Hard constraint | `alldifferent`, `exactly_k`, `at_most_k`, `table` | Exact indicator potentials with combinatorial message rules |
-| Gaussian | `gaussian`, `gaussian_linear`, `gaussian_nonlinear` | Priors, affine conditionals, registered nonlinear means |
+| Gaussian | `gaussian`, `gaussian_linear`, `gaussian_affine`, `gaussian_nonlinear` | Priors, affine conditionals, registered nonlinear means |
 | Scalar exponential family | `gamma`, `beta`, `poisson_obs`, `bernoulli_obs` | Conjugate positive-rate and probability models with conditioned observations |
-| Hybrid | `gaussian_mixture`, `gaussian_mixture_linear`, `recurrence_link`, `gaussian_prec` | Switching Gaussian factors, recurrent logits, uncertain precision |
+| Hybrid | `gaussian_mixture`, `gaussian_mixture_linear`, `gaussian_affine_mixture`, `recurrence_link`, `gaussian_prec` | Switching Gaussian factors, recurrent logits, uncertain precision |
 
 The four serialized constraint kinds are `delta`, `mean_field`,
 `p_substitution`, and `moment_matching`. Endpoint moment matching must name the
@@ -1292,6 +1292,34 @@ longest path from 31 to 5 gates. Mean cold fit time increased from 17.98 to
 learned 31 gate vectors and exhausted the same four-update budget. Held-out
 log likelihood rose by 0.013 nats per observation vector at this size.
 [All sizes, both generators and calibration limits](docs/LIMITATIONS.md#measured-recurrence-topology-tradeoffs).
+
+### Several Gaussian parents and selector effects
+
+Use `gaussian_affine` for $y=b+\sum_j A_j x_j+e$, with $e$ Gaussian.
+Declare the child as `out` and parents as `x0`, `x1`, … . Bind `matrix`
+to the horizontal concatenation of the parent transforms. Bind `offset`
+and `cov` to the child offset and positive-definite innovation covariance.
+The child can be a DATA port. Binding a value conditions the parents,
+and clearing it restores their prediction.
+
+For independent selector effects, use `gaussian_affine_mixture`. In this
+example a continuous load and two discrete operating modes affect a sensor.
+
+```python
+FactorSpec("sensor", "gaussian_affine_mixture",
+           edges={"out": "reading", "x0": "load", "s0": "driver", "s1": "mode"},
+           param_blobs={"matrix": "sensor_transforms", "offset": "sensor_offset",
+                        "cov": "sensor_noise", "component_mean0": "driver_means",
+                        "component_cov0": "driver_covs", "component_mean1": "mode_means",
+                        "component_cov1": "mode_covs"})
+```
+
+Every selector effect has child dimension $d$. Its blob shapes are
+`(K, d)` and `(K, d, d)`. Put the continuous parent transforms first in
+`matrix`, followed by a $d$-column transform per selector in numeric order.
+D3 projects each effect onto a Gaussian. D20 gives the messages, the
+reported energy and their relation to the physical mixture. Both declarations
+round-trip through JSON, plates and bundles and support Colony runs.
 
 ## Nonlinear and neural Gaussian models
 

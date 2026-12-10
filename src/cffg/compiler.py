@@ -147,6 +147,7 @@ class _CompilationPlan:
     topology: TopologyLayout
     registered: RegisteredPlanDrafts
     specialized: SpecializedPlanDrafts
+    lowered_mixtures: bool = False
 
     def resolve(self, template, arrays, root, **options):
         return resolve_compile_data(
@@ -189,6 +190,11 @@ def _prepare_compilation(t: Template, semiring: str) -> tuple[Template | PlateIn
     """Lower the graph and capture its current registered implementations."""
     if semiring not in ("sum", "max"):
         raise CompileError(f"semiring must be 'sum' or 'max', got {semiring!r}")
+    from cffg.core.affine_mixtures import has_affine_mixtures, lower_affine_mixtures
+    lowered_mixtures = has_affine_mixtures(t)
+    if lowered_mixtures:
+        validate(t)
+        t = lower_affine_mixtures(t)
     if _has_interval_variables(t):
         expanded = expand_plates(t)
         validate(expanded)
@@ -206,7 +212,7 @@ def _prepare_compilation(t: Template, semiring: str) -> tuple[Template | PlateIn
     validate_admission(t.name, claims)
     registered = lower_registered(t, topology, claims, semiring, registry)
     drafts = complete_specialized(claims, OrdinaryMembership(registered.bp_members))
-    return t, _CompilationPlan(topology, registered, drafts)
+    return t, _CompilationPlan(topology, registered, drafts, lowered_mixtures)
 
 
 def _dirichlet_shape(t: Template, likelihood_name: str) -> tuple[tuple[int, ...], int]:

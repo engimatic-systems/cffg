@@ -139,6 +139,13 @@ binding may supply a compact local support test shared by host and compiled
 execution. D19's families use that test and their own BP/energy callbacks.
 Full joint readouts explicitly request the dense potential.
 
+D20's `gaussian_affine` uses the same ordered continuous roles and the
+registered Gaussian DATA contract. `core/affine_mixtures.py` expands the
+source declaration into a central affine node and one ordinary D3 prior
+mixture per selector before plate compilation. Existing parameter blobs,
+external variable names and the source template are preserved. A cached
+Colony structure resolves each member’s blobs against its lowered declarations.
+
 Duplicated execution surfaces are deliberate review pairs: host/JIT,
 flooding/scheduled, single-instance/`vmap`, and current/legacy checkpoint
 decoding. A change that touches one side names the other in its ticket handoff,

@@ -362,13 +362,23 @@ class FactorType:
     family: str = "discrete"  # "discrete" | "gaussian" | "any" | "constraint"
     variadic: bool = False  # edges are x0..x{n-1} for a runtime-chosen n
     requires_function: bool = False
+    selector_parameters: tuple[str, ...] = ()
 
     def resolved_roles(self, edges):
         """Canonical role order for this factor instance after validation."""
         if not self.variadic:
             return self.edge_roles
-        count = len(edges) - len(self.edge_roles)
-        return self.edge_roles + tuple(f"x{i}" for i in range(count))
+        selectors = sum(role.startswith("s") for role in edges) if self.selector_parameters else 0
+        count = len(edges) - len(self.edge_roles) - selectors
+        return (self.edge_roles + tuple(f"x{i}" for i in range(count))
+                + tuple(f"s{i}" for i in range(selectors)))
+
+    def resolved_parameters(self, edges):
+        if not self.selector_parameters:
+            return self.param_roles
+        selectors = sum(role.startswith("s") for role in edges)
+        return self.param_roles + tuple(f"{base}{i}" for i in range(selectors)
+                                        for base in self.selector_parameters)
 
 
 FACTOR_TYPES: dict[str, FactorType] = {}
@@ -406,6 +416,11 @@ register_factor_type(FactorType("matrix_cat", edge_roles=("out", "in"), param_ro
 register_factor_type(
     FactorType("transition_mixture", edge_roles=("out", "in", "selector"), param_roles=("matrices",))
 )
+register_factor_type(FactorType("gaussian_affine_mixture", ("out",), ("matrix", "offset", "cov"),
+                               family="hybrid", variadic=True,
+                               selector_parameters=("component_mean", "component_cov")))
+register_factor_type(FactorType("gaussian_affine", ("out",), ("matrix", "offset", "cov"),
+                               family="gaussian", variadic=True))
 register_factor_type(FactorType("noisy_max", ("out",), ("leak", "causes"), variadic=True))
 register_factor_type(FactorType("additive_logit", ("out",), ("bias", "weights"), variadic=True))
 register_factor_type(FactorType("dirichlet", edge_roles=("out",), param_roles=("counts",)))
