@@ -4,6 +4,7 @@ from functools import lru_cache
 from collections.abc import Callable
 from typing import NamedTuple
 
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -75,7 +76,6 @@ def _program(signature):
         references.extend([reference] * len(indices))
         support.extend(_array(active))
         offset += len(indices)
-    categorical_width = offset
     vector_groups, vector_layout = {}, {}
     for member, (field, indices, *_metrics, aliases) in enumerate(vectors):
         indices = _array(indices)
@@ -109,39 +109,55 @@ def _program(signature):
         indices, lower, coordinates = zip(*rows, strict=True)
         grouped_precisions.append((np.stack(indices), lower[0][:, 0], lower[0][:, 1], np.stack(coordinates)))
 
-    @jax.jit
-    def pack(arrays, metrics):
-        dtype = jnp.result_type(*(np.dtype(value) for value in active_dtypes)) if active_dtypes else arrays.messages.dtype
-        coordinates = jnp.zeros(size, dtype=dtype)
-        if categorical_width:
-            coordinates = coordinates.at[:categorical_width].set(
-                arrays.messages[categorical_coordinates] - arrays.messages[references])
-        for (field, indices, targets, _, _), forward in zip(grouped_vectors, metrics.forward, strict=True):
-            values = getattr(arrays, field)[indices]
-            coordinates = coordinates.at[targets].set(jnp.einsum("bij,bj->bi", forward, values))
-        for (indices, rows, cols, targets), whitening in zip(grouped_precisions, metrics.whitening, strict=True):
-            matrix = arrays.g_lam[indices]
-            reduced = jnp.linalg.solve(whitening, jnp.linalg.solve(whitening, matrix).swapaxes(-1, -2)).swapaxes(-1, -2)
-            coordinates = coordinates.at[targets].set(reduced[:, rows, cols])
-        return coordinates
-
-    @jax.jit
-    def unpack(coordinates, arrays, metrics):
-        messages = arrays.messages.at[support].set(0.)
-        if categorical_width:
-            messages = messages.at[categorical_coordinates].set(coordinates[:categorical_width])
-        fields = {"messages": messages, "g_eta": arrays.g_eta, "ef_eta": arrays.ef_eta}
-        for (field, _, source, targets, aliases), inverse in zip(grouped_vectors, metrics.inverse, strict=True):
-            values = jnp.einsum("bij,bj->bi", inverse, coordinates[source]).reshape(-1)
-            fields[field] = fields[field].at[targets].set(values[aliases])
-        precision = arrays.g_lam
-        for (indices, rows, cols, source), whitening in zip(grouped_precisions, metrics.whitening, strict=True):
-            reduced = jnp.zeros(indices.shape, dtype=precision.dtype)
-            reduced = reduced.at[:, rows, cols].set(coordinates[source])
-            reduced = reduced.at[:, cols, rows].set(coordinates[source])
-            matrix = whitening @ reduced @ whitening.swapaxes(-1, -2)
-            precision = precision.at[indices.reshape(-1)].set(matrix.reshape(-1))
-        return type(arrays)(fields["messages"], fields["g_eta"], precision, fields["ef_eta"])
-
-    return CoordinateProgram(pack, unpack, tuple(tuple(group) for group in vector_groups.values()),
+    dtype = np.result_type(*(np.dtype(value) for value in active_dtypes)) if active_dtypes else None
+    layout = CoordinateLayout(size, dtype, categorical_coordinates, references, support,
+                              tuple(grouped_vectors), tuple(grouped_precisions))
+    return CoordinateProgram(eqx.Partial(_pack, layout), eqx.Partial(_unpack, layout),
+                             tuple(tuple(group) for group in vector_groups.values()),
                              tuple(tuple(group) for group in precision_groups.values()))
+
+
+class CoordinateLayout(eqx.Module):
+    size: int
+    dtype: np.dtype | None
+    categorical_coordinates: np.ndarray
+    references: np.ndarray
+    support: np.ndarray
+    grouped_vectors: tuple
+    grouped_precisions: tuple
+
+
+@eqx.filter_jit
+def _pack(layout, arrays, metrics):
+    dtype = layout.dtype or arrays.messages.dtype
+    coordinates = jnp.zeros(layout.size, dtype=dtype)
+    if layout.categorical_coordinates.size:
+        coordinates = coordinates.at[:len(layout.categorical_coordinates)].set(
+            arrays.messages[layout.categorical_coordinates] - arrays.messages[layout.references])
+    for (field, indices, targets, _, _), forward in zip(layout.grouped_vectors, metrics.forward, strict=True):
+        values = getattr(arrays, field)[indices]
+        coordinates = coordinates.at[targets].set(jnp.einsum("bij,bj->bi", forward, values))
+    for (indices, rows, cols, targets), whitening in zip(layout.grouped_precisions, metrics.whitening, strict=True):
+        matrix = arrays.g_lam[indices]
+        reduced = jnp.linalg.solve(whitening, jnp.linalg.solve(whitening, matrix).swapaxes(-1, -2)).swapaxes(-1, -2)
+        coordinates = coordinates.at[targets].set(reduced[:, rows, cols])
+    return coordinates
+
+
+@eqx.filter_jit
+def _unpack(layout, coordinates, arrays, metrics):
+    messages = arrays.messages.at[layout.support].set(0.)
+    if layout.categorical_coordinates.size:
+        messages = messages.at[layout.categorical_coordinates].set(coordinates[:len(layout.categorical_coordinates)])
+    fields = {"messages": messages, "g_eta": arrays.g_eta, "ef_eta": arrays.ef_eta}
+    for (field, _, source, targets, aliases), inverse in zip(layout.grouped_vectors, metrics.inverse, strict=True):
+        values = jnp.einsum("bij,bj->bi", inverse, coordinates[source]).reshape(-1)
+        fields[field] = fields[field].at[targets].set(values[aliases])
+    precision = arrays.g_lam
+    for (indices, rows, cols, source), whitening in zip(layout.grouped_precisions, metrics.whitening, strict=True):
+        reduced = jnp.zeros(indices.shape, dtype=precision.dtype)
+        reduced = reduced.at[:, rows, cols].set(coordinates[source])
+        reduced = reduced.at[:, cols, rows].set(coordinates[source])
+        matrix = whitening @ reduced @ whitening.swapaxes(-1, -2)
+        precision = precision.at[indices.reshape(-1)].set(matrix.reshape(-1))
+    return type(arrays)(fields["messages"], fields["g_eta"], precision, fields["ef_eta"])
