@@ -430,7 +430,38 @@ def _gfe_guard_incoming(log_d):
     return jnp.where(support, log_d - normalizer, log_floor)
 
 
-def _simplex_solve_raw(log_potential, log_d, max_iters: int = _N_NEWTON):
+class _SimplexChart:
+    """The last true state fixes the gauge. Padded equations are the identity."""
+
+    def __init__(self, size, width):
+        self.width = width
+        self.live = None if width is None else jnp.arange(size) < width
+        self.free = None if width is None else jnp.arange(size - 1) < width - 1
+
+    def center(self, values):
+        if self.live is None:
+            return values - values.mean()
+        mean = jnp.where(self.live, values, 0.).sum() / self.width
+        return jnp.where(self.live, values - mean, 0.)
+
+    def unpack(self, u):
+        free = u if self.free is None else jnp.where(self.free, u, 0.)
+        return self.center(jnp.append(free, jnp.zeros((), u.dtype)))
+
+    def probabilities(self, logits):
+        return jax.nn.softmax(logits if self.live is None else jnp.where(self.live, logits, -jnp.inf))
+
+    def equations(self, values, u):
+        residual = self.center(values)[:-1]
+        return residual if self.free is None else jnp.where(self.free, residual, u)
+
+    def reduce(self, logits):
+        if self.free is None:
+            return logits[:-1] - logits[-1]
+        return jnp.where(self.free, logits[:-1] - logits[self.width - 1], 0.)
+
+
+def _simplex_solve_raw(log_potential, log_d, max_iters: int = _N_NEWTON, *, width=None):
     """Solve ``q = softmax(log_potential(q) + log_d)`` on a fixed face.
 
     This is the shared Corollary-1 solver used by discrete and hybrid GFE
@@ -447,24 +478,19 @@ def _simplex_solve_raw(log_potential, log_d, max_iters: int = _N_NEWTON):
     # the categorical message's arbitrary additive gauge.
     log_d = _gfe_guard_incoming(log_d)
 
-    def center(v):
-        return v - v.mean()
-
     k = log_d.shape[0]
+    chart = _SimplexChart(k, width)
     # K=1 has no free coordinate and is stationary by construction.
     if k == 1:
         zero = jnp.asarray(0.0, dtype=dtype)
         return GfeSolveResult(jnp.ones_like(log_d), jnp.asarray(0), jnp.asarray(0), zero)
 
-    def unpack(u):
-        return center(jnp.concatenate([u, jnp.zeros((1,), dtype=dtype)]))
-
     # Solving for the correction keeps the cavity's large negative logits
     # out of the residual. The additive gauge still cancels on centering.
     def reduced_resid(u):
-        correction = unpack(u)
-        potential = log_potential(jax.nn.softmax(log_d + correction))
-        return center(correction - potential)[:-1]
+        correction = chart.unpack(u)
+        potential = log_potential(chart.probabilities(log_d + correction))
+        return chart.equations(correction - potential, u)
 
     # Newton with globalization: a zero-length candidate makes every step
     # non-increasing even when the local linear model is poor.  Step fractions
@@ -501,10 +527,10 @@ def _simplex_solve_raw(log_potential, log_d, max_iters: int = _N_NEWTON):
     )
     finite = jnp.isfinite(residual) & jnp.all(jnp.isfinite(u))
     status = jnp.where(~finite, 2, jnp.where(residual <= tol, 0, 1))
-    return GfeSolveResult(jax.nn.softmax(log_d + unpack(u)), status, iterations, residual)
+    return GfeSolveResult(chart.probabilities(log_d + chart.unpack(u)), status, iterations, residual)
 
 
-def _gfe_solve_raw(abar, h, logc, log_d, max_iters: int = _N_NEWTON):
+def _gfe_solve_raw(abar, h, logc, log_d, max_iters: int = _N_NEWTON, *, width=None):
     """Solve one categorical GFE composite and expose diagnostics."""
     dtype = jnp.result_type(abar, h, logc, log_d)
     abar = jnp.asarray(abar, dtype=dtype)
@@ -516,30 +542,26 @@ def _gfe_solve_raw(abar, h, logc, log_d, max_iters: int = _N_NEWTON):
         qx = abar @ zbar
         return abar.T @ (logc - _safe_log(qx)) - h
 
-    return _simplex_solve_raw(rho, log_d, max_iters=max_iters)
+    return _simplex_solve_raw(rho, log_d, max_iters=max_iters, width=width)
 
 
 @jax.custom_jvp
-def _implicit_gfe_solution(abar, h, logc, log_d, solution):
+def _implicit_gfe_solution(abar, h, logc, log_d, solution, width=None):
     """Attach the reduced stationary-system derivative to a solved belief."""
     return solution
 
 
 @_implicit_gfe_solution.defjvp
 def _implicit_gfe_solution_jvp(primals, tangents):
-    abar, h, logc, log_d, solution = primals
-    d_abar, d_h, d_logc, d_log_d, _ = tangents
+    abar, h, logc, log_d, solution, width = primals
+    d_abar, d_h, d_logc, d_log_d, _, _ = tangents
     dtype = jnp.result_type(abar, h, logc, log_d)
     if log_d.shape[0] == 1:
         return solution, jnp.zeros_like(solution)
 
     support = log_d != NEG
 
-    def center(v):
-        return v - v.mean()
-
-    def unpack(u):
-        return center(jnp.concatenate([u, jnp.zeros((1,), dtype=dtype)]))
+    chart = _SimplexChart(log_d.size, width)
 
     def guard(incoming):
         finite = jnp.where(support, incoming, -jnp.inf)
@@ -552,13 +574,12 @@ def _implicit_gfe_solution_jvp(primals, tangents):
         return jnp.where(support, incoming - normalizer, log_floor)
 
     def stationary(u, a, entropy, goal, incoming):
-        zbar = jax.nn.softmax(unpack(u))
+        zbar = chart.probabilities(chart.unpack(u))
         qx = a @ zbar
         rho = a.T @ (goal - _safe_log(qx)) - entropy
         guarded_incoming = guard(incoming)
-        return (
-            center(unpack(u)) - center(rho + guarded_incoming)
-        )[:-1]
+        lhs = chart.center(chart.unpack(u)) - chart.center(rho + guarded_incoming)
+        return lhs[:-1] if chart.free is None else jnp.where(chart.free, lhs[:-1], u)
 
     # The stopped root makes the derivative independent of the Newton
     # iteration history. Reconstruct its finite stationary logits rather than
@@ -567,8 +588,7 @@ def _implicit_gfe_solution_jvp(primals, tangents):
     stopped = jax.lax.stop_gradient(solution)
     qx = abar @ stopped
     rho = abar.T @ (logc - _safe_log(qx)) - h
-    logits = center(rho + guard(log_d))
-    u = logits[:-1] - logits[-1]
+    u = chart.reduce(chart.center(rho + guard(log_d)))
     jacobian = jax.jacfwd(stationary, argnums=0)(
         u, abar, h, logc, log_d
     )
@@ -581,23 +601,23 @@ def _implicit_gfe_solution_jvp(primals, tangents):
     )
     du = jnp.linalg.solve(jacobian, -parameter_tangent)
     _, dz = jax.jvp(
-        lambda reduced: jax.nn.softmax(unpack(reduced)),
+        lambda reduced: chart.probabilities(chart.unpack(reduced)),
         (u,),
         (du,),
     )
     return solution, dz
 
 
-def _gfe_solve_result(abar, h, logc, log_d, max_iters: int = _N_NEWTON):
+def _gfe_solve_result(abar, h, logc, log_d, max_iters: int = _N_NEWTON, *, width=None):
     """Solve a composite with diagnostics and an implicit root derivative.
 
     The primal remains the globalized gauge-reduced Newton solve. The returned
     belief differentiates through its exact reduced stationarity equation,
     not through the dynamic Newton iteration count.
     """
-    solved = _gfe_solve_raw(abar, h, logc, log_d, max_iters=max_iters)
+    solved = _gfe_solve_raw(abar, h, logc, log_d, max_iters=max_iters, width=width)
     solution = _implicit_gfe_solution(
-        abar, h, logc, log_d, jax.lax.stop_gradient(solved.solution)
+        abar, h, logc, log_d, jax.lax.stop_gradient(solved.solution), width
     )
     return GfeSolveResult(
         solution, solved.status, solved.iterations, solved.residual
@@ -627,7 +647,7 @@ def gfe_parameter_stats(a_param, learned=False):
     return jax.vmap(lambda value: _stats(value, learned))(a_param)
 
 
-def gfe_stationary_stats(log_d, abar, hbar, logc):
+def gfe_stationary_stats(log_d, abar, hbar, logc, *, widths=None):
     """Stationary state beliefs for a batch of GFE composites with supplied
     matrix moments.
 
@@ -636,15 +656,15 @@ def gfe_stationary_stats(log_d, abar, hbar, logc):
     intentional: its weighted particle posterior is not Dirichlet.
     """
 
-    def one(a_mean, h_mean, lc, ld):
-        solved = _gfe_solve_result(a_mean, h_mean, lc, ld)
+    def one(a_mean, h_mean, lc, ld, width):
+        solved = _gfe_solve_result(a_mean, h_mean, lc, ld, width=width)
         return solved.solution, solved.residual, solved.status
 
-    return jax.vmap(one)(abar, hbar, logc, log_d)
+    return jax.vmap(one, in_axes=(0, 0, 0, 0, None if widths is None else 0))(abar, hbar, logc, log_d, widths)
 
 
 def gfe_update_stats(
-    log_d, abar, hbar, logc, k_max, *, return_diagnostics=False
+    log_d, abar, hbar, logc, k_max, *, return_diagnostics=False, widths=None
 ):
     """GFE update from arbitrary valid ``E[A]`` and ``E[h(A)]`` moments."""
     ko, ki = abar.shape[1], abar.shape[2]
@@ -655,7 +675,7 @@ def gfe_update_stats(
     outcome_support = jnp.any(abar > 0, axis=2)
     effective_logc = jnp.where(outcome_support, logc, 0.0)
     zbar, residual, status = gfe_stationary_stats(
-        log_d, abar, hbar, effective_logc
+        log_d, abar, hbar, effective_logc, widths=widths
     )
     rho = jax.vmap(_gfe_rho)(abar, hbar, effective_logc, zbar)
     qx = jnp.einsum("moi,mi->mo", abar, zbar)
@@ -667,7 +687,7 @@ def gfe_update_stats(
     return (*messages, residual, status) if return_diagnostics else messages
 
 
-def gfe_update(log_d, a_param, logc, k_max, learned=False, return_diagnostics=False):
+def gfe_update(log_d, a_param, logc, k_max, learned=False, return_diagnostics=False, *, widths=None):
     """Batched over members. log_d [M,K] normalized; a_param is logA (fixed)
     or Dirichlet counts α (learned); returns (μ2, log q_x) padded to k_max.
 
@@ -680,15 +700,15 @@ def gfe_update(log_d, a_param, logc, k_max, learned=False, return_diagnostics=Fa
     abar, hbar = gfe_parameter_stats(a_param, learned)
     return gfe_update_stats(
         log_d, abar, hbar, logc, k_max,
-        return_diagnostics=return_diagnostics,
+        return_diagnostics=return_diagnostics, widths=widths,
     )
 
 
-def gfe_energy_stats(log_d, abar, hbar, logc, *, components=False):
+def gfe_energy_stats(log_d, abar, hbar, logc, *, components=False, widths=None):
     """Composite FE term from arbitrary ``E[A]``/``E[h(A)]`` moments."""
 
-    def one(a_mean, h_mean, lc, ld):
-        zbar = _gfe_solve(a_mean, h_mean, lc, ld)
+    def one(a_mean, h_mean, lc, ld, width):
+        zbar = _gfe_solve_result(a_mean, h_mean, lc, ld, width=width).solution
         rho = _gfe_rho(a_mean, h_mean, lc, zbar)
         lz = _safe_log(zbar)
         state_negative_entropy = (zbar * lz).sum(-1)
@@ -700,7 +720,7 @@ def gfe_energy_stats(log_d, abar, hbar, logc, *, components=False):
             return total, extrinsic, epistemic, state_negative_entropy
         return total
 
-    return jax.vmap(one)(abar, hbar, logc, log_d)
+    return jax.vmap(one, in_axes=(0, 0, 0, 0, None if widths is None else 0))(abar, hbar, logc, log_d, widths)
 
 
 def gfe_goal_structural_stats(log_d, abar, hbar, expected_log_c, *, components=False):

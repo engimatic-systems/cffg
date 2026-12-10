@@ -101,8 +101,7 @@ def make_fixed_controller(program, trust, ledger, capacity):
         dtype = value.dtype
         eps = jnp.finfo(dtype).eps
         support = program.reconstruct_arrays(current, context)[0].messages != NEG
-        face = jnp.asarray([index for block in chart.categorical for index in block.segment],
-                           dtype=jnp.int32)
+        face = chart.face
         active = context.base.messages[face] != NEG
 
         def evaluate(value):

@@ -5,6 +5,7 @@ from importlib import import_module
 
 _SUBPACKAGES = {"core", "goals", "models"}
 _EXPORTS = {
+    "CapacitySpec": "capacity",
     "CorridorEnv": "models.gridworld",
     "DiscreteBinding": "kernel_bindings",
     "DiscreteMode": "kernel_bindings",

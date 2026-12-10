@@ -276,10 +276,10 @@ as `cffg.learn`, `cffg.conj`, `cffg.colony`, `cffg.csp`, and `cffg.estimate`
 expose the specialized workflows named in the capability map.
 
 <details>
-<summary><code>cffg</code> — daily workflow and extension primitives (41)</summary>
+<summary><code>cffg</code> — daily workflow and extension primitives (42)</summary>
 
 <!-- facade-cffg:start -->
-`CorridorEnv`, `DiscreteBinding`, `DiscreteMode`, `EFBinding`, `Engine`,
+`CapacitySpec`, `CorridorEnv`, `DiscreteBinding`, `DiscreteMode`, `EFBinding`, `Engine`,
 `FactorKernel`, `FailureDiagnostic`, `FixedPointDifferentiator`, `FixedPointGradient`, `FunctionSpec`,
 `GaussianAmortizer`, `GaussianBinding`, `GaussianConditioning`, `GradientStatus`,
 `HostileInputs`, `LoadedBundle`, `MNIW`, `SquareRootMNIW`, `MeanImplementation`, `MeanTrainer`, `NIW`, `NeuralTrainer`,
@@ -572,10 +572,21 @@ as Python warnings after successful compilation. Separately,
 `engine.run(state, n_iters, lint=True)` warns when the run has DELTA
 constraints and zero hardening sweeps. Both options default to quiet.
 
-Compile once for a fixed template shape. Observations and same-shaped parameter
-values are runtime inputs; a changed horizon, cardinality, dimension, dtype, or
-schedule selects another JAX executable. `set_params` performs validated named
-writes into `state.params` and preserves serialized parameter tying.
+The default `compile_template(template, arrays=arrays)` allocates exact-size
+message banks. Rewiring or replacing parameters reuses a warmed solver when
+its registered groups, shapes, and schedule stage widths match. The scalar
+free-energy ledger and `engine.run(state, n_iters, schedule="flood")` also
+reuse their executables across changes in the automatic schedule kind.
+
+Use `Engine.from_template(template, arrays=arrays, reserve=True)` when editing
+a model across solves. Geometric buckets provide space for new edges and
+factor rows. `CapacitySpec` accepts explicit bank and row limits for edits
+with a known size range. A new group, dtype, schedule kind, or exceeded
+automatic bucket can require compilation. Rebuild the engine for each
+edited template. Use `set_params` or `Learnables.write` for named numerical
+updates. `Colony(reserve=True)` and `load_bundle(path, reserve=True)` support
+the same option. Bundles store the template and declared learning state, so
+you can choose tight or reserved execution each time you load one.
 
 For a tick with many new readings, pass a dictionary to one
 `engine.bind_data(state, observations)` call. Omitted ports retain their

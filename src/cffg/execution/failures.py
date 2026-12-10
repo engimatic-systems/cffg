@@ -30,26 +30,12 @@ def simultaneous_failure(left: FailureFact, right: FailureFact) -> FailureFact:
     return FailureFact(*(jnp.where(choose_left, a, b) for a, b in zip(left, right, strict=True)))
 
 
-class FailureIndex:
-    """Static model-local name ranks; no observations or mutable run state."""
+class FailureRanks:
+    """Device tables already contain numeric member and prior ranks."""
 
-    def __init__(self, arena):
-        collections = (
-            arena.groups, arena.dirichlet_groups, arena.constraint_groups,
-            arena.gauss_groups, arena.mix_groups, arena.recurrence_groups,
-            arena.prec_groups, arena.ef_groups, arena.gfe_groups,
-            arena.gfe_tm_groups, arena.hybrid_gfe_groups, arena.mu3_groups,
-        )
-        names = set(arena.member_of)
-        for groups in collections:
-            for group in groups:
-                for field in ("members", "priors", "goal_members", "goal_priors"):
-                    names.update(getattr(group, field, ()))
-        self.names = tuple(sorted(names))
-        self._ranks = {name: rank for rank, name in enumerate(self.names)}
-
-    def ranks(self, members):
-        return np.asarray([self._ranks[name] for name in members], dtype=np.int32)
+    @staticmethod
+    def ranks(members):
+        return members
 
     def ids(self, plan, rows=None):
         ids = jnp.asarray(self.ranks(plan.members))
@@ -121,6 +107,28 @@ class FailureIndex:
                 prior_ids = prior_ids[rows]
             fact = simultaneous_failure(fact, local_failure(prior_ids, nonfinite=nonfinite_rows(value)))
         return fact
+
+
+class FailureIndex(FailureRanks):
+    """Static model-local name ranks; no observations or mutable run state."""
+
+    def __init__(self, arena):
+        collections = (
+            arena.groups, arena.dirichlet_groups, arena.constraint_groups,
+            arena.gauss_groups, arena.mix_groups, arena.recurrence_groups,
+            arena.prec_groups, arena.ef_groups, arena.gfe_groups,
+            arena.gfe_tm_groups, arena.hybrid_gfe_groups, arena.mu3_groups,
+        )
+        names = set(arena.member_of)
+        for groups in collections:
+            for group in groups:
+                for field in ("members", "priors", "goal_members", "goal_priors"):
+                    names.update(getattr(group, field, ()))
+        self.names = tuple(sorted(names))
+        self._ranks = {name: rank for rank, name in enumerate(self.names)}
+
+    def ranks(self, members):
+        return np.asarray([self._ranks[name] for name in members], dtype=np.int32)
 
 
 def pooled_goal_failure(arena, messages):

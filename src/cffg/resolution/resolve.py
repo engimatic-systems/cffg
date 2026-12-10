@@ -49,6 +49,7 @@ def resolve_compile_data(
     *,
     reuse: ResolvedCompileData | None = None,
     capture_sources: dict[str, np.ndarray] | None = None,
+    reserved_shapes: bool = False,
 ) -> ResolvedCompileData:
     """Resolve once; publish no numeric output before the last validation gate."""
     resolved = sources.resolve_arrays(
@@ -65,6 +66,8 @@ def resolve_compile_data(
     addresses = AddressBuilder() if reuse is None or template.learnables else None
     observations = ObservationBuilder() if reuse is None else None
     layout = {"validated": reuse.log_params} if reuse is not None else {}
+    if reserved_shapes:
+        layout["reserved_shapes"] = True
 
     def add(requirement):
         if addresses is not None:

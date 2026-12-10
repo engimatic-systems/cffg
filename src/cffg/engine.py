@@ -57,6 +57,9 @@ from cffg.execution import (
     parameters as _parameters,
 )
 from cffg.execution.owners import SCHEDULED_EXECUTORS
+from cffg.arena_tables import ArenaTables
+from cffg.reserved_parameters import ReservedParameters, numeric_parameters
+from cffg.execution.shared import belief_energy
 from cffg.execution.synchronous import make_sweep
 from cffg.execution.transport import _disc_both as _disc_both  # noqa: PLC0414
 from cffg.execution.transport import _disc_rows as _disc_rows  # noqa: PLC0414
@@ -92,7 +95,7 @@ from cffg.readouts import sensing as _sensing_readouts
 from cffg.readouts.selection import EdgeSelection
 from cffg.readouts.types import DirichletMarginal as DirichletMarginal  # noqa: PLC0414
 from cffg.readouts.types import EfMarginal as EfMarginal  # noqa: PLC0414
-from cffg.runtime_checks import StateChecks, state_is_finite
+from cffg.runtime_checks import state_is_finite
 from cffg.runtime_types import (
     InferenceError as InferenceError,  # noqa: PLC0414
 )
@@ -112,7 +115,8 @@ from cffg.runtime_types import (
     _replace as _replace,  # noqa: PLC0414
 )
 from cffg.schedule import Schedule, eliminated_slot_sets
-from cffg.schedule_program import ScheduleProgram, build_schedule_program
+from cffg.observed_hubs import ObservedHubs
+from cffg.schedule_program import ScheduleProgram, build_schedule_program, iteration_support
 
 
 class Engine:
@@ -143,6 +147,8 @@ class Engine:
         arena: Arena,
         schedule: str | Schedule = "auto",
         *,
+        cut_observed_data: bool = True,
+        stage_unroll_limit: int = 4,
         mu3_samples: int = 256,
         mu3_min_ess_fraction: float = 0.1,
     ):
@@ -151,6 +157,12 @@ class Engine:
         if not 0.0 < mu3_min_ess_fraction <= 1.0:
             raise ValueError("mu3_min_ess_fraction must be in (0, 1]")
         self.arena = arena
+        self._schedule_selection = schedule
+        self._alternate_engines = {}
+        if stage_unroll_limit < 0:
+            raise ValueError("stage_unroll_limit must be nonnegative")
+        self.stage_unroll_limit = stage_unroll_limit
+        self.cut_observed_data = cut_observed_data
         self._failure_names = FailureIndex(arena).names
         self._state_lifecycle = StateLifecycle(arena)
         for group in arena.groups:
@@ -173,15 +185,20 @@ class Engine:
                     },
                 )
             )
-        raw_bfe = _make_bfe(arena)
-        self._ledger = ObjectiveLedger(arena, raw_bfe)
-        self._bfe = eqx.filter_jit(raw_bfe)
+        self.tables = ArenaTables.from_arena(arena)
+        self._bfe = jax.tree_util.Partial(belief_energy, self.tables)
+        self._ledger = ObjectiveLedger(arena, self._bfe)
         program = build_schedule_program(
             arena, schedule, SCHEDULED_EXECUTORS,
-            make_sweep=make_sweep, free_energy=raw_bfe,
+            make_sweep=make_sweep, free_energy=self._bfe, tables=self.tables, stage_unroll_limit=stage_unroll_limit,
         )
         self._schedule_program = program
         self.schedule = program.schedule
+        self._observed_hubs = None
+        if cut_observed_data and schedule == "auto" and self.schedule.kind == "colored" and arena.data_slots:
+            hubs = ObservedHubs(arena, self.tables, program.step, self._bfe, stage_unroll_limit)
+            if hubs.ports:
+                self._observed_hubs = hubs
         self._step = program.step
         self._iter_step = program.iter_step
         self._propagate = program.propagate
@@ -195,7 +212,6 @@ class Engine:
         )
         self._outer_kernels = OuterKernelProvider()
         self._outer_kernel_cache = self._outer_kernels.cache
-        self._checks = StateChecks(arena)
         self.directed_chain_plan = recognize_directed_chain(arena) if schedule == "auto" else None
         self._directed = (DirectedChain(arena, self.directed_chain_plan)
                           if self.directed_chain_plan is not None else None)
@@ -211,7 +227,19 @@ class Engine:
             params = self._mu3_lifecycle.initialize_parameters(
                 params, samples=self.mu3_samples
             )
+        if self.arena.reservation is not None:
+            params = ReservedParameters.pack(params, self._state_lifecycle.parameter_rows)
         return self._state_lifecycle.init_state(params)
+
+    def _prepared_state(self, state):
+        if self.arena.reservation is not None and not isinstance(state.params, ReservedParameters):
+            return _replace(state, params=ReservedParameters.pack(state.params, self._state_lifecycle.parameter_rows))
+        return state
+
+    @classmethod
+    def from_template(cls, template, *, arrays=None, root=None, semiring="sum", reserve=False, **options):
+        from cffg.compiler import compile_template
+        return cls(compile_template(template, arrays=arrays, root=root, semiring=semiring, reserve=reserve), **options)
 
     def _uniform_messages(self) -> jax.Array:
         return self._state_lifecycle.uniform_messages()
@@ -344,12 +372,25 @@ class Engine:
         None clears their masks while retaining the cached values. Invalid input
         leaves the supplied state intact.
         """
-        return self._state_lifecycle.bind_data(state, observations)
+        bound = self._state_lifecycle.bind_data(state, observations)
+        if self._observed_hubs is not None:
+            return self._observed_hubs.reset_changed_evidence(state, bound, observations, self._state_lifecycle)
+        return bound
+
+    def _conditioned_exact(self, state):
+        if self._observed_hubs is not None:
+            return self._observed_hubs.for_mask(self._observed_hubs.mask(state))
+        return None
+
+    def schedule_for(self, state):
+        """Return the auto schedule applicable to the current external observations."""
+        selected = self._conditioned_exact(state)
+        return self.schedule if selected is None else selected[0]
 
     # -- execution --------------------------------------------------------
 
     def step(self, state: State, damp: float = 0.0, harden: bool = True) -> State:
-        state, _, mu3_code, _ = self._update_mu3(state)
+        state, _, mu3_code, _ = self._update_mu3(self._prepared_state(state))
         if mu3_code:
             outcome = "budget exhausted" if mu3_code == 1 else "diverged"
             raise RuntimeError(f"mu3 importance update {outcome}; use Engine.run for status")
@@ -363,7 +404,7 @@ class Engine:
     def _step_with_status(self, state, damp, harden):
         msgs, g_eta, g_lam, ef_eta, _, inner_code, *_ = self._step(
             state.messages, state.g_eta, state.g_lam, state.g_obs, state.g_mask,
-            state.ef_eta, state.ef_obs, state.ef_mask, state.params, damp, harden,
+            state.ef_eta, state.ef_obs, state.ef_mask, numeric_parameters(state.params), damp, harden,
         )
         return _replace(state, messages=msgs, g_eta=g_eta, g_lam=g_lam, ef_eta=ef_eta), int(inner_code)
 
@@ -402,6 +443,7 @@ class Engine:
         outer_solver: str = "auto",
         compute_root_gradient: bool = False,
         lint: bool = False,
+        schedule: str | None = None,
     ) -> RunResult:
         """Flood up to ``n_iters`` sweeps and return explicit termination data.
 
@@ -452,6 +494,21 @@ class Engine:
         the elementwise dtype-scaled mixed absolute/relative certificate
         (also with ``tol=None`` — the schedule proves the fixed point, so no
         sweep budget applies)."""
+        if schedule is not None and schedule != self._schedule_selection:
+            if schedule not in ("auto", "flood", "two_pass"):
+                raise ValueError(f"unknown schedule {schedule!r}")
+            if schedule not in self._alternate_engines:
+                self._alternate_engines[schedule] = Engine(
+                    self.arena, schedule, cut_observed_data=self.cut_observed_data,
+                    stage_unroll_limit=self.stage_unroll_limit, mu3_samples=self.mu3_samples,
+                    mu3_min_ess_fraction=self.mu3_min_ess_fraction,
+                )
+            return self._alternate_engines[schedule].run(
+                state, n_iters, tol=tol, damp=damp, harden_last=harden_last,
+                outer_solver=outer_solver, compute_root_gradient=compute_root_gradient, lint=lint,
+            )
+
+        state = self._prepared_state(state)
         if n_iters < 0:
             raise ValueError("n_iters must be non-negative")
         if outer_solver not in ("auto", "trust_region", "compiled_trust_region", "picard"):
@@ -475,6 +532,10 @@ class Engine:
             harden_last = 0
         if self._can_run_exact(n_iters, damp, harden_last):
             return self._run_exact(state, tol)
+        if n_iters and damp == 0 and not harden_last:
+            selected = self._conditioned_exact(state)
+            if selected is not None:
+                return self._run_exact(state, tol, unit=selected[1])
         has_gfe = bool(
             self.arena.gfe_groups
             or self.arena.gfe_tm_groups
@@ -614,9 +675,9 @@ class Engine:
             mu3_statuses=mu3_statuses,
         )
 
-    def _run_exact(self, state: State, tol: float | None) -> RunResult:
+    def _run_exact(self, state: State, tol: float | None, *, unit=None) -> RunResult:
         outcome = ExactRunStrategy(
-            self._exact_unit, self.arena.semiring, self._state_is_finite, self.objective
+            self._exact_unit if unit is None else unit, self.arena.semiring, self._state_is_finite, self.objective
         ).run(state, tol)
         return run_results.finalize_exact(outcome, factor_names=self._failure_names)
     @staticmethod
@@ -624,7 +685,8 @@ class Engine:
         return state_is_finite(state)
 
     def _has_zero_support(self, state: State) -> bool:
-        return self._checks.has_zero_support(state)
+        return bool(iteration_support(self.tables, _replace(state, params=numeric_parameters(state.params))
+                                      if isinstance(state.params, ReservedParameters) else state))
 
     # -- readouts ---------------------------------------------------------
 
@@ -814,7 +876,7 @@ class Engine:
 
     def bfe(self, state: State) -> float:
         return self._ledger.free_energy(
-            state,
+            self._prepared_state(state),
             evaluate=self._bfe,
             zero_support=self._has_zero_support,
             require_ready=self._require_mu3_ready,

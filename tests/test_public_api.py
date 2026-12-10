@@ -156,6 +156,7 @@ def _assert_agent_snapshot(agent: RollingAgent, expected) -> None:
 
 def test_top_level_facade_reexports_only_canonical_owners():
     expected = {
+        "CapacitySpec": cffg.capacity.CapacitySpec,
         "CorridorEnv": CanonicalCorridorEnv,
         "DiscreteBinding": cffg.kernel_bindings.DiscreteBinding,
         "DiscreteMode": cffg.kernel_bindings.DiscreteMode,

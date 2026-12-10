@@ -121,9 +121,13 @@ def test_rank_deficient_history_changes_directions_not_domain(dtype):
         assert np.linalg.norm(proposal) <= 1. + 16 * np.finfo(dtype).eps
 
 
-def test_small_budgets_skip_proposal_execution_and_remain_bounded():
+def test_small_budgets_skip_proposal_execution_and_remain_bounded(monkeypatch):
     template, arrays = model()
     engine = Engine(compile_template(template, arrays=arrays))
+    def unexpected_proposal(*args):
+        pytest.fail("small budget executed the adaptive proposal")
+
+    monkeypatch.setattr("cffg.outer_kernels._propose", unexpected_proposal)
     for budget in (0, 1, 4, 7):
         result = engine.run(engine.init_state(), budget, tol=1e-12)
         assert result.iterations <= budget
@@ -131,7 +135,6 @@ def test_small_budgets_skip_proposal_execution_and_remain_bounded():
             assert result.status is not RunStatus.CONVERGED
         elif result.status is RunStatus.CONVERGED:
             assert result.outer_residual <= 1e-12 and result.failure is None
-        assert all(plan[2]._cache_size() == 0 for plan in engine._outer_kernel_cache.values())
 
 
 @pytest.mark.slow

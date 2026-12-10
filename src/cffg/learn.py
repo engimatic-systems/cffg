@@ -621,6 +621,10 @@ class Learnables:
         from cffg.compiled import NEG
         from cffg.params import _RuntimeWrite, _apply_runtime_writes
 
+        from cffg.reserved_parameters import ReservedParameters
+        layout = params.rows if isinstance(params, ReservedParameters) else None
+        if layout is not None:
+            params = params.host()
         writes: list[_RuntimeWrite] = []
         for plan in self._selected_plans(engine, only):
             name = plan.name
@@ -673,7 +677,8 @@ class Learnables:
                         f"learnable {name!r}: rollover role {tgt.role!r} is non-finite"
                     )
                 writes.append(_RuntimeWrite(tgt.key, tgt.index, value))
-        return _apply_runtime_writes(params, writes)
+        updated = _apply_runtime_writes(params, writes)
+        return updated if layout is None else ReservedParameters.pack(updated, layout)
 
     # -- readouts and persistence -----------------------------------------
 

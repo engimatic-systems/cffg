@@ -48,6 +48,12 @@ class EnergyRows:
 def sum_nodes(group, values, report, *, kind="factor", direction=""):
     if report is not None:
         report.add(kind, group.members, values, direction=direction)
+    return node_total(group, values)
+
+
+def node_total(group, values):
+    if getattr(group, "reserved", False):
+        values = jnp.where(group.members >= 0, values, 0.)
     return values.sum()
 
 

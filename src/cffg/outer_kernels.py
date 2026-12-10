@@ -1,33 +1,88 @@
-"""Lazy derivative kernels keyed by structural charts, with dynamic context."""
+"""Shared derivative programs over dynamic chart, schedule and state operands."""
 
-from collections.abc import Callable
-from typing import Protocol
+from dataclasses import dataclass, field
+from functools import lru_cache, partial
+from typing import NamedTuple, Protocol
 
+import equinox as eqx
 import jax
 import numpy as np
 
-from cffg.fixed_point import RootProgram, root_context
-from cffg.outer import (
-    OuterChart,
-    OuterKernelPlan,
-    _make_root_diagnostics,
-    _make_trust_kernel,
-)
-from cffg.runtime_types import State
-from cffg.outer_coordinates import structural_signature
 from cffg.adaptive_proposals import make_adaptive_proposals
+from cffg.fixed_point import RootProgram, root_context
+from cffg.outer import OuterChart, OuterKernelPlan, _make_root_diagnostics, _make_trust_kernel
 from cffg.outer_batch import ChartKernel
-from cffg.schedule_contracts import Propagation, Sweep
+from cffg.outer_candidate import make_candidate
+from cffg.outer_fixed import make_fixed_controller
+from cffg.runtime_types import State
 
 type HardBlock = tuple[np.ndarray, np.ndarray, jax.Array]
 
 
-def _hard_signature(blocks):
-    def index_key(array):
-        values = np.asarray(array)
-        return values.dtype.str, values.shape, values.tobytes()
+@jax.tree_util.register_dataclass
+@dataclass(frozen=True)
+class _BoundOperation:
+    """Expose only arrays to jit/vmap, preserving a callable's static controls."""
 
-    return tuple(index_key(i0) + index_key(i1) for i0, i1, _ in blocks)
+    operands: tuple
+    structure: object = field(metadata={"static": True})
+    constants: tuple = field(metadata={"static": True})
+
+    @classmethod
+    def bind(cls, operation):
+        if operation is None:
+            return None
+        leaves, structure = jax.tree.flatten(operation)
+        return cls(tuple(x for x in leaves if eqx.is_array(x)), structure,
+                   tuple((i, x) for i, x in enumerate(leaves) if not eqx.is_array(x)))
+
+    def __call__(self, *args):
+        constants = dict(self.constants)
+        operands = iter(self.operands)
+        leaves = [constants[i] if i in constants else next(operands)
+                  for i in range(self.structure.num_leaves)]
+        return jax.tree.unflatten(self.structure, leaves)(*args)
+
+
+class _Execution(NamedTuple):
+    chart: object
+    step: _BoundOperation
+    reconstruct: _BoundOperation | None
+    ledger: _BoundOperation | None
+    hard_indices: tuple
+
+    def program(self):
+        return RootProgram(self.chart, self.step, self.reconstruct, self.hard_indices)
+
+
+def _residual(value, context):
+    return context.execution.program().residual(value, context)
+
+
+@lru_cache(maxsize=128)
+def _derivatives(size, trust_factory, diagnostics_factory):
+    return trust_factory(_residual, size), diagnostics_factory(_residual)
+
+
+@jax.jit
+def _propose(initial, context, budget, tolerance):
+    op = make_adaptive_proposals(context.execution.program(), context.execution.ledger)
+    return op.__wrapped__(initial, context, budget, tolerance)
+
+
+def _candidate(capacity, current, mapped, inner, context, budget, tolerance):
+    return make_candidate(context.execution.program(), capacity)(current, mapped, inner,
+                                                                  context, budget, tolerance)
+
+
+def _fixed(capacity, trust, current, value, scale, radius, ceiling, inner, context, budget, tol):
+    operation = make_fixed_controller(context.execution.program(), trust, context.execution.ledger, capacity)
+    return operation(current, value, scale, radius, ceiling, inner, context, budget, tol)
+
+
+@lru_cache(maxsize=128)
+def _stage(capacity, trust):
+    return ChartKernel.build(partial(_candidate, capacity) if trust is None else partial(_fixed, capacity, trust))
 
 
 class KernelPlanProvider(Protocol):
@@ -37,54 +92,34 @@ class KernelPlanProvider(Protocol):
 
 
 class OuterKernelProvider:
-    """Per-engine cache; schedule handles remain current at kernel tracing time."""
+    """Record local plan use while module-level kernels share machine code."""
 
     def __init__(self):
-        self.cache: dict[tuple, tuple[Callable, Callable, Callable | None]] = {}
+        self.cache = {}
         self.stages = {}
-        self.iter_step: Sweep
-        self.reconstruct: Propagation | None = None
+        self._operations = None
+
+    def _context(self, chart, state, hard_blocks, step, reconstruct, ledger):
+        hooks = step, reconstruct, ledger
+        if self._operations is None or any(a is not b for a, b in zip(hooks, self._operations[0])):
+            self._operations = hooks, tuple(_BoundOperation.bind(op) for op in hooks)
+        execution = _Execution(chart.program.tables, *self._operations[1],
+                               tuple((i, j) for i, j, _ in hard_blocks))
+        return root_context(chart, state, tuple(hot for _, _, hot in hard_blocks))._replace(
+            execution=execution)
 
     def stage(self, chart, state, hard_blocks, *, iter_step, reconstruct, capacity, trust=None, ledger=None):
-        from cffg.outer_candidate import make_candidate
-        from cffg.outer_fixed import make_fixed_controller
+        kernel = _stage(capacity, trust)
+        self.stages[capacity, trust] = kernel
+        return kernel, self._context(chart, state, hard_blocks, iter_step, reconstruct, ledger)
 
-        indices = tuple((i0, i1) for i0, i1, _ in hard_blocks)
-        hard_key = _hard_signature(hard_blocks)
-        key = (structural_signature(chart), hard_key, id(iter_step), id(reconstruct), capacity, trust, ledger)
-        if key not in self.stages:
-            program = RootProgram(chart, iter_step, reconstruct, indices)
-            operation = (make_candidate(program, capacity) if trust is None
-                         else make_fixed_controller(program, trust, ledger, capacity))
-            self.stages[key] = ChartKernel.build(operation)
-        context = root_context(chart, state, tuple(hot for _, _, hot in hard_blocks))
-        return self.stages[key], context
-
-    def plan(
-        self,
-        chart: OuterChart,
-        state: State,
-        hard_blocks: list[HardBlock],
-        *,
-        iter_step: Sweep,
-        reconstruct: Propagation | None,
-        belief_kernel: Callable | None = None,
-    ) -> OuterKernelPlan:
-        """Reuse derivative kernels while keeping every runtime value dynamic."""
-        self.iter_step = iter_step
-        self.reconstruct = reconstruct
-        hard_indices = _hard_signature(hard_blocks)
-        key = structural_signature(chart), hard_indices, id(iter_step), id(reconstruct), id(belief_kernel)
+    def plan(self, chart, state, hard_blocks, *, iter_step, reconstruct, belief_kernel=None):
+        context = self._context(chart, state, hard_blocks, iter_step, reconstruct, belief_kernel)
+        leaves, structure = jax.tree.flatten(context)
+        factories = _make_trust_kernel, _make_root_diagnostics
+        key = structure, tuple((a.shape, a.dtype) for a in leaves), factories, _propose
         compiled = key not in self.cache
         if compiled:
-            static_indices = tuple((i0, i1) for i0, i1, _ in hard_blocks)
-
-            program = RootProgram(chart, self.iter_step, self.reconstruct, static_indices)
-            self.cache[key] = (
-                _make_trust_kernel(program.residual, chart.size),
-                _make_root_diagnostics(program.residual),
-                None if belief_kernel is None else make_adaptive_proposals(program, belief_kernel),
-            )
-        trust, root_diagnostics, proposal = self.cache[key]
-        context = root_context(chart, state, tuple(hot for _, _, hot in hard_blocks))
-        return OuterKernelPlan(trust, root_diagnostics, context, compiled, proposal)
+            self.cache[key] = (*_derivatives(chart.size, *factories), None if belief_kernel is None else _propose)
+        trust, diagnostics, proposal = self.cache[key]
+        return OuterKernelPlan(trust, diagnostics, context, compiled, proposal)

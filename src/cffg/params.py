@@ -182,6 +182,12 @@ def _apply_runtime_writes(
     out = dict(params)
     for key, rows in by_key.items():
         rows.sort(key=lambda item: item[0])
+        if isinstance(out[key], np.ndarray):
+            array = out[key].copy()
+            for index, value in rows:
+                array[index] = value
+            out[key] = array
+            continue
         indices = jnp.asarray([index for index, _ in rows], dtype=jnp.int32)
         values = jnp.asarray(
             np.stack([value for _, value in rows]), dtype=out[key].dtype
@@ -204,6 +210,10 @@ def set_params(
     if not isinstance(updates, Mapping):
         raise TypeError("updates must map factor names to role mappings")
 
+    from cffg.reserved_parameters import ReservedParameters
+    layout = params.rows if isinstance(params, ReservedParameters) else None
+    if layout is not None:
+        params = params.host()
     requested: dict[tuple[str, str], np.ndarray] = {}
     for factor_name, role_updates in updates.items():
         if factor_name not in engine.arena.member_of:
@@ -277,4 +287,5 @@ def set_params(
                     _transform(member.factor_type, address, value),
                 )
             )
-    return _apply_runtime_writes(params, writes)
+    updated = _apply_runtime_writes(params, writes)
+    return updated if layout is None else ReservedParameters.pack(updated, layout)

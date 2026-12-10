@@ -8,6 +8,7 @@ import numpy as np
 
 from cffg.iteration_types import IterationOutcome, IterationReason, StepFacts
 from cffg.failure_facts import FailurePhase, FailureReason, empty_failure, empty_failure_at, record_failure
+from cffg.reserved_parameters import numeric_parameters
 from cffg.runtime_types import State, _replace
 from cffg.schedule_program import ScheduleProgram
 
@@ -256,7 +257,7 @@ def run_iterations(
             state.g_mask,
             state.ef_obs,
             state.ef_mask,
-            state.params,
+            numeric_parameters(state.params),
         )
         state = _replace(state, messages=msgs, g_eta=eta, g_lam=lam, ef_eta=ef_eta)
         progress.invalidate_checks()
@@ -283,7 +284,7 @@ def run_iterations(
                 current.ef_eta,
                 current.ef_obs,
                 current.ef_mask,
-                current.params,
+                numeric_parameters(current.params),
                 damp,
                 harden,
             )

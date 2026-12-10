@@ -22,8 +22,8 @@ def _column(plan, column):
     return item[1:] if item[0] == "r" else None
 
 
-def make_hmm_scan(arena, stage, plans):
-    """Recognize the actual data ports, phase order and every register dependency."""
+def hmm_shape(arena, stage):
+    """Return the matrix element for a shape admitting the HMM recurrence."""
     if (arena.semiring != "sum" or len(stage.elems) != 2
             or any(e.kind != "disc" for e in stage.elems)
             or BP_UPDATES["matrix_cat"] is not bp_matrix_cat
@@ -43,6 +43,17 @@ def make_hmm_scan(arena, stage, plans):
             or matrix.cards != (k, k) or equality.cards != (k, k, k)
             or mr.shape != (stage.length, 2) or er.shape != (stage.length, 1)):
         return None
+    return m
+
+
+def hmm_roles(arena, stage, plans):
+    """Prove the actual data ports, phase order and every register dependency."""
+    m = hmm_shape(arena, stage)
+    if m is None:
+        return None
+    q = 1 - m
+    matrix, equality = (arena.groups[stage.elems[i].group] for i in (m, q))
+    mr, er = stage.elems[m].rows, stage.elems[q].rows
     data = set(arena.data_slots.values())
     observed = [c for c in range(2) if all(slot in data for slot in matrix.gather[mr[:, c], 0])]
     if len(observed) != 1:
@@ -72,7 +83,22 @@ def make_hmm_scan(arena, stage, plans):
         if not (np.array_equal(a.gather[i, ar], b.scatter[j, br])
                 and np.array_equal(a.scatter[i, ar], b.gather[j, br])):
             return None
-    return _hmm_stage(arena, matrix, equality, obs, trans, eq, m == 0)
+    return m, q, o, t
+
+
+def make_hmm_scan(arena, stage, plans):
+    roles = hmm_roles(arena, stage, plans)
+    if roles is None:
+        return None
+    return hmm_update(arena, stage, roles, FailureIndex(arena), np)
+
+
+def hmm_update(arena, stage, roles, failures, xp):
+    m, q, o, t = roles
+    matrix, equality = (arena.groups[stage.elems[i].group] for i in (m, q))
+    rows = stage.elems[m].rows
+    return _hmm_stage(arena, matrix, equality, rows[:, o], rows[:, t],
+                      stage.elems[q].rows[:, 0], m == 0, failures, xp)
 
 
 def _normal(log_values):
@@ -87,19 +113,18 @@ def _backward(log_matrix, incoming):
     return _normal(matrix_to_in(log_matrix, incoming))
 
 
-def _hmm_stage(arena, matrix, equality, obs, trans, eq, inward):
+def _hmm_stage(arena, matrix, equality, obs, trans, eq, inward, failures, xp):
     # Blocks are always in emission out/in, transition out/in, equality a/b/c order.
     def slots(attribute):
         mats = getattr(matrix, attribute)
         eqs = getattr(equality, attribute)
         return arena.message_indices(
-            np.concatenate((mats[obs], mats[trans], eqs[eq]), axis=1), matrix.cards[0]
+            xp.concatenate((mats[obs], mats[trans], eqs[eq]), axis=1), matrix.cards[0]
         )
 
     gather, scatter = slots("gather"), slots("scatter")
-    index = FailureIndex(arena)
-    ranks = np.stack((index.ranks(matrix.members)[obs], index.ranks(matrix.members)[trans],
-                      index.ranks(equality.members)[eq]), axis=1)
+    ranks = xp.stack((failures.ranks(matrix.members)[obs], failures.ranks(matrix.members)[trans],
+                      failures.ranks(equality.members)[eq]), axis=1)
     param = dict(matrix.parameter_paths)["logf"]
 
     def propagate(messages, g_eta, g_lam, ef_eta, g_obs, g_mask, ef_obs, ef_mask, params):

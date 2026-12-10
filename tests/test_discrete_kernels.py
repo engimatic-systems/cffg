@@ -716,6 +716,14 @@ def test_external_chain_scans_and_parameter_changes_reuse_trace(registered):
                 start = equation.params["num_consts"]
                 carry = body.invars[start : start + equation.params["num_carry"]]
                 scans.extend(v.aval.shape for v in carry)
+            # These chains have validated register routing. Inspect the live
+            # register branch of the shape-shared dispatch, including its scan.
+            if equation.primitive.name == "cond":
+                branches = equation.params["branches"]
+                if all(any(e.primitive.name == "scan" for e in branch.jaxpr.eqns)
+                       for branch in branches):
+                    visit(branches[1].jaxpr)
+                    continue
             for value in equation.params.values():
                 if hasattr(value, "jaxpr"):
                     visit(value.jaxpr)

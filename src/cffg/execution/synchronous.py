@@ -107,7 +107,7 @@ def _recurrence_sweep(arena, messages, g_eta, g_lam, params, failures):
                 delta.outgoing.drive.precision,
             )
         )
-        status = jnp.maximum(status, jnp.max(delta.status))
+        status = jnp.maximum(status, _row_max(group, delta.status))
         failure = simultaneous_failure(failure, failures.delta(
             group, delta, "hybrid", discrete_dtype=messages.dtype,
             gaussian_dtypes=(g_eta.dtype, g_lam.dtype)))
@@ -141,8 +141,8 @@ def _hybrid_gfe_sweep(arena, messages, g_eta, g_lam, params, failures):
                 )
             )
         selector_writes.append((group.s_scatter, group.k_sel, delta.outgoing.selector))
-        residual = jnp.maximum(residual, jnp.max(delta.residual))
-        status = jnp.maximum(status, jnp.max(delta.status))
+        residual = jnp.maximum(residual, _row_max(group, delta.residual))
+        status = jnp.maximum(status, _row_max(group, delta.status))
         failure = simultaneous_failure(failure, failures.delta(
             group, delta, "hybrid", discrete_dtype=messages.dtype,
             gaussian_dtypes=(g_eta.dtype, g_lam.dtype)))
@@ -170,6 +170,12 @@ def _prec_sweep(arena, g_eta, g_lam, ef_eta, params, failures):
     return gauss_writes, ef_writes, failure
 
 
+def _row_max(group, values):
+    if getattr(group, "reserved", False):
+        values = jnp.where(group.members >= 0, values, 0)
+    return jnp.max(values)
+
+
 def _gauss_sweep(arena, g_eta, g_lam, g_obs, g_mask, params, failures, *, only_iterative=False,
                  execute=_execute_gaussian):
     """One synchronous flooding sweep over the Gaussian groups; returns the
@@ -192,9 +198,9 @@ def _gauss_sweep(arena, g_eta, g_lam, g_obs, g_mask, params, failures, *, only_i
             g, inc_e, inc_l, _tap_parameters(g, _kernel_params(g, params), g_obs, g_mask), y, mk
         )
         if delta.residual is not None:
-            residual = jnp.maximum(residual, jnp.max(delta.residual))
+            residual = jnp.maximum(residual, _row_max(g, delta.residual))
         if delta.status is not None:
-            status = jnp.maximum(status, jnp.max(delta.status))
+            status = jnp.maximum(status, _row_max(g, delta.status))
         failure = simultaneous_failure(failure, failures.delta(
             g, delta, "gauss", gaussian_dtypes=(g_eta.dtype, g_lam.dtype)))
         for r, (oe, ol) in enumerate(delta.outgoing):
@@ -248,7 +254,7 @@ def _constraint_writes(arena: Arena, messages: jax.Array, params, op, failures):
 
 
 def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
-               _gaussian_executor=_execute_gaussian, discrete_executor=None) -> Sweep:
+               _gaussian_executor=_execute_gaussian, discrete_executor=None, failures=None) -> Sweep:
     """The synchronous sweep. With ``skip_scheduled=True`` (the mixed-mode
     phase step) the plain BP discrete groups, Gaussian groups, and
     EF groups are omitted — the directed island passes own them — while
@@ -259,7 +265,8 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
         [g for g in arena.groups if g.mode != "bp"] if skip_scheduled else arena.groups
     )
     op = jnp.max if arena.semiring == "max" else logsumexp
-    failures = FailureIndex(arena)
+    if failures is None:
+        failures = FailureIndex(arena)
 
     def step(
         messages: jax.Array,
@@ -300,14 +307,16 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
             new = _set_disc_block(
                 arena,
                 new,
-                g.prior_scatter,
+                jnp.where(g.members >= 0, g.prior_scatter, messages.size)
+                if getattr(g, "reserved", False) else g.prior_scatter,
                 g.param_size,
                 delta.outgoing.prior.reshape((len(g.members), g.param_size)),
             )
             new = _set_disc_block(
                 arena,
                 new,
-                g.count_scatter,
+                jnp.where(g.members >= 0, g.count_scatter, messages.size)
+                if getattr(g, "reserved", False) else g.count_scatter,
                 g.param_size,
                 delta.outgoing.counts.reshape((len(g.members), g.param_size)),
             )
@@ -316,7 +325,7 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
         for scatter, cards, out in constraint_writes:
             new = _set_disc_rows(arena, new, scatter, cards, out)
         goal_predictions = {}
-        for g in arena.gfe_groups:
+        for group_index, g in enumerate(arena.gfe_groups):
             ko, ki = g.cards
             incoming = messages[arena.message_indices(g.gather_z, ki)]
             goal_counts = (
@@ -324,11 +333,20 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
                 if g.goal_learned
                 else None
             )
+            widths = getattr(arena, "gfe_latent_widths", ())
+            width = widths[group_index] if widths else None
             delta = _composites.execute_gfe(
-                g, incoming, _parameters.gfe_parameters(g, params), goal_counts
+                g, incoming, _parameters.gfe_parameters(g, params), goal_counts, widths=width
             )
             failure = simultaneous_failure(failure, failures.delta(g, delta, "disc", discrete_dtype=messages.dtype))
-            new = _set_disc_block(arena, new, g.scatter_z, ki, delta.outgoing.latent)
+            latent = delta.outgoing.latent
+            if width is not None:
+                # The backward message omits the incoming cavity. Restore the
+                # true role domain before choosing its normalization gauge.
+                valid = jnp.arange(ki) < width[:, None]
+                live = jnp.where(valid, latent[:, :ki], -jnp.inf)
+                latent = jnp.where(valid, live - logsumexp(live, axis=-1, keepdims=True), NEG)
+            new = _set_disc_block(arena, new, g.scatter_z, ki, latent)
             new = _set_disc_block(
                 arena, new, g.scatter_x, ko, delta.outgoing.log_prediction
             )
@@ -337,8 +355,8 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
                 new = _set_disc_block(
                     arena, new, g.goal_prior_scatter, ko, delta.outgoing.goal_prior
                 )
-            inner_residual = jnp.maximum(inner_residual, jnp.max(delta.residual))
-            inner_status = jnp.maximum(inner_status, jnp.max(delta.status))
+            inner_residual = jnp.maximum(inner_residual, _row_max(g, delta.residual))
+            inner_status = jnp.maximum(inner_status, _row_max(g, delta.status))
         new = write_goal_counts(arena, new, goal_predictions)
         failure = simultaneous_failure(failure, pooled_goal_failure(arena, new))
         for g in arena.gfe_tm_groups:
@@ -363,8 +381,8 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
             new = _set_disc_block(
                 arena, new, g.scatter[:, 2], ku, delta.outgoing.selector
             )
-            inner_residual = jnp.maximum(inner_residual, jnp.max(delta.residual))
-            inner_status = jnp.maximum(inner_status, jnp.max(delta.status))
+            inner_residual = jnp.maximum(inner_residual, _row_max(g, delta.residual))
+            inner_status = jnp.maximum(inner_status, _row_max(g, delta.status))
         hybrid_sel, hybrid_gauss, hybrid_residual, hybrid_status, hybrid_failure = (
             _hybrid_gfe_sweep(arena, messages, g_eta, g_lam, params, failures)
             if arena.hybrid_gfe_groups
@@ -455,10 +473,11 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
         # δ-hardened controls make states truly impossible. exp(NEG) == 0
         # either way, so clamping changes nothing semantically.
         new = jnp.maximum(new, NEG)
-        if harden and len(arena.delta_pairs):
+        if harden and arena.delta_slot_groups:
             # δ form constraint: project each constrained edge onto a pointmass
             # at the argmax of its current marginal (both slots one-hot).
-            for card, pairs in arena.delta_slot_groups:
+            for group in arena.delta_slot_groups:
+                card, pairs = group
                 p0, p1 = pairs[:, 0], pairs[:, 1]
                 i0 = arena.message_indices(p0, card)
                 i1 = arena.message_indices(p1, card)
@@ -468,6 +487,9 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
                     0.0,
                     NEG,
                 ).astype(new.dtype)
+                if getattr(group, "active", None) is not None:
+                    i0 = jnp.where(group.active[:, None], i0, new.size)
+                    i1 = jnp.where(group.active[:, None], i1, new.size)
                 new = new.at[i0].set(hot).at[i1].set(hot)
         return new, new_eta, new_lam, new_ef, inner_residual, inner_status, failure
 

@@ -77,6 +77,11 @@ def _make_trust_kernel(
                 else residual_fn(value, context)
             )
             return residual / residual_scale
+        limit = max_linear_iters
+        execution = getattr(context, "execution", None)
+        if execution is not None and execution.chart.active is not None:
+            # A padded zero direction cannot increase the Krylov dimension.
+            limit = jnp.minimum(limit, jnp.maximum(1, execution.chart.active.sum()))
         residual, jvp = jax.linearize(scaled, coordinates)
         # Transpose the same linear map instead of differentiating its primal twice.
         pullback = jax.linear_transpose(jvp, jnp.zeros_like(coordinates))
@@ -125,7 +130,7 @@ def _make_trust_kernel(
 
         def condition(carry):
             i, _, _, _, done, _ = carry
-            return (i < max_linear_iters) & ~done
+            return (i < limit) & ~done
 
         initial = (
             jnp.asarray(0),
@@ -242,7 +247,7 @@ def _make_trust_kernel(
             & jnp.all(jnp.isfinite(step))
             & jnp.isfinite(prediction)
         )
-        exhausted = (iterations >= max_linear_iters) & ~done
+        exhausted = (iterations >= limit) & ~done
         return (
             step,
             prediction,

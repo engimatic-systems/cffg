@@ -116,7 +116,9 @@ class _SpawnStructure:
 
 
 class Colony:
-    def __init__(self, *, schedule: str = "auto"):
+    def __init__(self, *, schedule: str = "auto", cut_observed_data: bool = True, reserve=False):
+        self.reserve = reserve
+        self.cut_observed_data = cut_observed_data
         self.schedule = schedule
         self.engines: dict[str, Engine] = {}
         self.instances: dict[int, _Instance] = {}
@@ -144,14 +146,15 @@ class Colony:
         new = None
         if cached is None:
             expanded, plan = _prepare_compilation(template, "sum")
-            data = plan.resolve(expanded, arrays, None)
-            arena = plan.assemble(data)
+            options = {"reserved_shapes": True} if self.reserve is not False and hasattr(plan, "registered") else {}
+            data = plan.resolve(expanded, arrays, None, **options)
+            arena = plan.assemble(data, reserve=self.reserve)
             key = fingerprint if not bucket else f"{fingerprint}:{len(bucket)}"
             new = _SpawnStructure(
                 key, deepcopy(declarations), providers, deepcopy(expanded),
                 plan, data, jax.config.x64_enabled,
             )
-            engine = Engine(arena, schedule=self.schedule)
+            engine = Engine(arena, schedule=self.schedule, cut_observed_data=self.cut_observed_data)
         else:
             data = cached.resolve(template, arrays)
             compatible = next(
@@ -163,7 +166,7 @@ class Colony:
                 # custom packer admits another valid numeric source shape.
                 key = f"{fingerprint}:{len(bucket)}"
                 new = replace(cached, key=key, resolved=data, x64=jax.config.x64_enabled)
-                engine = Engine(cached.plan.assemble(data), schedule=self.schedule)
+                engine = Engine(cached.plan.assemble(data, reserve=self.reserve), schedule=self.schedule, cut_observed_data=self.cut_observed_data)
             else:
                 key, engine = compatible.key, self.engines[compatible.key]
 
@@ -174,7 +177,8 @@ class Colony:
         if isinstance(data, IntervalForest):
             state = engine.init_from_arena(data)
         else:
-            params = {name: jnp.asarray(value) for name, value in data.log_params.items()}
+            params = (data.log_params if engine.arena.reservation is not None else
+                      {name: jnp.asarray(value) for name, value in data.log_params.items()})
             state = engine._init_state_with_params(params)
         if observations:
             state = engine.bind_data(state, observations)
@@ -235,9 +239,12 @@ class Colony:
         for iid, inst in self.instances.items():
             if outer_solver == "compiled_trust_region" and self.engines[inst.key].arena.mu3_groups:
                 raise ValueError("compiled_trust_region requires deterministic GFE; Colony has a mu3 member")
-            by_key.setdefault((inst.key, _batch_signature(inst.state)), []).append(iid)
+            engine = self.engines[inst.key]
+            hubs = getattr(engine, "_observed_hubs", None)
+            mask = hubs.mask(inst.state) if hubs is not None and n_iters and damp == 0 else ()
+            by_key.setdefault((inst.key, _batch_signature(inst.state), mask), []).append(iid)
 
-        for (key, _signature), iids in by_key.items():
+        for (key, _signature, mask), iids in by_key.items():
             engine = self.engines[key]
             states = [self.instances[i].state for i in iids]
             if isinstance(engine.arena, IntervalForest):
@@ -273,7 +280,8 @@ class Colony:
                     self.instances[iid].state = result.state
                     self.last_results[iid] = result
                 continue
-            if len(states) == 1 or engine._can_run_exact(n_iters, damp, n_iters):
+            if (len(states) == 1 or engine._can_run_exact(n_iters, damp, n_iters)
+                    or (mask and engine._observed_hubs.for_mask(mask) is not None)):
                 for iid, state in zip(iids, states, strict=True):
                     result = engine.run(
                         state, n_iters, tol=tol, damp=damp, harden_last=n_iters

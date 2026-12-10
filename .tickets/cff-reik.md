@@ -1,6 +1,6 @@
 ---
 id: cff-reik
-status: open
+status: closed
 deps: []
 links: [cff-xo1s, cff-pjyu]
 created: 2026-12-10T15:16:28Z
@@ -83,3 +83,29 @@ Directly unlocks `cff-pjyu` (`compile_template(..., reserve=...)`), which pads `
 - **`NEG`:** The engine's dtype-scaled log-space constant representing exact zero probability.
 - **PJRT / LLVM executable cache:** Native compiled machine-code objects retained by XLA for each distinct traced static computation graph.
 - **Static executable key:** The hashable compile-time signature (array shapes, dtypes, semiring, and kernel identities) on which module-level `@jax.jit` compilation caches.
+
+## Notes
+
+**2026-12-10T15:28:41Z**
+
+Opened feature/arena-reservation from main at effec9d. The current auto scheduler selects exact two-pass for a forest and colored iteration for a cyclic BP component. A rewire can change this selection while preserving arena shapes and registered kernels. Awaiting Cooper on whether the first run of a newly selected schedule kind must reuse the warmed executable. This determines the static executable key for both tickets. The 20-edit reserved benchmark has its own explicit zero-compilation gate.
+
+**2026-12-10T15:36:30Z**
+
+Cooper confirmed the tight scheduled-run key includes kind and per-stage group/width signature. Energy and flooding must reuse the warmed executable even for a tree-to-cycle rewire. Reserved runs must reuse warmed kinds over the entire edit sequence. Runtime numerical or status invariant row and the four paired surfaces are listed above. Research: scalar ledger needs numeric segment offsets, entropy pairs, tap rows, group rows and goal-pooling indices. Outer code also captures chart gathers, hard indices and schedule hooks. Host join owns names. Sources: ledger_terms.py, compiled_iteration.py, outer_coordinates.py, outer_kernels.py (high confidence, source inspection).
+
+**2026-12-10T15:46:47Z**
+
+Implemented shape-keyed packed addresses and stage rows for tight sweeps, the common ledger, scheduled and exact transport, ordinary scalar and batched iteration, and chart/derivative execution. Numeric member ranks are joined to names by the caller. Focused tests include host-reference, bundle/agent and hostile cases. New public guards cover tree-to-cycle energy/flood, preserved-stage rewires and registered discrete, continuous and hybrid plans. Initial timings overlapped the long benchmark and did not qualify warm latency. Performance qualification and the final dashboard gate are pending.
+
+**2026-12-10T16:16:19Z**
+
+A same-shape HMM equality-role swap can change both the optimized recurrence proof and the needed register sources. Tight stage operands now encode those routing decisions and use the generic flat scan when a dependency spans more than one preceding step. Source: execution/scans.py, execution/hmm_scan.py and the public HMM rewire test. A compiler-generated simultaneous batch writes disjoint active directed slots; combining role scatters allows a single transfer and a sparse linear transpose. The last completed native small/medium tight comparison improved 51-block planning warm median from 0.743 to 0.681s at 1e-8. Remaining paired measurements and full validation are under way.
+
+**2026-12-10T16:31:38Z**
+
+The first full dashboard selected 3670 tests and exposed failures including a poisoned cross-engine derivative factory cache and traced soft/hard transition control. Cached compiled derivative factories now key on both factory identities and physical chart size, and the controller resolves hard-phase deferral on the host. A test replacement returning NaN used to make unrelated subsequent GFE runs diverge after 5 iterations at zero residual. Restoring the factory cache key recovered convergence with merit-gradient norm 1.39e-12. Sources: outer_kernels.py and the seven ordered regression cases; high confidence. All 45 cases that failed in the initial dashboard pass in one process.
+
+**2026-12-10T16:53:32Z**
+
+Validated all five compiled surfaces on the implementation branch. Tree-to-cycle reuse passes under jax.no_tracing() for standalone Engine.bfe and the public Engine.run(..., schedule="flood") override. Tight native runs retain per-stage group and active-width specialization. Scalar EF wiring, registered discrete/Gaussian factors, mixed GFE derivatives and batched Colony all have regression coverage. At e5a6965 the full dashboard completed with 3,671 passed and two skipped, zero failures across four workers (909.249 s). This exceeds the 600 s timing target. Other CPU-intensive test workers were running on the host at completion. The slowest tests were existing PCGym and tied-model fit cases at 43.2 s and 36.3 s. No coverage was removed. CPU warm medians against effec9d, in milliseconds (before to after): T-maze 6.23 to 4.58; D1 18.51 to 12.71; 51-block perception 24.04 to 12.37; 500-block perception 149.42 to 116.17; 51-block planning 742.68 to 681.36; 500-block planning 4049.17 to 2033.15. Wide public runs used tol=1e-8 and budget=256. Planning matched free energy, action posterior and iteration counts, and DATA-conditioned perception certified the same free energy in one pass. Receipts: ~/agent-share/arena-reservation/{base-*,tight-*}.json. CPU measurements only.

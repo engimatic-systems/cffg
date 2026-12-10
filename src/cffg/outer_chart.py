@@ -56,9 +56,24 @@ class OuterChart:
     block_slices: tuple[tuple[int, int], ...]
     proper_reference: bool
     ef_shape: tuple[int, ...]
+    coordinate_capacity: int | None = None
+
+    @property
+    def active(self):
+        return self.program.tables.active
+
+    @property
+    def face(self):
+        return self.program.tables.face
 
     @property
     def size(self) -> int:
+        if self.coordinate_capacity is not None:
+            return self.coordinate_capacity
+        return self.block_slices[-1][1] if self.block_slices else 0
+
+    @property
+    def active_size(self):
         return self.block_slices[-1][1] if self.block_slices else 0
 
     @cached_property
@@ -71,28 +86,27 @@ class OuterChart:
         return self.program.metrics(self)
 
     def pack(self, arrays: OuterArrays, metrics=None) -> jax.Array:
-        return self.program.pack(arrays, self.metrics if metrics is None else metrics)
+        return self.program.tables.pack(arrays, self.metrics if metrics is None else metrics)
 
     def unpack(self, coordinates, base=None, metrics=None) -> OuterArrays:
-        return self.program.unpack(coordinates, self.base if base is None else base,
+        return self.program.tables.unpack(coordinates, self.base if base is None else base,
                                    self.metrics if metrics is None else metrics)
 
 
+    @cached_property
+    def _reference_support(self):
+        indices = (np.concatenate([block.segment for block in self.categorical])
+                   if self.categorical else np.empty(0, np.intp))
+        return indices, np.asarray(self.base.messages)[indices] != NEG
+
     def support_changed(self, messages: jax.Array) -> bool:
-        host = np.asarray(messages)
-        base = np.asarray(self.base.messages)
-        return any(
-            not np.array_equal(
-                host[block.segment] != NEG,
-                base[block.segment] != NEG,
-            )
-            for block in self.categorical
-        )
+        indices, reference = self._reference_support
+        return not np.array_equal(np.asarray(messages)[indices] != NEG, reference)
 
     def residual_scale(self, residual: jax.Array) -> jax.Array:
         host = np.asarray(residual)
         eps_root = np.sqrt(np.finfo(host.dtype).eps)
-        scale = np.empty_like(host)
+        scale = np.ones_like(host)
         for start, stop in self.block_slices:
             block = host[start:stop]
             rms = float(np.sqrt(np.mean(np.square(block)))) if block.size else 0.0
@@ -263,6 +277,15 @@ def build_outer_chart(
         if width:
             ordered_slices.append((offset, offset + width))
             offset += width
+    from cffg.capacity import bucket
+
+    capacity = None
+    if arena.reservation is not None:
+        # Any support face and every projection of these banks fits this
+        # chart, including a cycle which brings forest messages back into it.
+        available = sum(array.size for array in flat_arrays)
+        limit = arena.reservation.outer_coordinates
+        capacity = bucket(offset, available if limit is None else limit)
     return OuterChart(
         flat_arrays,
         tuple(categorical),
@@ -271,6 +294,7 @@ def build_outer_chart(
         tuple(ordered_slices),
         proper,
         tuple(arrays.ef_eta.shape),
+        capacity,
     )
 
 

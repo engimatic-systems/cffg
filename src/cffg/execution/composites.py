@@ -30,6 +30,7 @@ def execute_gfe(
     incoming: jax.Array,
     params: GfeParameters,
     goal_counts: jax.Array | None = None,
+    *, widths=None,
 ) -> ExecutionDelta[GfeMessages]:
     """One composite's messages and fresh contribution to a shared goal.
 
@@ -65,7 +66,7 @@ def execute_gfe(
             log_goal,
             max(plan.cards),
             learned=plan.learned,
-            return_diagnostics=True,
+            return_diagnostics=True, widths=widths,
         )
     goal_prediction = (
         jnp.exp(prediction[..., : plan.cards[0]]) if plan.goal_learned else None

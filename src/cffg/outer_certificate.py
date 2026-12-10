@@ -77,11 +77,16 @@ class CategoricalRootCertificate:
         program = engine._schedule_program
         if engine._iter_step is not program.iter_step or engine._reconstruct is not program.reconstruct:
             return None
-        depth = 1 + sum(_path_depth(arena, stages) for stages in
-                        (engine.schedule.stages, engine.schedule.forest_stages))
+        if not hasattr(engine, "_certificate_depth"):
+            engine._certificate_depth = 1 + sum(_path_depth(arena, stages) for stages in
+                                               (engine.schedule.stages, engine.schedule.forest_stages))
+        depth = engine._certificate_depth
         return cls(arena, depth, gain)
 
     def accepts(self, params, before, after, residual, scale):
+        from cffg.reserved_parameters import ReservedParameters
+        if isinstance(params, ReservedParameters):
+            params = params.host()
         dtype = before.messages.dtype
         if dtype not in (np.dtype("float32"), np.dtype("float64")):
             return False

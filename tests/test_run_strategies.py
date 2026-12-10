@@ -179,6 +179,7 @@ def test_narrow_structure_reproduces_arena_chart_without_parameter_defaults(name
     assert {field.name for field in fields(structure)} == {
         "edges",
         "goal_parameter_plans",
+        "reservation",
         "message_starts",
         "g_eta_starts",
         "g_lam_starts",

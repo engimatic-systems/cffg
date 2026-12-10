@@ -74,11 +74,17 @@ def _set_disc_rows(
     rows: jax.Array,
 ) -> jax.Array:
     """Scatter a shape-local ``[..., R, local_k]`` rule output exactly."""
-    out = messages
+    # Compiled tight batches fire disjoint directed outputs. Reserved rows
+    # can share a discard address, which precludes the uniqueness promise.
+    unique = getattr(arena, "unique_message_writes", False)
+    if len(cards) == 1:
+        indices = arena.message_indices(slots[..., 0], cards[0])
+        return messages.at[indices].set(rows[..., 0, :cards[0]], unique_indices=unique)
+    indices, values = [], []
     for role, card in enumerate(cards):
-        idx = arena.message_indices(slots[..., role], card)
-        out = out.at[idx].set(rows[..., role, :card])
-    return out
+        indices.append(arena.message_indices(slots[..., role], card).reshape(-1))
+        values.append(rows[..., role, :card].reshape(-1))
+    return messages.at[jnp.concatenate(indices)].set(jnp.concatenate(values), unique_indices=unique)
 
 
 def _set_disc_block(

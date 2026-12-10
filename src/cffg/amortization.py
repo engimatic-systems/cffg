@@ -18,6 +18,7 @@ from cffg.engine import Engine
 from cffg.fixed_point import RootProgram, root_context
 from cffg.neural_artifacts import array_digest, read_artifact, write_artifact
 from cffg.outer import OuterArrays, build_outer_chart, chart_coordinates
+from cffg.reserved_parameters import numeric_parameters
 from cffg.runtime_types import State, _replace
 
 
@@ -184,7 +185,7 @@ class GaussianAmortizer:
                 raise ValueError("recognition proposal has improper beliefs or cavities")
             _, _, _, _, local, status, *_ = self.engine._iter_step(
                 candidate.messages, candidate.g_eta, candidate.g_lam, candidate.g_obs, candidate.g_mask,
-                candidate.ef_eta, candidate.ef_obs, candidate.ef_mask, candidate.params, 0., False)
+                candidate.ef_eta, candidate.ef_obs, candidate.ef_mask, numeric_parameters(candidate.params), 0., False)
             if int(status) or not np.isfinite(float(local)):
                 raise ValueError("recognition proposal has invalid local updates")
         except (ValueError, np.linalg.LinAlgError) as error:

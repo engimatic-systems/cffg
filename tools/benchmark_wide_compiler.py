@@ -13,7 +13,7 @@ from math import prod
 import os
 from pathlib import Path
 from unittest.mock import patch
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from functools import partial
 import resource
 from statistics import median
@@ -117,16 +117,22 @@ def measure_trust_workspace(engine, state):
     return report
 
 
-def measure(args, profile):
+def measure(args, profile, *, warmed=False):
     template, arrays = fixture(args.case, profile)
     bindings = {p.name: 0 for p in template.ports.values() if p.role.value == "data"}
     with compile_log(jax) as events:
         start = perf_counter()
-        schedule = (nullcontext() if args.stages == "unrolled" else
-                    patch("cffg.schedule_program.make_propagate",
-                          partial(staged_loop, checkpoint=args.stages == "checkpointed")))
-        with schedule:
-            engine = Engine(compile_template(template, arrays=arrays))
+        with ExitStack() as schedule:
+            if args.stages in ("loop", "checkpointed"):
+                from cffg.schedule_program import build_schedule_program
+                def experimental(*args_, **options):
+                    return build_schedule_program(*args_, **{**options, "tables": None})
+                schedule.enter_context(patch("cffg.engine.build_schedule_program", experimental))
+                schedule.enter_context(patch("cffg.schedule_program.make_propagate",
+                                             partial(staged_loop, checkpoint=args.stages == "checkpointed")))
+            engine = Engine(compile_template(template, arrays=arrays, reserve=args.reserve),
+                            stage_unroll_limit=sys.maxsize if args.stages == "unrolled" else args.stage_unroll_limit,
+                            cut_observed_data=not args.keep_data_cycles)
         state = engine.bind_data(engine.init_state(), bindings)
         memory = measure_trust_workspace(engine, state) if args.trust_memory else None
         built = perf_counter()
@@ -143,7 +149,8 @@ def measure(args, profile):
             return result, energy, solve_seconds
 
         start_run_events = len(events)
-        result, energy, first_solve_seconds = run()
+        with jax.no_tracing() if warmed and args.reserve else nullcontext():
+            result, energy, first_solve_seconds = run()
         end = perf_counter()
         run_compiles = sum(e["phase"] == "XLA compilation" for e in events[start_run_events:])
     samples = []
@@ -190,11 +197,16 @@ def main():
     parser.add_argument("--budget", type=int, default=200)
     parser.add_argument("--tol", type=float, default=1e-9)
     parser.add_argument("--edits", action="store_true")
-    parser.add_argument("--stages", choices=("unrolled", "loop", "checkpointed"), default="unrolled")
+    parser.add_argument("--reserve", action="store_true")
+    parser.add_argument("--stage-unroll-limit", type=int, default=4)
+    parser.add_argument("--keep-data-cycles", action="store_true")
+    parser.add_argument("--stages", choices=("native", "unrolled", "loop", "checkpointed"), default="native")
     parser.add_argument("--trust-memory", action="store_true", help="measure XLA buffers during an actual fallback")
     parser.add_argument("--gradient", action="store_true", help="request exact root diagnostics on supporting versions")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.reserve and args.stages != "native":
+        parser.error("the reserved instruction stream requires --stages native")
     if args.edits and args.case not in ("perception", "planning"):
         parser.error("--edits requires a wide model")
     if not np.isfinite(args.tol) or args.tol < 0:
@@ -207,10 +219,10 @@ def main():
     logging.getLogger("jax").propagate = False
     profile = blocks(args.blocks)
     records = []
-    report = dict(case=args.case, stage_execution=args.stages, blocks=args.blocks, solver=args.solver, budget=args.budget,
+    report = dict(case=args.case, reserve=args.reserve, stage_unroll_limit=args.stage_unroll_limit, stage_execution=args.stages, blocks=args.blocks, solver=args.solver, budget=args.budget,
                   jax=jax.__version__, tol=args.tol, revisions=records)
     for revision in (profile, *(edit_sequence(profile) if args.edits else ())):
-        record = measure(args, revision)
+        record = measure(args, revision, warmed=bool(records))
         gc.collect()
         record["resident_bytes"] = resident_bytes()
         peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss

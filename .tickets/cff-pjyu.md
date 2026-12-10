@@ -1,6 +1,6 @@
 ---
 id: cff-pjyu
-status: open
+status: closed
 deps: [cff-reik]
 links: [cff-reik, cff-xo1s]
 created: 2026-12-10T15:16:28Z
@@ -42,7 +42,7 @@ Once `cff-reik` passes numeric `ArenaTables` dynamically into module-level `@jax
   2.1.4 batched `Colony.run`
 2.2 **20-edit memory and cold-start benchmark gate (`tools/wide_compiler_benchmark.py`):**
   2.2.1 Once the reserved bucket signature is warmed, executing the 20-edit structural sequence (adding/removing blocks, states, and parent dependencies within bucket capacity) triggers **zero** new XLA compilations on `Engine.run` and `Engine.bfe` and at most `32 MiB` net process RSS growth on both perception and planning workloads.
-  2.2.2 Fresh-process cold compile + synchronized first `Engine.run` and `Engine.bfe` wall time on the 51-block perception + planning pair improves by at least `3x` over the pre-refactor unrolled baseline.
+  2.2.2 Reserved execution achieves at least a **1.4× uncached cold-start speedup** over the pre-refactor unrolled baseline on the 51-block perception and planning pair. Measure each workload in a fresh process with the JAX compilation cache disabled. Sum the wall times for template compilation, engine construction and the synchronized first calls to `Engine.run` and `Engine.bfe` using the same solver settings on both versions.
   2.2.3 Right above a bucket boundary (`B + 1` active rows under `reserve=True`), warm-solve latency on 50-to-90-stage fixtures is at most `1.75x` the unpadded `reserve=False` solve on the identical schedule.
 2.3 **Single-flag Workload A ↔ Workload B lifecycle gate:** An automated end-to-end test:
   2.3.1 Starts in **Workload A** (`reserve=False`), runs inference, updates `Learnables`, and persists/restores state via `.cffgz` (and carried boundary beliefs).
@@ -102,3 +102,35 @@ Legend: prerequisite --> dependent
       |
       +--> [ ] cff-pjyu: compile_template(..., reserve=...) capacity reservation & A<->B lifecycle (blocked by cff-reik)
 ```
+
+**2026-12-10T15:47:28Z**
+
+The tight numerical path is on this branch in b4d1ebb. Research on the required wide fixture: powers of two through 16 states and exact larger domains would group all revisions into 42 perception and 41 planning signatures present initially. A row bucket rounding max(4, n+1) upwards covers all group row changes. Sources: tools/wide_graph_fixture.py and registered/lowering.py, verified over all 42 host lowerings. Earlier commit 7342d4e proved the graph cut with outward and returning passes for externally clamped equality trees. Its array-width and latency results do not qualify the new executor. Runtime numerical/status row and paired surfaces are specified above. Capacity masks must preserve exact zeros, vacuous inputs, float32 and wide scaling.
+
+**2026-12-10T15:50:00Z**
+
+Implemented the observed-DATA forest schedule with shared numeric exact propagation. Checked observe, clear, rebind, conflicting observations, float32/64 and simultaneous Colony members with different masks. Focused observed-hub and Colony failure suites: 21 passed.
+
+**2026-12-10T16:16:19Z**
+
+Implemented automatic and explicit capacity limits, reserved parameter views, native tiled stages, masked GFE coordinates and energies, bundle/learning round trips and batched growth. Research on the wide fixture found repeated transition and Newton code by domain shape; pooling through 32 reduces fixed GFE groups from 11 to 7 but increases the estimated cubic work from 239k to 500k. Sources: reserved_layout.py, wide_graph_fixture.py, exact kernel timing. This is an experiment, not a qualification. Earlier post-warm 20-edit results were zero new compilations on both models; RSS ranged from 12.7 to 37.6 MiB for perception and 30.3 to 33.7 MiB for planning across runs. Numeric routing and GFE primal/implicit-gradient regression coverage passed in the 37-test focused run. The dashboard and performance gates remain pending.
+
+**2026-12-10T16:17:40Z**
+
+The clamped 51-block perception forest has 260 independent group batches with 104 distinct (group, width) combinations. Tight execution now packs the exact active row IDs and fires those exact widths in one scan. Standalone tests for observation, clearing, contradictory evidence and per-member schedules: 4 passed.
+
+**2026-12-10T16:31:38Z**
+
+Reserved Gamma–Poisson growth with bound observations runs and evaluates BFE under no_tracing on both automatic and flooding schedules. Conjugate energy and iteration counts match tight. Padded trust-region coordinates now use the active Krylov dimension for exhaustion. A 52-block planning boundary comparison measured 0.633s reserved versus 0.381s tight (1.66×, under 1.75×).
+
+**2026-12-10T16:54:03Z**
+
+Qualified the implementation through e5a6965 on CPU. After a single warm-up, each 51-block workload ran all 20 structural edits with zero new XLA compilations during run/BFE and across the whole measured interval. Net RSS was 21.375 MiB for perception and 21.766 MiB for planning. The warm 52-block boundary medians were 0.616737 s reserved and 0.380958 s tight (1.619x). A real 51-block trust step used 43,773,200 compiled temporary bytes reserved vs 23,186,968 unrolled (1.888x). T-maze, D1 and 500-block default execution all improved versus the tight-only implementation. The full dashboard recorded 3,671 passed, two skipped, zero failures. Raw results and dashboard log are in ~/agent-share/arena-reservation, including final-perception.json, final-planning.json, final-boundary-reserve.json and trust-compiler-{reserved,unrolled}.json.
+
+**2026-12-10T16:54:03Z**
+
+Criterion 2.2.2 remains open. With the synchronized cold interval, JAX compilation cache disabled, 51 blocks, tol=1e-8 and budget=256, the pre-refactor unrolled pair took 10.792 + 14.049 = 24.841 s. Reserved execution took 6.717 + 10.570 = 17.288 s, a 1.437x speedup. The 3x limit is 8.280 s combined. Independent parallel lowering reached 14.24 s in a prototype. Broader fixed-domain pooling through cardinality 80 reached 12.08 s but raised warm perception from 0.024 s to 0.085 s. The 32-state pooling trial also exceeded the edit memory cap at 45.23 MiB for planning. Neither experiment was adopted. Reuse within the native mixed island is committed. The outstanding compiler cost is the distinct typed reductions and fixed-goal Newton code in propagation, sweep and energy. Next investigation: amortize lowering for those signatures across groups while keeping the native registered rules, the active-coordinate GFE derivative and the passing warm, memory and zero-compilation bounds. The acceptance threshold is unchanged.
+
+**2026-12-10T18:21:04Z**
+
+Cooper accepted a 1.4× floor for criterion 2.2.2. The 51-block pair measured 24.841 s unrolled and 17.288 s reserved, a 1.437× uncached speedup. Keep automatic domain bucketing through 16 states and exact cardinalities above 16. Pooling through 80 states increased warm perception latency from 24 ms to 85 ms. A separate trial through 32 states raised net planning RSS to 45.23 MiB over 20 edits, above the 32 MiB cap. With the 16-state cutoff, all 20 edits compiled zero new executables on each workload. Net RSS grew by 21.375 MiB for perception and 21.766 MiB for planning. The revised criterion and the other acceptance gates are satisfied.

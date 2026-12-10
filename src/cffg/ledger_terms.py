@@ -6,7 +6,6 @@ order across extracted groups rather than regrouping their sums.
 
 import jax
 import jax.numpy as jnp
-import numpy as np
 
 from cffg.execution.parameters import recurrence_parameters
 from cffg import csp, efrules, gauss, hybrid_gfe, kernels, mixg, recurrence
@@ -18,7 +17,7 @@ from cffg.execution.transport import _disc_both, _disc_rows, _gauss_rows, _obs_r
 from cffg.goal_parameters import shared_goal_energy
 from cffg.kernel_runtime import gaussian_energy as _gauss_energy
 from cffg.kernel_runtime import parameters as _kernel_params
-from cffg.readouts.energy import sum_edges, sum_nodes
+from cffg.readouts.energy import node_total, sum_edges, sum_nodes
 from cffg.rules import (
     dirichlet_expected_log,
     dirichlet_vmp_energy,
@@ -44,19 +43,20 @@ def gaussian_energy(arena, g_eta, g_lam, g_obs, g_mask, params, report=None):
         parameters = _tap_parameters(g, _kernel_params(g, params), g_obs, g_mask)
         values = _gauss_energy(g, inc_e, inc_l, parameters, y, mk)
         total = total + sum_nodes(g, values, report)
-    for d, pairs in arena.gauss_interior:
+    for pair_group, rows in zip(arena.gauss_interior, arena.gaussian_entropy_rows, strict=True):
+        d, pairs = pair_group
         l0 = g_lam[arena.g_lam_indices(pairs[:, 0], d)]
         l1 = g_lam[arena.g_lam_indices(pairs[:, 1], d)]
-        if arena.gaussian_taps:
-            slots = {arena.edges[name].slot0: row for name, row in arena.gaussian_taps.items()}
-            rows = np.array([slots.get(int(pair[0]), -1) for pair in pairs])
-            fixed = (rows >= 0) & (g_mask[np.maximum(rows, 0)] != 0)
+        if rows is not None:
+            fixed = (rows >= 0) & (g_mask[jnp.maximum(rows, 0)] != 0)
             # Supply a proper unused operand to the entropy primitive on eliminated coordinates.
             l0 = jnp.where(fixed[:, None, None], jnp.eye(d, dtype=l0.dtype), l0)
             l1 = jnp.where(fixed[:, None, None], 0., l1)
             values = jnp.where(fixed, 0., gauss.edge_entropy(l0, l1))
         else:
             values = gauss.edge_entropy(l0, l1)
+        if getattr(pair_group, "active", None) is not None:
+            values = jnp.where(pair_group.active, values, 0.)
         total = total + sum_edges("gaussian", pairs, values, report)
     return total
 
@@ -182,11 +182,14 @@ def ef_energy(arena, ef_eta, ef_obs, ef_mask, params, report=None):
             mask = ef_mask[jnp.asarray(g.obs_rows)] if g.obs_rows is not None else None
             values = kern.energy(inc, gp, obs, mask)
         total = total + sum_nodes(g, values, report)
-    for fam_name, pairs in arena.ef_interior:
+    for pair_group in arena.ef_interior:
+        fam_name, pairs = pair_group
         fam = efrules.JFAMILIES[fam_name]
         values = efrules.edge_entropy(
             fam, ef_eta[jnp.asarray(pairs[:, 0])], ef_eta[jnp.asarray(pairs[:, 1])]
         )
+        if getattr(pair_group, "active", None) is not None:
+            values = jnp.where(pair_group.active, values, 0.)
         total = total + sum_edges("ef", pairs, values, report)
     return total
 
@@ -229,7 +232,8 @@ def add_gfe_terms(
     total: jax.Array, arena: Arena, messages: jax.Array, params: Parameters, report=None
 ) -> jax.Array:
     goal_predictions = {}
-    for g in arena.gfe_groups:
+    for index, g in enumerate(arena.gfe_groups):
+        widths = getattr(arena, "gfe_latent_widths", ())
         _, ki = g.cards
         ko, _ = g.cards
         log_d = messages[arena.message_indices(g.gather_z, ki)]
@@ -251,7 +255,7 @@ def add_gfe_terms(
                 report.add("observation_gfe", g.members, structural, components={
                     epistemic_label: info, "state_negative_entropy": entropy,
                 })
-            total = total + structural.sum()
+            total = total + node_total(g, structural)
             goal_predictions[g.name] = predicted
         else:
             if g.mu3:
@@ -259,13 +263,13 @@ def add_gfe_terms(
             else:
                 abar, hbar = gfe_parameter_stats(params[a_key], learned=g.learned)
             values = gfe_energy_stats(log_d, abar, hbar, params[g.name + ":c"],
-                                      components=report is not None)
+                                      components=report is not None, widths=widths[index] if widths else None)
             if report is not None:
                 values, extrinsic, info, entropy = values
                 report.add("observation_gfe", g.members, values, components={
                     "extrinsic": extrinsic, epistemic_label: info, "state_negative_entropy": entropy,
                 })
-            total = total + values.sum()
+            total = total + node_total(g, values)
     total = total + shared_goal_energy(arena, messages, params, goal_predictions, report=report)
     # The structural terms above contain -E_q[Σ phi_t]. At the coordinate
     # optimum q*(A) ∝ q0(A) exp(Σ phi_t), the shared parameter ledger is
@@ -296,5 +300,5 @@ def add_transition_gfe_terms(
                 "optimistic_transition_information_bound": info,
                 "state_negative_entropy": entropy,
             })
-        total = total + values.sum()
+        total = total + node_total(g, values)
     return total

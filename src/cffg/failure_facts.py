@@ -79,6 +79,7 @@ def empty_failure() -> FailureFact:
     )
 
 
+@jax.jit
 def first_failure(earlier: FailureFact, later: FailureFact) -> FailureFact:
     """Keep chronology, even when the later factor has a smaller name rank."""
     return FailureFact(*(
@@ -87,6 +88,7 @@ def first_failure(earlier: FailureFact, later: FailureFact) -> FailureFact:
     ))
 
 
+@jax.jit
 def in_phase(fact: FailureFact, phase: FailurePhase) -> FailureFact:
     """Label a local cause once; enclosing stages cannot replace its phase."""
     unset = (fact.reason != FailureReason.NONE) & (fact.phase == FailurePhase.NONE)
@@ -141,6 +143,7 @@ def local_failure(
         reason = jnp.where(
             (status != 0) & (reasons != FailureReason.NONE), reasons, reason
         ).astype(jnp.int32)
+    reason = jnp.where(factor_ids >= 0, reason, FailureReason.NONE)
     failed = reason != FailureReason.NONE
     index = jnp.argmin(jnp.where(failed, factor_ids, jnp.iinfo(jnp.int32).max))
     return FailureFact(

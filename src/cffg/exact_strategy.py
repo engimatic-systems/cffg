@@ -12,6 +12,9 @@ from cffg.runtime_types import State, _replace
 from cffg.schedule_contracts import ExactUnit
 
 
+from cffg.reserved_parameters import numeric_parameters
+
+
 class ExactReason(IntEnum):
     CERTIFIED = 0
     BUDGET = 1
@@ -74,7 +77,7 @@ class ExactRunStrategy:
                 state.ef_eta,
                 state.ef_obs,
                 state.ef_mask,
-                state.params,
+                numeric_parameters(state.params),
             )
         )
         if bool(pre_bad):

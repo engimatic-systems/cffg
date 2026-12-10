@@ -252,7 +252,7 @@ def outer_phases(
         max(
             float(coordinate_norm),
             radius,
-            np.sqrt(max(chart.size, 1)),
+            np.sqrt(max(getattr(chart, "active_size", chart.size), 1)),
         )
         / np.sqrt(eps)
     )
@@ -471,7 +471,7 @@ def outer_phases(
         max(
             float(coordinate_norm),
             radius,
-            np.sqrt(max(chart.size, 1)),
+            np.sqrt(max(getattr(chart, "active_size", chart.size), 1)),
         )
         / np.sqrt(eps)
     )
@@ -781,7 +781,7 @@ def outer_phases(
         gradient_norm = step.gradient_norm
         gradient_floor = (
             eps
-            * max(chart.size, 1)
+            * max(getattr(chart, "active_size", chart.size), 1)
             * max(float(jnp.linalg.norm(scaled_residual)), 1.0)
         )
         if not step.finite:

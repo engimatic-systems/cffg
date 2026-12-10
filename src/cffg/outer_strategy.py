@@ -22,6 +22,7 @@ from cffg.outer_structure import OuterStructure
 from cffg.outer_startup import run_startup
 from cffg.execution.startup import StartupProgram
 from cffg.adaptive_runtime import certify_adaptive_proposal, try_adaptive_proposals
+from cffg.reserved_parameters import numeric_parameters
 from cffg.runtime_types import OuterTerminationReason, State, _replace
 from cffg.schedule_contracts import Propagation, Sweep
 
@@ -75,7 +76,7 @@ class OuterTrustRegionStrategy:
                 eligible = self.startup.eligibility(state.g_eta, state.g_lam)
                 admitted = tuple(jnp.zeros_like(row) for row in eligible)
                 check = self.startup.inspect(state.g_eta, state.g_lam, state.g_obs, state.g_mask,
-                                             state.params, eligible, admitted, nonfinite_only=True)
+                                             numeric_parameters(state.params), eligible, admitted, nonfinite_only=True)
                 fact = in_phase(check.failure, FailurePhase.INITIALIZATION)
             return OuterOutcome(
                 state,
@@ -114,7 +115,7 @@ class OuterTrustRegionStrategy:
                 state.g_mask,
                 state.ef_obs,
                 state.ef_mask,
-                state.params,
+                numeric_parameters(state.params),
             )
             state = _replace(
                 state, messages=msgs, g_eta=g_eta, g_lam=g_lam, ef_eta=ef_eta
@@ -192,7 +193,7 @@ class OuterTrustRegionStrategy:
                 state = _replace(state, messages=projected)
             remaining = budget
             while remaining > 0:
-                params = state.params
+                params = numeric_parameters(state.params)
                 phase = FailurePhase.HARD if hard_blocks else FailurePhase.SOFT
 
                 def reconstruct_with_fact(
@@ -298,7 +299,7 @@ class OuterTrustRegionStrategy:
                     if self.root_certificate is not None:
                         def certificate(before, after, residual, scale):
                             return self.root_certificate.accepts(
-                                params, reconstruct(before), after, residual, scale)
+                                state.params, reconstruct(before), after, residual, scale)
                     result = solve_outer(
                         OuterArrays(state.messages, state.g_eta, state.g_lam, state.ef_eta),
                         self.structure,
