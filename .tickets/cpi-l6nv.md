@@ -27,4 +27,3 @@ This extends the conditional introduced in cff-ghmd. No further work identified.
 
 ## Definitions
 A variational tilt is an auxiliary parameter chosen using the current beliefs. Explaining away means evidence for one cause changes belief in another after observing their shared effect.
-
