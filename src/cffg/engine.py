@@ -114,6 +114,7 @@ from cffg.runtime_types import (
     _replace as _replace,  # noqa: PLC0414
 )
 from cffg.schedule import Schedule, eliminated_slot_sets
+from cffg.observed_hubs import ObservedHubs
 from cffg.schedule_program import ScheduleProgram, build_schedule_program, iteration_support
 
 
@@ -145,6 +146,7 @@ class Engine:
         arena: Arena,
         schedule: str | Schedule = "auto",
         *,
+        cut_observed_data: bool = True,
         mu3_samples: int = 256,
         mu3_min_ess_fraction: float = 0.1,
     ):
@@ -155,6 +157,7 @@ class Engine:
         self.arena = arena
         self._schedule_selection = schedule
         self._alternate_engines = {}
+        self.cut_observed_data = cut_observed_data
         self._failure_names = FailureIndex(arena).names
         self._state_lifecycle = StateLifecycle(arena)
         for group in arena.groups:
@@ -186,6 +189,11 @@ class Engine:
         )
         self._schedule_program = program
         self.schedule = program.schedule
+        self._observed_hubs = None
+        if cut_observed_data and schedule == "auto" and self.schedule.kind == "colored" and arena.data_slots:
+            hubs = ObservedHubs(arena, self.tables, program.step, self._bfe)
+            if hubs.ports:
+                self._observed_hubs = hubs
         self._step = program.step
         self._iter_step = program.iter_step
         self._propagate = program.propagate
@@ -347,7 +355,20 @@ class Engine:
         None clears their masks while retaining the cached values. Invalid input
         leaves the supplied state intact.
         """
-        return self._state_lifecycle.bind_data(state, observations)
+        bound = self._state_lifecycle.bind_data(state, observations)
+        if self._observed_hubs is not None:
+            return self._observed_hubs.reset_changed_evidence(state, bound, observations, self._state_lifecycle)
+        return bound
+
+    def _conditioned_exact(self, state):
+        if self._observed_hubs is not None:
+            return self._observed_hubs.for_mask(self._observed_hubs.mask(state))
+        return None
+
+    def schedule_for(self, state):
+        """Return the auto schedule applicable to the current external observations."""
+        selected = self._conditioned_exact(state)
+        return self.schedule if selected is None else selected[0]
 
     # -- execution --------------------------------------------------------
 
@@ -461,7 +482,7 @@ class Engine:
                 raise ValueError(f"unknown schedule {schedule!r}")
             if schedule not in self._alternate_engines:
                 self._alternate_engines[schedule] = Engine(
-                    self.arena, schedule, mu3_samples=self.mu3_samples,
+                    self.arena, schedule, cut_observed_data=self.cut_observed_data, mu3_samples=self.mu3_samples,
                     mu3_min_ess_fraction=self.mu3_min_ess_fraction,
                 )
             return self._alternate_engines[schedule].run(
@@ -492,6 +513,10 @@ class Engine:
             harden_last = 0
         if self._can_run_exact(n_iters, damp, harden_last):
             return self._run_exact(state, tol)
+        if n_iters and damp == 0 and not harden_last:
+            selected = self._conditioned_exact(state)
+            if selected is not None:
+                return self._run_exact(state, tol, unit=selected[1])
         has_gfe = bool(
             self.arena.gfe_groups
             or self.arena.gfe_tm_groups
@@ -631,9 +656,9 @@ class Engine:
             mu3_statuses=mu3_statuses,
         )
 
-    def _run_exact(self, state: State, tol: float | None) -> RunResult:
+    def _run_exact(self, state: State, tol: float | None, *, unit=None) -> RunResult:
         outcome = ExactRunStrategy(
-            self._exact_unit, self.arena.semiring, self._state_is_finite, self.objective
+            self._exact_unit if unit is None else unit, self.arena.semiring, self._state_is_finite, self.objective
         ).run(state, tol)
         return run_results.finalize_exact(outcome, factor_names=self._failure_names)
     @staticmethod

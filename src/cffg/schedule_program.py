@@ -217,6 +217,11 @@ def _colored_step(
 
 
 
+def exact_for_stages(arena, tables, stages, step, energy):
+    propagation = Partial(_propagate_rows, tables, StageTables.build(arena, stages))
+    return Partial(_exact, tables, propagation, step, energy)
+
+
 @eqx.filter_jit
 def _exact(tables, propagate, step, energy, *args):
     return make_exact_unit(tables.unpack(), propagate, step, energy)(*args)

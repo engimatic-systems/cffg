@@ -1613,6 +1613,13 @@ formulas, outer elimination policy or public termination decisions.
 `schedule_contracts.py` names those callable inputs and outputs. They are
 trusted host handles, never serialized model or runtime-State data.
 
+For an auto-colored graph, a hard categorical DATA binding can separate a tree
+of structural equality nodes from the remaining factors. If removing the
+observed hubs leaves a forest, the exact schedule sends evidence outward,
+solves that forest, then returns likelihoods to each hub. Each run selects its
+schedule from the external slots in the supplied state. Clearing a binding
+restores the ordinary schedule. The full sweep still certifies the result.
+
 The host arena owns variable names, member names and readout addresses.
 `ArenaTables` packs numerical addresses and failure ranks into a device buffer.
 The tight executor uses physical offsets for discrete messages. Its stage

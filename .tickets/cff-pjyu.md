@@ -102,3 +102,11 @@ Legend: prerequisite --> dependent
       |
       +--> [ ] cff-pjyu: compile_template(..., reserve=...) capacity reservation & A<->B lifecycle (blocked by cff-reik)
 ```
+
+**2026-12-10T15:47:28Z**
+
+The tight numerical path is on this branch in b4d1ebb. Research on the required wide fixture: powers of two through 16 states and exact larger domains would group all revisions into 42 perception and 41 planning signatures present initially. A row bucket rounding max(4, n+1) upwards covers all group row changes. Sources: tools/wide_graph_fixture.py and registered/lowering.py, verified over all 42 host lowerings. Earlier commit 7342d4e proved the graph cut with outward and returning passes for externally clamped equality trees. Its array-width and latency results do not qualify the new executor. Runtime numerical/status row and paired surfaces are specified above. Capacity masks must preserve exact zeros, vacuous inputs, float32 and wide scaling.
+
+**2026-12-10T15:50:00Z**
+
+Implemented the observed-DATA forest schedule with shared numeric exact propagation. Checked observe, clear, rebind, conflicting observations, float32/64 and simultaneous Colony members with different masks. Focused observed-hub and Colony failure suites: 21 passed.
