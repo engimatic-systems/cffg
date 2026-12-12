@@ -35,8 +35,8 @@ git pull --ff-only origin "$BASE_BRANCH"
 3. **Tickets via `tk`.** All work is tracked in the `tk` ticket system (`tk --help`
    for usage). Break work into small tickets with dependency links, use epics for the
    major milestones, and close tickets in the same session as the commit that
-   resolves them. Write tickets using the `intelligible-ticket` skill. Before
-   starting work, check `tk` for ready tickets.
+   resolves them. Write concise, human-reviewable tickets following **Ticket and
+   roadmap authoring** below. Before starting work, check `tk` for ready tickets.
 
 4. **Act autonomously.** The agent has broad access to this machine and should use
    it: run tests, install deps, create tickets, commit, and keep moving without
@@ -160,6 +160,23 @@ This project will span many context windows. The rule that makes that survivable
 
 ### Ticket and roadmap authoring
 
+- **Keep tickets concise and human-reviewable (~30–60 lines).** Cooper should be
+  able to read an entire ticket end-to-end in under a minute and verify that its
+  scope matches intent:
+  - **Why / Capability:** State the concrete modeling, mathematical, or runtime
+    workflow unlocked in plain English.
+  - **Acceptance Criteria:** List 3 to 6 end-to-end behavioral and invariant
+    gates (including the **Numerical robustness contract** below when touching
+    rules, solvers, or objectives). Write outcomes around real graph workflows
+    so they cannot be satisfied by shrinking the input domain to toy stumps or
+    returning `"unsupported"` on normal models.
+  - **Design & Guardrails:** Note optional implementation direction, explicit
+    generality/anti-shortcut boundaries, and the applicable `docs/ARCHITECTURE.md`
+    change-path row plus duplicated execution surfaces (`N/A` where checked and
+    inapplicable).
+  - **No boilerplate bloat:** Omit exhaustive micro-clause legal checklists,
+    textbook glossaries defining standard math/CS terms, and lexical word-sense
+    disambiguation scans.
 - A roadmap-refinement change includes a compact ASCII dependency tree in its
   ticket note or PR description. State the arrow direction and show the ready
   roots, parallel work, immediate blockers, and downstream roadmap
