@@ -93,17 +93,6 @@ These suggestions are optional. An implementer may choose another sound method.
 same shared result boundary. cff-wbhu compiles the ordinary convergence loop;
 cff-rqqc owns stochastic Colony state/PRNG isolation.
 
-## Definitions
-
-- **IterationOutcome:** Internal state and termination facts returned to the
-  public status authority.
-- **Ordinary iterative control:** Repeated scheduled/flooding updates governed
-  by existing delta and free-energy convergence rules.
-- **Termination reason:** Internal converged, exhausted, diverged, infeasible,
-  or unsupported fact before public status construction.
-- **Result finalizer:** The shared operation that validates termination facts
-  and constructs the public result for Engine or Colony.
-
 ## Notes
 
 **2026-09-09T03:29:39Z**

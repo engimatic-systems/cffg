@@ -30,11 +30,6 @@ The MIT Gameworld source and locked environment in the reference archive supply 
 
 The parent ticket cao-srin owns durable actor checkpoints, execution and scoring of the evaluation.
 
-## Definitions
-
-A receipt records what the simulator actually returned. Its SHA-256 frame digest identifies the exact bytes of the RGB observation. A tick counts an applied action across episode resets.
-
-
 ## Notes
 
 **2026-11-24T14:55:20Z**

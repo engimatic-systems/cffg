@@ -13,7 +13,6 @@ parent: cff-1d6t
 
 DELTA bead on an edge -> after each sweep project the edge to a pointmass at the argmax of its marginal (both slots one-hot), per Senoz-style form constraints. Needed for Part I Fig.29/30 variant.
 
-
 ## Notes
 
 **2026-07-05T23:32:49Z**

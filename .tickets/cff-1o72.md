@@ -71,37 +71,7 @@ These suggestions are optional. Another method is acceptable if it satisfies the
 - Arbitrary Gaussian-only or nonlinear GFE messages remain excluded. cff-dfpi and cff-izjd selected the bounded discrete-regime epistemic route; expanding nonlinear GFE requires a separate ticket and a new derivation.
 - Neural structure search, architecture selection, and automatic network growth are not part of this ticket. No downstream ticket for that work is identified.
 
-## Definitions
-
-- **Amortized recognition:** A trained function that predicts an inference starting point or proposal from model inputs so repeated inference can use less work.
-- **Bethe free energy (BFE):** The graph objective formed from factor-local energy and entropy terms plus edge-entropy overcounting corrections.
-- **Central finite difference:** A numerical derivative computed from objective values at equal positive and negative parameter perturbations.
-- **Conditional noise covariance:** The matrix `V` describing output variation when the input `x` and network weights `theta` are fixed.
-- **Deterministic neural mean:** The network prediction `f_theta(x)`, which is repeatable for fixed input and weights and supplies the Gaussian conditional's mean.
-- **Effective sample size:** A diagnostic that summarizes how concentrated a set of importance weights is.
-- **Equinox:** The JAX-compatible neural-network and pytree library already used by CFFG runtime state.
-- **FactorKernel:** The executable registration record that binds a factor's structure, parameters, messages, energy, robustness declarations, and serialized identity.
-- **Gauge freedom:** A parameter direction that changes a message representation without changing the represented belief.
-- **Generalised free energy (GFE):** The active-inference objective used for graph regions with a supported P-substitution construction.
-- **Implicit differentiation:** Computing how an inference fixed point changes by differentiating its complete defining equations instead of differentiating every solver iteration.
-- **Importance sampling:** Estimating a target expectation with samples from another distribution and weights that correct for that proposal distribution.
-- **JAX PRNG key:** Explicit state that makes JAX random sampling reproducible and traceable.
-- **Laplace approximation:** A Gaussian approximation derived from local curvature around a mode.
-- **Positive-definite covariance:** A symmetric covariance matrix with strictly positive variance in every nonzero direction; a singular covariance has a direction with zero variance.
-- **Site / tilted distribution:** An unnormalized local factor used by expectation propagation / the normalized product of the cavity and local factor before moment matching. A cavity is the belief with the old site removed; an indefinite site precision can be valid when the combined belief is proper.
-- **Pytree:** A nested container of arrays that JAX transformations traverse as one parameter object.
-- **Inference fixed point:** A solver result whose complete message and approximation-coefficient equations satisfy the residual certificate; it need not be a stationary point of the total adaptive energy.
-- **Support:** The inputs or states to which a probability model assigns nonzero density or probability.
-- **Surrogate:** A named approximate objective term used in place of an unavailable analytic free-energy term.
-- **Vacuous message:** A neutral incoming message that contributes no information.
-
 ## Notes
-
-**2026-08-08T04:18:34Z**
-
-Retained wiggle-audit candidates and intended meanings after the bounded current scan: n_a = sparse discrete support is structurally irrelevant to the declared nondegenerate Gaussian factor; preserve = a stated semantic or checkpoint-value invariant; register = executable FactorKernel registration; implement = the planned code and integration work owned by this ticket; support = literal probability support or the documented mathematical objective scope, as stated locally; complete = the locally named whole graph or execution termination; deliver = the prerequisite contract supplied by cff-o7hs; remaining = a preserved invariant or an explicitly excluded future capability; approximate = a named Laplace, linearization, or moment-matching method; close = acceptance-based ticket closure; certify = the runtime full fixed-point residual certificate; check = a numeric guard or an explicit duplicated-surface review; converge = the machine-readable converged/non-converged status; correct = importance weights mathematically compensate for the proposal distribution; equivalent = equal acceptance artifact and executable-evidence coverage; estimate = the named resource estimator or importance-sampling estimation; evidence = named automated checks and reference artifacts; exact = analytic mathematical meaning or literal zero support; match = the technical phrase moment matching; oracle = an independent analytic, finite-difference, grid, or Monte Carlo reference; reproduce = equal particles and results under replayed keys and inputs; robust = the AGENTS.md numerical robustness contract; test = automated test execution or named test artifacts; validate = core input/schema validation; infer = fixed-parameter state inference; learn = the integrated parameter-training test surface; learnable = the named persistent-parameter change-path category; scale = increased network dimensions, parameter count, or factor count; can = demonstrated core loading/editing capability or possibility in the amortization definition; may = explicit permission to delegate bounded work; explicit_owner = cff-o7hs owns prerequisite nonlinear rules while this ticket owns its numbered neural outcomes; named_ticket_handoff = the concrete cff-o7hs prerequisite owner; at_least = the inclusive ten-times lower bound; every = each cff-ahps prerequisite or each solver iteration, as stated locally; only = a temporal gate, structural irrelevance gate, test-selection condition, or explicit scope boundary. Intelligible-ticket review: complete.
-
-Intelligible-ticket review: complete.
 
 **2026-09-15T17:58:09Z**
 
@@ -135,7 +105,6 @@ Legend: prerequisite --> dependent (only this ticket's immediate work shown)
                                                                    +--> [ ] cff-ahps (other blockers remain)
 
 cff-u06e remains independent future work for exact zero noise. cff-1et5 tracks derivatives of an optional entropy-bound diagnostic outside the training energy. tk ready confirms cff-1o72 has no open prerequisites; tk dep cycle passes. Frozen regression and paired-recognition benchmarks passed; both code and validation details are in the child tickets and D14.
-
 
 **2026-09-16T00:26:38Z**
 

@@ -32,12 +32,6 @@ The nearest architecture change path is the runtime numerical or status invarian
 
 The behavioral comparison in ctcp-qodi remains stopped. Any change to the learner or new evaluation would be separate work.
 
-## Definitions
-
-- **Reset hazard** is the assumed chance that the movement rule is redrawn at one step.
-- **D1 novelty** is the information the learner expects one more observed move to provide about the current movement probabilities, in natural-log units called nats.
-- **Beta distribution** represents uncertainty over one probability with two possible outcomes.
-
 ## Notes
 
 **2026-11-28T17:51:19Z**

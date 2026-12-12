@@ -37,11 +37,6 @@ Another sound method is acceptable. Before implementation use the New factor/rul
 - cff-wt1c uses the accuracy repair for matched float32 comparisons.
 - cff-c5qf separately decides the partial-goal planning contract; this ticket does not revive deferred expectation-consistency work.
 
-## Definitions
-
-A selector is the categorical variable choosing a Gaussian component. Log odds compare two selector log probabilities. Cancellation is loss of meaningful digits when subtracting large nearly equal values. A condition number measures sensitivity of a linear system. JIT is compiled execution; vmap batches instances; dtype is numeric precision.
-
-
 ## Notes
 
 **2026-09-25T09:26:33Z**

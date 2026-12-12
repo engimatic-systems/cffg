@@ -18,9 +18,6 @@ Recognize left and right Mac Option and the modifier flags carried by pointer ev
 Architecture change path: Studio model editing and experiments, browser input, shell and static delivery. Test keyboard and pointer orders, Mac alternate modifier reporting, native dialogs and release changes using targeted GUI tests. Numerical execution, model serialization and agent API changes N/A.
 ## Future work
 No additional model or engine work is needed.
-## Definitions
-Option is the macOS Alt modifier. A pointer event reports modifiers held when the pointer moved, independently of key events delivered to the page.
-
 
 ## Notes
 

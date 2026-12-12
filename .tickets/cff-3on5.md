@@ -13,7 +13,6 @@ parent: cff-br53
 
 compose(left,right,bonds) with namespacing + cardinality checks, unroll(template,n,bonds) chaining copies. HMM-slice fixture unrolls and validates.
 
-
 ## Notes
 
 **2026-07-05T22:18:52Z**

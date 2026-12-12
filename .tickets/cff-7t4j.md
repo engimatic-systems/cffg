@@ -31,11 +31,6 @@ The mixture rule already computes the conditional covariance before forming the 
 
 car-9ccf uses these statistics in the mixed Gaussian/categorical learner. AXIOM pixel and game performance require the downstream model.
 
-## Definitions
-
-Within-component variance measures uncertainty conditional on one object type. A raw second moment is the average of the squared coordinate. Translation adds the same constant to every location in a problem.
-
-
 ## Notes
 
 **2026-11-24T01:37:58Z**

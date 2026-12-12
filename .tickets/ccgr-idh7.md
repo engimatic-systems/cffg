@@ -24,10 +24,6 @@ Use public goal authoring, bundle round trip, Engine readouts and a closed-form 
 ## Future work
 Closed-loop execution and empirical outcome frequencies require a controller and plant. They are outside this two-model companion.
 
-## Definitions
-Precision is inverse variance. A miss cost in nats sets the log weight outside the band. Posterior mass is the integral of the normalized state belief over the band.
-
-
 ## Notes
 
 **2026-12-02T23:55:18Z**

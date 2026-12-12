@@ -12,7 +12,6 @@ assignee: coopwilliams
 
 Receding-horizon loop (constraint flip goal->data, glue new slice), continual learning posterior->prior, checkpointing; Colony layer: instance table, structure-hash batching via vmap, host port routing. Demo: gridworld + N-instance colony benchmark.
 
-
 ## Notes
 
 **2026-07-06T01:37:12Z**

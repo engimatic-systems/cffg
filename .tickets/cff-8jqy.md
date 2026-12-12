@@ -30,11 +30,6 @@ Mark test_functional_checkpoint_has_one_exact_outer_and_runtime_manifest slow. A
 - cff-d57a consumes this validation adjustment before publication.
 - cff-xa6z continues the PCGym follow-up PR chain.
 
-## Definitions
-
-A manifest enumerates the fields stored in a checkpoint. A checkpoint is saved agent state. Atomic rejection leaves existing state unchanged. The slow suite is opt-in pytest coverage. Float32 is 32-bit floating-point arithmetic; sparse support includes impossible outcomes represented by exact zero probability.
-
-
 ## Notes
 
 **2026-09-25T06:52:27Z**

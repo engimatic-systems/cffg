@@ -31,10 +31,6 @@ Use the New IR field and Learnable or checkpoint feature rows. Check action code
 
 Expose the accepted commands through Studio menus, the keyboard palette and the agent interface.
 
-## Definitions
-
-An initializer supplies parameter values. A prior records starting learning information and a posterior records updated information. An rSLDS is a recurrent switching linear dynamical system.
-
 ## Notes
 
 **2026-11-26T21:13:28Z**

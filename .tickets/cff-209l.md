@@ -241,38 +241,11 @@ These suggestions are optional. Another method is acceptable if it satisfies the
   loops. The foundation protects existing execution structure without claiming
   their throughput outcomes.
 
-## Definitions
-
-- **Arena:** Flat, shape-segmented JAX arrays and static index plans for one message representation.
-- **Bethe free energy (BFE):** The sum of registered factor-local terms plus edge-entropy overcounting corrections.
-- **Belief propagation (BP):** Message passing that marginalizes other factor variables with sum-product or max-product operations.
-- **Central dispatch branch:** Compiler or engine code that selects behavior by comparing a factor's type-name string.
-- **Conditioning:** Supplying an observed value to its likelihood rule without representing the observation as a high-precision message.
-- **Exact support:** States whose log probability is not the reserved `NEG` zero-probability sentinel.
-- **FactorKernel:** The executable registration record for factor structure, arena binding, parameters, messages, energy, observations, readouts, robustness declarations, and serialized identity.
-- **Cavity:** Information arriving from the opposite side of an edge, excluding
-  the factor whose outgoing message is being computed.
-- **Assignment energy:** Minus log potential at one decoded state assignment,
-  distinct from free energy evaluated over beliefs.
-- **HostileInputs:** Required declarations for sparse support, improper messages, float32, and uncomfortable scale.
-- **Implementation manifest:** Serialized external-kernel identities and versions required to reconstruct executable behavior.
-- **Internal-unstable:** A Python interface that may change incompatibly before version 1.0 even though its serialized contract is stable.
-- **Same-arena factor:** A factor whose message-bearing edges use one arena representation.
-- **Structure hash:** A deterministic identifier for serialized model structure, excluding runtime message values.
-- **Variational message passing (VMP):** Mean-field message updates computed from expectations of a factor's log potential.
-- **`vmap`:** JAX's transformation for applying one compiled function across a batch.
-
 ## Notes
 
 **2026-07-30T16:51:43Z**
 
 Dependency audit (2026-07-30): cff-o7hs now depends on this ticket because nonlinear Gaussian nodes are new same-arena Gaussian factors and should register without adding central compiler or engine branches. cff-1o72 inherits the prerequisite through its existing dependency on cff-o7hs. Hybrid multi-arena work (including cff-k9ws and cff-izjd) is not blocked here because this ticket explicitly does not promise generic hybrid registration; cff-6tek registers learnable families rather than executable factor kernels.
-
-**2026-08-08T04:40:45Z**
-
-Intelligible-ticket review retained all 42 current-scan candidates because their local meanings are bounded: `fixed` means supplied parameters remain unchanged during inference; `generic` means protocol-general hybrid registration in the preserved historical note; `preserve` means byte/value identity or the explicitly named unchanged surface; `public` means exported/documented consumer surface; `register` means the executable metadata, compiler, runtime, or external-extension layer named by the sentence; `reusable` means internal callback reuse; `same` means same-arena or same-base-revision identity; `expose` means package export; `implement` means the named implementation identity or delivery action; `support` means declared inference-mode coverage or exact probability support; `complete` means the numbered migration contract or named downstream foundation; `deliver` means satisfying that numbered contract; `remaining` means the listed out-of-scope exclusions; `close` means ticket closure after named prerequisites; `check` means the named source, manifest, artifact, or automated comparison; `converge` means the solver status; `equivalent` means equal review evidence; `estimate` means the resource estimator; `evidence` means named tests, snapshots, or artifacts; `exact` means literal sentinel/vacuous values or exact identity; `match` means declared shape/representation agreement; `oracle` means an independent finite-enumeration or analytic reference; `parity` means comparison with the named deterministic baseline; `pass` means test success or message-passing terminology; `robust` means the repository numerical-robustness contract; `stable` means the documented serialized contract; `test` means the named automated fixture or selection; `validate` means observation/input or complete acceptance validation as stated; `fit` means structural callback compatibility; `infer` means fixed-parameter inference runtime; `learnable` means the registered parameter-family scope owned by cff-6tek; `scale` means named numeric magnitude or domain size; `may` means permitted pre-1.0 API change; `should` means design intent in the preserved historical note; `explicit_owner` and `named_ticket_handoff` point to cff-6tek; `all` refers exactly to the 42 listed scan candidates; `at_least` is an inclusive cardinality/dimension lower bound; `every` distributes over the locally named states, factors, or execution pairs; `only` marks test fixtures or the stated arena-scope boundary; `current` identifies the post-rewrite scan recorded by this note; and `existing` means the dependency that predates this rewrite in the preserved historical note. Capability owners were also checked separately: this ticket owns EF/discrete/Gaussian same-arena executable dispatch and parity, cff-o7hs and cff-1o72 own the nonlinear and neural consumers, cff-ahps owns the roadmap foundation, cff-6tek owns learnable-family registration, and no ticket currently owns generalized hybrid registration.
-
-Intelligible-ticket review: complete.
 
 **2026-09-09T03:29:39Z**
 

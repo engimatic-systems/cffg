@@ -95,26 +95,11 @@ format.
 Exact `RollingAgent`, hierarchy, and neural-optimizer snapshots remain with
 `cff-t2g3`, `cff-pyy9`, and `cff-1o72`.
 
-## Definitions
-
-- **Capability flag:** Loaded metadata that says whether an archive contains a
-  complete learning-resume state or only a fixed-parameter model.
-- **Collision-free member name:** A reversible ZIP path encoding for which two
-  logical state keys cannot produce the same archive path.
-- **Point parameter:** The numeric array consumed directly by inference rules.
-- **Posterior hyperparameter:** A parameter of a probability distribution over
-  a learned model parameter, such as Dirichlet concentration or MNIW scale.
-- **Schema-1 bundle:** The original model-only `.cffgz` layout.
-
 ## Notes
 
 **2026-08-31T03:25:11Z**
 
 Retained bounded-scan candidates and intended meanings: canonical=normalized dtype spelling; fixed=constant-parameter bundle; preserve=compatibility or bitwise sparse values; public=documented consumer save/load workflow or exported symbol; register=the enumerated runtime family coverage delegated to cff-jilz; same=archive-path equality prohibited for distinct keys; expose=public loaded-artifact fields; support=literal probability support represented by arrays; complete=exhaustive required learning state; remaining=legacy compatibility or deliberately excluded runtime snapshots; close=historical cff-yoxz work-item completion; check=legacy capability or input guard; equivalent=consumer-workflow next-update equality owned by cff-jilz; estimate=point parameter estimate from which posterior history must not be derived; exact=digest byte identity, literal zero, or exact runtime replay boundary; sound=reasonable API choice; test=the existing specimen test; validate=artifact and input validation; infer=forbidden metadata derivation from point values or fixed-parameter inference; learn=new-evidence accumulation and persistent workflow; learnable=serialized declaration or registered family; trial=next independent dataset; scale=64-item inventory size or the named MNIW scale hyperparameter; can=conditional API compatibility; may=optional API design; explicit_owner and named_ticket_handoff=cff-jilz for workflow proof; all=all manifest hashes and declared prior/posterior arrays; at_least=inclusive 64-learnable lower bound; every=each inventory member or registered family; only=in-memory or model-only limitation; current=runtime-active posterior or schema-current/legacy pair; existing=pre-ticket point-blob namespace. Capability ownership was checked separately: this ticket owns archive mechanics and restore construction, not semantic identity or end-to-end family proof.
-
-**2026-08-31T03:25:56Z**
-
-Post-handoff scan additions: end_to_end=consumer workflow delegated to cff-jilz; appropriate=the named archive-versus-workflow ticket boundary; evidence=observations retained in a posterior; accumulate=new evidence under the later workflow; intended=the locally stated classification meaning.
 
 **2026-08-31T03:26:14Z**
 

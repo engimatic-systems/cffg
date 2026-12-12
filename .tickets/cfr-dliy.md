@@ -32,11 +32,6 @@ The architecture index row is “Runtime numerical or status invariant.” The a
 
 cfr-yuhl owns directed certification. cfr-zc4v owns admission for bounded decisions. Neither depends on this readout.
 
-## Definitions
-
-A Gaussian mean locates the center of a belief and its covariance measures uncertainty. Precision is inverse covariance. A rank-deficient precision leaves a direction without enough information to define a Gaussian distribution. NaN is the floating-point marker for an undefined value. JIT compiles a calculation. Vmap applies it to a batch.
-
-
 ## Notes
 
 **2026-11-23T03:22:20Z**

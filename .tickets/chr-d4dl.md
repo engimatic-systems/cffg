@@ -21,7 +21,6 @@ Start with tools/benchmark_ordinary_iteration.py at b2bbcb3, its qualified runti
 
 On the frozen 32-prior, 60-sweep non-GFE Hallway workload, the median time of 32 public sequential Engine runs divided by the median time of one public Colony run is at least 8. Use the same initial states, objective, damping, fixed work, dtype, default CPU configuration and hardware for both arms. Show no single-engine regression against the qualified compiled baseline. Preserve all statuses, local failure attribution, counters, performed delta and defined-energy traces, final states and decoded or posterior readouts against the established parity checks. Keep the short-suite numerical and failure-isolation tests green. Report the achieved ratio and resources, including any remaining shortfall.
 
-
 ## Notes
 
 **2026-11-25T06:41:53Z**

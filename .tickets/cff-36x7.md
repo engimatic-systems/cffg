@@ -36,10 +36,6 @@ Another sound design is acceptable. Architecture rows: Runtime numerical/status 
 
 cff-qw7x establishes the finite-physics planning envelope and updates user-facing examples. cff-toqa remains the parent completion contract; cff-wt1c measures control/runtime outcomes. This does not repair unstable RK4 physics or partial-goal mixture collapse in cff-c5qf.
 
-## Definitions
-
-An adaptive factor changes its local Gaussian approximation with its input belief. A site is a factor-owned outgoing message. A latch records that a factor has already been admitted. Readiness means the input is normalized enough to evaluate the declared approximation, not that inference has converged. ABI is the shape/meaning of data exchanged between runtime components. Other numerical terms follow cff-fc2y.
-
 ## Notes
 
 **2026-09-30T16:03:50Z**

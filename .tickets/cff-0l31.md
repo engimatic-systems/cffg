@@ -106,50 +106,9 @@ publish the confirmatory conclusion. Any defect found before the
 preregistration hash is frozen becomes a separate prerequisite ticket rather
 than an undocumented protocol change.
 
-## Definitions
-
-- **Calibration seed:** A dataset seed used to choose protocol settings and
-  therefore excluded from the final evidence.
-- **End-to-end tier:** A comparison in which each implementation uses its own
-  documented observation-only initializer and fitter.
-- **Effective sample size:** The approximate number of independent posterior
-  draws represented by an autocorrelated Gibbs chain.
-- **Family-wise error control:** A rule that limits false claims across the
-  complete set of primary metrics.
-- **Nested-model comparator:** A baseline whose parameter family is a
-  restricted subset of the primary model family.
-- **Non-inferiority margin:** The largest registered loss that still counts as
-  not meaningfully worse than the reference.
-- **Preregistration:** A committed protocol that fixes scientific decisions
-  before confirmatory results are observed.
-- **Split R-hat:** A multi-chain diagnostic that detects chains whose sampled
-  distributions have not mixed to the same stationary target.
-
 ## Notes
 
 **2026-08-10T03:20:00Z**
-
-Wiggle-audit retained candidates and intended meanings: canonical=the named
-`T=10,000`, `K=4`, `d=2`, observation-dimension-10 scale; end_to_end=the defined
-native truth-free workflow tier; register=freeze in the preregistration;
-reusable=reuse the named harness schema; same=equal probabilities or the
-explicit same-model/same-`K` controls; implement and provide=the two named
-software workflows and prerequisite capabilities; support=literal zero
-support; complete=the enumerated primary metric family; ready=the explicit
-not-ready scientific outcome; close=historically closed prerequisites;
-material=the calibrated practical-loss boundary; converge=the named runtime
-statuses; evidence=the final confirmatory set excluded here; exact=finite
-enumeration, fixed margins, or literal zero; parity and pass=the registered
-same-model non-inferiority decision; sound=another method satisfying outcomes;
-stable=cff-garu's repeated-coordinate behavior; test, validate, and verify=the
-specified mapping, statistics, manifest, and truth-boundary checks; fit and
-learn=observation-only parameter estimation; scale and small=the named
-canonical versus compact cases; may=optional method; explicit_owner=cff-oyie
-owns final execution; all, any, at_least, every, and only=the locally listed
-arms, seeds, metrics, phase boundary, and one authorized final-run owner.
-Capability owner: cff-0l31 owns calibration, harness correctness, and the
-immutable protocol, but no final evidence. Intelligible-ticket review:
-complete.
 
 Classification-note additions: fixed=the preregistered budgets and thresholds;
 check=the mapping, aggregation, or artifact check named locally;

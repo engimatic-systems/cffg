@@ -29,11 +29,6 @@ Use the rational probabilities in the registered configuration. Multiply the two
 
 The parent cff-pyy9 owns interpretation, shared documentation and the final suite.
 
-## Definitions
-
-An odds pair contains unnormalized integer weights for the left and right regimes. A maximum a posteriori decision chooses the state with the larger probability after observing the cue. A tie means the two exact weights are identical.
-
-
 ## Notes
 
 **2026-11-25T06:27:57Z**

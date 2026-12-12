@@ -31,10 +31,6 @@ Another sound selection is acceptable. Inspect saved dashboard timings and retai
 
 cff-d8jj publishes the stable evidence repair using the passing final gate and this bounded selection adjustment. No further behavior change is identified here.
 
-## Definitions
-
-The default short suite is the tests run before a pull request. Opt-in slow tests run only when explicitly selected. A replay repeats a complete workflow to check continuation or persistence. Float32 is single-precision floating-point arithmetic. A gradient measures sensitivity to a model input.
-
 ## Notes
 
 **2026-09-25T10:41:30Z**

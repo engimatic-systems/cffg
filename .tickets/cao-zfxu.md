@@ -28,11 +28,6 @@ Use the existing Gaussian registration owner to defer compilation until a statis
 
 The integration owner runs the cumulative short suite.
 
-## Definitions
-
-JAX supplies compiled array operations. Centered statistics retain covariance directly for conjugate learning. Registration associates a factor with its numerical operations.
-
-
 ## Notes
 
 **2026-11-24T06:38:39Z**

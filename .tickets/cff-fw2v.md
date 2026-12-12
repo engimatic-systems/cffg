@@ -31,10 +31,6 @@ Use a pinned Python/NumPy worker, serialized arrays, explicit random seeds and a
 
 No further simulator work is required by this proposal.
 
-## Definitions
-
-An observation contract defines the data a model accepts. Ground truth means the simulator's hidden state, retained separately for evaluation.
-
 ## Notes
 
 **2026-11-26T21:13:28Z**

@@ -59,16 +59,6 @@ method.
 No future work is identified. The five child tickets own the complete requested
 consolidation.
 
-## Definitions
-
-- **Canonical documentation:** `README.md`, `docs/ARCHITECTURE.md`,
-  `docs/LIMITATIONS.md`, and `docs/DERIVATIONS.md` when formal equations change.
-- **PR stack:** Pull requests whose base branches form an ordered chain.
-- **Semantic port:** A new change that preserves the source behavior while
-  adapting it to a different base instead of preserving source ancestry.
-- **Source delta:** The changes introduced by a pull request relative to its
-  declared base, or by a commit relative to its first parent.
-
 ## Notes
 
 **2026-08-30T16:42:42Z**

@@ -35,11 +35,6 @@ Architecture change paths and duplicated execution surfaces are N/A: this is an 
 
 The experiment runner will install from the refreshed workspace and perform targeted validation separately. This task does not run experiments or implement additional library features. No deferred implementation work is identified.
 
-## Definitions
-
-Checkout: files and Git history for one repository revision. Revision: a Git commit identifier naming an exact saved state. PR stack: the linked pull requests being reviewed together. Workspace: the experiment's project directory and local library dependency.
-
-
 ## Notes
 
 **2026-10-01T15:27:15Z**

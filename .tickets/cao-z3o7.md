@@ -31,11 +31,6 @@ Use b99f625 axiom/models/utils_hybrid.py lines 127–155 and axiom/vi/models/hyb
 
 car-mps6 owns model-generated pseudo-observations, merge proposals and score acceptance. The perception parent supplies the real object stream.
 
-## Definitions
-
-Excess statistics are learned posterior natural parameters minus their reset-prior values. A write gate is the test deciding which proposed component rows replace existing rows.
-
-
 ## Notes
 
 **2026-11-24T05:32:53Z**

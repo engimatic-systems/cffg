@@ -26,7 +26,6 @@ DELEGATION: derivation and ledger semantics are Fable-only; Sonnet may fetch the
 
 A written derivation (docstring + ticket comment) for the transition P-substitution or a documented decision that route 2 is the interim; dynamics-curiosity demonstrated on the slip-corridor with ablation; any interim bonus term separately labeled in the FE ledger; LIMITATIONS S1c updated to point here.
 
-
 ## Notes
 
 **2026-07-09T03:23:30Z**

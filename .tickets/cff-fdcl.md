@@ -13,7 +13,6 @@ parent: cff-1d6t
 
 Exact Fig.28 posterior control values + schedule details (2 MP iterations, 20 Newton steps, message order) from the Julia reference; decide whether to match their unconverged 2-iteration schedule or document divergence at our converged fixed point. Sub-agent findings land here.
 
-
 ## Notes
 
 **2026-07-05T23:32:49Z**

@@ -13,7 +13,6 @@ parent: cff-rlr2
 
 MEAN_FIELD bead switches factor to VMP geometric messages (incoming = edge marginal, not opposite message); node-belief formula changes to product-of-marginals; test: single-latent conjugate model where MF is exact. Feeds M3 (GFE nodes reduce to VMP for data-constrained observations, Part II Fig.3).
 
-
 ## Notes
 
 **2026-07-05T23:07:38Z**

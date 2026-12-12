@@ -29,10 +29,6 @@ The architecture change path is the runtime numerical or status invariant. The r
 
 The exact interior observation feature chr-vyg1 uses the corrected ordinary rule. The parent runs the aggregate suite and dashboard.
 
-## Definitions
-
-An affine factor describes a Gaussian with mean Ax+b. A precision matrix specifies the curvature of the log density. A Gram matrix is a matrix product BᵀB. Its quadratic form is nonnegative. A cavity is the message obtained before applying the receiving factor's evidence.
-
 ## Qualification
 
 The untreated sparse chain gave 2.59991964505 vs 2.51456900671 nats. A direct parallel sum fixed the 256-step incident but accumulated a negative eigenvalue of −7.26e−17 at state 24. The PSD check discarded the next message. The final QR and Gram form retains the signal. On the 32-step unbound and bound fixtures the final independent maximum energy error was 3.38e−14 nats. The maximum state mean/covariance errors were 8.89e−15 and 6.40e−14. Every node and edge agreed within 1.34e−15. The split native submodels reproduce the direct evidence. All 100 rank-one forward probes per dtype remained within 7.82e−7 (f32) and 1.34e−15 (f64) of the single-observation oracle.

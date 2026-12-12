@@ -99,18 +99,6 @@ These suggestions are optional. An implementer may choose another sound method.
 `cff-ddsq` combines complete topology, plan drafts, and resolved data into the
 immutable arena.
 
-## Definitions
-
-- **ResolvedCompileData:** Immutable numeric arrays and addresses ready for
-  final arena construction.
-- **Source precedence:** The rule that explicitly supplied arrays override
-  file-backed blob paths.
-- **Transform:** A declared representation change such as probability to log
-  probability or covariance to precision.
-- **Prefix array:** Cumulative offsets that map logical slots into flat arrays.
-- **EF:** Exponential family, the representation used by the existing scalar
-  natural-parameter kernel adapter.
-
 ## Notes
 
 **2026-09-09T21:47:49Z**

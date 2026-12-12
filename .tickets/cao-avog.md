@@ -31,11 +31,6 @@ The relevant architecture paths are Learnable or checkpoint feature and Runtime 
 
 cff-xfnx and caoc-0dvd retain the default precision decision. This library option will be available to callers choosing arithmetic for specific experiments.
 
-## Definitions
-
-A rounding remainder is the small difference lost when a value is rounded to the next representable value. A responsibility is the fraction of one observation assigned to a component.
-
-
 ## Notes
 
 **2026-11-24T14:56:02Z**

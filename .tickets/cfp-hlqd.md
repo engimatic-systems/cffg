@@ -30,10 +30,6 @@ Start at docs/DERIVATIONS.md D13.5–6, schedule.py, and test_mutually_changing_
 
 The executor consumes the eligibility result; cfp-okq2 owns production qualification and automatic selection.
 
-## Definitions
-
-A cavity contains the information reaching a factor from its neighbors. Taylor linearization uses a function value and its derivative at that cavity mean.
-
 ## Notes
 
 **2026-11-22T19:48:09Z**

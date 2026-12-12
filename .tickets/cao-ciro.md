@@ -30,11 +30,6 @@ Compare the log and dashboard case durations for this run. Check each moved case
 
 cao-srin owns the development campaign. Reuse this passing run for selection-only changes. A future independently required suite will measure the new wall time.
 
-## Definitions
-
-A test ID identifies one input choice for one test. Slow tests stay available by explicitly selecting the slow marker. A witness is a retained test that directly checks a stated behavior.
-
-
 ## Notes
 
 **2026-11-24T16:29:39Z**

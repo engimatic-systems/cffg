@@ -36,12 +36,6 @@ A typed auxiliary CollapseResult is one possible method; another sound method is
 - cff-03dn consumes this foundation before completing producer-side rank admission.
 - cff-u9un validates the retained hybrid planner after arithmetic prerequisites.
 
-## Definitions
-
-Moment collapse replaces a mixture by one Gaussian with matching first two moments. A proper Gaussian has positive-definite covariance. A branch placeholder is a dummy matrix used only to keep an unselected compiled calculation safe. Vacuous means no information. JIT is compiled execution; vmap batches instances; dtype is numeric storage precision.
-
-
-
 ## Notes
 
 **2026-09-25T07:56:22Z**

@@ -21,7 +21,6 @@ Use the causal model, applied action and true solver status in every arm. Do not
 
 Meet cff-2gev sections 3 and 7. Freeze every model and threshold, per-arm budget and seed list before scoring. Retain all stationary, no-epistemics and changed-law outcomes, including nonconvergence. Report unchanged and changed blocks, predictive quality, visitation, task success, runtime and memory separately.
 
-
 ## Notes
 
 **2026-11-28T13:54:06Z**

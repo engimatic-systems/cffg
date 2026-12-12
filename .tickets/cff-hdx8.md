@@ -16,7 +16,6 @@ Audit open tickets against their descriptions, acceptance criteria, architecture
 
 Missing prerequisite edges are added without cycles; epic tickets with open acceptance work are not Ready; tk ready/blocked reflect a coherent order; audit rationale is recorded.
 
-
 ## Notes
 
 **2026-07-13T01:48:55Z**

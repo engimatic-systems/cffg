@@ -21,7 +21,6 @@ Use the existing constraint target categories in the core composition and plate-
 
 Chain and singleton Broadcast both keep a mean-field constraint on its original factor while moving the delta constraint on the variable. Validate both resulting templates.
 
-
 ## Notes
 
 **2026-11-28T06:57:39Z**

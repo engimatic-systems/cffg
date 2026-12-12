@@ -13,7 +13,6 @@ parent: cff-olvl
 
 cffg/colony.py: spawn(template, arrays) caches Engine by structure_hash; instances = pytree states; run() stacks per group and executes one vmapped step-loop per unique structure; kill() shrinks batch. Tests: batched == sequential 1e-10; mixed structures -> engine cache size == n unique structures; spawn/kill integrity.
 
-
 ## Notes
 
 **2026-07-06T01:37:12Z**

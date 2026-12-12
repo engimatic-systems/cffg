@@ -29,9 +29,6 @@ Architecture handoff: test selection, execution and reporting are the affected s
 ## Future work
 A specific high-risk coverage reduction or hardware dependency belongs in a separate decision if the low-risk work cannot reach the target.
 
-## Definitions
-Wall time means elapsed time from starting the test command to its completion. A gate is the required validation for a change. A fixture is reusable test setup. An oracle supplies an independent expected answer. JUnit is the machine-readable test result.
-
 ## Notes
 
 **2026-11-28T04:00:32Z**

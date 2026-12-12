@@ -31,10 +31,6 @@ Use the direct-address contract for grid dimensions and compare estimates with i
 
 cff-6s31 owns the full cross-feature timing and parity report.
 
-## Definitions
-
-Persistent storage is the byte count of arrays that survive compilation and belong to an inference state or its parameters. A leaf is one array in that inventory.
-
 ## Notes
 
 **2026-11-28T07:24:08Z**

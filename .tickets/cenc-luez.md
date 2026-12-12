@@ -20,7 +20,6 @@ New IR field, new factor or rule family, and runtime numerical or status invaria
 
 A serialized template declares positive left/right slopes, input and output knots, equal dimension, parameter blobs, and an explicit exact interval message domain. Forward messages divide by the active Jacobian, backward likelihoods compose with the map, and the local energy uses entropy in the input chart. Reject rank loss, unsupported couplings and unresolved numerical intervals explicitly. Preserve structural zero mass, distinguish improper from impossible evidence, and compare scalar/batch, f32/f64, 1D/32D, flooding/exact, and bundle reconstruction to D13a. Legacy positive-noise neural templates retain their current semantics.
 
-
 ## Notes
 
 **2026-11-28T04:47:00Z**

@@ -31,10 +31,6 @@ Use nested loops in the test reference so it cannot share the compact address im
 
 cff-6s31 checks nested resource counts and includes this path in its end-to-end release evidence.
 
-## Definitions
-
-A scope is the sequence of plate names and coordinates that identifies an object in a repeated model. A bundle stores the model source and its arrays.
-
 ## Notes
 
 **2026-11-28T07:27:17Z**

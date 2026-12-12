@@ -17,7 +17,6 @@ Traditional constraint satisfaction / optimization under uncertainty. Two parts.
 
 Min-sum on trees == Viterbi/brute-force MAP; mini-Sudoku solved via BP+decimation; mixed soft+hard graph returns MAP consistent with enumeration; ledger API distinguishes FE from objective value.
 
-
 ## Notes
 
 **2026-07-09T21:45:19Z**

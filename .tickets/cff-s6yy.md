@@ -80,17 +80,6 @@ cff-4jk1 depends on this ticket and will port the installed-parameter outer
 convergence evidence. New scientific runs and recovery experiments remain
 outside this consolidation.
 
-## Definitions
-
-- **BFE:** Bethe free energy, the factor-local energy and edge-entropy objective
-  used for convergence and scoring.
-- **D8 / D9:** The older singleton-product recurrence derivation and the newer
-  structured pair-belief derivation in `docs/DERIVATIONS.md`.
-- **Pair belief:** The joint probability of consecutive source and destination
-  regimes at one recurrence factor.
-- **P-substitution:** The LAIF constraint that replaces a selected variational
-  marginal with the generative conditional in a GFE node.
-
 ## Notes
 
 **2026-08-30T16:28:15Z**

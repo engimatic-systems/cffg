@@ -193,38 +193,11 @@ These suggestions are optional. Another method is acceptable if it satisfies the
 - Unrolling remains a separate mechanism under the decision recorded in cff-cpxj; no migration ticket is identified.
 - No other future work is identified.
 
-## Definitions
-
-- **Arena:** Flat, shape-segmented JAX state arrays plus static group and addressing plans derived by the compiler.
-- **Bethe free energy (BFE):** The factor-local objective terms plus edge-entropy overcounting corrections used for convergence and model scoring.
-- **Compile benchmark:** Five timed `compile_template` calls after imports in one dedicated process, with no JIT execution included; the reported result is the median total wall time.
-- **Compact grounding view:** A compiler input that represents repeated scoped graph items by a fragment and index ranges instead of copied Python graph objects.
-- **Copy ordinal:** One integer position assigned to a multidimensional plate index in row-major order.
-- **Balanced equality tree:** A `Broadcast` connects N branch edges to one hub with N−1 ternary equality factors. A single branch aliases the hub.
-- **Grounding:** Resolving a reusable template into concrete names, connections, parameters, constraints, and compiler rows.
-- **Host/JIT pair:** Direct Python-host execution compared with JAX-compiled execution of the same rule path.
-- **Index table:** A static integer array that tells compiled rules which arena slots to gather or scatter.
-- **Nested plate:** A plate whose fragment contains another `PlateSpec`.
-- **Per-copy blob:** A parameter array whose identity is indexed separately for each plate copy.
-- **Plate:** A compact declaration that repeats one homogeneous template fragment across declared dimensions.
-- **Row-major order:** The last dimensions index changes fastest, matching `numpy.ndindex`.
-- **Schedule content fingerprint:** A digest that covers each executable schedule stage and its complete row-index tables.
-- **Structure hash:** The deterministic serialized-model identifier; it covers plate specifications and dimensions but excludes parameter values and blob paths.
-- **Stated dtype tolerance:** `atol=rtol=1e-10` for float64 and `atol=rtol=1e-5` for float32 unless a retained phase-1 test sets a stricter bound.
-- **Tied blob:** One parameter identity shared by each copy in its declared plate scope.
-- **`vmap`:** JAX's transformation for applying one compiled function across a batch.
-
 ## Notes
 
 **2026-07-11T18:30:45Z**
 
 Follow-up from cff-vamy/PR #18: phase-1 validation now rejects any PlateSpec whose fragment declares plates, because expand_plates does not recurse and would otherwise ground an empty/incomplete model. When implementing phase-2 index-table grounding, deliberately lift this guard only after recursive plate namespaces, tied/per-copy blob resolution, bundle inventories, arena parity, and FE parity are covered at depth >= 2.
-
-**2026-08-08T04:51:13Z**
-
-Intelligible-ticket review retained 38 scan candidates because their local meanings are bounded: `preserve` means exact serialized/value identity or the named unchanged behavior; `reusable` means a repeated fragment or shared helper; `same` means value or artifact equality under the stated comparison; `expose` means the `Expose` wiring rule or a derived parent port; `implement` means the work required by this ticket or the preserved historical plan; `support` means feasible probability states; `complete` means an exhaustive namespace/index or acceptance completion; `remaining` means a named preserved or excluded behavior; `close` means ticket closure after the listed prerequisites and outcomes; `check` means the named execution-pair or artifact comparison; `converge` means the explicit runtime status; `equivalent` means acceptance artifacts that prove the numbered outcome; `estimate` means the resource estimator; `evidence` means named tests, projections, hashes, or benchmark output; `exact` means literal sentinel/value identity or exact byte accounting; `match` means equality with the phase-1 reference; `oracle` means the test-only phase-1 expansion path; `parity` means tolerance or structural equality in the preserved note; `pass` means automated test success or message-passing terminology; `reproduce` means equal pre-save arena structure; `robust` means the repository numerical-robustness contract; `test` means a named automated fixture, trap, oracle, or selection; `validate` means PlateSpec input validation; `accumulate` means statistics from distinct plate copies entering one tied posterior; `learn` refers to the focused learning test surface; `learnable` means the declared parameter artifact and its compiled plan; `performance` means measured compile wall time; `scale` means increasing plate copy count; `speed` means row-major index ordering; `explicit_owner` identifies cff-9xmq or the complete host Template as stated; `follow_up` identifies the completed cff-vamy review note; `named_ticket_handoff` assigns balanced Broadcast work to cff-9xmq; `any` is the universal quantifier in the preserved historical note; `every` distributes over the locally named copies or arena leaves; `only` marks the test-oracle scope or the guard-lifting condition; `current` means the schema, checkpoint, or base-revision compiler path active when this ticket was rewritten; `existing` means the base-revision PlateSpec or arena builder; and `read` is part of `read-only`, meaning the suggested compiler view does not mutate its source. Capability ownership was checked separately: cff-6s31 owns compact plate compilation, recursive and N-dimensional plate grounding, analytic plate resource counts, and phase-1 parity; cff-j7mm owns the prerequisite exact compiled-arena estimator; cff-9xmq owns balanced Broadcast topology; cff-ahps owns the downstream roadmap; unrolling stays separate under cff-cpxj's recorded decision.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T05:57:48Z**
 
@@ -232,7 +205,7 @@ The current public expansion on #217 already contains the balanced Broadcast fro
 
 Prerequisite --> dependent. The parent still owns every numbered acceptance item.
 
-    cff-cpxj [closed] --> ccpr-rl0k [ready: grid addressing]
+cff-cpxj [closed] --> ccpr-rl0k [ready: grid addressing]
                             +--> ccpr-ojza [one-level compiler] --> ccpr-m0bu [nested models]
                             |       ^                           |
                             |       |                           +--> cff-6s31

@@ -42,12 +42,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 
 - cff-fl7h — Implement bound-aware continuous planning from the approved derivation.
 
-## Definitions
-
-Box bounds: a lower and upper limit on each coordinate. Truncation: restricting a distribution to an allowed region and renormalizing. Normalizer: probability mass used to normalize that restriction. Linear-quadratic: linear dynamics and a quadratic cost. Ablation: a comparison changing one component.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-11-22T03:39:42Z**

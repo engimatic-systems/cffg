@@ -60,17 +60,6 @@ These suggestions are optional. An implementer may choose another sound method.
 evidence layer. Functional learned-A equivalence or broader boundary families
 would require separate derivations and tickets.
 
-## Definitions
-
-- **Constraint flip:** Replacing a future planning constraint with observed
-  data after the environment returns an observation.
-- **Joint boundary:** A rolled categorical belief that keeps all state
-  components together rather than factorizing them.
-- **Mixed-history graph:** A reference graph that retains observed past and
-  planned future slices in one structure.
-- **Two-window runtime:** The separate planning and filtering templates reused
-  by `RollingAgent`.
-
 ## Notes
 
 **2026-09-01T02:23:06Z**

@@ -29,10 +29,6 @@ Use Runtime numerical or status invariant. Replace inactive logarithm operands w
 
 This unblocks cff-ll6y and the cff-1o72 neural training PR. No separate future work is identified.
 
-## Definitions
-
-Fixed support: probabilities that are exactly zero stay excluded. Reverse differentiation: computing parameter gradients by propagating output derivatives backward. GFE: Generalised free energy.
-
 ## Notes
 
 **2026-09-15T19:15:01Z**

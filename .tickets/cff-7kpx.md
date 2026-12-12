@@ -42,12 +42,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 
 - cff-toqa — Implement the evidence-backed nonlinear planning admissibility contract.
 
-## Definitions
-
-CSTR: continuous stirred-tank reactor. RK4: fourth-order Runge-Kutta integration. Precision: inverse covariance. Spectrum: matrix eigenvalues. Taylor/sigma-point approximations: local methods for propagating uncertainty through a nonlinear function. Affine: a linear map plus an offset.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-09-25T10:43:38Z**

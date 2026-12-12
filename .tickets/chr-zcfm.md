@@ -31,11 +31,6 @@ The previous probe measured a connected 860-factor tree on an M2 Max. Bulk loadi
 
 All three library prerequisites are complete. A probabilistic spatial model is optional research for tasks where hidden movement changes the decision. If it becomes useful, first define the directed moves per action, including blocked moves, stay, collisions, boundaries and floor changes. Specify what is uncertain about pose and terrain, how to normalize weights and handle duplicate or zero-probability destinations, and whether connectivity or weights can change or be learned. Check messages to the previous position, next position and action, plus the free-energy term, against a small dense reference. Compare time, peak memory and artifact size as the map grows before proposing a public sparse-factor API. Cooper has authorized positioning work. A new scored survival experiment is a separate step.
 
-## Definitions
-
-A lane is an independently seeded stream of game episodes. Pose is the player location, possibly with direction. Support is the set of outcomes with nonzero probability. A dense transition stores all source/destination pairs, including impossible moves. A cavity message passes evidence back without reusing the recipient’s own prior.
-
-
 ## Notes
 
 **2026-11-25T06:04:34Z**

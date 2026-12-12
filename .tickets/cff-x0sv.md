@@ -16,7 +16,6 @@ GPT-5.5 feedback item 4 (agreed, but sequenced AFTER B-learning so the API gener
 
 A- and B-learning re-expressed on the API with zero test regressions; d and e learnable with recovery tests; contract documented in ARCHITECTURE (rule-library section).
 
-
 ## Notes
 
 **2026-07-09T21:23:55Z**

@@ -82,38 +82,9 @@ cff-lv65 depends on this ticket and owns execution of balanced topology.
 cff-4c7t later adds explicit coefficient ownership and learning. Destination
 softmax is a separate factor family under cff-dlrj.
 
-## Definitions
-
-- **Branch orientation:** The declaration of which child corresponds to a
-  logistic gate's accepted or rejected outcome.
-- **Schema migration:** A deterministic conversion from an older serialized
-  representation to the current representation.
-- **Stable ordering:** A canonical order that produces the same serialization
-  and hash for the same logical topology.
-- **Structure hash:** The deterministic model identifier that covers graph
-  structure but excludes runtime observations and parameter values.
-
 ## Notes
 
 **2026-08-10T03:20:00Z**
-
-Wiggle-audit retained candidates and intended meanings: canonical=the unique
-constructor ordering; preserve=topology identity or existing decision-list
-values; public=the topology constructors; same=logical topology or equal
-serialized/runtime values as stated; support=the unchanged probability support
-contract; complete=all topology fields; land=a prerequisite derivation already
-present; remaining and later=balanced execution/learning delegated downstream;
-estimate=unchanged resource-estimator numeric surface; exact=one structurally
-valid full binary tree or bit/value identity; sound=another method satisfying
-outcomes; stable=canonical serialization order; test=the existing recurrence
-regressions; validate=structural validation or its named change-path review;
-learn=the cff-4c7t future capability; scale=the unchanged hostile numerical
-fixture; may=optional method; explicit_owner and named_ticket_handoff=cff-lv65
-owns numerical balanced execution; any and every=each integer `K >= 2` and each
-serialized topology field; current and existing=the pre-migration repository
-schema/rule; later=ordered downstream work. Capability owner: cff-602p owns
-topology structure, migration, and decision-list no-regression only.
-Intelligible-ticket review: complete.
 
 Classification-note additions: intended=the contextual meaning assignments in
 this note; all=the complete topology-field set; only=the decision-list

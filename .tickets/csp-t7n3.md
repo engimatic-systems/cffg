@@ -21,7 +21,6 @@ Use the ScheduleProgram owner in the runtime change-path row. Both host and comp
 
 The equal-stage case uses one compiled callable and the unequal-stage case retains both behaviors. Compare inputs, native outcomes, cold compile counts and repeated timings on the two retained cases. Report warm costs separately. The broader solver target stays with cff-g7rc.
 
-
 ## Notes
 
 **2026-11-28T13:56:04Z**

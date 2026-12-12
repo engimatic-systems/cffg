@@ -31,10 +31,6 @@ Reuse cff-enhs and cff-jilz. Use cff-du6m AC 2–15 and notes for the paper’s 
 
 Searching arbitrary graph topologies and ranking rewritten models by held-out Bethe free energy belongs to cff-cynx. A fixed bank of prespecified parameter hypotheses is covered separately in cff-ees0.
 
-## Definitions
-
-Capacity is the maximum number of components that fit without resizing. Natural parameters encode a distribution so independent evidence can be added. A donor is the component whose evidence is moved and whose slot is then released.
-
 ## Notes
 
 **2026-11-24T15:02:47Z**

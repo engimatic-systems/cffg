@@ -13,7 +13,6 @@ parent: cff-br53
 
 VariableSpec/BlobRef/FactorSpec/ConstraintSpec/PortSpec/Template, extensible FACTOR_TYPES registry (categorical, matrix_cat, transition_mixture, dirichlet, equality), validate() collecting all problems: FFG degree<=2, dangling-edge-must-be-port invariant, constraint target checks.
 
-
 ## Notes
 
 **2026-07-05T22:14:51Z**

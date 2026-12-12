@@ -89,14 +89,6 @@ These suggestions are optional. An implementer may choose another sound method.
 Closing this ticket closes compiler track `cff-edoz`. Engine characterization
 in `cff-sf29` then records the runtime baseline against these compiled owners.
 
-## Definitions
-
-- **Assembler:** The owner that checks cross-stage invariants and constructs
-  the complete immutable arena.
-- **Compiler orchestration:** Ordered calls to focused compiler stages without
-  duplicating their interpretations.
-- **Prefix array:** Cumulative offsets that map logical slots into flat arrays.
-
 ## Notes
 
 **2026-09-09T21:53:23Z**

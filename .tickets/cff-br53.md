@@ -11,4 +11,3 @@ assignee: coopwilliams
 # M1: Core IR — graph, constraints, ports, serialization, edit actions
 
 JAX-free cffg.core: VariableSpec/FactorSpec/ConstraintSpec/Template with typed ports; validation (port invariant, FFG degree rules); canonical JSON serialization + structure hash; transactional edit actions; template composition + unrolling. Acceptance: round-trip + property tests green; colony constraints (stateless, hashable structure) baked in.
-

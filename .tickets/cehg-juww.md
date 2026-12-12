@@ -42,12 +42,6 @@ Parent roadmap: cff-ahps  Universal factor library
 
 The supported geometry and observed errors will determine which broader hybrid models can use the rule. The full-tilt work in cff-ulbz has its own prior disposition.
 
-## Definitions
-
-- A **partial goal** specifies some aspects of a future state, such as position with arrival velocity free.
-- A **sweep** updates the messages across the planning horizon once.
-- **Exact goal evidence** is the total probability density of the observed goals under the specified model.
-
 ## Notes
 
 **2026-11-28T21:43:21Z**

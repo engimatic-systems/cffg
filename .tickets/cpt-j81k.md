@@ -26,10 +26,6 @@ Reuse pilot reference gates and frozen solvers. Primary outcome is the CFFG minu
 ## Future work
 cff-wt1c owns broader model, learning and runtime comparisons.
 
-## Definitions
-A paired seed supplies matching measurement noise to independent controllers. A forecast origin is a point where observations stop and prediction begins. An interval across resampled seeds measures uncertainty due to this source of variation.
-
-
 ## Notes
 
 **2026-11-22T21:33:11Z**

@@ -109,19 +109,6 @@ These suggestions are optional. An implementer may choose another sound method.
 outputs. `cff-ddsq` applies the same policy at final assembly. There is no
 separate immutability ticket under Cooper's revised decision.
 
-## Definitions
-
-- **Compatibility re-export:** An old import path that delegates to the new
-  canonical definition during migration.
-- **Compiled value:** Immutable metadata or arrays derived from serialized
-  model structure for runtime use.
-- **Publication:** Returning a completed arena or plan for consumers to share.
-- **Alias:** Another reference or array view pointing to the same underlying data.
-- **Runtime State:** Per-instance messages, observations, parameters, and solver
-  data that change during inference without changing the compiled blueprint.
-- **Partly initialized:** Missing required fields that another function is
-  expected to fill later.
-
 ## Notes
 
 **2026-09-09T16:43:59Z**

@@ -29,11 +29,6 @@ Use the architecture index for runtime numerical invariants as the reference for
 
 No further changes are identified for this report follow-up.
 
-## Definitions
-
-A preference weight expresses how desirable an outcome is. A variational action belief is the distribution over actions returned by planning. Mode execution always takes the action with greatest belief.
-
-
 ## Notes
 
 **2026-12-02T23:45:35Z**

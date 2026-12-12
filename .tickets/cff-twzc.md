@@ -70,17 +70,6 @@ This ticket owns the ticket-writing policy, the dependency-aware rewrite campaig
 - Each other rewritten active ticket owns the engineering work in its outcomes. This ticket owns only the review and rewrite of those outcomes.
 - No additional ticket-writing work is deferred beyond the active tickets covered by this campaign.
 
-## Definitions
-
-- **Active ticket:** A ticket whose `tk` status is `open` or `in_progress`.
-- **Current-ticket scan:** A scan of one ticket's present wording against the frozen version 2 candidate lexicon.
-- **Direct dependent:** An active ticket that names another ticket as an immediate prerequisite.
-- **Fan-in barrier:** The rule that a shared prerequisite cannot be assigned until every active direct dependent has a committed review.
-- **Historical audit slice:** The bounded audit records associated with one ticket in the pinned corpus.
-- **Intelligible-ticket structure:** The required background, outcomes, methodological suggestions, future work, and definitions sections supplied by the machine-wide skill.
-- **Oracle inference:** Inference evaluated with parameters or latent values supplied by the data-generating process rather than learned from the agent's observations.
-- **Terminal ticket:** An active ticket with no active direct dependent.
-
 ## Notes
 
 **2026-08-07T15:22:31Z**
@@ -140,8 +129,4 @@ The implementation dependency graph remains the source of truth. This compact co
 
 Final validation succeeded. The internal audit validator reconciled 87 candidates, 4,300 occurrences, and 1,907 candidate-ticket pairs; the draft-2020-12 JSON Schema accepted the v2 audit; bounded slice and scan smoke commands passed; the six scheduler tests passed; the scheduler reported 28 active, 28 reviewed, and zero remaining after controller closure; both machine-wide skill copies were byte-identical and passed the skill validator; Python compilation and `uv lock --check` passed; and `tk dep cycle` plus `git diff --check` passed. A strict repository check found all 29 tickets structured and marked before controller closure, then all 28 remaining active tickets after closure. The 28 primary ticket rewrites and three marker-normalization follow-ups are 31 atomic one-ticket commits. The fresh dashboard-backed short suite after the final scheduler change passed 1,289 tests with 38 deselected and zero failures in 360.37 seconds; the dashboard reports 1,289 tests and zero failures.
 
-Final current-scan mapping (candidate -> intended meaning): fixed -> supplied parameter or pinned artifact; generic -> named abstraction rather than a model-specific shortcut; integrate -> components wired through the named boundary; n_a -> inspected surface that is structurally irrelevant; preserve -> semantic or historical-artifact invariance; same -> value, object, corpus, or execution identity stated by its clause; expose -> documented API access; implement -> planned code or process work; provide -> an API or prerequisite supplying a named capability; support -> internal integration, probability support, or source backing selected by its clause; work -> repository activity or a Git working tree; complete -> exhaustive result or campaign completion; deliver -> a ticket or tool supplying its named result; ready -> every declared prerequisite is closed; remaining -> state or work that continues after the named point; close -> administrative ticket completion; material -> scope-changing impact; check -> named automated or acceptance validation; estimate -> parameter estimation or a named resource calculation; evidence -> a source, test, benchmark, or provenance artifact; exact -> literal value, hash, support, or identity; match -> regex occurrence or declared equality; oracle -> generating-parameter or independent-validation reference; pass -> successful check or named algorithmic traversal; reproduce -> rerunnable artifact or result; test -> automated execution; validate -> artifact, schema, or acceptance validation; fit -> parameter estimation; infer -> state or regime posterior calculation; learn -> parameter update; performance -> separately named latency, throughput, compile, or warm phase; can -> demonstrated capability or permission; intended -> selected semantic purpose; explicit_owner -> the component or ticket named in the clause; named_ticket_handoff -> the concrete future owner; all -> the complete locally named set; every -> distribution over each member of the named set; only -> hard scope boundary or minimization; current -> repository state named by date or reference; deferred -> work assigned outside the present ticket; existing -> artifact or behavior that predates the change; later -> declared historical or dependency order; read -> machine access or a future requirement. Each occurrence is bounded by its sentence, artifact, command, ticket, status, comparison set, or metric.
-
 Final current scan after this note: 43 retained candidates and 310 occurrences. Capability ownership was checked separately: cff-twzc owns the writing policy, installed skill, audit navigation, scheduler, and campaign evidence; each rewritten ticket owns its engineering outcomes; named Future work tickets own delegated capabilities.
-
-Intelligible-ticket review: complete.

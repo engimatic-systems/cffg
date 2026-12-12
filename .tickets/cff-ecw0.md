@@ -100,16 +100,6 @@ These suggestions are optional. An implementer may choose another sound method.
 `cff-544x` moves compiled plan and arena values only after this evidence
 passes. No other future work is identified.
 
-## Definitions
-
-- **Address:** A stable compiled location for a message, parameter,
-  observation, or learning statistic.
-- **Characterization test:** A test that records observable behavior at the
-  exact cff-209l completion commit before the compiler refactor.
-- **Compiler contract:** The compiled plans, addresses, order, identity, and
-  diagnostics visible to repository consumers.
-- **Static value:** Host-created metadata captured by a compiled JAX function.
-
 ## Notes
 
 **2026-09-09T16:24:25Z**

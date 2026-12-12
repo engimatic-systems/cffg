@@ -71,40 +71,9 @@ cff-64ri depends on this ticket and owns the source-specific paper-equation
 Gibbs adapter. cff-0l31 owns the preregistered comparison protocol. Broad
 modernization of the legacy project remains outside this chain.
 
-## Definitions
-
-- **Compatibility shim:** A small adaptation that replaces a removed build or
-  library API without changing the statistical model.
-- **Decision-list tree:** A sequence of binary gates that selects the first
-  accepted destination and sends all rejections to the final destination.
-- **Observed-only:** A fit that receives observations but not generating
-  latent states, regimes, or parameters.
-- **Reference runtime:** The complete pinned software environment used to run
-  the comparison implementation.
-
 ## Notes
 
 **2026-08-10T03:20:00Z**
-
-Wiggle-audit retained candidates and intended meanings: canonical=the
-cff-oyie `T=10,000` scale; same=the one pinned checkout; implement=the external
-runtime or the explicitly excluded adapter; support=literal probability
-support; complete=every recorded environment component; remaining and
-later=deliberately excluded modernization or ordered semantic work;
-evidence=the executable tree-mismatch regression; exact=the named commit and
-environment identifiers; pass=data flow of the explicit tree argument;
-reproduce=rerunning the locked environment; sound=an alternative method that
-satisfies the outcomes; test, validate, and verify=the named automated smoke,
-regression, normalization, or provenance checks; fit and learn=observed-only
-parameter estimation by the external learner; infer=the explicitly unchanged
-CFFG inference layer; scale and small=canonical versus compact smoke model
-size; can=the learner's ability to serve only after the mismatch is removed;
-may=optional method; explicit_owner and named_ticket_handoff=the cff-64ri,
-cff-0l31, and cff-oyie boundaries; all, every, and only=the decision-list
-rejections, compatibility-shim set, or stated truth/scope exclusions; and
-current was removed in favor of a pinned platform boundary. Capability owner:
-cff-akmp owns only environment reproducibility and the forced-decision-list
-baseline. Intelligible-ticket review: complete.
 
 Classification-note additions: check=the named normalization or provenance
 verification; estimate=external observed-only parameter estimation;

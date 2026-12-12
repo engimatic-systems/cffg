@@ -32,11 +32,6 @@ Use exact integer arithmetic. Check the existing integer types admitted by the s
 
 The compact compiler and resource estimator will consume these addresses. The parent cff-6s31 owns their integration.
 
-## Definitions
-
-A copy number is its zero-based position in the ordered grid. A chain connects one copy's exit port to another copy's entry port.
-
-
 ## Notes
 
 **2026-11-28T05:58:13Z**

@@ -30,11 +30,6 @@ Architecture rows: New factor or rule family and Runtime numerical or status inv
 
 This ticket gates landing the cumulative stack. The separate known unobserved linear-Gaussian float32 cancellation issue remains cff-d63w. The fixed float64 reactor reference contains no regime mixture.
 
-## Definitions
-
-A responsibility is a posterior probability assigned to a mixture component. The free-energy ledger adds the local contributions used for convergence and policy scoring. An oracle is an independently calculable answer.
-
-
 ## Notes
 
 **2026-11-22T02:00:15Z**

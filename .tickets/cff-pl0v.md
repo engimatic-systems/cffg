@@ -35,10 +35,6 @@ Another sound method is acceptable. Start with the Runtime numerical or status i
 
 cff-qw7x publishes the complete declared reactor planning envelope and standalone recipe after this prerequisite. cff-toqa closes the nonlinear startup integration contract. cff-wt1c performs matched closed-loop comparisons; no performance claim belongs to this repair.
 
-## Definitions
-
-A residual is the difference between a point and its update. A frozen chart fixes the coordinates and whitening used to measure that difference throughout a solve. Whitening scales Gaussian information using a proper reference covariance. A successor is the result of one update. An auxiliary sequence proposes additional candidate points. Eliminated slots are message values reconstructed from the active coordinates rather than independently solved. Eps is machine precision for the numeric dtype. A convergence certificate is a tested residual and objective-change bound, not a posterior-accuracy guarantee.
-
 ## Notes
 
 **2026-09-30T19:02:00Z**

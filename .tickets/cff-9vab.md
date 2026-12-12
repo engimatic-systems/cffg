@@ -82,43 +82,9 @@ The cff-0f3g epic closes when this ticket and its prerequisites close. Larger
 state spaces, nonbinary trees, learned tree structure, real observations, and
 destination-softmax recurrence remain future work.
 
-## Definitions
-
-- **Compatibility default:** The behavior used when an existing caller does
-  not request the new option.
-- **Mean path depth:** The average number of binary gates from the root to a
-  categorical leaf.
-- **Parameter budget:** The number and shape of freely learned scalar
-  parameters in one comparison arm.
-- **Peak resident memory:** The largest amount of physical memory held by the
-  process during a measured run.
-
 ## Notes
 
 **2026-08-10T03:20:00Z**
-
-Wiggle-audit retained candidates and intended meanings: canonical=the named
-decision-list and balanced constructors; fixed=fixed-parameter reference
-inference; integrate=the builder and compact end-to-end tests; public=the rSLDS
-builder; register=the preregistered comparison; reusable=reuse the named
-provenance schema; same=equal builder round trip or matched controls;
-expose=public constructors; support=literal support or empirical memory
-evidence for bounded parallelism; complete=the whole rSLDS workflow/status;
-remaining=long slow tests or explicitly deferred families; appropriate=external
-artifact storage when long results should not enter the package repo;
-close=completion of cff-0f3g; converge=reported runtime status;
-evidence=measured memory; exact=literal zero; match=reference agreement or one
-of the three reported comparative outcomes; reproduce=round-trip equality or
-rerunnable artifacts; sound=another method satisfying outcomes; test and
-validate=the named integration, builder, and experiment checks; fit, infer,
-and learn=the observed-only parameter workflow and measured phases; learnable,
-trial, performance, scale, and speed=the explicitly named learning capability,
-multi-trial slow runs, `K` series, and whole-model runtime claim boundary;
-may=optional method; at_least and every=the three permutations and all observed
-failures; only=the truth-information boundary; existing=pre-option caller
-behavior. Capability owner: cff-9vab owns consumer integration and empirical
-tradeoff claims, not the underlying derivation or runtime rule.
-Intelligible-ticket review: complete.
 
 Classification-note additions: end_to_end=builder-through-observed-only-fit
 execution; check=the builder, reference, or artifact comparison;

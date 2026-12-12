@@ -19,10 +19,6 @@ In the frozen 60-state Hallway, the current planner withholds the first action a
 
 Use the Runtime numerical or status invariant row in the architecture change-path index and the existing fixed-support simplex solver. An algebraically equivalent diagnostic writes the logits as normalized cavity plus correction, then centers the difference between correction and potential. This avoids subtracting large cavity terms to recover a small residual. Check whether the same chart is valid at the implicit derivative and shared hybrid/functional callers. Reuse the current support, Newton globalization, finite budget and 512*dtype_eps residual gate. Keep true outer root and free-energy checks.
 
-## Definitions
-
-The cavity is the incoming log message before applying the local objective factor. A correction is the additive logit change to that cavity, up to an irrelevant common constant. GFE means generalized free energy. The active face consists of labels with finite semantic support, even when a returned low-precision probability underflows.
-
 ## Future work
 
 cff-5edo owns rollout budgeting, action-equivalent shifted initialization and the prospective continuation. Local qualification alone cannot discharge those outcomes.

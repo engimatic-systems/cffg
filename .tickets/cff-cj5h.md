@@ -269,45 +269,6 @@ Focused tests may live beside validation/compiler tests, ledger-family tests, ag
 
 Ticket cff-gul8 is the direct downstream feature. It consumes the naming distinction established here and owns predictive EIG across candidate missing DATA ports; it does not own GFE ledger decomposition. This ticket delegates no other work. Colony-wide breakdowns, user-configurable near-tie policies, and lint policy beyond the three named findings have no ticket owner in this handoff and require separate tickets before implementation.
 
-## Definitions
-
-- **Bethe free energy (BFE):** The sum of local factor terms and interior-edge entropy corrections used by the engine's ordinary sum-product ledger.
-- **Breakdown term:** One named numeric contribution to the engine's scalar free-energy ledger.
-- **Categorical goal factor:** A categorical factor that places a preference distribution on a future observation edge.
-- **Constraint node:** A compiled hard or variational constraint with its own ledger contribution.
-- **DATA port:** A boundary edge through which runtime observation evidence enters a template.
-- **DELTA constraint:** A form constraint that hardens a categorical marginal to one selected value during a configured hardening phase.
-- **Dtype:** A numeric storage type such as float32 or float64.
-- **Epistemic component:** The part of a GFE objective that values information under that composite's documented exact or approximate semantics.
-- **Exact tie:** Two or more finite action probabilities whose stored floating-point values equal the largest stored value.
-- **Expected information gain (EIG):** The mathematical expectation of uncertainty reduction from a future observation. Ticket cff-gul8 applies this to candidate DATA ports.
-- **Extrinsic component:** The fixed-goal cross-entropy contribution `-sum_x q(x) log c(x)` in a discrete observation-GFE composite.
-- **Free-energy ledger:** The complete set of node, shared-parameter, and edge-correction terms whose sum is the engine's reported BFE or GFE.
-- **Generalized free energy (GFE):** The active-inference objective produced by P-substitution and its matching local and edge ledger terms.
-- **GFE-TM:** The transition-mixture P-substitution composite used for dynamics curiosity.
-- **Goal-Dirichlet contribution:** The shared learned-goal prior, posterior, and predicted-count ledger term.
-- **Harden:** Replace a soft categorical belief with a point mass during a DELTA phase.
-- **Improper belief:** A local product that cannot be normalized into a valid finite belief.
-- **JAX:** The array and compiled numerical computing library used by the engine runtime.
-- **KL-control:** Ordinary inference and goal-directed control without the P-substitution epistemic term on the named goal-observation pair.
-- **Lint finding:** A non-fatal, machine-readable notice about a valid but potentially surprising declaration or runtime choice.
-- **Literal probability zero:** An assignment excluded from support and represented by the runtime's log-zero sentinel.
-- **MAP:** Maximum a posteriori selection of an assignment or action with the largest posterior value.
-- **Mean-field constraint:** A declared factorization that replaces a joint belief with a product of marginal beliefs.
-- **Mu3:** The importance-sampled functional message from future observation-GFE slices to a shared uncertain observation matrix.
-- **Mutual information (MI):** `I(X;Z) = sum q(x,z) log(q(x,z)/(q(x)q(z)))`.
-- **Negative entropy:** `sum_i q(i) log q(i)`, the negative of Shannon entropy.
-- **Node-local:** Belonging to one factor or composite without a downstream Lagrange message coupling.
-- **Objective diagnostic:** A readout of terms the compiled model already scores at the supplied state.
-- **P-substitution:** A variational constraint that replaces an ordinary future-variable belief and introduces the corresponding GFE objective channel.
-- **Parameter-aware epistemic component:** The observation-GFE channel formed with expected observation-matrix moments under a parameter belief; it is not labeled as fixed-channel MI.
-- **Predictive DATA-port EIG:** Mutual information used to compare missing observation ports before choosing one to acquire.
-- **Python warning mechanism:** The standard `warnings` module interface that callers can capture, filter, or display.
-- **Random-generator state:** The complete internal state of the seeded NumPy generator used to continue a reproducible random sequence.
-- **State:** The engine's immutable collection of messages, observations, parameters, and solver auxiliaries for one compiled arena.
-- **Structural validation:** Checks whose failure means a template cannot be compiled correctly; unlike lint, these checks raise errors.
-- **Vacuous message:** The multiplicative identity message, which supplies no evidence.
-
 ## Notes
 
 **2026-08-07**
@@ -321,10 +282,6 @@ Evidence and source preservation:
 - Closed ticket cff-4oq8 supplies independent normalized-joint MI and behavioral evidence for the ordinary observation-GFE channel.
 - Closed ticket cff-fxmj traces the fixed-goal discrete observation-GFE rule to the repository papers and records the limits of broader MI claims.
 - Commit `63c7a51` records cff-gul8's reviewed ownership of predictive DATA-port EIG; this ticket retains the separate GFE objective-diagnostic boundary without reopening that ticket.
-
-Retained wiggle candidates after the 2026-08-07 bounded scan (candidate -> intended meaning): fixed -> a supplied goal matrix or a pinned compiled input; preserve -> value identity, semantic identity, or checkpoint continuation; public -> a documented package contract; reusable -> shared validation vocabulary; same -> value equality, matched experimental controls, or one shared mathematical implementation; expose -> export the named lint call; implement -> shared code construction or planned work; support -> probability support or an explicitly accepted input boundary; complete -> completion of this ticket review in the final marker; land -> durable artifacts entering the repository in one implementation commit; remaining -> work still represented by the ergonomics todo note; approximate -> the named GFE family bound or approximation; close -> administrative completion of a named historical ticket; near -> a probability below the maximum by a stated amount or a configurable near-tie policy outside this ticket; check -> an automated assertion or structural validation; converge -> a `RunStatus.CONVERGED` runtime result; correct -> mathematical or structural validity; equivalent -> value equality of compiled arenas; evidence -> empirical results or observation input; exact -> literal floating-point equality, exact probability zero, exact tree or channel semantics, or absence of an applicable change-path row; match -> agreement under a stated numeric bound; oracle -> an independently implemented numerical reference; reproduce -> seeded sequence reproduction; robust -> compliance with the numerical-robustness contract; sound -> an alternative method satisfying the outcomes; stable -> an identifier or ordering promised by the documented contract; test -> an automated executable check; validate -> structural model validation; infer -> the named inference or control calculation; learn -> the multi-episode parameter-learning result; scale -> model cardinality or term-count growth; small -> the suggested lint record's code size; can -> user or engine capability described by the sentence; expected -> mathematical expectation or expected parameter moments; intended -> declared absence of specified repository changes; may -> permission, possibility, or prohibition as fixed by the sentence; will -> the map records that no normative ticket sentence retains this candidate; explicit_owner -> this ticket owns lint, ledger diagnostics, and exact-tie action choice, while cff-gul8 owns predictive port EIG; named_ticket_handoff -> cff-gul8 is the concrete downstream owner; scope_exclusion -> cff-gul8 is explicitly denied ownership of ledger decomposition; all -> every breakdown owner total; any -> every diagnostic guard in the named class; at_least -> an inclusive minimum count; every -> each member of the locally named factor, component, criterion, or action set; current -> the current/legacy checkpoint review pair; existing -> behavior present at commit `63c7a51`; later -> historical ordering of cff-i45j after the original finding; read -> machine access to a `State` or breakdown.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T04:28:39Z**
 

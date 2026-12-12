@@ -31,11 +31,6 @@ Use pinned release b99f625, axiom/models/tmm.py lines 66–164, 220–245, 248�
 
 car-mps6 owns the recurrent interaction features, reward learning and reductions. Perception supplies observed slot positions and the tracking mask. Feed the resulting motion matrices to the car-ne0a planner.
 
-## Definitions
-
-An affine expert predicts a state by multiplying the previous state by a matrix and adding an offset. A switch is the integer index selected for the observed transition.
-
-
 ## Notes
 
 **2026-11-24T05:31:22Z**

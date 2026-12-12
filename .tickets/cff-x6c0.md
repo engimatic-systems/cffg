@@ -31,10 +31,6 @@ Start at the architecture index row New IR field for persistence and action cons
 
 The Studio editor, collaboration, search and experiment tickets consume this API.
 
-## Definitions
-
-An API is the programmatic interface. A bundle is a portable .cffgz archive. A base revision identifies the exact model an edit started from.
-
 ## Notes
 
 **2026-11-26T21:13:28Z**

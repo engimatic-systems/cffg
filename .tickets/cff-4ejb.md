@@ -34,15 +34,6 @@ Nonlinear Gaussian approximations change with their input beliefs. Even a tree t
 
 cff-1o72 differentiates the full adaptive fixed point for neural mean training and amortized initialization. Exact zero noise remains cff-u06e.
 
-## Definitions
-
-- Fixed point: messages whose next full update returns the same messages.
-- Globalization: shrinking or rejecting a proposed update using a scalar residual merit and propriety checks.
-- Matrix-free: applying a derivative to a vector without constructing the whole graph Jacobian.
-- Bethe energy: the sum of local belief energy terms and shared-edge entropy corrections.
-- Surrogate: an explicitly named approximation to an objective.
-- Conditional stationarity: stationary energy with approximation coefficients held fixed, separate from coefficient self-consistency.
-
 ## Notes
 
 **2026-09-15T17:25:25Z**

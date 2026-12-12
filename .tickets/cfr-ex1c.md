@@ -26,9 +26,6 @@ Review tools/pcgym_timing/paired_provenance.py:20–24 and :47 plus run_paired.p
 ## Future work
 cpt-j81k holds the original thirty-seed comparison. No new measurements are required to demonstrate this provenance repair.
 
-## Definitions
-A digest is a fingerprint of file contents. A worker manifest records what code one benchmark process used.
-
 ## Notes
 
 **2026-11-23T03:11:12Z**

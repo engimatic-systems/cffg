@@ -26,10 +26,6 @@ Use the architecture change paths for runtime status, readouts, training and per
 ## Future work
 More complex control benchmarks can build on the merged engine. They use a separate experimental design.
 
-## Definitions
-Cold latency is the time from launching a fresh process to its first applied action. Warm latency measures a decision after compilation. An ancestor is a source revision reachable by following the parent links of a later Git commit.
-
-
 ## Notes
 
 **2026-11-23T03:21:48Z**

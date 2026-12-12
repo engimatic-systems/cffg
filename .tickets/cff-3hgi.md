@@ -18,7 +18,6 @@ ADVERSARIAL REVIEWER FINDING (2026-07-10). gauss.py uses _RIDGE=1e-10 in every s
 
 1. Replace absolute ridge/PD tolerances with dtype- and matrix-scale-derived guards whose protected invariant is documented; use stable factorizations/pseudoinverse limits where exact vacuous propagation requires them. 2. linear_forward emits exactly/tolerance-vacuous messages across >=12 orders of precision scale in f32/f64 and under coordinate rescaling. 3. Every Gaussian energy/readout checks symmetry and positive definiteness using sign+logdet/Cholesky; improper beliefs yield +inf/status or explicit improper readouts, never negative covariance or finite entropy. 4. Hostile tests cover sparse/vacuous inputs, ill conditioning, rank deficiency, float32, d>=100, and mixed scales. 5. Kalman, hybrid, BFE tree identity, and conjugate learning parity remain green; quantify any deliberate regularization bias.
 
-
 ## Notes
 
 **2026-07-12T00:00:00Z**

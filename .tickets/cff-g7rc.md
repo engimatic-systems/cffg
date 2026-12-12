@@ -136,36 +136,7 @@ Keep exact support, dtype, continuous chart metric, hardening phase, and model s
 - cff-j7mm owns persistent/transient arena byte accounting and supported-backend XLA cost reporting in the resource estimator.
 - cff-g7rc is a terminal strict-performance continuation: it does not block cff-ahps or another downstream roadmap ticket.
 
-## Definitions
-
-- **Bethe free energy (BFE):** The scientific objective computed by `_make_bfe`; mixed-GFE convergence requires its finite value to be stationary at the accepted outer root.
-- **Candidate phase:** The bounded damped fixed-point sequence that may propose a benign root before trust-region globalization.
-- **Cold `Engine.run`:** The first inference call in a fresh process after model construction; its timer includes compilation caused by that call.
-- **Compilation count:** A diagnostic count of new compiled certificate or trust artifacts created during one measured call.
-- **D1 dynamics curiosity:** The transition-parameter epistemic fixture derived in `docs/DERIVATIONS.md` D1.
-- **Exact support:** The categorical states whose log messages are not the reserved `NEG` sentinel; changing this set rebuilds the active chart.
-- **Fresh process:** A new operating-system process with no inherited JAX executable cache from another sample.
-- **Geometric-mean premium:** The square root of the product of the T-maze and D1 candidate-to-baseline warm-time ratios.
-- **Hardening phase:** One runtime phase with a frozen set of active hard constraints.
-- **Horizon-8 retained cycle:** The eight-position, two-mode learned-transition fixture that the proof-backed solver converges and legacy Picard cycles on.
-- **JVP/VJP:** Jacobian-vector and vector-Jacobian products used to apply derivatives without constructing a dense Jacobian.
-- **Krylov iteration:** One matrix-free linear iteration inside the Steihaug trust-region solve.
-- **Lightweight root diagnostic:** The root merit and stationarity evidence evaluated without entering the Steihaug trial-step kernel.
-- **Mixed GFE:** A graph whose coupled outer map contains Generalised-free-energy composites and ordinary message updates.
-- **One-shot solve:** A solve measured before repeated calls amortize its compilation and fixed certification work.
-- **Raw outer root:** A fixed point of the complete undamped mixed-GFE outer map, before merit minimization or damping changes its interpretation.
-- **Stationary BFE:** A finite `_make_bfe` value whose change under one complete outer-map evaluation satisfies the dtype-derived threshold.
-- **Steihaug trust kernel:** The compiled matrix-free Gauss-Newton/Levenberg-Marquardt trust-region step implemented by `_make_trust_kernel`.
-- **T-maze:** The canonical observation-epistemics model defined by `src/cffg/models/tmaze.py`.
-- **Warm median:** The median blocked latency after the discarded warm-up has completed.
-
 ## Notes
-
-**2026-08-08T04:43:39Z**
-
-Retained wiggle candidates after the bounded current scan (candidate -> intended meaning): canonical -> the literature-standard T-maze fixture; fixed -> constant per-solve overhead or a pinned chart/support configuration as named; preserve -> semantic or numeric invariant; public -> documented RunResult consumer contract; reusable -> compiled-artifact or fixture reuse; same -> value equality, equivalent measurement configuration, or samples from one process as named; implement -> a named repository function or planned construction; support -> literal probability support; complete -> the full undamped outer-map evaluation or finished warmup; remaining -> a runtime property that continues unchanged; close -> administrative ticket completion; certify -> falsifiable mixed-GFE runtime certificate; check -> named automated, support, or validation check; converge -> RunStatus convergence criterion; equivalent -> equal observable solver result or acceptance evidence; estimate -> cff-j7mm resource-estimator output; evidence -> named test, benchmark, derivation, or ticket artifact; exact -> literal NEG-based support, exact command text, or the named exact-HMM future scope; fixed_point -> root of the complete undamped outer map or flooding/mixed equation equality; parity -> tolerance agreement for a named duplicated execution pair; pass -> certificate satisfaction or automated tests_succeed; reproduce -> executable reproduction of the bounded Picard cycle or benchmark protocol; robust -> the AGENTS.md numerical robustness contract; sound -> the proof-backed convergence semantics contrasted with pre-soundness commit 931758d; test -> automated executable check; validate -> numerical comparison or repository validation command named by the sentence; infer -> fixed-parameter mixed-GFE state calculation; learn -> the retained learned-transition fixture; learnable -> the declared persistent-parameter category excluded from this change path; trial -> one trust-region candidate evaluation; performance -> measured cold or warm latency; small -> lightweight certificate cost or tiny chart size; speed -> measured latency ratio; can -> mathematical possibility or optional implementation capability as selected by the sentence; intended -> declared semantic meaning in this audit note; may -> implementation permission; explicit_owner -> cff-g7rc owns one-shot fixed overhead while named Future-work tickets own their listed surfaces; named_ticket_handoff -> cff-wbhu, cff-yl0a, and cff-j7mm are concrete owners; scope_exclusion -> factor equations, IR, persistence, readouts, and downstream roadmap gates are deliberately outside this ticket; any -> each member of the complete reusable-artifact key class; at_least -> inclusive sample-count or speedup lower bound; every -> each member of a locally named solver-status, result, criterion, or timing set; only -> exact single-variable cache-key changes or ticket boundary as stated locally; current -> the named current/legacy checkpoint review pair; existing -> repository tolerance, fixture, or behavior that predates this optimization; read -> machine access to reconstruction, residual, support, or BFE state. Each retained occurrence is bounded by its sentence, symbol, metric, commit, or named artifact.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T05:06:55Z**
 

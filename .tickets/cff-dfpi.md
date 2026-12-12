@@ -17,7 +17,6 @@ The research half of the todo-note: Koudahl 2021 shows EFE in linear-Gaussian sy
 
 Written position (ticket comment + LIMITATIONS update) on which continuous epistemic mechanism CFFG adopts, backed by at least one working hybrid experiment showing purposeful exploration.
 
-
 ## Notes
 
 **2026-07-10T18:10:03Z**

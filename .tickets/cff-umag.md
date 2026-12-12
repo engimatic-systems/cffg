@@ -47,12 +47,6 @@ These suggestions are optional; another method may satisfy the outcomes.
 No further work is identified. Reintroducing a mandatory audit would require
 a separate decision by Cooper.
 
-## Definitions
-
-- **Token:** A unit of text consumed by a language model.
-- **Tokenizer:** The algorithm used to count those units.
-- **Candidate:** A word or phrase the tool flags for contextual review.
-
 ## Notes
 
 **2026-09-09T03:57:48Z**

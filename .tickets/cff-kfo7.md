@@ -105,19 +105,6 @@ These suggestions are optional. An implementer may choose another sound method.
 completion. `cff-bfr9` then resolves arrays, constraint payloads, and learning
 addresses from both sets of declared requirements.
 
-## Definitions
-
-- **Specialized plan:** A plan whose multi-arena, structural, evaluator, or
-  GFE behavior cannot use the ordinary same-arena contract.
-- **SpecializedPlanDrafts:** The typed collection of explicit specialized plan
-  values before array resolution.
-- **SpecializedClaims:** Discovered ownership and semantic edge tags used to
-  exclude composite members from ordinary grouping.
-- **Absorbed member:** A goal or prior represented inside a composite rather
-  than executed and charged to the objective again as an ordinary factor.
-- **Universal callback:** One callable forced to accept unrelated state for
-  every plan class.
-
 ## Notes
 
 **2026-09-09 preparation at 8cd8919 — decision required before implementation**

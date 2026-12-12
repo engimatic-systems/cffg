@@ -21,10 +21,6 @@ Meet cff-qj57 criteria 1.3, 2.4, the DATA control in 2.5, and 3.1.2. On a high-f
 ## Method
 Architecture change path ‘Runtime numerical or status invariant.’ Preserve source templates, layouts, and public results. For the observed schedule account for both the clamped equality constraint and likelihood messages sent back to it. Compare host/JIT, scheduled/flooding and single/batched calls. Learning checkpoints are N/A. Test contradictory support, a vacuous input, float32/float64 and a wide hub. Never infer a new observation from an internal posterior.
 
-## Definitions
-A DATA clamp is an external observation fixing one label. Equality factors copy a state into its neighboring conditionals. A cut removes conditional dependencies from the schedule while preserving their probability and energy terms.
-
-
 ## Notes
 
 **2026-12-09T17:11:44Z**

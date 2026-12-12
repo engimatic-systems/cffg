@@ -17,7 +17,6 @@ Prevent ticket branches from starting on stale local base history. Put the safe 
 
 AGENTS.md tells agents to switch to the intended base and run git pull --ff-only origin <base-branch> before creating a work branch; the rationale names stale-base and late-rebase surprises.
 
-
 ## Notes
 
 **2026-07-15T04:07:25Z**

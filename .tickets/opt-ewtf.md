@@ -48,11 +48,6 @@ Architecture change paths: Runtime numerical or status invariant; Factor rule or
 - cff-c5qf — Partial-goal hybrid scope remains a separate explicit decision.
 - cff-d63w — Existing Gaussian accuracy work remains separate unless a necessary correction is completed and recorded in this PR.
 
-## Definitions
-
-CSTR: continuous stirred-tank reactor. RK4: fourth-order Runge-Kutta integration. Adaptive approximation: locally rebuilding a nonlinear Gaussian factor from current beliefs. Chart: dimensionless message coordinates with a reference metric fixed for one solve. Krylov solve: iterative linear algebra used inside trust steps. Certificate: the existing consistency/objective checks required for convergence. Picard/Anderson: fixed-point proposals and history-based acceleration, not frozen physics. Compilation-warm: kernels have already been compiled; messages may still restart from the original base. JIT: just-in-time compilation. Q/R: process/observation covariances. Exact support: literal allowed categorical states.
-
-
 ## Notes
 
 **2026-10-02T03:41:03Z**

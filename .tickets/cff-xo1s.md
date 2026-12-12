@@ -49,18 +49,6 @@ Duplicated execution surfaces checked:
 
 Extending static `C^1` active-support certificates to smooth nonlinear `FunctionSpec` factors (where smooth activation compositions can also be statically checked) can follow if mixed nonlinear-GFE workloads need it. Sibling ticket `cff-qj57` addresses forward stage-loop compilation and arena capacity bucketing across structural edits.
 
-## Definitions
-
-- **Adjoint / reverse-mode pullback (`jax.vjp`):** Computing derivatives backward from outputs to inputs, which requires tracing and storing forward intermediate values across all schedule stages and implicit local solves.
-- **Candidate phase:** The initial bounded sequence of damped forward message-passing sweeps that `solve_outer` runs before invoking trust-region globalization.
-- **Generalised free energy (GFE):** The active-inference variational objective produced by applying P-substitution to future observation factors.
-- **Merit function:** One half the squared Euclidean norm of the scaled outer fixed-point residual (`0.5 * ||r / scale||_2^2`).
-- **Primal fixed point:** A state that one undamped forward message-passing sweep maps back to itself within numerical tolerance.
-- **Smooth-family (`C^1`) certificate:** A static compiler proof that every active update map in the chart is continuously differentiable with nonsingular local implicit blocks on the verified active support face.
-- **Steihaug trust-region solver:** The matrix-free truncated conjugate-gradient globalization method entered when damped forward sweeps fail to converge.
-- **Vacuous message:** A neutral message that adds no information when combined with other incoming messages.
-- **`vmap`:** JAX's vectorizing transformation for running one compiled kernel across a batch of model instances.
-
 ## Notes
 
 **2026-12-09T16:23:25Z**

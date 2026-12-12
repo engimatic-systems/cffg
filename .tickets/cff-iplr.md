@@ -42,12 +42,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 
 - cff-wt1c — Validate the PCGym follow-up chain with matched control and runtime comparisons.
 
-## Definitions
-
-Target: the declared posterior distribution. Degenerate weights: probability mass concentrated on too few or no valid particles. Continuation: subsequent learning after restoring saved state.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-11-28T05:01:55Z**

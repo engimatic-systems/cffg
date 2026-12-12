@@ -74,17 +74,6 @@ method.
 cff-0qry depends on this ticket and will declare these learning families on the
 rSLDS model and fitter. No other hybrid family is added here.
 
-## Definitions
-
-- **Declared learning:** A serialized template names the statistic sources,
-  posterior family, and parameter targets for one learned group.
-- **MNIW:** Matrix-Normal-Inverse-Wishart, a conjugate posterior for a linear
-  matrix, offset, and covariance.
-- **Pólya–Gamma learning:** The Gaussian conjugate update for recurrent
-  stick-breaking logistic coefficients after augmentation.
-- **Tied statistics:** Sufficient statistics pooled from factors that share the
-  same serialized parameter blobs.
-
 ## Notes
 
 **2026-08-30T16:06:49Z**

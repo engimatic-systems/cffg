@@ -31,10 +31,6 @@ Use Learnable or checkpoint feature and Runtime numerical or status invariant. A
 
 cff-3zzo provides deterministic amortized initialization; exact zero noise remains cff-u06e.
 
-## Definitions
-
-Optimizer continuation: weights, moment arrays, step count and any owned stochastic/data-position state needed to reproduce the next update. Held-out data: examples not used to fit the weights.
-
 ## Notes
 
 **2026-09-15T18:56:17Z**

@@ -27,9 +27,6 @@ A lower fixed rate of parameter motion is a simple comparison. A model with a st
 ## Future work
 cff-wt1c owns broader comparisons. A passing development screen would support a held-out study. Generic particle learning and API design retain their separate scopes.
 
-## Definitions
-An innovation is the difference between an observation and its prediction made before that observation. Stationary tracking cost is the change in concentration error from updating a parameter when the true plant stays fixed. A paired seed supplies matched noise to each controller.
-
 ## Notes
 
 **2026-11-23T00:37:38Z**

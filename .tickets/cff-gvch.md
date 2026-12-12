@@ -78,20 +78,6 @@ cff-kfo7 moves the validated declaration meaning into explicit specialized
 discovery. This ticket does not broaden supported substituted roles or add an
 evaluator family.
 
-## Definitions
-
-- **P-substitution:** A declared change to a factor's variational objective in
-  which its predictive distribution substitutes for a selected marginal.
-- **Evaluator details:** Metadata selecting the supported method used to
-  evaluate that objective and its messages.
-- **Dictionary collapse:** Retaining one value per key while silently replacing
-  an earlier value with the same key.
-- **Raw detail tuple:** The original sequence of metadata key/value pairs,
-  before conversion to a mapping removes repeated keys.
-- **Canonical JSON:** Deterministically key-ordered JSON text used to compare
-  model declarations. JSON is the object/array/scalar text format used to save
-  templates; its numeric representations remain distinct here.
-
 ## Notes
 
 Research question: can conflicting claims disappear before specialized

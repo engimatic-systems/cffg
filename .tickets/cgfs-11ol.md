@@ -28,10 +28,6 @@ Architecture change path: model experiments use the public compiler/Engine and p
 
 Large confirmatory benchmarks require a separate decision after Cooper inspects this report.
 
-## Definitions
-
-A counterfactual is a separately solved comparison. An episode is a sequence in which the selected action is applied and its obtained reading informs the next decision.
-
 ## Notes
 
 **2026-12-02T19:13:32Z**

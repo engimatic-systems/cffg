@@ -46,12 +46,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 
 - cff-wi2o — Specify valid resampling and rejuvenation for nonlinear parameter particles.
 
-## Definitions
-
-Hypothesis bank: a finite set of candidate parameter vectors with probabilities. Log evidence: log probability of observations under the candidate mixture. Equality tree: factors sharing one logical variable while respecting degree two. Finite enumeration: direct summation over every candidate.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-09-25T03:47:40Z**

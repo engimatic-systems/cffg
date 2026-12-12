@@ -92,27 +92,11 @@ resumable bundle instead of a topology-specific learning archive. Neural optimiz
 executing hierarchy state, and per-patient exact replay remain owned by linked
 tickets `cff-1o72`, `cff-pyy9`, and `cff-t2g3`.
 
-## Definitions
-
-- **Next-update equivalence:** Posterior and installed parameter arrays with
-  equal dtypes, shapes, and values under `numpy.testing.assert_array_equal`
-  when uninterrupted and restored learners consume the same later evidence.
-- **One-sequence replacement:** Recomputing a posterior from the immutable
-  prior and one sequence's current sufficient statistics.
-- **Registered family:** One entry in `cffg.learn.FAMILIES` accepted by the
-  declared-learning compiler.
-- **Tied source:** One of several factor instances that contributes statistics
-  to a posterior shared through common parameter blobs.
-
 ## Notes
 
 **2026-08-31T03:25:27Z**
 
 Retained bounded-scan candidates and intended meanings: canonical=the six project documents as authorities; integrate=builder-to-save/load-to-update public workflow or balanced-tree downstream integration; preserve=value identity for the next update; public=exported/documented API; register=the five runtime family entries named at ca87069; same=unchanged rejection boundary or identical later evidence; provide=cff-enhs ticket promise; complete=exhaustive specimen inventory or the listed consumer workflow; remaining=preserved literal zeros, host-side execution, or deliberately excluded runtime state; close=acceptance-based ticket and epic completion; sufficient=mathematical sufficient statistics; check=automated schema-current/legacy persistence comparison; converge=RunResult converged status; correct=contract conformance established by named comparisons; equivalent=bitwise next-update equality; evidence=automated workflow result or observations added to a posterior; exact=literal zero, bitwise array identity, or exact runtime replay boundary; pass=tests-succeed and short-suite success; robust=the named hostile-input contract; sound=reasonable proof structure; test=automated artifact, fixture, or execution; validate=artifact inventory validation; accumulate=statistics from a distinct later trial; infer=fixed-parameter state inference; learn=new-evidence accumulation or integrated workflow; learnable=serialized declaration or registered fitting family; rollover=point-parameter installation; trial=independent dataset; can=required demonstrated workflow; may=possible timestamp difference; explicit_owner=the linked tickets named in Future work; at_least=inclusive 64-learnable lower bound; only=legacy model-only scope; current=runtime-active one-sequence statistics or schema-current refusal; existing=the named rSLDS, Gaussian, and family-statistic fixtures on ca87069; later=ordered independent evidence. Capability ownership was checked separately: this ticket owns integration evidence and user workflow, not schema or ZIP mechanics.
-
-**2026-08-31T03:25:56Z**
-
-Post-handoff scan additions: fixed=the fixed-parameter inference input or legacy artifact; appropriate=the named integration-proof boundary; fit=one-sequence or registered-family parameter estimation; intended=the locally stated classification meaning.
 
 **2026-08-31T03:26:14Z**
 

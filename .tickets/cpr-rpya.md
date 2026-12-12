@@ -29,11 +29,6 @@ For the Runtime numerical or status invariant row, inspect tools/benchmark_cstr_
 
 The closed-loop pilot cfp-9806 consumes the corrected checker. Dispatch recognition cfp-hlqd can proceed independently.
 
-## Definitions
-
-A site is a variable together with its incoming Gaussian messages. A belief is the posterior mean and covariance obtained by combining those messages. A negative control deliberately changes a result to see whether validation catches it.
-
-
 ## Notes
 
 **2026-11-22T02:02:35Z**

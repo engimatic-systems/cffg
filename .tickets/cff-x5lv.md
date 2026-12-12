@@ -86,31 +86,7 @@ Place scene-level collision and ownership checks in `tests/test_viz_layout.py`, 
 - cff-bxk4 owns Gaussian edge-dimension labels, distinct prior and observed continuous-terminal glyphs, and LGSSM-specific golden SVG coverage.
 - Interactive GUI font measurement is outside this ticket. A later GUI may replace the conservative scene bounds for display, but the deterministic headless bounds remain the golden and collision-test contract.
 
-## Definitions
-
-- **Caption:** Text placed next to a terminal mark, including a parameter blob name or port name.
-- **Collision:** A positive-area intersection between two conservative label bounding boxes.
-- **Compression level:** One of the integer presentation levels 0 through 4 implemented by `compress.present`.
-- **Conservative bounding box:** A deterministic rectangle at least as large as the supported SVG text estimate for the selected font role.
-- **Elastic terminal wire:** A factor-to-terminal path whose length may increase without moving factor boxes or structural routes.
-- **Exclusive overhang zone:** The segment between one terminal endpoint and the preceding endpoint in the same stagger group.
-- **Golden SVG:** A committed expected SVG file compared byte for byte with renderer output.
-- **Label clearance:** The named minimum empty distance added around a caption when calculating a terminal extension.
-- **Natural wire key:** The repository's numeric-aware ordering from `layout.natural_key`.
-- **Parameter wire:** A path between a factor parameter role and a `POINTMASS` terminal representing a blob.
-- **Point-mass terminal:** The filled square denoting a fixed model parameter in the paper notation.
-- **Representative fixtures:** The HMM slice, T-maze, three-step LGSSM, and cff-9bex five-degree and six-degree diagrams named in criterion 3.
-- **Stagger group:** Terminal wires attached to one factor side and ordered for successively longer endpoints.
-- **Structural variable wire:** A variable path whose label identifies the model variable rather than a parameter blob.
-- **Typed scene:** The backend-independent collection of positioned visualization primitives returned by `build_scene`.
-
 ## Notes
-
-**2026-08-08T04:53:17Z**
-
-Retained wiggle candidates after the bounded current scan (candidate -> selected sense): fixed -> a model parameter supplied by a blob; preserve -> ref, semantic-label, or factor-coordinate invariance; public -> documented build_scene consumer contract; reusable -> reuse of routed fixtures or scene geometry; same -> spatial identity, shared-side membership, or one text-extent rule as named; expose -> typed-scene geometry callable by consumers and tests; implement -> named repository function or planned code change; provide -> an exclusive geometric interval created by added wire length; support -> the explicitly supported headless SVG text style; complete -> side-assignment execution_finished; deliver -> cff-9bex fixture artifact supplied by its prerequisite work; land -> cff-9bex work-item completion before this implementation; remaining -> preserved scene refs or headless collision contract; check -> automated ownership, collision, golden, or focused test check as named; equivalent -> equal acceptance artifacts and evidence; estimate -> deterministic conservative text-width model; evidence -> named scene property, golden, dashboard artifact, or automated check; exact -> one SVG text-element count for a named owner; oracle -> automated scene-level collision calculation; pass -> automated tests_succeed; reproduce -> byte identity between a golden and a normal render; test -> automated test artifact or execution; can -> demonstrated consumer capability or theoretical implementation capability as named; expected -> committed comparison artifact in the Golden SVG definition; may -> implementation permission or future GUI option as named; explicit_owner -> cff-x5lv owns label geometry while named prerequisite and linked tickets own routing and Gaussian notation; named_ticket_handoff -> cff-9bex and cff-bxk4 are concrete owners; scope_exclusion -> Gaussian notation, GUI font measurement, semantic IR, compiler, runtime, persistence, and checkpoint changes are outside this ticket; any -> universal negative scope over structural-route movement or installed-font dependence; at_least -> inclusive terminal-extension or conservative-bound lower limit; every -> each member of the locally named label, golden, level, or test set; current -> the named current/legacy checkpoint review pair; existing -> HMM-slice and T-maze goldens that predate this change; later -> a subsequent terminal in deterministic order or a future interactive GUI. Each retained occurrence is bounded by its sentence, symbol, fixture, metric, commit, or named artifact.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T05:49:02Z**
 

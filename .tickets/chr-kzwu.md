@@ -34,11 +34,6 @@ The architecture change paths are Runtime numerical or status invariant and Lear
 
 The parent epic cff-pyy9 owns the behavioral comparison, shallow contingent policy tree, shared documentation and suite gate.
 
-## Definitions
-
-A regime is the slow categorical state that selects the fast transition table. A cavity is evidence returned to a variable after excluding its incoming prior. A separator is the joint distribution carried across an elimination boundary. Bethe free energy is the sum of local expected negative log factors and entropy corrections. On this tree it equals the negative log evidence. A checkpoint stores the model state between calls.
-
-
 ## Notes
 
 **2026-11-25T06:18:51Z**

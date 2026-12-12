@@ -30,11 +30,6 @@ The current branch records a 1,233.077-second short-suite run, exceeding the 1,2
 
 - cff-o7hs and cff-1o72 must retain the twenty-minute cap as they add tests.
 
-## Definitions
-
-- Cohort: the complete set of simulated patients in the behavioral check.
-
-
 ## Notes
 
 **2026-09-15T16:51:37Z**

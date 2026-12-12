@@ -158,39 +158,6 @@ here.
 `cff-6tek` because its manual `RSLDSLearning` path is deliberately
 model-specific.
 
-## Definitions
-
-- **Bethe free energy:** The factor-graph objective reported by the engine and
-  used as its convergence signal.
-- **Blob:** A parameter array stored outside a serialized template and
-  referenced by path.
-- **Distinct trial:** A new sequence whose statistics add new evidence to a
-  posterior.
-- **Fixed-parameter oracle inference:** Hidden-state and regime inference that
-  receives the generating model parameters for validation.
-- **Gauss–Hermite quadrature:** A weighted numerical sum used to approximate an
-  integral under a Gaussian distribution.
-- **JIT:** Just-in-time compilation of numerical operations before repeated
-  execution.
-- **MAP:** Maximum a posteriori; the regime with the largest posterior
-  probability.
-- **MNIW:** Matrix-Normal-Inverse-Wishart, a conjugate posterior for a linear
-  matrix, offset, and covariance.
-- **NASCAR:** The four-regime synthetic oval-motion example distributed with
-  the recurrent-SLDS research code.
-- **Observed-only fitting:** Parameter estimation that receives observations
-  but not generating parameters, states, or regimes.
-- **Pólya–Gamma posterior:** The Gaussian-form posterior over stick-breaking
-  logistic weights obtained through Pólya–Gamma augmentation.
-- **Responsibility:** A soft posterior probability that one regime generated a
-  transition.
-- **Rollover:** Conversion of posterior hyperparameters into point parameters
-  for a later trial.
-- **rSLDS:** Recurrent switching linear dynamical system; its discrete regime
-  transition depends on its continuous latent state.
-- **SLDS:** Switching linear dynamical system; its discrete regime transition
-  does not depend on its continuous latent state.
-
 ## Notes
 
 **2026-08-01T04:23:00Z**
@@ -209,7 +176,7 @@ This proves canonical-scale inference for the recurrence link plus switching dyn
 
 Legend: prerequisite --> dependent
 
-    [x] cff-k9ws recurrence rule
+[x] cff-k9ws recurrence rule
     [x] cff-4apw PG learning
               |
               +--> [~] cff-y4nx rSLDS assembly + oracle validation
@@ -229,7 +196,7 @@ Rewrite handoff, 2026-08-08. The ticket now makes the implemented boundary revie
 
 Legend: prerequisite --> dependent
 
-    [x] cff-k9ws --> [x] cff-4apw --+
+[x] cff-k9ws --> [x] cff-4apw --+
     [~] cff-twzc --------------------+--> [~] cff-y4nx (blocked)
                                               |
                                               +--> [ ] cff-r6bl
@@ -240,21 +207,13 @@ Legend: prerequisite --> dependent
 
 The tk dependency records are authoritative. Validation used the bounded historical slice, two bounded current scans, tk ready, tk blocked, tk dep cycle, and git diff --check. Retained current-scan candidates and meanings: canonical=literature_standard; fixed=constant_parameter or pinned_artifact; generic=protocol_general; integrate=integration_test; preserve=byte_or_value_identity or semantic_invariant; public=public_api in the historical note; register=runtime_family_coverage; reusable=code_reuse or artifact_reuse; expose=reveal_defect or historical internal_access; support=probability_support; complete=execution_finished; ready=dependency_ready; remaining=preserved_state or deliberately_excluded_work; approximate=numerical_approximation; close=work_item_completion; certify=runtime_certificate; check=automated or scientific check; converge=runtime_status_criterion; equivalent=structural_compatibility; estimate=parameter_estimation; evidence=distinct_evidence, empirical_support, or provenance_artifact; exact=literal value, support, or command identity; match=equivalent_configuration or numeric agreement; oracle=generating_parameter_oracle; parity=behavioral_parity; reproduce=scientific_reproduction; sound=reasonable_judgment; test=test_artifact or automated_execution; validate=component or scientific validation; accumulate=new_evidence_accumulation; fit=parameter_estimation; infer=state_or_regime_posterior; learn=new_evidence_accumulation, parameter_update_primitive, fixed-parameter inference, or delegated observed-only fitting as selected by the sentence; learnable=registered_parameter_family; recover=state_or_parameter recovery in the historical note; rollover=point_parameter_install; trial=independent_dataset; performance=named learned-model comparison; scale=domain_size; small=compact historical fixture; can=demonstrated consumer capability; may=implementation permission; should=historical design intent; explicit_owner and named_ticket_handoff=the ticket, component, or concrete future ticket named in the sentence; all=the historical locally named set; every=named_class_distributive; only=current_limitation or ticket_scope_boundary; current=repository_at_reference in the historical note; existing=predates_change; later=ordering_constraint. Capability ownership was checked separately. Intelligible-ticket review: complete.
 
-**2026-08-08T16:01:10Z**
-
-Post-note scan addition: implement=component_integration_exists for the present rSLDS boundary; the occurrence inside the may mapping denotes permission to choose a method. Both readings are selected by their sentences.
-
-**2026-08-08T16:16:48Z**
-
-Intelligible-ticket review: complete.
-
 **2026-08-08T18:13:00Z**
 
 Milestone sequencing review, 2026-08-08. No additional `cff-y4nx` code outcome remains. Its sole open prerequisite, `cff-twzc`, is closed on this pull request's base branch at commit `70f7451`; after this branch incorporates that base, only a final acceptance review and ticket closure remain. `cff-6tek` depends only on closed `cff-x0sv` and may start immediately. `cff-r6bl` uses model and benchmark artifacts already committed in this branch, so its obsolete dependency on `cff-y4nx` closure was removed. `cff-l7y4` retains both real prerequisites because it consumes the assembled rSLDS and the Gaussian learning surface.
 
 Legend: prerequisite --> dependent
 
-    [x] cff-x0sv --> [ ] cff-6tek (ready) --+
+[x] cff-x0sv --> [ ] cff-6tek (ready) --+
                                                 |
     [x] cff-k9ws --> [x] cff-4apw --> [~] cff-y4nx --+--> [ ] cff-l7y4
                                                      |
@@ -268,15 +227,13 @@ Final acceptance review, 2026-08-08. The implementation, compact oracle, hostile
 
 Legend: prerequisite --> dependent
 
-    [x] cff-y4nx ---------------------------+
+[x] cff-y4nx ---------------------------+
                                                +--> [ ] cff-l7y4
     [x] cff-x0sv --> [ ] cff-6tek (ready) --+
 
-    [ ] cff-r6bl (ready, parallel) --> [ ] cff-ahps
+[ ] cff-r6bl (ready, parallel) --> [ ] cff-ahps
 
 Final ticket-only validation: bounded current scan reviewed, `tk dep cycle` passed, and `git diff --check` passed. Retained scan candidates keep the meanings recorded in the rewrite handoff and sequencing note; close=administrative completion, complete=the enumerated acceptance review, ready=dependency readiness, and remaining=the two named open milestone tickets. Capability ownership was checked separately. Intelligible-ticket review: complete.
-
-Post-note scan addition: pass=successful short-suite execution at each named validation commit.
 
 **2026-08-08T19:36:40Z**
 
@@ -284,7 +241,7 @@ Follow-up hardening for the renewed rSLDS milestone attack landed in fb3915d. Th
 
 Legend: prerequisite --> dependent
 
-    [x] cff-y4nx rSLDS assembly and rollover hardening
+[x] cff-y4nx rSLDS assembly and rollover hardening
           |
           +--> [ ] cff-r6bl cold compile reduction (ready)
           |

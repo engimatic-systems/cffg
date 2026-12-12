@@ -31,11 +31,6 @@ Use the Learnable or checkpoint feature and Runtime numerical or status invarian
 
 car-mps6 integrates this operation into the causal model and car-zieb owns a full episode campaign. Generic compiled merge cancellation is tracked in cao-ar2d. The release-specific scheduler uses the exact host component merge.
 
-## Definitions
-
-An rMM is the recurrent mixture model for object interactions. A pseudo-observation is synthetic data sampled from that model. The held-out heads here are the reward and motion-switch categories. KL denotes Kullback–Leibler divergence of the posterior mixture weights from their reset prior.
-
-
 ## Notes
 
 **2026-11-24T06:03:10Z**

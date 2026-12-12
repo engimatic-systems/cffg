@@ -26,9 +26,6 @@ Use the runtime numerical or status invariant row in docs/ARCHITECTURE.md. Compa
 ## Future work
 cfp-okq2 records the original directed qualification. The reactor campaign in cpcc-2dc3 used float64. Remeasure the affected timing boundary if the chosen fix changes execution cost.
 
-## Definitions
-The residual here is the maximum of abs(new-old)/(1+abs(old)) over message entries. A fixed point has stable messages under their actual update rule.
-
 ## Notes
 
 **2026-11-23T03:17:39Z**

@@ -141,22 +141,6 @@ The following tickets remain outside this epic:
 - `cff-ahps` remains the downstream factor-breadth roadmap and waits for this
   architecture gate.
 
-## Definitions
-
-- **Central dispatch:** Code in a shared compiler, engine, schedule, validation,
-  or objective module that selects behavior by a factor type name.
-- **Extension surface:** The production modules and contracts that must change
-  to add one factor or feature.
-- **Focused owner:** One module responsible for one named interpretation or
-  operation.
-- **Same-arena factor:** A factor whose variable messages all use one discrete,
-  Gaussian, or exponential-family representation.
-- **Specialized plan:** An explicit compiled plan for behavior that cannot use a
-  same-arena kernel contract, such as a hybrid factor, GFE composite, or
-  structural constraint.
-- **Typed stage:** A compiler or runtime step with a named input and output
-  contract instead of hidden shared state.
-
 ## Notes
 
 **2026-09-08 PR #108 review handoff (supersedes the September 2 plan)**

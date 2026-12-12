@@ -13,7 +13,6 @@ parent: cff-br53
 
 Edit dataclasses (AddVariable/AddFactor/RemoveFactor/AddConstraint/DeclarePort/...), apply_edits validates the bundle result and leaves original untouched on failure.
 
-
 ## Notes
 
 **2026-07-05T22:17:19Z**

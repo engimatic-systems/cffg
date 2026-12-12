@@ -80,16 +80,6 @@ These suggestions are optional. An implementer may choose another sound method.
 reconciles the final bounded release text. CFFGZ persistence for complete
 declared-learning state remains owned by `cff-cz6v` and its child tickets.
 
-## Definitions
-
-- **Atomic restore:** Restore either accepts all checkpoint state or changes no
-  live agent state.
-- **Facade:** A small public import surface that delegates to existing owners.
-- **Grounded static parameter:** A concrete compiled parameter value, including
-  plate-expanded and tied-reader values, that is not replaced by learning.
-- **Runtime checkpoint:** A snapshot of one live `RollingAgent` continuation,
-  distinct from a serialized model or reusable learning bundle.
-
 ## Notes
 
 **2026-09-01T02:23:06Z**

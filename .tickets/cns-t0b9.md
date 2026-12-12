@@ -30,11 +30,6 @@ Use supervised displacement from legal movement and build candidate assignments 
 
 The production edit/provenance interface, persistent belief migration and sparse scale engineering belong to later review of cff-cynx.
 
-## Definitions
-
-A place is a repeatable stop on a route. A proposal is an alternative assignment of observed stops to places. A held-out traversal is a reserved sequence used to score a frozen assignment.
-
-
 ## Notes
 
 **2026-11-25T18:25:11Z**

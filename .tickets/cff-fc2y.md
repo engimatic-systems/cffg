@@ -34,10 +34,6 @@ Another sound method is acceptable. Use the New factor or rule family and Runtim
 
 cff-36x7 consumes this metadata in the bounded startup runtime. Parent cff-toqa delivers the supported nonlinear planning contract; cff-wt1c later measures matched control outcomes. This ticket alone does not make a previously failing plan succeed.
 
-## Definitions
-
-Precision is the inverse covariance for a proper Gaussian. Positive semidefinite means no negative quadratic direction. A nullspace is the set of directions with no quadratic information; the informed range is its complement for a symmetric precision. A pseudoinverse inverts only nonzero directions. Dtype is numeric precision; JIT compiles a function; vmap batches it. CSTR is a continuous stirred-tank reactor.
-
 ## Notes
 
 **2026-09-25T11:26:39Z**

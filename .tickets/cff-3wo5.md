@@ -13,7 +13,6 @@ parent: cff-xjlh
 
 cffg/estimate.py: message/param bytes from arena shapes (exact, static); flops + bytes-accessed per sweep from jit lower/compile cost_analysis (defensive: may be None per backend); measured seconds/sweep via calibration run; predict(n_iters).
 
-
 ## Notes
 
 **2026-07-06T02:49:57Z**

@@ -14,7 +14,6 @@ tags: [axiom, parity, numerics]
 
 The released agent changes its Gaussian scale before computing a score. With seven context features, one origin observation and a displacement of 0.03, the mathematically unmodified Gaussian scores -11.558 nats and the released scale scores +15.697 before categorical evidence. This can reverse the -10 learning threshold. Scope the adjustment to the AXIOM experiment and preserve the original learning state.
 
-
 ## Reviewable outcomes
 
 1. Convert a model snapshot to the released inverse-Wishart scale used in expected Gaussian precision and log determinant. Compare both precisions to an independent calculation from raw natural parameters and check the exact threshold, correlated features, displaced observations and a loss of positive definiteness.

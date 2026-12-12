@@ -22,7 +22,6 @@ Read cpgh-tday, including the exact path reference, projected prediction and con
 
 Record an explicit decision after comparison. Production work needs a sound joint ledger and exact-reference cases, including sparse control support, rank changes and genuine f32. A negative comparison or decision to retain existing behavior closes the proposal without a runtime change.
 
-
 ## Notes
 
 **2026-11-28T05:20:06Z**

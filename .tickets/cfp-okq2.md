@@ -28,9 +28,6 @@ Start with DERIVATIONS D13.6 and tools/benchmark_cstr_chain.py. Architecture cha
 ## Future work
 Hybrid mixtures, loopy graphs and uncertain parameter learning require separate mathematical support.
 
-## Definitions
-An input cavity is the information arriving from the neighboring factors on the other side of an endpoint. A directed solve computes one ordered pass in each direction. A surrogate is the local Gaussian model used for the nonlinear transition.
-
 ## Notes
 
 **2026-11-22T19:47:30Z**

@@ -17,7 +17,6 @@ Solve the warm-start problem generally (Cooper 2026-07-09): parameters rarely wa
 
 Property tests per kind (stochasticity/SPD/shape/seed-reproducibility); counts-strength semantics tested; serialization + hash-erasure round trip; end-to-end compile from an init-only template (no arrays, no files); docs updated in place.
 
-
 ## Notes
 
 **2026-07-09T03:55:13Z**

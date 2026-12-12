@@ -103,23 +103,6 @@ compatible mixture decision, and the implementation tickets created by a
 positive outcome. GFE/P-substitution, new recurrence link functions, and
 whole-trajectory sampling are separate work.
 
-## Definitions
-
-- Hybrid separator: a shared belief over both a regime and continuous state,
-  including source-conditioned moments.
-- Region: a normalized belief whose factor energy and entropy have one owner.
-- EC: expectation consistency, meaning specified sufficient-statistic
-  moments agree even when the full neighboring densities differ.
-- JJ: the Jaakkola–Jordan quadratic bound on the logistic log factor.
-- Cavity: the product of other incident factors' messages at a boundary.
-- Signed Gaussian message: natural precision that may be negative while its
-  product with other messages defines a proper Gaussian belief.
-- Gauge: a coordinate change that leaves the represented belief unchanged.
-- Stationary residual: equations whose zero set is constrained stationarity
-  on the declared active support.
-- D11.15 twins: two switched priors with opposite source-conditioned means
-  but identical separate regime and Gaussian boundary moments.
-
 ## Notes
 
 **2026-09-14T00:53:37Z**

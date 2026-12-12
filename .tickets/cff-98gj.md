@@ -35,18 +35,6 @@ This changes marker selection only. Architecture row: runtime/status validation 
 - cff-csmz must explicitly run optimizer continuation and nonlinear bundle replay when changing training.
 - cff-iplr must explicitly run particle-runtime checkpoint checks when adding resampling.
 
-## Definitions
-
-- Slow marker: pytest's opt-in test classification.
-- Replay: continuing from saved state with the same next result.
-- rslds: recurrent switching linear dynamical system, a hybrid continuous/discrete model.
-- Sigma-point: a nonlinear Gaussian approximation using deterministic sample locations.
-- Oracle: an independent expected numerical result.
-- Wall time: real elapsed time including process overhead.
-- N/A: not applicable.
-
-
-
 ## Notes
 
 **2026-09-25T05:36:14Z**

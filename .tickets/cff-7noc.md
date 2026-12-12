@@ -30,10 +30,6 @@ Build on the library API, capability schema, stable element identifiers and dura
 
 The keyboard editor consumes the same review protocol and the simulator can link a failing run to a critique.
 
-## Definitions
-
-An anchor identifies an element and the revision under discussion. A cursor is the last event a client received.
-
 ## Notes
 
 **2026-11-26T21:13:28Z**

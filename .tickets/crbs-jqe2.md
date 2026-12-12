@@ -28,10 +28,6 @@ Start with two noisy outlets. Use recurring A→B→A changes with a later drift
 ## Future work
 A green pilot unlocks the fresh-seed campaign under the parent epic. Discrete switching beliefs and nonlinear continual learning of multiple unknown parameters are separate questions.
 
-## Definitions
-A development seed can inform design decisions. A held-out seed is first used after those decisions are frozen. A stationary twin experiences the same input and noise design while its transfer coefficient stays nominal. Censored recovery means the filter never recovered within the observation window. Calibration checks whether reported uncertainty matches observed errors.
-
-
 ## Notes
 
 **2026-11-23T04:27:10Z**

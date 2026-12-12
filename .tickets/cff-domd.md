@@ -30,12 +30,6 @@ Use the Runtime numerical or status invariant change path for test selection. Mo
 
 The final PR for cff-1o72 publishes the measured result and estimate. No further work is identified.
 
-## Definitions
-
-Short suite: pytest's default not-slow selection. Estimated runtime: measured suite wall time minus the measured duration of cases moved out of that selection.
-
-
-
 ## Notes
 
 **2026-09-16T00:25:03Z**

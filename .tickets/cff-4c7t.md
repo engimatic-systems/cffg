@@ -95,45 +95,9 @@ measured topology comparisons. A generic parameter-sharing abstraction for
 unrelated factor families remains outside this ticket unless a separate owner
 is created.
 
-## Definitions
-
-- **Coefficient owner:** The unique stored parameter and posterior used by one
-  or more recurrence gate positions.
-- **Continual learning:** Updating retained parameter beliefs as new sequences
-  arrive without forgetting that earlier evidence existed.
-- **Partial sharing:** A model in which some, but not all, gate positions use
-  the same coefficient owner.
-- **Point rollover:** Installing a posterior point summary as the factor
-  coefficient for a later inference run.
-- **Source-tied:** One gate coefficient shared across every source regime.
-
 ## Notes
 
 **2026-08-10T03:20:00Z**
-
-Wiggle-audit retained candidates and intended meanings: canonical=the unique
-owner-index representation; end_to_end=cff-9vab's builder-through-fit workflow;
-fixed=fixed-coefficient message parity; generic=an explicitly excluded
-cross-family abstraction; preserve=source-specific behavior or owner identity;
-public=the recurrence readout and construction API; same=one owner identity or
-the same gate across sources; support=the enumerated ownership forms;
-remaining=unrelated factor sharing excluded; approximate=the named point
-rollover; sufficient=owner-reduced natural statistics; evidence=posterior data
-accumulated across sequences; exact=owner membership, single update counting,
-or literal zero; match=bounded agreement with the pooled reconstruction;
-oracle=the named collapse or compatibility authority; sound=another method
-satisfying outcomes; test and validate=the checkpoint pairs and structural
-owner checks; accumulate and exposure=posterior-statistic operations;
-fit, infer, and learn=the named `fit_rslds`, fixed-run, and continual-update
-workflows; learnable and rollover=the existing project contracts extended here;
-scale=the named dtype or `K=32` case; can=posterior divergence when parameters
-are merely copied; may=optional partial sharing/method; explicit_owner=one
-coefficient owner in the model; all, any, every, and only=the locally named
-sharing sets, migrations, uses, and recurrence-only oracle; current, existing,
-and later=the checkpoint/rule baseline or ordered future inference run.
-Capability owner: cff-4c7t owns recurrence gate identity, pooled statistics,
-and their fitting/continual-learning consumers. Intelligible-ticket review:
-complete.
 
 Classification-note additions: complete=the source-to-owner map and consumer
 set enumerated by the criteria; check=the structural, checkpoint, or statistic

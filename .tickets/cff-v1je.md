@@ -13,7 +13,6 @@ parent: cff-olvl
 
 models/gridworld.py via build_rollout: K cells, L/S/R shifts, noisy-identity A, goal prior on far cell. Tests: agent walks to goal within budget, belief tracks true position, checkpoint round-trip resumes identically.
 
-
 ## Notes
 
 **2026-07-06T01:37:12Z**

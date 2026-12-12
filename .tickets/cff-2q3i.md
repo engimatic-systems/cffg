@@ -31,11 +31,6 @@ Another sound selection is acceptable. This affects test selection and uses the 
 
 - cff-u9un records and publishes this adjustment in a separate commit beside its integration result.
 
-## Definitions
-
-The short suite is the default not-slow pytest selection. An opt-in slow test runs when explicitly selected; its assertions are not deleted.
-
-
 ## Notes
 
 **2026-09-25T09:56:03Z**

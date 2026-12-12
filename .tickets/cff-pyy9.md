@@ -430,60 +430,6 @@ boundaries, not implied follow-up commitments. A later request for either
 capability requires a separate ticket with its own derivation, scaling limits,
 and evidence.
 
-## Definitions
-
-- **BFE**: Bethe free energy, assembled from node-local terms and edge-entropy
-  corrections.
-- **GFE**: generalized free energy, the P-substituted objective used for active
-  inference.
-- **Hierarchy**: two coupled probabilistic models whose states update on
-  different clocks.
-- **Parent level**: the slow categorical model that supplies the child's
-  transition-regime belief.
-- **Child level**: the faster model that executes several environment ticks
-  during one parent period.
-- **Flat agent**: the comparison agent that models no slow parent regime.
-- **Inter-level boundary**: the named pair of ports through which parent and
-  child exchange log messages.
-- **Empirical prior**: a prior supplied by another inferred belief rather than
-  a fixed parameter table.
-- **Cavity message**: an outbound message with the recipient's incoming message
-  removed so the recipient does not count its own information twice.
-- **Temporal thickness**: the positive integer number of child environment
-  ticks in one parent period.
-- **Environment tick**: one executed action-and-observation transition in the
-  modeled world.
-- **Inference iteration**: one optimization update that does not itself create
-  an observation.
-- **Posterior rollover**: an explicit transfer of a completed period's
-  posterior into the next period's prior.
-- **Joint ledger**: the coupled model's node-local free-energy terms plus its
-  edge-entropy corrections.
-- **Goal hyperprior**: a Dirichlet belief over goal statistics that is updated
-  between completed trials.
-- **Contingent policy**: a mapping from possible observation histories to later
-  actions.
-- **Open-loop action sequence**: a sequence fixed before future observations
-  are known.
-- **Observation branch**: one policy-tree branch associated with a possible
-  future categorical observation.
-- **Branch depth**: the number of future observation points represented in the
-  policy tree.
-- **Depth-two policy tree**: a policy template with two future observation
-  branch points.
-- **Sophisticated inference**: planning over policies that condition actions on
-  future observations; this ticket implements only its bounded template form.
-- **Commitment fixture**: a task in which a later action mapping must be chosen
-  before another inference call.
-- **Direct enumeration**: an independent calculation that sums every state,
-  observation, and action case in a tiny model.
-- **RunStatus**: the runtime classification for convergence, budget exhaustion,
-  divergence, or infeasible support.
-- **Structure hash**: the deterministic identifier of serialized model
-  structure, excluding relocatable parameter paths.
-- **Hostile-scale case**: a fixture at least ten times larger than the smallest
-  matching oracle along the dimension named by its acceptance criterion.
-
 ## Notes
 
 ### 2026-08-07 — Historical evidence and rewrite audit
@@ -571,8 +517,6 @@ Retained candidate meanings:
   repository is meant.
 - `later`: an action or request occurs after the earlier event named in the
   sentence.
-
-Intelligible-ticket review: complete.
 
 **2026-11-25T06:31:40Z**
 

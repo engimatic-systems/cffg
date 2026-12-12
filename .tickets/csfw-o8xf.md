@@ -29,11 +29,6 @@ Use the New factor or rule family change path for integration checks across temp
 
 The parent epic retains its long-horizon, plate and diagram prerequisites and its broader coverage audit. This witness grants no additional semiring or GFE capabilities.
 
-## Definitions
-
-A table factor forbids every pair absent from its list. A bundle contains a declarative graph and the arrays it references. Arenas are the numerical arrays and address plans rebuilt when that graph is compiled.
-
-
 ## Notes
 
 **2026-11-28T14:54:08Z**

@@ -25,10 +25,6 @@ The architecture change path is Studio model editing and experiments. Check the 
 ## Future work
 No further work is identified.
 
-## Definitions
-A stop is one narrated view. A plate is a repeated graph fragment with its own canvas.
-
-
 ## Notes
 
 **2026-11-28T00:51:11Z**

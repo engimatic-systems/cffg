@@ -22,7 +22,6 @@ New factor or rule family and Runtime numerical or status invariant apply. Repre
 
 JIT/vmap and scalar results match an independent interval integration in both precisions from 1 to 32 coordinates. Preserve separated cells, vacuous inputs and structural zeros, reject occupied-cell overflow and forward/inverse collapse without a partial output. Report impossible, improper, numerical and overflow separately. Compute log mass and differential entropy on proper finite support. No covariance floor or Gaussian replacement. Serialization and graph scheduling belong to the integration ticket.
 
-
 ## Notes
 
 **2026-11-28T06:18:24Z**

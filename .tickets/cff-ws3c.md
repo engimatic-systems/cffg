@@ -102,17 +102,6 @@ These suggestions are optional. An implementer may choose another sound method.
 `cff-cj5h`, and `cff-wbhu` remain independent readout, diagnostic, and
 performance consumers.
 
-## Definitions
-
-- **Facade:** The public compatibility/orchestration layer above focused
-  internal owners.
-- **Lifecycle owner:** State initialization, observation binding, or specialized
-  stochastic preparation without convergence decisions.
-- **Run strategy:** One explicit internal control algorithm returning typed
-  termination facts to `Engine.run`.
-- **Status authority:** The sole public owner that constructs `RunStatus` and
-  `RunResult` from typed facts for both Engine and Colony.
-
 ## Notes
 
 **2026-09-10T09:26:46Z**

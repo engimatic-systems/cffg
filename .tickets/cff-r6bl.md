@@ -143,29 +143,6 @@ for non-discrete arenas; this ticket's direct benchmark accounting neither
 implements nor validates that API. `cff-ahps` remains the downstream roadmap
 epic.
 
-## Definitions
-
-- **Bethe free energy:** The factor-graph objective reported by the engine and
-  used as a convergence signal.
-- **Cache key:** The structural and execution attributes that determine whether
-  a compiled executable can be reused safely.
-- **Cold compile:** Construction and compilation measured in a fresh process
-  without a reusable executable from an earlier run.
-- **Generic path:** The existing execution route that lowers each factor and
-  schedule stage without the rSLDS-specific compact representation.
-- **Hostile input:** A sparse-support, improper, float32, or uncomfortable-scale
-  case required by the numerical robustness contract.
-- **Lowering:** Conversion of the compiled factor graph and schedule into JAX
-  operations before executable compilation.
-- **Peak resident memory:** The largest amount of physical memory attributed to
-  the benchmark process.
-- **rSLDS:** Recurrent switching linear dynamical system, whose regime
-  transition depends on the continuous latent state.
-- **Support certificate:** The runtime result of checking whether exact-zero
-  probability constraints remain feasible.
-- **Warm inference:** Repeated inference after the executable has already been
-  compiled.
-
 ## Notes
 
 **2026-08-08T16:13:45Z**
@@ -174,16 +151,12 @@ Rewrite handoff, 2026-08-08. cff-r6bl owns the measured cold rSLDS path from mod
 
 Legend: prerequisite --> dependent
 
-    [~] cff-twzc (ready) --> [~] cff-y4nx (blocked) --> [ ] cff-r6bl
+[~] cff-twzc (ready) --> [~] cff-y4nx (blocked) --> [ ] cff-r6bl
 
-    Parallel linked work: [ ] cff-yl0a (ready)   [ ] cff-wbhu (ready)
+Parallel linked work: [ ] cff-yl0a (ready)   [ ] cff-wbhu (ready)
     Roadmap parent: cff-ahps
 
 The tk dependency records are authoritative. Validation used the bounded historical slice, two bounded scans, tk dep tree, tk ready, tk blocked, tk dep cycle, and git diff --check. Retained scan candidates and meanings: canonical=literature_standard; fixed=constant_parameter; generic=model_general existing path; preserve=semantic_invariant; public=documented_contract; reusable=compiled_artifact reuse; same=equivalent_configuration or value_equality; expose=explicit denial of an agent-facing public API; implement=planned_work or internal_component wiring; support=probability_support or runtime support check; complete=ticket-review completion marker; ready=dependency_ready; remaining=preserved_state or deliberately_excluded_work; close=acceptance_completion evidence; certify=runtime_certificate; check=automated_check or support guard; converge=runtime_status_criterion; estimate=resource_estimator; evidence=provenance_artifact; exact=literal_zero_or_support; match=tolerance_parity; parity=behavioral_parity; robust=the AGENTS.md numerical contract; sound=reasonable_judgment; test=test_artifact or automated_execution; validate=component_validation; fit=the delegated observed-only workflow; infer=fixed-parameter state inference; learn=runtime learned-parameter input; performance=the ticket category covering named cold, warm, and memory metrics; scale=domain_size; speed=cold_latency or named arena growth bound; can=theoretical safe cache reuse; may=permission for an alternative method or linked reuse; explicit_owner and named_ticket_handoff=the ticket or component named in each sentence; any=universal accepted-boundary set; only=the observed-only phase boundary; existing=predates_change. Capability ownership was checked separately. Intelligible-ticket review: complete.
-
-**2026-08-08T16:16:48Z**
-
-Intelligible-ticket review: complete.
 
 **2026-08-08T18:12:00Z**
 
@@ -191,9 +164,9 @@ Readiness resolution, 2026-08-08. Acceptance speed and regression ratios now com
 
 Legend: prerequisite --> dependent
 
-    [ ] cff-r6bl (ready) --> [ ] cff-ahps
+[ ] cff-r6bl (ready) --> [ ] cff-ahps
 
-    Parallel linked work: [ ] cff-yl0a   [ ] cff-wbhu
+Parallel linked work: [ ] cff-yl0a   [ ] cff-wbhu
 
 The prior retained-candidate classifications remain applicable; additions and changed readings are n_a=the estimator surface delegated to `cff-j7mm`, correct=public-estimator correctness, generic=the freshly measured pre-optimization path, same=the controlled benchmark configuration, exact=literal support/status equality, match and parity=the stated dtype-derived comparisons, and ready=dependency readiness after removing `cff-y4nx`. Capability ownership was checked separately. Intelligible-ticket review: complete.
 
@@ -212,10 +185,6 @@ Measured gates: at T=100, 1,000, and 10,000, generic setup medians were 2.674, 1
 Profiler artifacts: generic d7448a4bd77581f533bc6b9a3e5ac9d68fdf7d618a0e4c79865c5f8fec9f0a4b and indexed f67bf0e57e9f4ff231d28312e69b42910213dae0021266399a793f38692592bd. At T=1,000 under cProfile, old validation consumed 17.372 cumulative seconds and 8,992 Template.degree calls consumed 17.220; neither appears among the indexed top cumulative costs.
 
 Short semantic anchors remain on the unchanged execution path: test_rslds_tier_matches_tiny_exact_oracle_and_rolls_all_parameters covers float32, an independent quadrature oracle, observation binding, and all rollover parameter families; test_flood_and_mixed_schedules_reach_the_same_bound_root covers schedule parity; test_exact_zero_support_is_preserved covers literal support; test_vacuous_and_improper_drive_are_loud_after_transient_flooding covers improper and non-finite failure; parameter, structure-hash, shape-validation, dtype, and doctored-schedule tests cover dynamic values and incompatible structural boundaries. New tests test_validation_builds_one_incidence_index and test_rslds_compiler_reuses_validation_incidence prevent per-variable rescans. Final validation at proposed head ca295f9: uv run python tools/dashboard.py --run-suite passed 1,336 tests with 39 slow tests deselected and 0 failures; pytest 509.06 seconds, dashboard wall 516.624 seconds. Long timing remained external. Accepted boundaries are CPU/x64, the named rSLDS shape and auto schedule, one instance, and static shape-specific executables; cff-yl0a and cff-wbhu retain broader fusion/device-loop work, and cff-j7mm retains the public non-discrete estimator.
-
-**2026-08-09T15:30:41Z**
-
-Post-handoff wiggle audit, 2026-08-09. The current scan retained 49 candidates and 259 occurrences. Earlier classifications remain applicable. Candidate meanings across the ticket are: canonical=literature-standard named rSLDS; fixed=constant supplied parameter or predetermined budget; generic=the pre-index model-general route; integrate=the aspirational external LLM/exomemory integration; n_a=the estimator delegated to cff-j7mm; preserve=semantic invariant or literal support preservation; public=documented API contract; reusable=shape-safe compiled executable reuse; same=controlled configuration or value equality; expose=explicit absence of a public agent boundary; implement=internal wiring or planned work; support=probability support or runtime support check; complete=artifact or acceptance completeness; ready=executable or dependency readiness; remaining=preserved state or delegated work; close=ticket acceptance completion; certify=runtime certificate; check=automated check or support guard; converge=runtime status criterion; correct=public estimator correctness; estimate=resource estimator; evidence=provenance artifact; exact=literal support, status, or value equality; match=dtype-scaled comparison; oracle=independent analytical reference; parity=behavioral equivalence under the named protocol; pass=automated test or registered gate; robust=the AGENTS.md numerical contract; sound=bounded implementer judgment; test=automated execution or artifact; validate=component or artifact validation; fit=observed-only parameter fitting; infer=hidden-state inference; learn=runtime learned-parameter input; rollover=between-trial point-parameter installation; performance=the named setup, inference, and memory measures; scale=horizon or domain size; speed=the named setup ratio; can=demonstrated safe capability; may=optional method or linked reuse permission; should=methodological recommendation; explicit_owner=the component or ticket named in its sentence; named_ticket_handoff=the named owner transfer; all=the locally enumerated workers, paths, arrays, or families; any=the universal accepted-boundary set; at_least=the inclusive 5x threshold; every=each member of the locally listed comparison set; only=the observed-only or ticket-scope boundary; existing=the route or contract that predates this change. Capability ownership was checked separately: core validation owns the port invariant, compile_template owns transient arena grounding indexes, Engine and factor rules remain unchanged, the sibling harness owns performance/parity evidence, cff-yl0a and cff-wbhu own broader execution optimization, and cff-j7mm owns the public estimator. Intelligible-ticket review: complete.
 
 **2026-08-09T15:31:28Z**
 

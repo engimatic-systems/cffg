@@ -30,11 +30,6 @@ Start with the two-factor public fixture recorded in the linked notes. A correct
 
 The AXIOM prior-mixture learner car-9ccf can use its own centered path. Establish the dependency before extending this ticket to an AXIOM pixel-regression implementation.
 
-## Definitions
-
-A posterior scale is the matrix that carries evidence about noise in the Gaussian conjugate posterior. NIW learns a mean and covariance. MNIW learns linear-regression coefficients and noise covariance. A cross-covariance measures how input and output vary together.
-
-
 ## Notes
 
 **2026-11-24T02:39:18Z**

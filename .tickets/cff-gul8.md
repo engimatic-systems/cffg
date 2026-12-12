@@ -199,40 +199,6 @@ Extend focused engine tests or add one narrowly named EIG test file. Use direct 
 
 No downstream ticket receives work from this ticket. Ticket cff-cj5h remains its prerequisite and owns the GFE objective diagnostic, not predictive DATA-port EIG. Batched or Colony readouts, sensing-cost optimization, automatic port choice, loopy approximations, VMP approximations, GFE-composite paths, unsupported constraint paths, and continuous-domain information measures have no ticket owner in this handoff and require separate tickets before implementation.
 
-## Definitions
-
-- **Acyclic component:** A connected part of the factor graph with no cycle, so every two nodes have one path between them.
-- **Belief propagation (BP):** Message passing that forms a factor belief from the factor and its incoming messages. On a tree with sum-product rules, the resulting beliefs are exact marginals of the represented distribution.
-- **Candidate DATA port:** A named sensor boundary supplied to `Engine.eig` for evaluation.
-- **Connected component:** A maximal set of graph nodes and edges joined by paths.
-- **DATA port:** A boundary edge where runtime observation evidence enters the graph.
-- **Dtype:** A numeric storage type such as float32 or float64.
-- **Expected information gain (EIG):** Before observing a candidate, the mathematical expectation of how much that observation will reduce uncertainty about the query. In this ticket it equals query-candidate mutual information.
-- **Free-energy ledger:** The engine's decomposition of Bethe or generalized free energy into reviewable terms.
-- **Generalized free energy (GFE):** The active-inference objective that combines model evidence, preferences, and epistemic terms under P-substitution constraints.
-- **GFE composite:** The compiled group of factors and constraints that implements one GFE update.
-- **Glimpse policy:** A decision rule that selects which sensor or input region to observe next.
-- **Improper message:** A message that cannot participate in a finite normalized belief, including an all-log-zero categorical message.
-- **JAX:** The array and compiled numerical computing library used by the engine runtime.
-- **Literal probability zero:** A category excluded from support and represented in log space by the runtime's zero-probability value.
-- **Max-product inference:** Message passing that selects maximum-scoring assignments instead of summing probability mass.
-- **Missing observation:** A DATA-port message installed by `Engine.init_state()` or by binding `None`; it adds no observation evidence.
-- **Mutual information (MI):** `I(Q;Y) = sum q(Q,Y) log(q(Q,Y) / (q(Q)q(Y)))`, measured here in nats.
-- **Naive Bayes:** A model in which candidate observations are conditionally independent given one class variable.
-- **Natural-log units:** Information measured with the natural logarithm; one such unit is a nat.
-- **Node belief:** The normalized joint belief over the variables incident on one ordinary factor.
-- **Ordinary factor:** A compiled factor handled by the registered BP rule rather than by a VMP update, GFE composite, or constraint-specific solver.
-- **Parameter carrier:** A discrete-shaped edge that stores a parameter table and does not represent a categorical random variable.
-- **Predictive port information:** Mutual information between a query variable and a missing observation before that observation is bound.
-- **Query edge:** The named discrete edge whose uncertainty the caller wants a candidate observation to reduce.
-- **Separator edge:** An internal variable shared by adjacent factors on the unique path between the query edge and a candidate port edge.
-- **Sum-product inference:** Message passing that sums probability mass to compute marginal beliefs.
-- **Support:** The assignments with nonzero probability.
-- **Tree-local:** Restricted to a query and candidate joined through an acyclic factor-graph component.
-- **Vacuous message:** The multiplicative identity message, which contributes no evidence.
-- **Variational message passing (VMP):** Message passing under a declared mean-field factorization rather than the exact tree joint distribution.
-- **Version 1:** The capability boundary delivered by this ticket.
-
 ## Notes
 
 **2026-08-07**
@@ -244,10 +210,6 @@ Evidence and source preservation:
 - `docs/ARCHITECTURE.md` states that ordinary discrete BP node beliefs on trees are exact and that GFE composites are not included in `Engine.node_beliefs`.
 - Closed ticket cff-4oq8 supplies the repository's independent normalized-joint MI oracle pattern and hostile-input precedent. It measured cue MI of 0.3681 nats and distractor MI of zero in its separate behavioral task.
 - Closed tickets cff-fxmj and cff-hp3y explain why an engine readout must not reuse a GFE objective term as though it were arbitrary predictive mutual information.
-
-Retained wiggle candidates after the 2026-08-07 bounded scan (candidate -> intended meaning): preserve -> literal probability-zero value identity or semantic preservation of the historical ticket claim; public -> the documented `Engine.eig` contract available to downstream callers; register -> runtime BP-family dispatch; reusable -> internal topology reuse or the prohibited reuse of a GFE objective term; same -> equal sensing-budget configuration or one shared readout implementation; available -> a callable readout input present at the pinned repository commit; implement -> planned ticket work or the defined operation of a GFE composite; support -> the explicitly accepted graph boundary or nonzero probability assignments; complete -> ticket-review completion in the exact marker; deliver -> the version 1 ticket promise; remaining -> cff-cj5h continuing as the recorded prerequisite; approximate -> named loopy or VMP approximation methods outside version 1; close -> administrative completion of the named historical tickets; check -> an automated numerical check; converge -> the `RunStatus.CONVERGED` state used for route comparison; estimate -> the repository resource estimator; evidence -> empirical acceptance material or observation data entering a DATA port, as selected by the sentence; exact -> exact tree inference, exact shared-variable semantics, literal-zero arithmetic, or the absence of an applicable change-path row; oracle -> an independently implemented numerical reference; pass -> the act of sending messages in the definition of a named message-passing method; robust -> compliance with the repository numerical-robustness contract; sound -> an alternative method that satisfies every acceptance outcome; test -> an automated executable check; infer -> the named sum-product, max-product, or active-inference method; learnable -> the repository's declared learnable-parameter feature category; scale -> domain size in the 64-state and 64-port fixture; small -> the binary direct-enumeration fixture; can -> the application is able to observe one sensor; expected -> mathematical expectation; intended -> the declared absence of specified repository changes; may -> permission to choose an alternative method; should -> the map records that no normative ticket sentence retains this candidate; will -> the ticket's promised future readout or the mathematical future observation in the EIG definition; explicit_owner -> this ticket owns predictive port EIG, cff-cj5h owns the GFE diagnostic, and unassigned extensions have no ticket owner; named_ticket_handoff -> cff-cj5h is the concrete prerequisite owner of the GFE diagnostic; all -> every log entry in an all-log-zero message; any -> every tolerance or correction, or an unrestricted optional implementation correction; at_least -> an inclusive minimum candidate count; every -> each member of the locally named candidate, factor, result, or outcome set; current -> the named current/legacy checkpoint review pair; existing -> arena metadata present before this ticket's implementation; read -> machine access to one `State`.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T04:28:29Z**
 

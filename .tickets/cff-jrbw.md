@@ -93,17 +93,6 @@ These suggestions are optional. An implementer may choose another sound method.
 `cff-gl89` extracts objective accounting after execution, schedules, lifecycle,
 and every run-control strategy have named owners.
 
-## Definitions
-
-- **ExactRunStrategy:** The owner of existing exact two-pass inference control.
-- **OuterTrustRegionStrategy:** The owner of existing deterministic outer
-  globalization and acceptance control.
-- **Strategy outcome:** Internal state, traces, and termination facts returned
-  to `Engine.run` without constructing a public status.
-- **Kernel-plan provider:** The owner that reuses or creates the derivative
-  kernels for a particular outer-coordinate chart and hard message positions,
-  then supplies that call's runtime context separately.
-
 ## Notes
 
 **2026-09-10T07:04:26Z**

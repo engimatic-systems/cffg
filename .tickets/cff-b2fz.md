@@ -29,10 +29,6 @@ The implementer may choose another sound method. Use the New IR field change-pat
 
 This follows cff-xabn and removes its expand-before-composition limitation. No other future work is identified.
 
-## Definitions
-
-A compact plate stores one fragment plus copy dimensions and wiring rules. Expansion materializes the individual copies. A tied blob is shared by copies; a per-copy blob is owned separately by each copy.
-
 ## Notes
 
 **2026-11-28T04:18:18Z**

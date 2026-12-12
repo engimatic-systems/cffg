@@ -44,12 +44,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 
 No additional future work is identified within this ticket; the completed outcome contributes to epic cff-xa6z.
 
-## Definitions
-
-Ablation: a comparison changing one component. Compute budget: allowed time or computational resources. Microbenchmark: timing one defined operation. Oracle: independent mathematical reference.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-11-22T03:38:43Z**

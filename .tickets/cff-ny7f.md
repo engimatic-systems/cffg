@@ -90,21 +90,6 @@ These suggestions are optional. An implementer may choose another sound method.
 `cff-nyad` extracts schedule and propagation construction around these
 executors. `cff-wbhu` remains the separate compiled-loop performance owner.
 
-## Definitions
-
-- **ExecutionDelta:** Typed messages or internal values produced by one plan
-  update, together with local solver facts before control classifies the run.
-- **Rule-call owner:** The only runtime owner that translates one compiled plan
-  into a call to its existing mathematical rule.
-- **State-array view:** The smallest immutable selection of message, belief,
-  observation, and parameter arrays needed by an executor.
-- **Transport adapter:** The code that reads/writes arrays or scan registers
-  according to a compiled plan, without choosing mathematical input meaning.
-- **Pytree:** A JAX-recognized nested structure whose numerical leaves are arrays.
-- **Dirichlet parameter edge:** An edge representing uncertainty about a
-  probability vector or conditional-probability table; it carries prior
-  concentrations and fractional observation counts, not categorical log messages.
-
 ## Notes
 
 **2026-09-09T03:29:39Z**

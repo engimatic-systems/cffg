@@ -25,9 +25,6 @@ Integrate from the published main tip. The architecture change paths concern num
 ## Future work
 The full AXIOM benchmark remains deferred per Cooper’s previous decision. Independent backlog work follows this merge.
 
-## Definitions
-A branch tip is the last commit on a branch. A centered statistic summarizes variation around a mean without subtracting two large raw moments.
-
 ## Notes
 
 **2026-11-28T03:45:11Z**

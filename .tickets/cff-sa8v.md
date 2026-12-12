@@ -13,7 +13,6 @@ parent: cff-olvl
 
 cffg/agent.py: two engines total regardless of episode length — plan(past=0,steps=H) + filter(past=1,steps=1). act: plan from current belief d -> MAP/sample control; observe: filter update re-anchors d (the constraint flip + slide). Optional Dirichlet A-learning per tick (counts -> elog/counts param swap). Checkpoint = belief + counts + tick to npz; restore resumes identically.
 
-
 ## Notes
 
 **2026-07-06T01:37:12Z**

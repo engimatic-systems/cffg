@@ -38,12 +38,6 @@ Inspect mixg.py forward/backward/_collapse, gauss.py Schur projection and efrule
 
 - cff-ectw consumes this arithmetic repair before selecting initialization and default retry behavior.
 
-## Definitions
-
-Rank is the number of independent informed directions. A Schur complement eliminates Gaussian variables. A covariance is proper only when positive definite. Moment collapse replaces a mixture with a Gaussian having the same first two moments. A branch placeholder is a finite dummy matrix used only to keep an unselected compiled branch safe. JIT is compiled execution; vmap batches instances; dtype is numeric storage precision.
-
-
-
 ## Notes
 
 **2026-09-25T07:28:04Z**

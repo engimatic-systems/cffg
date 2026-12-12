@@ -78,15 +78,6 @@ These suggestions are optional. An implementer may choose another sound method.
 
 `cff-ii9t` extracts ordinary iterative run control and public status inputs.
 
-## Definitions
-
-- **Lifecycle:** Initialization, data binding, and prepared stochastic state
-  before iterative inference chooses a termination result.
-- **Prepared stochastic state:** Mu3 cache/moment/key information ready for an
-  epoch without consuming an extra key.
-- **Status authority:** The public owner that turns internal termination facts
-  into `RunStatus` and `RunResult`.
-
 ## Notes
 
 **2026-09-10T03:44:02Z**

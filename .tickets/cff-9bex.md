@@ -181,29 +181,6 @@ The concrete five-connection case is `gaussian_linear`, with two structural role
 - Edge bundling, spline routing, and interactive drag constraints are outside this deterministic monochrome SVG contract.
 - A global optimizer is outside this ticket unless a later fixture proves the bounded rectilinear candidate set cannot find an available route.
 
-## Definitions
-
-- **High-degree factor**: a factor box with five or more structural, port, or parameter wire endpoints.
-- **Structural wire**: a wire joining two factor roles.
-- **Port wire**: a one-factor wire ending at a DATA, PRIOR, GOAL, or GLUE terminal.
-- **Blob-backed parameter wire**: a one-factor wire ending at a POINTMASS terminal for a named blob.
-- **Elastic endpoint**: a port or blob-backed parameter endpoint whose exterior route may lengthen or bend to use an available side.
-- **Claimed side**: the left, right, upper, or lower box boundary assigned to one factor role.
-- **Unused side**: a box side not yet claimed during the ordered assignment pass.
-- **Anchor**: the exact boundary coordinate at which one role's wire meets its factor box.
-- **Outward direction**: the half-line from an anchor away from the owning box, perpendicular to the claimed side.
-- **Open box interior**: the rectangle strictly inside a factor boundary; boundary points are excluded.
-- **Incident factor**: a factor named by one of a wire's `NodeEnd` values.
-- **Non-incident factor**: a factor with no endpoint on the wire being checked.
-- **Rectilinear path**: a polyline whose nonzero segments are horizontal or vertical.
-- **Outward stub**: the first exterior segment from an anchor before a route turns.
-- **Obstacle**: a factor's open box interior, which an external wire route must not enter.
-- **Internal leader**: a `Path(kind="internal")` joining a factor boundary to an internal bead or dome.
-- **Intersection oracle**: the automated segment/rectangle predicate that decides the external routing invariant.
-- **Compression level**: one of presentation levels 0 through 4, which changes box dimensions and variational detail.
-- **Golden SVG**: a committed exact SVG string used as a deterministic regression artifact.
-- **Layout stability**: value equality of named scene geometry before and after an unrelated graph extension.
-
 ## Notes
 
 **2026-08-08T05:18:55Z**
@@ -219,8 +196,6 @@ Final current-scan totals after this note: 38 candidates and 169 occurrences.
 Complete candidate mapping: end_to_end -> component_chain; fixed -> pinned_artifact; n_a -> structurally_irrelevant; preserve -> semantic_invariant; register -> metadata_declaration; reusable -> code_reuse or evidence_reuse; same -> object_identity or shared_category; available -> theoretically_obtainable; implement -> planned_work or primitive_exists; provide -> ticket_promise or evidence_supply; support -> probability_support; complete -> ticket_scope_complete; deliver -> primitive_delivered; land -> repository_change_present; remaining -> preserved_state; close -> work_item_completion; check -> automated_check; evidence -> automated_test_result or empirical_support; exact -> identifier_precision, literal_zero_or_support, mathematical_no_approximation, or bitwise_or_value_identity; oracle -> test_artifact; pass -> tests_succeed or non_test_check_succeeds; robust -> hostile_numeric_survival; stable -> unchanged_state; test -> test_artifact or automated_execution; validate -> acceptance_validation; scale -> domain_size; can -> possibility or theoretical_capability; may -> permission or possibility; explicit_owner -> current_ticket_owner, named_ticket_owner, or component_or_actor_owner; named_ticket_handoff -> concrete_current_owner; all -> enumerated_subset_exhaustive; any -> universal; every -> named_class_distributive; only -> temporal_gate; current -> repository_at_reference; existing -> predates_change or unanchored_presence; later -> future_scope; read -> machine_access.
 
 Each retained occurrence is bounded by a named side, endpoint class, role, factor signature, coordinate, rectangle predicate, compression level, fixture, golden, file, command, commit, ticket, or scope exclusion. Capability owners: cff-9bex owns side assignment, anchors, and external paths; cff-bxk4 owns Gaussian notation and continuous terminal marks; cff-x5lv owns parameter-label text, extents, staggering, and label-collision bounds; core IR owns model structure; SVG owns final path serialization.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T04:17:53Z**
 

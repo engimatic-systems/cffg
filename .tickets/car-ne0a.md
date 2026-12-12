@@ -31,10 +31,6 @@ First qualify the policy search on injected predictive kernels with exact small-
 
 The separate cff-pyy9 roadmap branches a future decision on a hypothetical observation. AXIOM samples whole fixed action strings. Joint NIW parameter sampling (cff-21vm) and Colony optimization can be pursued on their own evidence.
 
-## Definitions
-
-A proposal is the distribution used to suggest action strings. An elite is a high-scoring candidate used to improve the proposal. Discounting gives less weight to later rewards. A random key makes one stream of draws reproducible.
-
 ## Notes
 
 **2026-11-24T05:16:09Z**

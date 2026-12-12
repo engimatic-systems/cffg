@@ -28,11 +28,6 @@ Use the Runtime numerical or status invariant row of docs/ARCHITECTURE.md for th
 
 Independent of the closed-loop pilot. No change to max-product inference is needed for this finding.
 
-## Definitions
-
-Max-product searches for a most likely joint assignment. A Bethe or generalised free energy scores beliefs; the two numbers have different meanings.
-
-
 ## Notes
 
 **2026-11-22T02:02:35Z**

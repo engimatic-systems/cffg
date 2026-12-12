@@ -31,11 +31,6 @@ Reuse the reference protocol and its independently checked 1,001-action example.
 
 The campaign owner runs the actual games, signs the qualification receipt and archives completed results under cao-srin.
 
-## Definitions
-
-A return sums actual rewards over a run, including episode boundaries. A trailing mean averages the latest 1,000 actions. A seed fixes a model or game random stream.
-
-
 ## Notes
 
 **2026-11-24T14:58:38Z**

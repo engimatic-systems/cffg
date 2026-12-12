@@ -31,11 +31,6 @@ The architecture change paths are Learnable or checkpoint feature and Runtime nu
 
 car-9ccf consumes this timing decision for mixed learning. The Gameworld reproduction in car-zieb can choose its working precision and budget once it has the same-workload comparison. Compact checkpoint I/O has a separate owner.
 
-## Definitions
-
-A low word stores the fraction lost when a number rounds in its working precision. A responsibility is an observation’s fractional assignment to a component. JIT compiles a function, and a scan applies it repeatedly inside one compiled call.
-
-
 ## Notes
 
 **2026-11-24T05:50:46Z**

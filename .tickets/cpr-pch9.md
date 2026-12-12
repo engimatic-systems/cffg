@@ -28,11 +28,6 @@ There is no package facade row in the architecture change-path index. Check the 
 
 Independent of the closed-loop pilot. No wider expansion of the root package API is required.
 
-## Definitions
-
-A facade is a supported access point for public objects. Lazy loading imports a submodule only when someone uses it.
-
-
 ## Notes
 
 **2026-11-22T02:02:35Z**

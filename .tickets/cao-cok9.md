@@ -30,11 +30,6 @@ Use the runtime numerical or status invariant row of the architecture change-pat
 
 The integration owner will run the corrected short suite at the final head and record the actual duration.
 
-## Definitions
-
-A parameter choice is one set of inputs to a test function. An opt-in test uses pytest’s slow marker and runs when explicitly selected.
-
-
 ## Notes
 
 **2026-11-24T06:47:55Z**

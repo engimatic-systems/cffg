@@ -19,7 +19,6 @@ Architecture change path: Studio model editing and experiments. All hover and fo
 ## Future work
 New approved entries use the same display rule.
 
-
 ## Notes
 
 **2026-11-27T10:52:31Z**

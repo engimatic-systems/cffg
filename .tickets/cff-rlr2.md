@@ -12,7 +12,6 @@ assignee: coopwilliams
 
 Compiler (grounding + PGMax-style arena layout), rule registry with BP/VMP for Cat/Dir/equality/TM, flooding VM with FE ledger. Acceptance: BP marginals match enumeration on CSP tier; smoothing matches exact forward-backward on HMM tier; step is vmap-compatible (Equinox state, filter_jit).
 
-
 ## Notes
 
 **2026-07-05T22:49:06Z**

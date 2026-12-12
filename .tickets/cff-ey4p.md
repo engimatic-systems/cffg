@@ -17,7 +17,6 @@ DISCOVERED during cff-hp3y Hallway rerun (2026-07-10). agent.py converts the rol
 
 Use a dtype-derived floor or explicit exact-zero log representation with its invariant documented; sparse/zero belief remains semantically zero without warnings; float32 and float64 agent act/observe paths stay finite where the model is feasible; uncomfortable state cardinality regression; no behavior change for full-support float64 beliefs.
 
-
 ## Notes
 
 **2026-07-27T02:58:42Z**

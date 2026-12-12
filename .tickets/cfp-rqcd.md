@@ -28,11 +28,6 @@ Use tk ready, blocked and dep tree --full. Ticket-only change. Runtime execution
 
 Execution stays in the tickets linked in the handoff below.
 
-## Definitions
-
-A closed loop feeds each action to the simulator and plans again from the resulting observation.
-
-
 ## Notes
 
 **2026-11-22T01:02:26Z**

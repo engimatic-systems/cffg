@@ -81,30 +81,11 @@ agent replay; and `cff-ahps` owns future learning families. Those tickets must
 reuse this contract when they save declared model learning, but this epic does
 not absorb their runtime state.
 
-## Definitions
-
-- **Committed learning boundary:** A point after an atomic posterior update and
-  point-parameter installation, with no partly applied statistic update.
-- **Current posterior:** The hyperparameters after all learning evidence
-  accepted before the bundle was saved.
-- **Immutable prior:** The original hyperparameters used by replacement updates
-  and retained unchanged throughout a learning session.
-- **Model-level resume:** Starting a later inference or learning trial from the
-  saved model parameters and posterior history.
-- **Runtime checkpoint:** A snapshot that may also contain messages,
-  observations, counters, pending rollovers, or random-number state.
-- **Schema-current bundle:** A bundle written with the newest bundle schema and
-  public save contract, as opposed to a legacy model-only archive.
-
 ## Notes
 
 **2026-08-31T03:24:42Z**
 
 Retained bounded-scan candidates and intended meanings: fixed=constant-parameter model; generic=family-independent protocol; preserve=compatibility or the model/checkpoint boundary; public=documented save/load contract or exported symbol; register=runtime family coverage and later extension API; reusable=public reuse by linked consumers; same=model identity, learning-history identity, or one shared descriptor contract as named; expose=return a mutation-safe public object; provide=ticket requirement for future family registration; complete=exhaustive model state or full child workflow; deliver=consumer outcome documented after implementation; remaining=preserved fixed-model behavior or deliberately excluded runtime snapshots; close=acceptance-based epic closure; check=input, integrity, or semantic guard; equivalent=behavioral next-update equality defined by cff-jilz; evidence=observations accepted into the posterior; exact=byte/value-complete runtime replay boundary; test=automated current/legacy checks; validate=input and artifact validation; infer=fixed-parameter state inference; learn=new-evidence accumulation or integrated declared-learning workflow; learnable=serialized declaration and registered fitting surface; trial=independent later dataset; can=required consumer capability; may=optional implementation or optional runtime contents; explicit_owner and named_ticket_handoff=the tickets named in Future work; all=the full accepted evidence history; any=negative scope over required state; every=each schema-current public save; only=legacy model-only limitation; current=runtime-active posterior or schema-current format; existing=pre-ticket point-blob namespace; later=future family registration or trial. Capability ownership was checked separately: cff-xabn owns semantics, cff-enhs archive mechanics, and cff-jilz workflow proof.
-
-**2026-08-31T03:25:56Z**
-
-Post-handoff scan additions: integrate=public save/load-to-update workflow; implement=planned child-ticket work; accumulate=new evidence from later trials; fit=registered family parameter estimation; intended=the locally stated classification meaning.
 
 **2026-08-31T03:26:14Z**
 

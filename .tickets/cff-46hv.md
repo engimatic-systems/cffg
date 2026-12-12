@@ -22,7 +22,6 @@ Keep Distrax/TFP unadopted. Canonical parameter blobs are .npy and safetensors; 
 
 ARCHITECTURE identifies itself as a living as-built document. Every unqualified architectural claim before the final target-design section describes implemented behavior; future-only material appears under an explicit final Target design heading. The stale whole-loop lax.scan and per-instance RNG claims are corrected or moved. Distrax/TFP policy is consistently unadopted. Parameter blobs are documented as .npy/safetensors and .npz as checkpoint-only. No new Markdown file or behavior change; git diff --check and tk dep cycle pass.
 
-
 ## Notes
 
 **2026-07-30T15:29:39Z**

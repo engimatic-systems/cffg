@@ -32,10 +32,6 @@ Generate the same logical names and slot ordering that independent expansion pro
 
 Recursive compilation and the parent's resource qualification consume this path.
 
-## Definitions
-
-A slot is one allocated message address. Broadcast connects copied ports to one shared hub. Expose keeps a copied port available to the caller.
-
 ## Notes
 
 **2026-11-28T06:47:05Z**

@@ -30,10 +30,6 @@ Use the Runtime numerical or status invariant row. Check host/JIT, flooding/sche
 
 The resource profiler and generated simulator tickets consume this run protocol.
 
-## Definitions
-
-A schedule orders message updates. Free energy is the model's inference objective. An observation tape stores exactly which observations a run received.
-
 ## Notes
 
 **2026-11-26T21:13:28Z**

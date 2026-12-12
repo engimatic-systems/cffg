@@ -77,19 +77,6 @@ cff-3ola can then remain a readout/facade extraction instead of also moving the
 synchronous transport loop. The convergence-loop compilation target remains
 separate in cff-wbhu.
 
-## Definitions
-
-- **Synchronous sweep / flooding:** Compute all proposed factor messages from
-  the same old graph state, then install their combined updates.
-- **Damping:** Blend a proposed update with the previous value.
-- **Restricted mixed phase:** Update iterative factor groups before the
-  schedule refreshes ordinary belief-propagation islands.
-- **Transport:** Gather local inputs and scatter local outputs, without
-  redefining the factor calculation.
-- **Delta hardening:** Project a declared point-mass edge onto its selected value.
-- **JIT / vmap:** JAX compilation and vectorized execution transformations.
-- **State.params:** One graph instance's numerical runtime parameters.
-
 ## Notes
 
 **2026-09-10T03:44:02Z**

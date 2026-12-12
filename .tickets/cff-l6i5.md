@@ -39,7 +39,6 @@ Applicable change-path index row: **New factor or rule family**, applied as a re
 
 Full test suite passes unchanged (zero test-file edits except imports if a module moves); structure hashes unchanged; no new dependencies; BFE values bit-comparable on the HMM/Kalman/T-maze goldens.
 
-
 ## Notes
 
 **2026-07-13T03:03:27Z**

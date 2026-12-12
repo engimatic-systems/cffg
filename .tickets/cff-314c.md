@@ -30,13 +30,6 @@ Importing cffg.core currently executes the top-level package imports, which load
 
 - cff-2dzo, cff-o7hs and cff-1o72 use the JAX-free core boundary for portable model declarations.
 
-## Definitions
-
-- Facade: the public names exposed by the top-level package.
-- Lazy export: a public object imported only when a caller requests it.
-
-
-
 ## Notes
 
 **2026-09-15T16:40:46Z**

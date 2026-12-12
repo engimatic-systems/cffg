@@ -31,11 +31,6 @@ Use the Learnable or checkpoint feature and Runtime numerical or status invarian
 
 car-zieb owns the acted game pilot, campaign timing and final suite gate.
 
-## Definitions
-
-A reduction pass combines rules using retained synthetic data. A dormant row is a component slot available for future rules.
-
-
 ## Notes
 
 **2026-11-24T14:55:12Z**

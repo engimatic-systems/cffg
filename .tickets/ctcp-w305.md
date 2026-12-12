@@ -21,7 +21,6 @@ New IR field and learnable/checkpoint feature paths. Support arbitrary named fac
 
 Meet cff-2gev sections 2, 4, 5 and 6. Preserve tied ownership, immutable priors, structural supports, executed-data cadence, checkpoint identity and engine status. Document exact and projected moments and show stationary equivalence for posteriors, messages, local free energy and MAP on the frozen validation corpus.
 
-
 ## Notes
 
 **2026-11-28T06:39:11Z**

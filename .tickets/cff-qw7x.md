@@ -34,11 +34,6 @@ Another sound investigation is acceptable. Start from tests/cstr_planning_fixtur
 
 cff-wt1c performs matched end-to-end control and runtime comparisons. cff-c5qf separately decides partial-goal hybrid mixture planning. Continuous parameter posterior learning and action bounds remain their own original roadmap tickets.
 
-## Definitions
-
-CSTR is a continuous stirred-tank reactor. RK4 is a fixed-step fourth-order numerical integrator. An affine limit replaces nonlinear dynamics with a linear map plus an offset. An oracle is an independent reference calculation. Eps is machine precision for the dtype. The planning envelope is the explicitly supported set of inputs and approximations, not a guarantee for every nonlinear model.
-
-
 ## Notes
 
 **2026-09-30T18:21:03Z**

@@ -32,13 +32,6 @@ Optional: verify the tracked archive paths without loading transcript contents, 
 
 cff-umag still owns optimizing future wording-audit output. Cooper explicitly deferred editing existing audit narration. Compiler and engine extraction remain outside this housekeeping work.
 
-## Definitions
-
-- Focused validation: tests and artifact checks for the affected component rather than the whole inference suite.
-- Context: text currently available to the agent in the conversation.
-- Isolation rationale: an explanation of why the tooling change cannot affect engine behavior or the test gate.
-
-
 ## Notes
 
 **2026-09-09T15:59:19Z**

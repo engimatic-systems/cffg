@@ -29,11 +29,6 @@ Review assertions alongside the measured timing log. Prefer repeat workflows and
 
 The parent coordinates the fresh gate for its separate compatibility-export correction.
 
-## Definitions
-
-A test ID names one collected pytest case, including its parameters. The short suite selects cases without the slow mark.
-
-
 ## Notes
 
 **2026-11-25T07:28:56Z**

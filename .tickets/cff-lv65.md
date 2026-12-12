@@ -90,42 +90,9 @@ cff-4c7t consumes balanced fixed-parameter inference and adds explicit
 parameter ownership, statistic pooling, and learning. cff-9vab owns public
 rSLDS integration and measured scale comparisons.
 
-## Definitions
-
-- **Fixed-parameter inference:** Belief estimation with supplied factor
-  coefficients that are not updated during the run.
-- **Gate exposure:** Posterior probability that a destination path reaches a
-  particular internal binary gate.
-- **Mixed schedule:** The engine schedule that alternates discrete, Gaussian,
-  and local variational coordinates for hybrid factors.
-- **Topology table:** A static array derived from serialized tree structure and
-  used by compiled JAX rules.
-
 ## Notes
 
 **2026-08-10T03:20:00Z**
-
-Wiggle-audit retained candidates and intended meanings: fixed=fixed supplied
-coefficients or fixed-point beliefs; integrate=the cff-9vab future workflow;
-preserve=the declared variational objective; public=the named export/readout
-surfaces; register=the numeric tolerance fixed by the test; same=the mapped
-pypolyagamma probabilities; implement=the production node term; support=literal
-categorical support or documented objective scope; complete=termination of the
-`K=32` fixture; land=a separately derived prerequisite; remaining=preserved
-rejections or learning deferred to cff-4c7t; material=invalidity beyond a
-dtype-scaled tolerance; certify and converge=the engine's complete status;
-estimate=resource accounting or fixed-belief estimation; exact=finite
-enumeration or literal support; match=bounded numeric agreement with named
-authorities; oracle=the cff-4sor independent reference; sound=another method
-satisfying outcomes; test=the shared topology-table regression; accumulate and
-exposure=gate-statistic algebra; infer and learn=fixed-parameter inference and
-explicitly deferred coefficient learning; scale and small=the named `K=32`
-versus compact fixtures; expected=mathematical expected log transition;
-may=optional method; explicit_owner and named_ticket_handoff=cff-4c7t/cff-9vab;
-every and only=the enumerated execution surfaces and sole changed topology
-mapping; current and existing=the checked-in recurrence plan/status contract.
-Capability owner: cff-lv65 owns fixed-weight production inference and BFE only.
-Intelligible-ticket review: complete.
 
 Classification-note additions: check=the named oracle, quadrature, or execution
 pair; intended=the contextual assignments in this note; deferred=parameter

@@ -47,17 +47,6 @@ Duplicated execution surfaces checked:
 
 Conjugate MNIW parameter learning across multiple continuous parent matrices and multi-drive Gaussian gates on `recurrence_link` (`sum_j w_j^T x_j`) are deferred to follow-up tickets. Sibling ticket `cff-ghmd` tracks deep multi-parent discrete factors.
 
-## Definitions
-
-- **Bethe free energy (BFE):** The sum of factor-local energy and entropy terms minus edge-entropy overcounting corrections; on an acyclic linear-Gaussian factor tree it equals minus the log marginal likelihood.
-- **Cavity belief:** The incoming belief on an edge formed by multiplying all incident messages except the factor's own outgoing message.
-- **Information form (`eta`, `Lambda`):** Representing a Gaussian message by its precision matrix `Lambda = Sigma^{-1}` and precision-weighted mean `eta = Lambda mu`, which represents an uninformative vacuous message cleanly as `(0, 0)` and partial subspace information with a positive-semidefinite `Lambda`.
-- **Matrix-Normal Inverse-Wishart (MNIW):** The conjugate prior distribution over a linear-Gaussian factor's transition matrix, offset, and noise covariance.
-- **Moment matching (Gaussian mixture collapse):** Projecting a Gaussian mixture onto the single Gaussian distribution with the same first and second moments, as implemented in `src/cffg/mixg.py` (`docs/DERIVATIONS.md` D3).
-- **QR / Schur reduction:** Numerically stable matrix decompositions for marginalizing Gaussian variables and projecting out vacuous subspaces without inverting singular or ill-conditioned matrices.
-- **Vacuous message:** A zero-precision message carrying no information about a variable.
-- **`vmap`:** JAX's vectorizing transformation for running one compiled kernel across a batch of model instances.
-
 ## Notes
 
 **2026-12-09T16:40:11Z**

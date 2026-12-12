@@ -86,47 +86,11 @@ Open ticket `cff-yl0a` owns slice-fused chain kernels for the remaining strict s
 
 `cff-t2g3` owns the glucose benchmark. Its assumed long-horizon speed remains unverified. The rollout prerequisite for parent epic `cff-ahps` remains unmet. Administrative closure leaves both outcomes pending.
 
-## Definitions
-
-- **Aliased corridor:** A corridor environment where different hidden states produce an identical observation.
-- **Bethe free energy (BFE):** The node-and-edge variational objective used for ordinary CFFG inference.
-- **Bootstrap confidence interval:** An uncertainty interval computed by repeatedly resampling the recorded paired episodes.
-- **Cold replanning:** Starting a planning solve from initialized messages without reusing the prior planning solve.
-- **Compiled plan depth:** A structural measure of how far information must travel through the compiled planning graph.
-- **Convergence tolerance:** The dtype-aware threshold used to certify free-energy stationarity and message coherence.
-- **Dtype:** The numeric data type used for arrays, such as float32.
-- **Environment step:** One action, environment transition, and new observation in the agent loop.
-- **Generalised free energy (GFE):** The active-inference objective used to score policies with goal and epistemic terms.
-- **Horizon:** The number of future slices represented in one planning window; the historical notes call it `H`.
-- **Inner-solver state:** State used by a nested numerical solve inside a message update.
-- **JAX synchronization:** Waiting for asynchronous JAX computation to finish before recording elapsed time.
-- **Limit cycle:** Iteration among repeating states without reaching the required fixed point.
-- **MAP selection:** Choosing the action with the largest posterior probability.
-- **Message coherence:** Agreement of outgoing messages with another update at the reported state.
-- **Message residual:** A numeric measure of change or inconsistency remaining in messages.
-- **`n_sweeps`:** The historical `RollingAgent` setting that caps message-passing iterations.
-- **Posterior:** The probability distribution after combining model factors with observed data and messages.
-- **QMDP:** A planning approximation that assumes uncertainty disappears after the next action.
-- **Receding horizon:** Replanning after each new observation over a forward window of future states.
-- **`RollingAgent`:** The repository's receding-horizon perception, planning, action, and learning controller.
-- **RunResult:** The runtime result containing state, termination status, iteration count, traces, and residuals.
-- **RunStatus:** One of converged, budget exhausted, diverged, or infeasible.
-- **Slice:** One time-indexed copy of the state, observation, and control variables in a planning graph.
-- **Sweep:** One scheduled round of message updates.
-- **Warm-start cache:** Derived planning state reused as the initializer for the next overlapping planning window.
-- **Warm-started replanning:** Initializing an overlapping planning window from the previous converged solve before running to convergence again.
-
 ## Notes
 
 **2026-07-10T03:34:54Z**
 
 DIAGNOSIS LANDED (evaluation round): the H=25 success drop is PURE UNDER-CONVERGENCE, not model error or limit-cycling — messages propagate ~one slice per sweep, and a fixed n_sweeps=120 leaves the deep-rollout control posterior unconverged (measured residual 5.5 @120 sweeps vs 4.9e-4 @400). Thread (1) resolves to: depth-aware or tol-driven sweep budgets in the agent planning loop (run-to-tol with cap exists in Engine.run; RollingAgent should use it). Thread (2) warm-started replanning unchanged. Also measured: per-step plan cost linear in H (sweeps x per-sweep, compile negligible).
-
-**2026-08-08T04:26:21Z**
-
-Bounded scan classifications: fixed=historical_finite_budget; reusable=artifact_reuse; expose=public_api; implement=planned_work; support=probability_support_or_hostile_numeric_survival; land=historical_component_landed; remaining=unfinished_work_or_residual_quantity_or_continued_property; approximate=named_mathematical_method; close=work_item_completion; certify=runtime_certificate; check=automated_check; converge=runtime_status_criterion_or_historical_under_convergence; estimate=empirical_measurement; exact=literal_zero_or_support; fixed_point=runtime_convergence_state; parity=behavioral_equality; pass=message_data_flow; robust=hostile_numeric_survival; sound=optional_method_choice; stable=numerical_or_convergence_stability; test=automated_execution_or_scientific_experiment; validate=input_or_artifact_or_scientific_validation; infer=state_or_policy_posterior_or_logical_deduction; learn=integrated_learning_workflow; performance=runtime_latency; scale=dtype_numeric_magnitude_or_horizon_size; small=horizon_size; may=permission_or_optional_requirement; should=historical_design_intent; explicit_owner=current_or_named_ticket_owner; named_ticket_handoff=concrete_current_or_future_owner; at_least=inclusive_lower_bound; every=temporal_frequency_or_named_cache_block; existing=historical_predating_artifact; complete=component_complete.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T05:40:31Z**
 

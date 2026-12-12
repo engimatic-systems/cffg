@@ -28,10 +28,6 @@ Use the existing sibling extraction_column/experiment_physics.py and common/envs
 ## Future work
 The development pilot chooses a sampling interval and whether the two-outlet task has enough learning headroom. Adding an interior sensor changes the benchmark and needs an explicitly revised development protocol.
 
-## Definitions
-A concentration profile is the ten levels of dissolved material across the five stages. Observability measures how changes in those levels affect available measurements. A Jacobian is a local sensitivity matrix. An informed reference is given the true transfer coefficient. An innovation is an independently drawn noise input.
-
-
 ## Notes
 
 **2026-11-23T04:26:57Z**

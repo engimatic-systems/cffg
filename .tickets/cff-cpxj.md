@@ -29,7 +29,6 @@ VALIDATION USE CASES: pixel-grid observation layer (2-D plate, tied A, aggregate
 
 Phase 1: all four validation use cases compile, run, and serialize compactly (spec size independent of dims); equality-tree synthesis correct (marginals match a hand-expanded reference); structure hash covers spec not expansion; viz shows plate boxes. Phase 2 (may split): index-table expansion with the 64x64 compile-time target.
 
-
 ## Notes
 
 **2026-07-09T22:04:33Z**

@@ -42,12 +42,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 
 - cff-wt1c — Validate the PCGym follow-up chain with matched control and runtime comparisons.
 
-## Definitions
-
-NIW: normal-inverse-Wishart distribution over Gaussian mean and covariance. MNIW: matrix-normal-inverse-Wishart distribution over regression matrix and noise covariance. Joint draw: correlated parameters sampled together. Rollover: substituting expected parameters for the next inference call.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-11-28T04:03:07Z**

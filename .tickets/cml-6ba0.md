@@ -29,11 +29,6 @@ The Runtime numerical or status invariant and New factor or rule family change p
 
 cff-gul8 owns expected information gain from opening candidate DATA ports.
 
-## Definitions
-
-A ledger owner is a node or correction contributing once to the stored objective. A nat measures information using natural logarithms. GFE is generalized free energy.
-
-
 ## Notes
 
 **2026-11-28T04:37:05Z**

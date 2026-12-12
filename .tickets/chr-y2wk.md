@@ -21,7 +21,6 @@ Architecture change-path: runtime numerical/status change. Compare Engine, Colon
 
 Use targeted boundary, inner-failure, scale and float32 tests. Measure warm/cold, representative budget and batch footprint. Document any controller stage whose qualification remains open. Larger runtime integration and final suite belong to cff-wbhu.
 
-
 ## Notes
 
 **2026-11-25T06:34:29Z**

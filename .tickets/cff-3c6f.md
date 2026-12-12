@@ -41,15 +41,6 @@ These suggestions are optional. Another method is acceptable if it meets the out
 - Stable pre-1.0-to-1.0 compatibility remains owned by cff-1xig for CFFGZ and by future release planning for Python imports.
 - Mathematical features and performance gaps remain in their existing tickets.
 
-## Definitions
-
-- Capability table: A compact map from a supported task to its import path, status, outputs, objective meaning, example, and main limitation.
-- Facade: A package import surface that presents supported names without requiring callers to know internal modules.
-- PR chain: A sequence of pull requests where each branch is based on the preceding branch.
-- Newcomer: An experiment-writing agent or engineer encountering CFFG for the first time.
-- uv: The required Python package and environment manager for this repository.
-
-
 ## Notes
 
 **2026-09-22T19:18:39Z**

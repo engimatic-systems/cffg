@@ -14,7 +14,6 @@ tags: [axiom, agent, checkpoint]
 
 The ordinary rolling-agent extension covers one Gaussian belief and the applied command. The AXIOM development runner needs spatial slot beliefs, tracking history, identity and interaction banks with reusable rows, motion rules, a sampled proposal, old simulated reduction records and random keys. An exact replay of a Python tree verifies the math but does not define what another user can load.
 
-
 ## Reviewable outcomes
 
 1. Expose a typed entry point for a real RGB observation, proposed action, applied action, observed reward, optional reset frame and monotonic real-action counter. The serialized model owns its shape, units, layer settings, capacities, random-key implementation and release conventions. Preserve the existing categorical and Gaussian agent interfaces.

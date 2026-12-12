@@ -50,18 +50,6 @@ Duplicated execution surfaces checked:
 
 Conjugate or variational parameter learning over multi-parent discrete weights and direct P-substitution epistemic rules on multi-parent discrete likelihoods are deferred to follow-up tickets after forward inference and Bethe free energy accounting land. Sibling ticket `cff-1nhc` tracks the corresponding capability for continuous and hybrid graphs.
 
-## Definitions
-
-- **Additive-logit conditional:** A categorical distribution whose child log-probabilities before normalization equal a bias vector plus one weight vector per parent state.
-- **Bethe free energy (BFE):** The sum of factor-local energy and entropy terms minus edge-entropy overcounting corrections.
-- **Cartesian conditional probability table (CPT):** A dense table listing child probabilities for every combination of parent states, with column count equal to the product of parent cardinalities.
-- **Factor tree:** A factor graph whose undirected bipartite factor-variable graph has no cycles; unlike a general multi-parent directed acyclic graph, shared parents never reconnect through multiple children.
-- **Negative log-evidence (`-log Z`):** Minus the natural logarithm of the exact normalizing partition sum over all unobserved variables given the clamped observations.
-- **Noisy-OR / Noisy-MAX:** Parameterized multi-parent discrete conditionals in which each parent independently triggers or raises a child outcome with its own activation probability, plus an optional background leak probability.
-- **Prefix-suffix scan:** Computing the product of all elements except index `j` by combining the product of elements before `j` with the product of elements after `j`, avoiding division.
-- **Vacuous message:** A uniform log-space message that adds no information when combined with other incoming messages.
-- **`vmap`:** JAX's vectorizing transformation for running one compiled kernel across a batch of model instances.
-
 ## Notes
 
 **2026-12-09T16:40:11Z**

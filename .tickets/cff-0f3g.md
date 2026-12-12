@@ -65,25 +65,13 @@ not depend on this work. This epic is grouped under cff-ahps but does not
 become a cff-ahps closure dependency unless that roadmap is explicitly
 expanded in a later ticket change.
 
-## Definitions
-
-- **Balanced binary tree:** A binary tree whose longest root-to-leaf path grows
-  logarithmically with its number of leaves.
-- **Gate ownership:** The mapping from factor-local gate uses to the unique
-  parameter variables whose posterior evidence they share.
-- **Topology:** The internal gates, branches, paths, and leaf labels that map
-  binary logistic decisions to categorical destinations.
-- **Tree-structured recurrence:** A categorical transition whose gate logits
-  depend on a continuous state and whose destinations are leaves of a binary
-  tree.
-
 ## Notes
 
 **2026-08-10T03:10:00Z**
 
 Legend: prerequisite --> dependent
 
-    [x] cff-k9ws
+[x] cff-k9ws
             |
             +--> [ ] cff-4sor (ready: semantics and oracle)
                           |
@@ -98,7 +86,7 @@ Legend: prerequisite --> dependent
                                                                                 |
                                                                                 +--> [ ] cff-0f3g
 
-    Linked, not required: [ ] cff-dlrj destination-softmax derivation
+Linked, not required: [ ] cff-dlrj destination-softmax derivation
     Parallel, not blocked: [ ] cff-nkbj decision-list empirical comparison
     Roadmap parent, not a dependency edge: cff-ahps
 
@@ -108,26 +96,6 @@ runtime execution; correct execution precedes pooled learning; and those
 capabilities precede end-to-end performance claims.
 
 **2026-08-10T03:20:00Z**
-
-Wiggle-audit retained candidates and intended meanings: end_to_end=the public
-builder-through-learning benchmark; fixed=fixed supplied recurrence
-coefficients; preserve=one shared binary-gate algebra; public=the documented
-rSLDS constructor; implement=the existing recurrence rule or future production
-code; support=balanced-tree execution; complete=the enumerated derivation or
-epic capability; ready=tk readiness of cff-4sor; remaining and later=explicitly
-deferred softmax or roadmap expansion; close=child/epic ticket closure;
-correct=agreement with the derivation and owner-pooled statistics;
-evidence=posterior observations or measured results; exact=finite enumeration;
-oracle=the independent cff-4sor implementation; parity=the named reference
-comparison; sound=another method satisfying outcomes; validate=the end-to-end
-scientific check; infer and learn=fixed-belief execution and parameter updates;
-performance and scale=the cff-9vab measured workloads; small=small enumerated
-trees; can=possible shorter paths, not a promised speedup; may=optional method;
-every=the named execution surfaces and specialized rules; current and
-existing=the repository recurrence family before this epic. Capability owner:
-the epic owns only the joint milestone; the five children own the ordered
-mathematical, IR, runtime, learning, and benchmark layers. Intelligible-ticket
-review: complete.
 
 Classification-note additions: check=the named oracle or validation authority;
 speed=whole-model runtime rather than path depth alone; intended=the contextual
