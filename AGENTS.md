@@ -165,7 +165,7 @@ This project will span many context windows. The rule that makes that survivable
   scope matches intent:
   - **Why / Capability:** State the concrete modeling, mathematical, or runtime
     workflow unlocked in plain English.
-  - **Acceptance Criteria:** List 3 to 6 end-to-end behavioral and invariant
+  - **Acceptance Criteria:** List the end-to-end behavioral and invariant
     gates (including the **Numerical robustness contract** below when touching
     rules, solvers, or objectives). Write outcomes around real graph workflows
     so they cannot be satisfied by shrinking the input domain to toy stumps or
@@ -174,9 +174,6 @@ This project will span many context windows. The rule that makes that survivable
     generality/anti-shortcut boundaries, and the applicable `docs/ARCHITECTURE.md`
     change-path row plus duplicated execution surfaces (`N/A` where checked and
     inapplicable).
-  - **No boilerplate bloat:** Omit exhaustive micro-clause legal checklists,
-    textbook glossaries defining standard math/CS terms, and lexical word-sense
-    disambiguation scans.
 - A roadmap-refinement change includes a compact ASCII dependency tree in its
   ticket note or PR description. State the arrow direction and show the ready
   roots, parallel work, immediate blockers, and downstream roadmap

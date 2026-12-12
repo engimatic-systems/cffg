@@ -20,8 +20,9 @@ Retiring the `intelligible-ticket` mandate and tooling in favor of a concise (~3
 ## Acceptance Criteria
 
 1. Zero references to `intelligible-ticket`, `ticket_rewrite_scheduler`, or `wiggle_words` remain in `AGENTS.md`, `tools/`, `tests/`, `.gitignore`, or canonical documentation.
-2. `AGENTS.md` defines the concise (~30–60 line) human-reviewable ticket standard (real workflow unlocked, 3–6 end-to-end behavioral/invariant gates, explicit generality/anti-shortcut boundaries, `docs/ARCHITECTURE.md` change-path check, and no boilerplate glossaries or lexical scans).
-3. `tools/dashboard.py` `EPIC_FILES` and suite-selection checks remain consistent after removing `tests/test_ticket_rewrite_scheduler.py`.
+2. `AGENTS.md` defines the concise (~30–60 line) human-reviewable ticket standard (real workflow unlocked, the end-to-end behavioral/invariant gates, explicit generality/anti-shortcut boundaries, and `docs/ARCHITECTURE.md` change-path check).
+3. Closed tickets in `.tickets/` are scrubbed of boilerplate `## Definitions` glossaries and wiggle-word lexical disambiguation dumps while preserving YAML metadata, design context, dependency trees, and engineering/validation notes.
+4. `tools/dashboard.py` `EPIC_FILES` and suite-selection checks remain consistent after removing `tests/test_ticket_rewrite_scheduler.py`.
 
 ## Design & Guardrails
 
