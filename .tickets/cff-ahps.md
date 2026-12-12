@@ -1,7 +1,7 @@
 ---
 id: cff-ahps
-status: open
-deps: [cff-1o72, cff-3hgi, cff-44we, cff-5edo, cff-6s31, cff-9xmq, cff-bxk4, cff-d56d, cff-dfpi, cff-l6i5, cff-lquu, cff-o7hs, cff-ri8m, cff-wbhu, cff-izjd, cff-cfqg, cmw2-jc7i]
+status: closed
+deps: [cff-1o72, cff-3hgi, cff-44we, cff-5edo, cff-6s31, cff-9xmq, cff-bxk4, cff-d56d, cff-dfpi, cff-l6i5, cff-lquu, cff-o7hs, cff-ri8m, cff-wbhu, cff-izjd, cff-cfqg]
 links: [cff-cz6v]
 created: 2026-07-08T16:48:44Z
 type: epic
@@ -70,32 +70,7 @@ These are suggested ways to reach the outcomes. An implementer may choose a diff
 - cff-bxk4 follows cff-9bex and owns Gaussian-domain diagram rendering, golden SVG artifacts, and layout-stability tests.
 - Arbitrary Gaussian-only or nonlinear GFE epistemics remain outside this epic. cff-dfpi and cff-izjd deliberately selected and delivered the bounded discrete-regime epistemic route. Expanding that scope requires a separate ticket and a new derivation.
 
-## Definitions
-
-- **Arena:** Flat, shape-grouped JAX arrays and index plans derived from a serialized template for compiled execution.
-- **Bead:** A node constraint that selects a variational treatment such as moment matching or P-substitution.
-- **Bethe free energy (BFE):** The sum of factor-local energy and entropy terms corrected for entropy counted more than once along graph edges.
-- **Categorical (Cat) and Dirichlet (Dir):** The original discrete probability and conjugate-prior families in CFFG.
-- **CFFG:** Constrained Forney-style Factor Graph.
-- **Factor vocabulary:** The set of factor and variable families that one template uses.
-- **Generalised free energy (GFE):** The active-inference objective used by nodes with P-substitution constraints.
-- **Host/JIT:** Execution controlled by Python on the host compared with execution compiled by JAX's just-in-time compiler.
-- **Improper belief:** A message product that does not define a normalizable probability distribution.
-- **MOMENT_MATCHING:** The constraint used for expectation-propagation-style Gaussian site approximations.
-- **P-substitution:** Replacing a selected conditional variational belief with
-  the corresponding model conditional in the GFE construction.
-- **Semiring:** The pair of aggregation operations that gives message passing sum-product or max-product meaning.
-- **Support:** The states to which a probability distribution assigns nonzero probability.
-- **Vacuous message:** A neutral message that contributes no information when multiplied with other incoming messages.
-- **`vmap`:** JAX's transformation for applying one function across a batch of inputs.
-
 ## Notes
-
-**2026-08-08T04:11:28Z**
-
-Retained wiggle-audit candidates and intended meanings after the bounded current scan: integrate = internal compiler/runtime/ledger wiring; n_a = a structurally irrelevant change-path surface, with a concrete reason required; public = documented consumer contract or exported symbol as named by each sentence; register = runtime family coverage through executable dispatch; expose = a callable documented surface; implement = the construction period described by the method; support = either the documented objective/API scope or literal probability support, as stated locally; complete = ticket-scope completion or execution termination; deliver = a repository capability or evidence artifact; ready = dependency-ready according to tk on 2026-08-07; remaining = unfinished prerequisites or explicitly excluded capability limits; approximate = a named mathematical approximation, never unspecified similarity; close = administrative ticket closure after acceptance; check = an automated comparison or deliberate surface review; converge = the runtime CONVERGED/non-converged status contract; correct = the entropy-overcounting correction in the BFE definition, not a free-standing quality claim; equivalent = equal acceptance artifact and test coverage; estimate = the named resource estimator or its analytic output; evidence = named automated tests, references, artifacts, or diagnostics; match = the mathematical term moment matching; pass = the phrase message passing; robust = the AGENTS.md numerical robustness contract; stable = long-rollout behavior or the named layout-stability tests; test = automated test execution or a named test artifact; validate = numeric validation against the reference named in the same criterion; infer = fixed-parameter state or regime inference; learn = compiler membership for parameter-learning machinery; learnable = the named persistent-parameter change-path category; scale = increased domain, plate, rollout, batch, or factor count, or measured throughput load; may = explicit permission for a method or delegation choice; explicit_owner = this epic owns numbered integration outcomes while named prerequisite tickets own Future work; named_ticket_handoff = a concrete Future-work owner; every = each member of a locally named set; only = a deliberate scope boundary or a stated test-selection condition. Intelligible-ticket review: complete.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T16:55:10Z**
 
@@ -106,3 +81,7 @@ Three open reviews supply evidence for other parts of the epic:
 - [PR #266](https://github.com/engimatic-systems/cffg/pull/266) documents and qualifies compact and nested plate compilation for cff-6s31. The checks cover compact-versus-expanded marginals and Bethe energy, nested parameter scoping, and storage accounting. The 64×64 grid build avoided copied source records and retained per-copy arena storage.
 - [PR #260](https://github.com/engimatic-systems/cffg/pull/260) covers cff-bxk4’s Gaussian wire dimensions and DATA/OPEN terminal rings in native SVG and Studio. The categorical goldens match the immediate caption base (#243), which had already changed those captions from the routing-only base (#214).
 - [PR #263](https://github.com/engimatic-systems/cffg/pull/263) supplies AC2’s connected five-family bundle example. Reload reconstructs the categorical, hard-table, Gaussian, hybrid and neural groups. Automatic and flooding sum-product inference agree with the scalar posterior and frozen Taylor objective for this fixture. Max-product rejects its Gaussian/hybrid groups.
+
+**2026-12-12T04:25:39Z**
+
+Closeout: all 16 factor-library deliverables (discrete, multi-parent discrete, Gaussian, multi-parent Gaussian, hybrid, scalar EF, hard constraints, nonlinear, neural, compact nested plates, continuous SVG rendering, and connected five-family bundles) are shipped on main, and the deferred Hallway warm-start gate (cmw2-jc7i) was retired as not-doing.

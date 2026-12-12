@@ -1,6 +1,6 @@
 ---
 id: car-zieb
-status: open
+status: closed
 deps: [car-kwjj, car-mps6, car-ne0a, cff-wdhj, cao-36dd, cao-lxmq, cao-srin]
 links: [cff-xa6z, cff-cynx]
 created: 2026-11-23T21:48:38Z
@@ -44,10 +44,6 @@ Use the “Learnable or checkpoint feature” and “New factor or rule family�
 ## Future work
 
 Fresh BBF/Dreamer training, extended 100,000-step comparisons in later revisions and general-purpose architecture search have separate scopes. Record them as unreplicated when applicable. A claim of reproducing the whole paper must list every included and outstanding experiment.
-
-## Definitions
-
-A slot is a reusable hypothesis about one visible object. A component is a learned alternative such as a type or motion rule. A rollout is an imagined sequence of future actions and outcomes. A seed fixes the random initialization and draws for one run.
 
 ## Notes
 
@@ -105,3 +101,7 @@ The reviewed measurements, scripts and raw records are linked from ~/agent-share
 **2026-11-25T00:36:12Z**
 
 Cooper paused AXIOM after the Explode confidence gate. Preserve the measured agent at e741943, the full 10000-action archive and replay at ~/agent-share/axiom-10000, and the implementation on PR 204. The single run scored +157; no further evaluation seeds were opened. The open module and campaign tickets carry their existing handoffs for a future resume.
+
+**2026-12-12T04:25:39Z**
+
+Closed per Cooper at the verified 10,000-action Explode end-to-end milestone (all 6 implementation modules merged and verified); multi-game and ablation run matrices will be re-scoped once the dedicated experiment runner hardware is online.
