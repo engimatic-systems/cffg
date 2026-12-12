@@ -11,32 +11,24 @@ tags: [studio, interval]
 ---
 # Support interval observations and resource profiling in Studio
 
+## Why / Capability
 
-## Background in Plain English — WHY
+The native interval engine solves piecewise-constant interval forests, binds cell/interval observations, and reports interval marginals and signed free-energy terms. Studio already supports importing, previewing, editing, exporting, and sizing interval models, but its interactive worker currently returns HTTP 422 because it assumes a single flat message array rather than the interval engine's message tuple. Supporting interactive runs, observation binding, and resource profiling in Studio makes interval forests first-class in the browser workstation.
 
-An interval forest describes a distribution with a finite set of cells per coordinate. The native engine can bind these cells and report interval marginals and signed energy terms. Studio’s run worker and resource inspector were written for the ordinary engine state. In the wave integration, a one-dimensional native model ran successfully while Studio treated its tuple of messages like a single array.
+## Acceptance Criteria
 
-## Outcomes / Acceptance Criteria — WHAT
+1. Studio's HTTP API and isolated worker accept and document interval observation bindings—including valid interval/cell evidence, explicitly missing (`None`) observations, and contradictory/empty-support regions—preserving the last saved model revision and returning actionable validation errors on malformed inputs.
+2. Interactive run and trace requests on saved multi-variable, multi-factor interval forests match native interval `Engine` marginals, signed free energy, and `RunStatus` (including `INFEASIBLE` on empty support) in both `float32` and `float64`.
+3. Studio's resource inspector reports true persistent state bytes and available compiled executable metrics across all tuple buffers of an interval state, labeling backend-unavailable fields explicitly rather than treating the message tuple as one array or silently omitting buffers.
 
-1. Document the interval observation format accepted by Studio, including an explicitly missing observation and an empty supported region.
-2. Use a real saved interval forest to verify that public run and trace results match native interval beliefs, free energy and statuses. Preserve the selected numeric precision.
-3. Report persistent state and executable costs with their actual scope. Identify unavailable backend fields explicitly.
-4. Verify that unsupported inputs return an actionable error and preserve the last saved revision.
+## Design & Guardrails
 
-## Methodological Suggestions — HOW
-
-Use the Studio model editing and experiments change path alongside the Runtime numerical or status invariant path. The one-dimensional fixture from tests/test_interval_forest.py supplies a native reference. Exercise the HTTP boundary and isolated worker. Include float32 inputs, bounded capacity and empty support.
-
-## Future work
-
-This ticket owns the remaining interactive worker and profiling support for interval forests. The interval solver and its native bundle behavior are qualified separately.
-
-## Definitions
-
-A cell is one interval of a coordinate with a declared local potential. A forest consists of acyclic connected components. Persistent storage counts the arrays belonging to the state between solver steps.
+- Dispatch through the interval engine's public state/readout/resource contracts across general acyclic interval forests (arbitrary coordinate counts and cell partitions)—do not hardcode to a single 1D wave fixture.
+- Architecture change-path rows: **Studio model editing and experiments** and **Runtime numerical or status invariant** (`src/cffg/studio/worker.py`, `src/cffg/studio/server.py`, `src/cffg/estimate.py` / `src/cffg/resource_analysis.py`, `tests/test_studio.py`, `tests/test_interval_forest.py`, `README.md`, `docs/ARCHITECTURE.md`).
+- Duplicated execution surfaces: `host/JIT` parity between direct Python `IntervalEngine` calls and Studio's isolated worker subprocess; `flooding/scheduled`, `single-instance/vmap`, and `current/legacy checkpoint` are `N/A` (bundle import/export is already qualified).
 
 ## Notes
 
 **2026-11-29T05:21:55Z**
 
-The merge integration now qualifies import, preview, edit, native export and interval state byte counts. Studio worker requests return HTTP 422 with a native Engine alternative. This ticket tracks the outstanding interactive execution, interval observation and executable profiling features.
+Import, preview, edit, native export, and interval state byte counts landed with HTTP 422 fallback on worker run requests; this ticket owns interactive worker execution, interval observation binding, and executable resource profiling.

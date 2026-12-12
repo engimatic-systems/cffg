@@ -1,6 +1,6 @@
 ---
 id: cff-xa6z
-status: open
+status: closed
 deps: [cff-v6th, cff-04mb, cff-ectw, cff-qu2j, cff-7kpx, cff-toqa, cff-0kyl, cff-3wsw, cff-fj4v, cff-wt1c, cff-rnn1, cff-98gj, cff-8jqy, cff-5o7r, cff-d8jj, cff-aqpz, cfp-okq2]
 links: [cff-wbhu, cff-mjku, cff-3kdk, car-zieb, cff-cynx]
 created: 2026-09-25T03:43:40Z
@@ -64,15 +64,6 @@ No numerical change is made by this roadmap ticket. Host/JIT, flooding/scheduled
 - cff-mjku — existing fan-out/observation-branch ergonomics, linked context rather than a new gate on the PCGym comparison.
 - cff-ahps — downstream factor-library roadmap.
 
-## Definitions
-
-- **PCGym:** the process-control benchmark used by the experiment.
-- **PPO:** proximal policy optimization, the reinforcement-learning comparator.
-- **PR chain:** pull requests whose branches build on preceding requests.
-- **Research/design gate:** a prerequisite establishing supported mathematics and independent tests before implementation.
-- **Finite bank:** a fixed set of parameter hypotheses, not an exact representation of every continuous parameter value.
-- **Ablation:** a controlled comparison changing one component.
-
 ## Notes
 
 **2026-09-25T03:47:40Z**
@@ -109,3 +100,7 @@ Roadmap PR: https://github.com/engimatic-systems/cffg/pull/162 (base #161). Tick
 **2026-09-25T04:19:55Z**
 
 Validation follow-up: added cff-rnn1 after the first implementation suite exceeded the short-suite budget. Legend prerequisite --> dependent: [closed] cff-rnn1 (retain exhaustive gradient checks as opt-in slow) --> cff-v6th --> cff-qtub / cff-wdhj. The 22 original capability/fix tickets are unchanged; this is an additional test-budget child. tk dep cycle remains clean.
+
+**2026-12-12T04:25:39Z**
+
+Closeout: all 17 child tickets—including automatic directed nonlinear chain dispatch (cfp-okq2) and the matched control/runtime comparisons across CFFG, RxInfer, NumPyro, and GTSAM (cff-wt1c)—are merged and closed on main.

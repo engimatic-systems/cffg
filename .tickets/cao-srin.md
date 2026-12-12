@@ -1,6 +1,6 @@
 ---
 id: cao-srin
-status: open
+status: closed
 deps: [car-ne0a, car-8rgl]
 links: [cao-lxmq, cao-ar2d]
 created: 2026-11-24T14:50:52Z
@@ -31,10 +31,6 @@ Use the pinned MIT simulator and an independently implemented CFFG agent, in sep
 
 car-zieb tracks the ancillary ablations and visual perturbation comparisons. car-ozw0 tracks the provenance of direct original-agent outputs.
 
-## Definitions
-
-One real action advances the game once. Each decision compares 512 candidate action sequences, each 32 imagined steps long with three draws. The score for a seed is its sum of 10,000 real rewards. A seed fixes the starting random streams for one run.
-
 ## Notes
 
 **2026-11-24T15:09:43Z**
@@ -64,3 +60,7 @@ Paused at Cooper’s request after the verified Explode report. This campaign ha
 **2026-11-29T04:38:28Z**
 
 Related qualification on later source revisions: [#220](https://github.com/engimatic-systems/cffg/pull/220) covers AXIOM module evidence and selected-row merges. [#253](https://github.com/engimatic-systems/cffg/pull/253) qualifies the public actor and restart formats. The registered campaign uses frozen e741943 and its exact checkpoint format. These links preserve provenance. The campaign remains paused after the Explode pilot.
+
+**2026-12-12T04:25:39Z**
+
+Closed per Cooper at the verified 10,000-action Explode milestone (+157 return on frozen e741943, replay verified); full multi-game/multi-seed budgets will be scoped against the dedicated experiment runner once online.

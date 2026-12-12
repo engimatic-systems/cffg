@@ -1,6 +1,6 @@
 # Glucose: the CFFG insulin controller
 
-**Ticket:** cff-t2g3 · **Priority:** parked — do not start until Cooper says go.
+**Ticket:** cff-cr8s, cff-t2g3 · **Priority:** parked — do not start until Cooper says go.
 
 ## The bar (verbatim intent, recorded 2026-07-05)
 
@@ -23,10 +23,8 @@ Extend `cffg/benchmarks/glucose.py`:
 
 ## Modeling sketch (the actual project, later)
 
-- Discretize a compact physiological state: BG bucket ⊗ BG-trend bucket ⊗
-  insulin-on-board bucket ⊗ carbs-on-board bucket. Keep it small (H4 tabular
-  wall!) — think 15×5×5×4, factored transitions, not one 1500-state blob.
-- Controls: basal multiplier ⊗ bolus bucket (small grid; safety-capped).
+- Model family is open (discrete factored, hybrid switching, or continuous/Gaussian physiology) as long as insulin-response and meal-response dynamics remain modular, white-box, and continually learned. If discrete, keep state factored (e.g. BG ⊗ BG-trend ⊗ IOB ⊗ COB) rather than one dense joint table.
+- Controls: strictly basal-only insulin rate / multiplier (`bolus == 0` enforced by hard safety mask, matching the 8-hour comparison protocol).
 - Transitions Bs: seed from insulin/carb action curves (white-box priors),
   refine with Dirichlet continual learning per patient — this is the
   "modular physiological world model": separate insulin-response and

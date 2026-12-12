@@ -1,6 +1,6 @@
 ---
 id: cmw2-jc7i
-status: open
+status: closed
 deps: [cff-5edo]
 links: []
 created: 2026-11-29T04:38:08Z
@@ -10,7 +10,6 @@ assignee: coopwilliams
 tags: [planning, deferred]
 ---
 # Qualify long-horizon rollout behavior and warm-start cost before downstream acceptance
-
 
 ## Background in Plain English — WHY
 
@@ -35,6 +34,8 @@ Prerequisite --> dependent
 
 The glucose benchmark owns its controller evaluation. The original rollout ticket retains the measured timing and stop decision.
 
-## Definitions
+## Notes
 
-A warm start reuses a previous planning result after new feedback. A cold start solves the updated problem from its normal initial state. A paired measurement compares both starts on the same inputs.
+**2026-12-12T04:25:39Z**
+
+Closed as not-doing per Cooper: retiring the synthetic Hallway 3x warm-start / 10,000-decision gate; future Hallway or long-horizon planning work will be scoped directly when needed.

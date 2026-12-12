@@ -11,20 +11,18 @@ tags: [reduce-limitations]
 ---
 # Search contingent policies directly on factored templates
 
-## Background in Plain English — WHY
-ContingentSearch takes one state index and one observation index. Building dense matrices over every joint assignment makes a model with several state or observation variables expensive to use.
+## Why / Capability
 
-## Outcomes / Acceptance Criteria — WHAT
-1. Accept a factored Template or Engine with multiple variables and multi-parent factors.
-2. Expand only reachable observation histories and evaluate policies without constructing global joint transition or observation matrices.
-3. Match exact action choices and policy scores on small models with a dense reference.
-4. Demonstrate bounded work on a factored model with unreachable observation histories.
+`ContingentSearch` (`cff-y7bc`) currently requires flat single-variable transition and observation tables, forcing multi-variable models to pre-multiply cartesian joint state and observation spaces before planning. Running reachability-pruned contingent tree search directly over factored `Template`s / `Engine`s unlocks multi-step observation-contingent planning ("ask/probe now, condition later actions on the answer") on wide or deep multi-parent models without exponential joint-table blowup.
 
-## Methodological Suggestions — HOW
-These suggestions are optional; the implementer may choose another sound method. Reuse template inference for conditional beliefs and compare with the flat oracle on an analytically tractable model. Architecture change-path row: **Runtime numerical or status invariant** (`src/cffg/contingent_search.py`, `src/cffg/engine.py`). Duplicated execution surfaces: `host/JIT` and `single-instance/vmap` branch rollouts must agree; `flooding/scheduled` applies to each underlying single-step `Engine` solve; `current/legacy checkpoint` is deliberately excluded (`N/A`) unless search settings are persisted in `.cffgz`.
+## Acceptance Criteria
 
-## Future work
-This extends cff-y7bc. No further work identified.
+1. Accepts a factored `Template` (or compiled `Engine`) with multiple latent state variables, multiple observation/goal ports, multiple control variables (or factored action sets), and multi-parent factors (`noisy_max`, `additive_logit`, `transition_mixture`, hybrid regime selectors) directly, without materializing global cartesian transition or observation tensors.
+2. Expands only positive-probability (`> 0` / non-`NEG`) reachable observation branches using CFFG belief propagation and conditional predictive distributions, matching exact contingent policy commitments and expected/generalised free-energy scores against the flat dense `ContingentSearch` oracle on small factored models across horizon depths `H >= 3`.
+3. Demonstrates bounded node expansion and memory on a wide factored model (e.g. `>= 10` state factors / multi-channel observations where most joint observation tuples have zero or pruned probability) that would be intractable or wasteful to flatten, surviving exact-zero (`NEG`) sparse transitions, missing/unobserved channels, and `float32` precision.
 
-## Definitions
-A contingent policy chooses later actions using earlier observations. A reachable history is a sequence of actions and observations with positive probability.
+## Design & Guardrails
+
+- Operate on arbitrary valid factored `Template` topologies rather than hardcoding a specific 2-variable or HMM layout, and reuse warmed `Engine` / `Colony` executables across tree branches without triggering per-node XLA recompilations.
+- Architecture change-path row: **Runtime numerical or status invariant** (`src/cffg/contingent_search.py`, `src/cffg/contingent.py`, `src/cffg/models/contingent.py`, `tests/test_contingent_search.py`, `README.md`, `docs/ARCHITECTURE.md`, `docs/LIMITATIONS.md`).
+- Duplicated execution surfaces: `host/JIT` and `single-instance/vmap` (`Colony` batched branch evaluations, if used) must agree with sequential `Engine` solves; `flooding/scheduled` applies to each underlying branch solve; `current/legacy checkpoint` is `N/A`.
