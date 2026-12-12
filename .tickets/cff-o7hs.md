@@ -169,40 +169,15 @@ These suggestions are optional. Another method is acceptable if it satisfies the
 - Continuous-to-discrete nonlinear links use declared hybrid subclasses with proved variational bounds. cff-k9ws delivered the recurrent stick-breaking link; this ticket does not replace or generalize it.
 - Nonlinear or Gaussian-only GFE messages remain excluded. cff-dfpi and cff-izjd delivered the bounded discrete-regime epistemic route; expanding that scope requires a separate ticket and a new derivation.
 
-## Definitions
-
-- **Cavity:** The local belief formed after removing the previous contribution from the site being updated.
-- **Dense-grid quadrature:** Numerical integration over a low-dimensional grid used here as an independent posterior reference.
-- **Expectation propagation (EP):** An iterative method that replaces a difficult local factor with a tractable site whose moments match an approximate tilted distribution.
-- **Gaussian natural parameters:** Information vector `eta` and precision matrix `Lambda`; Gaussian message products add these values.
-- **Globalization:** Damping, backtracking, or another method that rejects or shrinks an iterative update when the full proposed step is not acceptable.
-- **Indefinite matrix:** A symmetric matrix with both positive and negative quadratic directions.
-- **Linearization:** Replacing `g` locally by its value and Jacobian at a selected point.
-- **Moment matching:** Replacing full equality between one node-endpoint marginal and its incident edge marginal with equality of selected sufficient-statistic expectations; Gaussian EP commonly selects mean and covariance.
-- **Node endpoint:** One factor's attachment to a particular edge, identified by the factor and its incident role.
-- **Nondegenerate Gaussian:** A Gaussian distribution with a symmetric positive-definite covariance.
-- **Propriety:** The condition that a belief is finite and normalizable.
-- **Sigma points:** A deterministic weighted point set chosen to reproduce selected moments of a Gaussian input.
-- **Site:** The tractable unnormalized local factor that EP updates.
-- **Surrogate:** A named approximate objective term used when the analytic free-energy term is unavailable.
-- **Tilted distribution:** The normalized product of an EP cavity and the exact or approximated local factor before moment matching.
-- **Vacuous Gaussian message:** The neutral natural-parameter message `(eta, Lambda) = (0, 0)`.
-
 ## Notes
 
 **2026-07-15T01:45:14Z**
 
 Scope boundary (2026-07-14, from the recurrence-link design discussion): this ticket remains valid for its own domain — deterministic nonlinear maps between GAUSSIAN edges (nonlinear dynamics/emissions, EKF/UKF perception), with the approximate FE term labeled in the ledger as already specified. It is explicitly NOT the route for continuous→discrete links (e.g. a recurrence factor p(z'|z,x) with a softmax/stick-breaking link): those get a dedicated hybrid factor with a provable variational bound (Pólya-Gamma / Jaakkola-Jordan), per the cff-fxmj audit directive to prefer declared subclasses with bounds over universal approximate machinery. Epistemic (GFE) scoring through nonlinear nodes stays out of scope here (cff-dfpi owns that question).
 
-**2026-08-08T04:24:35Z**
-
-Retained wiggle-audit candidates and intended meanings after the bounded current scan: integrate = numerical integration in the dense-grid definition; preserve = exact round-trip value identity, semantic identity, or shape preservation as stated locally; public = the documented template contract or exported package symbols; register = executable compiler/runtime FactorKernel coverage; same = the identical cavity/site convention or value-equal matched moments; expose = machine-readable failure information or readout metadata; implement = this ticket's planned code and integration work; provide = the two documented message methods or an existing readout contract; support = literal probability support; deliver = a repository contract or closed hybrid capability supplied by the named ticket; remaining = continued propriety/vacuity state or an explicit excluded capability; approximate = the named linearization, sigma-point, moment-matching, or EP surrogate; close = acceptance-based ticket closure; check = a numeric propriety guard or duplicated-surface review; converge = explicit runtime termination status; equivalent = equal artifact and executable-evidence coverage; estimate = the named resource estimator or a Monte Carlo numerical estimate; evidence = named executable checks and independent references; exact = analytic mathematical meaning or the literal neutral Gaussian message; match = moment matching or numeric agreement within a stated tolerance; reproduce = sigma-point moment equality; robust = the AGENTS.md numerical robustness contract; test = automated execution or named test artifacts; verify = a future required executable check; infer = fixed-parameter Gaussian posterior inference; scale = dtype/matrix magnitude, dimension, factor count, or runtime test load as stated locally; speed = the marked slow-test selection, not an unspecified performance claim; may = a mathematically admissible indefinite site or explicit delegation permission; explicit_owner = this ticket's historical nonlinear-Gaussian scope and cff-dfpi's historical GFE decision; named_ticket_handoff = the historical cff-dfpi authority; scope_exclusion = continuous-to-discrete and nonlinear-GFE work assigned to named closed decisions; all = every member of the locally enumerated integration-surface list; at_least = inclusive dimension-32 or factor-count-128 lower bounds; every = each accepted tilted covariance or each named approximation; only = an acceptance gate, mathematical finiteness gate, structural scope boundary, or test-selection condition. Intelligible-ticket review: complete.
-
 **2026-08-08T04:30:08Z**
 
 Targeted correction review (2026-08-07 local): a bounded search of `docs/DERIVATIONS.md`, `docs/ARCHITECTURE.md`, `docs/LIMITATIONS.md`, `src/`, and `tests/` found no nonlinear-EP derivation or executable rule proving that each accepted EP step decreases the reported surrogate. `src/cffg/core/ir.py` still describes `MOMENT_MATCHING` as reserved with no registered rules. Criteria 4 and 5 therefore require a derived globalization/merit rule, proper accepted beliefs, finite surrogate-change and stationarity certificates at convergence, and truthful statuses, but do not require monotonic surrogate descent. Surrogate-monotonic backtracking remains a methodological option only if the new derivation proves the surrogate is a valid merit function. Composite outcomes were split into decimal leaves so each leaf presents one reviewer decision. The rerun retained the previously reported candidates with their recorded meanings and added only note-derived or technical uses: fixed = fixed-parameter inference in the earlier audit note; complete = the exact review-completion marker; sufficient = the established term sufficient-statistic readout; performance, intended, current, and existing = literal words inside the earlier timestamped audit explanation, not new capability claims. Intelligible-ticket review: complete.
-
-Intelligible-ticket review: complete.
 
 **2026-09-01T14:30:25Z**
 

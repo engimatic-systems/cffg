@@ -11,7 +11,6 @@ tags: [integration]
 ---
 # Integrate the requested planning, inference and benchmark PRs on main
 
-
 ## Background in Plain English — WHY
 
 Cooper requested the first 23 open pull requests in the merge wave after #197, #208 and #209 reached main. These branches were tested separately. The batch needs one combined check because several branches change the same execution paths.
@@ -28,10 +27,6 @@ Use the Runtime numerical or status invariant and compilation change paths for c
 ## Future work
 
 The separate rollout qualification remains paused in cmw2-jc7i. The frozen AXIOM campaign remains with cao-srin.
-
-## Definitions
-
-A pull request head identifies the reviewed revision. A merge commit preserves that revision in the history of the target branch.
 
 ## Notes
 

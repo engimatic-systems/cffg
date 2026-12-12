@@ -12,7 +12,6 @@ assignee: coopwilliams
 
 Three variants: known-A policy inference (Part I Fig.28 posteriors), learning-A over trials incl BFE-ablation agent (flip one bead), delta-constrained MAP policy. Golden numbers cross-checked vs biaslab/LAIF via sub-agent.
 
-
 ## Notes
 
 **2026-07-05T23:32:49Z**

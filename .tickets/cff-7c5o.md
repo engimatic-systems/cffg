@@ -17,7 +17,6 @@ Continuous analog of Dirichlet A-learning: mean-field beads on Gaussian nodes, V
 
 VMP on a Gaussian chain monotonically decreases BFE; NIW posterior recovers synthetic LGSSM parameters; conjugate rollover works in the trial loop.
 
-
 ## Notes
 
 **2026-07-09T17:16:33Z**

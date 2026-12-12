@@ -42,12 +42,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 
 No additional future work is identified within this ticket; the completed outcome contributes to epic cff-xa6z.
 
-## Definitions
-
-Point estimate: one fitted parameter value rather than a distribution. Tied parameters: several factors sharing one value. Identifiability: whether the observations distinguish parameter values. Optimizer: the procedure that changes parameters to reduce an objective.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-11-28T04:20:19Z**

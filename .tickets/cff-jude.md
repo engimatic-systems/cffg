@@ -253,29 +253,6 @@ The default full overlay follows the papers by showing message directions, coale
 - User-defined arrow colors, themes, and export animation are outside the paper-faithful default style.
 - Comparing two schedules on one diagram is outside this single-overlay contract.
 
-## Definitions
-
-- **Schedule plan**: the deterministic structural order in which an Engine can update messages; it contains no observed runtime history.
-- **Overlay**: typed message-direction metadata plus arrow primitives drawn over an unchanged base diagram.
-- **Message event**: one compiled factor-role write to one message slot during one logical schedule step.
-- **Logical step**: one ordered schedule position after expanding batch and scan structure without executing it.
-- **Simultaneous batch**: factor rows whose writes use the same pre-batch inputs and share one ordering position.
-- **Prime phase**: stages executed once before repeated colored or mixed iterations.
-- **Repeatable phase**: the schedule-plan unit executed on each applicable engine iteration.
-- **Implicit iterative phase**: synchronous VMP, GFE, constraint, or hybrid writes executed by the engine outside `Schedule.stages`.
-- **Island refresh**: the scheduled forest or colored BP stages following a mixed iterative phase.
-- **Flooding sweep**: one synchronous update of the factor groups selected by flooding.
-- **Scatter slot**: the compiled message-arena address written by one factor role.
-- **Source endpoint**: the factor role that owns the scatter slot for a message event.
-- **Target endpoint**: the other factor or external terminal on the same variable edge.
-- **GFE-based message**: a message written by a member of a compiled discrete, transition, or hybrid GFE plan.
-- **Coalesced direction view**: one visible arrow for repeated events sharing wire, source, target, and GFE identity.
-- **Step-selected view**: an overlay filtered to one logical step before scene construction.
-- **Message arrow**: a typed scene primitive positioned and oriented along one existing wire path.
-- **Arena family**: the discrete, Gaussian, or exponential-family message storage addressed by an event.
-- **Schedule reason**: the deterministic explanation stored on a colored, mixed, or flooding Schedule.
-- **Golden SVG**: a committed exact SVG string used as a deterministic regression artifact.
-
 ## Notes
 
 ### 2026-08-07 — Rewrite audit
@@ -326,8 +303,6 @@ Final current-scan candidate map (candidate -> selected meaning):
 - `land -> component_landed`.
 
 Current-scan totals: 34 candidates, 164 occurrences, 0 problems.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T05:00:23Z**
 

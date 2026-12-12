@@ -299,41 +299,6 @@ including Laplace methods, quadrature, and control variates, remain research
 outside this ticket; `docs/LIMITATIONS.md` S2 records their possible benefit.
 No downstream feature or epic currently depends on cff-rqqc.
 
-## Definitions
-
-- **Colony**: the runtime that owns many graph instances, groups them by
-  structure, and routes each instance's state and result.
-- **Graph instance**: one runtime state and input set associated with one
-  compiled graph structure.
-- **JAX PRNG key**: explicit state consumed by JAX random operations so callers
-  can reproduce and advance sampling.
-- **Key cursor**: the next PRNG key stored for a later explicit refresh.
-- **`mu3`**: the nonconjugate Part II functional message from future planning
-  slices to the learned observation-model parameter `A`.
-- **Stochastic evaluator group**: the future slices that share one learned
-  parameter blob and therefore one `mu3` particle set and diagnostic record.
-- **Particle**: one sampled observation-model matrix used by the `mu3`
-  importance-sampling estimate.
-- **Importance weight**: the normalized contribution of one particle to the
-  estimated moments.
-- **Effective sample size (ESS)**: a diagnostic derived from importance weights
-  that reports how many equally weighted particles would carry comparable
-  information.
-- **Free energy (FE)**: the objective value used by the inference runtime as a
-  convergence signal and policy-scoring quantity.
-- **`RunStatus`**: the runtime classification for convergence, budget
-  exhaustion, infeasible support, or divergence.
-- **Base posterior**: the proper Dirichlet distribution from which `mu3`
-  particles are drawn before the functional message reweights them.
-- **Structure hash**: the content identifier used to cache an engine for graph
-  structure; runtime keys and particles do not contribute to it.
-- **`PortRole.GLUE`**: a domain-neutral open edge used to compose graph
-  fragments.
-- **Common random numbers**: deliberate reuse of equal keys so two instances
-  receive equal random draws for a controlled comparison.
-- **float32**: JAX's 32-bit floating-point dtype, whose machine precision sets
-  the numeric guards and test tolerances for that execution.
-
 ## Notes
 
 ### 2026-07-28T18:06:47Z — Dependency evidence preserved from the original ticket
@@ -426,8 +391,6 @@ found no unclear claim. The complete retained candidate-to-meaning map follows:
 - `later`: the action follows the named earlier step or is delegated to future
   work.
 - `read`: `Colony.marginals` retrieves marginal data from runtime state.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T05:20:28Z**
 

@@ -34,13 +34,6 @@ This changes test selection only, not assertions or execution code. No architect
 - cff-v6th uses this budget correction for its validated PR head.
 - cff-csmz must run the exhaustive gradient cases explicitly when optimizing physical-mean training.
 
-## Definitions
-
-- **Central difference:** a derivative estimate from resolving the model after positive and negative parameter perturbations.
-- **Directional-gradient oracle:** an independent derivative check along a chosen parameter direction.
-- **Slow marker:** pytest's existing opt-in classification for long regressions.
-- **Wall time:** elapsed real time, including process overhead.
-
 ## Notes
 
 **2026-09-25T04:19:55Z**

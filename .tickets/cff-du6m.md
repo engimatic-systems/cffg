@@ -111,38 +111,6 @@ Ticket cff-6tek owns registration of NIW and MNIW as declared learning families.
 
 No other future work is identified. A paper result that cannot support one of cff-cynx's proposed operators must be reported as a limitation rather than deferred without an owner.
 
-## Definitions
-
-- **Ancestral sampling:** Generating variables in the dependency order of a probabilistic model.
-- **AXIOM:** The expanding object-centered active-inference system in arXiv:2505.24784.
-- **Bayesian model reduction (BMR):** Scoring a model with changed priors from a fitted full model's prior, posterior, and evidence.
-- **Bethe free energy:** CFFG's lower-is-better inference objective and model-evidence approximation.
-- **CFFG:** Constrained Forney-style Factor Graph.
-- **Component cap:** The configured maximum number of mixture components.
-- **Dirichlet distribution:** A probability distribution over categorical probabilities, parameterized by positive concentrations.
-- **Evidence lower bound (ELBO):** A lower bound on log model evidence; higher values are better.
-- **Expected free energy:** A planning quantity used as a prior over model choices in Supervised Structure Learning.
-- **Full model:** The fitted model whose prior and posterior are inputs to Bayesian model reduction.
-- **`gammaln`:** A numerical function that evaluates `log Gamma(x)` without first forming `Gamma(x)`.
-- **Hard assignment:** Assigning one observation to one selected mixture component rather than retaining fractional responsibilities.
-- **Inverse-Wishart distribution (IW):** A probability distribution over positive-definite covariance matrices.
-- **Log normalizer:** The logarithm of the factor that makes a probability density integrate to one.
-- **Matrix-Normal-Inverse-Wishart (MNIW):** The repository's conjugate belief over a linear map, offset, and covariance.
-- **Model evidence:** The probability assigned to observations after latent variables and parameters are integrated out.
-- **Multivariate log-gamma:** The log normalization function used by Wishart-family distributions.
-- **Multivariate beta function:** The Dirichlet normalization function `B(a) = product_i Gamma(a_i) / Gamma(sum_i a_i)`.
-- **Natural parameters:** Exponential-family coordinates in which independent sufficient-statistic contributions add.
-- **Normal-Inverse-Wishart (NIW):** The repository's conjugate belief over a Gaussian mean and covariance.
-- **Posterior predictive density:** A likelihood averaged over the fitted parameter posterior.
-- **Prior predictive density:** A likelihood averaged over the parameter prior before the new observation is assigned.
-- **Proper distribution:** A distribution whose density has a finite normalization integral equal to one.
-- **Recurrent mixture model (rMM):** AXIOM's mixture over continuous and discrete variables that predicts reward and the next transition mode.
-- **Reduced model:** A candidate model represented by a changed prior over the full model's parameter space.
-- **Signed log determinant:** A decomposition that records the sign and log magnitude of a determinant without forming the determinant directly.
-- **Symmetric positive definite:** A symmetric matrix with strictly positive eigenvalues.
-- **Transition mixture model (tMM):** AXIOM's mixture of linear object-dynamics modes.
-- **Vacuous posterior:** A posterior that contributes no information beyond its prior.
-
 ## Notes
 
 **2026-08-07 — downstream-first intelligibility review**
@@ -165,54 +133,6 @@ Targeted source anchors used to bound this rewrite; these do not replace the com
 - Question -> How does order enter? Answer -> The paper requires temporally generated order for learning paths and updates each sequential model comparison after earlier parameter assimilation. The targeted equations show no separate order correction term. Source -> arXiv:2311.10300, "The importance of order," pages 3-4; supervised-order discussion, page 22; Equations 5 and 7. Confidence -> medium-high pending the final full set of targeted excerpts.
 - Question -> What identity supports repository specializations? Answer -> Reduced log evidence is `log E_Q[P_reduced/P_full]`; the reduced posterior is proportional to `Q P_reduced/P_full`; the paper gives Dirichlet and Gaussian forms but not NIW or MNIW forms in CFFG coordinates. Source -> arXiv:1805.07092, Equations 9-10, pages 6-7, and Equation 12/Table 1, pages 9-10. Confidence -> high.
 - Question -> Which repository conventions constrain the missing derivations? Answer -> NIW is `(mu, kappa, psi, nu)` with `Sigma ~ IW(psi,nu)`; MNIW is `(m,lam,psi,nu)` with augmented input and column precision; both roll over with covariance `psi/nu`. Source -> `src/cffg/conj.py` and `docs/DERIVATIONS.md` D4. Confidence -> high.
-
-Retained current-scan map, candidate -> selected meaning:
-
-- `fixed` -> the appendix threshold is a configured scalar rather than the observation-dependent main-text expression.
-- `integrate` -> a density's normalization integral or marginalization over latent quantities, as stated by the definition.
-- `n_a` -> the architecture change path is structurally irrelevant because this ticket changes research text alone.
-- `preserve` -> source notation, repository parameter validity, model-selection sign, or winner identity remains unchanged across the named boundary.
-- `register` -> cff-6tek's concrete family-registration work.
-- `same` -> the shared likelihood parameter space required by BMR, or one repository parameter convention used by two tickets.
-- `implement` -> planned downstream code work; this research ticket explicitly does not perform it.
-- `support` -> a source or derivation supplies formal support, or criterion 8 permits one of two threshold policies.
-- `work` -> work assigned to the named downstream tickets in Future work.
-- `complete` -> every normalization term or every acceptance research answer is present.
-- `ready` -> cff-du6m has no open prerequisite in `tk ready`.
-- `remaining` -> a finite score stays finite, or cff-cynx is unfinished while this prerequisite is open.
-- `appropriate` -> evidence-based judgment that an alternative derivation satisfies the stated outcomes.
-- `approximate` -> the named Bethe approximation.
-- `close` -> an analytic closed-form expression in the title, or administrative ticket completion in Background.
-- `sufficient` -> the statistical summaries required by a conjugate distribution.
-- `check` -> the numeric float32 evaluation in criterion 63.
-- `equivalent` -> the mathematically corresponding lower-is-better CFFG sign decision.
-- `estimate` -> parameter estimation that produced the full posterior.
-- `evidence` -> probabilistic model evidence unless the adjacent phrase names primary-source support.
-- `exact` -> literal structural support removal after a proper-density score.
-- `pass` -> this bounded literature-review task.
-- `sound` -> a derivation route that is reasonable and still satisfies every outcome.
-- `test` -> AXIOM's mathematical merge acceptance comparison.
-- `fit` -> parameter estimation that produced the full posterior.
-- `infer` -> posterior inference over variables or policies, as selected by the adjacent term.
-- `learn` -> model-structure search in prose, Supervised Structure Learning in the paper title, or the named `cffg.learn` parameter module.
-- `rollover` -> conversion from posterior hyperparameters to the point parameters consumed by a later inference run.
-- `scale` -> category count or Gaussian dimension in criteria 64-65.
-- `small` -> numeric ordering of evidence-lower-bound values, or deliberately low-dimensional toy parameters.
-- `can` -> a reviewer has the practical ability to recompute the chosen toy values.
-- `expected` -> a mathematical expectation, the expected-precision rollover, or the named expected-free-energy quantity.
-- `may` -> permission for a later implementation or an optional derivation method.
-- `explicit_owner` -> cff-du6m owns research, cff-cynx owns structure search, and cff-6tek owns family registration.
-- `named_ticket_handoff` -> cff-cynx and cff-6tek are the concrete future owners stated above.
-- `scope_exclusion` -> the architecture change path is N/A because no executable surface changes.
-- `all` -> the statement covers the complete locally named set.
-- `at_least` -> the inclusive lower bounds of 64 categories and 32 dimensions.
-- `every` -> the requirement applies separately to each paper claim or research answer in the named set.
-- `only` -> the text excludes unscored work or restricts the repeated scale step to score evaluation.
-- `current` -> the model retained by AXIOM's active greedy reduction step.
-- `deferred` -> ownerless postponement is prohibited; unsupported operator claims become limitations.
-- `later` -> downstream implementation or sequential posterior use after this research step.
-
-Intelligible-ticket review: complete.
 
 **2026-11-25T18:07:43Z**
 

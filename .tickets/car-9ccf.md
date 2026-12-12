@@ -31,10 +31,6 @@ Start from cff-lquu weighted means/second moments and the cff-6tek/cff-qg1d regi
 
 Per-output regression noise for pixels belongs to car-kwjj. Generic joint draws of uncertain parameters are covered by cff-21vm. The release’s specific learning gates are exercised by the AXIOM model tickets.
 
-## Definitions
-
-A responsibility is the fraction of an observation assigned to an alternative. Sufficient statistics are the counts and sums needed for a parameter update. A Normal–inverse-Wishart distribution represents uncertainty in a Gaussian mean and covariance. A Dirichlet distribution represents uncertainty in categorical probabilities.
-
 ## Notes
 
 **2026-11-24T01:37:58Z**

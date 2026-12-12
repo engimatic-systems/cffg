@@ -20,7 +20,6 @@ Architecture change-path: runtime numerical/status invariant. Test only. Run pyt
 
 The original slow test reproduces at 51ae6a7. Cover the actual candidate production route and retain the independent returned-state checks at the 64-eps float32 tolerance. Do not replace the frozen chart with a new chart built from the terminal state. Runtime policy or numerical changes are separate work.
 
-
 ## Notes
 
 **2026-11-25T06:19:36Z**

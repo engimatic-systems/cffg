@@ -26,10 +26,6 @@ Reuse the existing plant, estimator, masks, noise stream, latency boundary and n
 ## Future work
 cff-wt1c owns broader comparisons. Independent native parameter-learning algorithms and response to other change schedules would require distinct experiments.
 
-## Definitions
-UA measures heat transfer. q is the assumed per-transition standard deviation of log UA. Root mean square error (RMSE) measures the size of concentration deviations from their target. Informed controllers receive true UA before acting. A paired seed supplies the same noise draws to every controller.
-
-
 ## Notes
 
 **2026-11-23T01:34:03Z**

@@ -373,56 +373,6 @@ current dependency graph names no downstream feature or epic. Alternative
 nonstationarity models not selected for v1 remain rejected alternatives unless
 new evidence justifies a separately scoped ticket.
 
-## Definitions
-
-- **GFE-TM**: the transition-mixture generalized-free-energy composite derived
-  in `docs/DERIVATIONS.md` D1.
-- **Transition curiosity**: action preference contributed by expected
-  information about future state transitions or their parameters.
-- **Parameter novelty**: the GFE-TM conditional mutual-information term that,
-  for a Dirichlet column, equals the expected KL from the current posterior to
-  the posterior after one transition observation.
-- **Generative nonstationarity mechanism**: a probabilistic model in which the
-  environment's transition law may change over time.
-- **Stationary limit**: the parameter setting under which the transition law
-  does not change and ordinary accumulating Bayesian evidence is recovered.
-- **Evidence discounting**: an update that reduces the influence of older
-  sufficient statistics according to a declared probabilistic assumption.
-- **Power prior**: a prior construction that raises a previous posterior
-  density to a declared power before incorporating new evidence.
-- **Change point**: a latent event indicating that the transition law has
-  changed.
-- **Latent regime**: an unobserved state that selects one of several transition
-  laws.
-- **Novelty annealing**: external scaling of an epistemic term according to
-  elapsed time or accumulated evidence; it is not the selected mechanism merely
-  because posterior uncertainty declines naturally.
-- **Transition parameter block**: one named transition learnable and the tied
-  factors whose sufficient statistics update that posterior.
-- **Structural zero**: a transition outcome declared impossible by model
-  structure rather than merely unobserved in data.
-- **Proper Dirichlet prior**: a concentration tensor with finite, strictly
-  positive entries on every structurally allowed outcome.
-- **Vacuous categorical message**: a uniform incoming message that contributes
-  no relative log preference.
-- **Saturation diagnostic**: a preregistered observable and threshold showing
-  that the relevant stationary posterior has accumulated enough evidence
-  before the environment changes.
-- **Changed-block uncertainty observable**: the preregistered scalar used to
-  measure uncertainty for transition blocks changed by the environment.
-- **Directed information seeking**: action visitation that preferentially
-  gathers observations capable of distinguishing the changed transition law.
-- **Independent transition-prediction metric**: a prediction score computed
-  from data not folded into the posterior value being evaluated.
-- **Policy ordering**: the ranking of candidate policies by their declared
-  free-energy score, with preregistered handling of numerical ties.
-- **RunStatus**: the runtime classification that distinguishes convergence,
-  budget exhaustion, and divergence.
-- **Log-message gauge**: an additive constant that leaves a normalized
-  categorical message unchanged.
-- **Hostile-scale case**: a fixture with at least ten times the transition
-  parameter count of the smallest behavioral fixture.
-
 ## Notes
 
 ### 2026-08-07 — Historical evidence and rewrite audit
@@ -495,8 +445,6 @@ Retained candidate meanings:
   or the current-checkpoint side of an explicit current/legacy pair is meant.
 - `existing`: an already-present implementation or semantic contract is meant
   without a version claim.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T04:50:57Z**
 

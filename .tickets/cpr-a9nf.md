@@ -29,11 +29,6 @@ Use the New factor or rule family and Runtime numerical or status invariant rows
 
 Independent of the Taylor-linearized reactor pilot cfp-9806. Include the regression in the corrected numerical head’s validation.
 
-## Definitions
-
-Sigma points are selected input values used to estimate the mean and covariance of a transformed distribution. Affine means a linear map plus a constant. Spread means the variation represented by those points.
-
-
 ## Notes
 
 **2026-11-22T02:02:35Z**

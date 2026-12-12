@@ -31,11 +31,6 @@ The Learnable or checkpoint feature change path covers the standalone exact code
 
 Parent car-k6oi owns integration after qualification of cff-xfnx and car-9ccf, and the remaining compiled, batched and model-specific acceptance checks. The caller owns merge selection and any randomness used in making that choice.
 
-## Definitions
-
-A generation counts how many successive occupants a slot has had. A logical identifier names one occupant. A reset prior is the initial belief restored when the occupant leaves. A carry stores the part of a numerical value that does not fit in its primary floating-point number.
-
-
 ## Notes
 
 **2026-11-24T05:26:39Z**

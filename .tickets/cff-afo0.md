@@ -21,7 +21,6 @@ Use dated remote backup refs before mutation. Rebase each layer with exact old-p
 
 Backup refs exist remotely; PR #21 and PRs #10-#17 have correct stacked ancestry and intended diffs; source trees match their original tips except recovery ticket metadata; full test suite passes; PR #20 is closed as redundant; main is unchanged.
 
-
 ## Notes
 
 **2026-07-12T15:11:36Z**

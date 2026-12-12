@@ -12,7 +12,6 @@ assignee: coopwilliams
 
 uv init src layout, pytest as dev dep, tests/test_hygiene.py enforcing the four-canonical-docs rule from AGENTS.md (exempting .tickets/ and .venv). Also record JAX ecosystem dependency policy in ARCHITECTURE.md.
 
-
 ## Notes
 
 **2026-07-05T22:01:46Z**

@@ -31,11 +31,6 @@ Reuse the sealed campaign scorer and compare the new displays with hand-construc
 
 cao-srin owns publication using real evidence. The two later stages remain deferred at this reporting milestone.
 
-## Definitions
-
-A catch pays one point. A miss costs one point. A run's return sums its rewards over all real actions. A standard deviation describes variation across the ten published seed returns.
-
-
 ## Notes
 
 **2026-11-24T17:25:28Z**

@@ -10,7 +10,6 @@ assignee: coopwilliams
 ---
 # Check when a 99% success requirement can be met
 
-
 ## Background in Plain English — WHY
 
 A model builder set a 99:1 preference for success. The reported probability of success was 73.68% when sampling an action. Cooper wants to know why and how to tell whether an execution policy can meet a required success rate.
@@ -29,10 +28,6 @@ Use the architecture change-path index for runtime numerical invariants. Read th
 ## Future work
 
 A general chance-constrained planner would need its own design and qualification. This experiment covers known binary action models.
-
-## Definitions
-
-A preference supplies relative weights for outcomes. A chance constraint sets a minimum modeled probability for a stated event under the policy that will actually run.
 
 ## Notes
 

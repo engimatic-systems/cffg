@@ -64,20 +64,6 @@ Duplicated execution surfaces checked:
 
 In-place incremental `Arena` slot updates that skip Python `compile_template` host re-indexing for single-factor edits can build on bucketed dynamic arenas in a follow-up ticket if sub-millisecond edit latency is needed. Sibling ticket `cff-xo1s` addresses reverse-mode adjoint compilation in `outer.py`.
 
-## Definitions
-
-- **Capacity bucket:** A predetermined array length (such as `32, 48, 64, 96, 128, ...`) to which smaller factor and edge arrays are padded with neutral dummy entries so models of similar size share one warmed XLA executable signature.
-- **`DATA` port:** A boundary port on a variable where an external observation is clamped at runtime via `bind_data` (or left unobserved as `None`).
-- **d-separation:** Conditional independence induced by observing a variable, which blocks message flow through that variable and breaks loops that only pass through it.
-- **`fori_loop`:** JAX's compiled fixed-shape loop primitive, which compiles the loop body once regardless of iteration count instead of duplicating it in the XLA program.
-- **`jax.vjp`:** JAX's reverse-mode vector-Jacobian product transformation for computing gradients, which stores intermediate forward states along loops.
-- **`NEG`:** The engine's dtype-scaled log-space representation of exact zero probability.
-- **PJRT / LLVM executable memory:** Native C++ machine-code buffers allocated by XLA when compiling a new static computation graph, counted in operating-system resident set size (RSS) rather than JAX array buffers.
-- **Vacuous message:** A neutral message that leaves combined beliefs unchanged.
-- **`vmap`:** JAX's vectorizing transformation for running one compiled kernel across a batch of model instances.
-- **Warmed bucket signature:** A static bucket key whose module-level `@jax.jit` executable has already been compiled once in the current process.
-- **XLA (Accelerated Linear Algebra):** The compiler backend that translates traced JAX Python functions into native CPU or GPU machine code.
-
 ## Notes
 
 **2026-12-09T16:21:59Z**

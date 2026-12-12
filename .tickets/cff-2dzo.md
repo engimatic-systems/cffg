@@ -33,15 +33,6 @@ Expectation propagation compares selected moments of a factor endpoint with thos
 
 - cff-o7hs supplies nonlinear Gaussian messages, site globalization, surrogate energy, and production execution using this schema; cff-1o72 supplies learned neural means.
 
-## Definitions
-
-- Endpoint: one named factor attachment to an edge.
-- Projection: the selected sufficient statistics, here Gaussian first and second moments (equivalently mean and covariance).
-- Expectation propagation: updating an approximate local factor by matching selected moments.
-- Legacy payload: an older serialized declaration without endpoint/projection information.
-
-
-
 ## Notes
 
 **2026-09-15T16:43:13Z**

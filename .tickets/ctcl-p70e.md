@@ -21,7 +21,6 @@ Extend the public factored builder and RollingAgent to route a named transition 
 
 An arbitrary block name and a product selector compile and round-trip, with no future observation counted as executed evidence. Check a stationary analytic column, public rollover on one physical observation, zero observed mass, true f32 and a larger selector. Existing flat and no-epistemics cases keep their outputs. Document initialization and the distinction between positive Dirichlet prior support and fixed known impossible transitions.
 
-
 ## Notes
 
 **2026-11-28T05:06:03Z**

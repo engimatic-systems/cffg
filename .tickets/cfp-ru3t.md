@@ -31,10 +31,6 @@ Architecture row: Runtime numerical or status invariant. Trace schedule_program,
 
 cfp-okq2 owns automatic dispatch, public documentation and matched cold/warm qualification. The reactor control study proceeds independently.
 
-## Definitions
-
-A directed message carries one neighbor’s contribution to a belief. A frozen surrogate is the Gaussian model evaluated at the expansion points selected by the input cavities.
-
 ## Notes
 
 **2026-11-22T19:48:07Z**

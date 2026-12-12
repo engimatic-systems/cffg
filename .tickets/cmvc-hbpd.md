@@ -30,11 +30,6 @@ Follow the Runtime numerical or status invariant change path. Package the origin
 
 cff-g7rc retains its historical 2x and wider controls. A larger redesign or API change would need a separate decision.
 
-## Definitions
-
-A field delta is the largest absolute change across a message array. A residual is the discrepancy between the current coordinates and a complete model update. BFE is Bethe free energy. A JIT compiler translates an array operation at its first execution.
-
-
 ## Notes
 
 **2026-11-28T16:49:21Z**

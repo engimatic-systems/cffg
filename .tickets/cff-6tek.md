@@ -191,32 +191,6 @@ per-regime dynamics and recurrence learner.
 and EF families, plus named writes for EF kernel parameters and any synthetic
 GFE destinations that need a public member identity.
 
-## Definitions
-
-- **Atomic update:** An operation that changes none of its selected outputs if
-  validation of any selected input or result fails.
-- **Distinct-trial accumulation:** Adding statistics from a new independent
-  sequence to posterior evidence retained from earlier sequences.
-- **EF (exponential family):** A distribution family represented through
-  sufficient statistics and natural parameters.
-- **GFE (generalised free energy):** The active-inference objective whose
-  compiled composites may absorb parameter uncertainty.
-- **MNIW (Matrix-Normal-Inverse-Wishart):** A conjugate posterior for a linear
-  matrix, offset, and covariance.
-- **NIW (Normal-Inverse-Wishart):** A conjugate posterior for a Gaussian mean
-  and covariance.
-- **One-sequence coordinate replacement:** Recomputing a posterior coordinate
-  from fixed priors and the current statistics of one sequence instead of
-  adding that sequence again.
-- **Parameter role:** The serialized meaning of a parameter blob within one
-  factor, such as `matrix`, `offset`, or `cov`.
-- **Runtime row:** One member's slice of a stacked parameter array in a
-  compiled arena.
-- **Tied factors:** Factor instances whose parameter roles reference the same
-  serialized blob and therefore denote one shared parameter.
-- **VMP (variational message passing):** Message passing that consumes
-  expectations under variational posterior beliefs.
-
 ## Notes
 
 **2026-07-27T21:57:56Z**
@@ -262,15 +236,13 @@ Readiness resolution, 2026-08-08. This rewrite supersedes the preceding readines
 
 Legend: prerequisite --> dependent
 
-    [x] cff-x0sv --> [ ] cff-6tek (ready) --+
+[x] cff-x0sv --> [ ] cff-6tek (ready) --+
                                                 |
     [x] cff-k9ws --> [x] cff-4apw --> [~] cff-y4nx --+--> [ ] cff-l7y4
                                                      |
     [ ] cff-r6bl (ready, parallel) ------------------+--> [ ] cff-ahps
 
 The `tk` records remain authoritative. The bounded current scan retained intentional terms with these meanings: canonical=project documents or literature model; end_to_end=component-chain integration test; fixed=fixed prior or constant parameter; generic=model-general protocol or registered family coverage; n_a=structurally irrelevant or delegated surface; preserve=literal-value, dtype, tying, or compatibility invariant; public=documented API; register=runtime family coverage; same=blob identity, value equality, or shared address authority; expose=reporting access; implement=planned component integration or preserved historical statement; provide=ticket deliverable; support=registered pair or probability support; done and land=preserved historical completion; ready=dependency or design readiness; remaining=preserved state or named delegated work; sufficient=mathematical statistics; check=manual inspection or automated check; converge=runtime status; correct=preserved review finding; evidence=test or provenance artifact; exact=literal role, zero, identifier, or threshold; match=tolerance comparison; oracle=generating-parameter workflow; pass=message passing or test success; test=test artifact or execution; validate=input or posterior guard; accumulate=distinct-trial evidence addition; fit=parameter estimation; infer=posterior inference; learn and learnable=declared-learning workflow or registered family; recover=parameter recovery; rollover=posterior-to-runtime conversion; trial=independent dataset; can and could=present or historical capability selected by the sentence; expected=mathematical expectation; may=permission or optional method; explicit_owner and named_ticket_handoff=the ticket, component, or named roadmap ticket in the sentence; all, any, every, and only=the locally enumerated set or explicit exclusion; at_least=inclusive lower bound; current=runtime-active posterior or statistics; deferred=named historical delegation; existing=pre-ticket compatibility artifact; read=machine statistic access. Capability ownership was checked separately. Intelligible-ticket review: complete.
-
-Post-note scan addition: integrate=the named component-chain integration test; complete=the intelligible-ticket review marker; close=ticket closure in the sequencing statement; estimate=parameter estimation. Historical slice: 29 candidates, 61 occurrences, zero classified problems.
 
 **2026-08-08T21:11:17Z**
 

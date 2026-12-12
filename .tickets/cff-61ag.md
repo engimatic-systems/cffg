@@ -38,11 +38,6 @@ Another sound approach is acceptable. Consider returning retained spectral facto
 - cff-03dn closes after this and checked collapse meet the complete arithmetic contract.
 - cff-u9un tests initialization, finite free energy and safeguarded planning after repair.
 
-## Definitions
-
-Rank counts independent informed directions. A Schur complement eliminates Gaussian variables. A Gram matrix is a factor multiplied by its transpose. Equilibration rescales coordinates for numerical analysis, not the probabilistic model. JIT is compiled execution; vmap batches instances; dtype is numeric storage precision.
-
-
 ## Notes
 
 **2026-09-25T08:34:23Z**

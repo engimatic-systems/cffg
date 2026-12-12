@@ -11,7 +11,6 @@ tags: [ergonomics, gfe, safety]
 ---
 # Compile categorical goal utilities and audit their epistemic tradeoff
 
-
 ## Background in Plain English — WHY
 
 Idea #02 in the limitations roadmap addresses S8. A modeler chooses how much better one outcome is than another. Today they must translate those preferences into a normalized categorical goal by hand. A small preference can trade off against the value of learning from an observation.
@@ -31,10 +30,6 @@ Use shifted softmax for probability blobs, existing factor/blob declarations for
 ## Future work
 
 A Studio goal editor and evaluation on a particular control task can use the same authoring interface.
-
-## Definitions
-
-A nat is a unit of log probability. A utility difference of one nat gives preference odds of e to one. A hard mask assigns zero goal probability to a named outcome index. The epistemic term values information gained from a future observation.
 
 ## Notes
 

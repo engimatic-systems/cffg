@@ -29,11 +29,6 @@ Use the Learnable or checkpoint feature row of docs/ARCHITECTURE.md. Compare cur
 
 Independent of the fixed-model reactor pilot. No new trainer or bundle format is requested.
 
-## Definitions
-
-A blob is a named parameter array in the template. An initializer supplies its value when the caller does not. A bundle packages a model with its resolved data.
-
-
 ## Notes
 
 **2026-11-22T02:02:35Z**

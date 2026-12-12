@@ -14,7 +14,6 @@ tags: [axiom, integration]
 
 Connect the released Gaussian and categorical priors, previously learned identities, current motion switches and the real applied action and reward. Compare individual writes before launching any acting experiment. Keep the seeded, unused parameters needed for unmasked reduction separate from prior sufficient statistics.
 
-
 ## Reviewable outcomes
 
 1. Supply the untuned identity and interaction priors in either dtype. Distinguish a never-used row's seeded, read-only appearance from the shared reset prior and a previously released row. Check all categorical widths and concentration values against the frozen model configuration.

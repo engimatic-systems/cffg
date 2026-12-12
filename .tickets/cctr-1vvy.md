@@ -21,7 +21,6 @@ Use the immutable reset concentrations, committed concentrations, allowed coordi
 
 Check both hazard endpoints, unvisited and singleton columns, missing and fractional observations, correlated histories, exact excluded entries, and positive support on allowed unseen outcomes. Invalid inputs or unrepresentable outputs must preserve the committed state and report failure. Compare true float32 and float64 against independent reference values including a saturated history and at least ten times the fixture size. State the time and space cost per column; no helper may update the carry a second time during planning.
 
-
 ## Notes
 
 **2026-11-28T06:39:29Z**

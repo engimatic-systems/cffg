@@ -43,12 +43,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 - cff-ectw — Stabilize the reproduced hybrid planning failure without changing its model.
 - cff-7kpx — Capture and classify the RK4 nonlinear CSTR planning failure.
 
-## Definitions
-
-Cavity: the incoming information used to update a factor after excluding its own outgoing message. IMPROPER_CAVITY: a local update cannot use that incoming distribution. Provenance: where a failure originated. JIT: just-in-time compilation. vmap: JAX batching over independent instances.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-09-25T04:23:04Z**

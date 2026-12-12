@@ -28,10 +28,6 @@ Compare adaptive results with two controls per library. A frozen-coefficient fil
 ## Future work
 A discrete hidden operating-mode posterior and explicit memory of previous regimes would require a separate experiment. A repeat visit in this study measures readaptation. Finite-hypothesis product support is tracked in cff-ees0, partial-goal hybrid planning in cff-c5qf, and reusable persistent rolling boundaries in cff-3nr4.
 
-## Definitions
-X5 is the liquid outlet from stage five. Y1 is the gas outlet from stage one. Kla is the rate at which material transfers between phases. A joint belief includes the uncertainties of individual quantities and their correlations. An episode is a continuous simulated plant run. A planning horizon is the short future interval considered at each decision. A paired seed gives both libraries the same underlying experimental conditions.
-
-
 ## Notes
 
 **2026-11-23T04:27:10Z**

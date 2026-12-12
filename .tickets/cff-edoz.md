@@ -90,15 +90,6 @@ These suggestions are optional. An implementer may choose another sound method.
 `cff-sf29` records the engine baseline after this track. Performance, resource
 estimation, source recovery, and new-family work retain their own tickets.
 
-## Definitions
-
-- **Compiler stage:** One host-side transformation with named complete input
-  and output values.
-- **Plan draft:** Structural runtime plan information before arrays and final
-  arena assembly.
-- **One-way dependency:** Lower-level declarations and values never import
-  compiler orchestration or runtime owners.
-
 ## Notes
 
 **2026-09-09T23:42:34Z**

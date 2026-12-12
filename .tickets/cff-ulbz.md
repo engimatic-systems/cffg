@@ -90,18 +90,6 @@ its resulting implementation, and any required companion binding land.
 Whole-trajectory fusion, GFE/P-substitution, and
 empirical recovery runs are outside this ticket.
 
-## Definitions
-
-- EC: expectation consistency, meaning neighboring beliefs share declared
-  sufficient-statistic moments rather than their full densities.
-- Cavity: the product of messages arriving from other incident factors.
-- Tilted belief: the normalized factor times all incoming cavities.
-- Natural quotient: subtraction of Gaussian precision and information
-  vector coordinates, including signed precision when required.
-- Region: the normalized joint belief whose energy and entropy the factor owns.
-
-
-
 ## Notes
 
 **2026-09-13T18:13:29Z**

@@ -12,7 +12,6 @@ assignee: coopwilliams
 
 Can we import free-energy / message primitives from pymdp 1.x (JAX rewrite by erstwhile VERSES team)? Findings land here as comment per sub-agent protocol.
 
-
 ## Notes
 
 **2026-07-05T22:19:08Z**

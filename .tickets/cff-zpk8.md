@@ -30,11 +30,6 @@ Use centered observation residuals when computing the posterior rate. An indepen
 
 car-kwjj supplies the actual slot detection, identity and frame-to-frame inference schedule. Serialized continual bank state is handled by cff-xfnx and car-k6oi.
 
-## Definitions
-
-A slot is a candidate object. A Gamma distribution represents precision, the inverse noise variance. A fractional assignment is the share of a pixel attributed to a slot.
-
-
 ## Notes
 
 **2026-11-24T05:25:00Z**

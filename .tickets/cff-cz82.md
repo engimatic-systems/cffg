@@ -31,10 +31,6 @@ Build from cffg.viz.build_scene and the action catalog. Run browser tests throug
 
 Agent review and live runs use the same panels, revision identities and command registry.
 
-## Definitions
-
-Forney notation draws variables as wires. A plate represents repeated structure. An inspector edits the selected item's properties.
-
 ## Notes
 
 **2026-11-26T21:13:28Z**

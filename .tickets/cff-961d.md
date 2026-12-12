@@ -30,11 +30,6 @@ Compute the two Gaussian natural parameters from the expected squared pixel erro
 
 car-kwjj adds initialization, threshold-driven proposals, identity, and carrying slots between frames. The frozen observation tapes belong to car-8rgl.
 
-## Definitions
-
-A spatial slot is a Gaussian belief about an object position. A responsibility assigns a fraction of a pixel to a slot. Hard occupancy counts the pixels that prefer a slot over every other slot.
-
-
 ## Notes
 
 **2026-11-24T05:30:00Z**

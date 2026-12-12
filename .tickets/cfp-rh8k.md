@@ -24,10 +24,6 @@ Use the full P4/H15 benchmark on the stack tip. Profile the compiler and test ex
 ## Future work
 Broader model qualification depends on the results.
 
-## Definitions
-A cold plan is the first decision in a process. A persistent compilation cache stores machine code on disk for compatible later runs.
-
-
 ## Notes
 
 **2026-11-21T21:31:37Z**

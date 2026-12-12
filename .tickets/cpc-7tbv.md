@@ -30,10 +30,6 @@ Architecture change path is an external consumer of runtime parameter replacemen
 ## Future work
 cff-ees0 owns a public fixed-bank update. cff-wi2o and cff-iplr own continuous parameter-particle inference. cff-3wsw and cff-5k0n own supported physical point training and its cost measurements. cff-wt1c owns broader comparisons across libraries. None of the general features is required to establish the experiment on development data.
 
-## Definitions
-A frozen controller keeps its physical coefficients fixed while continuing to estimate the live plant state. An informed reference controller receives the true coefficient for comparison. A development tape is a recorded sequence of measurements and applied controls used by every method. Identifiability means that different coefficient values produce predictions that can be distinguished at the available sensor accuracy. A latent bias is an unobserved offset the controller already estimates.
-
-
 ## Notes
 
 **2026-11-22T23:27:59Z**

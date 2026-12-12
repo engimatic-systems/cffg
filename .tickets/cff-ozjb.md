@@ -13,7 +13,6 @@ parent: cff-xjlh
 
 cffg/bundle.py: zip of model.json (canonical serialization, blob paths rewritten to blobs/<name>.npy), blobs/*.npy, manifest.json (schema version, structure hash, per-blob sha256, timestamps). Load verifies hashes + structure hash; tamper -> loud error. Round-trip test: compile from loaded bundle reproduces marginals exactly.
 
-
 ## Notes
 
 **2026-07-06T02:49:57Z**

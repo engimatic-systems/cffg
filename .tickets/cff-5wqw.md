@@ -13,7 +13,6 @@ parent: cff-rlr2
 
 Log-space sum-product updates for categorical/matrix_cat/transition_mixture/equality, vectorized per group; jitted synchronous flooding step, params as inputs (colony contract); bind_data clamps; marginal extraction. Unit tests incl TM vs numpy einsum reference.
 
-
 ## Notes
 
 **2026-07-05T22:49:06Z**

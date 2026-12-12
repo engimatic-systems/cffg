@@ -179,23 +179,6 @@ The closed prerequisite cff-4e5z supplies validated Gaussian variables and the L
 - Interactive styling, hover text, and renderer-specific color encodings are outside this monochrome SVG contract. The typed scene data should permit those future consumers without SVG parsing.
 - Closing cff-bxk4 removes one direct blocker from cff-ahps; the epic remains governed by its other dependency records.
 
-## Definitions
-
-- **Gaussian variable**: a `VariableSpec` whose `family` is `"gaussian"` because its positive `dim` field is set.
-- **Dimension**: the positive integer `VariableSpec.dim`, the number of real coordinates in one value carried by a Gaussian edge.
-- **Domain caption**: the visible `ℝᵈ` annotation on a Gaussian variable wire, with `d` rendered as complete Unicode superscript digits.
-- **Form constraint**: a restriction on a variational marginal's distributional family; Part I §5.2 Figure 8 writes `N` in a bead for this purpose. It is not the dimension caption.
-- **DATA terminal**: the endpoint of a DATA port, represented before this ticket by a filled bead containing `∂`, which denotes an observation clamp.
-- **OPEN terminal**: the open-bead endpoint used for PRIOR/GOAL ports and the renderer's defensive dangling-edge fallback.
-- **Continuous-domain ring**: the outer concentric outline added around the existing DATA or OPEN bead for a Gaussian wire.
-- **GLUE port**: a boundary that composes with another template instance and renders as an ellipsis.
-- **POINTMASS terminal**: the black-square endpoint of a blob-backed fixed model parameter.
-- **LGSSM**: the linear-Gaussian state-space model built by `cffg.models.kalman.lgssm`, with Gaussian state and observation edges.
-- **Compression level**: one of levels 0 through 4 in the paper-inspired presentation pipeline; it changes variational-detail presentation without changing graph semantics.
-- **Typed scene**: the renderer-independent collection of positioned paths, boxes, beads, terminals, and related primitives returned by `build_scene`.
-- **Golden SVG**: a committed exact SVG string used as a deterministic regression artifact.
-- **GFE composite**: the dashed scene box around the paired observation and goal factors detected for a P-substituted GFE node.
-
 ## Notes
 
 **2026-08-08T05:03:52Z**
@@ -207,8 +190,6 @@ Sources checked: cff-bxk4 dependency and link metadata; closed cff-4e5z Gaussian
 Final current-scan totals after consolidation: 41 candidates and 209 occurrences. Complete candidate mapping: canonical -> project_authority; fixed -> constant_parameter; n_a -> structurally_irrelevant; preserve -> semantic_invariant, compatibility, or byte_or_value_identity; public -> documented_contract; register -> metadata_declaration; reusable -> code_reuse or evidence_reuse; same -> equivalent_configuration or value_equality; expose -> internal_access; implement -> planned_work; provide -> evidence_supply; support -> probability_support; complete -> exhaustive or ticket_scope_complete; deliver -> primitive_delivered; land -> repository_change_present; remaining -> preserved_state; close -> work_item_completion; check -> automated_check; correct -> appropriate_choice; evidence -> provenance_artifact; exact -> identifier_precision, literal_zero_or_support, or bitwise_or_value_identity; match -> suitability; oracle -> test_artifact; pass -> tests_succeed or non_test_check_succeeds; robust -> hostile_numeric_survival; stable -> unchanged_state; test -> test_artifact or automated_execution; validate -> component_validation, input_validation, or acceptance_validation; infer -> metadata_derivation; scale -> domain_size; small -> code_scope; can -> demonstrated_capability; should -> obligation or design_intent; explicit_owner -> named_ticket_owner, current_ticket_owner, or component_or_actor_owner; named_ticket_handoff -> concrete_current_owner; all -> enumerated_subset_exhaustive; every -> named_class_distributive or enumerated_set_distributive; only -> hard_exclusion; current -> repository_at_reference; existing -> predates_change or repository_at_reference; read -> machine_access.
 
 Each retained occurrence is bounded by a named type, field, role, dimension, level, fixture, file, command, commit, coordinate projection, ticket, or scope exclusion. Capability owners: cff-bxk4 owns Gaussian captions and continuous terminal semantics; cff-9bex owns routing; cff-x5lv owns general label extent, terminal staggering, and collision bounds; core IR owns validation; SVG owns final marks.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T13:52:41Z**
 

@@ -49,20 +49,6 @@ These are optional suggestions; another sound method is acceptable.
 
 cff-ny7f first extracts the local numerical boundary while preserving the existing data binding. This repair follows it and precedes cff-nyad schedule-construction extraction. cff-ii9t later unifies run/result policy; cff-wbhu owns compiling convergence loops. No broad CSP algorithm or performance benchmark is added here.
 
-## Definitions
-
-- **Colony:** The service that groups graph instances for vectorized execution and reuses compiled Engines.
-- **exactly_k / at_most_k:** Constraints requiring exactly or at most k of their binary variables to equal one.
-- **Allowed-tuple table:** Rows listing the joint variable assignments that a hard constraint permits.
-- **ConstraintPlan:** The immutable compiled description of a hard-constraint factor.
-- **State.params:** One graph instance's numerical runtime parameter arrays.
-- **jit:** Just-in-time compilation of array computations.
-- **Vectorized update:** One numerical program applied to multiple independently stored graph states.
-- **Float32 / float64:** Floating-point numbers stored in 32 or 64 bits.
-- **CSP:** Constraint satisfaction problem.
-
-
-
 ## Notes
 
 **2026-09-10T01:23:08Z**

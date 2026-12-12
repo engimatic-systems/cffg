@@ -87,20 +87,6 @@ established. cff-0f3g and cff-dlrj continue to own balanced-tree and
 destination-softmax recurrence families. Real data and confirmatory
 multi-seed comparisons remain later validation.
 
-## Definitions
-
-- **Component coordinate:** One declared inference update over a connected
-  graph region, with explicit boundary messages and local objective ownership.
-- **Current regime / source regime:** The discrete state that selects which
-  recurrence row governs the next-regime transition.
-- **D9:** The shipped structured recurrence approximation that preserves each
-  consecutive-regime pair while separating the complete categorical and
-  Gaussian paths.
-- **Source-contrast error:** Error in the difference between two source rows'
-  transition probabilities at the same continuous state.
-- **Source-specific transition law:** A transition-probability function with a
-  distinct parameter row for each current regime.
-
 ## Notes
 
 Roadmap authoring handoff. Arrow direction is prerequisite --> dependent.
@@ -124,34 +110,6 @@ Intelligible-ticket review: complete. Capability ownership is split by phase:
 cff-iur0 owns the mathematical decision, cff-ocxl owns the model-independent
 component protocol and regime/trajectory binding, cff-x0if owns the bounded
 development result, and this epic owns only their combined capability claim.
-
-Wiggle-audit review retained clear contextual uses. `fixed` is the pinned
-`0.150` ceiling; `generic` and `reusable` mean the model-independent component
-protocol exercised by the named composition fixtures; `integrate` means its
-compiler/runtime wiring; `preserve` means retaining a named posterior
-dependence or D9 pair; `same` means one continuous-state value; `implement`
-means cff-ocxl's planned internal integration; `support` and `exact` refer to
-literal probability support; `complete` names the whole graph layout or path;
-`ready` means dependency-ready; `remaining` and `later` name deliberately
-excluded work; `approximation` names D9 or cff-iur0's selected mathematical
-family; `close` means ticket acceptance; `certification` is the excluded
-long-rollout gate; `convergence` is the historical outer fixed-point status;
-`evidence` is a failure diagnostic; `exactly` fixes the three-dataset count;
-`match` occurs only in the project phrase mix-and-match; `oracle` means an
-independent numeric reference; `parity` means the excluded published-reference
-claim; `pass` means a named oracle, fixture, or threshold succeeds; `sound`
-means another method satisfying the acceptance criteria; `validation` names
-input rejection or later empirical work; `fit` means fixed-dataset parameter
-estimation; `infer` means hidden-state posterior calculation or the declared
-component update; `learn` means local posterior algebra or the integrated
-fitting workflow as stated; `recover` means estimating withheld transition
-functions; `scale` names the hostile-size contract; `small` means the lowest
-order accepted dependence or a bounded oracle; `can` asks the epic's explicit
-capability question; `may` grants methodological choice; `should` gates the
-separate comparison; `any` is limited to documented failures; `only` marks the
-named information and ticket boundaries; `current` means the mathematical
-source regime, not repository recency; and `existing` means the three sealed
-qualification artifacts after they have run.
 
 **2026-08-31T03:55:14Z**
 

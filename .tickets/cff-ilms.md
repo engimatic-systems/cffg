@@ -31,13 +31,6 @@ The implementer may choose another sound method. Use the Learnable or checkpoint
 
 This fixes the immediate blocker to cff-jilz reporting-mean equivalence. No further work is identified.
 
-## Definitions
-
-- MNIW: matrix-normal inverse-Wishart distribution over a linear map and its noise covariance.
-- Posterior mean: the distribution expectation used for reporting.
-- Rollover: the parameter value installed into the next inference run, which uses inverse expected precision for noise covariance.
-
-
 ## Notes
 
 **2026-09-13T15:58:58Z**

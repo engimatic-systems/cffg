@@ -21,7 +21,6 @@ Research calculations and executable reference only. Keep the original A, offset
 
 Report all first-action probabilities and changes, modal decisions, log evidence where meaningful, and the cost of each method. Explain which result is exact for the declared graph, which belongs to the surrogate, the null-direction behavior, and conditions under which the method fails. Keep a separate gated implementation decision and unchanged production runtime.
 
-
 ## Notes
 
 **2026-11-28T05:19:01Z**

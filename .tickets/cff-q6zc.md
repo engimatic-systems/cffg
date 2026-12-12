@@ -31,11 +31,6 @@ Another sound selection is acceptable. Follow the test-discovery/execution chang
 
 - cff-61ag publishes the numerical repair and this measured budget adjustment together in separate commits.
 
-## Definitions
-
-The short suite is the default not-slow pytest selection. A slow marker moves a test to an explicitly requested suite without deleting its assertions. A replay runs an agent again from saved state.
-
-
 ## Notes
 
 **2026-09-25T09:14:17Z**

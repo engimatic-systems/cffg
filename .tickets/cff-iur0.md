@@ -96,22 +96,6 @@ coordinate needs a new serialized declaration, cff-ocxl must also apply the
 **New IR field** change path. Source-function qualification remains entirely
 owned by cff-x0if.
 
-## Definitions
-
-- **Boundary message:** The canonical message a component receives from or
-  sends to a neighboring factor through a declared boundary variable.
-- **Cross-moment:** An expectation involving a regime indicator and a
-  continuous state, such as `E[1(z_t=i) x_t]`.
-- **Gauge freedom:** A change in numerical coordinates that leaves the
-  represented probability distribution unchanged.
-- **Smallest coordinate:** The accepted candidate with the lowest-order joint
-  marginals or cross-moments and lowest asymptotic storage among the candidates
-  that satisfy criteria 1–10.
-- **Region belief:** A normalized approximation over several variables whose
-  entropy and expected energy have explicit counting ownership.
-- **Stationary residual:** A vector that is zero exactly when the declared
-  constrained variational stationarity equations hold on the active support.
-
 ## Notes
 
 Change-path handoff: the applicable existing rows are **New factor or rule
@@ -128,32 +112,6 @@ import the production implementation it evaluates.
 Intelligible-ticket review: complete. This ticket owns only the derivation,
 plain-English explanation, and independent tiny references. cff-ocxl owns all
 production integration; cff-x0if owns learned-model qualification.
-
-Wiggle-audit review retained clear contextual uses. `canonical` is the
-ordinary boundary message representation; `integration` is mathematical
-Gaussian integration; `N/A` marks the four explicitly excluded production
-surface groups; `public` is the unchanged factor API; `implement` refers to
-planned cff-ocxl work, an independent quadrature implementation, or the
-production code forbidden here; `provide` means hidden-regime inference alone
-does not supply source-learning information; `support` means literal active
-probability support; `complete` enumerates every path, equation block, or local
-objective named by its sentence; `remaining` names cff-x0if's later scope;
-`approximation` is the mathematical family selected by this ticket; `closed`
-means a closed-form update; `check` and `pass` refer to the listed direct
-historical checks; `convergence` is the historical outer fixed-point status;
-`evidence` means historical measurements or the formal decision record;
-`exact` identifies literal algebra, exhaustive smoothing, asymptotic formulas,
-or a zero residual; `oracle` means the independent executable references;
-`sound` means another method satisfying acceptance; `fit` is a fitted-parameter
-diagnostic excluded from free energy; `infer` means hidden-state posterior
-calculation; `learn` and `recover` mean recurrence statistics or estimating
-withheld source rows as stated; `scale` is dtype scaling; `small` uses the
-defined Smallest coordinate or the enumerated tiny fixture; `expected` is a
-mathematical expectation; `may` marks possibility or methodological choice;
-`any`, `every`, and `only` are bounded by their locally enumerated dependencies,
-coordinates, boundaries, and scope exclusions; `current` appears only in the
-named current/legacy review pair; and `existing` names the two architecture
-rows quoted in the handoff.
 
 **2026-09-13T17:51:33Z**
 

@@ -31,11 +31,6 @@ Consider a different local coordinate system, rearrangement of the prior subtrac
 
 car-k6oi owns complete lifecycle qualification and car-mps6 owns the model's proposal and acceptance rule. The present fallback lets those consumers advance while this numerical limit is investigated.
 
-## Definitions
-
-NIW means Normal–inverse-Wishart. Its scale summarizes Gaussian spread. A high/low pair stores a primary floating-point value and a smaller correction. Cancellation occurs when subtracting nearly equal numbers. NUMERICAL_RANGE means that the device cannot establish the required accuracy for the proposed change.
-
-
 ## Notes
 
 **2026-11-24T05:44:15Z**

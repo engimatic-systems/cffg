@@ -36,12 +36,6 @@ An exclusive prefix/suffix sum is one possible linear-storage method. Natural-pa
 
 - cff-ectw still requires mixture rank/collapse repair and a safeguarded initialization/default-solver path before its planning failure is resolved.
 
-## Definitions
-
-A cavity message excludes information from its recipient. Eta and precision are Gaussian natural parameters. A natural parameter is an additive coordinate of an exponential-family distribution. A Jacobian records how outputs change with inputs. Arity is the number of incoming legs. A vacuous message contributes no information. JIT is compiled execution; vmap batches independent instances; dtype is numeric storage precision.
-
-
-
 ## Notes
 
 **2026-09-25T07:26:43Z**

@@ -104,15 +104,6 @@ Closing this ticket closes the engine track `cff-ws3c`. `cff-ofv1` then
 runs the final bounded extension proof. `cff-3kdk` remains the separate
 readout-vectorization owner.
 
-## Definitions
-
-- **Facade:** A small public interface that delegates to canonical internal
-  owners.
-- **Learning-statistic readout:** Factor-local sufficient statistics consumed
-  by a declared learning family.
-- **Readout:** A public posterior, statistic, prediction, or diagnostic derived
-  from an engine state.
-
 ## Notes
 
 **2026-09-10T08:18:52Z**

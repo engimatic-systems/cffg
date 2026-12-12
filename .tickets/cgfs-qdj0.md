@@ -28,10 +28,6 @@ Architecture change paths: IR/source reconstruction and runtime numerical invari
 
 cgfs-oqid covers rolling feedback and timing. cgfs-ot9h covers numeric goal families. cgfs-11ol supplies formulation experiments.
 
-## Definitions
-
-A nat is a log-weight unit. Lowering turns an authoring rule into native model factors and parameter arrays.
-
 ## Notes
 
 **2026-12-02T19:28:54Z**

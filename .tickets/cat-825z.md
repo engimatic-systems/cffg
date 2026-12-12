@@ -31,11 +31,6 @@ Use the release description in car-8rgl and read only the necessary symbols at b
 
 car-kwjj owns the joint spatial/identity stage. car-mps6 uses the real transitions and masks to learn motion and reward. car-zieb owns the complete agent checkpoint, including the model, simulator and RNG. car-8rgl owns the reference tapes.
 
-## Definitions
-
-A carry is all state passed from one frame to the next. An exponential moving average gives a fixed fraction of its weight to the newest observation. A teleport is a displacement at or above the configured motion threshold.
-
-
 ## Notes
 
 **2026-11-24T05:40:07Z**

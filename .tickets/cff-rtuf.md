@@ -45,16 +45,6 @@ These suggestions are optional. Another sound example layout is acceptable.
 - Full scientific benchmarks, notebooks, packaging, and hosted documentation are outside this ticket.
 - No other future work is identified.
 
-## Definitions
-
-- Approximation boundary: The exact limit on what a reported objective or posterior is allowed to claim.
-- Example fixture: A small set of model inputs chosen to demonstrate one workflow quickly and reproducibly.
-- LGSSM: Linear Gaussian state-space model.
-- MAP: Maximum a posteriori; the highest-scoring assignment under the model.
-- Standalone program: A file that can run without names or data supplied by another document.
-- Status gating: Refusing to use an inference result unless its status satisfies the capability contract.
-
-
 ## Notes
 
 **2026-09-22T20:09:09Z**

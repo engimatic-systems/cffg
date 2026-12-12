@@ -60,14 +60,6 @@ and assembly should not gain factor-name branches.
 No runtime algorithm, new inference family, learning cadence or broad numerical
 audit is included. Existing scientific oracle tests remain authoritative.
 
-## Definitions
-
-- **GFE:** Generalised free energy, the objective used by P-substituted factors.
-- **Log-zero sentinel:** The engine's representation of exact zero probability.
-- **Concentration:** A positive Dirichlet parameter; it need not sum to one.
-
-
-
 ## Notes
 
 **2026-09-09T23:42:33Z**

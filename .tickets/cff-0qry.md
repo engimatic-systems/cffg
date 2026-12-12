@@ -71,16 +71,6 @@ cff-rl7r depends on this ticket and will correct the recurrence covariance
 statistic used by this learning path. No new optimizer or stochastic retry
 contract is added here.
 
-## Definitions
-
-- **Outer coordinate:** One inference, posterior-replacement, parameter-write,
-  and convergence-check cycle.
-- **Terminal certification:** The final inference run that proves the returned
-  state matches the returned parameters.
-- **rSLDS:** Recurrent switching linear dynamical system.
-- **Status-bearing:** Returning an explicit converged, budget-exhausted,
-  diverged, or infeasible state instead of only a value.
-
 ## Notes
 
 **2026-08-30T16:12:35Z**

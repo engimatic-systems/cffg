@@ -31,10 +31,6 @@ Use a single review note under docs/todo-notes. Check examples against the state
 
 Record Cooper's review decision here. On approval, split the accepted syntax into implementation tickets, move shipped contracts to the README and remove the corresponding future-work note when the work lands.
 
-## Definitions
-
-A region is a set of acceptable values. A nat measures a log-weight difference. A monitor summarizes evidence from a sequence of real observations. A lowering translates a declaration into graph variables and factors.
-
 ## Notes
 
 **2026-12-01T18:26:47Z**

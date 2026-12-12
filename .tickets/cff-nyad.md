@@ -82,15 +82,6 @@ These suggestions are optional. An implementer may choose another sound method.
 `cff-5xdy` moves state/data/mu3 lifecycle services while consuming this one
 schedule program.
 
-## Definitions
-
-- **Propagation:** Applying an ordered collection of schedule stages without
-  deciding the public termination status.
-- **ScheduleProgram:** Static callable stages built from compiled plans and
-  typed execution owners.
-- **Support signal:** Internal evidence that a state has literal zero support;
-  public status classification uses the shared runtime result owner.
-
 ## Notes
 
 **2026-09-10T03:17:51Z**

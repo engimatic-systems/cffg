@@ -73,20 +73,6 @@ cff-209l closes the foundation and cff-ecw0 records the compiler baseline.
 cff-o7hs adds nonlinear Gaussian methods after the architecture epic. Neither
 new nonlinear mathematics nor stochastic Colony execution is delivered here.
 
-## Definitions
-
-- **Information form:** A Gaussian message stored as natural vector eta and
-  precision matrix Lambda.
-- **Vacuous:** The neutral Gaussian message with eta and Lambda both zero.
-- **Improper belief:** A message product that cannot be normalized as required.
-- **BFE:** Bethe free energy with its node and edge-entropy contributions.
-- **EF:** Exponential-family message representation.
-- **JIT:** JAX just-in-time compilation; **State** holds runtime arrays.
-- **Registerized scan:** A chain loop carrying local message blocks before one
-  final write to the arena.
-- **CFFGZ:** The template-and-array bundle format.
-- **Colony:** The runtime that groups and runs multiple model instances.
-
 ## Notes
 
 **2026-09-09T04:30:29Z**

@@ -31,13 +31,6 @@ Optional: version the renamed history format, retain a read-only legacy input pa
 
 cff-umag owns reducing wiggle-audit output. Other token-cost observations are recommendations only in this change; general process or document revisions require a separate decision.
 
-## Definitions
-
-- Runtime record: measured elapsed time and outcome from one test-suite run.
-- JUnit report: the XML test-result file consumed by the dashboard.
-- Rollover: dropping the oldest entry when a new result exceeds the three-entry limit.
-
-
 ## Notes
 
 **2026-09-09T15:27:50Z**

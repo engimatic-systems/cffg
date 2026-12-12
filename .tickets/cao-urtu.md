@@ -30,11 +30,6 @@ Use the learnable/checkpoint and runtime-status architecture paths. Compare orig
 
 The epic owns longer runs, scheduled reductions and held-out claims. This isolated tool changes no production model or learner.
 
-## Definitions
-
-A real action is a Gymnasium step. An imagined transition advances only the frozen model. Reload replays a decision from saved arrays and an explicit random key.
-
-
 ## Notes
 
 **2026-11-24T05:59:47Z**

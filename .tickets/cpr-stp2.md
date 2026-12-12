@@ -29,11 +29,6 @@ Use the Runtime numerical or status invariant row. Inspect adaptive_proposals.pr
 
 Independent of the cfp-9806 reference path. Validate the corrected numerical head with the project gate.
 
-## Definitions
-
-A proposal is a candidate for the next set of iterative solver coordinates. Fallback invokes the existing solver after the fast path fails to certify a result.
-
-
 ## Notes
 
 **2026-11-22T02:02:35Z**

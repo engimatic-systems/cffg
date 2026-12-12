@@ -13,7 +13,6 @@ parent: cff-rlr2
 
 Node beliefs per group, F = sum_a F[q_a] + sum_interior H[q_i]; where-guarded 0log0; on trees BFE == -log Z (forward likelihood). This is the 'true BFE' invariant.
 
-
 ## Notes
 
 **2026-07-05T22:49:06Z**

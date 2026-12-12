@@ -11,7 +11,6 @@ tags: [integration]
 ---
 # Integrate the AXIOM, planning, structure, plate, tree, rollout and Studio review stacks
 
-
 ## Background in Plain English — WHY
 
 Cooper selected the remaining AXIOM, planning, structure-learning, plate, recurrence-tree, rollout and Studio branches for integration. Several independently reviewed branches change the compiler, execution interfaces and drawing code. The combined library must retain those behaviors and the recorded decisions about which work has stopped.
@@ -30,10 +29,6 @@ Use the architecture change paths for model structure and compiler lowering, lea
 ## Future work
 
 The paused rollout qualification remains with cmw2-jc7i. The AXIOM evaluation remains paused in cao-srin.
-
-## Definitions
-
-A PR head is the reviewed revision of a branch. Recurrence owners identify which transition gates share learned parameters.
 
 ## Notes
 

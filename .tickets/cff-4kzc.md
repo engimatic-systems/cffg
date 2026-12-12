@@ -18,9 +18,6 @@ A model-specific instruction can be copied for an agent. A stop accepts an overv
 Architecture row: Studio model editing and experiments. Check agent CLI and API metadata transactions, project export and import, browser playback and canvas culling, tours dialog and documentation. Engine inference and native bundle numerics N/A. Validate with targeted tour GUI and authoring workflow checks per session waiver.
 ## Future work
 Freehand camera paths are outside this request.
-## Definitions
-A reference identifies a named graph item. A stable anchor lets the tour keep finding it when its name changes.
-
 
 ## Notes
 

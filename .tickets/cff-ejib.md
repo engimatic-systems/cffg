@@ -82,17 +82,6 @@ These suggestions are optional. An implementer may choose another sound method.
 `cff-bfr9` resolves declared data requirements after both kinds of draft exist.
 The specialized completion call remains owned by `cff-kfo7`.
 
-## Definitions
-
-- **ArrayRequirement:** A typed request for a named, shaped parameter or
-  observation value that a later stage resolves.
-- **Plan draft:** Complete structural plan metadata before numeric arrays are
-  loaded and the final arena is assembled.
-- **SpecializedClaims:** Explicit ownership of factors and absorbed members
-  by specialized plans, plus their parameter-edge semantic tags.
-- **Registered same-arena:** A kernel whose message-bearing edges share one
-  discrete, Gaussian, or exponential-family representation.
-
 ## Notes
 
 **2026-09-09T21:02:15Z**

@@ -31,11 +31,6 @@ The study owner can inventory already authorized outputs first. Any contact with
 
 car-8rgl supplies independent reference fixtures; car-zieb owns the prospective CFFG campaign. Both can proceed with the rights-cleared evidence already available. A paired native comparison becomes possible if this ticket establishes an appropriate reference.
 
-## Definitions
-
-A native reference is an output of the authors' implementation. A historical reference is a record from the runs used in the paper. A digest identifies the exact bytes of a file.
-
-
 ## Notes
 
 **2026-11-24T05:33:37Z**

@@ -33,19 +33,6 @@ Some models need the output to equal a neural network prediction exactly: `y = f
 - cff-1o72 owns neural means with strictly positive Gaussian noise and proceeds independently of this derivation. Neither cff-o7hs nor the cff-ahps roadmap requires exact zero-noise factors.
 - Production exact-factor integration and training are deferred to the implementation ticket required by outcome 5; that ticket has not yet been created.
 
-## Definitions
-
-- **Dirac delta conditional:** A probability distribution that puts all output probability at the exact network result for a given input.
-- **Neural map:** A network computation `f_theta`, where `theta` denotes its weights.
-- **Rank restriction:** A condition on the number of independent directions a map can transmit.
-- **Free energy:** The graph objective combining local energy and entropy contributions.
-- **Oracle:** An independently computed reference used to check a rule.
-- **Vacuous message:** An incoming message that supplies no information.
-- **Improper belief:** A proposed probability distribution that cannot be normalized.
-- **Exact support:** The states allowed by the model, including its equality constraints.
-- **float32 / dtype:** A 32-bit floating-point number format / the active numerical representation.
-- **Host/JIT, flooding/scheduled, single-instance/vmap:** Ordinary/compiled execution, simultaneous/ordered message updates, and individual/batched model execution.
-
 ## Notes
 
 **2026-11-28T04:45:13Z**

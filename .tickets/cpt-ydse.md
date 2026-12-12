@@ -26,10 +26,6 @@ Use CPU float64 and a single numerical thread, one measured arm at a time. Plant
 ## Future work
 cff-wt1c owns the scored 30-seed study. Parameter drift and high-dimensional actuator bounds have independent qualifications.
 
-## Definitions
-PCGym simulates process control. CSTR is its continuously stirred tank reactor. A rollout follows a trajectory over multiple decisions. A development seed is for testing implementations and timing rather than drawing comparative conclusions.
-
-
 ## Notes
 
 **2026-11-22T21:21:40Z**

@@ -74,15 +74,6 @@ Duplicated execution surfaces checked:
 
 If interactive editing on multi-thousand-factor graphs ever becomes bottlenecked by Python host-side `compile_template` resolution time rather than XLA compilation, incremental host-side `ArenaTables` row patching can layer directly on top of `reserve=True` without changing any JAX kernel signature.
 
-## Definitions
-
-- **`CapacitySpec`:** Explicit caller-supplied headroom targets (for example reserved variable-edge slots, per-group factor row capacities, GFE composite slots, and discrete cardinality buckets) passed to `compile_template(..., reserve=...)`.
-- **`DATA`-conditioned hub cut:** Schedule simplification that treats an equality hub clamped to a concrete non-`None` `DATA` observation as d-separating during schedule coloring while retaining exact likelihood and energy accounting.
-- **Neutral dummy slot:** An inactive padded variable-edge or factor-group row initialized with vacuous messages and identity parameters and masked out of energy, delta, status, and outer-chart reductions.
-- **`OuterChart`:** The coordinate parameterization in `outer.py` over which the GFE `trust_region` solver differentiates and takes damped steps.
-- **Workload A (`reserve=False`):** Tight fixed-topology compilation mode optimizing per-sweep speed and cross-stage XLA fusion with zero padding overhead.
-- **Workload B (`reserve=True` / `CapacitySpec`):** Elastic capacity-reserved compilation mode allowing variable, factor, and state additions within reserved buckets with zero XLA recompilation.
-
 ## Notes
 
 **2026-12-10T15:18:43Z**

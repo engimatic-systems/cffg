@@ -31,11 +31,6 @@ Another sound selection is acceptable. Use the Runtime numerical/status architec
 
 cff-36x7 must explicitly run any deferred nonlinear integration cases relevant to its behavior changes. No additional work is identified.
 
-## Definitions
-
-The default gate is the pytest selection excluding slow tests. An integration replay repeats a complete runtime workflow. Opt-in means running slow tests explicitly.
-
-
 ## Notes
 
 **2026-09-30T16:35:30Z**

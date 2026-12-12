@@ -32,11 +32,6 @@ Read elapsed post-action model BG, not the sensor column. Use one explicit episo
 
 The open controller and prospective evaluation remain in cff-t2g3. Scoring recorded episodes does not run a simulator or depend on the stopped long-horizon planner.
 
-## Definitions
-
-Model BG is the simulator's interval-average blood glucose. The native stop is the pinned simulator flag for BG strictly below 10 or above 600 mg/dL. An excursion is an observed BG sample below 54 or above 250. An incomplete start ends before the planned clock and has no validated native stop.
-
-
 ## Notes
 
 **2026-11-28T17:02:22Z**

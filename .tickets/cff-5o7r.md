@@ -30,12 +30,6 @@ Add only pytest slow markers and the needed pytest import. Another sound budget 
 - cff-fkuj consumes this validation adjustment before its PR is published.
 - cff-xa6z continues the PCGym implementation chain.
 
-## Definitions
-
-An ablation removes one modeled effect for comparison. Calibration measures approximate runtime. A checkpoint saves agent state. Slow tests are opt-in pytest cases. Float32 is 32-bit floating-point arithmetic; sparse support includes exact zero probability.
-
-
-
 ## Notes
 
 **2026-09-25T08:32:36Z**

@@ -26,9 +26,6 @@ Review the runtime numerical or status invariant row in docs/ARCHITECTURE.md. In
 ## Future work
 cff-fl7h owns the original bounded-region scope. Larger action blocks and new reactor benchmarks are separate.
 
-## Definitions
-A singular covariance has a direction of exactly zero variance. JIT compiles the same JAX function before evaluating it.
-
 ## Notes
 
 **2026-11-23T03:10:00Z**

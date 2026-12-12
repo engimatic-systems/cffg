@@ -42,12 +42,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 
 - cff-wdhj — Implement the continuous and hybrid rolling-agent facade.
 
-## Definitions
-
-Rolling boundary: the belief carried from one planning window to the next. Cross-correlation: statistical dependence between coordinates. Cadence: when learning occurs. Schema: the structure/version of persisted data.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-11-24T05:46:55Z**

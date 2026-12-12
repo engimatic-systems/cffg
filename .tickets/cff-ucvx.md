@@ -53,20 +53,6 @@ These suggestions are optional. Another structure is acceptable if it meets the 
 - Mathematical and performance gaps remain in their existing tickets.
 - No other future work is identified.
 
-## Definitions
-
-- Capability: A code feature that can be imported and used in an experiment on the current branch.
-- Capability table: The README map connecting each capability to imports, execution, outputs, examples, objective meaning, and limitations.
-- ESS: Effective sample size, a diagnostic for importance-weight concentration.
-- Facade: A supported package import surface.
-- GFE: Generalised free energy, the active-inference objective for supported P-substitution constructions.
-- LGSSM: Linear Gaussian state-space model.
-- MAP: Maximum a posteriori assignment.
-- Objective contract: Runtime metadata that labels the meaning and approximation status of the reported energy.
-- Status gating: Refusing to use a result unless its status satisfies the API contract.
-- uv add: The uv command that records a project dependency and its source.
-
-
 ## Notes
 
 **2026-09-22T21:03:22Z**

@@ -42,12 +42,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 
 - cff-csmz — Remove measured redundant work from physical-mean training.
 
-## Definitions
-
-Adjoint solve: the linear solve used to propagate derivatives through a fixed point. Directional derivative: change along one parameter direction. Warm step: a training step after compilation and one-time setup.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-11-28T04:24:31Z**

@@ -31,10 +31,6 @@ Use cff-pksr for switching Gaussian inference, car-k6oi for transactions and car
 
 Jointly refitting every affine matrix and using a general model-search objective would be new algorithms. Track them as variants if pursued after reproducing the released rule.
 
-## Definitions
-
-An affine rule maps the previous state to a matrix times that state plus an offset. A switch chooses a motion rule. A pseudo-observation is drawn from the current model. KL divergence measures a difference between probability distributions.
-
 ## Notes
 
 **2026-11-24T06:00:54Z**

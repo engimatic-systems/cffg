@@ -75,17 +75,6 @@ this layer. `cff-cfhi` supplies the strict public checkpoint envelope and
 newcomer facade. `cff-9tvt` hardens restored cached planning results after all
 runtime state formats are integrated.
 
-## Definitions
-
-- **Effective sample size:** A diagnostic that measures how many importance
-  samples meaningfully contribute after weighting.
-- **Planning epoch:** One period during which the stochastic estimator uses a
-  fixed prepared particle set.
-- **Posterior identity:** A stable description of the parameter posterior from
-  which cached particles were prepared.
-- **`mu3(A)`:** The nonconjugate functional message from future planning slices
-  to an uncertain observation-model parameter in Part II.
-
 ## Notes
 
 **2026-09-01T02:23:06Z**

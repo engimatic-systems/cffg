@@ -75,15 +75,6 @@ Duplicated execution surfaces checked:
 
 Directly unlocks `cff-pjyu` (`compile_template(..., reserve=...)`), which pads `Arena` and `ArenaTables` capacities one layer earlier in `assembly.py` so adding new variables and factors (`N -> N+1`, `M -> M+1`) reuses warmed XLA executables with zero recompilation.
 
-## Definitions
-
-- **`ArenaTables`:** A JAX-registered PyTree holding only numeric addressing arrays (`gather`, `scatter`, group/ledger indices, and boolean active-slot masks) passed dynamically into `@jax.jit` functions instead of being captured in Python closures.
-- **`FailureIndex`:** Host-side mapping from numeric factor/edge rank to human-readable template identifiers used when reporting divergence or empty-support diagnostics.
-- **`jax.no_tracing()`:** JAX context manager that raises an immediate error if any `@jax.jit` function traces Python code instead of hitting an already-compiled XLA executable cache entry.
-- **`NEG`:** The engine's dtype-scaled log-space constant representing exact zero probability.
-- **PJRT / LLVM executable cache:** Native compiled machine-code objects retained by XLA for each distinct traced static computation graph.
-- **Static executable key:** The hashable compile-time signature (array shapes, dtypes, semiring, and kernel identities) on which module-level `@jax.jit` compilation caches.
-
 ## Notes
 
 **2026-12-10T15:28:41Z**

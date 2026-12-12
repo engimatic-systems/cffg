@@ -53,19 +53,6 @@ Duplicated execution surfaces checked:
 
 Amortized value heuristics or learned branch-pruning policies beyond exact admissible AO* bounds remain future research if horizons beyond depth 6 are needed.
 
-## Definitions
-
-- **Action-clique width (`clique_width` / `w`):** The number of consecutive discrete actions coupled together in one local marginal factor of a chain variational distribution (`w = 1` is mean-field, `w = 2` is first-order Markov pairs, `w = 3` couples triples `(u_{t-1}, u_t, u_{t+1})`).
-- **AO* / branch-and-bound search:** An AND-OR tree search algorithm (where agent actions are OR choices and environment observations are chance AND branches) that expands promising branches first and prunes action subtrees whose optimistic loss bound cannot beat the best complete policy commitment found so far.
-- **Conditional probability table (CPT):** A dense array storing outcome probabilities for every combination of parent states.
-- **Contingent policy:** A branching plan that assigns a conditional action to each expanded sequence of future observations rather than choosing one fixed action marginal per step.
-- **Lagrangian Active Inference (LAIF):** Formulating active-inference perception and planning as stationary-point message passing on a constrained Forney-style factor graph.
-- **Open-loop vs receding-horizon `H5` planning:** Open-loop `H5` fixes per-step action marginals `q(u_t)` at `t = 0`; receding-horizon `H5` (`RollingAgent`) re-solves a factorized `H5` window after each realized observation `o_t`, but at `t = 0` still scores initial probing actions under a factorized (unbranched) future action posterior.
-- **Reachability mass:** The physical probability of observing a particular observation sequence under the model's prior, transitions, and chosen prefix actions (`docs/DERIVATIONS.md` D17).
-- **`UNEXPANDED` vs `UNREACHABLE` history:** An `UNREACHABLE` history has exact physical probability zero (`r_h = 0`) and needs no action; an `UNEXPANDED` history has positive physical probability (`0 < r_h < prune_prob_tol`) that was skipped under probability pruning and requires on-demand replanning (`step_or_replan`) if entered at execution time.
-- **Vacuous prior / channel:** A uniform prior or observation likelihood carrying zero information.
-- **`vmap`:** JAX's vectorizing transformation for evaluating one compiled function across a batch of branches or instances.
-
 ## Notes
 
 **2026-12-09T16:12:01Z**

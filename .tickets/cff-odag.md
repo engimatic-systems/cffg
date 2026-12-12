@@ -44,16 +44,6 @@ These suggestions are optional. Another sound design is acceptable.
 - A future 1.0 compatibility policy may narrow or version these imports. That is not part of this pre-1.0 repair.
 - No other future work is identified.
 
-## Definitions
-
-- Canonical owner: The focused module where a class or function is implemented.
-- Export inventory: The exact names listed in a package __all__.
-- Identity: Two imports refer to the same Python object, not wrappers with similar behavior.
-- Lazy import: Loading a name only when it is first requested.
-- Linear Gaussian state-space model: A time-series model with linear transitions and Gaussian noise, also called an LGSSM.
-- Public facade: The supported names available from a package such as cffg or cffg.models.
-
-
 ## Notes
 
 **2026-09-22T19:49:53Z**

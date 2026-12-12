@@ -13,7 +13,6 @@ parent: cff-xjlh
 
 GUI contract: edit bundles serialize to/from JSON (action registry + spec codecs), ReplaceFactor action, check_edits(t, actions) -> problem list without raising (dry-run for live validation in an editor).
 
-
 ## Notes
 
 **2026-07-06T02:49:57Z**

@@ -95,60 +95,6 @@ As of 2026-08-07, no ticket owns a large-language-model proposer, library compre
 
 This epic does not block another open roadmap item. Closed ticket cff-izjd is a prerequisite because it owns the D5 experiment-selection capability used by criterion 27.
 
-## Definitions
-
-- **Agency fragment:** A graph fragment that represents an actor whose actions can affect modeled outcomes.
-- **AXIOM:** The expanding object-centered model described in the 2025 paper listed in `docs/READING.md` section 2.
-- **Bayesian model reduction:** A method for scoring a reduced model from an already fitted full model without fitting the reduced model from scratch.
-- **Bethe free energy:** The engine's model-fitting objective and model-evidence approximation. Lower values are better within one controlled comparison.
-- **Candidate:** One proposed model structure under evaluation. A valid candidate passes `Template` validation and compiles with its declared data shapes.
-- **Candidate record:** The provenance artifact that describes how one candidate was produced.
-- **Checkpoint:** Serialized runtime parameters and beliefs that a later process can restore.
-- **Colony:** The repository runtime that groups model instances by structural hash and keeps one state and run result per instance.
-- **Conjugate parameter update:** A closed-form Bayesian update in which the posterior belongs to the prior's distribution family.
-- **Constrained Forney-style Factor Graph (CFFG):** The project's graph representation for factors, variables, and local variational constraints.
-- **Contact-causality fragment:** A graph fragment that represents effects caused by modeled physical contact.
-- **D5 hybrid regime-epistemics composite:** The cff-izjd engine component that lets uncertainty about a discrete regime influence data-gathering actions in a discrete-continuous model.
-- **Dirichlet:** A probability distribution used as a conjugate belief over categorical probabilities.
-- **DreamCoder:** The fragment-library compression system listed in `docs/READING.md` section 3.
-- **dtype:** The numeric storage type used by an array, such as float32 or float64.
-- **Edit action:** A serializable instruction that changes a `Template`.
-- **Epistemic term:** An objective contribution that rewards an action for reducing modeled uncertainty.
-- **Evaluation partition:** Observations reserved for comparing fitted candidates and excluded from parameter fitting.
-- **Fit partition:** Observations that candidate parameter updates may use and that structure ranking does not score.
-- **Fragment library:** A persisted collection of graph fragments that proposal sources may compose into candidates.
-- **Free-energy ledger:** The engine's sum of mathematically defined local energy and entropy terms.
-- **Gaussian:** A normal probability distribution over continuous values.
-- **Generalized free energy:** The planning objective produced by an engine model with P-substitution; it includes goal and epistemic terms and is not the held-out model-evidence score in this epic.
-- **Held-out rollout:** A time-ordered observation sequence assigned to the evaluation partition.
-- **Host/JIT pair:** The ordinary host-language path and the just-in-time-compiled path that must transport equivalent semantics.
-- **Intermediate representation (IR):** The typed in-memory model structure consumed by validation, serialization, and compilation.
-- **Label alignment:** A mapping between latent-state names in two candidates that accounts for arbitrary permutations.
-- **Label-invariant score:** A score whose value does not depend on latent-state names.
-- **Latent state:** A model variable that is inferred rather than directly observed.
-- **Large language model:** A text-generating model that a later integration may use as a proposal source.
-- **Machine-readable rejection:** A structured failure code and context that software can inspect without parsing prose.
-- **Matrix-normal-inverse-Wishart:** A conjugate belief over a linear map and its covariance.
-- **Model evidence:** The probability that a model assigns to observed data after accounting for uncertain latent variables and parameters.
-- **Normal-inverse-Wishart:** A conjugate belief over a Gaussian mean and covariance.
-- **Object-persistence fragment:** A graph fragment that represents an object's continued existence across time.
-- **Outer loop:** Orchestration that proposes, fits, and compares whole engine models without becoming part of any candidate's inference objective.
-- **P-substitution:** The CFFG constraint that changes a local Bethe objective into a generalized-free-energy objective for planning.
-- **Posterior:** A probability distribution after conditioning on observations.
-- **Provenance:** The recorded source and transformations of an artifact.
-- **Proposal-and-score round:** One call that obtains candidates, fits them, evaluates them, and returns their comparison records.
-- **Proposal source:** Code that returns candidate records, such as a built-in edit operator or a caller-provided generator.
-- **Proposal tripwire:** A configured rule that asks proposal sources for candidates after the active candidate exceeds a held-out score threshold for a declared number of evaluations.
-- **Regime:** One discrete mode in a switching model.
-- **Run status:** The engine's categorical result: converged, budget exhausted, diverged, or infeasible.
-- **Scheduled execution:** Message updates ordered by a compiled schedule instead of updating all eligible messages together.
-- **Structural hash:** A stable digest of graph structure that excludes fitted data values and blob locations.
-- **Template:** The repository's serializable graph representation and composition unit.
-- **Typed port:** A declared fragment boundary whose type constrains valid composition.
-- **Validated fragment:** A fragment that passes `Template` validation, compiles after its declared ports are bound, and has an executable fixture for the behavior named by its library entry.
-- **Vacuous observations:** An evaluation input that supplies no observation information to the candidate.
-- **`vmap`:** JAX's transformation for applying one function across a batch axis.
-
 ## Notes
 
 **2026-08-07 — downstream-first intelligibility review**
@@ -164,57 +110,6 @@ Legend: prerequisite --> dependent
 
 cff-cynx is blocked and has no downstream roadmap dependent.
 ```
-
-Current ambiguity scan, candidate -> intended meaning:
-
-- `end_to_end` -> component validation across port binding, compilation, and the named behavior fixture.
-- `fixed` -> fixed-dataset parameter fitting for one declared fit partition.
-- `integrate` -> criterion 27 joins the D5 observation output to the evaluator in one fixture; the definition describes a deferred external proposal connection.
-- `n_a` -> structurally irrelevant to the planned change, after inspection.
-- `preserve` -> the meaning of the H7 warning remains intact.
-- `register` -> concrete parameter-family registration in the engine.
-- `implement` -> planned code work or a planned implementation handoff.
-- `provide` -> the cited reading document supplies design rationale.
-- `support` -> parameter families registered for engine updates.
-- `complete` -> an execution reaches the end of one proposal-and-score round; the review marker below means this ticket rewrite is finished.
-- `deliver` -> the component-completion state recorded for cff-izjd.
-- `ready` -> the `tk` dependency state of cff-du6m because it has no open prerequisite.
-- `remaining` -> named work is deliberately excluded from this epic.
-- `appropriate` -> reasonable engineering judgment about an alternative method.
-- `approximate` -> the named Bethe mathematical approximation, not an unspecified tolerance.
-- `close` -> the administrative status of ticket cff-izjd.
-- `converge` -> the engine's successful runtime-status category.
-- `equivalent` -> behavioral equivalence between host and JIT status transport.
-- `estimate` -> updating candidate parameters from the fit partition.
-- `evidence` -> probabilistic model evidence in each occurrence.
-- `oracle` -> a hand-checkable numeric test reference.
-- `pass` -> a focused literature review for cff-du6m, or successful `Template` validation in the definitions.
-- `robust` -> survival of the hostile numerical cases in criteria 28-38.
-- `sound` -> a reasonable alternative method that still satisfies all outcomes.
-- `stable` -> the structural-hash contract produces an unchanged digest for unchanged graph structure.
-- `test` -> automated execution against a fixture.
-- `validate` -> `Template` input validation or end-to-end fragment component validation, as identified by the adjacent noun.
-- `fit` -> parameter estimation from the fixed fit partition; hyphenated field names and definitions refer to that process.
-- `infer` -> engine posterior inference for hidden state or regime variables.
-- `learn` -> the title means model-structure search; `Learnables` names the repository's integrated parameter-fitting surface.
-- `learnable` -> the declared `Learnables` parameter artifact or its integrated fitting surface.
-- `scale` -> candidate-count throughput load or discrete-cardinality domain size, as named by the criterion.
-- `small` -> the candidate count or cardinality of the named baseline fixture at the proposed implementation commit.
-- `can` -> a demonstrated capability in acceptance text; background and definitions describe a possibility.
-- `intended` -> the heading labels the selected sense for each scan candidate.
-- `may` -> possibility in background and definitions, or an optional method in Suggestions.
-- `explicit_owner` -> cff-cynx owns the outer workflow, the engine owns inference and ledgers, cff-du6m and cff-izjd own their named prerequisites, and the future-work sentence explicitly denies an owner.
-- `named_ticket_handoff` -> cff-du6m is the concrete future research owner and cff-izjd is the concrete delivered-capability owner.
-- `all` -> a universal quantifier over outcomes, guards, or candidate objectives in the adjacent phrase.
-- `any` -> all numerical guards are covered; the negated definition excludes the outer loop from all candidate objectives.
-- `at_least` -> an inclusive numeric lower bound of ten times the named baseline.
-- `only` -> label alignment is restricted to reports that need aligned semantics.
-- `current` -> the active candidate model, the active checkpoint format paired with its legacy format, or the scan recorded in this dated note.
-- `deferred` -> work postponed beyond this epic.
-- `later` -> work postponed beyond this epic.
-- `read` -> `docs/READING.md` identifies the document whose content supplies context.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T05:28:14Z**
 

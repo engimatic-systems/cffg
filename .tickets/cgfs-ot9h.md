@@ -28,10 +28,6 @@ Use the family table and the architecture index for factor ownership, normalizat
 
 Timed and rolling bindings belong to cgfs-oqid. Any new factor algebra needs its own focused numerical qualification.
 
-## Definitions
-
-A lowering gives a declaration native graph factors. A Gaussian target uses a mean and covariance to define relative preference.
-
 ## Notes
 
 **2026-12-02T23:39:48Z**

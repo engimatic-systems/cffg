@@ -30,11 +30,6 @@ Follow the delivery tickets and the stack proposal in docs/todo-notes/cffg-studi
 
 The linked implementation tickets deliver the workstation. Model families continue to be owned by the CFFG engine.
 
-## Definitions
-
-CFFG means constrained Forney-style factor graph. An rSLDS is a recurrent switching linear dynamical system. A revision records one complete accepted edit.
-
-
 ## Notes
 
 **2026-11-26T19:49:23Z**

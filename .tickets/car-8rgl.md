@@ -31,10 +31,6 @@ Build this as an experiment harness with tiny deterministic probes first. Store 
 
 Full campaign execution belongs to car-zieb. Authorization to run or redistribute the authors’ agent is distinct from implementing CFFG independently. If a reference path is unavailable, scope parity claims to the evidence obtained.
 
-## Definitions
-
-A reference tape is a sequence of inputs held fixed for both implementations. An ablation reruns a system with one mechanism disabled. A practical margin is the largest score difference the study will call close enough.
-
 ## Notes
 
 **2026-11-24T01:37:58Z**

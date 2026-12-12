@@ -16,7 +16,6 @@ Learn transition matrices online, the highest-value learning gap (GPT-5.5 feedba
 
 node_beliefs API with tests (pair belief on HMM matches forward-backward pairwise marginals); learned B converges to truth on a slip-gridworld across trials; existing A-learning tests untouched.
 
-
 ## Notes
 
 **2026-07-08T22:24:46Z**

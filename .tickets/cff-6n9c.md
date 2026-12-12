@@ -58,16 +58,6 @@ Any numeric normalization tolerance must follow the input dtype.
 cff-rqqc owns future Colony mu3 batching. This correction does not add that
 feature and does not block the structural extraction in cff-ny7f.
 
-## Definitions
-
-- mu3: The functional parameter message evaluated on a fixed set of sampled
-  probability tables.
-- Particle: One sampled probability table used to estimate that message.
-- Importance weight: A particle's normalized contribution to the estimate.
-- NaN: A floating-point value meaning not a number.
-- Jitted batching: JAX compilation of the same numerical function over a batch.
-- Moment: A summary of a distribution, such as its mean.
-
 ## Notes
 
 **2026-11-28T03:57:33Z**

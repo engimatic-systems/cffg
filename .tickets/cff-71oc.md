@@ -31,11 +31,6 @@ Another sound selection is acceptable. Use Runtime numerical/status architecture
 
 Relevant deferred cases remain available for explicit focused validation in downstream cff-qw7x and other changes. No new feature work is identified.
 
-## Definitions
-
-Headroom means time below the default-suite limit. A replay repeats a complete inference workflow; opt-in slow tests run when requested explicitly.
-
-
 ## Notes
 
 **2026-09-30T17:49:00Z**

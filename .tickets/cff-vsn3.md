@@ -30,11 +30,6 @@ Use cff-zpk8 and cff-961d. Separate the statistics update from the model-specifi
 
 car-kwjj carries slot motion, identity, visibility and reuse across observations and supplies inputs to car-mps6. A full-agent campaign waits for all of these.
 
-## Definitions
-
-A hard winner is the slot with the largest assignment probability for a pixel. A vacant slot has no hard winners, even when its total soft probability is positive. A growth attempt forces one pixel to a vacant row before updating the appearance model.
-
-
 ## Notes
 
 **2026-11-24T05:42:31Z**

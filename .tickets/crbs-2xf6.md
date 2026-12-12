@@ -28,10 +28,6 @@ Architecture change paths are runtime numerical or status invariant and learnabl
 ## Future work
 If general rolling state or categorical mode inference becomes necessary, scope a separate library change with cff-3nr4, cff-ees0 or cff-c5qf. The primary experiment proposes continuous tracking of log(Kla).
 
-## Definitions
-A filter uses only observations available at the current tick. Planning uses possible future actions and desired outputs. A covariance block measures how uncertain quantities vary together. A Kalman filter provides the exact answer for the linear-Gaussian qualification case. Innovation evidence is the probability density assigned to the next reading before seeing it.
-
-
 ## Notes
 
 **2026-11-23T04:26:57Z**

@@ -92,14 +92,6 @@ These suggestions are optional. An implementer may choose another sound method.
 `cff-ejib` then lowers the unclaimed registered groups; the specialized owner
 completes drafts using that membership without repeating classification.
 
-## Definitions
-
-- **Endpoint table:** Deterministically ordered factor-role endpoints for each
-  variable edge.
-- **Slot layout:** Addresses for a factor's own message and the opposite
-  message it reads.
-- **TopologyLayout:** The named immutable output of structural compilation.
-
 ## Notes
 
 **2026-09-09T17:38:47Z**

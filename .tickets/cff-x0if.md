@@ -99,20 +99,6 @@ old paper-equation-adapter comparison; it is outside this ticket. A failed
 result returns one named mathematical, component, learning, initialization, or
 data-identifiability owner and stops.
 
-## Definitions
-
-- **Common-state grid:** The fixed continuous-state points at which every
-  source row is compared, including source/state combinations not visited by
-  one trajectory.
-- **Development manifest:** A committed record that fixes inputs, budgets,
-  metrics, and failure handling before the declared development fits run.
-- **On-support error:** Transition-function error measured where the observed
-  trajectory provides source-conditioned evidence.
-- **Source contrast:** The difference between two current-regime transition
-  functions evaluated at the same continuous state.
-- **Worst-source transition error:** The largest transition-probability
-  root-mean-square error over the four current regimes.
-
 ## Notes
 
 Change-path handoff: this is an evidence ticket, so compiler, engine, IR,
@@ -131,39 +117,6 @@ Intelligible-ticket review: complete. This ticket owns exactly the frozen
 three-fit development execution, artifact validation, and resulting canonical
 claim/limitation text. cff-ocxl owns production behavior; cff-nkbj owns any
 external-adapter comparison; a newly created ticket owns one diagnosed failure.
-
-Wiggle-audit review retained clear contextual uses. `canonical` means the
-named README/LIMITATIONS claim surface; `fixed` and `pinned` mean the explicitly
-listed manifest values, budgets, grid, and three dataset/key pairs; `N/A` marks
-the production surface groups excluded from this evidence ticket; `preserved`
-means the existing sibling-repository artifacts remain available; `public`
-means the exported initializer and `fit_rslds` cadence; `reuse` means using
-those unchanged code/evidence surfaces; `same` means the identical sealed
-artifacts or one continuous-state value; `implement` is the repair explicitly
-forbidden here; `provide` means the measured historical coverage or
-source-conditioned data; `support` means posterior/data support in the named
-on-support metric; `delivered` means cff-ocxl's approximation identity;
-`ready` names the explicit not-ready artifact status; `remaining` names a
-preserved information boundary, unchanged threshold, or separately owned
-comparison; `approximation` means cff-ocxl's versioned mathematical family;
-`certification` is excluded long-rollout work; `check` means the stated prefit,
-regression, or surface inspection; `converged` is the public outer status;
-`evidence` is a source-conditioned observation or failure diagnostic; `exact`
-means the three-fit count, the confidence-bound calculation, or exact
-documented result boundary; `pass` means a diagnostic pass, successful result,
-or named artifact branch as stated; `sound` means another method satisfying
-acceptance; `validation` means artifact recomputation or the named sibling
-repository; `exposure` is a binary-gate trial count; `fit` means parameter
-estimation on one fixed dataset; `infer` means the posterior approximation;
-`learn` and `recover` mean the integrated fitting workflow or estimation of
-withheld transition functions; `learnable` names the excluded IR family;
-`performance` refers only to the on-support metric phrase, not runtime;
-`intended` states the approximation's role; `may` marks optional downstream
-authorization or a file-scope allowance; `should` states the diagnostic
-artifact requirement; `all`, `any`, `at least`, `every`, and `only` are bounded
-by the three fits, four sources, three gates, named thresholds, and explicit
-scope exclusions; and `current` means mathematical current regime or the
-current/legacy checkpoint pair, not an unpinned repository claim.
 
 **2026-09-13T18:15:52Z**
 

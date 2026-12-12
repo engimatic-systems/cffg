@@ -31,10 +31,6 @@ Use the New factor or rule family and New IR field change paths in ARCHITECTURE.
 
 cff-v53k supplies gradients; cff-ll6y supplies training continuation; cff-3zzo supplies amortization.
 
-## Definitions
-
-Multilayer perceptron: consecutive affine layers with a smooth activation between layers. Flat packing: a declared one-dimensional order of weights and biases.
-
 ## Notes
 
 **2026-09-15T18:35:29Z**

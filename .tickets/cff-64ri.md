@@ -97,43 +97,9 @@ statistical protocol. cff-oyie runs the final seeds. Upstreaming the adapter, a
 full source-specific variational reference, and a tied-slope CFFG mode remain
 optional future work.
 
-## Definitions
-
-- **Gibbs sampler:** A method that repeatedly samples each unknown from its
-  conditional distribution given the current values of the other unknowns.
-- **Independent direct oracle:** A small calculation that shares no production
-  helper with the adapter surface it checks.
-- **Paper-equation reference adapter:** An independent implementation of the
-  published model equations built on pinned reference code but not shipped by
-  the original authors.
-- **Pólya–Gamma auxiliary:** A latent variable that makes a logistic
-  likelihood conditionally Gaussian in its coefficients.
-- **Source regime:** The discrete regime `z_t` that conditions the transition
-  to `z_(t+1)`.
-- **Source-specific slope:** A continuous-state coefficient selected by the
-  source regime instead of shared across every source.
-
 ## Notes
 
 **2026-08-10T03:20:00Z**
-
-Wiggle-audit retained candidates and intended meanings: preserve=retain CFFG's
-already delivered expressive family; same=one explicitly selected source row
-or full-model comparison; implement=the separately versioned external adapter;
-support=literal transition support or the explicitly excluded float32
-capability; remaining=deferred optional work; sufficient=Pólya–Gamma natural
-statistics; equivalent=the displayed algebraic parameter mapping;
-exact=finite enumeration, literal zero, or named commands and commits;
-reproduce=collapse to the forced upstream recurrence-only case;
-sound=another method satisfying the outcomes; test and verify=the listed
-analytic, enumeration, isolation, and collapse checks; fit and learn=the
-observed-only Gibbs parameter sampler; infer=the prohibited CFFG implementation
-reuse; small=the named compact finite oracle; may=optional method; all,
-at_least, every, and only=the locally enumerated update surfaces, cardinalities,
-source rows, statuses, and source-isolation boundary; current=the current Gibbs
-conditional; existing=the pinned dependency's regression primitive. Capability
-owner: cff-64ri owns all semantic changes to the independent source-specific
-reference and no CFFG rule. Intelligible-ticket review: complete.
 
 Classification-note additions: reusable=the CFFG implementation that the
 adapter must not reuse; complete=the enumerated adapter update surfaces;

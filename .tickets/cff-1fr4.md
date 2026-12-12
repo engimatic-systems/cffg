@@ -31,11 +31,6 @@ Use the Studio model editing and experiments change path. Check browser canvas a
 
 No downstream ticket is required.
 
-## Definitions
-
-A factor is a model component attached to variable wires. An anchor is a persistent identifier for a graph element. A guided tour is an ordered sequence of explanations pointing to parts of the interface or model.
-
-
 ## Notes
 
 **2026-11-27T03:51:41Z**

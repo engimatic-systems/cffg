@@ -51,13 +51,6 @@ These suggestions are optional; another sound method may satisfy the outcomes.
 owns new nonlinear factor behavior, `cff-wbhu` owns compiled-loop throughput,
 `cff-rqqc` owns stochastic Colony isolation, and `cff-j7mm` owns cost reporting.
 
-## Definitions
-
-- **CFFG:** Constrained Forney-style factor graph, the model formalism used here.
-- **JIT:** Just-in-time compilation of array operations by JAX.
-- **Batched execution:** Running several model instances through one array program.
-- **Checkpoint:** Saved agent state used to resume execution.
-
 ## Notes
 
 **2026-09-09T03:31:46Z**

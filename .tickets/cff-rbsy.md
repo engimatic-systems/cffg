@@ -45,16 +45,6 @@ These suggestions are optional. Another clear organization is acceptable.
 - The downstream README ticket gives newcomers the compact capability view and links here for full boundaries.
 - No new mathematical capability is part of this ticket.
 
-## Definitions
-
-- Administratively closed: A ticket was ended without delivering its proposed production capability.
-- Hard limitation: A boundary inherent to the chosen mathematical framework.
-- Known defect: Implemented behavior that accepts or reports something it should reject or classify differently.
-- Legacy declaration: An older serialized form retained only for migration or explicit rejection.
-- Named approximation: A documented method whose result has a narrower claim than exact inference or evidence.
-- Soft limitation: A current implementation or engineering boundary that later work could remove.
-
-
 ## Notes
 
 **2026-09-22T20:43:39Z**

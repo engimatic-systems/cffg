@@ -13,7 +13,6 @@ parent: cff-1d6t
 
 src/cffg/models/tmaze.py: build_tmaze(steps, alpha, c_util, gfe) with Part II layout P=(O,L,R,C), state pos(x)ctx 8, obs pos(x)outcome 16, B_u=P_u kron I2, A blockdiag, c=softmax(util), d=e_O kron (.5,.5). Tests: GFE agent argmax u1=C (cue); u2 L/R exactly symmetric (model symmetry invariance) and > O,C; BFE ablation prefers arms not cue; delta variant one-hot valid; converged BFE finite.
 
-
 ## Notes
 
 **2026-07-05T23:32:49Z**

@@ -21,7 +21,6 @@ Architecture change path: compiler facade and published values. Keep a single de
 
 Export the existing record from the compiler facade and check its identity, immutability and public inventory alongside the other 20 records. Run the reproduced ownership failure, compiler and import regressions, and the integrated release suite.
 
-
 ## Notes
 
 **2026-11-25T07:24:23Z**

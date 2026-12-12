@@ -39,12 +39,6 @@ One 0.5 retry repairs the original stored fixture but is evidence for a candidat
 - cff-ectw closes only after this and its arithmetic prerequisites pass.
 - cff-wdhj consumes the stable policy for continuous/hybrid agents.
 
-## Definitions
-
-Damping blends an old message with its update. Pristine state means before any failed attempt or priming. FE is the model's free-energy objective. A residual certificate measures whether a returned state satisfies its undamped fixed-point equations. JIT is compiled execution; vmap batches instances; dtype is numeric storage precision. GFE is generalized free energy.
-
-
-
 ## Notes
 
 **2026-09-25T07:25:30Z**

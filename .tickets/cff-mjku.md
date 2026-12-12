@@ -389,47 +389,6 @@ this ticket supplies only the two graph transformations it consumes. Fan-out
 of parameter edges remains unsupported because copying variational parameters
 needs a separate mathematical contract; no ticket currently owns that work.
 
-## Definitions
-
-- **Forney-style factor graph (FFG)**: a factor graph in which a variable is an
-  edge connecting at most two factors.
-- **Endpoint**: one factor role or port attached to a variable edge.
-- **Factor degree**: the number of factors attached to one variable.
-- **Fan-out**: a structural transform that represents one random value on
-  several equal variable edges.
-- **Branch count**: the number of new GLUE ports requested by one fan-out call.
-- **Equality factor**: a factor that constrains each attached variable to the
-  same value.
-- **Ternary equality tree**: a tree of equality factors with three variable
-  roles per factor.
-- **Balanced tree**: a tree whose longest root-to-leaf path grows
-  logarithmically with leaf count.
-- **Hub**: the source side of a fan-out whose information combines with every
-  branch.
-- **GLUE port**: a composition boundary intended to bond two templates.
-- **DATA port**: a runtime boundary through which a caller clamps an observed
-  value.
-- **Interior latent**: an unobserved variable with two factor endpoints and no
-  port.
-- **Clamp**: conditioning a DATA variable on a supplied observed value.
-- **Vacuous message**: a message that contributes no relative categorical
-  preference or Gaussian information.
-- **Information form**: a Gaussian representation using precision and
-  precision-weighted mean.
-- **Edit action**: a serializable description of one template transformation.
-- **Atomic edit**: a transformation that returns a valid new template or leaves
-  the original unchanged after failure.
-- **Scoped name**: a model-local name containing composition prefixes separated
-  by `/`.
-- **Structure hash**: the deterministic identifier of serialized template
-  structure, excluding relocatable blob paths.
-- **Hand-built reference**: an independently authored small graph used to check
-  generated topology and inference.
-- **Parameter edge**: a variable connected to a factor's uncertain parameter
-  role rather than to one of its structural roles.
-- **Hostile-scale fixture**: the 64-branch, cardinality-32 fan-out required by
-  criteria 9.11–9.15.
-
 ## Notes
 
 ### 2026-08-07 — Historical evidence and rewrite audit
@@ -501,8 +460,6 @@ Retained candidate meanings:
   current/legacy checkpoint pair is meant.
 - `existing`: an endpoint, port, factor, validator, tolerance, runtime surface,
   learnable state, or codec already present in the repository is meant.
-
-Intelligible-ticket review: complete.
 
 **2026-09-25T03:47:40Z**
 

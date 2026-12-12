@@ -41,21 +41,6 @@ These suggestions are optional; another sound method is acceptable.
 
 cff-ii9t removes duplicated ordinary termination and result policy. cff-wbhu compiles the ordinary convergence loop. cff-rqqc owns stochastic Colony key/state batching. This repair implements none of those larger changes.
 
-## Definitions
-
-- **Colony:** The service that groups graph instances by structure and executes compatible numerical updates together.
-- **Inner status:** The public result field describing the numerical update solver, distinct from the overall run status.
-- **Priming:** A schedule's initial propagation pass before its repeated updates.
-- **Logical iteration:** An update counted in the public result; a rejected initial state has zero such updates.
-- **VMP:** Variational message passing.
-- **JIT:** Just-in-time compilation of array computations.
-- **State:** One graph instance's message, observation and parameter arrays.
-- **Float32 / float64:** Floating-point numbers stored in 32 or 64 bits.
-- **Exact-zero support:** Outcomes that are impossible retain zero probability;
-  the engine uses a reserved finite value for their logarithm.
-
-
-
 ## Notes
 
 **2026-09-10T00:09:36Z**

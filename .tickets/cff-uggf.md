@@ -42,14 +42,6 @@ by this regression; the live script continues to own parsing and rendering.
 
 No work is deferred by this fixture repair.
 
-## Definitions
-
-- **Live dashboard:** The ticket renderer at
-  `~/agent-share/ticket_dashboard.py` exercised by this repository's
-  regression test.
-- **Parser output:** The dictionary returned by the dashboard's `parse_body`
-  function and consumed by its renderer.
-
 ## Notes
 
 **2026-08-08T19:36:40Z**

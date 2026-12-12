@@ -31,11 +31,6 @@ Use the Architecture change-path index rows for template structure and runtime s
 
 The ledger explanation and environment action-selection policy have separate tickets under cff-cj5h.
 
-## Definitions
-
-P-substitution changes the observation objective. KL-control denotes the ordinary preference-based objective. Mean-field splits a joint belief into independent parts. DELTA hardening projects a categorical belief to a single outcome. DATA denotes an evidence port.
-
-
 ## Notes
 
 **2026-11-28T04:33:46Z**

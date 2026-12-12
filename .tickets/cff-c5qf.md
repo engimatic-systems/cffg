@@ -34,10 +34,6 @@ Another sound approach is acceptable. Start from the maintained numeric fixture 
 
 - cff-wt1c uses this decision to state meaningful matched-benchmark claims. New derivation/implementation IDs are created only if the investigation is authorized.
 
-## Definitions
-
-A partial goal constrains only part of the state. A backward message carries evidence from future factors toward earlier states. A vacuous message carries no information. An oracle is an independent correctness reference. Expectation consistency is an alternative moment-matching method; full-tilt means matching the combined local factor and neighboring information before projecting.
-
 ## Notes
 
 **2026-09-25T09:20:30Z**

@@ -64,18 +64,6 @@ Epic `cff-cz6v` and child tickets `cff-xabn`, `cff-enhs`, and `cff-jilz` own the
 missing implementation. The linked specialized roadmap tickets keep their
 existing model- or runtime-specific responsibilities.
 
-## Definitions
-
-- **Declared learning:** Parameter learning described by serialized
-  `LearnableSpec` records and executed by `Learnables`.
-- **Learning-resume artifact:** A saved model that can reconstruct the committed
-  posterior state and accept evidence from a later trial.
-- **Model-level state:** Priors, posterior hyperparameters, and installed point
-  parameters. It excludes an unfinished inference sweep and agent clock state.
-- **Specialized persistence:** Saved state whose meaning is limited to one
-  topology, factor family, agent, or experiment rather than the generic bundle
-  contract.
-
 ## Notes
 
 **2026-08-31T03:24:29Z**
@@ -115,10 +103,6 @@ Ready root: cff-xabn. Immediate blockers: cff-enhs waits on cff-xabn; cff-4c7t w
 **2026-08-31T03:24:29Z**
 
 Retained bounded-scan candidates and intended meanings: generic=protocol-general or model-general contract; register=runtime family coverage; expose=inspection access to the specimen; implement=existing primitive, planned child work, or non-code roadmap change as stated; support=commands supply dependency evidence; ready=dependency-ready; close=work-item completion; material=scope impact; sufficient=state mathematically sufficient for next-trial resume; check=automated non-test command; evidence=observations added to a posterior; match=suitability of a candidate ticket; pass=non-test command success; sound=reasonable audit method; infer=fixed-parameter state inference; learn=new-evidence accumulation or integrated workflow; learnable=declared or registered fitting surface; trial=independent later dataset; can=capability guaranteed by the definition; could=possible ownership option; intended=explicit classification meaning; may=optional method; explicit_owner and named_ticket_handoff=the named tickets in the audit; every=each member of the named set; only=ticket or dependency scope; current=the named schema-current/legacy pair; existing=roadmap state at ca87069; later=ordered future trial; read=future audit requirement. Capability ownership was checked separately in the coverage note.
-
-**2026-08-31T03:25:56Z**
-
-Post-handoff scan additions: fixed=constant-parameter behavior already implemented; integrate=the public or internal consumer workflow named by an existing ticket; complete=the whole missing item set named in the coverage note; appropriate=suitability of the ticket boundary; equivalent=next-update behavior delegated to cff-jilz; test=the cff-yoxz artifact test; accumulate=new evidence from distinct trials; fit=the declared rSLDS parameter workflow.
 
 **2026-08-31T03:26:14Z**
 

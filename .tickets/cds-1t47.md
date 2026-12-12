@@ -31,11 +31,6 @@ A candidate upper bound applies Jensen to log of the exponential sum after remov
 
 Production factors, coefficient learning and public APIs depend on the decision here. The independent binary-tree work continues under cff-0f3g.
 
-## Definitions
-
-A destination is a categorical outcome. A source is the preceding regime. Gauge invariance means the conditional distribution is unchanged when all destination logits gain the same affine function. Equal replication splits every destination into the same number of equally likely labeled copies.
-
-
 ## Notes
 
 **2026-11-28T04:27:02Z**

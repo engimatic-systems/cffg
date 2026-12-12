@@ -27,10 +27,6 @@ Architecture change path: Runtime numerical or status invariant, regression-anch
 ## Future work
 No new runtime implementation belongs here. Any further gate growth should be evaluated using a fresh measured run.
 
-## Definitions
-Default gate means pytest selection not slow. Wall time includes collection and process overhead. Estimated remaining time subtracts the measured duration of the moved testcase and is not a fresh run.
-
-
 ## Notes
 
 **2026-10-02T05:18:31Z**

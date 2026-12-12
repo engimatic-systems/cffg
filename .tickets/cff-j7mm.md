@@ -192,37 +192,7 @@ These suggestions are optional. Another method is acceptable if it satisfies the
 - cff-6s31 extends this compiled-engine baseline with analytic resource counts derived directly from compact plate dimensions before arena construction.
 - No other future work is identified.
 
-## Definitions
-
-- **Active schedule:** The flooding, exact two-pass, colored, or mixed execution plan selected by an `Engine`.
-- **Alias bytes:** Output storage that reuses input storage according to XLA's compiled memory plan.
-- **Arena:** Flat, shape-segmented JAX arrays and their static addressing plans.
-- **Byte traffic:** XLA's estimate of bytes read and written while one compiled executable runs; it is not allocated memory.
-- **Calibration:** A synchronized timing measurement of an already identified executable work unit.
-- **Colony:** CFFG's batching layer for several model instances with one compiled structure.
-- **Compiled peak bytes:** XLA argument bytes plus output bytes minus alias bytes plus temporary bytes for one compiled executable and one memory space.
-- **EF:** Exponential family; the scalar natural-parameter arena used by conjugate factors.
-- **FLOP:** One floating-point operation counted by the backend compiler's cost model.
-- **Flooding step:** One synchronous update of every rule group through `Engine.step`.
-- **GFE:** Generalized free energy, including P-substituted objective plans and their derived runtime state.
-- **Hybrid model:** A graph whose factor plans use more than one message arena.
-- **LGSSM:** Linear Gaussian state-space model.
-- **Persistent bytes:** The exact `nbytes` sum of arrays retained in an initialized `State` between inference steps.
-- **Pytree path:** The route returned by JAX for one array leaf inside nested dataclasses, dictionaries, tuples, or lists.
-- **RunStatus:** One of `CONVERGED`, `BUDGET_EXHAUSTED`, `DIVERGED`, or `INFEASIBLE`.
-- **Shape-segmented arena:** Flat storage in which each logical slot occupies its respective cardinality- or dimension-sized segment.
-- **Temporary bytes:** Buffers in the named memory space that XLA's compiled plan creates for one executable and does not retain in `State`.
-- **Warm execution:** A synchronized invocation after compilation and one completed first execution.
-- **Work unit:** The executable operation named by a cost or timing record, such as one flooding step or one exact two-pass run.
-- **XLA:** The compiler used by JAX to lower and optimize array programs for a backend.
-
 ## Notes
-
-**2026-08-08T04:59:29Z**
-
-Intelligible-ticket review retained 34 scan candidates because their local meanings are bounded: `n_a` means checkpoint and bundle implementation are structurally irrelevant for this derived report; `preserve` means compatibility of the named `message_bytes` property; `public` means the README-documented `Estimate` report; `reusable` means one compiled executable is shared by analysis and calibration; `same` means byte equality, argument-order equality, or an equal caller iteration value in the stated sentence; `expose` means the LGSSM revealed the defect or a backend provides an analysis API; `implement` means work required by this ticket or its dependency boundary; `provide` means a backend returns its analysis data; `support` means the installed backend accepts cost analysis; `complete` means the exhaustive input or pytree named by the sentence; `ready` means JAX output synchronization has completed; `remaining` means a named cff-44we property or diagnostic visibility continues unchanged; `approximate` means XLA byte traffic is a compiler-derived quantity rather than allocated memory; `close` means administrative ticket closure after acceptance; `check` means the separate capability-ownership audit; `converge` names the explicit runtime status; `correct` in the title means repair of the obsolete step call; `equivalent` means alternate artifacts proving the numbered outcomes; `estimate` means the CFFG resource estimator except where XLA byte traffic is explicitly identified as a compiler approximation; `evidence` means named CPU results, tests, or documentation; `exact` means literal `nbytes`, shape-segmented storage, or the exact two-pass schedule kind; `pass` means an exact two-pass algorithmic traversal or automated test success according to context; `robust` means the repository hostile-input contract; `test` means the named automated fixtures or selections; `infer` means model-state inference at supplied parameters; `performance` is the preserved ticket tag covering memory and latency measurements; `scale` means increased domain size or Colony batch size; `small` identifies the binary/scalar population in the cff-44we hostile fixture; `explicit_owner` and `named_ticket_handoff` identify the cff-j7mm, cff-44we, and cff-6s31 boundaries stated after the mapping; `at_least` is an inclusive lower bound of five repetitions or batch size 128; `every` distributes over the explicitly named state leaves, output leaves, or rule groups; `only` marks a discrete-only fixture or excludes silent `n/a` from the diagnostic; and `read` means memory traffic loaded by the compiled executable. Capability ownership was checked separately: cff-j7mm owns compiled-engine persistent bytes, XLA cost and memory records, structured diagnostics, scheduled and flooding calibration, and batch accounting; cff-44we owns the closed shape-segmented storage prerequisite; cff-6s31 owns downstream analytic counts from compact plate dimensions before compilation.
-
-Intelligible-ticket review: complete.
 
 **2026-11-26T20:16:14Z**
 

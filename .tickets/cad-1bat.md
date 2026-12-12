@@ -29,11 +29,6 @@ Consider keeping a factored precision or expressing regression coordinates relat
 
 Online mixed-feature accumulation has a separate representation decision under cff-xfnx.
 
-## Definitions
-
-MNIW stands for matrix-normal inverse-Wishart. Column precision describes confidence in the slope and intercept coefficients. A contrast is a weighted difference of coefficients.
-
-
 ## Notes
 
 **2026-11-24T05:25:20Z**

@@ -30,10 +30,6 @@ Consume cff-j7mm and reuse the ordinary-iteration benchmark. Coordinate pre-grou
 
 Use the same report to compare revisions and feed critique attachments.
 
-## Definitions
-
-JAX compiles numerical functions. RSS is resident process memory. A warm timing reuses an already compiled executable.
-
 ## Notes
 
 **2026-11-26T21:13:28Z**

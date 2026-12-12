@@ -74,16 +74,6 @@ shared parameter term when checking the objective.
 cff-kfo7 extracts specialized discovery after this ownership policy is resolved.
 No further learned-goal capability is delegated by this fix.
 
-## Definitions
-
-- **GFE:** Generalised free energy, the objective used by P-substituted nodes.
-- **Shape group:** Factors batched together because their array dimensions and
-  execution flags match.
-- **Dirichlet prior:** Positive concentration parameters describing uncertainty
-  over a categorical probability vector.
-- **Shared owner:** The one place responsible for a logical parameter's pooled
-  update and parameter contribution to the objective.
-
 ## Notes
 
 Research question: can the existing learned-goal sharing contract span shape

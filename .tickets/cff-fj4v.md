@@ -42,12 +42,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 
 - cff-wdhj is a parallel consumer of the manual-loop examples. The serialized boundary contract in cff-3nr4 gates its implementation.
 
-## Definitions
-
-Regressor: known input used to estimate a transition. Component-MNIW: one regression posterior per mixture component. Selector: categorical variable selecting a regime. Per-arm: updating only the option that was actually executed.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-11-28T04:30:20Z**

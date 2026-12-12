@@ -36,13 +36,6 @@ Inject controlled fixed-shape step/energy facts in focused tests to reproduce ea
 
 cff-ii9t removes the duplicated termination policy after this repaired baseline. cff-wbhu owns compiling the convergence loop; stochastic Colony PRNG and mu3 support remain cff-rqqc.
 
-## Definitions
-
-- Residual: the reported numerical distance from a stopping condition. Infinity records that a failed run has no usable convergence certificate.
-- Late failure: a failure after earlier successful updates, potentially after a finite residual was already measured.
-- Undefined ledger: the existing continuous/EF run path never produced a finite free-energy entry before termination.
-
-
 ## Notes
 
 **2026-09-10T05:19:13Z**

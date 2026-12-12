@@ -18,9 +18,6 @@ Holding Option or Alt over any substantive control or value outside the graph di
 Architecture change path: Studio graph editing and collaboration, browser shell and static assets. Check dynamic and static rendering paths, pointer and keyboard access, dialog layering and private-host delivery. Numerical engine, serialized graph, API mutations and inference execution N/A. Cooper waived the full suite and requested targeted GUI validation only.
 ## Future work
 Additional controls can register help in the same catalog.
-## Definitions
-Carbon is the Gemini model selected in the installed agy client. Option is the Mac label for Alt.
-
 
 ## Notes
 

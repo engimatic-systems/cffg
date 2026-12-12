@@ -42,12 +42,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 
 - cff-wdhj — Implement the continuous and hybrid rolling-agent facade.
 
-## Definitions
-
-Hybrid model: a graph containing both categorical and continuous variables. Damping: mixing an old message with an update. Positive definite: all eigenvalues are positive. Pristine state: the state before a failed attempt.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-09-25T07:25:29Z**

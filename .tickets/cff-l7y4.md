@@ -182,40 +182,6 @@ observed-only rSLDS fitting capability. It also owns any later derivation and
 implementation of a joint scalar objective over latent beliefs and conjugate
 parameter posteriors; this ticket makes no such convergence claim.
 
-## Definitions
-
-- **Affine alignment:** A fitted linear transformation used only during
-  evaluation to compare latent coordinate systems that are mathematically
-  equivalent.
-- **ARHMM:** Autoregressive hidden Markov model, used here as an initialization
-  method for regime-specific linear dynamics.
-- **Bethe free energy:** The factor-graph objective reported by the inference
-  engine.
-- **Distinct-trial accumulation:** Adding statistics from a new independent
-  sequence to posterior evidence retained across trials.
-- **Held-out predictive log likelihood:** The log probability assigned to
-  observations excluded from parameter fitting.
-- **Label alignment:** A permutation applied only during evaluation to compare
-  equivalent regime labels.
-- **MNIW:** Matrix-Normal-Inverse-Wishart, a conjugate posterior for a linear
-  matrix, offset, and covariance.
-- **Observed-only fitting:** Parameter estimation that receives observations
-  but not generating parameters, states, or regimes.
-- **Outer coordinate:** One parameter-posterior update in a variational fitting
-  loop around hidden-variable inference.
-- **Outer fixed-point residual:** The largest scale-normalized change across
-  consecutive posterior hyperparameters and installed point parameters.
-- **Parameter budget:** The enumerated fitted free-scalar count used to select
-  and report the closest ordinary-SLDS control.
-- **PCA:** Principal component analysis, used here as a possible observation-
-  based latent-state initializer.
-- **Preregistered threshold:** A numeric success boundary recorded before the
-  final evaluation data or seed set is run.
-- **rSLDS:** Recurrent switching linear dynamical system, whose regime
-  transition depends on the continuous latent state.
-- **SLDS:** Switching linear dynamical system, whose regime transition does not
-  depend on the continuous latent state.
-
 ## Notes
 
 **2026-08-08T16:06:55Z**
@@ -224,7 +190,7 @@ Rewrite handoff, 2026-08-08. cff-l7y4 owns observed-only one-sequence fitting, s
 
 Legend: prerequisite --> dependent
 
-    [x] cff-x0sv --> [ ] cff-6tek (ready) ----------------+
+[x] cff-x0sv --> [ ] cff-6tek (ready) ----------------+
                                                                |
     [x] cff-k9ws --> [x] cff-4apw --+                         |
     [~] cff-twzc --------------------+--> [~] cff-y4nx --------+--> [ ] cff-l7y4
@@ -233,15 +199,9 @@ Legend: prerequisite --> dependent
 
 The tk dependency records are authoritative. Validation used the bounded historical slice, two bounded current scans, tk dep tree, tk ready, tk blocked, tk dep cycle, and git diff --check. Retained current-scan candidates and meanings: canonical=literature_standard; fixed=constant_parameter or pinned_artifact; generic=protocol_general or registered_coverage; preserve=semantic_invariant; public=documented_contract or consumer_workflow; register=runtime_family_coverage; reusable=artifact_reuse; same=object_identity; support=probability_support; ready=operational_ready in the not-ready result; remaining=preserved_state; approximate=named_mathematical_method; complete=ticket-review completion marker; check=automated_check; converge=runtime_status_criterion; equivalent=equivalent latent or label representation; estimate=parameter_estimation; evidence=new independent data or posterior evidence as named; exact=literal_zero_or_support or numeric threshold; match=equivalent_configuration; reproduce=seeded initialization; sound=reasonable_judgment; test=test_artifact or automated_execution; validate=component_validation or scientific_validation; accumulate=distinct_evidence; fit=fixed_dataset_fit or parameter estimation; infer=state_or_regime_posterior; learn=integrated_learning_workflow or recovery_demonstrated; learnable=registered_parameter_family; recover=parameter_estimation against withheld values; trial=independent_dataset; scale=domain_size; small=the named smallest fixture; can=demonstrated capability or one permitted compile; may=permission; explicit_owner and named_ticket_handoff=the ticket or component named in each sentence; all=the enumerated parameter-family set; any=negative_scope; at_least=inclusive_lower_bound; every=temporal_frequency or named-class distribution; only=hard phase separation or ticket boundary; current=runtime_active_value or the named current-versus-legacy pair. Capability ownership was checked separately. Intelligible-ticket review: complete.
 
-**2026-08-08T16:16:48Z**
-
-Intelligible-ticket review: complete.
-
 **2026-08-08T18:11:00Z**
 
 Readiness resolution, 2026-08-08. The fitter now owns a falsifiable fixed-point stopping rule rather than claiming an unimplemented scalar variational objective; fixed priors enter `cff-6tek` replacement updates, and the inner engine retains Bethe free energy as its convergence signal. The scientific comparison includes a same-`K` structural SLDS and the formula-selected closest-budget `K_s=5` SLDS. `cff-6tek` supplies both learning cadences, while this ticket consumes replacement for one sequence. The prior retained-candidate classifications remain applicable; additions and changed readings are fixed_point=the defined outer residual, exact=the stated free-scalar formulas and numeric counts, match=the two enumerated comparison controls, generic=the `cffg.learn` protocol, and current=the active sequence statistics. Capability ownership was checked separately. Intelligible-ticket review: complete.
-
-Post-note scan addition: implement=the possible scalar-objective work delegated to `cff-ahps`; later=that work's ordering after this ticket's fixed-point contract.
 
 **2026-08-09T03:46:56Z**
 

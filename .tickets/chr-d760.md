@@ -35,11 +35,6 @@ Change-path index: Runtime numerical or status invariant uses existing categoric
 
 The parent epic owns hierarchical execution, shared documentation, dashboard and the cumulative suite. Deeper policy trees are outside the supported domain.
 
-## Definitions
-
-A history is the sequence of future observations available when choosing an action. A commitment maps every reachable history to its action. A branch mass is the probability of reaching a history under the externally chosen actions. Bethe free energy (BFE) is the native ledger score; on a tree its value is minus the log evidence.
-
-
 ## Notes
 
 **2026-11-25T06:08:17Z**

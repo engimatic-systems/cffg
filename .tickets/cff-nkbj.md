@@ -83,22 +83,6 @@ a destination-softmax recurrence factor. Neither ticket is a prerequisite of
 this epic. Real observations and other switching-system datasets remain
 future validation after the synthetic NASCAR comparison.
 
-## Definitions
-
-- **Decision-list model:** A categorical transition that tests logistic gates
-  in order and selects the first accepted destination.
-- **Empirical non-inferiority:** Passing every preregistered primary outcome
-  test against the independent implementation of the published full model,
-  within the registered margins and evidence set.
-- **Paper-equation adapter:** A separately versioned implementation of the
-  published equations that is based on pinned legacy code but was not shipped
-  unchanged by the paper's authors.
-- **Primary comparison tier:** A same-model CFFG-versus-adapter comparison
-  using either shared truth-free initialization or each workflow's native
-  truth-free initialization.
-- **Source-specific recurrence:** A transition whose continuous-state slope
-  and offset are selected by the current discrete regime.
-
 ## Notes
 
 **2026-08-10T03:10:00Z**
@@ -107,7 +91,7 @@ Roadmap decomposition after the reference-feasibility and CFFG-paper reviews.
 
 Legend: prerequisite --> dependent; [x] delivered earlier; [-] closed not doing
 
-    [-] cff-akmp (reference runtime not delivered)
+[-] cff-akmp (reference runtime not delivered)
               |
               +--> [-] cff-64ri (adapter not delivered)
                             |
@@ -118,11 +102,11 @@ Legend: prerequisite --> dependent; [x] delivered earlier; [-] closed not doing
                                                          |
                                                          +--> [-] cff-nkbj
 
-    Parallel linked work: [ ] cff-0f3g balanced-tree epic
+Parallel linked work: [ ] cff-0f3g balanced-tree epic
     Independent research: [ ] cff-dlrj destination-softmax derivation
     Roadmap parent, not a dependency edge: cff-ahps
 
-    The four-ticket comparison path and this epic are archival. They are not
+The four-ticket comparison path and this epic are archival. They are not
     ready work and do not authorize resuming the discontinued experiment.
 
 Research question: what comparison remains faithful to both the CFFG papers

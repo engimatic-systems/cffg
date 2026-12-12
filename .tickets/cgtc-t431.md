@@ -28,10 +28,6 @@ Compare candidate IDs with the stems of files in .tickets. The architecture's IR
 
 No related engineering work is deferred.
 
-## Definitions
-
-A ticket ID names the corresponding Markdown file in .tickets.
-
 ## Notes
 
 **2026-12-02T19:18:48Z**

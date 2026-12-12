@@ -71,15 +71,6 @@ method.
 No future work is identified for this consolidation. New globalization methods
 or scientific reruns require separate tickets.
 
-## Definitions
-
-- **Installed parameter:** A normalized value or potential written into the
-  engine for the next inference solve.
-- **Outer residual:** A scale-normalized change across one complete learning
-  replacement map.
-- **Undamped:** Measured before any partial-step interpolation changes the
-  proposed replacement.
-
 ## Notes
 
 **2026-08-30T16:42:19Z**

@@ -22,7 +22,6 @@ New IR field, new factor or rule family, and runtime numerical or status invaria
 
 Round-trip a template and bundle and run the reconstructed model against the independent D13a tree oracle in f32/f64 at 1D/32D. Attribute -H(input) at the graph factor and both positive separator entropy corrections once. Check capacity failure, impossible/improper/numerical diagnostics, stable model/shape identity, and no aliasing to Gaussian inference. Document the supported graph boundaries and unchanged positive-noise behavior.
 
-
 ## Notes
 
 **2026-11-28T06:23:48Z**

@@ -85,43 +85,9 @@ learning, and integration tickets under cff-ahps. cff-nkbj continues with the
 decision-list paper-equation reference, and cff-0f3g continues with binary-tree
 topologies regardless of this ticket's result.
 
-## Definitions
-
-- **Destination softmax:** A normalized categorical distribution formed by
-  exponentiating one logit per destination and dividing by their sum.
-- **Gauge freedom:** A parameter transformation that leaves every probability
-  unchanged and must be removed explicitly for identifiable optimization.
-- **Log-sum-exp:** The stable function `log(sum(exp(logits)))` that couples all
-  softmax destinations through one normalizer.
-- **VMP:** Variational message passing, in which local messages follow from
-  stationary conditions of a factorized variational objective.
-
 ## Notes
 
 **2026-08-10T03:20:00Z**
-
-Wiggle-audit retained candidates and intended meanings: fixed=future
-fixed-parameter inference; integrate=future consumer integration; n_a=every
-production surface deliberately excluded from this derivation; public=the
-excluded builder/runtime surfaces; reusable=the current tree rules that cannot
-be reused unchanged; implement=one of the bounded research conclusions or
-future tickets; support=the theoretical CFFG objective scope or literal
-categorical support; remaining=the zero-support residual wording;
-approximate=the explicitly named variational method/bound; sufficient=the
-derived learning statistics; check=the executable oracle or AD comparison;
-converge and fixed_point=the explicit non-guarantee for stationary equations;
-equivalent=the proved model-family non-equivalence; exact=the pinned mapping,
-analytic expectation, or literal zero; oracle=the pure derivative/probability
-reference; parity=an explicitly excluded production claim; pass=message passing
-terminology; sound=another method satisfying outcomes; stable=the numerical
-log-sum-exp function; infer, learn, and learnable=the named future message and
-coefficient semantics; scale and small=the `K=32` versus finite oracle cases;
-can=the theoretical possibility being decided; may=optional method; all, any,
-every, and only=the coupled destinations, named messages/approximations,
-production surfaces, and derivation-only boundary; current and later=the
-checked-in recurrence family and historical/future ssm ordering. Capability
-owner: cff-dlrj owns only the mathematical feasibility decision and executable
-oracle. Intelligible-ticket review: complete.
 
 Classification-note additions: complete=the enumerated derivation contract;
 intended=the contextual assignments in this note; explicit_owner and

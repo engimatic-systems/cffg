@@ -31,11 +31,6 @@ Use the Runtime numerical or status invariant and Learnable or checkpoint featur
 
 The actual campaign and its aggregation belong to cao-srin. The actor input guard belongs to cao-gdyw.
 
-## Definitions
-
-A reward bin counts occurrences of one reward value. An assignment weight is the inferred probability that a component explains the observation. The prior discount scales old counts above their starting values when the model writes an update. A zero-count observation adds no occurrence to a reward bin. A write gate decides whether to publish a candidate component update.
-
-
 ## Notes
 
 **2026-11-24T15:04:25Z**

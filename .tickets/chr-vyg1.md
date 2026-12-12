@@ -31,10 +31,6 @@ Change paths are public model edit and runtime numerical or status invariant. Re
 
 This admission covers built-in ordinary priors and affine conditionals. A measured subset or a noisy observation uses an affine emission. Nonlinear or external endpoints would need their own substitution and evidence rules. The parent owns the aggregate suite and dashboard.
 
-## Definitions
-
-A tap exposes a variable through equality. An equality-connected variable includes all leg copies forced to agree. A cavity is the prediction at a sensor before that sensor's own evidence. BFE is the Bethe free energy; on these trees it equals the negative log evidence.
-
 ## Qualification
 
 Independent dense and forward-filter/backward-smoother references agreed in both precisions. The bound 32-slice evidence was 5.83856028527 nats. The explicitly split left/right graph and all factor and edge-entropy terms agreed to roundoff. Timed-default representation control on the 6-slice untapped example: state 2,464 bytes, template and schedule fingerprints, state leaves before and after solving, BFE and compiled StableHLO for the sweep and ledger were identical with and without tap support atop the corrected affine rules. A separate 2-slice f64 fixture produced exact-point NLL 8.87165092619 with variance zero. Giving that observation noise variance .01 produced NLL 8.51538303741 with latent variance .00929479691.

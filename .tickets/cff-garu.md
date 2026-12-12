@@ -42,19 +42,6 @@ first fitting and comparison contract, cff-ahps owns any future joint
 variational objective, and cff-r6bl owns repeated-slice lowering and setup
 cost.
 
-## Definitions
-
-- **Inner solve:** One hidden-state and regime inference run between parameter
-  replacements.
-- **Message-delta certificate:** The finite message-change condition the engine
-  requires in addition to a stable Bethe free energy before reporting
-  convergence.
-- **Parameter replacement:** Recomputing a one-sequence posterior from fixed
-  priors and installing its point parameters into a fresh state.
-- **Repeated-replacement path:** More than two consecutive inference and
-  parameter-replacement coordinates on one observed sequence.
-
-
 ## Notes
 
 **2026-08-09T05:13:25Z**
@@ -72,10 +59,6 @@ Correction: fit_rslds now retries only finite budget-exhausted inner solves. Eve
 Validation: the exact regression passed in 103.87 seconds. The final default short suite at commit db995e3 passed 1,334 tests with 39 deselected in 509.51 seconds and refreshed ~/agent-share/cffg-tests.html. git diff --check passed. docs/ARCHITECTURE.md, docs/LIMITATIONS.md, and README.md now describe the retry authority, remaining finite-retry boundary, diagnostics, and terminal-state contract.
 
 Next: cff-nkbj may consume the stabilized longer fitting cadence. cff-r6bl remains the separate cold-setup and repeated-slice performance owner. Gotcha: free_energies now includes the terminal solve, and phases marks that final solve with coordinate_replaced=False.
-
-**2026-08-09T14:03:44Z**
-
-Post-handoff wiggle audit, 2026-08-09. All 35 retained candidates have one intended reading in context: canonical=the named cold NASCAR scale; fixed=constant priors or the repaired defect; preserve=semantic invariants; public=the documented status contract; register=the preregistered scientific protocol; implement=the delivered code change; support=literal probability support; complete=the named execution or acceptance set; remaining=the deliberately accepted finite-retry boundary or preserved behavior; sufficient=the enumerated diagnostic evidence in criterion 2; certify=the runtime FE/message/status certificate; check=the named automated or propriety check; converge=RunStatus.CONVERGED; correct=the defect correction; evidence=diagnostic or validation records; exact=literal support or pinned fixture identity; fixed_point=the mathematical coordinate-map fixed point; pass=the named test gate; reproduce=the deterministic failing fixture; robust=the AGENTS.md numerical contract; stable=absence of the diagnosed finite cycle under the retry cadence; test=the named test artifact or run; validate=the named verification action; fit=observed-only parameter estimation; infer=hidden-state inference; performance=cold setup latency; scale=parameter magnitude, certificate scaling, or named horizon; small=the numeric FE change; may=downstream possibility; explicit_owner and named_ticket_handoff=the ticket or component named in each sentence; any=the locally bounded accepted-boundary or future-objective set; at_least=the inclusive five-replacement lower bound; every=each bounded retry; only=the stated observed-only or retry scope and exclusions. Capability ownership remains explicit: cff-garu owns the repeated-coordinate retry and diagnostics, cff-l7y4 owns the original fit/comparison contract, cff-r6bl owns cold setup, cff-nkbj owns multi-seed parity, and cff-ahps owns a future joint objective.
 
 **2026-08-09T14:04:00Z**
 

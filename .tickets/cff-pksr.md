@@ -17,7 +17,6 @@ The recommended epistemic path (todo-note): discrete regime variables with Gauss
 
 Switching-KF marginals match short-horizon enumeration; regime posterior calibrated; FE term documented as bound with a test of the bound direction.
 
-
 ## Notes
 
 **2026-07-09T21:12:36Z**

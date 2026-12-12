@@ -34,14 +34,6 @@ Nonlinear Gaussian factors need portable function identity and parameters, plus 
 
 - cff-o7hs integrates globalized residual/status handling, schedule classification and labeled objective metadata. cff-1o72 supplies neural architectures and full-fixed-point gradient training.
 
-## Definitions
-
-- Cavity: the belief with the current local site removed.
-- Site: an unnormalized Gaussian local factor represented by information vector and precision.
-- Sigma points: a deterministic weighted set that reproduces selected Gaussian moments.
-- Configuration: portable static function settings, separate from numeric parameter blobs.
-- Surrogate: the explicitly named approximate energy used by the local Gaussian model.
-
 ## Notes
 
 **2026-09-15T16:59:41Z**

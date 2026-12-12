@@ -40,12 +40,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 
 No additional future work is identified within this ticket; the completed outcome contributes to epic cff-xa6z.
 
-## Definitions
-
-SVG: scalable vector graphics. Template: serialized model structure. Scene: positioned drawing objects. Connected component: a maximal group of nodes joined by wires.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-09-25T06:53:12Z**

@@ -120,19 +120,6 @@ capabilities in later layers of the new stack. `cff-o7hs` owns the new
 endpoint- and projection-aware moment-matching schema, migration from the
 rejected legacy placeholder, factor-specific EP rules, and objective semantics.
 
-## Definitions
-
-- **Figure 5:** The Part II table of messages for the discrete goal-observation
-  composite.
-- **Functional message:** A message evaluated as a function of a parameter
-  instead of represented by a fixed conjugate family.
-- **Incoherent support:** Incoming and sampled beliefs assign incompatible
-  exact support, making the functional ratio undefined or infinite.
-- **Legacy placeholder:** A serializable construct retained for backward
-  compatibility even though it lacks fields required for faithful execution.
-- **Sufficient-statistic projection:** The selected moments that replace full
-  node-to-edge marginal density equality in a moment-matching constraint.
-
 ## Notes
 
 **2026-09-01T02:23:06Z**
@@ -151,21 +138,9 @@ Independent-review correction, 2026-09-01. Part I section 5.4 binds one selected
 
 Review-repair start, 2026-09-01. Independent blocking findings are now mapped to criteria 3 through 5: operand-derived float32 support and log-space predictive evaluation; initial and post-root mu3 failure propagation with immediate phase termination; honest moment-matching schema limits; ordinary marginalization versus Gaussian-mixture projection; terminating versus non-terminating data constraints; fixed model clamps; tentative-decision versus importance-sampling approximations; and diagram rejection. Capability owners are rules.mu3_log_message and mu3_importance_update, Engine.run, core.ir and serialization, compiler and viz.diagram rejection, the paper inventory and limitations, cff-o7hs, and their direct tests.
 
-**2026-09-01T14:33:26Z**
-
-Review-rewrite wiggle audit supplement, 2026-09-01. All retained matches were reviewed in context. Meanings not already recorded by the planning and schema-correction notes are: same = bounded claims shared by the named documents; complete = all fields needed to express the paper constraint; land = the historical clean-port completion; ready = tk dependency readiness in the historical handoff; check = the named automated or audit check; match = the mathematical moment-matching term or numeric identity stated locally; pass = an automated-test result; could = a reproduced pre-repair failure mode; only = the factor-only legacy payload or a locally stated scope boundary. The earlier notes retain the meanings for the other candidates.
-
-**2026-09-01T14:33:39Z**
-
-Review-rewrite wiggle audit supplement, 2026-09-01. The retained reproduce candidate means a mechanism-level regression creates the pre-repair failure before asserting the repaired status.
-
 **2026-09-01T14:45:12Z**
 
 Independent-review completion handoff, 2026-09-01. The repaired branch now derives float32 predictive support from positive operands and uses log-sum-exp for positive marginal predictives; propagates initial and post-root mu3 failures through overall and inner status, residual, diagnostics, and INNER_FAILURE termination; stops later hardening phases after failure; identifies the factor-only moment-matching payload as a rejected legacy placeholder requiring endpoint/projection schema migration in cff-o7hs; rejects that placeholder in diagrams; and corrects the marginalization, data-constraint, fixed-clamp, tentative-decision, and importance-sampling inventory classifications. Preparation occurred in three isolated worktrees and one integrator assembled the reviewed commits on PR #103. Focused results: combined mu3, derivation, runtime-status, outer-formalism, serialization, visualization, and hygiene selection 47 passed and 5 deselected; final serialization/visualization selection after compiler wording 24 passed. Final dashboard short suite at the production head: 1480 passed, 39 deselected, 0 failed, 4 dependency deprecation warnings in 568.58 seconds. No slow run was needed because the repaired mechanisms execute in the default focused and short-suite selections. Dashboard refreshed at /Users/ravd/agent-share/cffg-tests.html. Descendants must rebase in order and retain the repaired engine classification where cff-lpsn overlaps engine.py.
-
-**2026-09-01T14:45:20Z**
-
-Completion wiggle-audit supplement, 2026-09-01. The retained close candidate means acceptance-based closure after the recorded focused and short-suite evidence.
 
 **2026-09-01T17:19:28Z**
 
@@ -173,12 +148,4 @@ Second-review repair, 2026-09-01. The first float32 repair moved only the margin
 
 **2026-09-01T17:19:45Z**
 
-Second-review wiggle audit, 2026-09-01. The retained verify candidate means a direct regression assertion on the negative-infinite score, zero importance weight, and valid update status.
-
-**2026-09-01T17:19:45Z**
-
 Second-review completion handoff, 2026-09-01. Sample-predictive support and magnitude now remain in log space through finite weighted residuals; infinite residuals are classified from support before multiplication. The hostile float32 regression reproduces linear underflow over exact-zero goal support and passes with zero particle weight rather than NaN divergence. Focused non-slow tests/test_mu3.py result: 7 passed, 3 deselected. The one final cumulative short suite will run at repaired #107 after sequential rebases and the later blockers.
-
-**2026-09-01T17:19:58Z**
-
-Second-review wiggle-audit supplement, 2026-09-01. The retained will candidate names the required cumulative short-suite step later in this same repair sequence.

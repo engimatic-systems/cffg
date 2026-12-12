@@ -21,7 +21,6 @@ Use the architecture change path for compiler layout and resolution. Check gener
 
 Negative, end-of-array, and valid-but-misdirected generated addresses are rejected during compilation with an identifying error. Valid compact and explicit layouts still agree, including both precision modes, nested plates, and the existing 64-by-64 compilation budget.
 
-
 ## Notes
 
 **2026-11-28T13:51:48Z**

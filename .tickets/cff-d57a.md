@@ -44,19 +44,6 @@ The implementer may choose another sound method. Keep the four existing run stat
 - cff-7kpx consumes this contract; cff-04mb closes only after all four prerequisite stages are complete.
 - cff-ectw consumes this contract; cff-04mb closes only after all four prerequisite stages are complete.
 
-## Definitions
-
-- Provenance: where a failure originated.
-- ExecutionDelta: one factor group's outgoing messages and local numerical facts.
-- JIT/vmap: compiled execution and batching over independent inputs in JAX.
-- Sentinel: an explicit numeric value meaning no failure has been recorded.
-- Cavity: incoming factor information excluding its own outgoing message.
-- Factor rank: deterministic order of complete model-local names, independent of execution order.
-- Scatter: writing a local result back into packed message storage.
-- Root/adjoint: the inference fixed point and the derivative calculation through it.
-- Phase: a distinct initialization, propagation, soft, hard or outer-solver stage.
-- N/A: not applicable.
-
 ## Notes
 
 **2026-09-25T06:15:40Z**

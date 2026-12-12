@@ -31,10 +31,6 @@ Use Runtime numerical or status invariant and Learnable or checkpoint feature. A
 
 No additional work is identified within cff-1o72. Multiple-root models retain their normal inference limitations; no universal speedup is promised.
 
-## Definitions
-
-Amortizer: a learned function that predicts an inference starting point. Paired comparison: the same held-out observation evaluated with both initializations. Confidence interval: uncertainty in the average observed sweep-count difference.
-
 ## Notes
 
 **2026-09-15T18:56:17Z**

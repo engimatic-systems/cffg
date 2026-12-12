@@ -42,11 +42,6 @@ Optional: start with direct Cholesky solves for Gaussian moments and compare to 
 
 - cff-wt1c — Report the selected precision and remaining accuracy limits in matched PCGym comparisons.
 
-## Definitions
-
-Float32/float64: 32-/64-bit floating-point arithmetic. Posterior: the distribution after conditioning on data. Information parameters: a Gaussian precision matrix and precision-weighted mean vector. Kalman smoother: a linear-Gaussian reference calculation using all observations. Joseph form: a covariance update arranged to reduce cancellation. Cholesky solve: a linear solve using a positive-definite matrix factorization. Backward error: how much the model equations must change to explain a computed answer. Free energy: CFFG's inference and model-scoring objective. Certificate: a consistency check for the computed messages. Compiled/batched: JAX-compiled and vectorized execution. Machine epsilon: the spacing of representable numbers near one. Spectral error: the largest directional error after covariance scaling. Relative evidence-weight error: the absolute difference from one of exp(reference free energy minus computed free energy).
-
-
 ## Notes
 
 **2026-09-30T21:29:17Z**

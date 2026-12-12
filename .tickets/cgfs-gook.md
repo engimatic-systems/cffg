@@ -10,7 +10,6 @@ assignee: coopwilliams
 ---
 # Distinguish preference weights, action beliefs and outcome forecasts in the user guide
 
-
 ## Background in Plain English — WHY
 
 A normalized outcome preference of 0.99 can be read as a prediction of success. The graph uses the number to score outcomes. A forecast also needs the action that will run and the dynamics of the world.
@@ -27,10 +26,6 @@ Use the README authoring section and the qualified binary action example. This d
 ## Future work
 
 Numeric and rolling goals use the same terminology in cgfs-ot9h and cgfs-oqid.
-
-## Definitions
-
-The execution policy is the rule used to pick the applied action from the result of planning.
 
 ## Notes
 

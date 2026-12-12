@@ -31,11 +31,6 @@ The first diagnostic separates inference, within-observation covariance and pers
 
 car-9ccf can qualify its native streaming API after this accuracy boundary is resolved. Component lifecycle and the Gameworld agent remain downstream. cff-6wpk covers a different loss at the conventional Gaussian inference-to-learner boundary.
 
-## Definitions
-
-An ULP is the gap between adjacent representable numbers at a given magnitude. A persistent accumulator stores evidence across real observations. A posterior scale carries information about the variance the learner is estimating.
-
-
 ## Notes
 
 **2026-11-24T03:55:16Z**

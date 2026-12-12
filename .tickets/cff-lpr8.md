@@ -13,7 +13,6 @@ parent: cff-br53
 
 to_dict/from_dict, JSON round-trip, sha256 structure hash excluding blob paths (JIT-cache key). Hash stable across blob relocation, sensitive to structural change.
 
-
 ## Notes
 
 **2026-07-05T22:15:56Z**

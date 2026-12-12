@@ -21,7 +21,6 @@ Derivations and independent oracles only. Read Part II and D1 for transition nov
 
 Choose one generative mechanism and an explicit clock. Derive the update, the h=0 stationary limit, structural-zero and improper-input behavior, and what posterior moments the GFE-TM planner receives. Independently check small hard-count cases against complete reset-history enumeration. Quantify the approximation on a fixed prior-only example; make no claims on the comparative study.
 
-
 ## Notes
 
 **2026-11-28T04:50:57Z**

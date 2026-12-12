@@ -21,7 +21,6 @@ Messages in information form (eta, Lambda): products are additive, vacuous/impro
 
 Kalman smoother parity (means, covs) at 1e-8; bfe == -log p(y) on the LGSSM tree; serialization round-trip with Gaussian variables; discrete tests all green; docs (ARCHITECTURE, LIMITATIONS S1, todo-note) updated in the landing commits.
 
-
 ## Notes
 
 **2026-07-08T17:17:17Z**

@@ -21,10 +21,6 @@ Implement cff-qj57 criteria 1.2.1–1.2.4, 2.1–2.3, the bucket controls in 2.5
 ## Method
 Architecture change path ‘Runtime numerical or status invariant.’ Compare host/JIT, flooding/scheduled, single/Colony; model serialization and learning checkpoints are unchanged. Exercise sparse and empty support, vacuous messages, dtype-scaled guards, and large cardinalities. Reuse shape-specific local rules and supply active indices and ranks at runtime. Evaluate padding and checkpointing in the benchmark before enabling migration by default.
 
-## Definitions
-A bucket is capacity reserved for a range of active row counts. XLA temporary workspace is the compiler's intermediate storage for one whole executable. Net RSS is the change in resident process memory after warm-up. DATA-conditioned scheduling is handled separately.
-
-
 ## Notes
 
 **2026-12-09T17:11:44Z**

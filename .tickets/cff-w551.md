@@ -30,10 +30,6 @@ Use the macOS launch service, a private Tailscale route, SQLite full-text search
 
 Use the same catalog search from the editor and agent CLI.
 
-## Definitions
-
-A search root is a directory the owner enables. Tailscale is the private network used by agent-share. The index is a rebuildable search database.
-
 ## Notes
 
 **2026-11-26T21:13:28Z**

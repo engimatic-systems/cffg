@@ -31,11 +31,6 @@ Use the Learnable or checkpoint feature and Runtime numerical or status invarian
 
 Parent car-k6oi owns qualification of the full fixed-capacity lifecycle before the AXIOM model tickets use it.
 
-## Definitions
-
-JIT compiles an operation for repeated execution. vmap applies it independently to a batch of banks. An ULP is the spacing between adjacent floating-point numbers at a given magnitude.
-
-
 ## Notes
 
 **2026-11-24T05:25:21Z**

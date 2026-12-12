@@ -40,22 +40,11 @@ This ticket owns only the file organization and the path changes required by tha
 
 No future work is identified. The dependency-aware ticket rewrite scheduler remains a separate repository tool because it schedules ticket work rather than querying or defining the wiggle-word audit.
 
-## Definitions
-
-- **Candidate lexicon:** A YAML file that defines words or patterns whose intended meaning an agent reviews in ticket context.
-- **Contextual audit:** A YAML report that records how candidate occurrences were interpreted in a fixed historical ticket corpus.
-- **Provenance hash:** A SHA-256 digest that identifies the exact contents of an input file used to produce another artifact.
-- **Tool family:** A program and the data and schema files that directly support that program.
-
 ## Notes
 
 **2026-08-08T14:46:17Z**
 
 Handoff 2026-08-08. Moved the query program, version 2 schema, version 1 and version 2 lexicons, and version 1 and version 2 audits into tools/wiggle_words/. Updated AGENTS.md, schema navigation commands, embedded provenance paths, repository-root resolution, and the affected SHA-256 provenance values. The internal audit validator reconciled 87 candidates, 4,300 occurrences, and 1,907 candidate-ticket pairs. The version 2 audit satisfied its JSON Schema through uvx check-jsonschema. Python compilation, a bounded historical slice, a bounded current-ticket scan, uv lock --check, tk dep cycle, and git diff --check succeeded. The final short suite recorded 1,289 successful tests, 38 deselections, and zero failures in 358.03 seconds, then refreshed the dashboard. Retained scan candidates and intended meanings before this note: fixed = pinned historical corpus; support = direct relationship between a program and its data; complete = the named set of six artifacts; remaining = location or state after the move; check = a named validation command; exact = byte contents selected by SHA-256; match = digest equality; sound = a method that satisfies the numbered outcomes; validate = automated artifact validation; intended = the contextual meaning selected by a sentence; may = implementation permission; explicit_owner = this ticket owns the file move and path updates; every = each member of a named finite set; only = a ticket-scope or selective-recomputation boundary; current = the current-ticket scan command. Capability ownership was checked separately. No work is delegated. Intelligible-ticket review: complete.
-
-**2026-08-08T14:46:46Z**
-
-Post-note scan additions: implement = permission for the method author; test = automated execution in the named short suite. Both uses are bounded by the surrounding sentence.
 
 **2026-08-13T05:00:13Z**
 

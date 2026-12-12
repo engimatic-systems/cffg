@@ -30,11 +30,6 @@ Architecture row “Runtime numerical or status invariant.” The causal update 
 
 The sibling ticket implements the hybrid action cliques in cff-y7bc. Learned pruning heuristics are outside this implementation.
 
-## Definitions
-
-A commitment specifies an action for each observation history. Physical loss averages negative log preference over actual observation probabilities. A hard exclusion assigns a possible outcome preference zero. H5 is the existing per-time-step action planning objective.
-
-
 ## Notes
 
 **2026-12-09T16:11:34Z**

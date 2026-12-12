@@ -30,11 +30,6 @@ Use the architecture change paths for numerical status and learnable snapshots. 
 
 The enclosing perception task supplies pixel-derived tracking. Run the paired held-out study only under its own frozen protocol.
 
-## Definitions
-
-A snapshot is the learned model as of one real decision. A rollout is an imagined sequence of actions from that state; its predicted outcomes do not train the model.
-
-
 ## Notes
 
 **2026-11-24T05:43:30Z**

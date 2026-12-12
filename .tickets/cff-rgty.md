@@ -37,18 +37,8 @@ These suggestions are optional. The implementer may choose another sound method 
 
 No future work is identified. cff-l7y4 resumes its pilot after this generic blocker lands.
 
-## Definitions
-
-- **Antisymmetric residue:** The difference between a computed matrix and its transpose, caused here by floating-point evaluation order.
-- **MNIW:** Matrix-Normal-Inverse-Wishart, the conjugate posterior used for a linear matrix, offset, and covariance.
-- **Posterior scatter:** The positive-definite matrix hyperparameter updated from pooled second moments.
-- **SPD:** Symmetric positive definite.
-
-
 ## Notes
 
 **2026-08-09T04:25:33Z**
 
 Completed 2026-08-08. The MNIW scatter update now bounds antisymmetric roundoff from the summed magnitudes of the four matrix terms that undergo cancellation, using the active dtype epsilon and matrix dimension. It symmetrizes only a residue inside that bound, then retains the existing positive-definite check. No ridge or covariance floor was added. The 240-step NASCAR mechanism had final scatter scale 1.1–3.3, intermediate sufficient statistics near 4,000, and antisymmetric residue 1.1e-13–2.3e-13; the old final-scatter tolerance rejected three of four regimes. Fixed float64 statistics reproduce that cancellation. The float32 case injects 1e-4 skew within its operation-scaled rounding bound, while 1.0 skew is rejected in both dtypes. Focused validation: 37 passed and 1 slow test deselected across test_conj.py, test_gaussian_learnables.py, and test_rslds_fit.py.
-
-Retained wiggle-audit candidates and meanings: generic=the MNIW family-wide host algebra; N/A=the named structurally irrelevant JIT, schedule, batching, and checkpoint surfaces; same=the cancellation mechanism in both dtypes; remaining=continued loud rejection; appropriate=bound derived from the active dtype; material=skew above the explicit operation-scaled tolerance; near=the stated numeric orders of magnitude; check=runtime input guard; pass=automated pytest success; reproduce=fixed-statistic regression; sound=an optional method satisfying the outcomes; stable=numerical stability; test=the named automated files; fit=the cff-l7y4 fixed-dataset loop; learn=the MNIW parameter-update primitive; learnable=the architecture row; rollover=point-parameter installation; scale=numeric magnitude; small=final numeric magnitude; may=method permission; should=design intent; explicit_owner=cffg.conj; only=the observation-only boundary; current=the pre-fix guard and checkpoint pair; existing=the named regression suites. Capability ownership was checked separately. Intelligible-ticket review: complete.

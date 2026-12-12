@@ -97,27 +97,6 @@ Extend the focused schedule tests rather than creating a second schedule test vo
 - cff-wbhu owns Python sweep-loop dispatch, JIT loop control, and Colony throughput for iterative runs; this ticket changes only the exact HMM `ScanStage` propagation body.
 - No LGSSM fusion is delegated here. If product-facing LGSSM latency remains a priority after cff-3kdk, profile the corrected full output path and create a separate ticket before changing Gaussian scan lowering.
 
-## Definitions
-
-- **Bethe free energy (BFE):** The factor-local energy and entropy sum with edge-entropy overcounting corrections used by exact sum-product inference.
-- **Composite scan body:** One `jax.lax.scan` step that evaluates the supported transition/equality/emission slice while retaining all required directed outputs.
-- **Directed message:** The message written from one factor port toward the variable edge's opposite endpoint.
-- **Dtype-scaled tolerance:** A comparison bound derived from `finfo(dtype).eps` and the explicitly named accumulation count.
-- **Exact unit:** The JIT-compiled propagation, support, certification, and BFE calculation used by the two-pass runtime.
-- **Fusion:** Replacement of several algebraically composable factor-rule calls inside one scan step by one specialized calculation with the same observable inference result.
-- **Generic executor:** The existing `ScanStage` implementation that executes registered factor rules without HMM-specific algebraic composition.
-- **HMM:** Hidden Markov model, here a discrete chain with an initial distribution, state transition matrix, and per-state emission probabilities.
-- **K:** The hidden-state cardinality.
-- **Literal log zero:** The runtime's reserved `NEG` representation of probability zero.
-- **Matched full-posterior reference:** A separately implemented HMM smoother timed while returning the state-posterior sequence that is numerically compared with CFFG.
-- **Registerized scan:** A `ScanStage` executor whose scan carry contains only messages that cross time steps and whose flat-arena writes occur after the scan.
-- **Role-specific output:** The separate outgoing message for each factor port, retained even when a reduced reference implementation would omit it.
-- **ScanStage:** A deterministic schedule stage containing repeated factor-group rows executed through `jax.lax.scan`.
-- **Strict minimal-output reference:** A low-level HMM recurrence with emission likelihoods prepared before the timed call and only one requested smoother output projected inside JIT; it is a performance ceiling, not the CFFG public contract.
-- **T:** The number of HMM transition/emission slices.
-- **Warm propagation kernel:** The already-compiled scheduled propagation call timed with device completion and without status, certificate, BFE, or public readout work.
-
-
 ## Notes
 
 **2026-07-27T14:13:01Z**
@@ -127,12 +106,6 @@ Scope update after the 2026-07-27 review round: the fused status path plus live 
 **2026-07-27T15:47:43Z**
 
 BOUND AFTER cff-d56d CLOSURE (2026-07-27). This is the strict-kernel continuation, not a reopening of the scheduling P1. Keep the public matched-model/full-posterior reference and the minimal-output low-level reference as separate reported columns: the latter projects only the requested smoother output inside JIT (and precomputes HMM likelihoods), so it is an optimization ceiling rather than the same output contract. Scope stays HMM chain lowering: role-specific directed outputs plus fused transition/equality/emission scan, with generic-vs-fused marginal/FE/status/gradient parity and hostile-input regressions. Do not absorb readout vectorization (cff-3kdk) or a speculative LGSSM fast path; profile and file the latter separately only if the product-facing LGSSM envelope remains a priority after readout is fixed.
-
-**2026-08-08T04:35:45Z**
-
-Retained wiggle candidates after the bounded current scan (candidate -> intended meaning): end_to_end -> the complete public readout call from a converged State to its returned dictionary; fixed -> defect_repaired in the preserved historical note; generic -> the named non-HMM-specific ScanStage executor; preserve -> value_or_semantic_invariant; public -> documented Engine or benchmark boundary; register -> scan-carried storage or executable registered factor rules as named by the sentence; same -> value equality, identical benchmark run, or shared artifact as named; available -> named evidence present for reviewer inspection; expose -> benchmark scaling rows make a chain-length regression visible; implement -> planned construction or repository function; support -> literal probability support or documented capability boundary as named; complete -> execution_finished or device_completion; deliver -> repository artifact produced by this ticket; remaining -> the unfinished per-step latency gap; close -> latency-gap reduction or historical ticket closure as named; certify -> the automated fixed-point certificate; check -> automated numerical, support, or review check as named; converge -> RunStatus convergence criterion; correct -> corrected benchmark convention or proven executor behavior; equivalent -> equal observable API or execution behavior; evidence -> named tests, benchmark rows, or preserved measurement artifact; exact -> two-pass schedule/unit, literal support, or mathematically exact BFE semantics as named; fixed_point -> messages invariant under one certification sweep within the dtype-scaled bound; match -> identical model shapes, recognizer equality, or tolerance agreement as named; oracle -> independently implemented numeric reference; parity -> agreement under the criterion-specific tolerance or status equality; pass -> algorithmic inward/outward traversal or tests_succeed as named; reproduce -> deterministic reconstruction or repeatable benchmark protocol; test -> automated executable check; accumulate -> the explicitly named number of BFE summands; infer -> fixed-parameter state posterior calculation; learnable -> the declared persistent-parameter feature category; performance -> measured warm kernel latency; scale -> dtype-relative numeric bound, T domain size, or measured chain-length behavior as named; small -> lower per-step operation count; speed -> runtime latency in the preserved historical note; can -> demonstrated capability of an automated check or evidence available to a reviewer; intended -> declared ticket scope; may -> implementation permission; explicit_owner -> this ticket owns discrete HMM scan fusion while the named Future-work tickets own their stated exclusions; named_ticket_handoff -> cff-3kdk and cff-wbhu are concrete future owners; all -> the locally named required directed outputs; at_least -> inclusive warmup or repetition minimum; every -> each member of a named message, marginal, criterion, or benchmark set; only -> ticket scope, observation placement, or projected-output restriction as stated locally; current -> the named current/legacy checkpoint review pair; existing -> repository functions and contracts identified by path or symbol. Each retained occurrence is bounded by its sentence, symbol, artifact, metric, or historical note.
-
-Intelligible-ticket review: complete.
 
 **2026-11-28T05:03:45Z**
 

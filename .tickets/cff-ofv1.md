@@ -130,17 +130,6 @@ Closing this ticket closes `cff-cfqg` and unblocks implementation ticket
 Research and derivation work that does not implement a runtime factor remains
 independent.
 
-## Definitions
-
-- **Extension matrix:** A table that maps one extension class to the production
-  owners, derived surfaces, and required evidence it must change.
-- **Ownership invariant:** A testable rule that one semantic decision belongs
-  to one named module.
-- **Same-arena path:** Registration for a factor whose messages all use one
-  supported representation.
-- **Specialized path:** Explicit compiler, runtime, and objective handling for a
-  factor or constraint that does not fit the same-arena contract.
-
 ## Notes
 
 **2026-09-09T03:29:39Z**

@@ -81,41 +81,9 @@ preserving decision-list behavior. cff-lv65 owns production balanced-tree
 messages and free energy. cff-4c7t owns persistent parameter sharing and
 learning.
 
-## Definitions
-
-- **At-risk statistic:** Posterior mass whose destination path reaches a gate
-  and therefore contributes a binary logistic trial at that gate.
-- **Full binary tree:** A tree in which every internal node has exactly two
-  children.
-- **Jaakkola–Jordan bound:** A quadratic lower bound on a logistic log
-  likelihood that becomes a Gaussian-form variational update.
-- **Leaf-label permutation:** A reassignment of categorical destination labels
-  to tree leaves without changing the unlabeled tree shape.
-- **Parameter owner:** One unique coefficient posterior that may supply several
-  factor-local gate uses.
-
 ## Notes
 
 **2026-08-10T03:20:00Z**
-
-Wiggle-audit retained candidates and intended meanings: n_a=production
-surfaces explicitly excluded from this derivation ticket; preserve=retain
-decision-list semantics; public=the excluded public runtime behavior;
-implement=the suggested later dynamic program; support=literal categorical
-support; complete=the full enumerated mathematical contract or completed scale
-oracle; sufficient=pathwise Pólya–Gamma statistics; correct=the named entropy
-ownership; exact=one path, the PG identity, literal zero, or the definition of
-a full binary node; match=agreement with current D8 formulas; oracle=the pure
-independent executable reference; sound=another method satisfying outcomes;
-test=the listed oracle fixtures; learn=the cff-4c7t future parameter update;
-trial=a binary gate trial; small=the explicitly bounded finite oracle;
-expected=mathematical expectation; may=optional method or possible multiple
-uses per owner; explicit_owner and named_ticket_handoff=the cff-602p,
-cff-lv65, and cff-4c7t boundaries; any, at_least, every, and only=the named GFE
-exclusion, permutation counts, tree components, statistics, and derivation-only
-scope; current and existing=the checked-in decision-list D8 authority.
-Capability owner: cff-4sor owns the derivation and independent oracle, not IR
-or production execution. Intelligible-ticket review: complete.
 
 Classification-note additions: check=the oracle or derivation comparison;
 scale=the `K=32`, drive-dimension-16 oracle case; intended=the contextual

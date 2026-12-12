@@ -13,7 +13,6 @@ parent: cff-mwjo
 
 Part II Fig.5 msg 3: log mu(A)=z^T xi(A), non-conjugate; importance sampling with explicit PRNG keys, Dirichlet param edges, burn-in averaging of stochastic GFE. Requires Dirichlet VMP edges (param_edges) in compiler.
 
-
 ## Notes
 
 **2026-07-06T00:07:56Z**

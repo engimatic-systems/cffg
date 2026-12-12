@@ -13,7 +13,6 @@ parent: cff-rlr2
 
 Tree CSP: marginals vs exhaustive enumeration exactly. HMM T=4 via unroll+compose: smoothed marginals vs numpy alpha-beta, BFE vs -loglik, partial observations. eqx.filter_vmap batch == sequential.
 
-
 ## Notes
 
 **2026-07-05T22:49:06Z**

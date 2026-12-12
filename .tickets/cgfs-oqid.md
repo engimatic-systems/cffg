@@ -28,10 +28,6 @@ Use the binding and feedback sections in docs/todo-notes/goal-language.md. Check
 
 Keep wall clocks and session protocols in the deferred scope of the approved spec. cgfs-ot9h qualifies numeric realizations.
 
-## Definitions
-
-A port is a named place where a model receives data. A progress state tracks the part of a timed goal decided by real feedback.
-
 ## Notes
 
 **2026-12-02T23:39:48Z**

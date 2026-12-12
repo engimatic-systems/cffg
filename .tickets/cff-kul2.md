@@ -35,27 +35,6 @@ Compare against the independent tiny reference before any learned NASCAR run. Us
 
 cff-x0if performs the only end-to-end empirical source-recovery qualification authorized by the epic after this gate; it may reject the approximation based on the preregistered recovery criteria.
 
-## Definitions
-
-- D12: the hybrid-regime-ec-v1 mathematical contract in docs/DERIVATIONS.md.
-- EC: expectation consistency, matching declared moments between regional beliefs.
-- Hybrid separator: one boundary carrying regime probabilities and regime-conditioned state moments.
-- Adapter: an explicit equality region connecting a hybrid boundary to an ordinary categorical or Gaussian copy.
-- JJ / xi: the Jaakkola–Jordan logistic quadratic bound and its squared auxiliary coordinate.
-- FE / ledger: free energy and the single assembly of its owned energy/entropy terms.
-- GFE: generalised free energy with P-substitution, excluded from D12.
-- IR: serialized intermediate representation of model semantics.
-- Arena / member_of: compiled array storage and the map from factors to its members.
-- JIT / vmap: JAX compiled and batched execution surfaces.
-- CFFGZ: the project bundle format containing template, data, and optional learning state.
-- Gauge: redundant numerical coordinate that leaves a belief unchanged.
-- Krylov: a matrix-free iterative linear solve using bounded stored vectors.
-- D9 / D10: the current factor-local recurrence approximation and the retired whole-model candidate.
-- Moment / covariance: an expected feature or product, and its centered second moment.
-- Semantic identity: the versioned meaning of a declaration, executable, or persisted statistic.
-
-
-
 ## Notes
 
 **2026-09-15T13:20:19Z**

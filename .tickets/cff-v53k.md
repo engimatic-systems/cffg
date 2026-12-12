@@ -31,10 +31,6 @@ Use Runtime numerical or status invariant and New factor or rule family. Audit f
 
 cff-ll6y applies certified gradients; cff-3zzo learns proposals from certified roots.
 
-## Definitions
-
-Adjoint: an auxiliary linear solve for the derivative of a scalar objective. Gauge: equivalent message coordinates removed before solving. Matrix-free: derivative-vector products without a whole-graph Jacobian.
-
 ## Notes
 
 **2026-09-15T18:42:38Z**

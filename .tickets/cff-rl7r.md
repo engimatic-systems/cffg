@@ -63,15 +63,6 @@ method.
 cff-s6yy depends on this repair and will replace singleton-product recurrence
 statistics with structured consecutive-state pair beliefs.
 
-## Definitions
-
-- **Direct covariance:** The covariance supplied by the Gaussian node belief,
-  before any consumer combines it with means.
-- **Natural statistic:** The additive linear or quadratic quantity used to
-  update a conjugate posterior.
-- **Positive semidefinite:** A symmetric matrix with no materially negative
-  eigenvalue.
-
 ## Notes
 
 **2026-08-30T16:15:59Z**

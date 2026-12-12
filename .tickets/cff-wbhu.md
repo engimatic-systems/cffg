@@ -658,86 +658,6 @@ cold-compile overhead for tiny mixed-GFE solves. This ticket does not claim GPU
 scalability, cross-structure batching, faster public readouts, a new inference
 schedule, or new factor mathematics.
 
-## Definitions
-
-- **Engine**: the compiled runtime for one grounded CFFG structure and one
-  `State`.
-- **Colony**: the runtime that groups independent model instances by structure
-  hash and executes compatible groups together.
-- **State**: the runtime pytree containing messages, parameters, observations,
-  masks, and other inference arrays for one instance.
-- **Structure hash**: the deterministic identifier used to group instances with
-  identical serialized model structure.
-- **Sweep**: one iterative application of the selected message-update schedule.
-- **Dispatch**: one host request that launches compiled work on a JAX device.
-- **Host synchronization**: a device-to-host read that waits for pending device
-  work before Python can inspect a value.
-- **Compiled controller**: JAX control flow that carries inference state,
-  stopping decisions, and diagnostics across iterations on the device.
-- **Loop carry**: the values passed from one compiled loop iteration to the
-  next.
-- **Active lane**: one batched instance that has not yet reached a termination
-  outcome.
-- **Controller subgroup**: same-structure instances that also share one static
-  outer-chart key and can therefore execute one compiled mixed-GFE loop.
-- **Masking**: retaining a stopped lane's values while active lanes continue to
-  update.
-- **Logical iteration**: an update counted in a public result, excluding masked
-  device work after that instance stopped.
-- **Flooding schedule**: synchronous update of every eligible factor in one
-  sweep.
-- **Colored schedule**: an iterative schedule that updates independent loopy-BP
-  factor classes in deterministic color order.
-- **Mixed schedule**: an iterative schedule that combines non-BP structures
-  with exact or colored BP subgraphs.
-- **Two-pass schedule**: one exact inward and outward traversal of an acyclic BP
-  graph followed by fixed-point certification.
-- **Priming**: one exact equilibration of forest islands before iterative mixed
-  or colored execution.
-- **Hardening phase**: a phase in which delta constraints commit selected states
-  to point masses.
-- **Run status**: one of `CONVERGED`, `BUDGET_EXHAUSTED`, `DIVERGED`, or
-  `INFEASIBLE`.
-- **Residual**: the numeric stopping measurement associated with the returned
-  status.
-- **Message delta**: the largest absolute change among the runtime message
-  arenas in one logical iteration.
-- **BFE**: Bethe free energy computed from node-local terms and edge-entropy
-  corrections.
-- **Defined ledger**: an inference state for which the active free-energy
-  expression has a finite evaluable value.
-- **Exact support**: the categorical states whose log probabilities are not the
-  literal negative-infinity sentinel.
-- **Vacuous message**: a message that contributes no relative categorical
-  preference or Gaussian information.
-- **Mixed GFE**: a graph whose generalized-free-energy structures participate
-  in a coupled outer fixed-point solve.
-- **Fixed-support solve**: one outer solve whose categorical support face and
-  array shapes remain constant.
-- **Support face**: the subset of categorical states retained as coordinates in
-  one outer chart.
-- **Outer chart**: the packed, gauge-reduced coordinate representation of one
-  fixed-support mixed-GFE problem.
-- **Trust radius**: the current bound on a mixed-GFE trial step.
-- **Matrix-free trust kernel**: the compiled JVP/VJP-based inner calculation
-  used by the proof-backed trust-region controller.
-- **Termination reason**: the machine-readable mixed-GFE explanation for why an
-  outer solve stopped.
-- **Free-energy certificate**: the finite stationary BFE/GFE check required for
-  a successful mixed-GFE result.
-- **PRNG**: pseudo-random number generator; stochastic evaluators use explicit
-  per-instance keys rather than hidden global randomness.
-- **`mu3`**: the stochastic functional message used for an uncertain likelihood
-  matrix in the LAIF GFE composite.
-- **Warm throughput**: completed inference work per unit time after required
-  compilation and warmup.
-- **Sequential denominator**: the time for 32 direct single-engine runs used in
-  the Colony speedup ratio.
-- **Test-only host-loop reference**: a frozen pre-change controller retained in
-  test or benchmark code solely to compare results and timing.
-- **Hostile-scale fixture**: the 320-instance, 600-sweep case that exercises ten
-  times the recorded Colony width and sweep budget.
-
 ## Notes
 
 ### 2026-08-07 — Historical evidence and rewrite audit
@@ -857,8 +777,6 @@ enumerated set of intended meanings in this ticket.
 - `later`: work assigned to a named downstream ticket follows cff-wbhu.
 - `read`: a device-to-host value transfer or final marginal lookup is meant
   according to context.
-
-Intelligible-ticket review: complete.
 
 **2026-09-10T00:09:36Z**
 

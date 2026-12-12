@@ -28,11 +28,6 @@ Work from the recorded steps. This is presentation-only reporting within isolate
 
 The follow-up on learning movement sequences belongs to ccrp-x8yx.
 
-## Definitions
-
-A junction is a tile where paths meet. A route is the series of moves from a named starting tile to a named destination.
-
-
 ## Notes
 
 **2026-11-25T19:36:07Z**

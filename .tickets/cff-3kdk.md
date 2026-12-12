@@ -68,29 +68,7 @@ Focused checks may extend `tests/test_engine_hmm.py` and `tests/test_kalman.py`,
 
 cff-wt1c consumes the optimized public readouts in the matched PCGym follow-up comparison under epic cff-xa6z. Ticket cff-d56d has status `closed`, and its schedule and benchmark code is present at repository commit `b09a541`; the link supplies context rather than an unresolved prerequisite.
 
-## Definitions
-
-- **Cardinality:** The number of possible values of a categorical variable.
-- **Combined belief:** The product of the two incoming edge messages, represented by addition in natural-parameter or log space.
-- **Dtype:** A numeric storage type such as float32 or float64.
-- **Gaussian dimension:** The number of coordinates in one Gaussian variable.
-- **JAX:** The array and compiled numerical computing library used by the runtime.
-- **JIT:** Just-in-time compilation of numerical work before repeated execution.
-- **Linear Gaussian state-space model:** A time-series model with linear transitions and observations and Gaussian noise.
-- **Natural parameters:** The log-space parameters in which exponential-family message products become addition. Gaussian natural parameters are an information vector and precision matrix.
-- **Proper combined precision:** A finite, positive-definite precision matrix whose asymmetry does not exceed the dtype-scaled predicate implemented by `efrules.GAUSSIAN.is_proper_precision`.
-- **Readout:** A derived posterior summary returned from a runtime `State`; it does not mutate that state.
-- **Scalar oracle:** A simple reference calculation that processes one edge at a time and is used to check the batched result.
-- **Vacuous message:** The multiplicative identity message. It contributes no information when combined with another message.
-- **Warmed wall time:** Elapsed time measured after compilation and one-time setup have completed.
-
 ## Notes
-
-**2026-08-08T04:12:04Z**
-
-Retained wiggle candidates after the bounded scan (candidate -> intended meaning): fixed -> constant_parameter; preserve -> byte_or_value_identity, compatibility, or pinned_artifact as selected by the named object; public -> documented_contract for the two Engine methods; same -> equivalent_configuration or shared implementation; implement -> planned_work or primitive_exists; support -> probability_support; complete -> exhaustive timed call or execution_finished setup; remaining -> preserved_state; close -> work_item_completion for cff-d56d status; check -> automated_check, input_guard, or manual_inspection as named; converge -> runtime_status_criterion; evidence -> empirical_support and provenance_artifact; exact -> literal_zero_or_support or absence of an applicable indexed row; oracle -> test_artifact implementing an independent numeric reference; parity -> tolerance_parity or behavioral_parity; pass -> tests_succeed or survive_without_failure for the scale case; test -> test_artifact or automated_execution; infer -> state_or_regime_posterior; learnable -> declared_parameter_artifact; performance -> steady_latency_or_throughput; scale -> asymptotic_behavior, domain_size, or dtype-relative numeric magnitude; speed -> runtime_latency; can -> demonstrated_capability of a named executable check; intended -> declared_scope; may -> optional_requirement; should -> obligation; any -> unrestricted_choice; current -> the named current/legacy review pair; read -> machine_access. Each occurrence is bounded by its sentence, named method, artifact, metric, or repository reference.
-
-Intelligible-ticket review: complete.
 
 **2026-09-25T03:47:40Z**
 

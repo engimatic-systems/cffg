@@ -390,55 +390,6 @@ cff-ahps owns the broader universal-factor-library roadmap and consumes the
 delivered Broadcast performance. No ticket currently owns a higher-arity
 equality kernel because the minimal ternary tree meets this ticket's contract.
 
-## Definitions
-
-- **Forney-style factor graph (FFG)**: a factor graph in which a variable is an
-  edge connecting at most two factors.
-- **Plate**: a serialized instruction to replicate one template fragment over
-  declared dimensions.
-- **Broadcast**: a plate wiring rule that represents every selected copy port
-  as the same value as one parent-level hub.
-- **Branch**: one replicated copy edge attached to the equality tree.
-- **Hub**: the parent-level edge shared with every Broadcast branch.
-- **Endpoint specification**: a logical name or ordinal describing an edge that
-  the topology planner must connect.
-- **Equality factor**: the existing factor that constrains its three variable
-  edges to one value.
-- **Intermediate variable**: a generated degree-two edge joining two equality
-  factors.
-- **Balanced equality tree**: the rooted tree produced by recursively splitting
-  contiguous branch ranges into halves differing in size by at most one.
-- **Equality-factor diameter**: the greatest number of equality factors on a
-  path between two external branch or hub edges.
-- **Flooding sweep**: one synchronous update of every eligible factor in the
-  flooding schedule.
-- **Two-pass schedule**: the exact inward-then-outward message schedule used for
-  an acyclic BP graph.
-- **Fixed point**: a message state left unchanged by another applicable update,
-  as certified by the current runtime contract.
-- **BFE**: Bethe free energy computed from node-local terms and edge-entropy
-  corrections.
-- **Vacuous message**: a message that contributes no relative categorical
-  preference or Gaussian information.
-- **Exact support**: the set of categorical states whose log probability is not
-  literal negative infinity.
-- **Derived topology**: factors and variables reconstructed from serialized
-  plate instructions rather than stored in those instructions.
-- **Structure hash**: the deterministic identifier of serialized template
-  structure, excluding relocatable blob paths.
-- **Schedule fingerprint**: the deterministic identifier of a compiled message
-  schedule and its derived graph structure.
-- **Materialized template**: a `Template` containing one concrete object for
-  every expanded plate variable and factor.
-- **Compact index plan**: cff-6s31's future representation of replicated graph
-  structure through indices instead of copied template objects.
-- **Consumer-equivalent fixture**: the committed 49-branch workload whose
-  configuration reproduces the recorded perception model's propagation
-  behavior.
-- **Hostile-scale fixture**: the required 784-branch case with categorical
-  cardinality 32 or Gaussian dimension 32, more than ten times the 49-branch
-  structural baseline and the small semantic fixtures' domain size.
-
 ## Notes
 
 ### 2026-08-07 — Historical evidence and rewrite audit
@@ -552,8 +503,6 @@ enumerated set of intended meanings in this ticket.
   present in the repository is meant.
 - `later`: work explicitly assigned to cff-mjku or cff-6s31 follows this
   ticket's shared-plan delivery.
-
-Intelligible-ticket review: complete.
 
 **2026-11-25T06:05:14Z**
 

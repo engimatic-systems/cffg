@@ -30,11 +30,6 @@ Use the Runtime numerical or status invariant and Learnable or checkpoint featur
 
 The parent launches and monitors the measured campaigns. This ticket owns the actor, its performance checks and downstream API handoff.
 
-## Definitions
-
-A pending action is one chosen by the actor whose observed transition has not yet arrived. A batch processes a subset of independent policy strings at a time. An exact restart restores every stored numerical word.
-
-
 ## Notes
 
 **2026-11-24T14:51:44Z**

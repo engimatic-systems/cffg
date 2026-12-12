@@ -79,20 +79,6 @@ cff-zq25 delivers the Gaussian binding and integration proof. cff-209l closes
 after both migrations. cff-j7mm owns XLA cost/temporary-memory analysis;
 cff-wbhu owns compiled convergence loops and throughput.
 
-## Definitions
-
-- **BP:** Belief propagation using incoming messages that exclude the receiving factor.
-- **VMP:** Variational message passing using the declared factorized beliefs.
-- **BFE:** Bethe free energy, including node terms and edge-entropy corrections.
-- **Semiring:** The sum-product or max-product reduction used by a message rule.
-- **Cavity:** Incoming information with the receiving factor's contribution removed.
-- **EF:** Exponential-family message representation already registered in CFFG.
-- **JIT:** JAX just-in-time compilation; **State** is the runtime array container.
-- **Registerized scan:** A chain loop carrying local message blocks and writing
-  its outputs to the flat arena after the loop.
-- **CFFGZ:** The bundle containing a serialized template and referenced arrays.
-- **XLA:** The compiler JAX uses to create numerical executables.
-
 ## Notes
 
 **2026-09-09T04:02:25Z**

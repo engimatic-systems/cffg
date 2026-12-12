@@ -110,16 +110,6 @@ These suggestions are optional. An implementer may choose another sound method.
 orchestration. `cff-cj5h` may later add diagnostics through the focused
 objective owner; that feature is not part of this ticket.
 
-## Definitions
-
-- **Edge-entropy correction:** The term that removes entropy counted more than
-  once by neighboring factor beliefs.
-- **Ledger:** The labeled collection of local terms whose sum is BFE or GFE.
-- **Shared parameter term:** An objective contribution owned once by a
-  parameter belief used by several factors.
-- **Discrete delta-constrained belief:** A belief restricted to one category,
-  with probability one there and zero elsewhere.
-
 ## Notes
 
 **2026-09-10T07:38:50Z**

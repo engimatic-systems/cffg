@@ -118,17 +118,6 @@ These suggestions are optional. An implementer may choose another sound method.
 evidence gap discovered by the inventory gets a separate ticket outside this
 architecture epic unless the gap makes the planned refactor unsafe.
 
-## Definitions
-
-- **Independent oracle:** A calculation or source that does not call the
-  production path being checked.
-- **Local term:** One named factor, parameter, constraint, or edge contribution
-  to BFE or GFE.
-- **Ownership map:** A list connecting each repeated operation to the code that
-  performs it at the named baseline.
-- **Termination reason:** The detailed cause associated with a public run
-  status.
-
 ## Notes
 
 **2026-09-09T23:27:48Z**

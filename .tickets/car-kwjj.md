@@ -31,10 +31,6 @@ Keep Gameworld-specific feature geometry, birth thresholds and heuristics in the
 
 Connecting live predicted motion and the public real-observation cycle belongs to car-zieb. Broader out-of-distribution object recognition and a general-purpose vision API can be evaluated separately.
 
-## Definitions
-
-A pixel assignment expresses how strongly a pixel belongs to a slot. A type groups objects with similar features. The Gamma precision controls inverse noise variance for one output dimension.
-
 ## Notes
 
 **2026-11-24T06:00:54Z**

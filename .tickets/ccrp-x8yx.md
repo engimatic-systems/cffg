@@ -31,11 +31,6 @@ Start with two-step sequences. Use only information available before the decisio
 
 The general operator and serialized proposal interface belong to cff-cynx. Consider sparse storage after measuring the cost of a larger learned model.
 
-## Definitions
-
-A history-conditioned place assignment can depend on recent observations or applied movements. An RGM path is a latent transition pattern. A route is the agent's executed sequence of moves.
-
-
 ## Notes
 
 **2026-11-25T19:05:03Z**

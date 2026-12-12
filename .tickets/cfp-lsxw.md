@@ -31,10 +31,6 @@ Prefer the existing host-linearized controller if the pilot establishes a matche
 
 Feed the fixed-model result to cff-wt1c; its parameter-learning, action-bound and facade comparisons remain separate.
 
-## Definitions
-
-A paired seed exposes both controllers to the same initial conditions and source of environment noise. A fallback is the action applied after a failed or late plan.
-
 ## Notes
 
 **2026-11-22T03:24:16Z**

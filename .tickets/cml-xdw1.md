@@ -30,11 +30,6 @@ Use the Learnable or checkpoint feature and Runtime numerical or status invarian
 
 No near-tie threshold, discrete solver change or stochastic inference schedule is assigned.
 
-## Definitions
-
-MAP selects an action with the highest posterior probability. One ULP is one representable floating-point step. An RNG is a random number generator. CSP is constraint satisfaction.
-
-
 ## Notes
 
 **2026-11-28T04:36:10Z**

@@ -12,7 +12,6 @@ assignee: coopwilliams
 
 Analytic memory from arena shapes + jit cost_analysis FLOPs + calibration fit; .cffgz (model.json, blobs/, manifest.json) export/import round-trip; GUI-facing edit-action review.
 
-
 ## Notes
 
 **2026-07-06T02:49:57Z**

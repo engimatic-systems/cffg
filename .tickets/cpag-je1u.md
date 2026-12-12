@@ -30,11 +30,6 @@ One suitable family retains the exact continuous state conditioned on actions an
 
 Parent cehg-juww owns public approximate planning and model admission. This trial measures whether the paired messages warrant that integration.
 
-## Definitions
-
-A pair probability is the chance of two particular consecutive actions under the plan. A first-order Markov distribution lets the next action depend on the preceding action. A sweep updates the plan from one end of the horizon to the other.
-
-
 ## Notes
 
 **2026-11-28T22:09:19Z**

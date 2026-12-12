@@ -26,9 +26,6 @@ Exercise continual_comparison.py:167–170 and :237–242 with continual_compari
 ## Future work
 cpcc-2dc3 records the completed comparison. No changes to scoring, the numerical models or the archived results are required.
 
-## Definitions
-A trace records the decisions taken in one episode. A sidecar records its identity, duration and content digest.
-
 ## Notes
 
 **2026-11-23T03:09:54Z**

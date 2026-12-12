@@ -17,7 +17,6 @@ Refactor message families around natural parameters + log-partition functions so
 
 Cat/Dir/Gaussian re-expressed on the abstraction with zero test regressions; at least Gamma+Beta live with BP/VMP rules and FE terms; property tests vs scipy for moments/KL.
 
-
 ## Notes
 
 **2026-07-09T04:02:13Z**

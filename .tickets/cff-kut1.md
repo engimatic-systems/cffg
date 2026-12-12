@@ -17,7 +17,6 @@ The required end-of-session dashboard refresh always reruns the entire pytest su
 
 1. Dashboard can consume an existing JUnit XML report and does not spawn pytest in reuse mode. 2. It validates missing, malformed, empty, partial, and failing reports loudly enough that stale/partial results cannot masquerade as a full green suite. 3. Existing standalone behavior remains available explicitly. 4. AGENTS.md session protocol runs the full suite once with JUnit output, then reuses it for the dashboard. 5. Tooling tests cover argument handling, report validation, and no-rerun behavior. 6. Ticket records measured per-file/runtime concentration and recommends, but does not implement, any further test tiers without Cooper approval.
 
-
 ## Notes
 
 **2026-07-14T04:06:35Z**

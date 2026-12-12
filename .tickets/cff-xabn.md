@@ -92,27 +92,11 @@ recurrence-only manifest. Future families under `cff-ahps` and neural work under
 `cff-1o72` must supply compatible semantic identities when they join declared
 model learning.
 
-## Definitions
-
-- **Canonical dtype:** NumPy's unambiguous dtype spelling, including byte order
-  and element width.
-- **Persistent-state descriptor:** Metadata that states which named arrays
-  constitute one learnable's prior and posterior and what semantics produced
-  them.
-- **Semantic identity:** A namespaced and versioned identifier for the update
-  rule and sufficient statistics that give posterior arrays their meaning.
-- **Sufficient statistic:** A summary of inferred variables and observations
-  used by a conjugate posterior update.
-
 ## Notes
 
 **2026-08-31T03:24:55Z**
 
 Retained bounded-scan candidates and intended meanings: canonical=normalized NumPy dtype spelling; generic=protocol-general Family contract; preserve=semantic identity, descriptor identity, or dtype identity; public=exported persistence symbols; register=runtime family registry coverage; reusable=code reuse of recurrence ownership guards; same=value identity for preexisting factor names and shapes; support=literal probability support, which is structurally outside schema validation; remaining=unchanged hash or deliberately rejected recurrence state; sufficient=mathematical sufficient statistics; check=input guard for ownership or namespaces; evidence=posterior evidence under D9 semantics; sound=reasonable representation choice; test=automated schema artifact or execution; validate=input/schema validation; infer=state beliefs summarized by statistics; learn=parameter-update primitive or declared workflow; learnable=serialized declaration or registered family; rollover=point-parameter installation; scale=64-item namespace size; may=optional implementation method; explicit_owner and named_ticket_handoff=cff-enhs and cff-4c7t as named; all=the enumerated five registered families; any=negative mutation scope or any unsupported family; at_least=inclusive 64-declaration lower bound; every=each declared learnable or family; only=numeric-data-only hash exclusion or recurrence-only historical manifest; current=runtime-active posterior or schema-current/legacy pair. Capability ownership was checked separately: this ticket owns semantic descriptors and migration, not archive storage or recurrence coefficient owners.
-
-**2026-08-31T03:25:56Z**
-
-Post-handoff scan additions: implement=the planned descriptor and migration work; appropriate=the named semantics-versus-storage ticket boundary; intended=the locally stated classification meaning.
 
 **2026-09-12T23:47:34Z**
 

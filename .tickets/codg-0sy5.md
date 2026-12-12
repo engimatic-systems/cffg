@@ -29,10 +29,6 @@ Use the Runtime numerical or status invariant row. Inspect the final host decisi
 
 cff-g7rc owns the separate cold-start performance investigation.
 
-## Definitions
-
-A fixed point is a state that one undamped solver update maps to itself. The residual is the difference between those two states. The merit summarizes the squared, scaled residual. Its gradient describes how the merit changes nearby. The trust-region controller chooses a bounded step and also checks an auxiliary candidate. An undefined derivative can produce the numeric marker NaN even when the forward calculation returns finite values.
-
 ## Notes
 
 **2026-11-28T06:24:45Z**

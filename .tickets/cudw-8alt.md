@@ -30,11 +30,6 @@ Use the Runtime numerical or status invariant change path. The discrete transpor
 
 The parent cff-g7rc retains all wider latency and control gates. The root diagnostic alone is less than half of the cold public solve.
 
-## Definitions
-
-A scatter writes array elements at specified addresses. Its transpose tells gradient calculations which input or write received each output contribution. A JIT compiler translates an array function on first use. BFE means Bethe free energy, the scientific objective checked at the candidate and its successor.
-
-
 ## Notes
 
 **2026-11-28T15:24:14Z**

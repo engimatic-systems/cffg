@@ -37,11 +37,6 @@ Optional: use semantic HTML, inline SVG and progressive enhancement for navigati
 
 - cff-xa6z — The existing PCGym implementation roadmap remains independent of this explanation; this report does not complete its remaining features.
 
-## Definitions
-
-PR: GitHub pull request, a proposed set of repository changes. HTML: the browser document format. SVG: vector drawings embedded in the page. PCGym: the process-control benchmark that prompted this chain. Progressive enhancement: retain usable document navigation if scripting is unavailable.
-
-
 ## Notes
 
 **2026-10-01T14:07:11Z**

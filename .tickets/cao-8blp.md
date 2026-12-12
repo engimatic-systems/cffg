@@ -34,10 +34,6 @@ The relevant architecture change path is the runtime numerical or status invaria
 
 No downstream implementation is required. Changing defaults or expanding rounded mode to other engine APIs would be separate decisions.
 
-## Definitions
-
-Float32 and float64 store each floating-point number in 32 or 64 bits. A bank stores the parameters for a set of mixture components. An assignment weight is the fraction of an observation counted toward a component. Compensated updates carry rounding remainders forward. Rounded updates store the nearest representable result at each step. Warm time measures recurring work after compilation.
-
 ## Notes
 
 **2026-11-28T04:19:30Z**

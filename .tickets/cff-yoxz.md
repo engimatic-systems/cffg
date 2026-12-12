@@ -64,18 +64,6 @@ Do not add posterior hyperparameters or resumable-learning metadata in this
 ticket. The specimen exists to make that separate bundle-format design concrete
 and inspectable.
 
-## Definitions
-
-- **CFFGZ bundle**: the ZIP-based model artifact containing `model.json`,
-  `manifest.json`, and hashed NumPy parameter blobs.
-- **Specimen**: a fixed-path example produced by pytest for human inspection but
-  ignored by version control.
-- **Learning family**: a serialized `LearnableSpec` that identifies a conjugate
-  parameter family, its target blobs, and its contributing factors.
-- **Resuming between-trial posterior updates**: restoring the accumulated
-  posterior hyperparameters and sufficient-statistic schema, then incorporating
-  evidence from later trials without restarting from immutable priors.
-
 ## Notes
 
 **2026-08-31T02:58:32Z**

@@ -31,11 +31,6 @@ The architecture index row is Learnable or checkpoint feature. Review both Mixed
 
 The separate recurrent score-and-update optimization for cff-xfnx addresses compute costs between snapshots.
 
-## Definitions
-
-A compact snapshot stores rounded parameter values. An exact snapshot also saves the smaller corrections used at the next update. One ULP is the gap between neighboring representable numbers. NPZ is a ZIP container for NumPy arrays.
-
-
 ## Notes
 
 **2026-11-24T05:44:20Z**

@@ -30,11 +30,6 @@ Reference b99f625 axiom/models/rmm.py lines 145–316, 319–428 and 521–547, 
 
 car-mps6 supplies learned identity and motion features and the resulting reward update. Pixel inference and control remain downstream.
 
-## Definitions
-
-A neighbor is another eligible slot close enough to influence motion. A categorical head is one discrete observation field.
-
-
 ## Notes
 
 **2026-11-24T05:32:53Z**

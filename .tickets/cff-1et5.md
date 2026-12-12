@@ -28,10 +28,6 @@ Use Runtime numerical or status invariant. Inspect hybrid_gfe._pairwise_entropy_
 
 No further work is identified. This ticket does not block cff-1o72.
 
-## Definitions
-
-Entropy bound: a computable limit on mixture uncertainty. Fixed support: exactly zero probabilities remain excluded. Reverse differentiation: gradients propagated backward from a scalar output.
-
 ## Notes
 
 **2026-11-28T04:20:34Z**

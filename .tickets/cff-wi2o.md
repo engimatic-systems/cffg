@@ -42,12 +42,6 @@ These are suggestions; another method is acceptable if it satisfies the outcomes
 
 - cff-iplr — Implement the validated nonlinear parameter-particle learning contract.
 
-## Definitions
-
-Particle: a weighted parameter hypothesis. Resampling: drawing particles according to weights. Rejuvenation: moving particles to improve coverage while respecting a target distribution. Effective sample size: a weight-concentration measure. Jacobian: the volume correction for a parameter transformation. Calibration: agreement between uncertainty claims and repeated outcomes.
-
-Shared terms: CFFG means constrained Forney-style factor graph; JAX is the numerical array/compiler library; dtype is a numeric storage type; free energy is the model's inference objective; host/JIT compares Python-side and compiled execution; single/vmap compares one instance with vectorized instances; N/A means not applicable.
-
 ## Notes
 
 **2026-11-28T04:58:11Z**

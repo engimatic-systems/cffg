@@ -31,11 +31,6 @@ Reuse the mixed learner's v2 compact and v3 exact codecs. Follow the Learnable o
 
 car-k6oi owns device and host lifecycle integration. The learned scene can request exact checkpoints for deterministic training continuation.
 
-## Definitions
-
-A primary word holds a rounded numeric value. A low word keeps the remaining correction. A dormant slot is reusable and holds its reset prior. A midpoint has two equally near primary words.
-
-
 ## Notes
 
 **2026-11-24T05:54:58Z**

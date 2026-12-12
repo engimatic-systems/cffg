@@ -156,7 +156,6 @@ EPIC_FILES = {
         "test_studio.py",
         "test_edit_codec.py",
         "test_ticket_dashboard.py",
-        "test_ticket_rewrite_scheduler.py",
     ],
     "M7 · Hierarchies": [
         "test_hierarchy.py",

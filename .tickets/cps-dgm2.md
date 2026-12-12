@@ -30,11 +30,6 @@ Architecture row “Runtime numerical or status invariant.” Index forward and 
 
 The sibling discrete search ticket covers contingent execution after observations. Wider cliques and beam search are outside the current width contract.
 
-## Definitions
-
-An action clique stores the joint law of consecutive actions. The separator is the overlapping sequence shared by neighboring cliques. Horizon means the number of planned actions.
-
-
 ## Notes
 
 **2026-12-09T16:16:58Z**
