@@ -1,0 +1,54 @@
+---
+id: ctmr-yxun
+status: open
+deps: []
+links: []
+created: 2026-12-13T05:01:32Z
+type: bug
+priority: 1
+assignee: coopwilliams
+parent: ctmr-wqr8
+tags: [map, traceback, csp]
+---
+# Trace one coherent MAP assignment through ordinary and constrained trees
+
+## Why / Capability
+
+Audit 5.1. Each maximizing edge label belongs to some best solution. The
+labels need not belong to the same solution. Replace independent argmax
+decoding on max-product forests with deterministic conditional traceback.
+
+## Acceptance Criteria
+
+1. Root each component. Choose an optimal root configuration, then choose
+   each factor's remaining labels jointly, conditioned on the selected
+   parent label. Document a stable tie order. Preserve all max-marginals.
+2. Check both symmetric matrix_cat cases in ctmr-wqr8. Set `w=float32(0.9)`
+   and `z=nextafter(w, float32(1))`. With uniform priors and conditional rows
+   `[[1-z,w],[z,1-w]]` indexed by y then x, recover the unique (x,y)=(0,1).
+   Both probability readouts round to 50/50. Select in log space.
+3. For three uniform ternary priors on alldifferent return a permutation.
+   For three uniform binary priors on exactly_k with k=1 return one set bit.
+   Both currently decode to all zeros and diverge under mixed and flood.
+   Cover at_most_k, sparse tables, equality fan-out, transition mixtures,
+   registered max kernels and disconnected components with clamped DATA.
+4. Compare with enumeration in float32/64 including exact zeros, vacuous
+   leaves, empty support, rebinds and warm starts. Scale the 100-step
+   Viterbi test 10×. Measure time and space at increasing factor arity.
+5. Update README, LIMITATIONS and the decode docstring. Derive the recursion
+   and tie contract in DERIVATIONS. Extend tests/test_csp.py and
+   tests/test_schedule.py, including the current tie-free schedule check.
+
+## Design & Guardrails
+
+- docs/ARCHITECTURE.md **New factor or rule family** and **Runtime numerical
+  or status invariant**. Trace through schedule.py, kernel_bindings.py,
+  rules.py, csp.py and readouts/discrete.py. Recognize acyclic factor
+  components including hard factors, independently of schedule.kind.
+- Store maximizing tuples or recompute conditional choices from inward
+  scores. Retain subset/count dynamic programs and sparse support. Avoid
+  dense expansion of structured constraints. Require linear cost in tree
+  size for fixed local factor sizes. Keep sum-mode marginal decoding intact.
+- Exercise two_pass, mixed and forced flood, host/JIT and single/vmap.
+  Keep per-state choices isolated across members and parameter updates.
+  Rebuild from current bundles. Legacy checkpoint fields are N/A.
