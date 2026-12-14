@@ -41,9 +41,12 @@ checkpoints, or defines Decision 3's warned solver-fallback contract.
    warned solver switches must preserve bound `DATA`/masks, hard support,
    actuator bounds, requested BFE/GFE objective and boundary factorization,
    recording `(requested_mode, effective_mode, approximation, reason)` across
-   Studio and restart. Demonstrate one valid solver fallback and one case where
-   every alternative would drop a hard bound (which must fail closed before
-   applying a command), plus a two-tick `H=13` post-learning eligibility check.
+   Studio and restart. Demonstrate one valid solver fallback, one case where
+   every alternative would drop a hard bound (failing closed before applying a
+   command), and—on a separate `chgr-jy7r` categorical-push switching fixture
+   where learning one branch exposes $8{,}192 > 4{,}096$ live paths (since the
+   bounded continuous robot shares one affine plant)—the two-tick `H=13`
+   post-learning dispatch transition.
 5. Update `README.md`, `docs/ARCHITECTURE.md` and `docs/LIMITATIONS.md`.
 
 ## Design & Guardrails

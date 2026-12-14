@@ -43,9 +43,12 @@ Gaussian outputs reject direct `DATA` (`3.8`).
    invariance to extreme masked payloads in float32 and float64.
 4. `3.8`: Admit direct Gaussian `DATA` (observed or masked) on
    `gaussian_mixture` and `gaussian_mixture_linear` outputs without synthetic
-   downstream linear factors, verifying absolute log-normalizers, selector
-   log-odds and emission learning statistics independently across sparse
-   selector support, vacuous inputs, float32/64 and $10\times$ state/mode scale.
+   downstream linear factors. For incoming $\mathcal{N}(m, P)$, compare branch
+   $s$ against $\log \mathcal{N}(y \mid C_s m + d_s, C_s P C_s^\top + R_s)$
+   including two equal-mean, unequal-variance branches (checking absolute
+   log-normalizers, selector log-odds and emission statistics separately), unit
+   likelihood with zero emission count while time advances when fully masked,
+   sparse selector support, vacuous inputs, float32/64 and $10\times$ scale.
 5. Reconcile `README.md`, `docs/ARCHITECTURE.md` and `docs/LIMITATIONS.md`.
 
 ## Design & Guardrails
