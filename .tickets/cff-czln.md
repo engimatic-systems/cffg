@@ -29,8 +29,11 @@ downstream boundary, structure and Studio work without waiting on new math.
    declares `BoundaryFactorization.MEAN_FIELD` with matching `Template`
    constraints (`core/ir.py:191–218`), naming the affected blocks and both
    remedies (one multi-block `JOINT` variable or explicit `MEAN_FIELD`).
-   Validate serialized filter and plan together without silent migration, while
-   preserving strictly disconnected components (including `32 × 4`).
+   Validate serialized filter and plan together without silent migration.
+   Verify two fair bits with identity dynamics (observe equality, omit the next
+   reading, checkpoint/restore) predict agreement `1.0` under one `JOINT`
+   carrier, `0.5` under explicit `MEAN_FIELD`, and reject an undeclared split,
+   while preserving strictly disconnected components (including `32 × 4`).
 2. `1.7a`: Discover learned categorical goal owners from
    `arena.goal_parameter_plans` in `RollingAgent` instead of `"Cc"`, preserving
    Fig. 5 stage-on-plan, `reset_episode` commit and pending checkpoints.
