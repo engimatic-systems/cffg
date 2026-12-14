@@ -1,0 +1,56 @@
+---
+id: cff-toie
+status: open
+deps: [cff-czln, cff-94mg, ct1r-ul0i]
+links: []
+created: 2026-12-14T21:52:30Z
+type: feature
+priority: 2
+assignee: coopwilliams
+tags: [reduce-limitations, gfe, goals, hybrid]
+---
+# Generalize P_SUBSTITUTION to interior edges and support learned-sensor goal lowering
+
+## Why / Capability
+
+Audit 3.6, 3.4 and 1.7 stem from treating preferences as special terminal leaf
+priors glued onto fixed factors: `discovery.py` forces `P_SUBSTITUTION` on
+`matrix_cat` and `gaussian_mixture*` to swallow one leaf goal factor (`3.6`),
+`goals.lower` rejects sensors owned by `Learnables` (`3.4`), and `RollingAgent`
+blocks simultaneous sensor and preference learning (`1.7`). Generalizing
+`P_SUBSTITUTION` onto interior edges lets flexible, projected, hierarchical and
+inferable goals be ordinary variables wired via existing factor families—with
+zero new goal types.
+
+## Acceptance Criteria
+
+1. Derive the interior-edge `P_SUBSTITUTION` objective for `matrix_cat`,
+   `gaussian_mixture` and `gaussian_mixture_linear` in `docs/DERIVATIONS.md`
+   before changing admission, excluding downstream coupling from the node score
+   (as in `D1`) so live downstream factors and interior $+H[q(y)]$ never
+   double-count pragmatic risk. Prove exact agreement between absorbed and
+   explicit terminal goals, then vary a live latent goal parent connected via
+   `gaussian_linear`, checking input feedback, selector odds, edge corrections,
+   goal posterior and total FE against independent elimination.
+2. Implement pure `jax.vmap`-clean interior-edge `P_SUBSTITUTION` kernels
+   (`jnp.where` / `jax.lax.while_loop`, zero host `float()` branches), solving
+   stationarity against incoming cavity $\mu_{\text{down}}$ and emitting
+   $\tilde{q}(y)/\mu_{\text{down}}(y)$. Exercise exact-zero support, vacuous
+   inputs, signed or rank-deficient $\mu_{\text{down}}$ with proper combined
+   precision, float32/64 and $10\times$ state/regime scale.
+3. `3.4 & 1.7b`: Admit `goals.lower` on Dirichlet-learned `matrix_cat` sensors
+   for both BFE and GFE, and support joint sensor-`A` + preference-`C` learning:
+   `A` accumulates strictly on realized filter `observe()` evidence while `C`
+   preserves Fig. 5 idempotent stage-on-plan, `reset_episode` commit and pending
+   checkpoints across save/restore (comparing `A`-only, `C`-only and joint runs).
+4. Update `README.md`, `docs/ARCHITECTURE.md`, `docs/DERIVATIONS.md` and
+   `docs/LIMITATIONS.md`.
+
+## Design & Guardrails
+
+- Change-path rows: **New factor or rule family** (`specialized/discovery.py`,
+  `hybrid_gfe.py`, `rules.py`, `ledger_terms.py`) and **Learnable or checkpoint
+  feature** (`goals/lowering.py`, `agent.py`). Zero new goal IR types.
+- Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`,
+  `single-instance/vmap` (3-member permuted `Colony` test) and `current/legacy
+  checkpoint` compatibility for joint `A` + `C` rolling agents.
