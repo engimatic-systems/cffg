@@ -33,7 +33,11 @@ Cartesian-product state and likelihood table before planning.
 3. Exercise exact-zero support, vacuous parent/goal messages, float32 and
    float64, and scale from 2 up to 16 parents and 64 outcomes without Cartesian
    table materialization, reporting intermediate workspace bytes as parent count
-   grows.
+   grows. Include the 16-fault (`prior = 0.1`, $\sigma(2k - 4)$ alarm)
+   17-coefficient exact conditioning reference (`16.44% -> 13.68% / 16.99%`) to
+   benchmark directional explaining-away shifts and bound improvement over
+   static D19 while verifying exact stationarity of `additive_logit`'s general
+   variational bound (never a binary count-convolution shortcut).
 4. Keep kernels pure `jax.vmap`-clean (`jnp.where` / `jax.lax.while_loop`, zero
    host syncs) and verify a 3-member permuted mixed-status `Colony` batch
    matches standalone `Engine` runs.

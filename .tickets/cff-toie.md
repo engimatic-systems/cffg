@@ -28,8 +28,13 @@ zero new goal types.
    `gaussian_mixture` and `gaussian_mixture_linear` in `docs/DERIVATIONS.md`
    before changing admission, excluding downstream coupling from the node score
    (as in `D1`) so live downstream factors and interior $+H[q(y)]$ never
-   double-count pragmatic risk. Prove exact agreement between absorbed and
-   explicit terminal goals, then vary a live latent goal parent connected via
+   double-count pragmatic risk. Prove exact same-approximation agreement
+   between absorbed and explicit terminal goals (including equiprobable
+   $\mathcal{N}(\pm 2, 1)$ probe vs. $\mathcal{N}(0, 1)$ idle under goal
+   $\mathcal{N}(0, 2/0.66)$, while separately reporting and documenting D5's
+   `0.80471896` collapsed-Gaussian MI and `[0.52157080, 0.69314718]` diagnostic
+   bounds against `0.63272019` exact mixture MI without changing D5's selector
+   surrogate here). Then vary a live latent goal parent connected via
    `gaussian_linear`, checking input feedback, selector odds, edge corrections,
    goal posterior and total FE against independent elimination.
 2. Implement pure `jax.vmap`-clean interior-edge `P_SUBSTITUTION` kernels
