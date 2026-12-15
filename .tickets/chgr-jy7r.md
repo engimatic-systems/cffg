@@ -31,7 +31,15 @@ dynamics, even when a complete enumeration no longer fits the budget?
 2. Compare at least one bounded alternative with independent enumeration
    on smaller switching chains. Predeclare tolerances for action marginal,
    expected goal cost and absolute score. Include coordinated actions,
-   rare transitions and cases where the best first action reverses.
+   rare transitions, cases where the best first action reverses, and the
+   `docs/DERIVATIONS.md` D3.6 three-step delayed-dependence control (uniform
+   adjacent pairs vs. exact $P(u_1 \neq u_3) = 83.704\%$ and unavoidable
+   first-order Markov gap $\log\cosh(9/11) = 0.30292$ nat) across both shared
+   dynamics and a single-branch perturbation: report that endpoint-opposition
+   event probability alongside first-action error and score for every candidate
+   representing a joint law (recording the `50%` ceiling if first-order Markov,
+   without inferring longer-horizon accuracy from `T=3` alone or expanding
+   `chgr-6xdy`).
 3. Evaluate the second tick and longer rollouts, measuring time, memory,
    iterations and accuracy as horizon grows 10×. Preserve distinct matrices
    and noise. Simply raising the cap or tying learned parameters fails.
