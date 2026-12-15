@@ -30,8 +30,15 @@ does the same. Reversing spawn order leaves both populations untouched.
    every member's full state, bindings, mu3 particles and key cursor, and all
    `last_results` entries before and after, including empty and populated results.
 2. A valid retry agrees with an untouched control on state, FE, status and
-   iterations. Include multiple same-structure members and the existing
-   functional mu3 rejection before mutation (cff-rqqc).
+   iterations. Include multiple same-structure members, the existing
+   functional mu3 rejection before mutation (cff-rqqc), and a reusable
+   multi-group case pairing a successful mu3 member, a low-ESS/budget-exhausted
+   mu3 member and an invalid request in a later group under reversed group
+   order and permuted intra-group member order (with keys bound to member
+   identity): the rejected call must leave every cursor, cached result and
+   particle unchanged, and fixing only the invalid request must match untouched
+   standalone `tests/test_colony_mu3.py:47–74` runs on ESS, status, failure
+   reason when available and next PRNG key without neighbor interference.
 3. An accepted call still publishes independent results for healthy and
    infeasible or exhausted members (cff-sj1w, cff-wbhu). Preserve exact-zero
    contradictions, float32 and float64 behavior and batching at 10× population.
