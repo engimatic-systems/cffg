@@ -1,0 +1,51 @@
+---
+id: chgr-blty
+status: open
+deps: []
+links: []
+created: 2026-12-13T04:35:46Z
+type: bug
+priority: 1
+assignee: coopwilliams
+parent: chgr-tnds
+tags: [hybrid, inference, diagnostics]
+---
+# Report informative mixture messages lost during backward inference
+
+## Why / Capability
+
+Audit 3.1. A D3.3 position goal informs one direction of a two-dimensional
+state. mixlin_backward sends zero for the whole state, so a converged run
+can ignore the destination. Conversely, an observation orthogonal to every
+live transition can legitimately have no influence on the preceding state.
+
+## Acceptance Criteria
+
+1. Distinguish transient initialization, genuinely vacuous input, an exact
+   constant state likelihood, preserved information, unresolved rank and
+   informative directions discarded by the approximation. Classify after
+   propagation through supported components. Test the orthogonal case in
+   tests/test_mixture_rank.py. Preserve selector odds and constant evidence.
+2. On D3.3 and a two-axis switching graph, any persistent dropped information
+   must identify the factor, direction and cause in public results. A bare
+   CONVERGED or a successful require_converged() must never authorize that
+   decision. Once a direction is supported, test it passes without a warning.
+3. Ignore exact-zero selector branches in all admission checks. Exercise
+   single-live, empty, mixed-rank and disjoint support, missing observations
+   and a warm start. Avoid false alarms on early vacuous sweeps and on a
+   valid constant likelihood with nonzero precision on the output edge.
+4. Separate unsupported approximation from exhaustion and numerical failure.
+   Invalid arithmetic or nonfinite final FE must fail loudly with attribution.
+   Verify float32/64, rotated and rescaled nullspaces and 10× more factors.
+5. Explain public status and diagnostic semantics in README, ARCHITECTURE,
+   DERIVATIONS D3 and LIMITATIONS S1d. Replace stale fallback assertions.
+
+## Design & Guardrails
+
+- docs/ARCHITECTURE.md **Runtime numerical or status invariant**. Follow
+  gaussian_components.py, mixg.py, execution/cross_domain.py, runtime_types.py
+  and result finalization through Engine, Colony, rolling and Studio callers.
+- Check host/JIT, flood/scheduled and single/vmap parity and per-member
+  isolation. Checkpoint migration is N/A unless a persisted status changes.
+  Preserve forward behavior in the shared helper. Use dtype-relative rank
+  evidence from the producer. Never turn rounding noise into a direction.
