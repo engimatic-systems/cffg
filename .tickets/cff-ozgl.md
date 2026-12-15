@@ -27,11 +27,17 @@ controllers from safely reusing amortized or previous-tick message proposals.
 2. Gate hint application on matching variable, coordinate, factor-owner and
    exact-support signatures, and clear stale evidence contributions whenever an
    observation mask transitions from observed to missing before iterating.
+   Include positive controls with a valid online parameter update and a
+   supported mask flip (preserving owners, coordinates and exact support),
+   verifying the proposed coordinates actually reach the solver and remain
+   invariant to masked dummy payloads rather than falling back to blanket
+   rejection (`amortization.py:144–153`).
 3. Certify every hinted solve through `cff-94mg`'s undamped fixed-point residual
-   gate. If a hinted run diverges or exhausts its iteration budget,
-   automatically retry from cold initialization and preserve separate
-   diagnostics `(hint_status, hint_iterations, hint_residual, cold_retry_used,
-   final_status)` for the failed hint and the cold retry.
+   gate, counting `skipped` hints separately from `attempted` hints. Force an
+   admitted hint to exhaust its iteration budget (or diverge), automatically
+   retry cold from that tick's original inputs while consuming the rolling tick
+   only once, and preserve separate diagnostics `(hint_status, hint_iterations,
+   hint_residual, cold_retry_used, final_status)` matching a fresh cold run.
 4. Benchmark cold vs. warm sweep counts and converged free energies across
    abrupt target reversals, online parameter drift, partial/full mask changes,
    vacuous priors, float32/64 and $10\times$ state horizons—claiming

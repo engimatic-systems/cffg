@@ -28,12 +28,19 @@ host-dispatch overhead.
    mixed-GFE trust-region phases, adaptive sigma-point Gaussian linearizations,
    and split-key `mu3` runs without per-member host Python dispatch loops or
    per-member host `float()`/`bool()` branches.
-2. Preserve strict per-member isolation: permute a 3-member mixed-outcome batch
-   (early-converging, full-sweep, and diverging or low-ESS/budget-exhausted
-   member) with member-bound PRNG keys across all four newly vectorized paths,
-   verifying identical status, beliefs, energies, failure diagnostics, learned
-   updates and next PRNG keys after undoing the permutation against untouched
-   standalone `Engine` runs.
+2. Preserve strict per-member isolation across iterative and exact routes:
+   - For iterative paths (mixed-GFE trust-region, adaptive Gaussian, `mu3`),
+     permute a 3-member batch (early-converging, full-sweep, and diverging or
+     low-ESS/budget-exhausted member) with member-bound keys, verifying
+     identical status, beliefs, energies, failure diagnostics, learned updates
+     and key advancement (strictly where a key is consumed) against untouched
+     standalone `Engine` runs.
+   - For exact `two_pass` trees (`exact_strategy.py:52–59`), permute one
+     conditioned-tree bucket (`shared_sensor` identity sensors at labels `0` and
+     `1` plus reversed second sensor at label `0` $\implies$ `CONVERGED`,
+     `CONVERGED`, `INFEASIBLE`, each in 1 iteration in float32/64) and a
+     separate unconditioned ordinary tree, asserting `two_pass` ran and matching
+     standalone status, support, iteration count and energy.
 3. Instrument and benchmark XLA trace counts, host-to-device dispatches,
    resident/peak workspace memory and wall-time throughput separately from the
    3-member correctness test across $1\times$, $16\times$ and $128\times$

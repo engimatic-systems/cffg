@@ -14,7 +14,7 @@ tags: [reduce-limitations, particles, learning, gaussian, colony]
 
 ## Why / Capability
 
-Audit 2.7 and 2.8b (`parameter_particles.py`). `static_parameter_particles`
+Audit 2.7 and 2.8b (`static_parameter_particles.py`). `static_parameter_particles`
 requires exact observed regressor vectors outside `RollingAgent`/`Colony`
 (`2.7`), and `move_steps > 0` replays the full historical reading log at
 $O(T^2)$ cumulative cost (`2.8b`; `move_steps=0` storage is dropped in
@@ -39,24 +39,35 @@ rejuvenation persisted cleanly inside rolling and batched checkpoints.
    the $P_i \to 0$ known-regressor limit and an equal-mean,
    unequal-predictive-variance control where one reading shifts particle odds.
 3. `2.8b`: Support configurable fixed-lag-$L$ `move_steps > 0` rejuvenation
-   ($O(L)$ per-tick cost and memory), pairing the $L$ retained readings with an
-   explicit prior summary or disclosing the sliding-window target in metadata
-   and diagnostics. Separate full-history, fixed-lag-$L$ and `cff-czln`'s
-   history-free (`move_steps=0`) checkpoint formats; fail closed if
-   `move_steps > 0` is requested on a history-free checkpoint without declaring
-   the alternative target, and benchmark tracking and ESS against full replay
-   across regime shifts.
-4. Persist particle state, PRNG cursors and window buffers in `RollingAgent` and
-   `Colony` checkpoints across full-row observation masks, near-degenerate ESS
-   resampling, float32/64 and $10\times$ particle/dimension scale.
+   ($O(L)$ per-tick cost and memory) where incoming weights and Metropolis moves
+   target the **same** distribution at window eviction: under a declared
+   sliding-window target, downdate unresampled weights for evicted readings
+   (two equal-weight $\pm 1$ unit-noise particles, readings `1` then `0`,
+   $L=1$, ESS threshold `0.01`, rejected first-tick moves $\implies$ `1:1`
+   pre-move odds vs. `exp(2):1` under full history or an exact sufficient
+   summary, checked across save/restore at eviction). Specify which normalizer
+   `log_evidence` estimates under each policy (`DERIVATIONS.md` D6d applies only
+   when the full target is preserved). Separate full-history, fixed-lag-$L$ and
+   `cff-czln` history-free (`move_steps=0`) checkpoint formats, failing closed
+   on undeclared target switches, and benchmark tracking/ESS across shifts.
+4. Propagate per-particle conditional state carries through resampling
+   `ancestors` (including duplicates) and accepted/rejected Metropolis moves
+   (persistent $x \sim \mathcal{N}(0, 1)$, $y = \theta x + \epsilon$, $y_1 = 1$:
+   filtered `(0.5, 0.5)` at $\theta = 1$, forced accepted move to $\theta = 2$
+   $\implies$ next predictive `(0.8, 1.8)` rather than stale `(1, 3)`, plus
+   rejected-move and save/restore parity on next increment and key; rebuild
+   against the declared boundary for bounded replay). Persist in `RollingAgent`
+   and `Colony` across full-row masks, low-ESS resampling, float32/64 and
+   $10\times$ scale.
 5. Update `README.md`, `docs/ARCHITECTURE.md`, `docs/DERIVATIONS.md` and
    `docs/LIMITATIONS.md`.
 
 ## Design & Guardrails
 
 - `docs/ARCHITECTURE.md` **Learnable or checkpoint feature**
-  (`parameter_particles.py`, `gaussian_agent.py`, `colony.py`, `bundle.py`).
-  Never silently convert between exact full-posterior and windowed-target MCMC.
+  (`static_parameter_particles.py`, `gaussian_agent.py`, `colony.py`,
+  `bundle.py`). Never silently convert between exact full-posterior and
+  windowed-target MCMC.
 - Duplicated execution surfaces: verify `host/JIT`, `single-instance/vmap`
   (`Colony` member-keyed PRNG isolation) and `current/legacy checkpoint`
   round-trips; `flooding/scheduled` applies to underlying state inference.
