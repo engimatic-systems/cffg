@@ -1,0 +1,68 @@
+---
+id: cff-czln
+status: open
+deps: []
+links: []
+created: 2026-12-14T21:50:53Z
+type: bug
+priority: 1
+assignee: coopwilliams
+parent: cff-ic9i
+tags: [validation, agent, hierarchy, studio, particles]
+---
+# Repair rolling boundary declarations, goal rollover lookup, zero-move particle history, hierarchy cost drift and parent permutations
+
+## Why / Capability
+
+Audit 1.1, 1.7, 2.8, 4.1 and 6.1 expose five independent contract defects on
+shipped features: separate rolling `JOINT` bindings silently drop cross-block
+correlation (`1.1`), categorical goal rollover hardcodes parameter `"Cc"`
+(`1.7`), `static_parameter_particles` retains every historical reading even when
+`move_steps=0` (`2.8`), two-clock `Hierarchy` accumulates $O(T^2\epsilon)$
+canceling-cost drift and rejects its own checkpoints (`4.1`), and Studio parent
+permutations omit consumer input slices (`6.1`). Fixing these early unblocks
+downstream boundary, structure and Studio work without waiting on new math.
+
+## Acceptance Criteria
+
+1. `1.1a`: Reject multiple coupled rolling boundary bindings unless `AgentSpec`
+   declares `BoundaryFactorization.MEAN_FIELD` with matching `Template`
+   constraints (`core/ir.py:191–218`), naming the affected blocks and both
+   remedies (one multi-block `JOINT` variable or explicit `MEAN_FIELD`).
+   Validate serialized filter and plan together without silent migration.
+   Verify two fair bits with identity dynamics (observe equality, omit the next
+   reading, checkpoint/restore) predict agreement `1.0` under one `JOINT`
+   carrier, `0.5` under explicit `MEAN_FIELD`, and reject an undeclared split,
+   while preserving strictly disconnected components (including `32 × 4`).
+2. `1.7a`: Discover learned categorical goal owners from
+   `arena.goal_parameter_plans` in `RollingAgent` instead of `"Cc"`, preserving
+   Fig. 5 stage-on-plan, `reset_episode` commit and pending checkpoints.
+3. `2.8a`: Omit reading-history arrays when `move_steps=0` ($O(1)$ checkpoint
+   bytes across 1,000+ ticks). Verify identical weights, resampling and PRNG
+   use after importing legacy no-move checkpoints, and fail closed if
+   `move_steps > 0` is requested without retained history.
+4. `4.1`: Stabilize `hierarchy_kernel.py:19–46` cost accumulation against
+   $O(T^2\epsilon)$ canceling-accumulator rounding drift across 4,096+ float32
+   and float64 ticks (including all-zero and all-missing readings). Justify the
+   `hierarchy_io.py` restore check against independent continuation and
+   deliberate endpoint corruption across the 4,096-tick rollover boundary.
+5. `6.1`: Centralize lossless `FactorAxisMap.permute` in `src/cffg/core/` across
+   all built-in consumers (`gaussian_affine`, `noisy_max`, `additive_logit`,
+   `gaussian_linear`, `matrix_cat`, `transition_mixture`), covering non-involutory
+   3-cycles, repeated ports on self-transitions/equalities, $\Pi\Sigma\Pi^\top$
+   covariance congruence, bound `DATA`, discrete labels, `Learnables` natural
+   statistics and `AgentSpec` bindings. Verify forward invariance before inverse
+   undo and across reload; fail closed atomically on unmapped custom factors.
+6. Update `README.md`, `docs/ARCHITECTURE.md` and `docs/LIMITATIONS.md` to match.
+
+## Design & Guardrails
+
+- Change-path rows: **New IR field** / validation (`1.1a`, `6.1`), **Learnable
+  or checkpoint feature** (`1.7a`, `2.8a`, `4.1`), and **Studio model editing
+  and experiments** (`6.1`). Keep `FactorAxisMap.permute` strictly lossless and
+  separate from lossy state-split/merge policies; overlapping discrete boundary
+  clique storage (`1.1b`) is deferred.
+- Duplicated execution surfaces: check `host/JIT` (`hierarchy_kernel.py`) and
+  `current/legacy checkpoint` decoding (`2.8a`, `4.1`, `1.7a`, rejecting
+  ambiguous legacy `1.1a` splits); `flooding/scheduled` and `single/vmap` are
+  `N/A` for these schema, recurrence and editing repairs.
