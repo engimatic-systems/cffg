@@ -31,8 +31,12 @@ that the returned joint assignment attains the tree optimum (cff-wbhu).
 3. Test equal and near ties in float32/64. Justify error bounds by dtype,
    reduction size and scale. Refine ambiguous comparisons or report unresolved
    precision. Never accept a known inferior tuple via solver tolerance.
-   Include a damp=1 stationary sweep on stale messages. Distinguish budget
-   exhaustion from divergence. Nonfinite deltas or arithmetic must fail.
+   Require atomic public-boundary rejection of `damp=1` once the `0 <= damp < 1`
+   guard lands; exercise the admitted iterative path at `damp=0.999999` on
+   stale messages (verifying small damped movement cannot certify a large
+   undamped residual); and independently inject a supported runner-up after a
+   correct exact pass to demand a nonzero optimality score gap. Distinguish
+   budget exhaustion from divergence. Nonfinite deltas or arithmetic must fail.
 4. Match enumeration and long-chain references at 10× scale. Cover vacuous
    and contradictory evidence, independent batched members, restored models
    and the reduced max tree in ContingentPlanner. Check tied commitments
