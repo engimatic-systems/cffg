@@ -31,8 +31,16 @@ dynamics without requiring a one-pass directed-chain certificate.
    convergence, exhaustion, infeasibility and divergence. Mask invalid
    commands. A stale unconstrained certificate cannot authorize a decision.
 3. Match the derived node and edge ledger in totals, breakdowns, metadata
-   and policy comparisons. Exercise single-site exact cases, the D15 pair
-   and connected H15. Report approximation error against frozen references.
+   and policy comparisons. Exercise single-site exact cases, the D15 pair,
+   a 15-D centered unit-variance equicorrelated Gaussian box control
+   ($\rho = 0.6$, $u_0 \in [-1.5, 1.5]$, $u_{1..14} \in [-1, 0.5]$, feasible
+   mode `0.0`: compare coordinate-permuted solver runs against the 15-site EP
+   fixed point $\mu_{\text{EP}, 0} = -0.1967518405$,
+   $-\log Z_{\text{EP}} = 5.1624455570$ at stationarity tolerance, and against
+   exact latent-$Z$ quadrature $\mathbb{E}[u_0 \mid \text{box}] = -0.1967491060$,
+   $-\log P(\text{box}) = 5.1624353968$ under predeclared EP approximation
+   tolerances, checking the normalizer once in the ledger), and connected H15.
+   Report approximation error against frozen references.
 4. Match host/JIT, flooding/scheduled and standalone/Colony results in
    float32 and float64. Check vmapped updates on distinct members, including
    impossible support beside a healthy peer, vacuous startup, sharp tails

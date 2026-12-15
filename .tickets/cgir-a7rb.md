@@ -28,10 +28,17 @@ so revised beliefs can affect earlier actions and nonlinear approximations.
 1. Complete the derivation and registered factor, then both consumer tracks.
    Use the same serialized model and inference objective across Engine, Colony,
    rolling execution and Studio. No external bounded readout is required.
-2. Qualify a connected H15 CSTR window with all fifteen bounds active. Compare
-   the frozen case with independent estimates from `tools/cstr_box_oracle.py`
-   (D15.6). Report uncertainty, mean and energy errors against the agreed
-   tolerances. Separately demonstrate adaptive feedback and a feasible command.
+2. Before the reactor test, qualify the 15-D centered unit-variance
+   equicorrelated asymmetric box ($\rho = 0.6$, $u_0 \in [-1.5, 1.5]$,
+   $u_{1..14} \in [-1, 0.5]$, feasible mode `0.0` vs. exact
+   $\mathbb{E}[u_0 \mid \text{box}] = -0.1967491060$ and
+   $-\log P(\text{box}) = 5.1624353968$, 15-site EP fixed point
+   $-0.1967518405$ and $5.1624455570$) under coordinate permutation and
+   two-tier EP-fixed-point vs. quadrature tolerances. Then qualify a connected
+   H15 CSTR window with all fifteen bounds active. Compare the frozen case with
+   independent estimates from `tools/cstr_box_oracle.py` (D15.6). Report
+   uncertainty, mean and energy errors against the agreed tolerances.
+   Separately demonstrate adaptive feedback and a feasible command.
 3. Replay the archived seed 1, tick 20 case from cff-wt1c in float32 and
    float64. Require a converged bounded decision in both. Report the applied
    action, status, residuals and objective alongside the unconstrained solve
