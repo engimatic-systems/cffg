@@ -1,310 +1,91 @@
 [← Back to Derivations Index](README.md)
 
-# D8 — Recurrent stick-breaking transitions via Pólya–Gamma VMP (cff-k9ws)
+# D08 — Recurrent Stick-Breaking and Binary-Tree Transitions via Pólya–Gamma VMP
 
-### D8.1 The plain-English version
+| Field | Summary |
+| :--- | :--- |
+| **Target Factor / Solver** | State-dependent discrete regime transition `recurrence_link` ($p(j \mid i, x)$) driven by continuous Gaussian state $x \in \mathbb{R}^d$ over stick-breaking lists and rooted binary logistic trees, plus between-trial weight learner `conj.PGWeights`. |
+| **Approximation / Exactness** | Exact Pólya–Gamma integral augmentation reduced under mean-field $q(i)q(j)q(x)\prod q(\omega)$ (or structured pair $\rho_{ij}$ in [D09](D09-structured-categorical-recurrence.md)) to the closed-form Jaakkola–Jordan quadratic bound; exact conditional Gaussian weight posterior at held PG tilts. |
+| **Bound Direction** | **Conservative upper bound** on exact variational free energy at held beliefs ($F_{\mathrm{rec}}^{\mathrm{JJ}} \ge F_{\mathrm{rec}}^{\mathrm{exact}}$ because $L_{\mathrm{rec}}^{\mathrm{JJ}} \le \mathbb{E}_q[\log p(\mathrm{out} \mid \mathrm{in}, x)]$, opposite to [D05](D05-hybrid-gfe-epistemics.md)'s optimistic GFE bound; exact when $\mathrm{Cov}_q(x) = 0$). |
+| **Code & Test Anchors** | `tests/test_recurrence_link.py`, `tests/test_conj.py`, `tests/tree_recurrence_oracle.py`, `tests/test_tree_recurrence.py`, `tests/test_tree_recurrence_runtime.py`, `tests/test_tree_recurrence_posterior.py` |
 
-An rSLDS needs a regime transition whose probabilities change with a
-continuous state. A dense transition table cannot express that dependence
-without discretizing the state. The recurrence link instead gives each
-previous regime its own sequence of logistic sticks: reject sticks until one
-is accepted, with the last regime receiving the remaining probability.
+## Plain-English Intuition
 
-Logistic factors are not conjugate to a Gaussian drive. Pólya–Gamma
-augmentation makes each stick conditionally Gaussian; replacing its auxiliary
-variable by the best independent factor gives the familiar
-Jaakkola–Jordan bound. The resulting coordinate updates are closed-form
-categorical log scores and Gaussian information parameters. Because the bound
-is below the exact expected log transition, the recurrence energy is above
-the exact variational energy at the same beliefs. This is conservative in the
-opposite direction from the optimistic hybrid-GFE approximation in D5.
+In a recurrent switching linear dynamical system (rSLDS), continuous latent states $x \in \mathbb{R}^d$ steer discrete regime transitions—for example, crossing a position threshold switches the active linear dynamics. Representing that dependence requires mapping $x$ into $K$-way transition probabilities $p(j \mid i, x)$ via logistic gates: either a sequential stick-breaking list (reject sticks $0, \dots, j-1$ and accept stick $j$, leaving residual mass to $K - 1$) or a general rooted binary decision tree of $K - 1$ internal logistic gates.
 
-### D8.2 Model and bound
+Because logistic sigmoids are non-conjugate to Gaussian state messages, exact message integrals have no closed form. Applying [Polson, Scott & Windle (2013)](https://arxiv.org/abs/1205.0310)'s **Pólya–Gamma (PG) augmentation** introduces one auxiliary scale variable $\omega$ per visited logistic gate, rendering each gate's log-likelihood quadratic in the affine drive $\psi(x) = R^\top x + r$. Optimizing and analytically eliminating independent $q(\omega)$ factors recovers the closed-form **Jaakkola–Jordan (JJ) lower bound** on expected log transition probabilities:
+- Categorical messages read an $O(K^2)$ bounded transition table built by prefix or root-to-leaf path sums (never allocating a $K^3$ tensor).
+- The continuous drive receives a closed-form Gaussian information message $(\eta_x, \Lambda_x)$ weighted by soft gate exposure and PG precision $\bar{\omega} = \frac{\tanh(\xi/2)}{2\xi}$.
+- Between trials, the exact same quadratic augmentation makes the gate weights $\theta = [R; r]$ conjugate to a Gaussian prior (`conj.PGWeights`).
+- Because the JJ score lower-bounds $\mathbb{E}_q[\log p(j \mid i, x)]$, the resulting node free energy **upper-bounds** the exact variational energy at the same beliefs.
 
-Let previous regime `i`, destination `j`, and stick `l` range over
-`i,j in {0,...,K-1}` and `l in {0,...,K-2}`. For Gaussian drive `x`,
+## Formal Derivation & Update Rules
 
-    psi_il(x) = R_il^T x + r_il,
-    b_jl = 1[j >= l],        a_jl = 1[j = l],
-    kappa_jl = a_jl - b_jl / 2.                         (D8.1)
+### D08.1 Stick-Breaking Model and Pólya–Gamma / Jaakkola–Jordan Bound
 
-Only sticks with `b_jl = 1` are at risk. The final destination rejects every
-stick. The conditional therefore has log probability
+Let source regime $i \in \{0, \dots, K-1\}$, destination regime $j \in \{0, \dots, K-1\}$, and stick $l \in \{0, \dots, K-2\}$ have affine drive $\psi_{il}(x) = R_{il}^\top x + r_{il}$, with exposure indicator $b_{jl} = \mathbf{1}[j \ge l]$, acceptance indicator $a_{jl} = \mathbf{1}[j = l]$, and signed outcome $\kappa_{jl} = a_{jl} - \frac{1}{2}b_{jl}$:
 
-    log p(j | i,x) = sum_l b_jl log sigma((2 a_jl - 1) psi_il). (D8.2)
+$$\log p(j \mid i, x) = \sum_{l=0}^{K-2} b_{jl}\log\sigma\!\big((2a_{jl} - 1)\psi_{il}(x)\big)$$
 
-The exact Pólya–Gamma identity introduces an auxiliary and makes the exponent
-quadratic in `psi_il`:
+By Theorem 1 of [Polson, Scott & Windle (2013)](https://arxiv.org/abs/1205.0310), each factor admits the exact Gaussian-scale mixture representation:
 
-    exp(a_jl psi_il) / (1 + exp(psi_il))^b_jl
-      = 2^-b_jl exp(kappa_jl psi_il)
-          integral exp(-omega psi_il^2 / 2)
-                   p_PG(omega | b_jl,0) d omega.              (D8.3)
+$$\frac{\exp(a_{jl}\psi_{il})}{\big(1 + \exp(\psi_{il})\big)^{b_{jl}}} = 2^{-b_{jl}}\exp(\kappa_{jl}\psi_{il})\int_0^\infty \exp\!\left(-\frac{1}{2}\omega \psi_{il}^2\right) p_{\mathrm{PG}}(\omega \mid b_{jl}, 0)\,d\omega$$
 
-Under `q(i) q(j) q(x) product_il q(omega_il)`, let
+Under the mean-field family $q(i)q(j)q(x)\prod_{i,l} q(\omega_{il})$ with $\alpha_i = q(i)$, $\beta_j = q(j)$, and $q(x) = \mathcal{N}(m, S)$, define:
 
-    alpha_i = q(i), beta_j = q(j), q(x) = N(m,S),
-    mu_il = R_il^T m + r_il,
-    xi_il^2 = E_q[psi_il^2] = mu_il^2 + R_il^T S R_il.        (D8.4)
+$$\mu_{il} = R_{il}^\top m + r_{il}, \qquad \xi_{il}^2 = \mathbb{E}_{q(x)}[\psi_{il}^2] = \mu_{il}^2 + R_{il}^\top S R_{il}, \qquad \bar{\omega}_{il} = \frac{\tanh(\xi_{il}/2)}{2\xi_{il}} \quad \left(\lim_{\xi \to 0}\bar{\omega} = \frac{1}{4}\right)$$
 
-For each at-risk Bernoulli trial the coordinate-optimal tilted auxiliary is
-`PG(1, xi_il)`. Its mean per at-risk trial is
+where $\bar{\omega}_{il}$ is the mean of the coordinate-optimal tilted auxiliary $\mathrm{PG}(1, \xi_{il})$ per at-risk trial. Eliminating $q(\omega_{il})$ gives the Jaakkola–Jordan stick success and failure scores:
 
-    omega_bar_il = tanh(xi_il / 2) / (2 xi_il),               (D8.5)
+$$s_{il}^+ = \log\sigma(\xi_{il}) + \frac{\mu_{il} - \xi_{il}}{2} = \frac{\mu_{il}}{2} - \log\!\big(2\cosh(\xi_{il}/2)\big), \qquad s_{il}^- = \log\sigma(\xi_{il}) + \frac{-\mu_{il} - \xi_{il}}{2} = -\frac{\mu_{il}}{2} - \log\!\big(2\cosh(\xi_{il}/2)\big)$$
 
-with analytic limit `1/4` at zero. The expected at-risk mass
-`B_l = sum_{j>=l} beta_j` scales this mean in the Gaussian message. Eliminating
-the auxiliary gives the Jaakkola–Jordan stick score
+Accumulating failure prefix sums gives the $O(K^2)$ bounded transition score $T_{ij} = \sum_{l < j} s_{il}^- + \mathbf{1}[j < K - 1]\,s_{ij}^+ \le \mathbb{E}_{q(x)}[\log p(j \mid i, x)]$.
 
-    s_il^+ = log sigma(xi_il) + (mu_il - xi_il) / 2,
-    s_il^- = log sigma(xi_il) + (-mu_il - xi_il) / 2.         (D8.6)
+### D08.2 VMP Coordinate Messages, Ledger Bound, and Weight Learning
 
-Thus the expected bounded log transition for `(i,j)` is the sum of failure
-scores before `j`, plus the success score at `j` when `j < K-1`. A prefix sum
-constructs all scores in `O(K^2)` rather than materializing a
-destination-by-stick-by-source tensor.
+With destination at-risk mass $B_l = \sum_{j \ge l} \beta_j$ and expected signed success $\bar{\kappa}_l = \beta_l - \frac{1}{2}B_l$, one coordinate-ascent VMP update emits:
 
-### D8.3 Coordinate messages and energy
+$$\log m_{\to\mathrm{out}}(j) = \sum_{i=0}^{K-1} \alpha_i T_{ij} + \mathrm{const}, \qquad \log m_{\to\mathrm{in}}(i) = \sum_{j=0}^{K-1} \beta_j T_{ij} + \mathrm{const}$$
 
-Write `T_ij` for that bounded score. The categorical messages are
+$$\Lambda_x = \sum_{i=0}^{K-1}\sum_{l=0}^{K-2} \alpha_i B_l \bar{\omega}_{il}\, R_{il} R_{il}^\top, \qquad \eta_x = \sum_{i=0}^{K-1}\sum_{l=0}^{K-2} \alpha_i\big(\bar{\kappa}_l - B_l \bar{\omega}_{il} r_{il}\big) R_{il}$$
 
-    log m_to_out(j) = sum_i alpha_i T_ij + constant,
-    log m_to_in(i)  = sum_j beta_j T_ij + constant.           (D8.7)
+**Node Free-Energy Ledger.** Writing $L_{\mathrm{rec}}^{\mathrm{JJ}} = \sum_{i,j} \alpha_i \beta_j T_{ij} \le \mathbb{E}_q[\log p(\mathrm{out} \mid \mathrm{in}, x)]$, the node Bethe contribution satisfies:
 
-With `kappa_bar_l = beta_l - B_l/2`, the Gaussian information message is
+$$F_{\mathrm{rec}}^{\mathrm{JJ}} = -H\big[q(\mathrm{out})\big] - H\big[q(\mathrm{in})\big] - H\big[q(x)\big] - L_{\mathrm{rec}}^{\mathrm{JJ}} \ge F_{\mathrm{rec}}^{\mathrm{exact}}$$
 
-    Lambda_x = sum_il alpha_i B_l omega_bar_il R_il R_il^T,
-    eta_x    = sum_il alpha_i
-                 (kappa_bar_l - B_l omega_bar_il r_il) R_il. (D8.8)
+(Standard interior-edge $+H$ corrections cancel duplicated entropies globally; this inequality compares objectives at held beliefs rather than claiming identical optimizers.)
 
-These equations are one coordinate-ascent VMP block. A global mixed or flood
-sweep alternates them with the rest of the graph; no hidden per-stick
-iterative solver exists.
+**Between-Trial Gaussian Weight Learning (`Engine.recurrence_weight_stats`, `conj.PGWeights`).** Augment features $\phi = [x; 1]$ and stick parameters $\theta_{il} = [R_{il}; r_{il}]$ with moments $h = \mathbb{E}_q[\phi] = [m; 1]$ and $M = \mathbb{E}_q[\phi\phi^\top] = \begin{pmatrix} S + m m^\top & m \\ m^\top & 1 \end{pmatrix}$. At the converged factor beliefs (with no argmax hard-assignment; zero-mass regimes contribute exact zero):
 
-Let `L_rec^JJ = sum_ij alpha_i beta_j T_ij`. The node contribution stored in
-the constrained Bethe ledger is
+$$\Delta\eta_{il} = \alpha_i \bar{\kappa}_l h, \qquad \Delta\Lambda_{il} = \alpha_i B_l \bar{\omega}_{il} M$$
 
-    F_rec^JJ = -H[q(out)] - H[q(in)] - H[q(x)] - L_rec^JJ.    (D8.9)
-
-The ordinary interior-edge entropy corrections remove duplicate entropies
-globally. Since `L_rec^JJ <= E_q[log p(out | in,x)]`,
+Folding occurrences $t$ into a proper Gaussian prior $\mathcal{N}(\theta_{il}; \Lambda_0^{-1}\eta_0, \Lambda_0^{-1})$ gives the exact conditional posterior $\Lambda_n = \Lambda_0 + \sum_t \Delta\Lambda_t$, $\eta_n = \eta_0 + \sum_t \Delta\eta_t$, rolling forward the posterior mean $\mathbb{E}[\theta_{il}] = \Lambda_n^{-1}\eta_n \mapsto (R_{il}, r_{il})$ as an empirical-Bayes point estimate (as in [D04](D04-gaussian-conjugate-learning.md)).
 
-    F_rec^JJ >= F_rec^exact.                                  (D8.10)
-
-This statement compares objectives at held beliefs; it does not claim the two
-objectives have the same optimizer.
-
-### D8.4 Between-trial Gaussian learning of recurrence weights
+### D08.3 Generalization to Rooted Binary Logistic Trees
 
-The same augmentation makes the stick coefficients conjugate. Augment the
-drive and coefficients as
-
-    phi = [x; 1],       theta_il = [R_il; r_il],
-    h = E[phi] = [m; 1],
-    M = E[phi phi^T] = [[E[xx^T], m], [m^T, 1]].             (D8.11)
-
-For one factor belief, retain `B_l = sum_{j>=l} beta_j` and define
-`kappa_bar_l = beta_l - B_l/2`. At the point coefficients used by that
-inference state,
-
-    xi_il^2 = theta_il^T M theta_il,
-    omega_bar_il = tanh(xi_il/2) / (2 xi_il).                 (D8.12)
-
-The soft source belief `alpha_i` and soft destination belief `beta_j` then
-give the Gaussian natural-statistic increments
-
-    Delta eta_il    = alpha_i kappa_bar_l h,
-    Delta Lambda_il = alpha_i B_l omega_bar_il M.             (D8.13)
-
-No regime is selected by argmax. An impossible source contributes exactly
-zero to all of its sticks; a destination with zero mass contributes neither
-success nor at-risk mass. Given a proper Gaussian prior
-`N(theta_il; Lambda_0^-1 eta_0, Lambda_0^-1)`, independent factor occurrences
-add:
-
-    Lambda_n = Lambda_0 + sum_t Delta Lambda_t,
-    eta_n    = eta_0    + sum_t Delta eta_t,
-    E[theta] = Lambda_n^-1 eta_n.                             (D8.14)
-
-The conditional posterior in (D8.14) is exact for the fixed PG coordinates.
-`Engine.recurrence_weight_stats` evaluates (D8.11--D8.13) from the converged
-factor belief, and `conj.PGWeights` accumulates (D8.14) between trials. The
-next inference state receives the posterior mean split back into `(R,r)`.
-As in D4's NIW/MNIW loop, this is an empirical-Bayes point rollover: inference
-does not carry the coefficient covariance, and the next `xi` uses the point
-parameters actually installed in the recurrence factor. Full joint VB over
-`q(theta)q(omega)` would add coefficient uncertainty to (D8.12) and is not
-claimed here.
-
-### D8.5 Numerical contract and executable anchors
-
-Exact categorical log-zeros are masked before normalization and never relaxed.
-A wholly vacuous Gaussian drive is neutral only as a transient while a facing
-prior propagates; a final vacuous or any indefinite drive is divergence. The
-Pólya–Gamma mean uses its dtype-scaled series near zero, and a dtype- and
-dimension-scaled tolerance admits only contraction roundoff in the nonnegative
-second moment. One plan stores `O(P K^2 d)` parameters and each update costs
-`O(P K^2 d^2)`; it allocates no `K^3` transition tensor.
-
-Executable anchors in `tests/test_recurrence_link.py`:
-
-- `test_rule_matches_independent_numpy_coordinates` checks (D8.4--D8.8).
-- `test_jj_expected_log_is_a_lower_bound` checks (D8.10) with
-  independent Gaussian quadrature.
-- `test_engine_tracks_dense_quadrature_and_upper_bounds_evidence` compares the
-  stationary posterior and global ledger against an exact scalar integral.
-- `test_exact_zero_support_is_preserved`,
-  `test_vacuous_and_improper_drive_are_loud_after_transient_flooding`, and
-  `test_float32_k32_d16_converges_without_cubic_plan_storage` pin the hostile
-  input and scale contract.
-- `test_engine_weight_stats_match_independent_soft_belief_algebra` checks
-  (D8.11--D8.13), while the compact `tests/test_conj.py` PG cases check
-  (D8.14), loudness, and vectorized soft-regime recovery.
-
-References: Polson, Scott, and Windle, *Bayesian Inference for Logistic Models
-Using Pólya–Gamma Latent Variables* (2013); Linderman, Johnson, and Adams,
-*Dependent Multinomial Models Made Easy: Stick-Breaking with the
-Pólya–Gamma Augmentation* (2015); Durante and Rigon, *Conditionally Conjugate
-Mean-Field Variational Bayes for Logistic Models* (2019).
-
-### D8.6 Binary trees of logistic gates
-
-A destination can require several binary choices. For example, in the tree
-`((2,0),(3,1))`, accepting the root reaches the choice between labels 2 and
-0. Rejecting the root reaches the choice between 3 and 1. Observing label 0
-gives the root one acceptance and the left child one rejection. It gives the
-right child zero trials. With uncertain regimes, each path carries its
-posterior probability instead of a whole trial. This section derives that
-extension for D8's independent regimes and D9's structured regime pair.
-The native fixed-coefficient recurrence implements the D9 structured pair on these trees.
-
-**Model and labels.** Fix one rooted, connected, acyclic full binary tree for
-all sources. Each non-root node has one parent. The two children of every
-internal gate are ordered `(accept, reject)`, and each label `0,...,K-1` occurs
-on exactly one leaf, with `K >= 2`. With `G` gates there are both `2G` and
-`G+K-1` edges, so `G=K-1`. Number gates in root/accept-subtree/reject-subtree
-preorder for the oracle. An explicit model ordering would index its coefficient
-rows in that same declared order. Leaf labels index destination columns.
-
-For source `i`, gate `g` has point coefficients `R[i,g,:]`, `r[i,g]` and affine
-logit `psi_ig(x)=R_ig^T x+r_ig`. Let `P(j)` be the root-to-leaf path to label
-`j`. Its sign `s_jg` is +1 on an accept branch, −1 on a reject branch and
-zero off the path. Write `b_jg=|s_jg|`, `a_jg=1[s_jg=+1]` and
-`k_jg=a_jg-b_jg/2=s_jg/2`. Then
-
-    p(j | i,x) = product over g in P(j) of sigma(s_jg psi_ig(x)).
-
-Every leaf inherits exactly one path from its unique parents. At each split
-the two sigmoid probabilities sum to one, so induction from the root
-partitions unit mass among the distinct labels. In the decision list
-`(0,(1,(...,(K-2,K-1))))`, gate `g` accepts label `g`. Thus
-`b_jg=1[j>=g]` and `a_jg=1[j=g]`, including the final all-reject leaf.
-The source-major `R[K,K-1,d]` and `r[K,K-1]` arrays and the resulting
-probabilities reduce exactly to (D8.1–2).
-
-**Local bound.** A visited branch of sign `s` has the exact PG identity
-
-    sigma(s psi) = exp(s psi/2)/2 E_{omega ~ PG(1,0)}[exp(-omega psi²/2)].
-
-An unvisited branch contributes the multiplicative identity and has no
-auxiliary cost. For an independent Gaussian drive with mean `m` and covariance
-`S`, let `mu=R^T m+r` and `xi²=mu²+R^T S R` for this source/gate. The
-variational optimum for a visited branch tilts the base PG density by
-`exp(-omega xi²/2)`, yielding `PG(1,xi)`. Its mean is
-`w=tanh(xi/2)/(2xi)`, with limit 1/4 at zero. Before optimizing the tilt
-`c>=0`, the bound at a particular drive value is
-
-    log sigma(s psi) >= s psi/2 - log(2 cosh(c/2)) - w(c)(psi²-c²)/2.
-
-Averaging and choosing `c=xi` cancels the last term. For each source and
-destination this gives the pair potential
-
-    L_ij = sum over g in P(j) of [s_jg mu_ig/2 - log(2 cosh(xi_ig/2))]
-         <= E_x log p(j | i,x).
-
-A gate with zero posterior exposure contributes zero at every tilt. A fixed
-drive gives equality, including for a zero logit. With uncertain drives the
-rows of `exp(L)` can sum to less than one. Row normalization would add a
-source-dependent term to both messages and the objective. The PG integral is
-Theorem 1 of [Polson, Scott and Windle (2013)](https://arxiv.org/abs/1205.0310).
-
-**Messages and sufficient statistics.** For D9, let `l_i` and `d_j` be the
-incoming source and destination log cavities. Sum-product gives
-
-    log m_out(j) = logsumexp_i (l_i + L_ij) + const,
-    log m_in(i)  = logsumexp_j (L_ij + d_j) + const,
-    rho_ij       = exp(l_i + L_ij + d_j - log Z).
-
-The D8 product restriction uses `rho_ij=alpha_i beta_j` and the VMP messages
-`log m_out(j)=sum_i alpha_i L_ij+const` and
-`log m_in(i)=sum_j beta_j L_ij+const`. In each family use its own `rho`
-consistently. One source/destination pair contributes `rho_ij b_jg` trials
-and `rho_ij k_jg` signed successes to gate `(i,g)`. Summing gives
-
-    B_ig = sum_j rho_ij b_jg,       C_ig = sum_j rho_ij s_jg/2.
-
-At fixed auxiliary coordinates the log message to the drive has quadratic
-part `sum_ig [C_ig psi_ig - B_ig w_ig psi_ig²/2]`. Expanding in `x` gives
-
-    Lambda_x = sum_ig B_ig w_ig R_ig R_ig^T,
-    eta_x    = sum_ig (C_ig - B_ig w_ig r_ig) R_ig.
-
-For coefficient learning put `h=E[(x,1)]` and `M=hh^T+blockdiag(S,0)`.
-Expanding that same quadratic in `theta_ig=(R_ig,r_ig)` gives
-`Delta_eta_ig=C_ig h` and `Delta_Lambda_ig=B_ig w_ig M`. If one parameter
-identity owns multiple source/gate rows, or reappears at other times, sum
-these natural increments over its occurrences, then add its Gaussian prior
-once. Each occurrence uses its own drive moments, exposure and tilt at the
-installed common coefficient. Zero total exposure leaves that owner's prior
-unchanged in a fresh update. This follows D8.4's point rollover. A variational
-posterior over coefficients inside the inference loop would also enter `xi²`.
-
-**Entropy and support.** For a proper continuous drive, the D9 local term is
-
-    F_node = -sum_ij rho_ij L_ij - H(rho) - H(N(m,S)).
-
-There is one categorical pair entropy and one Gaussian differential entropy.
-On D8's product family this pair entropy becomes `H(alpha)+H(beta)`.
-A known drive can be conditioned on directly with no integrated drive entropy.
-Internal decision gates and eliminated PG auxiliaries add no separate graph
-edge entropies. Ordinary interior-edge corrections still add each duplicated
-edge entropy once (D9.15–16). With the same feasible beliefs, coefficients,
-and other terms, the JJ ledger is greater than or equal to the corresponding
-exact-transition variational ledger. An evidence bound for an entire hybrid
-model would additionally require bounds on its other approximations.
-P-substitution, max-product and GFE semantics for this tree are unsupported.
-
-Finite coefficients give positive probability to each leaf in exact arithmetic.
-Incoming zero probabilities exclude just their rows or columns of `rho`;
-a forbidden destination can share a visited ancestor with a possible one.
-Use `0 log 0=0` for entropy and preserve literal zero mass in the gate sums.
-All-empty support, nonfinite logits and improper final Gaussian beliefs fail.
-A fixed drive with zero covariance is a conditioning case. The oracle accepts
-finite symmetric covariance with resolved nonnegative eigenvalues for moment
-calculations. A balanced tree stores at most `ceil(log2 K)` path entries per
-leaf when built by recursively splitting the leaf counts as evenly as possible.
-Enumerating paths one destination at a time requires a pair table and
-source-by-gate statistics, with no source-by-destination-by-gate tensor.
-
-**Executable checks.** `tests/tree_recurrence_oracle.py` enumerates the paths
-without CFFG kernels. `tests/test_tree_recurrence.py` checks every ordered tree
-shape and label permutation for `K=2,3,4` against root-down probability splits,
-the decision-list prefix formulas, the shipped D9 pair/drive rule, the
-uncertain-drive bound against Gaussian quadrature, tied-owner curvature,
-chain entropy against direct enumeration, literal-zero support, and a balanced
-`K=32,d=16` case. Numerical comparisons allow 32 machine epsilons in absolute
-and relative error at the tested dtype. Structural zeros are tested exactly.
-
-Production checks in `tests/test_tree_recurrence_runtime.py` compare
-the native pair potential, both categorical messages, the Gaussian message,
-and node energy with that path oracle. For unequal odd halves, the pinned
-pypolyagamma 1.2.2 tree places the smaller subtree on the left. Mirroring
-the tree swaps leaf order, permutes gate rows and negates the logits.
-The five-leaf reference gives probabilities (0.24, 0.56, 0.12, 0.016, 0.064)
-in its original label order. [Pinned tree constructor](https://github.com/slinderman/pypolyagamma/blob/0003d1be823972505427c1532adb8c71f5192e99/pypolyagamma/binary_trees.py#L29-L43) and [branch probabilities](https://github.com/slinderman/pypolyagamma/blob/0003d1be823972505427c1532adb8c71f5192e99/pypolyagamma/distributions.py#L356-L425).
-
-The independent fixed-point tests in
-`tests/test_tree_recurrence_posterior.py` distinguish exact evidence on a
-constant-logit model from the two variational gaps under uncertain drives.
-
----
+Fix a rooted full binary tree with $K \ge 2$ leaves (bijectively labelled $0, \dots, K - 1$) and $G = K - 1$ internal gates ordered `(accept, reject)` in preorder, with coefficients $R \in \mathbb{R}^{K \times (K-1) \times d}$ and $r \in \mathbb{R}^{K \times (K-1)}$. Along the unique root-to-leaf path $P(j)$, set branch sign $s_{jg} = +1$ (accept), $-1$ (reject), or $0$ ($g \notin P(j)$), exposure $b_{jg} = |s_{jg}|$, acceptance $a_{jg} = \mathbf{1}[s_{jg} = +1]$, and $k_{jg} = a_{jg} - \frac{1}{2}b_{jg} = \frac{1}{2}s_{jg}$:
+
+$$p(j \mid i, x) = \prod_{g \in P(j)} \sigma\!\big(s_{jg}\psi_{ig}(x)\big), \qquad \psi_{ig}(x) = R_{ig}^\top x + r_{ig}$$
+
+- The right-leaning list `(0, (1, (..., (K-2, K-1))))` recovers stick-breaking (`D08.1`) identically.
+- A balanced tree caps path depth at $\lceil \log_2 K \rceil$ entries per leaf (following [pypolyagamma's tree constructor](https://github.com/slinderman/pypolyagamma/blob/0003d1be823972505427c1532adb8c71f5192e99/pypolyagamma/binary_trees.py#L29-L43) and [branch probabilities](https://github.com/slinderman/pypolyagamma/blob/0003d1be823972505427c1532adb8c71f5192e99/pypolyagamma/distributions.py#L356-L425), odd splits place the smaller subtree on the left).
+
+**Tree Pair Potential and Unified D08/D09 Rules.** Because $\log\sigma(s\psi) \ge \frac{1}{2}s\psi - \log(2\cosh(c/2)) - \frac{1}{2}w(c)(\psi^2 - c^2)$ for every tilt $c \ge 0$, evaluating at $c = \xi_{ig} = \sqrt{\mu_{ig}^2 + R_{ig}^\top S R_{ig}}$ with $w_{ig} = \frac{\tanh(\xi_{ig}/2)}{2\xi_{ig}}$ yields the bounded pair potential:
+
+$$L_{ij} = \sum_{g \in P(j)} \!\left[\frac{1}{2}s_{jg}\mu_{ig} - \log\!\big(2\cosh(\xi_{ig}/2)\big)\right] \le \mathbb{E}_{q(x)}\big[\log p(j \mid i, x)\big]$$
+
+(Row-normalizing $\exp(L_{ij})$ is forbidden as it alters both messages and the variational bound.) Let $\rho_{ij}$ denote either the native [D09](D09-structured-categorical-recurrence.md) structured pair belief $\rho_{ij} = \exp(l_i + L_{ij} + d_j - \log Z)$ (with sum-product messages $\log m_{\mathrm{out}}(j) = \mathrm{logsumexp}_i(l_i + L_{ij})$ and $\log m_{\mathrm{in}}(i) = \mathrm{logsumexp}_j(L_{ij} + d_j)$) or the D08 product $\rho_{ij} = \alpha_i \beta_j$. Gate exposure $B_{ig} = \sum_j \rho_{ij} b_{jg}$ and signed successes $C_{ig} = \frac{1}{2}\sum_j \rho_{ij} s_{jg}$ drive all continuous, learning, and energy formulas uniformly:
+
+$$\Lambda_x = \sum_{i,g} B_{ig} w_{ig} R_{ig} R_{ig}^\top, \qquad \eta_x = \sum_{i,g}\big(C_{ig} - B_{ig} w_{ig} r_{ig}\big) R_{ig}, \qquad \Delta\eta_{ig} = C_{ig} h, \qquad \Delta\Lambda_{ig} = B_{ig} w_{ig} M$$
+
+$$F_{\mathrm{node}} = -\sum_{i,j} \rho_{ij} L_{ij} - H(\rho) - H\big[\mathcal{N}(m, S)\big]$$
+
+(Tied parameter owners pool $(\Delta\eta, \Delta\Lambda)$ across occurrences before adding the prior once; internal tree gates and eliminated PG auxiliaries add no graph edge entropies.)
+
+## Scope & Executable Anchors
+
+- **Numerical & Complexity Contract:** Plans store $O(P K^2 d)$ parameters and execute in $O(P K^2 d^2)$ per sweep with zero $K^3$ or source-by-destination-by-gate tensors. Exact categorical log-zeros remain masked ($0\log 0 = 0$); $\bar{\omega}(\xi)$ uses a dtype-scaled Taylor series near $\xi = 0$; vacuous Gaussian drives are neutral solely during initial transient flooding and diverge if unresolved or indefinite at termination. P-substitution, max-product, and GFE semantics on recurrence trees are unsupported.
+- **Executable Tests:**
+  - `tests/test_recurrence_link.py` (`test_rule_matches_independent_numpy_coordinates`, `test_jj_expected_log_is_a_lower_bound`, `test_engine_tracks_dense_quadrature_and_upper_bounds_evidence`, `test_exact_zero_support_is_preserved`, `test_vacuous_and_improper_drive_are_loud_after_transient_flooding`, `test_float32_k32_d16_converges_without_cubic_plan_storage`, `test_engine_weight_stats_match_independent_soft_belief_algebra`) and `tests/test_conj.py` (`PGWeights`).
+  - `tests/tree_recurrence_oracle.py`, `tests/test_tree_recurrence.py`, `tests/test_tree_recurrence_runtime.py`, and `tests/test_tree_recurrence_posterior.py` verify all tree topologies/permutations for $K \in \{2, 3, 4\}$, `pypolyagamma` 5-leaf parity $(0.24, 0.56, 0.12, 0.016, 0.064)$, balanced $K = 32, d = 16$ scaling, and fixed-drive exactness vs. uncertain-drive variational gaps.
+- **References:** Polson, Scott & Windle (2013); Linderman, Johnson & Adams (2015); Durante & Rigon (2019).

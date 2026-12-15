@@ -1,86 +1,68 @@
 [← Back to Derivations Index](README.md)
 
-# D13a — Exact zero-noise coordinatewise neural activations
+# D13a — Exact Zero-Noise Coordinatewise Neural Activations
 
-An exact sensor can stretch space unevenly. Suppose its input is uniform
-between −2 and 2. The sensor halves negative values and doubles positive
-ones. Half the probability then fits between −1 and 0, while the other half
-spreads between 0 and 4. There is no sensor noise. The output is uncertain
-because the input is uncertain. A reading between −0.5 and 1 tells us that
-the input lies between −1 and 0.5. This observation has probability 3/8.
+| Field | Summary |
+|---|---|
+| **Status** | **Shipped Runtime** |
+| **Target Factor / Surface** | `interval_potential`, `interval_activation` (bounded interval-forest runtime) |
+| **Objective / Bound Contract** | Exact sum-product inference and exact Bethe free energy ($F[q_x^*] = -\log Z$) on acyclic interval forests |
+| **Code & Test Anchors** | `tests/test_neural_delta_derivation.py`, `tests/test_interval_messages.py`, `tests/test_interval_forest.py` |
 
-**Map and message family.** For equal finite input and output dimension
-\(d\), use one independently parameterized, two-slope activation per
-coordinate,
+## Plain-English Intuition
 
-\[
-f_i(x_i)=b_i+s_i^-\min(x_i-t_i,0)+s_i^+\max(x_i-t_i,0).
-\]
+Unlike [D13](D13-adaptive-nonlinear-gaussian.md), which requires strictly positive observation noise $V \succ 0$, a deterministic neural activation $y = f(x)$ has **zero intrinsic noise**: output uncertainty arises purely from stretching and compressing input uncertainty across space. For example, suppose $X \sim \operatorname{Uniform}(-2, 2)$ passes through a bend at $0$ that halves negative inputs ($s^- = 1/2$) and doubles positive inputs ($s^+ = 2$). Half the probability mass compresses into $[-1, 0]$ (giving output mean $3/4$ and variance $109/48$ across $[-1, 4]$), while observing $Y \in [-0.5, 1]$ pulls back deterministically to $X \in [-1, 0.5]$ with exact event probability $3/8$.
 
-All knots, offsets and slopes are finite. Both slopes are strictly positive.
-Each map is invertible, affine on each side of its knot, with positive
-Jacobian determinant \(J(x)=\prod_i s_i(x_i)\) almost everywhere. Ordinary
-affine scaling is the special case \(s_i^-=s_i^+\). Nonnegative, independent
-piecewise-constant interval potentials are closed under this map and
-multiplication after splitting intervals at knots and pulled-back
-boundaries. Absolute potential scale is retained for evidence.
-A constant unit potential may supply a vacuous message. Coordinate mixing,
-rank loss (including a zero ReLU slope), coupled beliefs and atomic point
-observations need separate message representations. An interval endpoint
-or knot alone has zero mass under the continuous laws admitted here.
+Because each strictly monotone two-slope coordinate map is piecewise affine and invertible, **independent piecewise-constant interval potentials form an exact closed family** under pushforward, pullback, and pointwise multiplication once intervals are refined at activation knots and pulled-back boundaries. Evaluating the node differential entropy against the graph's deterministic transition measure $dx\,\delta_{f(x)}(dy)$ avoids undefined ambient $(x, y)$ Lebesgue densities and yields an exact tree Bethe free energy equal to $-\log Z$.
 
-**Messages.** Use input Lebesgue measure and the directed conditional
-\(K(x,dy)=\delta_{f(x)}(dy)\). Given an input density or potential \(u\)
-and a likelihood \(v\) on the output, the factor sends
+## Formal Derivation & Update Rules
 
-\[
-m_{f\to y}(y)=u(f^{-1}(y))/J(f^{-1}(y)),\qquad
-m_{f\to x}(x)=v(f(x)).
-\]
+### 1. Coordinatewise Two-Slope Bijection and Interval Closure
 
-The first equality follows by changing variables in the mass of any output
-interval. The second follows by integrating the likelihood against the
-unit-mass conditional at fixed input. An uninformative output likelihood
-therefore sends a unit message backward. A unit input potential may send
-different densities on the two sides of a bend.
+For equal finite input and output dimension $d$, each coordinate $i \in \{1, \dots, d\}$ applies an independently parameterized two-slope bijection with finite knot $t_i$, offset $b_i$, and strictly positive slopes $s_i^-, s_i^+ > 0$:
 
-**Beliefs, energy and support.** For \(0<Z=\int u(x)v(f(x))\,dx<\infty\),
-the input belief is \(q_x=u(v\circ f)/Z\), and the output belief is its
-pushforward. Use the reference measure \(dx\,K(x,dy)\) on the graph for
-the joint node belief. Its density in that chart is \(q_x\), giving the
-factor contribution \(-H(q_x)\). In the output chart the same contribution
-is \(-H(q_y)+E_{q_x}\log J\). Taking a joint differential entropy against
-ambient input–output Lebesgue measure would be undefined.
+$$
+f_i(x_i) = b_i + s_i^-\min(x_i - t_i, 0) + s_i^+\max(x_i - t_i, 0), \qquad
+J(x) = \prod_{i=1}^d s_i(x_i) > 0 \quad \text{a.e.}
+$$
 
-In the tree with unary factors \(u,v\), their node terms are
-\(-H(q_x)-E\log u\) and \(-H(q_y)-E\log v\). Each degree-two Forney
-edge returns its entropy once, \(+H(q_x)+H(q_y)\). The result, using the
-graph node contribution above, is
+Ordinary affine scaling is the special case $s_i^- = s_i^+$. Nonnegative factorized piecewise-constant interval potentials (retaining absolute scale for evidence accounting, with unit potential $1$ serving as a vacuous message) are closed under $f$, $f^{-1}$, and multiplication after splitting intervals at knots $t_i$ and pulled-back interval endpoints. Single knots and interval endpoints carry zero mass under continuous Lebesgue laws.
 
-\[
-F[q_x]=\int q_x(x)\log\frac{q_x(x)}{u(x)v(f(x))}\,dx,
-\qquad F[q_x^*]=-\log Z .
-\]
+### 2. Sum-Product Messages
 
-This sign follows from the Bethe factorization in Part I, Eq. 6, and the
-edge correction in Part II, Eq. 1. A prior normalized to unit mass gives
-the usual event probability for an indicator likelihood. A unit improper
-prior can still yield a proper posterior, with the stated potential scale
-fixing \(Z\). If support has zero volume, the model is infeasible and the
-energy is positive infinity. An infinite normalizer leaves the belief
-improper. An implementation must distinguish both from arithmetic failure
-when distinct transformed endpoints collapse at the working precision.
-Independent coordinates add their log normalizers and entropies.
+Equip the input with Lebesgue measure $dx$ and the directed transition kernel $K(x, dy) = \delta_{f(x)}(dy)$. Given an incoming input potential $u(x)$ and an incoming output likelihood $v(y)$, change of variables in output interval mass and integration against $\delta_{f(x)}(dy)$ give the exact outgoing messages:
 
-**Executable check.** `tests/test_neural_delta_derivation.py` integrates
-each affine interval of the opening example. It checks the output mean
-3/4 and variance 109/48, both outgoing messages, the five signed tree
-terms, an affine control, empty and improper supports, and a 32-dimensional
-product in float32 and float64. The oracle uses exact integration formulas
-evaluated in the source precision. The existing D13 positive-noise Gaussian
-factor remains a different model. The bounded interval forest implementation admits the D13a model through
-serialized interval variables. Its public ledger returns the graph-node, boundary
-and separator contributions separately. Completed propagation also checks that
-all edge integrals agree within each tree and that their representative log
-masses sum to minus the ledger. See `tests/test_interval_messages.py` and
-`tests/test_interval_forest.py` for numerical and public reconstruction checks.
+$$
+m_{f \to y}(y) = \frac{u\!\left(f^{-1}(y)\right)}{J\!\left(f^{-1}(y)\right)}, \qquad
+m_{f \to x}(x) = v(f(x)).
+$$
+
+An uninformative output likelihood ($v \equiv 1$) pulls back to a unit backward message $m_{f \to x} \equiv 1$, whereas a flat unit input potential ($u \equiv 1$) pushes forward to a step potential $1 / s_i^\pm$ reflecting the local Jacobian compression on each side of the knot.
+
+### 3. Reference Measure and Tree Bethe Free Energy
+
+When $0 < Z = \int u(x)\,v(f(x))\,dx < \infty$, the normalized input belief is $q_x(x) = \frac{u(x)\,v(f(x))}{Z}$ and the output belief is its pushforward $q_y = f_\# q_x$, with $q_y(y) = q_x(f^{-1}(y)) / J(f^{-1}(y))$.
+
+Differential entropy on the joint space $\mathbb{R}^d \times \mathbb{R}^d$ against ambient $2d$-dimensional Lebesgue measure is undefined because $(x, f(x))$ lives on a $d$-dimensional graph manifold. Measuring the joint node belief against the reference measure $dx\,K(x, dy)$ gives density $q_x(x)$ in the input chart — or equivalently $-H(q_y) + \mathbb{E}_{q_x}[\log J]$ in the output chart — so the deterministic activation node contributes $-H(q_x)$ with zero internal energy.
+
+On the two-edge tree $u \text{ --- } x \text{ --- } f \text{ --- } y \text{ --- } v$:
+- Unary nodes contribute $\big(-H(q_x) - \mathbb{E}_{q_x}[\log u]\big)$ and $\big(-H(q_y) - \mathbb{E}_{q_y}[\log v]\big)$,
+- Activation node $f$ contributes $-H(q_x)$, and
+- Degree-two interior Forney edges ([Part I, Eq. 6](https://biaslab.github.io/pdf/arxiv/2306.08014.pdf); Part II, Eq. 1) add $+H(q_x) + H(q_y)$.
+
+Summing all five contributions cancels the pushforward entropy $-H(q_y) + H(q_y)$ and one copy of $-H(q_x) + H(q_x)$, yielding
+
+$$
+F[q_x] = \int q_x(x)\log\frac{q_x(x)}{u(x)\,v(f(x))}\,dx, \qquad F[q_x^*] = -\log Z.
+$$
+
+Independent coordinates sum their entropies and $\log Z$ values directly.
+
+## Scope & Executable Anchors
+
+- **Domain & failure classification:**
+  - *Excluded:* coordinate mixing (dense weight matrices), rank loss (e.g., zero negative ReLU slope $s_i^- = 0$), coupled multi-coordinate potentials, and atomic Dirac observations.
+  - *Support & precision guards:* zero-volume support reports infeasible ($F = +\infty$); $Z = \infty$ leaves the belief improper; distinct transformed endpoints that collapse to zero width in working float32/float64 precision raise an explicit arithmetic resolution failure rather than silently dropping mass.
+- **Executable verification:**
+  - `tests/test_neural_delta_derivation.py` — verifies the opening $\operatorname{Uniform}(-2, 2)$ two-slope example (pushforward mean $3/4$, variance $109/48$, indicator observation probability $3/8$, both outgoing messages, and all five signed tree ledger terms), affine $s^- = s^+$ control, empty and improper supports, and a 32-dimensional factorized product in float32 and float64.
+  - `tests/test_interval_messages.py` & `tests/test_interval_forest.py` — verify serialized interval-variable reconstruction, separate node/boundary/separator public ledger terms, and post-propagation consistency across every edge integral in each tree.

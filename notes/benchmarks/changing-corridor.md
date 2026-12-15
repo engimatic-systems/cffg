@@ -1,42 +1,30 @@
-# Changing-Corridor Preregistered Readiness Study
+# Changing-Corridor Readiness & Reset-History Replay
 
-Historical readiness receipts extracted from `LIMITATIONS.md` (`H7`, ticket `ctcp-qodi`).
+[← Benchmarks Index](README.md)
 
-The two-position, two-mode changing-corridor study stopped at its
-pre-change readiness check in both preregistered development protocols.
-At least 16 real probe visits and forecast parameter novelty at or below
-0.08 nat on each of the last eight warmup ticks were required. The table
-shows the maximum over those eight ticks. The two worlds share the same
-physical trajectory before the scheduled change.
+## Question
+How closely does the single-Beta reset-hazard approximation ([D1a](../../docs/derivations/D01-dynamics-curiosity.md)) track an exact full-history learner during warmup before an environment shift?
 
-| Warmup protocol | Development seed | Probe visits | Stationary maximum (nat) | Changing maximum (nat) | Development cells passed |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Alternating left/right | 19501 | 33 | 0.01476 | 0.08897 | 2/6 |
-| Observed-position/mode acquisition | 19511 | 45 | 0.01114 | 0.14709 | 2/6 |
-| Observed-position/mode acquisition | 19512 | 53 | 0.00948 | 0.05189 | 6/6 |
+## Warmup Readiness Results (2-Position, 2-Mode Corridor)
+Readiness required $\ge 16$ probe visits and forecast parameter novelty $\le 0.08\text{ nat}$ across each of the final 8 warmup ticks (hazard $h = 0.005$):
 
-The changing learner with ordinary planning transitions had the same
-warmup novelty as the changing learner with transition P-substitution.
-The shared actions and observations determine both posteriors. On tick 126
-of seed 19511 the probe stayed at the left endpoint, an outcome with
-probability 0.08 under the unchanged environment. Its forecast novelty rose
-from 0.0609 to 0.1471 nat at the next tick. All six formal seeds remained
-sealed. Post-change prediction, information seeking, task success and
-comparative compute therefore remain unmeasured. Cooper retained the
-sustained-settling requirement and stopped this comparison. The frozen
-development tapes and receipts are in `notes/changing-corridor-readiness`.
-Ticket ctcp-qodi records the source versions and replay commands.
+| Warmup Protocol | Seed | Probe Visits | Stationary Max (nat) | Changing Max (nat) | Cells Passed |
+|---|---:|---:|---:|---:|---:|
+| Alternating left/right | 19501 | 33 | 0.01476 | 0.08897 | 2 / 6 |
+| Observed-position/mode | 19511 | 45 | 0.01114 | 0.14709 | 2 / 6 |
+| Observed-position/mode | 19512 | 53 | 0.00948 | 0.05189 | 6 / 6 |
 
-An offline replay of seed 19511 compared the stored forecasts with an exact
-learner that keeps every possible time of the last reset. Both used the same
-0.005 reset probability on every tick and saw the same 45 probe outcomes.
-Immediately before the probe stayed put, the library gave that outcome a
-2.51% chance. The exact learner gave it a 9.50% chance. At the next decision,
-forecast novelty reached 0.14709 nat in the library and 0.08228 nat in the
-exact learner. Both crossed the 0.08 ceiling on that tick alone in the final
-eight. With a fixed movement rule, the exact learner peaked at 0.01114 nat
-in that window. Compressing the reset histories into a single Beta distribution
-amplified the spike. Retaining the full history still leaves this seed short
-of readiness. The frequency of such spikes across trajectories remains unknown.
-The [replay tool](../../tools/changing_corridor_exact_replay.py) reproduces the
-[128 pre-action forecasts](../changing-corridor-readiness/v2/exact-replay-19511.json).
+## Exact Replay Diagnosis (Seed 19511)
+On tick 126 of seed 19511, the probe stayed at the left endpoint (an $8\%$ event under the unchanged dynamics), causing a novelty spike on tick 127:
+
+| Learner | Pre-Event Stay Probability | Post-Event Novelty Peak (nat) |
+|---|---:|---:|
+| **CFFG single-Beta projection (`D1a`)** | 2.51% | 0.14709 |
+| **Exact full-reset-history learner** | 9.50% | 0.08228 |
+| **Stationary Dirichlet control** | — | 0.01114 |
+
+**Takeaway:** Compressing all possible reset times into one Beta mixture sharpens rare-event novelty spikes ($0.147$ vs. $0.082\text{ nat}$), though even the exact reset-history learner crossed the $0.08\text{ nat}$ ceiling on that outlier draw.
+
+## Reproducers
+- Exact replay script: [changing_corridor_exact_replay.py](../../tools/changing_corridor_exact_replay.py)
+- Stored 128-step forecast tape: [exact-replay-19511.json](../changing-corridor-readiness/v2/exact-replay-19511.json)

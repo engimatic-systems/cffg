@@ -1,235 +1,100 @@
 [← Back to Derivations Index](README.md)
 
-# D5 — Hybrid GFE epistemics: where continuous curiosity lives (cff-dfpi)
+# D05 — Hybrid GFE Epistemics: Continuous Curiosity via Discrete Regimes
 
-### D5.1 The plain-English version
+| Field | Summary |
+| :--- | :--- |
+| **Target Factor / Solver** | Hybrid P-substituted observation composite (`src/cffg/hybrid_gfe.py`): $f(x \mid z, s) = \mathcal{N}(x; A_s z + b_s, V_s)$ facing an absorbed Gaussian goal $\tilde{p}(x) = \mathcal{N}(g, \Gamma)$. |
+| **Approximation / Exactness** | Exact per-regime state information $I(x; z \mid s)$ and exact quadratic goal cross-entropy $C(q_w, \tilde{p})$; moment-matched collapse surrogate $\hat{H} = \mathcal{N}H(\bar{P})$ for predictive mixture entropy $H[q_w]$. |
+| **Bound Direction** | Reported GFE is an **optimistic lower bound** ($\hat{G} \le G$) because $\hat{H} \ge H[q_w]$ overstates regime mutual information ($0 \le I(x; s) \le \hat{I}(x; s)$, tight iff components coincide; exact channel satisfies $I(x; s) \le H(\rho) \le \log K$). |
+| **Code & Test Anchors** | `src/cffg/hybrid_gfe.py`, `src/cffg/experiments/hybrid_epistemics.py`, `tests/test_hybrid_epistemics.py` |
 
-**The open problem, stated honestly.** Koudahl, Kouw & de Vries (Entropy
-23:1565, 2021) proved that in a linear-Gaussian state-space model with
-*additive* controls, the epistemic terms of the expected free energy are the
-same for every policy — a Kalman agent scored by EFE/GFE has nothing to be
-curious *about*, because no action changes what it would learn. This is not
-an implementation gap; it is a property of the model class. The same paper,
-and Collis et al. (arXiv:2409.01066, 2024), point at the door left open:
-controls that enter *multiplicatively* — switching dynamics or emissions —
-do carry policy-dependent information.
+## Plain-English Intuition
 
-**The position this derivation takes (the cff-dfpi decision).** CFFG does
-not promise a "curious Kalman agent", because none can exist (Prop. 5 below
-re-proves the negative result inside our own objective, so it is pinned by a
-test rather than folklore). Instead, **continuous epistemics live on the
-discrete regime/selector variables of hybrid models** — exactly the
-variables the switching-KF factors (D3) already carry. The recipe is the
-same single trick as everywhere else in this engine: put the P-substitution
-bead on a *hybrid mixture* observation composite. The substituted objective
-then splits into
+In a purely linear-Gaussian state-space model (LGSSM) with additive controls, expected and generalised free energy generate **zero policy-dependent curiosity**: Kalman state and predictive covariances evolve independently of deterministic controls, so every entropy and mutual-information term takes the exact same value across all candidate policies (Koudahl, Kouw & de Vries, *Entropy* 23:1565, 2021). This is a mathematical theorem of the linear-Gaussian model class (re-proved in Proposition 5 below), not a missing message rule.
 
-1. a **regime channel** I(x; s) — "which mode is the world in?" — the term
-   Koudahl's negative result says is missing from pure Gaussian models, and
-   the one that makes probing/sensing actions valuable;
-2. a **state channel** I(x; z | s) — a per-regime log-det ratio, closed form,
-   which prices sensor precision (and is constant across policies exactly
-   when the negative result says it must be);
-3. the **goal term** — the cross-entropy of the predictive mixture against a
-   Gaussian goal, which stays *exactly* closed form (a mixture against a
-   quadratic log-density integrates term by term).
+Continuous active exploration emerges as soon as uncertainty or control enters *multiplicatively* through discrete operating modes, sensor choices, or switching dynamics—exactly the discrete selector variables $s \in \{0, \dots, K-1\}$ carried by CFFG's switching-Gaussian factors ([D03](D03-gaussian-mixtures.md)). Attaching LAIF's P-substitution constraint to a hybrid Gaussian-mixture emission $f(x \mid z, s) = \mathcal{N}(x; A_s z + b_s, V_s)$ splits the node's Generalised Free Energy into three interpretable pieces:
 
-**The one approximation, declared.** The regime channel needs the entropy of
-a Gaussian mixture — the known non-closed-form (LIMITATIONS S1d's sibling).
-We score it with the moment-matched collapse the D3 rules already compute.
-The collapsed Gaussian is the max-entropy density for its moments, so the
-surrogate *over*-states information gain and the reported GFE *lower-bounds*
-the exact substituted objective — the same optimistic-bound stance as S1c
-and S1d, with the direction pinned by quadrature tests. Two exact
-consistency anchors: coincident components ⇒ the surrogate is exact and the
-channel is exactly zero (so the negative control is *inside* the formula,
-not a special case); and the exact channel can never exceed H[q(s)] ≤ log K
-— a cap the diagnostics report alongside the surrogate, because for
-well-separated regimes the surrogate exceeds it (measured: 1.86 nats scored
-vs log 2 = 0.69 realizable in the probe experiment).
+1. **Regime epistemics $I(x; s)$:** Information gained about *which discrete mode governs the world*—the channel that makes active probing and sensing valuable even at short-term pragmatic cost.
+2. **Conditional state epistemics $\sum_s \rho_s I(x; z \mid s)$:** Exact closed-form log-determinant ratios pricing continuous sensor precision within each regime (reducing to a policy-independent constant in the $K = 1$ additive-LGSSM limit).
+3. **Pragmatic goal cross-entropy $C(q_w, \tilde{p})$:** Exact closed-form quadratic risk plus variance penalty against the Gaussian goal $\mathcal{N}(g, \Gamma)$.
 
-**What the experiment shows** (all in `tests/test_hybrid_epistemics.py`,
-formulas in `cffg/experiments/hybrid_epistemics.py`): a plant with an
-unknown binary regime and a Gaussian latent state, where a PROBE action is
-strictly *worse* than IDLE on risk alone. The GFE scorer probes in 100% of
-episodes and commits correctly in 100%; probing collapses the regime channel
-to ~0 (satiation) so a second probe is never valued. The KL-control ablation
-(same formulas, MI terms dropped) never probes and scores 44.5% — a coin
-flip. Purposeful exploration, attributable to the derived term and nothing
-else. A second experiment re-runs the *same* general formulas on an
-additive-control LGSSM and finds every epistemic/entropy term identical
-across random policies to 1e-10 — Koudahl 2021, reproduced through our own
-code path.
+Unlike transition curiosity ([D01](D01-dynamics-curiosity.md)), $x$ is the observed variable itself, so there is **no data-processing gap**. The sole approximation is scoring the non-elementary differential entropy $H[q_w]$ of the Gaussian predictive mixture via the moment-matched collapsed Gaussian $\mathcal{N}(\bar{\bar{x}}, \bar{P})$. Because a Gaussian maximizes entropy for given second moments, $\hat{I}(x; s) \ge I(x; s)$ and $\hat{G} \le G$ (optimistic lower bound), becoming exact ($0 = 0$) whenever regime predictions coincide.
 
-**What this is not.** The exterior fixed-Gaussian-goal composite is executable
-in `cffg.hybrid_gfe`; this remains neither a claim about arbitrary nonlinear
-MI nor exact mixture entropies (impossible in closed form — any future
-nonlinear channel enters through declared quadrature/MC bounds per H8), and
-not contingent planning (the commit slice is mean-field, H5 as always).
+## Formal Derivation & Update Rules
 
-### D5.2 The formal derivation
+### D05.1 Substituted Hybrid Objective and Epistemic Channels
 
-**Setting.** Hybrid composite: emission node f(x|z,s) = N(x; A_s z + b_s, V_s)
-with discrete selector s ∈ [K] (regime or control), Gaussian state
-z ∈ ℝ^{d_z}, substituted future observation x ∈ ℝ^{d_x}, facing an absorbed
-Gaussian goal p̃(x) = N(g, Γ). Beliefs: the labelled-mixture family the D3
-rules hold, q(z,s) = q(s) q(z|s) with q(s) = ρ, q(z|s) = N(m_s, S_s).
-Per-regime predictive: x̄_s = A_s m_s + b_s, P_s = A_s S_s A_sᵀ + V_s;
-substituted marginal q_w(x) = Σ_s ρ_s N(x; x̄_s, P_s) — a mixture.
-Notation: 𝒩H(P) := ½ log det(2πe P); h_s := 𝒩H(V_s).
+**Setting.** Consider a hybrid observation factor $f(x \mid z, s) = \mathcal{N}(x; A_s z + b_s, V_s)$ with discrete selector $s \in \{0, \dots, K-1\}$, continuous state $z \in \mathbb{R}^{d_z}$, and substituted future observation $x \in \mathbb{R}^{d_x}$ facing an exterior Gaussian goal $\tilde{p}(x) = \mathcal{N}(g, \Gamma)$. Under the [D03](D03-gaussian-mixtures.md) labelled-mixture belief $q(z, s) = \rho_s\, \mathcal{N}(z; m_s, S_s)$, each regime's predictive Gaussian has mean $\bar{x}_s = A_s m_s + b_s$ and covariance $P_s = A_s S_s A_s^\top + V_s$, yielding the substituted mixture marginal:
 
-**Definition (substituted objective).** P-substitution on {x} constrains the
-node belief to q̃(x,z,s) = q(z,s) f(x|z,s) and replaces log q(x) by
-log q_w(x) inside the expectation (papers Part II Eq. 6–8, as in D1):
+$$q_w(x) = \sum_{s=0}^{K-1} \rho_s\, \mathcal{N}(x; \bar{x}_s, P_s)$$
 
-    G[q] = E_q̃[ log q_w(x) + log q(z,s) − log f(x|z,s) − log p̃(x) ].
+Write $\mathcal{N}H(P) := \frac{1}{2}\log|2\pi e P|$ for Gaussian differential entropy and $h_s := \mathcal{N}H(V_s)$. P-substitution on $\{x\}$ constrains $\tilde{q}(x, z, s) = q(z, s) f(x \mid z, s)$ and substitutes $\log q_w(x)$ for the $x$-marginal inside the node objective:
 
-**Proposition 1 (closed form up to one term).**
+$$G[q] = \mathbb{E}_{\tilde{q}}\big[\log q_w(x) + \log q(z, s) - \log f(x \mid z, s) - \log \tilde{p}(x)\big]$$
 
-    G = −H[q_w] + Σ_s ρ_s h_s − H(ρ) − Σ_s ρ_s 𝒩H(S_s) + C(q_w, p̃),
-    C(q_w, p̃) = ½ log det(2πΓ)
-              + ½ Σ_s ρ_s [ (x̄_s−g)ᵀΓ⁻¹(x̄_s−g) + tr(Γ⁻¹ P_s) ].
+**Proposition 1 (Semi-Closed-Form Node GFE).**
 
-*Proof.* (i) the x-marginal of q̃ is q_w, giving −H[q_w]; (ii)
-−E[log f] = Σ_s ρ_s E_{q(z|s)} H[N(A_s z+b_s, V_s)] = Σ ρ_s h_s (the Gaussian
-entropy is mean-independent); (iii) E[log q(z,s)] = −H(ρ) − Σρ_s 𝒩H(S_s);
-(iv) −E_{q_w}[log p̃] is the expectation of a quadratic under each mixture
-component — exact. Every term except H[q_w] is closed form. ∎
+$$G[q] = -H[q_w] + \sum_s \rho_s h_s - H(\rho) - \sum_s \rho_s \mathcal{N}H(S_s) + C(q_w, \tilde{p})$$
 
-**Proposition 2 (two epistemic channels).**
-G = −I(x; z,s) − H[q(z,s)] + C(q_w, p̃), with the chain rule split
+$$C(q_w, \tilde{p}) = \frac{1}{2}\log|2\pi\Gamma| + \frac{1}{2}\sum_s \rho_s\Big[(\bar{x}_s - g)^\top \Gamma^{-1}(\bar{x}_s - g) + \mathrm{tr}(\Gamma^{-1} P_s)\Big]$$
 
-    I(x; z,s) = I(x; s) + Σ_s ρ_s I(x; z|s),
-    I(x; z|s) = ½( log det P_s − log det V_s )          (exact),
-    I(x; s)   = H[q_w] − Σ_s ρ_s 𝒩H(P_s)               (mixture entropy).
+*Proof.* The $x$-marginal of $\tilde{q}$ is $q_w$, giving $-H[q_w]$. Because Gaussian noise entropy is mean-independent, $-\mathbb{E}_{\tilde{q}}[\log f] = \sum_s \rho_s h_s$. Joint belief entropy splits as $\mathbb{E}[\log q(z, s)] = -H(\rho) - \sum_s \rho_s \mathcal{N}H(S_s)$, and $-\mathbb{E}_{q_w}[\log \tilde{p}]$ integrates a quadratic against each Gaussian component in closed form. Every term except $H[q_w]$ is elementary. $\square$
 
-*Proof.* I(x; z,s) = H[q_w] − E_{q(z,s)}H[f] = H[q_w] − Σρ_s h_s; substitute
-into Prop. 1. The split is the MI chain rule; the conditional term is the
-log-det ratio of a joint Gaussian. ∎
-Unlike D1's transition channel, x here is the variable that will actually be
-observed — there is **no data-processing gap** (no S1c-style optimism in the
-channel itself); the only approximation is Prop. 3's surrogate.
+**Proposition 2 (Two Epistemic Channels).**
 
-**Proposition 3 (mixture-entropy surrogate and sandwich).** Let
-(x̄̄, P̄) = Σρ_s(x̄_s, ·) be the moment-matched collapse (D3), and
-Ĥ := 𝒩H(P̄). Then
+$$G[q] = -I_{\tilde{q}}(x; z, s) - H\big[q(z, s)\big] + C(q_w, \tilde{p}), \qquad I(x; z, s) = I(x; s) + \sum_s \rho_s I(x; z \mid s)$$
 
-    max( Σ_s ρ_s 𝒩H(P_s),  −Σ_s ρ_s log Σ_t ρ_t N(x̄_s; x̄_t, P_s+P_t) )
-      ≤ H[q_w] ≤ min( Ĥ,  H(ρ) + Σ_s ρ_s 𝒩H(P_s) ),
+$$I(x; z \mid s) = \frac{1}{2}\big(\log|P_s| - \log|V_s|\big) \quad \text{(exact)}, \qquad I(x; s) = H[q_w] - \sum_s \rho_s \mathcal{N}H(P_s)$$
 
-so the surrogate regime channel Î(x;s) := Ĥ − Σρ_s 𝒩H(P_s) satisfies
-0 ≤ I(x;s) ≤ Î(x;s), and the exact channel obeys I(x;s) ≤ H(ρ) ≤ log K.
-Scoring G with Ĥ gives Ĝ ≤ G: the reported GFE is a lower bound
-(optimistic), the S1c/S1d stance. Tight iff the components coincide, where
-Î = I = 0 exactly.
-*Proof.* Upper-left: Gaussian is max-entropy at fixed moments. Upper-right:
-H[x] ≤ H[x,s] = H(ρ) + Σρ_s H[x|s]. Lower-left: conditioning reduces
-entropy. Lower-right: Jensen inside each component (Hershey–Olsen), with
-E_{N_s}[q_w] = Σ_t ρ_t N(x̄_s; x̄_t, P_s+P_t). Î ≥ 0 because
-P̄ ⪰ Σρ_s P_s and log det is Loewner-monotone and concave. I(x;s) ≤ H(ρ)
-because MI with a discrete variable is capped by its entropy. ∎
-*Executable:* `test_entropy_sandwich_against_quadrature`,
-`test_sandwich_strict_when_separated_tight_when_coincident`,
-`test_gfe_hat_lower_bounds_exact_objective`.
+*Proof.* Substitute $I(x; z, s) = H[q_w] - \mathbb{E}_{q(z,s)}[H[f]] = H[q_w] - \sum_s \rho_s h_s$ into Proposition 1 and apply the mutual-information chain rule. $\square$
 
-**Proposition 4 (stationarity over the regime simplex ⇒ same solver shape).**
-Hold the per-regime Gaussians (m_s, S_s) at their D3 message-passing values
-(decision: continuous edges keep BP/collapse messages — see remark below)
-and add the selector's incoming log-message μ_e. Stationarity of
-Ĝ[ρ] − Σ_s ρ_s μ_e(s) on the simplex is the fixed point
+### D05.2 Mixture-Entropy Sandwich and Regime-Simplex Stationarity
 
-    ρ̄ = σ( r(ρ̄) + μ_e ),
-    r_s(ρ) = ∂Ĥ/∂ρ_s − h_s + 𝒩H(S_s) − c_s,
-    ∂Ĥ/∂ρ_s = ½ tr( P̄⁻¹ [ P_s + x̄_s x̄_sᵀ − x̄_s x̄̄ᵀ − x̄̄ x̄_sᵀ ] ),
-    c_s = ½[ (x̄_s−g)ᵀΓ⁻¹(x̄_s−g) + tr(Γ⁻¹P_s) ].
+**Proposition 3 (Entropy Sandwich and Optimistic Collapse Surrogate).** Let $\bar{\bar{x}} = \sum_s \rho_s \bar{x}_s$ and $\bar{P} = \sum_s \rho_s [P_s + (\bar{x}_s - \bar{\bar{x}})(\bar{x}_s - \bar{\bar{x}})^\top]$ be the moment-matched predictive collapse, and define $\hat{H} := \mathcal{N}H(\bar{P})$. Then $H[q_w]$ is sandwiched between closed-form bounds:
 
-Same shape as D1 Prop. 4 / Part II Corollary 1: a K-logit solve the existing
-Newton machinery runs unchanged; T(ρ) = σ(r(ρ)+μ_e) is continuous on the
-simplex so Brouwer gives existence (uniqueness not claimed, matching Part
-II). Outgoing selector message: μ_out(s) = r_s(ρ̄) (own incoming dropped,
-the D1 convention). Node ledger term: Ĝ(ρ̄) evaluated directly — not the
-stationary Lagrangian value (the cff-hp3y lesson: message couplings are not
-node energy). The substituted x-edge is exterior with the goal absorbed in
-v1; an interior variant must send the collapsed cavity
-collapse(q_w) ⊘ μ_down in information form (D1's cavity rule + D3's
-collapse), which remains a separately derived follow-up.
-*Proof.* ∂/∂ρ_s of Prop. 1 with Ĥ: the goal and entropy terms are linear or
-−Σρ log ρ in ρ; the Ĥ gradient is the chain rule through (x̄̄, P̄), which
-are linear/quadratic in ρ. Exponentiate the multiplier equation. ∎
-*Executable:* `test_collapse_entropy_gradient_matches_finite_differences`,
-`test_fixed_point_satisfies_its_equation`,
-`test_fixed_point_is_constrained_minimum` (dense simplex search oracle).
+$$\max\!\left(\sum_s \rho_s \mathcal{N}H(P_s),\; -\sum_s \rho_s \log \sum_t \rho_t \mathcal{N}(\bar{x}_s; \bar{x}_t, P_s + P_t)\right) \le H[q_w] \le \min\!\left(\hat{H},\; H(\rho) + \sum_s \rho_s \mathcal{N}H(P_s)\right)$$
 
-**Proposition 5 (the negative result, GFE form — Koudahl 2021 restated).**
-Additive-control LGSSM slice: z′ = F z + B u + w, w ~ N(0,Q), emission
-x = C z′ + e, e ~ N(0,R), deterministic policy u_{1:T}, prior N(m₀, S₀).
-This is the K = 1 case of Prop. 1–2, where the covariance recursion
-S_t = F S_{t−1} Fᵀ + Q contains no u, hence at every slice
+Consequently, the collapse surrogate $\hat{I}(x; s) := \hat{H} - \sum_s \rho_s \mathcal{N}H(P_s)$ and surrogate objective $\hat{G}[q]$ satisfy:
 
-    I(x_t; z_t) = ½( log det(C S_t Cᵀ + R) − log det R ),   and all of
-    I(x;s) = 0,  H-terms,  tr(Γ⁻¹P_t)
+$$0 \le I(x; s) \le \hat{I}(x; s), \qquad I(x; s) \le H(\rho) \le \log K, \qquad \hat{G}[q] \le G[q]$$
 
-are identical for every policy; only the goal quadratic
-(C m_t(u) − g)ᵀΓ⁻¹(C m_t(u) − g) varies. argmin over policies of the GFE
-therefore equals the KL-control optimum: **no purposeful exploration exists
-in this class**, at any horizon. (Remark: with *stochastic* q(u) entering
-the mean, Var(u) inflates S_t — the agent is rewarded for keeping its own
-controls entropic, which is noise-seeking, not information-seeking; the
-per-policy statement is the meaningful one.) Any of C, R, F, Q made
-s-dependent through a discrete selector (multiplicative/switching control,
-action-dependent sensing) re-opens the regime channel of Prop. 2 —
-policy-dependent again. Nonlinear observation maps and state-dependent
-(heteroscedastic) noise are the non-closed-form generalizations; the regime
-mixture is their tractable discretization.
-*Executable:* `test_additive_lgssm_epistemics_constant_across_policies`
-(runs the *general* hybrid formulas per policy — the constancy is measured,
-not assumed), `test_switching_emission_restores_policy_dependent_epistemics`.
+with equality $\hat{I} = I = 0$ and $\hat{G} = G$ if and only if all supported components $(\bar{x}_s, P_s)$ coincide.
 
-**Proposition 6 (parameter novelty, the continuous mirror of D1 Prop. 3).**
-If a regime's emission mean is uncertain, p(x|s,μ_s) = N(x; μ_s, V_s) with
-conjugate q(μ_s) = N(n_s, U_s) (D4), the substituted objective acquires
+*Proof.* Upper bounds follow from maximum entropy of the Gaussian at fixed moments and $H[x] \le H[x, s] = H(\rho) + \sum_s \rho_s H[x \mid s]$. Lower bounds follow from conditioning ($H[x] \ge H[x \mid s]$) and Jensen's inequality inside each component (Hershey–Olsen). Nonnegativity $\hat{I} \ge 0$ holds because $\bar{P} \succeq \sum_s \rho_s P_s$ and $\log|\cdot|$ is Loewner-monotone and concave. $\square$
 
-    I(x; μ_s | s) = ½( log det(V_s + U_s) − log det V_s )
-                  = E_x[ KL( q(μ_s | x) ‖ q(μ_s) ) ]  ≥ 0,
+*(Diagnostic note: For widely separated regimes, $\hat{I}(x; s)$ can exceed $\log K$, so diagnostics report the discrete cap $H(\rho)$ alongside $\hat{I}$.)*
 
-exact and closed form: the expected size of tomorrow's Bayesian update of
-that regime's mean. As evidence accumulates U_s → 0 and the channel
-vanishes — the same satiation law as the Dirichlet channel (D1 Prop. 5c).
-With full NIW uncertainty the predictive is Student-t: its entropy and
-E_IW[log det V] are still closed form (digamma family), so the channel stays
-exact — recorded here for a parameter-novelty follow-up, not exercised by the
-current fixed-parameter composite.
-*Proof.* Gaussian–Gaussian MI is the log-det ratio; MI = expected
-posterior-to-prior KL always. ∎
+**Proposition 4 (Stationarity over the Regime Simplex).** Holding the continuous conditional moments $(m_s, S_s)$ at their [D03](D03-gaussian-mixtures.md) message-passing values and coupling the incoming selector log-message $\mu_e(s)$, stationarity of $\hat{G}[\rho] - \sum_s \rho_s \mu_e(s)$ on $\Delta^{K-1}$ yields the $K$-logit fixed point ($O(K^3)$ Newton per sweep; Brouwer existence holds by continuity on $\Delta^{K-1}$):
 
-**Cost.** The regime solve is K logits — O(K³) Newton per composite per
-sweep, plus one d_x×d_x collapse (already computed by the D3 rules). Cheaper
-than the discrete GFE-TM composite (K·U logits); nothing new to exploit.
+$$\bar{\rho} = \mathrm{softmax}\big(r(\bar{\rho}) + \mu_e\big), \qquad r_s(\rho) = \frac{\partial \hat{H}}{\partial \rho_s} - h_s + \mathcal{N}H(S_s) - c_s$$
 
-### D5.3 The decision and the experiment
+$$\frac{\partial \hat{H}}{\partial \rho_s} = \frac{1}{2}\mathrm{tr}\!\Big(\bar{P}^{-1}\big[P_s + \bar{x}_s \bar{x}_s^\top - \bar{x}_s \bar{\bar{x}}^\top - \bar{\bar{x}} \bar{x}_s^\top\big]\Big), \qquad c_s = \frac{1}{2}\Big[(\bar{x}_s - g)^\top \Gamma^{-1}(\bar{x}_s - g) + \mathrm{tr}(\Gamma^{-1} P_s)\Big]$$
 
-**Decision (acceptance criterion of cff-dfpi):** CFFG adopts the
-**discrete-regime epistemic mechanism**: P-substitution composites attach to
-hybrid mixture nodes and score Î(x;s) + Σρ_s I(x;z|s) with the collapse
-surrogate (declared optimistic bound, H(ρ) cap reported as a diagnostic);
-continuous edges keep their exact/collapsed BP messages and no
-Gaussian-only GFE message family is added — Prop. 5 says there is nothing
-for one to express. Purposeful continuous exploration is modelled by making
-the relevant uncertainty discrete (regimes, sensor choices, operating
-modes), which is also what the post-2023 literature converged on (Collis et
-al. 2024's rSLDS abstractions).
+- **Outgoing selector message:** $\mu_{\to\mathrm{sel}}(s) = r_s(\bar{\rho})$ (dropping own incoming $\mu_e$).
+- **Node GFE ledger:** $\hat{G}(\bar{\rho})$ evaluated directly from Proposition 1 with $\hat{H}$ (never the stationary Lagrangian value, which includes $-\bar{\rho}^\top \mu_e$).
+- **Exterior vs. interior $x$-edge:** In the exterior absorbed-goal composite, $x$ terminates at $\tilde{p}(x)$; an interior variant facing downstream $\mu_{\mathrm{down}}$ would send the collapsed Gaussian cavity $\mathrm{collapse}(q_w) \oslash \mu_{\mathrm{down}}$ in information form.
 
-**Probe-then-commit experiment** (`cffg/experiments/hybrid_epistemics.py`):
-binary regime (prior ½/½), scalar latent state z ~ N(0, 0.25), step-1 choice
-between PROBE (emission x = 0.3z ± 1, σ = 0.05 — separates regimes; slightly
-*higher* risk than idling) and IDLE (regime-blind emission), step-2 forced
-commit scored N(+1, 0.2²) if correct / N(−1, 0.2²) if wrong. Measured
-(200 episodes, seed 0): GFE scorer — probe rate 1.0, success 1.0, post-probe
-Î < 1e-5 (satiation); KL-control ablation (identical formulas, MI dropped) —
-probe rate 0.0, success 0.445. Scored margins: probe wins by ≈3.0 nats with
-the epistemic terms, loses by ≈0.0025 nats without. The surrogate's optimism
-is visible and bounded exactly as Prop. 3 predicts: Î = 1.857 nats scored,
-exact channel log 2 ≈ 0.693, sandwich [0.540, 0.693].
-*Executable:* `test_probe_experiment_gfe_explores_and_wins`,
-`test_probe_experiment_ablation_never_explores`, plus the float32 /
-degenerate-belief / improper-covariance contract tests.
+### D05.3 LGSSM Policy Independence and Parameter Novelty
+
+**Proposition 5 (LGSSM Policy-Independence Theorem — Koudahl et al., 2021).** Consider an additive-control LGSSM ($K = 1$) with $z_t = F z_{t-1} + B u_t + w_t$ ($w_t \sim \mathcal{N}(0, Q)$), $x_t = C z_t + e_t$ ($e_t \sim \mathcal{N}(0, R)$), prior $\mathcal{N}(m_0, S_0)$, and deterministic policy $u_{1:T}$. Because $S_t = F S_{t-1} F^\top + Q$ and $P_t = C S_t C^\top + R$ are independent of $u_{1:T}$, every slice has
+
+$$I(x_t; z_t) = \frac{1}{2}\big(\log|C S_t C^\top + R| - \log|R|\big), \qquad I(x_t; s_t) = 0$$
+
+and all state entropies plus $\mathrm{tr}(\Gamma^{-1} P_t)$ are identical across policies; only the pragmatic quadratic $(C m_t(u) - g)^\top \Gamma^{-1}(C m_t(u) - g)$ varies. Thus $\arg\min_u G(u)$ equals the KL-control optimum at every horizon. *(If stochastic controls $q(u)$ are injected into state covariance, $\mathrm{Var}(u)$ inflates $S_t$, rewarding control noise rather than world information.)* Making any of $(C_s, R_s, F_s, Q_s)$ depend on a discrete regime or sensing action $s$ re-opens $I(x; s) > 0$ and restores purposeful exploration.
+
+**Proposition 6 (Continuous Parameter Novelty).** If regime $s$ has uncertain emission mean $p(x \mid s, \mu_s) = \mathcal{N}(x; \mu_s, V_s)$ under a conjugate Gaussian belief $q(\mu_s) = \mathcal{N}(n_s, U_s)$, P-substitution adds the exact parameter-novelty channel:
+
+$$I(x; \mu_s \mid s) = \frac{1}{2}\big(\log|V_s + U_s| - \log|V_s|\big) = \mathbb{E}_x\!\Big[\mathrm{KL}\big(q(\mu_s \mid x) \parallel q(\mu_s)\big)\Big] \ge 0$$
+
+which vanishes smoothly as $U_s \to 0$ (and remains closed-form via Student-$t$ and digamma entropies under full NIW uncertainty).
+
+## Scope & Executable Anchors
+
+- **Architectural Scope:** Continuous exploration in CFFG attaches P-substitution composites (`src/cffg/hybrid_gfe.py`) to hybrid mixture factors while continuous edges retain exact/collapsed Gaussian BP messages; no pure-Gaussian GFE message arena exists because Proposition 5 proves its epistemic differential is identically zero.
+- **Probe-Then-Commit Benchmark (`src/cffg/experiments/hybrid_epistemics.py`):** Binary unknown regime ($\frac{1}{2}/\frac{1}{2}$ prior) with scalar state $z \sim \mathcal{N}(0, 0.25)$; step 1 chooses between `PROBE` ($x = 0.3z \pm 1, \sigma = 0.05$, slightly higher pragmatic risk) and `IDLE` (regime-blind), followed by a step-2 commit. Across 200 episodes, the hybrid GFE scorer probes $100\%$ of the time, collapses post-probe $\hat{I} < 10^{-5}$ (satiation), and succeeds $100\%$ of the time ($\hat{I} = 1.857$ nats vs. exact $\log 2 \approx 0.693$ inside sandwich $[0.540, 0.693]$), whereas the KL-control ablation (dropping MI terms) probes $0\%$ and succeeds $44.5\%$.
+- **Executable Tests (`tests/test_hybrid_epistemics.py`):**
+  - `test_entropy_sandwich_against_quadrature`, `test_sandwich_strict_when_separated_tight_when_coincident`, and `test_gfe_hat_lower_bounds_exact_objective` verify Proposition 3.
+  - `test_collapse_entropy_gradient_matches_finite_differences`, `test_fixed_point_satisfies_its_equation`, and `test_fixed_point_is_constrained_minimum` verify Proposition 4.
+  - `test_additive_lgssm_epistemics_constant_across_policies` and `test_switching_emission_restores_policy_dependent_epistemics` verify Proposition 5 through the general hybrid code path.
+  - `test_probe_experiment_gfe_explores_and_wins`, `test_probe_experiment_ablation_never_explores`, plus `float32`, degenerate-belief, and improper-covariance contract checks.

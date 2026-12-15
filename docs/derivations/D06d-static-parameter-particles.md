@@ -1,115 +1,58 @@
 [← Back to Derivations Index](README.md)
 
-# D6d. Static nonlinear parameter inference with particles
+# D06d — Static Nonlinear Parameter Inference via SMC with MCMC Rejuvenation
 
-Suppose a sensor measures an effect of an unknown physical parameter.
-`FiniteHypotheses` answers an exact question when the prior itself has
-only the listed possibilities. A continuous parameter can have values
-between them. Drawing sample values from its prior represents that
-continuum approximately. Resampling copies plausible draws. A proposed
-move to a new value needs to explain **all** the readings acquired so far.
+| Field | Summary |
+| :--- | :--- |
+| **Target Factor / Solver** | Sequential Monte Carlo (SMC) with unconditional Metropolis rejuvenation over bounded continuous physical parameters $\theta \in \prod_j (l_j, u_j)$ under nonlinear Gaussian observations. |
+| **Approximation / Exactness** | $N$-particle empirical approximation to continuous posterior $\pi_t(\theta) = \gamma_t(\theta)/Z_t$; exact detailed balance on the logit-transformed target $\gamma_t(\theta(z))\prod_j |d\theta_j/dz_j|$ by re-evaluating the retained observation history. |
+| **Bound Direction** | Incremental evidence product $\hat{Z}_t = \prod_{s=1}^t c_s$ is **unbiased** ($\mathbb{E}[\hat{Z}_t] = Z_t$); log-evidence is a **conservative lower bound in expectation** ($\mathbb{E}[\log \hat{Z}_t] \le \log Z_t$ by Jensen's inequality). |
+| **Code & Test Anchors** | `tests/test_static_particle_derivation.py` |
 
-**Target.** The first continuous contract uses independent proper beta
-priors on declared finite intervals, and normalized Gaussian observations
-with known positive-definite covariance. A deterministic, versioned
-model maps each physical parameter vector and recorded input to the
-conditional observation mean. Inputs, actions and missingness are
-conditioned upon. An observation interval that is itself informative
-would require an explicit sampling model. For observations through event
-t, write
+## Plain-English Intuition
 
-    L_t(θ) = Normal(y_t | f(θ,x_t), R_t)
-    γ_t(θ) = p_0(θ) × product of observed L_s(θ) through t
-    Z_t = integral γ_t(θ) dθ,    π_t = γ_t / Z_t.
+When sensors depend nonlinearly on unknown physical parameters, `FiniteHypotheses` computes exact Bayesian posteriors over a discrete candidate bank. When the unknown parameter vector $\theta$ lives on a continuous box $\prod_j (l_j, u_j)$, Sequential Monte Carlo approximates that continuum with $N$ weighted particles drawn from the prior: each incoming reading reweights particles by their predictive likelihood, adaptive stratified resampling duplicates high-weight particles when Effective Sample Size (ESS) drops, and a random-walk Metropolis move diversifies the population.
 
-The Gaussian normalization contributes to evidence, including when it
-cancels in posterior odds. A general approximate graph free energy cannot
-replace the conditional log likelihood in this identity. A missing reading
-has likelihood one and consumes no event or random draw in this contract.
+Preserving an **unbiased marginal evidence estimator** $\mathbb{E}[\hat{Z}_t] = Z_t$ across steps imposes two strict rules that naive particle-jitter heuristics violate:
+1. **Full-history Metropolis target:** Any proposed move $\theta \to \theta'$ at event $t$ must re-evaluate the likelihood of *all* readings $1, \dots, t$ acquired so far (or an exact finite-dimensional sufficient statistic), never a truncated window or cached prior score, and stratified resampling must never reserve a deterministic "elite" slot that skews expected offspring counts away from $N W_i$.
+2. **Unconditional rejuvenation across ESS branches:** Even an exact $\pi_t$-reversible Metropolis kernel biases $\mathbb{E}[\hat{Z}_t]$ if it is executed *only* when ESS falls below the resampling threshold, because conditioning the Markov move on a sample-dependent ESS event breaks the martingale tower identity. Running the identical pre-configured Metropolis kernel after *both* the resampled and non-resampled branches keeps $\hat{Z}_t$ strictly unbiased at every finite $N$.
 
-For each coordinate use θ_j = l_j + (u_j−l_j) sigmoid(z_j), with
-u_j > l_j. Define the beta prior on the unit fraction. In z coordinates
-the interval width in the Jacobian cancels the inverse width of its
-physical prior density. The log prior plus Jacobian then contributes
-a_j log sigmoid(z_j) + b_j log sigmoid(−z_j) − log Beta(a_j,b_j).
-This admits only the declared open interval and includes the volume
-correction once. External clipping would change the target.
+## Formal Derivation & Update Rules
 
-**One observation.** Initialize independent draws from the prior with
-weights 1/N and evidence 1. Use the existing normalized weights W_i to
-compute c_t = Σ_i W_i L_t(θ_i) by log-sum-exp. Accumulate log c_t once,
-then weight each draw by W_i L_t(θ_i)/c_t. Compute ESS = 1/Σ_i W_i².
-If ESS falls below a declared fraction of N, draw one independent uniform
-in each stratum [j/N,(j+1)/N), look it up in the cumulative weights and
-give each selected child weight 1/N. Its expected offspring counts,
-conditional on those weights, are N W_i. Otherwise retain the weighted
-population. Saving a special place for the best draw changes those counts.
+### D06d.1 Target Posterior and Logit Coordinate Chart
 
-After either branch apply the **same** Metropolis kernel to each draw.
-Use a symmetric Gaussian random walk in z whose scale and number of
-proposals were set before seeing the population. Accept with probability
+Let each physical coordinate $\theta_j \in (l_j, u_j)$ ($u_j > l_j$) carry an independent proper $\mathrm{Beta}(a_j, b_j)$ prior on its unit fraction $\frac{\theta_j - l_j}{u_j - l_j}$, and let a deterministic, versioned forward model $f(\theta, x_t)$ map parameters and conditioned inputs $x_t$ to Gaussian observations with known covariance $R_t \succ 0$:
 
-    min(1, γ_t(θ') |dθ'/dz'| / [γ_t(θ) |dθ/dz|]).
+$$L_t(\theta) = \mathcal{N}\big(y_t \mid f(\theta, x_t), R_t\big), \qquad \gamma_t(\theta) = p_0(\theta)\prod_{s=1}^t L_s(\theta), \qquad Z_t = \int \gamma_t(\theta)\,d\theta, \qquad \pi_t(\theta) = \frac{\gamma_t(\theta)}{Z_t}$$
 
-Rejection keeps the previous parameter. The accepted and rejected outcomes
-both retain their incoming weight. Symmetry gives detailed balance because
-each direction transports the smaller of the two unnormalized target
-densities times the common proposal density. A move must reevaluate the
-likelihood of the retained observations or an exactly sufficient summary.
-Reusing the old proposal's cached likelihood evaluates a different target.
+Full Gaussian normalizers $(2\pi)^{-d/2}|R_t|^{-1/2}$ are retained in $L_t(\theta)$ so $Z_t$ scores true marginal data evidence (missing observations contribute likelihood $1$ and consume no event counter or PRNG key). Mapping unconstrained coordinates $z \in \mathbb{R}^D$ via $\theta_j(z_j) = l_j + (u_j - l_j)\sigma(z_j)$ cancels the Jacobian factor $(u_j - l_j)$ against the physical prior's $(u_j - l_j)^{-1}$ density scale, yielding the exact unconstrained log-prior-plus-Jacobian on the open box (with no external clipping):
 
-**Which evidence is unbiased?** Let M_t be this data-defined kernel and
-let η_t^N denote the weighted empirical measure after the move. Conditional
-on the previous particles, in *both* resampling branches the expectation
-of the new unnormalized estimate on any test function g is
+$$\log \tilde{p}_0(z) = \log\!\left(p_0(\theta(z))\prod_{j=1}^D \left|\frac{d\theta_j}{dz_j}\right|\right) = \sum_{j=1}^D \Big[a_j \log\sigma(z_j) + b_j \log\sigma(-z_j) - \log B(a_j, b_j)\Big]$$
 
-    Zhat_(t−1) η_(t−1)^N [ L_t M_t g ].
+### D06d.2 One-Observation SMC + Unconditional Metropolis Step
 
-Induction from independent prior draws, and π_t M_t = π_t, give
-E[Zhat_t η_t^N(g)] = ∫ γ_t g. In particular E[Zhat_t] = Z_t in exact
-arithmetic. Self-normalized posterior estimates and individual evidence
-ratios can be biased at finite N. Jensen gives E[log Zhat_t] ≤ log Z_t.
-Neither resampling nor a move adds a second evidence increment.
+Initialize $z_i \stackrel{\mathrm{iid}}{\sim} \tilde{p}_0$ ($i = 1, \dots, N$) with uniform weights $W_i = 1/N$ and $\log \hat{Z}_0 = 0$. At observation $t$:
 
-Even a valid Metropolis move can break this proof if applied only when
-the sampled ESS is low. With two particles, prior P(1)=1/4, first
-likelihood potentials (1,2), then (0,1), the true normalizer is 1/2.
-A symmetric flip at the first posterior accepts with probabilities
-2/3 from 0 and 1 from 1. Using that flip in both branches preserves the
-expected estimate of 1/2. Moving only mixed initial samples, the only
-ones resampled at ESS < 1.9, gives 1/4. The historical PCGym prototype
-keeps an elite and jitters the other resampled parameters. Its resultant
-ensemble has a distinct search interpretation.
+1. **Incremental evidence and reweighting:** Evaluate $L_t(\theta(z_i))$ and compute via log-sum-exp:
+   $$c_t = \sum_{i=1}^N W_i\, L_t\big(\theta(z_i)\big), \qquad \log \hat{Z}_t = \log \hat{Z}_{t-1} + \log c_t, \qquad W_i' = \frac{W_i\, L_t(\theta(z_i))}{c_t}$$
+2. **Adaptive stratified resampling:** Compute $\mathrm{ESS} = 1 / \sum_{i=1}^N (W_i')^2$. If $\mathrm{ESS} < \tau N$ (for declared threshold $\tau \in (0, 1)$), draw independent uniforms $u_j \sim \mathrm{Uniform}\big[\frac{j}{N}, \frac{j+1}{N}\big)$ for $j = 0, \dots, N-1$, select ancestors by cumulative-weight inversion (giving conditional expected offspring count $N W_i'$ with no reserved elite slot), and set $\tilde{W}_i = 1/N$; otherwise keep current particles with $\tilde{W}_i = W_i'$.
+3. **Unconditional Metropolis rejuvenation:** In **both** branches, apply the same pre-configured symmetric Gaussian random-walk kernel ($K_{\mathrm{mcmc}}$ proposals $z' \sim \mathcal{N}(z, \Sigma_{\mathrm{rw}})$ per particle, scale fixed prior to observing the population), keeping incoming weight $\tilde{W}_i$ on both accept and reject and accepting with probability:
+   $$\alpha(z \to z') = \min\!\left(1,\; \frac{\gamma_t(\theta(z'))\prod_j |d\theta_j'/dz_j'|}{\gamma_t(\theta(z))\prod_j |d\theta_j/dz_j|}\right) = \min\!\left(1,\; \frac{\tilde{p}_0(z')\prod_{s=1}^t L_s(\theta(z'))}{\tilde{p}_0(z)\prod_{s=1}^t L_s(\theta(z))}\right)$$
+   Without a finite-dimensional sufficient statistic, each rejuvenation step requires $O(N t)$ forward-model evaluations.
 
-**Failure and restart.** Exact log zero denotes an excluded outcome.
-When all sampled likelihoods vanish, the estimated evidence is zero.
-This establishes a lack of sample support. Claiming true impossibility
-requires a separate support proof. Keep zero estimates in ensemble
-evidence averages. Invalid NaN or positive infinite evaluations, malformed
-covariance and unrepresentable finite log densities fail atomically.
-Retain the last committed state on failure and expose the failed step and
-its reason. Keep log weights even when a probability readout rounds to
-zero. Rejecting an out-of-support proposal leaves its parent in place.
+### D06d.3 Unbiased Evidence Theorem and ESS-Gated Counterexample
 
-A checkpoint binds the prior, transformation, registered mean identity
-and version, covariance, observation dtype, population size and kernel
-configuration. It retains the applied input/observation history, particles
-in z, normalized log weights, accumulated log evidence, event counter and
-the explicit random key. A restored run on the same backend must reproduce
-the next ancestors, proposals and accepted particles. Use separate keys
-for prior draws, stratified positions, proposals and acceptance uniforms.
-With t observations and N particles, a move costs O(Nt) likelihood
-evaluations without an exact sufficient statistic. A bounded history that
-drops old observations changes this target.
+**Theorem (Unbiased Marginal Evidence).** Let $M_t$ denote the Markov transition operator of Step 3 ($\pi_t M_t = \pi_t$ by detailed balance) and $\eta_t^N = \sum_{i=1}^N \tilde{W}_i \delta_{z_i}$ the post-move weighted empirical measure. Conditional on step $t - 1$, in *both* resampling branches, any integrable test function $g$ satisfies:
 
-**Executable reference.** `tests/test_static_particle_derivation.py` checks
-nonlinear Gaussian evidence against numerical integration and the existing
-finite-bank likelihood. A second likelihood, 4θ(1−θ) for a binary
-success, gives an exact polynomial integration oracle and two
-indistinguishable parameter values. It checks the transformed density,
-finite-population means and evidence with 128 and 1,280 particles, and
-rank calibration on 128 simulated prior-predictive data sets. These
-experiments establish tolerances for this fixture. The proof above gives
-the evidence result under the stated assumptions.
+$$\mathbb{E}\big[\hat{Z}_t\, \eta_t^N(g) \;\big|\; \mathcal{F}_{t-1}\big] = \hat{Z}_{t-1}\, \eta_{t-1}^N\big[L_t\, (M_t g)\big]$$
 
----
+By induction from independent prior draws at $t = 0$ together with $\pi_t M_t = \pi_t$ (so $M_t \mathbf{1} = \mathbf{1}$), $\mathbb{E}[\hat{Z}_t\, \eta_t^N(g)] = \int \gamma_t(\theta)\, g(\theta)\, d\theta$. Taking $g \equiv 1$ proves $\mathbb{E}[\hat{Z}_t] = Z_t$ in exact arithmetic, and Jensen's inequality gives $\mathbb{E}[\log \hat{Z}_t] \le \log Z_t$. $\square$
+
+**Counterexample to ESS-Gated Rejuvenation.** Take $N = 2$ particles on binary $\theta \in \{0, 1\}$ with prior $P(1) = 1/4$, step-1 likelihood potentials $(L_1(0), L_1(1)) = (1, 2)$, and step-2 potentials $(L_2(0), L_2(1)) = (0, 1)$, so $Z_2 = \frac{3}{4}(1)(0) + \frac{1}{4}(2)(1) = \frac{1}{2}$. A symmetric flip kernel at $t = 1$ is $\pi_1$-reversible (accepting $0 \to 1$ with probability $2/3$ and $1 \to 0$ with probability $1$). Applying that flip unconditionally yields $\mathbb{E}[\hat{Z}_2] = 1/2$; gating the flip on $\mathrm{ESS} < 1.9$ (which fires solely on mixed initial draws $\{0, 1\}$ and skips homogeneous draws $\{0, 0\}$ and $\{1, 1\}$) biases the expected evidence down to $\mathbb{E}[\hat{Z}_2] = 1/4$.
+
+## Scope & Executable Anchors
+
+- **Failure, Zero-Support, and Checkpoint Invariants:**
+  - Exact $-\infty$ log-likelihoods denote excluded support; if all $N$ particle likelihoods vanish at step $t$, $\hat{Z}_t = 0$ (retained in ensemble evidence averages as lack of sample support). Any `NaN`, $+\infty$, malformed $R_t$, or unrepresentable finite log-density fails atomically while preserving the last committed state and exposing the failure step/reason.
+  - Checkpoints bind prior parameters, interval bounds, versioned forward-model ID, observation covariance/dtype, $N$, kernel config, full input/observation history, $z$-particles, normalized log-weights, $\log \hat{Z}_t$, event counter, and an explicit PRNG key (split into four dedicated subkeys per step: prior draws, stratified uniforms, RW proposals, and MH acceptance uniforms for bitwise backend replay).
+- **Executable Tests (`tests/test_static_particle_derivation.py`):** Verifies nonlinear Gaussian evidence against numerical quadrature and `FiniteHypotheses`, checks the bimodal $4\theta(1 - \theta)$ exact polynomial oracle at $N \in \{128, 1280\}$ (logit density, posterior moments, and unbiased $\hat{Z}_t$), and validates rank calibration across 128 prior-predictive datasets.

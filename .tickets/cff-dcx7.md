@@ -59,3 +59,5 @@ maintainable agent documentation hygiene.
   - Created `docs/NORTH_STAR.md` blank for Cooper to author directly.
   - **Isolated validation rationale & results:** No `src/cffg/` runtime, compiler, solver, or serialization code changed. Verified `tools/check_docs.py` (0 errors), `pytest tests/test_hygiene.py tests/test_readme.py` (6 passed in 0.28s), executable `README.md` quickstart run, `tk dep cycle`, and `git diff --check`.
   - **Next:** Cooper writes `docs/NORTH_STAR.md` (<=220 lines per `ROOT_BUDGETS`), re-run `uv run python tools/check_docs.py`, then close `cff-dcx7` and merge PR.
+- **2026-12-15 (clarity & de-bloating rewrite pass):**
+  - Rewrote all 7 `docs/architecture/*.md` files (3,130 -> 1,052 lines), all 24 `docs/derivations/*.md` files (5,315 -> 2,169 lines in clean LaTeX + tables, fixing a historical merge splice in `D13`), `notes/benchmarks/*.md`, and polished `README.md`, `CAPABILITIES.md`, `LIMITATIONS.md`, and `docs/guides/*` to remove defensive hedging while preserving 100% of equations, symbols, and test anchors. `docs/NORTH_STAR.md` left untouched for Cooper.

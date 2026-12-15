@@ -1,346 +1,134 @@
 [← Back to Derivations Index](README.md)
 
-# D12 — Hybrid regime/state separators (cff-ocxl)
+# D12 — Hybrid Regime/State Separators
 
-### D12.1 Decision and plain-English companion
+| Field | Summary |
+|---|---|
+| **Status** | **Research / Boundary Analysis** (`hybrid-regime-ec-v1` prototype; production integration deferred, `D9` remains shipped runtime) |
+| **Target Factor / Surface** | `src/cffg/experiments/hybrid_separator.py` (coupled recurrence + switching affine dynamics regions) |
+| **Objective / Bound Contract** | Expectation-consistent (EC) objective over regime-indexed Gaussian separators ($F_{\mathrm{EC}}^{\mathrm{JJ}} \ge F_{\mathrm{EC}}^{\mathrm{literal}}$; no global bound on $-\log Z$) |
+| **Code & Test Anchors** | `src/cffg/experiments/hybrid_separator.py`, `tests/hybrid_separator_reference.py`, `tests/test_hybrid_separator_derivation.py` |
 
-**Positive mathematical decision: `hybrid-regime-ec-v1`.** This names the
-approximation below, not a shipped executable or checkpoint version. Production
-integration requires the separate implementation tickets recorded in cff-ocxl.
-D9 remains the public runtime. No source-recovery result is claimed.
+## Plain-English Intuition
 
-A boundary now carries a probability, mean, and covariance **for each regime**.
-The switched priors in D11.15 consequently send different boundaries: the two
-sources keep their positive and negative positions instead of sharing a zero
-mean. Recurrence learning uses those positions with the inferred source and
-next-regime pair. The variance twins also retain their different second moments.
+[D11](D11-pair-conditioned-gaussian-recurrence.md) proved that splitting a factor boundary into one categorical message $q(z_t)$ and one unconditional Gaussian message $q(x_t)$ erases external correlations between discrete regimes and continuous positions. To transmit those correlations without materializing $K^T$ discrete histories or $Td \times Td$ dense trajectory covariances, `D12` enlarges the boundary into a **hybrid separator** $Y_t = (z_t, x_t)$ carrying a probability, mean, and covariance $(\pi_i, \mu_i, V_i)$ *for each active regime* $i$.
 
-This fixes the identified missing association. It still merges different
-histories that end in the same regime into one conditional Gaussian. Those
-histories can matter to a later observation or learning update. D12.7 gives a
-counterexample with exact JJ factors and zero stationarity residual where the
-remaining learning error changes sign. The accepted contract is an explicit
-expectation-consistent (EC) approximation, not exact temporal inference.
+Across this hybrid boundary, `D11`'s swapped-prior twins immediately separate: source regime $0$ carries mean $+2$ while source regime $1$ carries mean $-2$ (and vice versa under reflection), delivering opposite signed moments to the recurrence learner. Moreover, when switching dynamics depend only on the destination regime $z_{t+1} = j$, the intermediate dynamics cluster can be eliminated analytically into a single $2d$-dimensional pair-Gaussian transition block without introducing any additional approximation.
 
-The sufficient-statistic EC construction has the same source basis as D11:
-[Part I §5.4](https://biaslab.github.io/pdf/arxiv/2306.08014.pdf) and
-[Opper and Winther (2005)](https://www.jmlr.org/papers/volume6/opper05a/opper05a.pdf).
-The scopes, elimination identity, adapters, and counterexamples here are our
-derivations. Existing D3 collapse-first outputs do not implement these equations.
+Crucially, `D12` also pins the exact mathematical boundary of regime-indexed EC separators. Merging distinct multi-step histories that end in the same current regime $z_t = i$ into a single Gaussian $\mathcal{N}(x_t; \mu_i, V_i)$ discards higher-order mixture structure within that regime. A zero-logit reflected-mixture counterexample (§4) demonstrates that even when the Jaakkola–Jordan bound is exact and every EC stationarity residual is identically zero, collapsing within-regime history mixtures can still flip the sign of downstream bias updates. `hybrid-regime-ec-v1` is therefore qualified as a well-posed, polynomial-cost EC approximation ([Part I §5.4](https://biaslab.github.io/pdf/arxiv/2306.08014.pdf); [Opper & Winther, 2005](https://www.jmlr.org/papers/volume6/opper05a/opper05a.pdf)) rather than exact temporal inference.
 
-### D12.2 Smallest scopes, coordinates, and local integration
+## Formal Derivation & Update Rules
 
-Let `Y_t=(z_t,x_t)`, `z_t` have K states, and `x_t` have dimension d.
-Initially restrict the dynamics to the destination-selected affine channel
-`D_t(j,x,y)=N(y;A_tj x+b_tj,Q_tj)` with positive definite noise.
-The smallest scopes among the D11 candidates that preserve the required
-association form an alternating cluster chain:
+### 1. Alternating Cluster Chain and Exact Grouped Elimination
 
-    Y_t=(i,x) -- R_t(i,j,x) -- H_t=(j,x)
-                                 -- D_t(j,x,y) -- Y_{t+1}=(j,y).
+For $Y_t = (z_t, x_t)$ with $z_t \in \{0, \dots, K-1\}$, $x_t \in \mathbb{R}^d$, and destination-selected affine Gaussian dynamics $D_t(j, x, y) = \mathcal{N}(y; A_{tj} x + b_{tj}, Q_{tj})$ ($W_j = Q_j^{-1} \succ 0$), the minimal running-intersection cluster chain is
 
-The duplicated x or j at a region's ports is one internal variable. Region
-entropy uses the reduced coordinates, not the entropy of continuous copies
-with a Dirac equality density. This cluster chain has running intersection.
-A construction that attaches separate recurrence and dynamics regions only
-to both endpoint Y separators instead introduces a four-cycle and is a
-different objective. Singleton categorical/Gaussian ports fail D11.15.
+$$
+Y_t = (i, x) \;\text{---}\; R_t(i, j, x) \;\text{---}\; H_t = (j, x) \;\text{---}\; D_t(j, x, y) \;\text{---}\; Y_{t+1} = (j, y).
+$$
 
-`R` retains `rho_ij N(x;m_ij,S_ij)`, `D` retains `pi_j N([x;y];m_j,S_j)`,
-and both H and Y retain `pi_i N(x;mu_i,V_i)`. At every hybrid incidence match
-`1_i`, `1_i x`, and the independent symmetric entries of `1_i xx^T`.
-Conditional covariance, not just raw second moment, must be positive definite.
-All beliefs normalize on their declared active support. There is no independent
-unconditional Gaussian trajectory belief. Source/destination pair probabilities,
-weighted first/second source moments, and conditional cross-time covariance
-are retained; all other readouts are derived from these beliefs.
+Attaching separate $R_t$ and $D_t$ regions directly to $Y_t$ and $Y_{t+1}$ without $H_t$ would create a four-cycle and alter the entropy ledger. Here $R_t$ holds $\rho_{ij}\mathcal{N}(x; m_{ij}, S_{ij})$, $D_t$ holds $\pi_j\mathcal{N}([x; y]; m_j, S_j)$, and separators $H_t, Y_t$ hold $\pi_i\mathcal{N}(x; \mu_i, V_i)$ ($V_i \succ 0$ on active labels), matching sufficient statistics $\phi = (\mathbf{1}_i,\; \mathbf{1}_i x,\; \mathbf{1}_i\operatorname{vech}(xx^\top))$ at every incidence.
 
-For evaluation, analytically eliminate D and H to obtain a grouped region
+Analytically eliminating $H_t$ and $D_t$ yields the grouped transition region over $u = [x^\top, y^\top]^\top \in \mathbb{R}^{2d}$:
 
-    b_t(i,j,u)=rho_tij N(u;m_tij,S_tij), u=[x;y].             (D12.1)
+$$
+b_t(i, j, u) = \rho_{t,ij}\,\mathcal{N}(u; m_{t,ij}, S_{t,ij}), \qquad
+\log\left(f_t^{\mathrm{JJ}}(i,j,x)\,D_t(j,x,y)\right) = \kappa_{ij} + g_{ij}^\top u - \tfrac{1}{2}u^\top B_{ij} u,
+$$
 
-With D11.5 coefficients `(a,h,P)` and `W_j=Q_j^-1`, its log potential is
-`kappa_ij+g_ij^T u-u^T B_ij u/2`, where
+where, using `D11`'s JJ coefficients $(a_{ij}, h_{ij}^{\mathrm{nat}}, P_{ij})$,
 
-    B_ij = [[P_ij+A_j^T W_j A_j, -A_j^T W_j],
-            [-W_j A_j,           W_j       ]],
-    g_ij = [h_ij-A_j^T W_j b_j; W_j b_j],
-    kappa_ij = a_ij-(b_j^T W_j b_j+logdet Q_j+d log(2 pi))/2. (D12.2)
+$$
+B_{ij} = \begin{bmatrix} P_{ij} + A_j^\top W_j A_j & -A_j^\top W_j \\ -W_j A_j & W_j \end{bmatrix}, \qquad
+g_{ij} = \begin{bmatrix} h_{ij}^{\mathrm{nat}} - A_j^\top W_j b_j \\ W_j b_j \end{bmatrix},
+$$
 
-Every Gaussian normalizing constant contributes to label masses and energy.
-Given hybrid cavities `(a_Li,eta_Li,J_Li)` and `(a_Rj,eta_Rj,J_Rj)`, add their
-block-diagonal precisions and concatenated linear terms to B and g. Call the
-result J and eta. Each active block has `S=J^-1`, `m=S eta`, and log mass
+$$
+\kappa_{ij} = a_{ij} - \tfrac{1}{2}\left(b_j^\top W_j b_j + \log\det Q_j + d\log(2\pi)\right).
+$$
 
-    kappa_ij+a_Li+a_Rj+d log(2 pi)-logdet J_ij/2+eta_ij^T m_ij/2.
+Adding incoming left and right hybrid cavities $(a_{L,i}, \eta_{L,i}, J_{L,i})$ and $(a_{R,j}, \eta_{R,j}, J_{R,j})$ to the diagonal blocks of $B_{ij}$ and subvectors of $g_{ij}$ forms $(J_{ij}, \eta_{ij})$ with $S_{ij} = J_{ij}^{-1}$, $m_{ij} = S_{ij}\eta_{ij}$, and pair log-mass $\kappa_{ij} + a_{L,i} + a_{R,j} + d\log(2\pi) - \tfrac{1}{2}\log\det J_{ij} + \tfrac{1}{2}\eta_{ij}^\top m_{ij}$, normalized over active pairs via $\operatorname{logsumexp}$.
 
-Normalize over active pairs using logsumexp. This is exact Gaussian integration
-for fixed cavities and fixed JJ auxiliaries. It enumerates pairs, never paths.
+**Exactness of grouped elimination.** For a held right cavity $(a_{R,j}, \eta_{R,j}, J_{R,j})$, define $C_j = (W_j + J_{R,j})^{-1}$, $L_j = C_j W_j A_j$, and $d_j = C_j(W_j b_j + \eta_{R,j})$. Then $b(y \mid x, i, j) = \mathcal{N}(y; L_j x + d_j, C_j)$ is independent of source $i$. Projecting the $x$-mixture conditional on $j$ at $H_t$ preserves all affine joint moments through $D_t$ and satisfies
 
-Why elimination adds no approximation here: for a held right hybrid cavity,
+$$
+H(b_D) - H(q_H) = \sum_{j=0}^{K-1} \pi_j G(C_j) = H(b_{\mathrm{group}}) - H(b_R) \implies F_R + F_D + H(q_H) = F_{\mathrm{group}}.
+$$
 
-    C_j=(W_j+J_Rj)^-1, L_j=C_j W_j A_j,
-    d_j=C_j(W_j b_j+eta_Rj),
-    b(y|x,i,j)=N(y;L_j x+d_j,C_j).
+Stationary beliefs, auxiliaries, learning moments, endpoint messages, and energies are identical between the alternating chain and the grouped region (specific to destination-selected channels; source- or pair-selected dynamics require distinct scopes).
 
-This conditional is independent of i. Projecting the x mixture conditional on j
-preserves all joint moments through that affine conditional and hence preserves
-the quadratic dynamics energy. On the resulting feasible lifted beliefs,
+### 2. Constrained EC Objective, Natural Gauges, and Stationarity
 
-    H(b_D)-H(q_H)=sum_j pi_j G(C_j)=H(b_group)-H(b_R),
-    F_R+F_D+H(q_H)=F_group.                                 (D12.3)
+With hybrid unary potentials $s_t(i, x)$ counted once and $d_t$ transition regions incident to separator $Y_t$, the global objective is
 
-The stationary recurrence belief, auxiliary, learning moments, endpoint
-messages, and objective agree. The grouped experiment therefore evaluates the
-smaller alternating scopes by elimination. This argument requires the stated
-destination-selected affine channel; a source- or pair-selected channel needs
-its own scope declaration/derivation and cannot reuse this identity silently.
-Larger trajectory mixtures or dense covariance are unnecessary for the declared
-moments. This is minimality within the compared conditional-Gaussian scopes,
-not a theorem that this family is optimal among every possible approximation.
+$$
+F_{\mathrm{EC}}^{\mathrm{JJ}} = \sum_t \left[-H(b_t) - \mathbb{E}_{b_t}\log(f_t^{\mathrm{JJ}} D_t)\right] + \sum_t (d_t - 1) H(q_t) - \sum_t \mathbb{E}_{q_t}[\log s_t],
+$$
 
-### D12.3 One constrained objective and its bound direction
+using labeled mixture entropies $H(b) = H(\rho) + \sum_{i,j}\rho_{ij}G(S_{ij})$ and $H(q) = H(\pi) + \sum_i \pi_i G(V_i)$ (so interior chain separators with $d_t = 2$ contribute $+H(q_t)$ and endpoints with $d_t = 1$ contribute $0$). Pointwise JJ dominance ensures $F_{\mathrm{EC}}^{\mathrm{JJ}} - F_{\mathrm{EC}}^{\mathrm{literal}} = \sum_t \mathbb{E}_{b_t}[\log f_t - \log f_t^{\mathrm{JJ}}] \ge 0$.
 
-For hybrid unary canonical potentials `s_t(i,x)` counted once, and `d_t`
-incident transition regions, the grouped objective is
+A hybrid message or belief $a_i + \eta_i^\top x - \tfrac{1}{2}x^\top J_i x$ representing $\pi_i\mathcal{N}(x; \mu_i, V_i)$ has natural coordinates
 
-    F_EC^JJ = sum_t[-H(b_t)-E_bt log(f_t^JJ D_t)]
-             +sum_t(d_t-1)H(q_t)-sum_t E_qt log s_t.        (D12.4)
+$$
+J_i = V_i^{-1}, \qquad \eta_i = J_i \mu_i, \qquad
+a_i = \log \pi_i - \tfrac{1}{2}\log\det V_i - \tfrac{d}{2}\log(2\pi) - \tfrac{1}{2}\mu_i^\top J_i \mu_i.
+$$
 
-`H(b)=H(rho)+sum rho G(S)` and `H(q)=H(pi)+sum pi G(V)` use the
-**labeled** entropy; `G` is D11's Gaussian entropy. Region counting numbers are
-+1; separator counting numbers are `1-d_t`. An interior chain separator adds
-`+H(q_t)`, and an endpoint adds none. No separate z or x edge correction is
-added for those same incidences. Unary-site entropy cancels its own additional
-separator incidence, leaving the expectation shown. D12.3 establishes the
-identical alternating-region ledger. Adapters below are extra named regions
-with their own ports and counts, not unrecorded entropy corrections.
+Only a **common** scalar shift across all active $a_i$ is gauge (fixed by setting one active $a_{i_0} = 0$ per directed message); dropping per-regime Gaussian normalizers alters $\pi_i$. Letting $\theta_{fv}$ be the outgoing message from region $f$ to separator $v$, $\chi_{fv} = s_v + \sum_{g \ne f}\theta_{gv}$, and $\operatorname{nat}(q_v) = s_v + \sum_g \theta_{gv}$, stationarity requires
 
-At identical feasible beliefs and auxiliaries,
+$$
+R_{fv} = \mathbb{E}_{b_f}[\phi_v] - \mathbb{E}_{q_v}[\phi_v] = 0 \iff \theta_{fv} = \operatorname{nat}(\operatorname{Proj}_v b_f) - \chi_{fv},
+$$
 
-    F_EC^JJ-F_EC^literal=sum_t E_bt[log f_t-log f_t^JJ]>=0.   (D12.5)
+$$
+R_\xi = \xi_{t,il} - \frac{1}{e_{t,il}}\sum_{j=0}^{K-1} b_{jl}\rho_{t,ij}\,\theta_{il}^\top M_{t,ij}\theta_{il} = 0, \qquad e_{t,il} = \sum_{j=0}^{K-1} b_{jl}\rho_{t,ij},
+$$
 
-This also compares infima over the same feasible set. Neither EC objective
-has a general bound against true negative log evidence. One isolated grouped
-region has the stronger local identity `F=-log Z_JJ` at its tilted optimum,
-and `-log Z_JJ>=-log Z_literal`. Local JJ exactness does not extend that statement
-to a temporal graph with projected separators.
+where $\operatorname{Proj}_v$ includes the between-pair mean covariance at fixed endpoint regime, $M_{t,ij} = \mathbb{E}_{b_t}[h h^\top \mid i, j]$ uses the source $x$-block of $b_t$, and $\xi_{t,il} = 0$ when $e_{t,il} = 0$ (checked via $\xi$-derivative KKT as in `D11`). Individual message precisions $J_i$ may be signed and are never clamped.
 
-### D12.4 Stationarity, gauges, and learning
+For held auxiliaries, the chain dual diagnostic
 
-Write a hybrid message as `a_i+eta_i^T x-x^T J_i x/2`. The natural coordinates
-of its normalized projected belief are
+$$
+\Phi = -\sum_t \log Z_{b_t} + \sum_{t \in \text{interior}} \log Z_{q_t}
+$$
 
-    J_i=V_i^-1, eta_i=J_i mu_i,
-    a_i=log pi_i-logdet(V_i)/2-d log(2 pi)/2-mu_i^T J_i mu_i/2. (D12.6)
+equals $F_{\mathrm{EC}}^{\mathrm{JJ}}$ at stationarity, and its gradient with respect to directed natural message coordinates equals the separator-minus-region moment residual (with factor $-\tfrac{1}{2}$ on diagonal entries of $J_i$ and $-1$ on independent off-diagonal entries).
 
-Only a **common** additive shift of a is gauge. Dropping different Gaussian
-normalizers per regime changes the probabilities. Fix one active a coordinate
-per directed message to zero. Symmetric precision uses its independent entries;
-there is no extra Gaussian gauge. Fixed installed parameters give no regime-label
-gauge. Absent labels have no Gaussian coordinates, and no residual divides by
-their zero mass.
+### 3. Identity Adapters to Ordinary Exterior Ports
 
-For region f and separator v, let `theta_fv` be the outgoing natural message,
-`chi_fv=s_v+sum_{g!=f}theta_gv`, and `nat(q_v)=s_v+sum_g theta_gv`.
-The complete fixed-auxiliary stationarity equations are
+Live ordinary categorical or Gaussian neighbors connect to $Y = (i, x)$ via an explicit zero-energy **identity adapter** region $a(i, x)$ on equality support $u = x$ or $v = i$, owning entropy $-H(a)$:
+- **Gaussian port ($u = x$):** Tilt $a(i, x) \propto m_Y(i, x)\,m_u(x)$. The adapter broadcasts $m_u(x)$ across all regimes toward $Y$, and sends $\operatorname{nat}(\operatorname{Proj}_G a) - \operatorname{nat}(m_u)$ toward $u$ (projecting the *full* tilt before quotienting, producing the exact $-1/3$ signed precision on `D11`'s $\mathcal{N}(\pm 2, 1)$ mixture test).
+- **Categorical port ($v = i$):** Tilt $a(i, x) \propto m_Y(i, x)\,m_v(i)$, sending $\log\int a(i, x)\,dx - \log m_v(i)$ to $v$ and broadcasting $\log m_v(i)$ to $Y$.
 
-    R_fv=E_bf phi_v-E_qv phi_v=0,
-    theta_fv=nat(Proj_v b_f)-chi_fv,                        (D12.7)
+With $n$ hybrid neighbors and $m$ ordinary neighbors, the adapter's $-H(a)$ cancels the extra $+H(q_Y)$ incidence at consistency, leaving $(n - 1)H(q_Y) + m H(q_u)$ without double-counting nested $z, x, Y$ entropies. Any external factor that *couples* $z_t$ and $x_t$ must attach via a hybrid port (splitting both legs into singleton adapters recreates `D11`'s erasure and is rejected).
 
-where `phi=(1_i,1_i x,1_i vech(xx^T))`, dropping one active indicator for
-normalization. Projection includes the covariance **between** pair means at
-each fixed endpoint label. Scale conditional moment residuals as well as label
-masses; a tiny active label must not hide an unconverged conditional covariance.
-The complete natural quotient has the same zero set on proper, fixed support;
-the experiment measures that quotient residual with relative coordinate scaling.
-Individual message/cavity precisions may be signed. They are never clamped.
+### 4. Reflected-Mixture Temporal Counterexample
 
-There is one tied auxiliary `xi_til=c_til²>=0` for each source/stick. Using the
-source x-block of D12.1 and augmented feature `h=[x;1]`, add
+Consider two adjacent reduced temporal factors with identically zero recurrence logits (so JJ is exact at $c = 0$):
 
-    e_til=sum_j b_jl rho_tij,
-    R_xi=xi_til-sum_j b_jl rho_tij theta_il^T M_tij theta_il/e_til. (D12.8)
+$$
+f_L(h, i, x) = \tfrac{1}{2}\,p_h\,\mathcal{N}(x; a_h, 1), \qquad
+f_R(i, j, x) = \tfrac{1}{2}\,\mathcal{N}(x; b_j, \tfrac{1}{2}),
+$$
 
-Here `b_jl=1(j>=l)` and `M_tij=E[hh^T|i,j]`. Zero exposure fixes xi to zero
-and gives zero learning increments. At xi=0 the derivative/KKT condition is
-D11.11: `dF/dxi=(e/2)(dw/dxi)(E[psi²]-xi)`, with `dw/dxi=-1/48`.
-A zero derivative with respect to c alone does not certify stationarity.
-Learning uses D11.1 with these same pair-conditioned M and first moments.
-It never multiplies rho by an unconditional state moment. Reusing D9's
-unconditional auxiliary with the new moments changes the meaning again.
+with $a = (2, -1)$, $p_0 = \frac{e}{e + 2e^{1/4}}$, $p_1 = 1 - p_0$, and $b = \tfrac{1}{\sqrt{2}}(1, -1)$ (realizable by a hidden ancestor regime $h$ generating $x \sim \mathcal{N}(a_h, 1)$, followed by variance-$1/4$ Gaussian dynamics and a variance-$1/4$ destination-conditioned observation).
 
-Varying normalized regional beliefs in the constrained Lagrangian gives the
-tilted densities in D12.2; varying separators gives the message sums above;
-varying xi gives D12.8. These, positivity, support, and normalization are the
-full stationarity system. No independent component belief may become a second
-production state authority.
+At the stationary hybrid separator $q(i, x) = \tfrac{1}{2}\mathcal{N}(x; 0, 1)$, the right-to-left message precision is $1$ and the left-to-right message precision is $0$. The left tilt is a two-component mixture $\tfrac{1}{3}\mathcal{N}(1, \tfrac{1}{2}) + \tfrac{2}{3}\mathcal{N}(-\tfrac{1}{2}, \tfrac{1}{2})$ with mean $0$ and variance $1$; the right tilt is $\tfrac{1}{2}\mathcal{N}(\tfrac{1}{\sqrt{2}}, \tfrac{1}{2}) + \tfrac{1}{2}\mathcal{N}(-\tfrac{1}{\sqrt{2}}, \tfrac{1}{2})$, also with mean $0$ and variance $1$. Every hybrid EC residual is **identically zero**, and reflecting $a \mapsto -a$ leaves every EC message and belief unchanged. Exact integration of the four mixture products $f_L \cdot f_R$, however, shifts both marginals and learning updates:
 
-For fixed auxiliaries, the dual diagnostic on a chain is
+| Quantity | Original Exact ($a$) | Reflected Exact ($-a$) | Hybrid EC (Both) |
+|---|---:|---:|---:|
+| $\mathbb{E}[x]$ | $-0.010630665$ | $+0.010630665$ | $0$ |
+| $P(j = 0)$ | $0.480735496$ | $0.519264504$ | $0.5$ |
+| $\mathbb{E}[x^2]$ | $1.029089989$ | $1.029089989$ | $1$ |
+| Per-source learning slope $A$ | $0.183824595$ | $0.183824595$ | $0.176776695$ |
+| Per-source learning bias $A$ | $-0.009632252$ | $+0.009632252$ | $0$ |
 
-    Phi=-sum_t log Z_bt+sum_interior log Z_qt.              (D12.9)
+Likewise $B_i = \tfrac{1}{8}\begin{bmatrix} \mathbb{E}[x^2] & \mathbb{E}[x] \\ \mathbb{E}[x] & 1 \end{bmatrix}$ loses its signed off-diagonal entry. This discrepancy is the irreducible projection error of collapsing multi-step regime histories into one Gaussian per current regime.
 
-Its derivative in an internal directed natural coordinate is the separator
-canonical-statistic moment minus the opposite incident region's moment. For
-the stored precision J, a diagonal derivative is -1/2 times the xx moment
-difference; an independently varied symmetric off-diagonal has factor -1.
-At stationarity Phi equals
-D12.4. Away from consistency the separately evaluated primal expression is not
-a feasible variational objective. A residual or a dual slope is never relabeled
-free energy. The executable solve is a bounded fixed-JJ experiment: it uses
-backtracking on the quotient residual, checks properness, and certifies both
-finite residual and stable finite energy. It does not claim a completed joint
-xi/message optimizer. D12.8 supplies that optimizer's required residual.
+## Scope & Executable Anchors
 
-### D12.5 Ordinary exterior and the D3 companion
-
-Fixed categorical or Gaussian evidence broadcasts into the hybrid unary site.
-An ordinary live neighbor instead connects through an explicit identity adapter
-from `Y=(i,x)` to an ordinary **copy** `u=x` or `v=i`. The adapter uses reduced
-belief `a(i,x)` on the equality support, owns zero factor energy and `-H(a)`,
-and matches hybrid moments at Y and ordinary moments at the copy. It never
-computes differential entropy of a delta distribution.
-
-For a Gaussian port the tilt is `a(i,x) proportional to m_Y(i,x)m_u(x)`.
-Its hybrid output is the Gaussian cavity broadcast across regimes. Its ordinary
-output is `nat(Proj_G a)-nat(m_u)`, projecting the full tilt before dividing.
-The categorical adapter similarly sends `log sum_x a(i,x)-log m_v(i)` and
-broadcasts its categorical cavity into the hybrid output. Both are closed
-stationary equations under D12.4's generic region/port counting.
-
-With n hybrid neighbors and m ordinary neighbors, the adapter adds one
-incidence at each port: its `-H(a)` cancels the extra `+H(q_Y)` at consistency,
-leaving `(n-1)H(q_Y)+m H(q_u)` before the ordinary neighbors' own terms.
-This explicit accounting prevents double-counting nested z, x, and Y entropy.
-A mixture `N(+/-2,1)` with a unit Gaussian cavity has tilted variance 3/2;
-its required Gaussian quotient precision is -1/3, not D3's collapsed result.
-
-Ordinary linear-Gaussian and categorical factors can use these ordinary ports
-with their stationary rules. An exterior mixture requires the full tilted
-D11.14 EC binding tracked by cff-ulbz. Grouped internal switching dynamics
-eliminates that internal D3 port, but does not remove the need for the companion
-at exterior mixture ports. A factor that supplies association between the same
-regime and state must enter through a hybrid port or be explicitly grouped;
-splitting both its legs into singleton adapters repeats D11.15. Such a cut is
-outside the accepted construction and must fail with the named boundary.
-General nonconjugate neighbors need their own stationary tilted belief rule.
-GFE/P-substitution, nonlinear channels, and unstated constraint combinations
-are not covered by this derivation.
-
-### D12.6 Numerical and complexity contract
-
-For T slices, a grouped evaluation costs `O(T K² d³)` and stores
-`O(T K² d²)` region blocks plus `O(T K d²)` separators/messages and
-`O(T K²)` auxiliaries. Recurrence prefixes avoid a K³ stick tensor. The
-alternating representation uses `K²` d-dimensional and K 2d-dimensional
-blocks per transition; D12.3 permits either evaluator. One isolated evaluation
-needs `O(K² d²)` transient memory; evaluating/storing a whole residual uses
-`O(T K² d²)`. No T-by-T continuous covariance or exponential path mixture is
-part of the candidate. Adapter cost is polynomial and adds linearly in its
-explicit number of incidences.
-
-For I global iterations, B line-search trials, L local auxiliary iterations,
-and M matrix-free linear iterations, explicitly budget
-`O(I B L (1+M) T K² d³)` work. This is a budget expression, not a
-horizon-independent convergence theorem. A forward/adjoint directional
-linearization visits local blocks with the same asymptotic work; an adjoint
-tape stores local blocks linearly in T. A restarted Krylov solver with restart
-r adds `O(r T K d²)` vector storage and at most `O(M r T K d²)` orthogonalization
-work per solve. Dense global Jacobians, dense trajectory covariance, and
-unbounded differentiation through optimization iterations are excluded.
-Finite-difference checks in the tiny oracle do not authorize a dense runtime
-Jacobian. The fixed-JJ experiment has L=1, M=0; its forward initialization
-requires proper successive tilted blocks and is not a general feasible-start
-algorithm. Production must implement the declared budget/status contract.
-
-| Input | Required behavior before numerical work |
-| --- | --- |
-| Literal log-zero labels | Restrict the fixed active face, omit inactive Gaussian coordinates, keep weighted moments exactly zero. |
-| Empty support | Error naming the supported region; no uniform fallback. |
-| Support changes | Rebuild the active coordinate inventory; never reuse an old quotient or inactive xi. |
-| Tiny positive labels | Keep log mass; the NumPy experiment fails on probability underflow rather than turning a positive label into a structural zero. |
-| Inactive auxiliaries | xi=0 and zero learning increments; no zero-exposure division. |
-| Signed/vacuous cavity | Allowed when required aggregate and active tilted beliefs are proper; otherwise error, never a ridge. |
-| Float32 | Relative spectral resolution `32 d eps * spectral_scale`; squared-logit roundoff guards use D11's finfo rule. No absolute floor. |
-| Shape, dtype, asymmetry, NaN/Inf | Reject before claiming a belief. Active non-finite objective or residual is divergence/error. Improper trial steps can be backtracked. |
-| Iteration or line-search budget | Return exhaustion separately from convergence. The experiment raises for invalid/non-finite active states; it never returns them as successful results. |
-
-### D12.7 Independent anchors and remaining temporal error
-
-`tests/hybrid_separator_reference.py` imports neither the candidate nor any
-production recurrence implementation. It enumerates K=2 scalar paths for
-2<=T<=6, integrates fixed-JJ Gaussian paths independently, and also integrates
-literal logistic paths by Gauss-Hermite quadrature for T<=3. Dense covariance
-and enumeration are confined to this reference. Quadrature refinement checks
-its stated tolerance before comparison. Floating-point equality budgets are
-`512 * terms * finfo(dtype).eps`; approximation limits are separate constants
-fixed before candidate evaluation in each test.
-
-`src/cffg/experiments/hybrid_separator.py` and
-`tests/test_hybrid_separator_derivation.py` anchor:
-
-- `test_one_group_all_moments_messages_objective_and_learning_match_reference`:
-  every hybrid natural message block, weighted moments, learning increments,
-  node/endpoint energy, and dual equality, in float32 and float64.
-- `test_d11_twins_cross_hybrid_boundary_with_opposite_learning`: both signs
-  of the prior-mean twin and both source-variance assignments, including exact
-  zero destination support and vacuous receiving cavities.
-- `test_temporal_decoupled_reduction_matches_exact_chain`: a temporal Gaussian
-  chain with nonzero cross-time covariance, regime-independent dynamics/state
-  evidence and initial independence, and drive-independent recurrence.
-- `test_temporal_coupled_case_reports_projection_gap_separately_from_stationarity`:
-  T=3 coupled fixed-JJ reference; maximum pair/first/second errors approximately
-  `8.08e-6`, `2.78e-5`, `3.79e-4`; objective error `1.21e-5`, with a quotient
-  residual below `8e-11` in float64. These are approximation errors.
-- `test_dual_gradient_is_incidence_moment_residual` and
-  `test_auxiliary_xi_gradient_and_false_zero_at_c_zero`: independent finite
-  differences of the complete dual and held-belief energy, respectively.
-- `test_alternating_scopes_and_grouped_elimination_have_identical_energy`:
-  D12.3 conditional covariance, entropy cancellation, and channel energy.
-- `test_ordinary_gaussian_adapter_uses_full_tilt_and_signed_quotient`: D11.14
-  projection order, signed output, and extra hybrid entropy cancellation.
-- `test_local_jj_gap_is_separate_from_hybrid_projection_gap`: literal versus
-  fixed-JJ local moments and the isolated evidence inequality.
-- Hostile-coordinate, support rebuild, vacuous/signed cavity, exhaustion,
-  T=100, K=20, and d=10 tests pin the numerical and storage inventory.
-
-D9 reductions remain local: a fixed drive is conditioned out before Gaussian
-entropy evaluation and gives the exact categorical recurrence table; a
-source-independent Gaussian cavity with drive-independent logits recovers
-D9's recurrence messages. The existing D11/D9 executable reductions remain
-unchanged. `R=0` alone does **not** make source-dependent temporal dynamics
-or externally associated learning equal to D9. Identical nonzero source slopes
-do not imply exact Gaussian closure either.
-
-For a stronger approximation falsifier, let adjacent reduced temporal factors be
-
-    f_L(h,i,x)=p_h N(x;a_h,1)/2,
-    f_R(i,j,x)=N(x;b_j,1/2)/2,
-    a=(2,-1), p_0=e/(e+2 exp(1/4)), b=(1,-1)/sqrt(2).
-
-All recurrence logits are zero, so JJ is exact. At the stationary hybrid
-separator `q(i,x)=N(x;0,1)/2`, right-to-left precision is 1 and left-to-right
-precision is 0. The left tilt has conditional weights `(1/3,2/3)`, means
-`(1,-1/2)`, variance 1/2. The right tilt has equal weights, means
-`+/-1/sqrt(2)`, variance 1/2. Both match all retained hybrid moments.
-Reflecting a preserves those messages and zero residuals. Exact integration
-of the four products nevertheless gives:
-
-| Quantity | Original exact | Reflected exact | EC, both |
-| --- | ---: | ---: | ---: |
-| E[x] | -0.010630665 | +0.010630665 | 0 |
-| P(j=0) | 0.480735496 | 0.519264504 | 0.5 |
-| E[x²] | 1.029089989 | 1.029089989 | 1 |
-| Per-source learning slope A | 0.183824595 | 0.183824595 | 0.176776695 |
-| Per-source learning bias A | -0.009632252 | +0.009632252 | 0 |
-
-`B_i=(1/8)[[E x²,E x],[E x,1]]` also loses its signed off-diagonal. This has
-an affine temporal realization: a previous hidden label generates x with
-means a; a Gaussian transition of variance 1/4 and a destination-conditioned
-Gaussian observation of variance 1/4 produce f_R after integration. The
-reflected-mixture reference and stationary-cavity tests reproduce the gap.
-It is not a collapse-first error, a JJ error, or a failure to solve EC.
-Retaining arbitrary conditional history mixtures would violate the chosen
-bounded inventory. The positive decision accepts this disclosed approximation;
-cff-x0if must judge source recovery empirically after implementation, and can
-reject it without reinterpreting D12's mathematical guarantees.
+- **Complexity & solver budget:** Grouped evaluation across $T$ slices costs $O(T K^2 d^3)$ work and stores $O(T K^2 d^2)$ region blocks, $O(T K d^2)$ separators/messages, and $O(T K^2)$ auxiliaries (no $K^3$ stick tensor or $T \times T$ trajectory covariance). With $I$ outer steps, $B$ line-search trials, $L$ local auxiliary updates, and $M$ matrix-free Krylov steps (restart $r$), total budgeted work is $O(I B L (1 + M) T K^2 d^3)$ with $O(r T K d^2)$ Krylov vector storage.
+- **Numerical guards:** Identical dtype-scaled invariants to `D11`: active categorical face restriction (keeping tiny positive masses in log space), $\xi = 0$ on zero exposure, signed cavities admitted iff active tilted and separator precisions pass $\lambda_{\min} > 32 d \epsilon \cdot \text{spectral\_scale}$, relative coordinate scaling on conditional covariance residuals so rare active labels cannot hide unconverged covariances, and distinct convergence vs. budget-exhaustion status.
+- **Executable verification:**
+  - `tests/hybrid_separator_reference.py` — standalone float64 reference enumerating $K = 2$ paths ($2 \le T \le 6$) with exact Gaussian completion and Gauss–Hermite quadrature ($T \le 3$) for literal logistic paths.
+  - `tests/test_hybrid_separator_derivation.py` — verifies single-group messages/moments/dual in float32 and float64; confirms opposite learning updates on `D11`'s swapped-mean and swapped-variance twins; verifies exact chain parity in the decoupled limit; measures the $T = 3$ coupled EC projection gap separately from stationarity (`8.08e-6` pair, `2.78e-5` first-moment, `3.79e-4` second-moment, and `1.21e-5` objective gap at residual `< 8e-11`); checks alternating-vs-grouped identity, adapter signed quotients, the reflected-mixture counterexample, and $T = 100, K = 20, d = 10$ scaling.

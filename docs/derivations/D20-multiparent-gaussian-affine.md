@@ -1,107 +1,79 @@
 [← Back to Derivations Index](README.md)
 
-# D20. Affine Gaussian conditionals with separate parent edges
+# D20 — Multi-Parent Affine Gaussian Conditionals and Mixtures
 
-### Eliminating each incoming cavity
+| Field | Summary |
+|---|---|
+| **Status** | **Shipped Runtime** |
+| **Target Factor / Surface** | `gaussian_affine`, `gaussian_affine_mixture` |
+| **Objective / Bound Contract** | `gaussian_affine`: exact Gaussian messages & BFE ($-\log Z$) on trees (including singular/vacuous faces); `gaussian_affine_mixture`: local [D3](D03-gaussian-mixtures.md) moment projection |
+| **Code & Test Anchors** | `tests/test_multiparent_gaussian.py` |
 
-Write the model as $H x=b+e$, with $H=[I,-A_1,\ldots,-A_m]$ and
-$e\sim N(0,R)$. The incoming information message on role $i$ has precision
-$L_i$ and natural vector $a_i$. To send to role $i$, sum the contributions
-of all *other* roles in the output space. With proper incoming messages
-these are $h_j=H_j L_j^{-1}a_j$ and $C_j=H_j L_j^{-1}H_j^T$. Let
-$d_i=b-\sum_{j\ne i}h_j$ and $S_i=R+\sum_{j\ne i}C_j$. Integration
-gives the outgoing precision $H_i^T S_i^{-1} H_i$ and natural vector
-$H_i^T S_i^{-1}d_i$. An observed child contributes its value and zero
-covariance. A missing child contributes no likelihood to any parent. The
-child's cavity prediction still uses every parent. Exclusive prefix and
-suffix sums avoid subtracting a strong recipient from its own aggregate.
+## Plain-English Intuition
 
-A vacuous Gaussian remains flat along its unobserved directions. Diagonalize
-each incoming precision in scale-balanced coordinates. Its positive axes
-still give $h_j,C_j$. Stack the images of the remaining null axes into
-$B$, normalizing their columns and retaining their scales in the determinant.
-With $S=LL^T$, whiten by $L^{-1}$. Define $P$ as the orthogonal projector
-onto the range of $L^{-1}B$. The residual precision becomes
-$W=L^{-T}(I-P)L^{-1}$. An incoming flat axis with a linear natural
-parameter $g$ requires a common tilt $t$ satisfying $B^Tt=g$. Incompatible
-tilts have no finite convolution. Completing the noise square gives the
-outgoing residual natural vector $W(d_i+S_i t)-t$. Pull it back with
-$H_i^T$. When a parent has no information, only directions its transform
-can move freely lose precision. For instance a flat parent controlling the
-first sensor coordinate leaves an independent second coordinate informative.
+Assembling a joint precision matrix over a $p$-dimensional child and $m$ continuous parents of width $d$ costs $O(m^3 d^3)$ work. Instead, `D20` projects every parent's incoming cavity directly into the $p$-dimensional child innovation space and combines them via **exclusive prefix and suffix sums**. All matrix factorizations stay $p \times p$, reducing local work to $O(m d^3)$ and storage to $O(m d^2)$ while preventing a high-precision incoming parent from numerically erasing its own outgoing message during cavity subtraction.
 
-### Node energy
+Two structural extensions complete the rule:
+1. **Exact partial-information propagation along vacuous axes.** When one or more parents carry flat (zero-precision) directions, a whitened QR/SVD nullspace projector annihilates precision *only* along the output subspace those free parent axes actually sweep — so an uninformative parent controlling sensor coordinate 1 leaves an independent coordinate 2 fully informative.
+2. **Factored categorical regime selectors (`gaussian_affine_mixture`).** Attaching $s_1, \dots, s_S$ discrete regime selectors via private Gaussian effects collapsed locally by [D3](D03-gaussian-mixtures.md) moment matching scales linearly as $O\!\left(d^3\sum_j K_j\right)$ rather than exploding into $\prod_j K_j$ cross-combinations.
 
-For the ledger, include all roles in $h,S,B,W,t$ and set
-$v=W(b-\sum h_j+St)-t$. Let $p$ be the dimension of the child and $N$ the
-number of integrated continuous coordinates, omitting a clamped child.
-Write $J$ for the joint precision of the tilted local belief. Differentiating
-the Gaussian normalizer in $b$ gives the innovation mean $-Rv$ and
-covariance $R-RWR$. Combining $-H(q)$ with the expected negative log
-conditional therefore gives
+## Formal Derivation & Update Rules
 
-$$
-F_a=\tfrac12[(p-N)(1+\log 2\pi)+\log|R|+\log|J|
-             -\operatorname{tr}(RW)+v^T Rv].
-$$
+### 1. Output-Space Cavity Elimination and Nullspace Projection (`gaussian_affine`)
 
-The determinant lemma eliminates the proper incoming axes, and a Schur
-complement eliminates the free ones. In their eigen-coordinates
-$|R|\,|J|$ equals the product of the positive incoming eigenvalues times
-$|S|\,|B^T S^{-1} B|$, with the squared coordinate-change determinant
-restored when returning to the physical units. For proper inputs the
-last determinant is one. On a singular face its factors are the nonzero
-eigenvalues of $L^{-1}BB^T L^{-T}$. If their number is smaller than the
-number of free incoming coordinates, the combined belief is improper and
-the node energy is infinite. Numerically, QR compresses the null-direction
-equations and their tilts together as each parent enters the sum. An SVD of
-the whitened design determines rank using a dtype-relative tolerance on
-singular values before they are squared. This preserves resolvable,
-nearly parallel directions in float32. A roundoff bound on each
-matrix-vector product identifies null axes annihilated by their transform.
-All solves and compressed designs use output-size matrices.
-For $m$ equal-width, $d$-dimensional parents, the local computation uses
-$O(m d^3)$ arithmetic and $O(m d^2)$ storage. The standard edge entropy
-corrections give $-\log Z$ on linear Gaussian trees.
+Write the multi-parent linear-Gaussian conditional $y = b + \sum_{i=1}^m A_i x_i + e$, $e \sim \mathcal{N}(0, R)$ ($R \succ 0$), compactly as $H x = b + e$ with $H = [I, -A_1, \dots, -A_m]$ and role index $j \in \{0, \dots, m\}$ ($j = 0$ for child $y$). Let role $j$ supply incoming natural cavity $(a_j, L_j)$.
 
-### Independent selector effects
+- **Proper incoming cavities ($L_j \succ 0$):** Project each role into child output space via $h_j = H_j L_j^{-1} a_j$ and $C_j = H_j L_j^{-1} H_j^\top$. Forming exclusive sums over $j \ne i$ via prefix and suffix sweeps gives
+  $$
+  d_i = b - \sum_{j \ne i} h_j, \qquad S_i = R + \sum_{j \ne i} C_j, \qquad
+  L_{\mathrm{out}, i} = H_i^\top S_i^{-1} H_i, \qquad a_{\mathrm{out}, i} = H_i^\top S_i^{-1} d_i.
+  $$
+  A clamped (observed) child supplies its observed value with zero covariance; a missing unobserved child contributes zero likelihood to parents while still receiving the full multi-parent predictive cavity.
 
-A factored hybrid declares a private Gaussian effect $u_j$ for each selector
-$s_j$, with $p(u_j\mid s_j=k)=N(m_{jk},V_{jk})$. The child conditional is
-$N(y;b+\sum_i A_i x_i+\sum_j D_j u_j,R)$. The shared continuous transforms
-are fixed. Applying D3 locally to each effect uses the incoming selector
-weights $w_{jk}$ to send the Gaussian with moments
+- **Vacuous or partially unanchored cavities ($L_j \succeq 0$):** Diagonalize each $L_j$ in scale-balanced coordinates. Positive-eigenvalue axes contribute to $(h_j, C_j)$ as above; null axes map through $H_j$ into normalized columns of an output-space matrix $B$ (retaining column scale factors for the determinant) with linear natural tilts $g$. Finite integration requires a consistent common tilt $t$ solving $B^\top t = g$ (incompatible tilts yield an infeasible/infinite integral). Factoring $S_i = L L^\top$ and letting $P$ denote the orthogonal projector onto $\operatorname{Range}(L^{-1} B)$, define the projected residual precision $W_i = L^{-\top}(I - P)L^{-1}$. Completing the square yields the exact outgoing natural pair:
+  $$
+  L_{\mathrm{out}, i} = H_i^\top W_i H_i, \qquad
+  a_{\mathrm{out}, i} = H_i^\top\!\left[W_i(d_i + S_i t) - t\right].
+  $$
+
+### 2. Node Free Energy and SVD Rank Invariants
+
+Including *all* roles $j \in \{0, \dots, m\}$ in $(h, S, B, W, t)$, set $v = W\big(b - \sum_j h_j + S t\big) - t$. Let $p = \dim(y)$, $N$ be the total number of integrated continuous coordinates (omitting a clamped child), and $J$ be the joint precision of the tilted local belief. Differentiating the Gaussian log-normalizer in $b$ yields innovation mean $-R v$ and innovation covariance $R - R W R$; combining $-H(q)$ with the expected negative log-conditional gives
 
 $$
-\bar m_j=\sum_k w_{jk}m_{jk},\qquad
-\bar V_j=\sum_k w_{jk}[V_{jk}+(m_{jk}-\bar m_j)(m_{jk}-\bar m_j)^T].
+F_a = \tfrac{1}{2}\left[(p - N)(1 + \log 2\pi) + \log\det R + \log\det J - \operatorname{tr}(R W) + v^\top R v\right].
 $$
 
-After this projection the affine update above supplies all forward and
-backward continuous messages, including a cavity likelihood $l_j(u)$ for
-each effect. The outgoing selector message at label $k$ is
-$\int N(u;m_{jk},V_{jk})\,l_j(u)\,du$. It uses D3's Gaussian evidence and
-keeps every exact-zero incoming selector weight excluded from its belief.
-For a proper Gaussian cavity with moments $(a,C)$ the score is proportional
-to $N(a;m_{jk},C+V_{jk})$. D3 also handles neutral cavities.
+**Output-sized determinant identity.** Applying the matrix determinant lemma to proper axes and a Schur complement to free axes in scale-balanced eigen-coordinates factors $|R|\,|J|$ into the product of positive incoming eigenvalues times $|S|\,|B^\top S^{-1} B|$ (restoring squared coordinate-scaling determinants when mapping back to physical units). For strictly proper inputs, $|B^\top S^{-1} B| = 1$. On singular faces, its factors are the nonzero eigenvalues of $L^{-1} B B^\top L^{-\top}$: if their count is strictly less than the number of free incoming coordinates, the tilted joint belief remains improper along an unanchored subspace and $F_a = +\infty$.
 
-The energy of the represented source factor is the central affine node
-term plus one D3 mixture node term and the internal Gaussian edge entropy
-for each effect. In each mixture node the tilted selector responsibilities
-are proportional to $w_{jk}$ times the outgoing selector score. The local
-energy is $\sum_k q_k[\log q_k+
-\mathrm{KL}(q(u\mid k)\Vert N(m_{jk},V_{jk}))]$. Original graph edges
-keep the usual entropy corrections. In plain English, each selector can shift
-and broaden the child distribution. Conditioning one selector integrates
-the other effects through their Gaussian summaries. The messages and ledger
-implement that specified projection. Exact enumeration of the physical
-mixture can give a different energy and different marginals. At fixed $d$,
-the component work and stored component parameters grow as $\sum_j K_j$.
-The respective matrix costs are $O(d^3)$ and $O(d^2)$ per component.
+**Float32-safe rank detection:**
+- Incremental QR compresses nullspace columns $B$ and tilt equations $g$ together as each parent enters the prefix/suffix sum.
+- Rank of $L^{-1} B$ is determined via SVD thresholding singular values *directly* against a dtype-relative tolerance before squaring — preserving resolvable, nearly parallel free directions in float32 that squaring into $B^\top S^{-1} B$ would flush below $\epsilon$.
+- Explicit matrix–vector roundoff bounds detect incoming null axes annihilated directly by $H_j$ ($H_j v = 0$).
 
-The executable authorities in `tests/test_multiparent_gaussian.py` cover a
-two-layer block posterior, rotated message algebra through a free direction,
-an improper unanchored cycle, exact selector zeros, the projected and physical
-mixture scores, 16 vector parents and 16 selectors. The rank regressions cover
-nearly parallel free directions in float32 and a transform that annihilates
-a null axis in float64.
+With standard $+H(q_e)$ interior Forney edge entropies, `gaussian_affine` recovers $-\log Z$ exactly on linear-Gaussian trees.
+
+### 3. Factored Categorical Selectors (`gaussian_affine_mixture`)
+
+`gaussian_affine_mixture` augments the multi-parent conditional with a private Gaussian effect $u_j$ for each discrete selector $s_j \in \{0, \dots, K_j - 1\}$, where $p(u_j \mid s_j = k) = \mathcal{N}(m_{jk}, V_{jk})$ and
+
+$$
+p(y \mid \{x_i\}, \{u_j\}) = \mathcal{N}\!\left(y;\; b + \sum_i A_i x_i + \sum_j D_j u_j,\; R\right).
+$$
+
+Applying [D3](D03-gaussian-mixtures.md) locally to each selector's incoming weights $w_{jk}$ collapses effect $u_j$ to the Gaussian message $\mathcal{N}(\bar{m}_j, \bar{V}_j)$:
+
+$$
+\bar{m}_j = \sum_{k=0}^{K_j-1} w_{jk} m_{jk}, \qquad
+\bar{V}_j = \sum_{k=0}^{K_j-1} w_{jk}\left[V_{jk} + (m_{jk} - \bar{m}_j)(m_{jk} - \bar{m}_j)^\top\right].
+$$
+
+Feeding these collapsed effect messages into §1's `gaussian_affine` elimination produces all continuous messages plus an outgoing cavity likelihood $l_j(u_j)$ for each effect. The outgoing categorical score to selector $s_j$ at label $k$ is $\int \mathcal{N}(u; m_{jk}, V_{jk})\,l_j(u)\,du$ (proportional to $\mathcal{N}(a_j^{\mathrm{cav}}; m_{jk}, C_j^{\mathrm{cav}} + V_{jk})$ when $l_j$ is proper with moments $(a_j^{\mathrm{cav}}, C_j^{\mathrm{cav}})$, using `D3`'s rank-aware evidence rule on neutral cavities and keeping exact structural zeros $w_{jk} = 0$ excluded).
+
+**Composite ledger.** The factor's free energy equals the central `gaussian_affine` node energy (§2) plus, for each selector $j$, the `D3` mixture node energy $\sum_k q_{jk}\!\left[\log q_{jk} + D_{\mathrm{KL}}\!\left(q(u_j \mid k)\,\|\,\mathcal{N}(m_{jk}, V_{jk})\right)\right]$ (with tilted responsibilities $q_{jk} \propto w_{jk}\int \mathcal{N}(m_{jk}, V_{jk})\,l_j\,du$) and the internal effect-edge correction $+H(q_{u_j})$. Component work and storage scale linearly as $O\!\left(d^3\sum_j K_j\right)$ and $O\!\left(d^2\sum_j K_j\right)$.
+
+## Scope & Executable Anchors
+
+- **Projection semantics:** `gaussian_affine_mixture` implements the factored `D3` moment projection across selectors; brute-force enumeration of all $\prod_j K_j$ physical mixture combinations defines a distinct unprojected posterior and evidence.
+- **Executable verification:**
+  - `tests/test_multiparent_gaussian.py` — verifies two-layer dense block posteriors, rotated message algebra across free/vacuous directions, improper unanchored loopy cycles ($F = +\infty$), exact zero-weight selector exclusion, projected vs. enumerated physical mixture scores, scaling to 16 vector parents and 16 categorical selectors, float32 nearly parallel free-direction SVD rank preservation, and float64 transform-annihilated null axes.

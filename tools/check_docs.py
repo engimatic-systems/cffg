@@ -155,7 +155,13 @@ def _strip_fences(text: str) -> str:
             continue
         if not in_fence:
             out.append(line)
-    return "\n".join(out)
+    cleaned = "\n".join(out)
+    # Strip display/inline LaTeX math and inline code spans so expressions like
+    # `$\bar{B}_u[z', z](\log q_w)$` are not mistaken for markdown links.
+    cleaned = re.sub(r"\$\$.*?\$\$", "", cleaned, flags=re.DOTALL)
+    cleaned = re.sub(r"`[^`\n]+`", "", cleaned)
+    cleaned = re.sub(r"\$[^$\n]+\$", "", cleaned)
+    return cleaned
 
 
 def check_links_and_examples(repo: Path = REPO) -> list[str]:

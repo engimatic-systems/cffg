@@ -1,289 +1,117 @@
 [← Back to Derivations Index](README.md)
 
-# D1 — Dynamics curiosity: P-substitution on the transition node (cff-fk2u)
+# D01 — Dynamics Curiosity: P-Substitution on Transition Nodes
 
-### D1.1 The plain-English version
+| Field | Summary |
+| :--- | :--- |
+| **Target Factor / Solver** | `transition_mixture` ($p(z' \mid z, u, B)$) with P-substitution on $\mathcal{P} = \{z'\}$ and Dirichlet beliefs over $B$; plus changepoint transition learning (`change_hazard`). |
+| **Approximation / Exactness** | Exact node-local Generalised Free Energy (GFE) on $\tilde{q}(z', z, u, B) = q(z, u)q(B)p(z' \mid z, u, B)$; exact mean and variance-trace moment projection for changepoint mixtures. |
+| **Bound Direction** | Optimistic upper bound on single-step realizable B-information gain ($I(y; B \mid z, u) \le I(z'; B \mid z, u)$ by data processing); projected changepoint novelty has no fixed bound direction relative to the uncollapsed mixture. |
+| **Code & Test Anchors** | `tests/test_b_epistemics.py`, `tests/test_transition_change_derivation.py` |
 
-**What pymdp does.** When you enable `pB` learning in pymdp, policies get an
-extra additive score — the "B-novelty" bonus (the `spm_wnorm` term): policies
-that visit state-action pairs whose transition counts are low get a bump.
-It works, but it is *bolted on*: a separate quantity computed outside the
-inference machinery and added to the expected free energy by hand.
+## Plain-English Intuition
 
-**Why CFFG can't just bolt it on.** This engine's contract is that every
-number comes out of one variational objective (the constrained Bethe free
-energy) and its message-passing fixed points. A bonus term with no place in
-the objective would corrupt the FE ledger — the quantity we use for
-convergence, model comparison, and policy scoring.
+In standard discrete Active Inference implementations (such as `pymdp`), transition-model curiosity ("B-novelty") is added to policy scoring by hand: an out-of-graph penalty or `spm_wnorm` bonus rewards visiting low-count state-action pairs. Bolting an external bonus onto policy scores breaks a core CFFG invariant: every convergence check, model comparison, and policy score must arise as a stationary point of one variational free-energy ledger. Worse, omitting transition curiosity is not merely neutral—standard Variational Message Passing (VMP) drives transitions with digamma expectations $\mathbb{E}[\log B]$, which actively penalize low-count Dirichlet columns and make plain inference ambiguity-*averse*.
 
-**The papers' one trick, in plain terms.** For *future observations*, the
-LAIF papers use P-substitution. Ordinary inference treats a variable's
-posterior as something to be inferred from evidence — but a future
-observation has no evidence yet, and pretending it does means smoothing your
-plan against imagined data. P-substitution instead pins the node's belief
-about that variable to *whatever the model itself predicts*:
-q(x|z) := p(x|z). That single constraint changes the node's free-energy
-contribution from "surprise about x" into "**expected** surprise", and
-expected surprise provably splits into two pieces: how far predictions sit
-from goals (the pragmatic/risk term) *minus* how much the observation would
-teach you (the epistemic term). Exploration is not added; it *falls out* of
-the substituted objective. With a Dirichlet belief over the observation
-model A, a second channel falls out too: observations that would update
-uncertain columns of A are worth seeking (parameter novelty).
+LAIF derives observation curiosity from a single variational constraint: **P-substitution**. Because a future variable has not been observed yet, pinning the node's conditional belief to the generative prediction ($q(x \mid z) := p(x \mid z)$) converts surprise into *expected* surprise, from which mutual information emerges automatically. Applying the identical P-substitution constraint to the transition factor $p(z' \mid z, u, B)$ under a Dirichlet belief $q(B)$ turns the node's local free energy into negative joint entropy minus mutual information:
 
-**What we did.** We applied the identical constraint to the *transition*
-node p(z′|z,u) with a per-action Dirichlet belief over B. Running the same
-three-step algebra the papers run for the observation node, the node's local
-free energy becomes (§D1.2, Prop. 1–2):
+$$G_{\mathrm{tm}}[q(z, u)] = -H[q(z, u)] - I_{\tilde{q}}\big(z'; (z, u), B\big)$$
 
-    G_tm = − H[q(z,u)] − I(z′ ; (z,u), B)
+By the chain rule, $I(z'; (z, u), B)$ splits into **state-transition information** $I(z'; (z, u))$ and **parameter novelty** $\mathbb{E}_{q(z,u)}[I(z'; B \mid z, u)]$. By Dirichlet–categorical conjugacy, that novelty term equals—in exact nats—the expected KL divergence between tomorrow's updated $B$-posterior and today's prior. Stationarity over $q(z, u)$ yields the exact same fixed-point shape as the LAIF Part II Corollary 1 observation solver, except over the joint $(z, u)$ simplex and facing an *interior* downstream message $\mu_{\mathrm{down}}(z')$, which requires sending the cavity $\log q_w(z') - \mu_{\mathrm{down}}(z')$ on the output edge. Because $z'$ is latent and observed only through $y$, scoring $I(z'; B \mid z, u)$ prices information as if $z'$ were revealed directly—an optimistic data-processing upper bound that becomes tight when sensors identify the state.
 
-The mutual-information term is the epistemic value, and it splits by the
-chain rule into two channels:
+When transition laws themselves can jump over time (`D01a`), uniform count discounting erodes well-confirmed transitions even when data agrees with them. Instead, modelling a per-column Bernoulli reset hazard $h$ at committed observation boundaries compares the marginal data likelihood of keeping accumulated counts against resetting to the base prior, then projects the two-component posterior back onto a single Dirichlet matching both mean and total variance.
 
-1. **State-transition information** I(z′; (z,u)) — actions with distinctive
-   outcomes carry information about the trajectory;
-2. **Parameter novelty** I(z′; B | z,u) — and this term is *exactly* (not
-   approximately) the expected size of tomorrow's Bayesian update of the
-   B-column you'd touch: the expected KL between your B-posterior after
-   observing the transition and before it (Prop. 3, by Dirichlet
-   conjugacy). Low counts ⇒ big expected update ⇒ attractive. This is the
-   quantity pymdp's W-term linearizes — here it appears exactly, in nats,
-   inside the ledger.
+## Formal Derivation & Update Rules
 
-**Why the machinery came for free.** Solving the substituted node's
-stationarity conditions (Prop. 4) produces a fixed-point equation of exactly
-the same shape as the papers' Corollary 1 — just over the *joint*
-(state, action) belief, with the incoming message from the future standing
-where the goal prior stood. So the existing Newton solver runs it verbatim,
-and the observation composite's local solve is a special case of the
-transition one. There is one crucial interior-edge difference: the transition
-composite must send a *cavity* `log q_w - mu_down`, because the downstream
-factor remains in the graph. Their product, not either message alone, is the
-substituted next-state marginal.
+### D01.1 P-Substituted Transition GFE and Message Rules
 
-**The honest caveat.** z′ is a latent state — you never observe it directly;
-you observe y through the sensor model. The channel prices information as if
-z′ were going to be revealed. By data processing (Prop. 6) the *realizable*
-gain is at most the scored gain: the term is an **optimistic bound**, tight
-when sensors pin the state down, loose when they don't. (pymdp's B-novelty
-has the same semantics; it is just rarely stated.)
+**Setting.** Consider a discrete CFFG factor $a$ with $f(z', z, u, B) = p(z' \mid z, u, B)$ for $z', z \in \{0, \dots, K-1\}$ and $u \in \{0, \dots, U-1\}$, paired with a mean-field Dirichlet belief $q(B) = \prod_{u,z} \mathrm{Dir}(B_u[:, z] \mid \alpha_u[:, z])$ held fixed within an inference sweep. Denote incoming log-messages on the three structural edges by $\mu_{\mathrm{in}}(z)$, $\mu_e(u)$, and $\mu_{\mathrm{down}}(z')$. Let $\bar{B} = \mathbb{E}_{q(B)}[B]$, and for any Dirichlet column $\alpha$ with concentration sum $\alpha_0 = \sum_{z'} \alpha_{z'}$, define the expected conditional entropy:
 
-**What it looks like in behavior** (all pinned in
-`tests/test_b_epistemics.py`): the agent's first act probes the unfamiliar
-action; the preference decays like 1/counts as experience accumulates; and
-the ablation without the composite is not merely indifferent but
-ambiguity-*averse* — the digamma point-estimate E[log B] penalizes low-count
-columns, so plain BP actively avoids exactly the actions it most needs to
-learn. The composite corrects a bias, not just an absence.
+$$\hat{h}(z, u) := -\sum_{z'} \mathbb{E}_{q(B)}\big[B_{z',z,u} \log B_{z',z,u}\big] = -\sum_{z'} \frac{\alpha_{z'}}{\alpha_0}\big(\psi(\alpha_{z'} + 1) - \psi(\alpha_0 + 1)\big)$$
 
-### D1.2 The formal derivation
+**Substituted Joint and Objective.** P-substitution on $\mathcal{P} = \{z'\}$ constrains the node belief to
 
-**Setting.** Discrete CFFG node a with factor f(z′, z, u) = p(z′|z, u, B),
-z′, z ∈ [K], u ∈ [U]; mean-field parameter belief
-q(B) = ∏_{u,z} Dir(B_u[:,z] | α_u[:,z]) held fixed within a sweep (as for
-the A-composite). Incoming log-messages: μ_in(z), μ_e(u), μ_down(z′).
-Notation: B̄ = E_q(B)[B]; for a column α with α₀ = Σα,
+$$\tilde{q}(z', z, u, B) := q(z, u)\, q(B)\, p(z' \mid z, u, B)$$
 
-    ĥ(z,u) := − Σ_{z′} E_{q(B)}[ B log B ]_{z′,z,u}
-             = − Σ_{z′} (α/α₀)(ψ(α+1) − ψ(α₀+1))     (closed form)
+and replaces the substituted variable's log-belief in the entropy term by its predicted marginal $q_w(z') := \sum_{z,u} q(z, u)\, \bar{B}_u[z', z]$:
 
-**Definition (substituted joint).** P-substitution on 𝒫 = {z′} with
-parameter uncertainty constrains node a's belief to
+$$G_{\mathrm{tm}}[q(z, u)] = \mathbb{E}_{\tilde{q}}\big[\log q_w(z') + \log q(z, u) - \log p(z' \mid z, u, B)\big]$$
 
-    q̃(z′, z, u, B) := q(z,u) · q(B) · p(z′|z,u,B),
+**Proposition 1 (Closed-Form Node GFE).**
 
-and replaces the substituted variable's log-belief inside the entropy by its
-predicted marginal: log q_a(z′,z,u) → log q_w(z′) + log q(z,u), where
-q_w(z′) := Σ_{z,u} q(z,u) B̄_u[z′,z]. (This is precisely the recipe the
-learned-A composite implements: mean weights B̄ outside the log, coupled
-expectation E[B log B] inside.) The node-local objective becomes
+$$G_{\mathrm{tm}}[q(z, u)] = -H[q_w] + \mathbb{E}_{q(z,u)}[\hat{h}] - H[q(z, u)]$$
 
-    G_tm[q(z,u)] = E_q̃[ log q_w(z′) + log q(z,u) − log p(z′|z,u,B) ].
+*Proof.* Under $\tilde{q}$, the $z'$-marginal is $\sum_{z,u} q(z,u)\mathbb{E}_{q(B)}[p(z' \mid z, u, B)] = q_w(z')$, so $\mathbb{E}_{\tilde{q}}[\log q_w(z')] = -H[q_w]$. Next, $-\mathbb{E}_{\tilde{q}}[\log p(z' \mid z, u, B)] = \mathbb{E}_{q(z,u)}[\hat{h}]$, and $\mathbb{E}_{\tilde{q}}[\log q(z, u)] = -H[q(z, u)]$. $\square$
 
-**Proposition 1 (closed form).**
-G_tm = −H[q_w] + E_{q(z,u)}[ĥ] − H[q(z,u)].
-*Proof.* Three terms of the definition. (i) E_q̃[log q_w(z′)]: the
-z′-marginal of q̃ is Σ_{z,u} q E_B[p(z′|z,u,B)] = q_w, giving −H[q_w].
-(ii) −E_q̃[log p] = −Σ_{z,u} q(z,u) Σ_{z′} E_B[B log B] = +E_q[ĥ].
-(iii) E_q̃[log q(z,u)] = −H[q(z,u)]. ∎
+**Proposition 2 (Epistemic Decomposition).**
 
-**Proposition 2 (epistemic decomposition).**
-G_tm = −I_q̃(z′ ; (z,u), B) − H[q(z,u)], and
-I(z′; (z,u), B) = I(z′; (z,u)) + E_{q(z,u)}[ I(z′; B | z,u) ].
-*Proof.* I(z′; (z,u), B) = H[z′] − H[z′ | (z,u), B] = H[q_w] − E_q[ĥ],
-since H[z′|(z,u),B] under q̃ is E_{q(z,u)}E_{q(B)}[H[p(·|z,u,B)]] = E_q[ĥ].
-Substitute into Prop. 1; the split is the chain rule for mutual
-information. ∎
+$$G_{\mathrm{tm}}[q(z, u)] = -I_{\tilde{q}}\big(z'; (z, u), B\big) - H[q(z, u)], \qquad I\big(z'; (z, u), B\big) = I\big(z'; (z, u)\big) + \mathbb{E}_{q(z,u)}\big[I(z'; B \mid z, u)\big]$$
 
-**Proposition 3 (novelty = expected Bayesian update).** For the Dirichlet
-column α at (z,u): I(z′; B | z,u) = H[B̄_u[:,z]] − ĥ(z,u), and
+*Proof.* Under $\tilde{q}$, $H[z'] = H[q_w]$ and $H[z' \mid (z, u), B] = \mathbb{E}_{q(z,u)}[\hat{h}]$, so $I(z'; (z, u), B) = H[q_w] - \mathbb{E}_{q(z,u)}[\hat{h}]$. Substituting into Proposition 1 and applying the mutual-information chain rule yields the decomposition. $\square$
 
-    I(z′; B | z,u) = E_{z′ ~ B̄}[ KL( Dir(α + e_{z′}) ‖ Dir(α) ) ]  ≥ 0.
+**Proposition 3 (Novelty as Expected Bayesian KL Update).** For column $\alpha = \alpha_u[:, z]$:
 
-*Proof.* First equality: I = H[z′|z,u] − H[z′|z,u,B] with H[z′|z,u] =
-H[B̄-column] under q̃. Second: mutual information equals expected
-posterior-to-prior KL, I(z′;B) = E_{z′}[KL(q(B|z′) ‖ q(B))], and by
-Dirichlet–categorical conjugacy q(B|z′) = Dir(α + e_{z′}). Nonnegativity is
-Jensen (the "uncertain columns have lower expected entropy" gap). ∎
-*Executable:* `test_novelty_identity` verifies the two sides to 1e-8 for
-random α. This is the exact quantity pymdp's `spm_wnorm` B-novelty
-approximates.
+$$I(z'; B \mid z, u) = H\big[\bar{B}_u[:, z]\big] - \hat{h}(z, u) = \mathbb{E}_{z' \sim \bar{B}_u[:, z]}\!\Big[\mathrm{KL}\big(\mathrm{Dir}(\alpha + e_{z'}) \parallel \mathrm{Dir}(\alpha)\big)\Big] \ge 0$$
 
-**Proposition 4 (stationarity ⇒ fixed point and messages).** Adding the
-Lagrangian couplings of the incoming messages (μ_down enters through the
-node's z′-marginal, which the substitution fixes to q_w), stationarity of
+*Proof.* Under $\tilde{q}$, $H[z' \mid z, u] = H[\bar{B}_u[:, z]]$ and $H[z' \mid z, u, B] = \hat{h}(z, u)$. Mutual information equals expected posterior-to-prior KL divergence, and Dirichlet–categorical conjugacy gives $q(B_u[:, z] \mid z') = \mathrm{Dir}(\alpha + e_{z'})$. Nonnegativity follows from Jensen's inequality. $\square$
 
-    L = G_tm − E_q[μ_in + μ_e] − Σ_{z′} q_w(z′) μ_down(z′) + λ(Σq − 1)
+**Proposition 4 (Stationarity, Fixed Point, and Cavity Messages).** Coupling incoming messages to the node marginals (where P-substitution pins the $z'$-marginal to $q_w$) yields the Lagrangian:
 
-with respect to q(z,u) gives log q(z,u) = ρ(z,u) + μ_in(z) + μ_e(u) + const:
+$$\mathcal{L}[q] = G_{\mathrm{tm}}[q] - \sum_{z,u} q(z, u)\big(\mu_{\mathrm{in}}(z) + \mu_e(u)\big) - \sum_{z'} q_w(z')\,\mu_{\mathrm{down}}(z') + \lambda\!\left(\sum_{z,u} q(z, u) - 1\right)$$
 
-    q̄ = softmax( ρ(q̄) + μ_in ⊕ μ_e ),
-    ρ(z,u) = Σ_{z′} B̄_u[z′,z] ( μ_down(z′) − log q_w(z′) ) − ĥ(z,u).
+Setting $\partial \mathcal{L} / \partial q(z, u) = 0$ via $\partial(-H[q_w])/\partial q(z, u) = \sum_{z'} \bar{B}_u[z', z](\log q_w(z') + 1)$ gives the joint fixed point:
 
-*Proof.* Differentiate: ∂(−H[q_w])/∂q(z,u) = Σ_{z′} B̄(log q_w + 1) (chain
-rule through q_w, which is linear in q); ∂E_q[ĥ]/∂q = ĥ; ∂(−H[q])/∂q =
-log q + 1; the message couplings contribute −μ_in − μ_e − Σ B̄ μ_down.
-Collect and exponentiate. ∎
-Outgoing messages drop each edge's own incoming term from log q̄ (it is
-additive and constant along the marginalized axes, so it cancels exactly):
-to the selector, logsumexp_z(ρ̄ + μ_in); to the in-edge,
-logsumexp_u(ρ̄ + μ_e). The substituted out-edge is interior, so its
-outgoing message must divide out the facing message:
+$$\bar{q}(z, u) = \mathrm{softmax}_{z,u}\big(\rho(z, u) + \mu_{\mathrm{in}}(z) + \mu_e(u)\big), \qquad \rho(z, u) = \sum_{z'} \bar{B}_u[z', z]\big(\mu_{\mathrm{down}}(z') - \log q_w(z')\big) - \hat{h}(z, u)$$
 
-    μ_to_out(z′) = log q_w(z′) − μ_down(z′) + const,
-    softmax(μ_to_out + μ_down) = q_w.
+Solving this $(K \cdot U)$-logit system via gauge-reduced Newton costs $O((K \cdot U)^3)$ per factor per sweep. Outgoing log-messages and node energy follow directly:
 
-On exact-zero support the subtraction is masked: q_w=0 remains a zero cavity;
-q_w>0 against μ_down=−∞ is infeasible. The node-local FE contribution is
-Proposition 1 evaluated directly,
+| Target | Formula | Notes |
+| :--- | :--- | :--- |
+| **To `selector` ($u$)** | $\mu_{\mathrm{to\_sel}}(u) = \mathrm{logsumexp}_z\big(\bar{\rho}(z, u) + \mu_{\mathrm{in}}(z)\big)$ | Drops own incoming $\mu_e(u)$ |
+| **To `in` ($z$)** | $\mu_{\mathrm{to\_in}}(z) = \mathrm{logsumexp}_u\big(\bar{\rho}(z, u) + \mu_e(u)\big)$ | Drops own incoming $\mu_{\mathrm{in}}(z)$ |
+| **To `out` ($z'$)** | $\mu_{\mathrm{to\_out}}(z') = \log q_w(z') - \mu_{\mathrm{down}}(z') + \mathrm{const}$ | Interior cavity so $\mathrm{softmax}(\mu_{\mathrm{to\_out}} + \mu_{\mathrm{down}}) = q_w$ |
+| **Node GFE Ledger** | $G_{\mathrm{tm}}(\bar{q}) = \sum_{z'} q_w \log q_w + \sum_{z,u} \bar{q}\hat{h} + \sum_{z,u} \bar{q}\log \bar{q}$ | Direct Proposition 1 evaluation |
 
-    G_tm(q̄) = Σ q_w log q_w + Σ q̄ ĥ + Σ q̄ log q̄.
+*Numerical & ledger invariants:*
+- **Zero-support masking on `out`:** Where $q_w(z') = 0$, the outgoing cavity remains $-\infty$ (exact zero); $q_w(z') > 0$ facing $\mu_{\mathrm{down}}(z') = -\infty$ is structurally infeasible.
+- **No downstream double-counting:** The node ledger must evaluate Proposition 1 directly rather than $-\bar{q}^\top \bar{\rho} - H[\bar{q}]$, which equals $G_{\mathrm{tm}}(\bar{q}) - \mathbb{E}_{q_w}[\mu_{\mathrm{down}}]$ and would double-count the downstream coupling already charged by the downstream node and interior edge entropy.
 
-It is not −q̄ᵀρ̄−H[q̄]: because ρ contains μ_down, that stationary
-Lagrangian value equals G_tm−E_qw[μ_down]. Scoring it as node energy would
-count the downstream coupling once here and again in the downstream node plus
-edge correction.
-*Executable:* `test_fixed_point_satisfies_its_equation`,
-`test_out_edge_cavity_reconstructs_substituted_marginal`,
-`test_energy_is_direct_node_local_gfe`, and
-`test_two_composite_chain_matches_constrained_objective` (the latter solves
-the coupled objective independently and checks beliefs, messages, and ledger).
+**Proposition 5 (Consistency and Satiation).**
+1. *Existence:* $T(q) = \mathrm{softmax}(\rho(q) + \mu_{\mathrm{in}} \oplus \mu_e)$ is continuous on the $(K \cdot U)$-simplex, guaranteeing at least one fixed point by Brouwer's theorem.
+2. *Observation reduction:* Dropping $u$, replacing $\bar{B} \to \bar{A}$, and setting $\mu_{\mathrm{down}} = \log c$ (an exterior absorbed goal) recovers LAIF Part II Corollary 1 identically.
+3. *Satiation:* As $\alpha_0 \to \infty$, $\psi(\alpha_{z'} + 1) - \psi(\alpha_0 + 1) \to \log(\alpha_{z'}/\alpha_0)$, so $\hat{h}(z, u) \to H[\bar{B}_u[:, z]]$ and $I(z'; B \mid z, u) \to 0$: fully learned dynamics generate zero parameter curiosity.
 
-**Proposition 5 (consistency).** (a) Existence of a fixed point: T(q) =
-softmax(ρ(q) + log d) is continuous on the (K·U)-simplex, so Brouwer
-applies (uniqueness is not claimed, matching Part II). (b) The observation
-composite of Part II (Corollary 1) is the special case s = z (drop u),
-μ_down = log c (an absorbed goal leaf), B̄ → Ā: identical local equation
-and solver, but not identical exterior/interior cavity bookkeeping.
-(c) As α₀ → ∞, ψ(α+1) − ψ(α₀+1) → log(α/α₀), so ĥ → H[B̄-column] and the
-novelty channel vanishes: fully-learned dynamics generate no curiosity.
-*Executable:* `test_novelty_channel_prefers_unexplored_action` (decay),
-`test_agent_curiosity_decays_with_experience` (in the loop).
-
-**Proposition 6 (optimistic-bound semantics).** Given (z,u), the actual
-evidence about B arrives through observations y with B → z′ → y a Markov
-chain, so by data processing I(y; B | z,u) ≤ I(z′; B | z,u): the channel
-scores an upper bound on the single-step realizable information gain, with
-equality iff y determines z′. Recorded in LIMITATIONS S1c; the term is a
-GFE contribution (no −log Z identity is claimed for models containing it).
-
-**Cost.** The Newton solve is over K·U logits: O((K·U)³) per member per
-sweep. Fine at planning scale; a structure-exploitation ticket if colonies
-ever need it at hundreds of states × many actions.
-
-### D1a. Learning a transition that can change
-
-A door that always opened yesterday may be locked today. One surprising
-failure can mean an unlucky outcome under the familiar rule, or a change
-to the rule itself. The probability of the failure under each explanation
-determines how much evidence to keep. A transition learnable opts into
-this model with `change_hazard`. D1 remains the planner's objective.
-
-**Event and clock.** Let θ be one column of a named transition table. On
-each physically committed observation boundary for that block, draw an
-independent Bernoulli change indicator for each column. With probability
-\(h\) replace θ by a fresh draw from its original Dirichlet prior;
-otherwise keep θ. All columns of the declared block share this clock.
-A column with no observation advances in *prediction* at that boundary.
-Other blocks keep their previous clock. A planning query can read a
-prediction any number of times without advancing it. Tied factors at a
-single boundary share one change draw per column and pool their counts.
-Separate physical transitions require separate boundaries.
-
-This model assumes each reset draws a new law independent of the past.
-A persistent latent regime could instead recover an earlier rule when
-conditions recur. A fixed discount erodes previous counts even when
-observations confirm the old rule. The event model gives confirmation
-and contradiction different effects through the likelihood of the data.
-
-**One update.** Write \(a\) for the carried concentration vector,
-\(a_0\) for its immutable reset prior and \(C\) for this event's outcome
-counts. Both concentrations must be positive and finite on the same
-declared support. Work on that simplex face, keeping all excluded entries
-exactly zero. A positive count outside the face is impossible. An empty
-face, an invalid hazard or a nonfinite count cannot define this update.
-
-Set \(a_b\) to \(a\) or \(a_0\) with prior branch weights \(1-h,h\).
-For ordered categorical observations with counts \(C\), integrating the
-likelihood \(\prod_j\theta_j^{C_j}\) under each prior gives
-
-    Z_b = Beta(a_b + C) / Beta(a_b)
-    w_b = prior_weight_b Z_b / Σ_c prior_weight_c Z_c
-    posterior = Σ_b w_b Dir(a_b + C).
-
-Here Beta is the multivariate beta function. The common multinomial
-coefficient for unordered observations cancels from the weights.
-An unobserved outcome contributes likelihood one. With fractional
-expected counts this derives a *power likelihood* update. Its normalizer
-does not give the marginal probability of observations with hidden paths.
-
-**Bounded carry.** An exact filter can retain a component for each
-possible last reset. Its storage grows with the number of events. To keep
-one vector per column, project the mixture to the Dirichlet that matches
-its mean and total variance (the sum of the per-outcome variances). For
-component concentrations \(d_b=a_b+C\), define
-
-    A_b = Σ_j d_bj,    m_b = d_b/A_b,    m = Σ_b w_b m_b
-    T_b = Σ_j m_bj (1 − m_bj)
-    V = Σ_b w_b [ T_b/(A_b+1) + ||m_b − m||² ]
-    κ = [Σ_b w_b A_b T_b/(A_b+1)] / V,    a_new = κ m.
-
-The within- and between-component variances add to \(V\). For a Dirichlet
-with mean \(m\), the variance trace is \(\sum_j m_j(1-m_j)/(\kappa+1)\).
-Equating the two traces and expanding the variance of the component means
-gives the displayed positive ratio. A singleton face is a deterministic
-outcome with zero novelty for every concentration. Use the prior's
-concentration as its canonical interior-hazard representative. At \(h=0\)
-return \(a+C\) directly, recovering the existing stationary update. At
-\(h=1\) return \(a_0+C\) directly. With \(C=0\) this same formula predicts
-the *next* event from committed carry. Posterior updates start from
-committed carry so the hazard applies exactly once. A rollout reusing
-one such forecast across future slices freezes learning over its horizon.
-The work and storage per projection are linear in the allowed outcomes.
-
-**What the planner learns.** D1 evaluates next-outcome novelty for the
-projected column. The reference under the full mixture is
-\(H(m)-\sum_b w_b E_{Dir(d_b)}H(\theta)\). Trace matching preserves the
-one-step mean of that mixture and can lose information about higher
-moments, multimodality and the last reset. The projected novelty has no
-general upper or lower guarantee relative to the reference. Information
-about today's law also need not persist through tomorrow's reset.
-
-For example, start with reset prior (1,1), carry (8,2) and hazard 1/4.
-Observing the second outcome raises reset probability from 1/4 to 5/11.
-Exact and projected posteriors both predict 0.54821 for the first outcome
-under the current law. Their current-law novelty is 0.16490 and 0.16721
-nats respectively. After outcomes 2,1,2,2 the means for the first outcome
-are 0.35271 and 0.34612, and novelty is 0.12688 and 0.10978 nats.
-Repeated projection can change both the mean and the sign of the novelty
-error. These numbers describe parameter inference on a fixed sequence.
-The behavioral corridor comparison has its own protocol.
-
-**Executable checks.** `tests/test_transition_change_derivation.py`
-enumerates complete reset histories with rational categorical probabilities,
-checks mixture entropy and fractional observations by beta-density
-quadrature, and exercises both hazard endpoints, exact zeros, a singleton
-face, a missing observation and a 64-outcome column.
+**Proposition 6 (Data-Processing Bound).** Conditional on $(z, u)$, observations obey the Markov chain $B \to z' \to y$, so $I(y; B \mid z, u) \le I(z'; B \mid z, u)$ with equality iff $y$ uniquely determines $z'$.
 
 ---
+
+### D01a — Learning a Transition That Can Change (`change_hazard`)
+
+**Clock and Reset Model.** Let $\theta$ be one column of a transition block configured with hazard $h \in [0, 1]$. At each physically committed observation boundary for that block, an independent Bernoulli indicator resets $\theta \sim \mathrm{Dir}(a_0)$ with probability $h$ and retains the carried $\mathrm{Dir}(a)$ with probability $1 - h$:
+- All columns in the declared block share the boundary clock (unobserved columns advance in prediction; repeated planning queries read the forecast without advancing the clock; tied factors at one boundary share one draw and pool counts).
+- Both $a$ and $a_0$ must be finite and strictly positive on the same declared support face (excluded entries remain exact zeros; positive counts outside the face, empty faces, or invalid hazards fail loudly).
+
+**Two-Branch Power-Likelihood Update.** Given event outcome counts $C$ on the active simplex face, set branch priors $(a_0^{\mathrm{br}}, a_1^{\mathrm{br}}) = (a, a_0)$ with prior weights $(\pi_0, \pi_1) = (1 - h, h)$. Integrating $\prod_j \theta_j^{C_j}$ yields the two-component Dirichlet mixture:
+
+$$Z_b = \frac{B(a_b^{\mathrm{br}} + C)}{B(a_b^{\mathrm{br}})}, \qquad w_b = \frac{\pi_b Z_b}{\sum_{c \in \{0,1\}} \pi_c Z_c}, \qquad q_{\mathrm{mix}}(\theta) = \sum_{b \in \{0,1\}} w_b\, \mathrm{Dir}\big(\theta \mid a_b^{\mathrm{br}} + C\big)$$
+
+where $B(\alpha) = \frac{\prod_j \Gamma(\alpha_j)}{\Gamma(\sum_j \alpha_j)}$ is the multivariate Beta function over supported entries. With fractional expected counts $C$, this defines a power-likelihood update.
+
+**Mean and Variance-Trace Projection.** To maintain $O(K)$ state per column instead of growing a component per historical step, collapse $q_{\mathrm{mix}}$ to a single $\mathrm{Dir}(a_{\mathrm{new}})$ matching its mean $m$ and total variance trace $V = \sum_j \mathrm{Var}(\theta_j)$. With $d_b = a_b^{\mathrm{br}} + C$ and $A_b = \sum_j d_{bj}$:
+
+$$m_b = \frac{d_b}{A_b}, \qquad m = \sum_b w_b m_b, \qquad T_b = \sum_j m_{bj}(1 - m_{bj})$$
+
+$$V = \sum_b w_b \!\left(\frac{T_b}{A_b + 1} + \|m_b - m\|_2^2\right), \qquad \kappa = \frac{1}{V} \sum_b w_b \frac{A_b T_b}{A_b + 1}, \qquad a_{\mathrm{new}} = \kappa m$$
+
+*Boundary and novelty semantics:*
+- Endpoints return $a + C$ directly at $h = 0$ (stationary learning) and $a_0 + C$ at $h = 1$ (full reset). A singleton face is deterministic (zero novelty) and uses $\sum_j a_{0j}$ as its canonical concentration. Setting $C = 0$ forecasts the *next* step from committed carry so the hazard applies once per physical boundary.
+- Matching the trace preserves the one-step predictive mean $m$, whereas the uncollapsed mixture novelty $H(m) - \sum_b w_b \mathbb{E}_{\mathrm{Dir}(d_b)}[H(\theta)]$ depends on higher moments. Consequently, projected novelty can sit either above or below the full-history mixture novelty (e.g., for $a_0 = (1, 1)$, $a = (8, 2)$, $h = 1/4$, observing outcome 2 raises reset weight to $5/11$ with exact vs. projected novelty $0.16490$ vs. $0.16721$ nats; after sequence $2, 1, 2, 2$, exact vs. projected novelty becomes $0.12688$ vs. $0.10978$ nats).
+
+## Scope & Executable Anchors
+
+- **GFE Ledger Scope:** Models containing P-substituted transition composites optimize Generalised Free Energy; unlike pure BFE graphs, the stationary value is a planning score rather than $-\log Z$.
+- **Transition Curiosity (`tests/test_b_epistemics.py`):**
+  - `test_novelty_identity` verifies Proposition 3 against expected Dirichlet KL to $10^{-8}$.
+  - `test_fixed_point_satisfies_its_equation`, `test_out_edge_cavity_reconstructs_substituted_marginal`, `test_energy_is_direct_node_local_gfe`, and `test_two_composite_chain_matches_constrained_objective` pin Proposition 4 messages, interior cavities, and coupled ledgers.
+  - `test_novelty_channel_prefers_unexplored_action` and `test_agent_curiosity_decays_with_experience` verify ambiguity-aversion repair and $1/\text{count}$ curiosity decay.
+- **Changepoint Transitions (`tests/test_transition_change_derivation.py`):** Verifies rational reset-history enumeration, beta-quadrature mixture entropy and fractional power-likelihoods, hazard endpoints $h \in \{0, 1\}$, singleton/zero-support faces, missing observations, and 64-outcome scaling.

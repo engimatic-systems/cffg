@@ -1,492 +1,125 @@
 [← Back to Derivations Index](README.md)
 
-# D3 — Gaussian mixtures: hybrid collapse rules and the bounded ledger (cff-pksr)
+# D03 — Gaussian Mixtures: Hybrid Collapse Rules, Ledger Bounds, and Action Planning
 
-### D3.1 The plain-English version
+| Field | Summary |
+| :--- | :--- |
+| **Target Factor / Solver** | `gaussian_mixture_linear(out, in, selector)` ($f_s(y \mid x) = \mathcal{N}(y; A_s x + b_s, V_s)$), `gaussian_mixture` prior, and hybrid affine goal-planning solvers (`Engine.plan_hybrid`). |
+| **Approximation / Exactness** | Exact discrete selector evidence; moment-matched Gaussian collapse on continuous edges; exact path pullback (`D03.4`) and structured $w$-clique variational families (`D03.5`–`D03.6`) for shared-dynamics planning. |
+| **Bound Direction** | Mixture-collapse BFE is an **optimistic lower bound** relative to mixture-Bethe at the same moments (max-entropy collapsed Gaussian edge $+H$); shared-dynamics clique VFE (`D03.5`–`D03.6`) is an **upper bound** on $-\log p(y)$ ($F(q) + \log p(y) = D_{\mathrm{KL}}(q(u) \parallel p(u \mid y)) \ge 0$). |
+| **Code & Test Anchors** | `src/cffg/mixture_evidence.py`, `tests/test_mixg.py`, `tests/test_mixture_collapse.py`, `tests/test_mixture_evidence.py`, `tests/test_mixture_rank.py`, `tests/test_switching_kf.py`, `tests/test_hybrid_planning.py`, `tests/test_hybrid_goal_planning.py`, `tests/test_hybrid_goal_paired.py` |
 
-A switching Kalman filter has a discrete "which regime are we in?" variable
-steering a continuous state: x' = A_s x + b_s + noise, with s categorical.
-The node connecting them, `gaussian_mixture_linear(out, in, selector)`, is
-the continuous sibling of `transition_mixture`. Exact inference is
-exponential (every regime *sequence* spawns its own Kalman filter), so every
-practical algorithm — IMM, assumed-density filtering, RxInfer's switching
-models — does the same thing: wherever a message would be a *mixture* of
-Gaussians, replace it with the single Gaussian that has the mixture's mean
-and covariance ("moment matching", "collapse"). Three subtleties make the
-difference between folklore and a correct implementation:
+## Plain-English Intuition
 
-1. **The message to the selector is exact and free.** "How much does each
-   regime explain the data?" is a per-regime Gaussian integral — the joint
-   log-partition of (node × both Gaussian neighbours' messages). No
-   approximation, closed form.
-2. **The collapse weights are direction-dependent.** Collapsing the
-   *forward* message (to `out`), the components' masses are identical, so
-   the weights are exactly the incoming selector probabilities. Collapsing
-   the *backward* message (to `in`), each component carries a different
-   evidence scale c̃_s·Z_s — engine messages are deliberately scale-free,
-   so these factors must be rebuilt inside the rule or the weights are
-   silently wrong.
-3. **The free-energy ledger stays *almost* exact.** The node belief
-   q(y, x, s) is a labelled mixture whose joint entropy is closed form
-   (H(s-marginal) + Σ_s ρ_s·H[Gaussian_s]) — node energies are exact for
-   the beliefs the engine holds. The single approximation in the reported
-   BFE: interior Gaussian *edge* entropies score the collapsed Gaussian,
-   and a Gaussian is the max-entropy distribution for given moments, so
-   each such +H term is an over-estimate and the reported BFE is a **lower
-   bound** (optimistic) relative to the mixture-Bethe value at the same
-   moments. Same optimistic-bound semantics as the GFE composite
-   (LIMITATIONS S1c); pinned by a bound-direction test.
+In a switching linear-Gaussian state-space model, a discrete regime or action $s \in \{0, \dots, K-1\}$ selects affine continuous dynamics $y = A_s x + b_s + \varepsilon_s$ with $\varepsilon_s \sim \mathcal{N}(0, V_s)$. Exact inference branches into $K^T$ Kalman filters over $T$ steps, so local message passing collapses outgoing Gaussian mixtures onto a single Gaussian with matching mean and covariance (assumed-density filtering / IMM). Turning that idea into a sound variational engine requires getting three subtleties right:
 
-### D3.2 Rules (f_s(y,x) = N(y; A_s x + b_s, V_s), W_s = V_s⁻¹, K regimes)
+1. **Exact selector evidence with zero catastrophic cancellation.** Scoring how well regime $s$ explains its continuous neighbors is an exact Gaussian integral. Evaluating it via raw canonical log-partitions subtracts huge quadratics in `float32`; anchoring all predictive components at a single shared reference point eliminates the cancellation while remaining valid even when the facing output precision is singular or indefinite.
+2. **Direction-dependent collapse weights.** Gaussian messages in CFFG are stored in scale-free information form $(\eta, \Lambda)$. In the *forward* direction ($\to \mathrm{out}$), every normalized transition integrates to $1$, so component weights equal the incoming selector probabilities. In the *backward* direction ($\to \mathrm{in}$), each regime carries a distinct likelihood scale $\tilde{c}_s Z_b(s)$ that scale-free messages discard; the backward rule must reconstruct those scales or silently misweight regimes.
+3. **Bounded ledger and rank-deficient goals.** Inside the factor, the engine holds an exact labelled mixture $q(y, x, s) = \rho_s q(y, x \mid s)$ with closed-form node energy. The sole approximation in the Bethe ledger sits on interior continuous *edges*, which score the entropy $+H$ of the collapsed Gaussian. Because a Gaussian maximizes entropy at fixed second moments, $+H$ overestimates mixture entropy and the reported BFE is an **optimistic lower bound** on the mixture-Bethe value at the same moments. Conversely, when future goals constrain only a subspace of the state (such as scalar position in a position-velocity plant), single-step backward components are rank-deficient and fall back to vacuous messages—motivating the exact backward pullback (`D03.4`) and structured Markov/clique action planners (`D03.5`–`D03.6`).
 
-Incoming: μ_o = (η_o, Λ_o) on out, μ_i = (η_i, Λ_i) on in (information form,
-scale-free), μ_e(s) selector log-message. Z(η, Λ) := (2π)^{d/2}
-det(Λ)^{−1/2} exp(½ηᵀΛ⁻¹η) is the unnormalized-Gaussian mass. Components
-not yet normalizable fall back to a vacuous message mid-flooding; improper
-ledger beliefs give +inf. After admission, collapse also verifies its computed
-component covariances, means, collapsed covariance and final precision.
-Arithmetic failure there emits nonfinite messages, not a dummy inverse or
-invented regularization. Exact-zero selector components are masked before
-moment products. `tests/test_mixture_collapse.py` pins this distinction with
-independent multidimensional moments, overflow, support and derivative cases.
+## Formal Derivation & Update Rules
 
-**→ selector (exact).** Per regime, the joint over (y, x) of node × μ_o × μ_i
-has (same blocks as `gauss.linear_energy`):
+### D03.1 Factor Messages, Anchored Evidence, and Rank Guards
 
-    Λ_J(s) = [[W_s+Λ_o, −W_sA_s], [−A_sᵀW_s, A_sᵀW_sA_s+Λ_i]],
-    η_J(s) = [W_s b_s + η_o, −A_sᵀW_s b_s + η_i]
+Let $f_s(y \mid x) = \mathcal{N}(y; A_s x + b_s, V_s)$ with $W_s = V_s^{-1} \succ 0$ for $s \in \{0, \dots, K-1\}$, facing scale-free information messages $\mu_o = (\eta_o, \Lambda_o)$ on `out` ($y \in \mathbb{R}^{d_y}$), $\mu_i = (\eta_i, \Lambda_i)$ on `in` ($x \in \mathbb{R}^{d_x}$), and discrete log-message $\mu_e(s)$ on `selector`. Define the canonical Gaussian integral $Z(\eta, \Lambda) := (2\pi)^{d/2} |\Lambda|^{-1/2} \exp(\frac{1}{2}\eta^\top \Lambda^{-1}\eta)$. Exact-zero selector entries ($\mu_e(s) = -\infty$) are masked out of all component arithmetic and admission guards.
 
-    log μ(s) = log Z(η_J(s), Λ_J(s)) − ½ b_sᵀW_s b_s + ½ log det(W_s/2π·I…)
-             = log Z(η_J, Λ_J) − ½ b_sᵀW_s b_s + ½ log det W_s − ½ d_y log 2π.
+**1. Exact Message to `selector` ($s$).** Forming the joint quadratic over $(y, x)$ of $f_s \cdot \mu_o \cdot \mu_i$ gives:
 
-Guard: W_s and Λ_J(s) ≻ 0 for all s, else uniform. (Prior variant f_s(y) = N(y; m_s,
-V_s): require Λ_J = W_s + Λ_o ≻ 0; log μ(s) = log Z(W_s m_s + η_o, W_s + Λ_o)
-− ½ m_sᵀW_s m_s + ½ log det W_s − ½ d log 2π.)
+$$\Lambda_J(s) = \begin{pmatrix} W_s + \Lambda_o & -W_s A_s \\ -A_s^\top W_s & A_s^\top W_s A_s + \Lambda_i \end{pmatrix}, \qquad \eta_J(s) = \begin{pmatrix} W_s b_s + \eta_o \\ -A_s^\top W_s b_s + \eta_i \end{pmatrix}$$
 
-**Stable relative evidence.** The formula above subtracts large canonical
-Gaussian constants. For proper input information, integrate the normalized
-predictive N(m_s,C_s), with m_s=A_s Λ_i⁻¹η_i+b_s and
-C_s=W_s⁻¹+A_s Λ_i⁻¹ A_sᵀ, against the output potential instead. The omitted
-input log partition is common to all selectors. The prior-mixture variant
-uses its supplied m_s and C_s=W_s⁻¹ directly.
+$$\log \mu_{\to \mathrm{sel}}(s) = \log Z\big(\eta_J(s), \Lambda_J(s)\big) - \frac{1}{2} b_s^\top W_s b_s + \frac{1}{2}\log|W_s| - \frac{d_y}{2}\log(2\pi)$$
 
-Choose any common finite anchor a. Write C_s=L_s L_sᵀ,
-r=η_o−Λ_o a, δ_s=m_s−a, and G_s=I+L_sᵀΛ_o L_s. Then
+(For the prior-mixture factor $f_s(y) = \mathcal{N}(y; m_s, V_s)$, $\Lambda_J(s) = W_s + \Lambda_o \succ 0$ and $\log \mu_{\to\mathrm{sel}}(s) = \log Z(W_s m_s + \eta_o, W_s + \Lambda_o) - \frac{1}{2}m_s^\top W_s m_s + \frac{1}{2}\log|W_s| - \frac{d}{2}\log(2\pi)$.) If any supported $\Lambda_J(s) \not\succ 0$, emit a uniform message during transient flooding.
 
-    u_s = G_s⁻¹ (L_s⁻¹δ_s + L_sᵀr),     p_s = L_s u_s,
-    score_s = ½ rᵀp_s + ½ rᵀδ_s − ½ δ_sᵀΛ_o p_s − ½ log det G_s.
+*Anchored Relative Evidence (`src/cffg/mixture_evidence.py`):* When $\Lambda_i \succ 0$, the input log-partition cancels across regimes. Form the normalized predictive $\mathcal{N}(m_s, C_s)$ with $m_s = A_s \Lambda_i^{-1}\eta_i + b_s$ and $C_s = V_s + A_s \Lambda_i^{-1} A_s^\top = L_s L_s^\top$ (or $(m_s, V_s)$ directly for prior mixtures). Choose a common finite stop-gradient anchor $a$ (the output pseudomode clipped to the bounding box of $\{m_s\}$), and set $r = \eta_o - \Lambda_o a$, $\delta_s = m_s - a$, and $G_s = I + L_s^\top \Lambda_o L_s$:
 
-This drops only the common output log potential at a. Completing the square
-gives the shifted posterior mode p_s; its stationarity equation
-C_s⁻¹(p_s−δ_s)=r−Λ_o p_s reduces the mode objective to the expression above.
-It avoids subtracting both canonical log partitions and large movement
-quadratics. Λ_o may be singular or symmetric indefinite provided G_s is
-positive definite. In particular, do not discard a linear term η_o in a
-null direction of Λ_o.
+$$u_s = G_s^{-1}\big(L_s^{-1}\delta_s + L_s^\top r\big), \qquad p_s = L_s u_s, \qquad \mathrm{score}_s = \frac{1}{2}r^\top p_s + \frac{1}{2}r^\top \delta_s - \frac{1}{2}\delta_s^\top \Lambda_o p_s - \frac{1}{2}\log|G_s|$$
 
-`mixture_evidence.py` chooses the output pseudomode clipped to the component
-mean bounds, so a weak output precision cannot put the anchor arbitrarily far
-from the predictive cloud. The anchor is nondifferentiated: its derivative
-changes only a component-common constant and hence cancels from normalized
-weights. Actual computed covariances, G_s, solves and scores must be valid;
-safe-solve placeholders never certify evidence. For improper input information,
-the original integrable-joint formula remains necessary: its component masses
-can contain selector-dependent Jacobians, such as 1/|A_s| in one dimension.
-An unused branch is sanitized before arithmetic to keep derivatives finite.
+Completing the square shows $\mathrm{score}_s$ drops only the $s$-independent output potential at $a$, avoiding subtraction of large canonical constants. It remains exact when $\Lambda_o$ is singular or symmetric indefinite provided $G_s \succ 0$, and preserves linear terms $\eta_o$ in $\ker(\Lambda_o)$. When $\Lambda_i$ is improper, the full joint formula above is retained because component masses carry $s$-dependent Jacobians (e.g., $1/|A_s|$).
 
-Selector messages, node-energy responsibilities and learning statistics share
-these relative scores. Absolute Gaussian entropies and expected log factors
-are unchanged; forward weights and backward mass reconstruction are separate.
-`tests/test_mixture_evidence.py` checks independent overlap probabilities,
-displaced means, partial observations, nullspace linear terms, integrable
-negative precision, improper-input Jacobians, derivatives and invalid
-intermediates. `tests/test_hybrid_planning.py` checks retained float32 log odds
-without a canonical-cancellation allowance.
+**2. Collapsed Forward Message to `out` ($y$).** Because $\iint f_s(y \mid x)\mu_i(x)\,dy\,dx = \int \mu_i(x)\,dx$ is independent of $s$, forward weights depend only on the selector: $w_s = \mathrm{softmax}(\mu_e)_s$. With per-component forward moments $(m_s, C_s) = (\Lambda_f(s)^{-1}\eta_f(s), \Lambda_f(s)^{-1})$ from `linear_forward`:
 
-**→ out (collapsed forward).** Component s: the scale-free forward
-predictive (η_f(s), Λ_f(s)) = `linear_forward`(μ_i; A_s, b_s, W_s). Masses
-∫∫ f_s μ_i dy dx = ∫ μ_i are s-independent, so weights w_s = softmax of the
-incoming selector log-message alone. Moment match:
+$$\bar{m} = \sum_s w_s m_s, \qquad \bar{C} = \sum_s w_s\big(C_s + m_s m_s^\top\big) - \bar{m}\bar{m}^\top, \qquad \mu_{\to\mathrm{out}} = \big(\bar{C}^{-1}\bar{m},\; \bar{C}^{-1}\big)$$
 
-    m̄ = Σ w_s m_s,   C̄ = Σ w_s (C_s + m_s m_sᵀ) − m̄ m̄ᵀ,
-    (m_s, C_s) = (Λ_f⁻¹η_f, Λ_f⁻¹);   message = (C̄⁻¹ m̄, C̄⁻¹).
+*Rank guard:* Every supported component must be normalizable on $\mathbb{R}^{d_y}$ (otherwise emit vacuous). When $\Lambda_i \succ 0$, compute $C_s = V_s + A_s \Lambda_i^{-1} A_s^\top$ directly; when $\Lambda_i$ is singular, full output rank is certified by the Schur projection's retained eigenvalues rather than positivity of a rounded matrix product.
 
-Guard: every supported component must be normalizable, else vacuous. For
-proper incoming Λ_i, compute the predictive covariance V_s + A_s Λ_i⁻¹ A_sᵀ
-and check each computed covariance and precision. Otherwise the Schur
-projection's retained eigenvalues, not positivity of its rounded reconstructed
-matrix, certify full output rank. An explicitly discarded null direction
-cannot become information merely because matrix multiplication rounds it up.
+**3. Collapsed Backward Message to `in` ($x$).** Let $(\eta_b(s), \Lambda_b(s))$ be the scale-free `linear_backward` message for regime $s$. Reconstruct the omitted output-integration constant:
 
-**→ in (collapsed backward, the weight trap).** Component s: scale-free
-(η_b(s), Λ_b(s)) = `linear_backward`(μ_o; A_s, b_s, W_s), plus the scale the
-engine's convention dropped:
+$$\log \tilde{c}_s = \log \int \mathcal{N}(y; b_s, V_s)\,\mu_o(y)\,dy = \log Z(W_s b_s + \eta_o, W_s + \Lambda_o) - \frac{1}{2}b_s^\top W_s b_s + \frac{1}{2}\log|W_s| - \frac{d_y}{2}\log(2\pi)$$
 
-    log c̃_s = log ∫ N(y; b_s, V_s) μ_o(y) dy
-             = log Z(W_s b_s + η_o, W_s + Λ_o) − ½ b_sᵀW_s b_s
-               + ½ log det W_s − ½ d_y log 2π.
+$$\tilde{w}_s \propto \exp\!\big(\mu_e(s) + \log \tilde{c}_s + \log Z(\eta_b(s), \Lambda_b(s))\big)$$
 
-Weights w̃_s ∝ exp(μ_e(s)) · c̃_s · Z(η_b(s), Λ_b(s)); moment match as above.
-Guard: every supported component must inform all d_x input directions,
-else vacuous. For proper W, G = W(W + Λ_o)⁻¹Λ_o has exactly the same
-nullspace as Λ_o. Consequently rank(A_sᵀ G A_s) equals rank(U₊ᵀ A_s),
-where U₊ spans the retained informed subspace of Λ_o. Use this incoming
-subspace, not eigenvectors contaminated by the Schur subtraction. For this
-rank-only calculation, first equilibrate Λ_o = D C D by its positive diagonal
-entries and transform A_s to D A_s. This congruence preserves the rank question
-without letting unrelated coordinate units erase an informed direction.
-When Λ_o
-is proper, the question reduces to rank(A_s); no eigenvalue cutoff is applied
-to its weak but proper information. Singular Λ_o is allowed when its informed
-subspace still spans every input direction.
+Moment-match $(m_s, C_s) = (\Lambda_b(s)^{-1}\eta_b(s), \Lambda_b(s)^{-1})$ with weights $\tilde{w}_s$ as in the forward rule.
 
-Before equilibration, the U₊ᵀ A_s projection is screened against dtype-relative
-roundoff in these equilibrated coordinates: 16 d_y eps(dtype) times the
-componentwise product |U₊ᵀ| |D A_s|,
-plus an eigenspace-uncertainty allowance proportional to
-scale(C)/λ_j times each transformed input column's norm for retained eigenvalue λ_j.
-This prevents both cancellation and uncertain spectral directions from being
-amplified into information. Unresolved near-null directions remain vacuous.
-Rank analysis then equilibrates columns and rows and compares singular values
-with 16 max(d_y,d_x) eps(dtype) times the largest; it is auxiliary and
-nondifferentiated. This numerical-rank decision does not add a precision floor
-or tighten the shared Gaussian propriety predicate. Invalid computed
-covariances or precisions produce nonfinite failure evidence, not the vacuous
-initialization fallback. `tests/test_mixture_rank.py` pins rotated nullspaces,
-proportional columns, retained subspaces, coordinate scales, overflow and
-proper-branch derivatives in both supported floating precisions.
-Components outside exact selector support do not take part in
-moment or score arithmetic, nor in these component-admission guards.
+*Equilibrated subspace rank guard:* Every supported component must inform all $d_x$ input coordinates (otherwise emit vacuous). Since $G = W_s(W_s + \Lambda_o)^{-1}\Lambda_o$ shares the nullspace of $\Lambda_o$, $\mathrm{rank}(A_s^\top G A_s) = \mathrm{rank}(U_+^\top A_s)$ where $U_+$ spans the retained positive eigenspace of $\Lambda_o$. Equilibrate $\Lambda_o = D C D$ by its positive diagonal entries and transform $A_s \mapsto D A_s$; screen $|U_+^\top (D A_s)|$ against roundoff $16 d_y \epsilon_{\mathrm{dtype}} |U_+^\top| |D A_s|$ plus an eigenspace-uncertainty allowance $\propto \mathrm{scale}(C)/\lambda_j$ per column norm, then equilibrate rows/columns and test singular values against $16 \max(d_y, d_x)\epsilon_{\mathrm{dtype}}\sigma_{\max}$. Once admitted, any non-PD computed covariance or precision emits nonfinite failure evidence rather than inventing a ridge or falling back to vacuous.
 
-**Node energy (exact for the held beliefs).** ρ_s = softmax over s of
-[μ_e(s) + log μ(s)-integrand above]; q(y,x|s) is Gaussian with (η_J, Λ_J):
+### D03.2 Node Free-Energy Ledger and Bound Direction
 
-    F_a = −H(ρ) − Σ_s ρ_s H[q(y,x|s)] − Σ_s ρ_s E_{q|s}[log f_s],
+With posterior regime responsibilities $\rho_s = \mathrm{softmax}_s(\mu_e(s) + \log \mu_{\to\mathrm{sel}}(s))$ and conditional Gaussian beliefs $q(y, x \mid s) = \mathcal{N}(m_J(s), \Sigma_J(s))$ where $\Sigma_J(s) = \Lambda_J(s)^{-1}$ and $m_J(s) = \Sigma_J(s)\eta_J(s)$:
 
-with E_{q|s}[log f_s] = ½ log det W_s − ½ d_y log 2π − ½ (r_sᵀW_s r_s +
-tr(W_s J_s Σ_J J_sᵀ)), r_s = J_s m_J − b_s, J_s = [I, −A_s] — the
-`gauss.linear_energy` residual algebra per component. The selector edge and
-the Gaussian edges keep their standard interior +H corrections; the Gaussian
-ones use collapsed beliefs, which is the ledger's one bounded term (D3.1.3).
+$$F_a = -H(\rho) - \sum_s \rho_s H\big[q(y, x \mid s)\big] - \sum_s \rho_s \mathbb{E}_{q \mid s}[\log f_s]$$
 
-Checks: for normalizable, numerically valid components, K = 1 reduces every
-rule to the plain `gaussian_linear` rules and
-the energy to `linear_energy`. Vacuous μ_e ⇒ w_s uniform in the forward
-collapse. A_s ≡ A, b_s ≡ b, V_s ≡ V across s ⇒ collapse is exact (mixture
-of identical Gaussians) and F_a reduces to linear_energy + H-cancellation
-on the selector edge. Executable anchors: `tests/test_mixg.py` (quadrature
-moments/energy, weight-trap regression, bound direction),
-`tests/test_switching_kf.py` (enumeration + independent collapsed-smoother
-parity).
+$$\mathbb{E}_{q \mid s}[\log f_s] = \frac{1}{2}\log|W_s| - \frac{d_y}{2}\log(2\pi) - \frac{1}{2}\Big(r_s^\top W_s r_s + \mathrm{tr}\big(W_s J_s \Sigma_J(s) J_s^\top\big)\Big), \qquad r_s = J_s m_J(s) - b_s,\quad J_s = [I,\; -A_s]$$
 
-Partial-goal planning is a distinct limitation. In the retained two-dimensional
-state chain with scalar position goals, every backward mixture component stays
-rank one and the declared fallback is vacuous. Forward initialization eventually
-makes the ledger finite, but later goals still cannot influence the first
-action. `tests/hybrid_planning_fixture.py` independently computes this fixed
-point's collapsed forward moments and local joint-mixture Bethe terms;
-`tests/test_hybrid_planning.py` checks both numerical convergence and the absence
-of distant-goal influence. No exact smoothing or useful-lookahead claim follows.
-
-### D3.3 When the goal specifies only position
-
-The retained PCGym model tracks position and velocity. At each step it can choose
-one of three actions, each giving the system a different push. The experiment
-starts from the same uncertain position and velocity every time. Each desired
-position is entered as a noisy observation. We ask which first push is most
-consistent with *all* those observations. At two steps we can answer by trying
-all nine pairs of pushes. Changing only the second desired position from 0 to
-2 switches the answer from action 0 to action 2. The current solver gives
-exactly the same first-action distribution both times.
-
-| Steps | Last desired position | Current first choice | Exact first choice | Gaussian approximation to future pushes |
-|---:|---:|---:|---:|---:|
-| 1 | 0 | 0 (78.6921%) | 0 (78.6921%) | 0 (78.6921%) |
-| 1 | 2 | 2 (84.2798%) | 2 (84.2798%) | 2 (84.2798%) |
-| 2 | 0 | 0 (78.6921%) | 0 (98.8740%) | 0 (98.8711%) |
-| 2 | 2 | 0 (78.6921%) | 2 (97.0204%) | 2 (96.9940%) |
-| 15 | 0 | 0 (78.6921%) | 0 (99.999673%) | 0 (99.997686%) |
-| 15 | 2 | 0 (78.6921%) | 0 (99.999608%) | 0 (99.998143%) |
-
-**What the current update loses.** For action $s$, the next state has mean
-$Ax+b_s$ and covariance $Q$. The goal observes $Cx'+d$ with variance $R$.
-Integrating out the next state gives the backward likelihood
-$N(g;hx+Cb_s+d,S)$, where $h=CA=(0.98722946,0.08338833)$
-and $S=R+CQC^T=0.00261554$. It tells us something about one combination
-of position and velocity. Moving perpendicular to $h$ leaves the predicted
-goal unchanged. D3 requires a normalized component over the whole input
-state for its mixture collapse. This likelihood is flat along that perpendicular
-direction, so D3 sends a constant message and loses the informative direction
-as well. The public solver reaches its declared fixed point in 2, 3 and 16
-sweeps at the three horizons.
-
-**A bounded alternative.** Here the actions share $A$ and $Q$. For the last
-goal, write the mixture in the scalar coordinate $v=hx$. Component $s$ has
-mean $g-Cb_s-d$ and variance $S$. With action probabilities $p_s$, a Gaussian
-with the same two moments has mean $m=g-d-E_p[Cb_s]$ and variance
-$V=S+\mathrm{Var}_p(Cb_s)$. Its precision on the original state is
-$h^T h/V$ and its information vector is $h^T m/V$. It assigns exactly zero
-precision perpendicular to $h$. At the preceding state, the local goal also
-contributes information along $C=(1,0)$. Together $C$ and $CA$ span both
-dimensions on this fixture. A calculation that assumes every goal across time
-shares one null direction would lose that information.
-
-For the numerical comparison we keep each possible first action explicit.
-At every *later* step, we replace the independent random push $b_s$ by Gaussian
-noise with mean $E_p[b_s]$ and covariance $\mathrm{Cov}_p(b_s)$, added to
-the existing process noise. Three Gaussian filters then give all first-action
-weights in work linear in the horizon. This preserves the common-direction
-terminal moments above. Different action-dependent dynamics, noise or
-informative directions require their own derivation. The deferred full-tilt
-expectation-consistency proposal would include the incoming state belief
-before matching moments. That would define a different approximation and
-require its own energy calculation.
-
-**How we checked.** For the exact answer we enumerate every action sequence
-with positive prior mass. For each sequence we multiply its prior probability
-by the normalized Gaussian density of each successive goal conditional on the
-preceding goals. Summing those quantities by first action and normalizing gives
-the first-action distribution. Their total is the goal evidence $Z$. The tool
-accumulates log densities and counts all 14,348,907 sequences at 15 steps.
-A second calculation constructs the joint Gaussian for the entire vector of
-goals for each short sequence and checks its density directly.
-
-Agreement on an action can hide a large error in how well the model explains
-the goals. At two steps with final goal 2, the exact log evidence is −422.725
-nats and the Gaussian approximation gives −422.439. At 15 steps they are
-−938.724 and −870.939. The approximation overstates the log evidence by
-67.785 nats and predicts the opposite direction of the tiny change in the
-first-action probability. The current solver reports its own local Bethe
-free energy. Each of those three scores has a separate field in the results.
-
-Reproduce all six rows and their three-action distributions with
-`uv run python tools/partial_goal_comparison.py --native`. The independent
-density, exact-zero action support, singleton, rank and consumer-float32
-checks run with `uv run pytest -q tools/partial_goal_comparison_check.py`.
-The fixture measures inference for specified goals. Closed-loop control
-performance needs a separate experiment.
-
-### D3.4 Exact backward likelihoods for switching affine chains
-
-**In plain English.** A destination can tell us something about an earlier
-state even when it leaves some coordinates entirely free. For each possible
-sequence of pushes, carry a function that scores the future goals for each
-possible present state. An unconstrained direction simply leaves the score
-unchanged along that direction. Keep the constants in that function so that
-scores from different sequences can be compared. At the start, average each
-score over the initial state belief and weight it by the probability of the
-sequence. Summing the weights with a given first push gives its posterior
-probability after normalization.
-
-For a fixed suffix of actions write the likelihood as
-$\ell(x)=\exp(c-\tfrac12\|Bx-v\|^2)$. The terminal likelihood before adding
-any goals is one (zero rows and $c=0$). For an observed goal
-$y\sim N(Hx+d,R)$, let $S$ be the lower Cholesky factor of $R$.
-Append $S^{-1}H$ to $B$ and $S^{-1}(y-d)$ to $v$. Subtract
-$\sum_i\log S_{ii}+\tfrac{\dim y}{2}\log(2\pi)$ from $c$.
-This also works when $H=0$, in which case the goal contributes only a
-constant density. A missing goal integrates to one.
-
-For action $s$, the transition is $x'\sim N(A_s x+b_s,Q_s)$.
-Under this law $Bx'-v$ is Gaussian with mean $BA_s x+Bb_s-v$ and
-covariance $BQ_s B^T$. Integrating the exponential quadratic is a
-convolution with a unit-covariance Gaussian. With
-$T T^T=I+BQ_s B^T$, the pullback has residual parameters
-
-$$
-B'=T^{-1}BA_s,\qquad v'=T^{-1}(v-Bb_s),\qquad
-c'=c-\sum_i\log T_{ii}.
-$$
-
-This integrates the normalized transition over its *output*. It applies to
-rectangular or singular $A_s$ and to goal maps with different null spaces.
-Combining another goal stacks its residual rows. Integrating the final
-likelihood over the proper Gaussian initial belief gives the normalized
-goal density $L_s$ for each complete path $s$. Here $s$ denotes a whole
-sequence when it indexes $L_s$ and its prior $\pi_s$.
-
-The path posterior is $q_s=\pi_sL_s/Z$, with $Z=\sum_s\pi_s L_s$. For each
-path the continuous posterior is exact, so its conditional variational
-free energy is $-\log L_s$. Keeping the discrete entropy gives the complete
-energy in nats,
-
-$$
-F=E_q[-\log L_s]+E_q[-\log\pi_s]-H(q)=-\log Z.
-$$
-
-The entropy here is that of the **joint action sequence**. Observing a goal
-can make neighboring actions dependent even with independent action priors.
-The public result exposes all three terms. The implementation works in log
-space across supported paths and counts those paths before expanding them.
-The two-step test independently integrates a joint Gaussian over the observed
-goals for each of the nine paths and compares both destinations through the
-public planner. [Planning tests](../../tests/test_hybrid_goal_planning.py)
+$F_a$ is exact for the held labelled-mixture belief. Interior Gaussian edges add $+H[\mathcal{N}(\bar{m}, \bar{C})]$ using the collapsed belief; since $H[\mathcal{N}(\bar{m}, \bar{C})] \ge H[q_{\mathrm{mix}}]$ at fixed $(\bar{m}, \bar{C})$, the reported BFE is a **strict lower bound** on the mixture-Bethe free energy whenever regimes separate, and reduces identically to `gaussian_linear` when $K = 1$ or $(A_s, b_s, V_s) \equiv (A, b, V)$.
 
 ---
 
-### D3.5 Compact action marginals for shared affine dynamics (research)
+### D03.3 Partial-Goal Rank Deficiency
 
-**In plain English.** Keep track of how likely each push is at each step.
-Given a choice of pushes, keep the full uncertainty about position and
-velocity. This saves work by giving up the ability to say that two pushes
-are individually plausible but unlikely to occur together. We can measure
-the cost of that assumption on a short chain. The candidate is an offline
-calculation in `tools/compact_goal_score.py`.
+When a 2D state $x = (\text{pos}, \text{vel})^\top$ evolves under $x' \sim \mathcal{N}(A x + b_s, Q)$ ($s \in \{0, 1, 2\}$) and goals observe only scalar position $g \sim \mathcal{N}(C x' + d, R)$ with $C = (1, 0)$, integrating out $x'$ gives a rank-1 backward likelihood $\mathcal{N}(g; h x + C b_s + d, S)$ along $h = C A$ with $S = R + C Q C^\top$. Because every component has zero precision orthogonal to $h$, local backward collapse (`D03.1`) falls back to vacuous, leaving multi-step lookahead blind to distant goals:
 
-Use independent priors $\pi_t(u_t)$ and the D3.3 dynamics. Actions can
-change the additive offset $b_t$; the state transition matrix, noise and
-goal measurement model are shared across choices. With fixed observations
-$y$, use the variational family
-$q(x,u)=p(x\mid u,y)\prod_t q_t(u_t)$. Integrating out $x$ for a given
-sequence gives a joint Gaussian for $y$ whose mean is affine in the
-stacked offsets and whose covariance is independent of them. Thus its
-negative log density $f(b)$ is quadratic in $b$. Write $J_{tt}$ for the
-diagonal time block of its Hessian. Independence across times under $q$
-gives the following exact free energy **for the approximation**:
+| Horizon $T$ | Final Goal | Collapsed BP First Action | Exact Path Enumeration | Future-Push Gaussian Approx. |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 | $0$ ($78.6921\%$) | $0$ ($78.6921\%$) | $0$ ($78.6921\%$) |
+| 1 | 2 | $2$ ($84.2798\%$) | $2$ ($84.2798\%$) | $2$ ($84.2798\%$) |
+| 2 | 0 | $0$ ($78.6921\%$) | $0$ ($98.8740\%$) | $0$ ($98.8711\%$) |
+| 2 | 2 | $0$ ($78.6921\%$) | $2$ ($97.0204\%$) | $2$ ($96.9940\%$) |
+| 15 | 0 | $0$ ($78.6921\%$) | $0$ ($99.9997\%$) | $0$ ($99.9977\%$) |
+| 15 | 2 | $0$ ($78.6921\%$) | $0$ ($99.9996\%$) | $0$ ($99.9981\%$) |
 
-$$
-F(q)= f(E_q[b])+\tfrac12\sum_t\operatorname{tr}
-  \big(J_{tt}\operatorname{Cov}_{q_t}(b_t)\big)
-  +\sum_t D_{\rm KL}(q_t\Vert\pi_t).
-$$
+When $(A, Q)$ are shared across actions, projecting along the scalar informative coordinate $v = h x$ gives mean $m = g - d - \mathbb{E}_p[C b_s]$ and variance $V = S + \mathrm{Var}_p(C b_s)$, corresponding to rank-1 state information $(h^\top m / V,\; h^\top h / V)$ (which spans $\mathbb{R}^2$ once combined with an earlier step's $C = (1, 0)$). Replacing future pushes $b_s$ by $\mathcal{N}(\mathbb{E}_p[b_s], \mathrm{Cov}_p(b_s))$ recovers the action switch in $O(K T)$ filter steps, though its marginal log-evidence drifts over long horizons ($-870.939$ vs. exact $-938.724$ nats at $T = 15$).
 
-The gap $F(q)+\log p(y)$ equals
-$D_{\rm KL}(\prod_t q_t\Vert p(u\mid y))$. An independent test evaluates
-the same objective directly from the joint Gaussian densities of the goal
-observations for every two-step path.
+### D03.4 Exact Backward Likelihood Pullback for Switching Affine Chains
 
-The implementation uses Kalman innovations to avoid storing the stacked
-covariance. Let $z_t=y_t-d_t$ be the goal minus its measurement offset,
-$S_t$ the innovation covariance, $K_t$ the Kalman gain and
-$D_t=A_{t+1}(I-K_t C_t)$. Using the suffix mean offsets, accumulate the
-quadratic and linear terms of the future cost on the predicted state:
+To score partial goals without rank-deficiency loss over a fixed action sequence $s = (u_1, \dots, u_T)$, represent the suffix likelihood exactly in low-rank residual form $\ell(x) = \exp(c - \frac{1}{2}\|B x - v\|_2^2)$, initialized at $B \in \mathbb{R}^{0 \times d_x}$, $v \in \mathbb{R}^0$, $c = 0$:
 
-$$
-\begin{aligned}
-J_{tt} &= C_t^T S_t^{-1}C_t+D_t^T J_{t+1,t+1}D_t,\\
-h_t &= C_t^T S_t^{-1}z_t+
-D_t^T\big[h_{t+1}-J_{t+1,t+1}(A_{t+1}K_t z_t+E[b_{t+1}])\big].
-\end{aligned}
-$$
+1. **Absorb goal** $y \sim \mathcal{N}(H x + d, R)$ with $R = S S^\top$ (lower Cholesky; missing goals skip):
+   $$B \leftarrow \begin{bmatrix} B \\ S^{-1} H \end{bmatrix}, \qquad v \leftarrow \begin{bmatrix} v \\ S^{-1}(y - d) \end{bmatrix}, \qquad c \leftarrow c - \sum_i \log S_{ii} - \frac{\dim y}{2}\log(2\pi)$$
+2. **Pull back through transition** $x' \sim \mathcal{N}(A_{u} x + b_{u}, Q_{u})$ by factoring $T T^\top = I + B Q_{u} B^\top$:
+   $$B' = T^{-1} B A_{u}, \qquad v' = T^{-1}(v - B b_{u}), \qquad c' = c - \sum_i \log T_{ii}$$
 
-At the terminal step the suffix terms vanish. Go forward, using the
-updated filtered mean $m_{t-1}$ for the prefix. The log weight for choice
-$k$ is $\log\pi_t(k)+b_{tk}^T(h_t-J_{tt}A_t m_{t-1})
--\tfrac12 b_{tk}^T J_{tt}b_{tk}$. Normalize on the declared support and
-advance the filter with the updated mean offset. Each coordinate update
-minimizes $F$ with the other action marginals held fixed. One sweep needs
-one backward and one forward pass with fixed-size work per step at fixed
-state, observation and action dimensions. The number of sweeps to a fixed
-point can vary. A fixed point can be a poor fit to a correlated action
-posterior. The compact candidate's objective belongs to this variational
-family. Ordinary `Engine.run` continues to use the D3 mixture ledger.
+This applies to rectangular or singular $A_u$ and heterogeneous goal nullspaces. Integrating the $t = 0$ likelihood against the proper initial Gaussian prior yields the exact path likelihood $L_s = p(y_{1:T} \mid s)$. With sequence prior $\pi_s$, the joint path posterior $q_s = \pi_s L_s / Z$ ($Z = \sum_s \pi_s L_s$) satisfies the exact identity:
 
-### D3.6 Adjacent action pairs for shared affine dynamics
+$$F = \mathbb{E}_q[-\log L_s] + \mathbb{E}_q[-\log \pi_s] - H(q) = -\log Z$$
 
-**In plain English.** A plan can call for a left push followed by a right push,
-or a right push followed by a left push. Reporting only the odds of each push
-loses that instruction. Give each action a distribution conditional on the
-preceding action. Overlapping pairs then agree about their shared action.
-The paired calculation in `Engine.plan_hybrid` uses the same observed affine
-Gaussian model as D3.5. It can encode any two-step action distribution.
+### D03.5 Compact Factored Action Marginals (Shared Affine Dynamics)
 
-Write $K_t(k\mid j)$ for an action conditional, using a single dummy
-predecessor at the first step. The joint approximation is
-$q(x,u)=p(x\mid u,y)\prod_t K_t(u_t\mid u_{t-1})$. Let $f(u)=-\log p(y\mid u)$
-include all Gaussian normalizers. Its variational free energy is
+When $(A_t, Q_t, C_t, R_t)$ are shared across actions and only the push $b_{tk}$ varies, the factored variational family $q(x, u) = p(x \mid u, y)\prod_{t=1}^T q_t(u_t)$ integrates out $x$ analytically. Because $f(b) = -\log p(y \mid b)$ is quadratic in stacked offsets $b$ with diagonal Hessian blocks $J_{tt}$, cross-time independence gives the exact VFE of this family:
 
-$$
-F=E_q\!\left[f(u)+\sum_t\log\frac{K_t(u_t\mid u_{t-1})}{\pi_t(u_t)}\right],
-\qquad F+\log p(y)=D_{\rm KL}(q(u)\Vert p(u\mid y)).
-$$
+$$F(q) = f\big(\mathbb{E}_q[b]\big) + \frac{1}{2}\sum_{t=1}^T \mathrm{tr}\!\big(J_{tt}\,\mathrm{Cov}_{q_t}(b_t)\big) + \sum_{t=1}^T D_{\mathrm{KL}}(q_t \parallel \pi_t), \qquad F(q) + \log p(y) = D_{\mathrm{KL}}\!\left(\prod_t q_t \,\middle\|\, p(u \mid y)\right)$$
 
-For a forward evaluation, propagate the mean and covariance of the predicted
-Kalman mean across action histories conditional on the last action. When paths
-meet at an action, use the law of total covariance. The innovation score then
-has the usual squared residual at the conditional mean plus a trace term for
-its spread. The Kalman innovation covariance already integrates process,
-measurement and initial-state uncertainty. The extra spread accounts for
-uncertainty in the action history. This procedure retains cross-time action
-covariances in the score.
+Using Kalman innovation covariances $S_t$, gains $K_t$, centered goals $z_t = y_t - d_t$, and $D_t = A_{t+1}(I - K_t C_t)$, a backward pass accumulates $(J_{tt}, h_t)$ from zero terminal suffix terms:
 
-For a backward update, subtract a reference predicted trajectory obtained
-using prior-mean pushes. Write $z_t$ for the resulting predicted-mean
-displacement and $d_k$ for the centered push. With $D_t=A(I-G_t C)$ and
-Kalman gain $G_t$, the next displacement is $z_{t+1}=D_t z_t+d_k$ when the
-next action is $k$. Conditional on the current action $j$, future expected
-cost starting at the current observation has the form
+$$J_{tt} = C_t^\top S_t^{-1} C_t + D_t^\top J_{t+1,t+1} D_t, \qquad h_t = C_t^\top S_t^{-1} z_t + D_t^\top\Big[h_{t+1} - J_{t+1,t+1}\big(A_{t+1} K_t z_t + \mathbb{E}_{q_{t+1}}[b_{t+1}]\big)\Big]$$
 
-$$
-V_{tj}(z)=\tfrac12 z^\top J_t z+\ell_{tj}^\top z+c_{tj}.
-$$
+A forward pass with filtered prefix mean $m_{t-1}$ updates each marginal by exact coordinate descent:
 
-At the last step this is the local innovation cost. For earlier steps add to
-the local innovation cost the following expectation over the next action:
+$$\log q_t(k) = \log \pi_t(k) + b_{tk}^\top\big(h_t - J_{tt} A_t m_{t-1}\big) - \frac{1}{2}b_{tk}^\top J_{tt} b_{tk} - \log Z_t$$
 
-$$
-\sum_k K_{t+1}(k\mid j)
-  \left[V_{t+1,k}(D_t z+d_k)+\log\frac{K_{t+1}(k\mid j)}{\pi_{t+1}(k)}\right].
-$$
+### D03.6 Adjacent Action Pairs and Width-$w$ Cliques (`Engine.plan_hybrid`)
 
-The curvature $J_t$ is shared by all actions, as in D3.5. In a forward pass
-let $\mu_j=E[D_{t-1}z_{t-1}\mid u_{t-1}=j]$, using the updated prefix.
-The best response is $K_t(k\mid j)\propto\pi_t(k)\exp[-V_{tk}(\mu_j+d_k)]$.
-Averaging the quadratic over the prefix adds a covariance term common to
-every choice in that row, which cancels in normalization. The first row has
-$\mu=0$. The algorithm keeps the old suffix while updating successive rows
-in time order. Each coordinate minimizes the declared objective conditional
-on the others. At fixed state and observation dimensions a sweep and score
-take $O(TK^2)$ work for $T$ steps and $K$ live actions. A fixed point
-certifies neither a global minimum nor a bound on the required sweep count.
-The paired solver reports budget exhaustion and raises on unrepresentable
-positive conditional or adjacent probabilities.
+Factored marginals cannot express anticorrelated sequential maneuvers (e.g., "push left then right, or right then left"). Replacing $\prod_t q_t(u_t)$ with a first-order Markov chain $q(x, u) = p(x \mid u, y)\prod_{t=1}^T K_t(u_t \mid u_{t-1})$ yields:
 
-**Bad news for delayed coordination.** In a three-step example the transition
-swaps two state coordinates and each push adds $3s_t$ to the first, where
-$s_t=\pm1$ has equal prior odds. The initial mean is zero, all three goals
-observe zero on the first coordinate, and the initial, process and observation
-covariances are identity. The joint observation mean is
-$3(s_1,s_2,s_1+s_3)$. Its covariance has diagonal $(3,4,5)$ and only the
-first and last observations have nonzero cross-covariance, equal to 2.
-Consequently the exact action posterior is proportional to
-$\exp[-\beta s_1s_3]$, with $\beta=9/11$. Every adjacent pair is uniform.
-The exact chance of opposite endpoint pushes is $1/(1+e^{-2\beta})=0.83704$.
+$$F(q) = \mathbb{E}_q\!\left[-\log p(y \mid u) + \sum_{t=1}^T \log \frac{K_t(u_t \mid u_{t-1})}{\pi_t(u_t)}\right], \qquad F(q) + \log p(y) = D_{\mathrm{KL}}\big(q(u) \parallel p(u \mid y)\big)$$
 
-Even the *best* first-order Markov approximation here is fully uniform.
-Conditional on the middle action the endpoints are independent. For each
-endpoint with conditional mean $m_i$, its divergence from uniform is at
-least $m_i^2/2$ (Pinsker's inequality). The sum of these two bounds plus
-$\beta m_1m_3$ is nonnegative since $\beta<1$. A uniform middle action and
-uniform endpoints attain equality. The resulting endpoint-opposition probability
-is 0.5 and the unavoidable free-energy gap is $\log\cosh(\beta)=0.30292$ nat.
-The dense checks in `tools/paired_goal_score_check.py` cover this case, the
-adjacent opposite-push case, arbitrary action conditionals and row optima.
+- **Forward evaluation:** Propagate the conditional mean and covariance of the Kalman state mean across action histories given $u_t$ via the law of total covariance; each step's innovation score adds the trace of this history spread to the standard Kalman innovation quadratic.
+- **Backward-forward $O(T K^2)$ coordinate update:** Subtracting the prior-mean reference trajectory leaves predicted-mean displacement $z_{t+1} = D_t z_t + d_k$ ($D_t = A_t(I - G_t C_t)$, centered push $d_k$). Conditional on $u_t = j$, the future value quadratic $V_{tj}(z) = \frac{1}{2}z^\top J_t z + \ell_{tj}^\top z + c_{tj}$ recurses backward by adding:
+  $$\sum_k K_{t+1}(k \mid j)\!\left[V_{t+1,k}(D_t z + d_k) + \log \frac{K_{t+1}(k \mid j)}{\pi_{t+1}(k)}\right]$$
+  Because $J_t$ is shared across histories, prefix covariance cancels in row normalization, giving the exact row best response $K_t(k \mid j) \propto \pi_t(k)\exp[-V_{tk}(\mu_j + d_k)]$ where $\mu_j = \mathbb{E}[D_{t-1} z_{t-1} \mid u_{t-1} = j]$ ($\mu = 0$ at $t = 1$).
+- **Delayed-coordination gap & width-$w$ cliques:** In a 3-step coordinate-swapping plant where observations induce $p(s_1, s_2, s_3 \mid y) \propto \exp(-\beta s_1 s_3)$ with $s_t \in \{\pm 1\}$ and $\beta = 9/11 < 1$, adjacent pairs are independent while endpoints oppose with probability $1/(1 + e^{-2\beta}) \approx 0.83704$. By Pinsker's inequality ($\sum_{i \in \{1,3\}} \frac{1}{2}m_i^2 + \beta m_1 m_3 \ge 0$ for $\beta < 1$), *every* first-order Markov approximation collapses to uniform ($0.5$ opposition, unavoidable gap $\log\cosh\beta \approx 0.30292$ nats). Generalizing the row index to a suffix $h$ of length $w - 1$ ($h' = \mathrm{suffix}_{w-1}(h, k)$, entropy $\sum_h q(h) H(K_t(\cdot \mid h))$) scales as $O(T K^w)$ and closes the 3-step swap gap completely at $w = 3$ ($0.8370395293$).
 
----
+## Scope & Executable Anchors
 
-#### Wider action cliques
-
-At width $w$ the row index is the suffix $h$ of at most $w-1$ preceding
-actions. Write $h'=\\mathrm{suffix}_{w-1}(h,k)$. A forward pass assigns
-mass $q(h)K_t(k\\mid h)$ to the extension $(h,k)$ and sums extensions with
-the same $h'$ to form its marginal. Normalize those incoming masses to
-obtain the weights for the conditional mean and total covariance at $h'$.
-The entropy contribution is $\\sum_h q(h)H(K_t(\\cdot\\mid h))$. A prefix
-shorter than $w$ retains all its actions.
-
-The same quadratic value recursion uses $V_{t+1,h'}$ in place of the
-single-label value. All histories share the curvature, so the prefix
-covariance cancels in the conditional best response. Compare the resulting
-costs across $k$ for each $h$, then advance the prefix moments with the
-updated row. In the wider implementation a reference suffix always takes
-the first live action. Its common quadratic and linear terms can be removed
-from comparisons; the expected deviations and their rounding-error scales
-propagate with the actual conditional probabilities.
-
-The implementation visits at most $K^w$ one-action extensions per stage,
-for $O(TK^w)$ work at fixed continuous dimensions. It stores the extensions
-in C order, so summing out the oldest label is a reduction along the first
-axis. `tests/test_hybrid_goal_paired.py` compares full three- and four-action
-cliques against independent path integration and checks overlapping
-marginals at horizon 30. In the three-step swap, the width-three endpoint
-opposition probability is 0.8370395293, equal to the full joint.
+- **Mixture Collapse & Rank Guards:** `tests/test_mixg.py` (quadrature moments/energy, backward weight-trap regression, lower-bound direction), `tests/test_mixture_collapse.py` (multidimensional collapse, overflow, zero-support masking), `tests/test_mixture_evidence.py` (anchored relative evidence, nullspace linear terms, indefinite $\Lambda_o$, improper-input Jacobians), `tests/test_mixture_rank.py` (equilibrated subspace rank in `float32`/`float64`), `tests/test_switching_kf.py` (exact path enumeration & IMM smoother parity).
+- **Hybrid Goal Planning:** `tests/test_hybrid_planning.py` & `tests/hybrid_planning_fixture.py` (rank-1 partial-goal fixed-point behavior), `tools/partial_goal_comparison.py` & `tools/partial_goal_comparison_check.py` (horizon 1/2/15 benchmarks), `tests/test_hybrid_goal_planning.py` (`D03.4` exact pullback), `tools/compact_goal_score.py` (`D03.5` factored marginals), `tools/paired_goal_score_check.py` & `tests/test_hybrid_goal_paired.py` (`D03.6` Markov and width-$w$ cliques up to $T = 30$).

@@ -1,152 +1,88 @@
 [← Back to Derivations Index](README.md)
 
-# D17. Committing to a categorical action after each reading
+# D17 — Contingent Categorical Policy Trees and Causal Search
 
-Buying a cue is valuable if the two possible readings lead to different
-subsequent choices. A policy assigns one action to each available reading
-history. At the root the reading has yet to occur, so every branch must
-share the same first decision. The builder accepts one or two future
-observation layers. It can also tie all choices at a stage to measure
-the value of a fixed action sequence on the same physical model.
+| Field | Summary |
+|---|---|
+| **Status** | **Shipped Runtime** |
+| **Target Factor / Surface** | `ContingentPlanner` (native prefix-equality CFFG template), `ContingentSearch` (causal branch-and-bound / reach planner) |
+| **Objective / Bound Contract** | Exact causal policy-tree expected physical preference loss $L(\pi)$ and exact tree Bethe Gibbs score $F$ |
+| **Code & Test Anchors** | `tests/test_contingent_policy.py`, `tests/test_contingent_search.py`, `tools/hierarchy/compare_contingent_search.py`, `tools/hierarchy/benchmark_contingent.py` |
 
-### Physical history and preference cost
+## Plain-English Intuition
 
-Write $h=(o_0,\ldots,o_{t-1})$ and $x_h=(a_0,\ldots,a_t)$ for the actions
-prescribed along that history by a deterministic policy $\pi$. Let
-$K_h(o\mid x_h)$ be the sensor law under the prescribed actions. Starting
-from $r_{\varnothing}=1$, the physical probability of visiting a child is
-$r_{ho}=r_hK_h(o\mid x_h)$. Computing this law uses earlier readings and
-interventions. A preference for future observations does not enter it. For
-the controlled hidden-state interface, propagate the state belief through
-the chosen transition, predict the observation, then condition on each
-possible reading to obtain its child belief.
+Open-loop action sequences cannot represent the value of information: paying a cost to inspect a diagnostic cue only pays off if the two possible readings trigger different subsequent decisions. A **contingent policy** $\pi$ commits to one categorical action at every observable reading history $h = (o_0, \dots, o_{t-1})$, subject to causal non-anticipation (before $o_0$ arrives, every branch shares the same initial action $a_0$). Tying all choices at a given depth recovers open-loop sequence evaluation on the exact same physical model.
 
-Each history has a preference likelihood $c_h(x_h)\in[0,1]$. With a
-preference distribution $c(y)$ over sensor outcomes the rollout uses
-$\log c_h(x_h)=\sum_y K_h(y\mid x_h)\log c(y)$. The model observes the
-preferred value of a binary factor with likelihood $w_h=c_h(x_h)^{r_h}$.
-Set $w_h=1$ on a physically impossible prefix, including $0^0$. A
-reachable zero preference gives a literal likelihood of zero. Thus
+To prevent optimistic "wishful thinking," branch reachability $r_h$ is governed strictly by the **physical** sensor rollout under chosen interventions — outcome preferences never tilt which readings are predicted to occur. `D17` realizes this objective on two complementary surfaces:
+1. **Native CFFG prefix-equality factor trees (`ContingentPlanner`)** for shallow 1–2 reading horizons, giving exact sum-product Gibbs policy partitions $F = -\log\big(N^{-1}\sum_\pi e^{-L(\pi)}\big)$, conditional action marginals, and top-down MAP commitments without materializing an axis of size $N$.
+2. **Causal Bellman search (`ContingentSearch`)** with admissible interval branch-and-bound and log-reach threshold pruning for deeper branching horizons where naive policy enumeration ($4^{57}$ policies at depth 2 of the 4-action, 7-reading cue task) is intractable.
 
-$$L(\pi)=-\sum_h\log w_h=\sum_{h:r_h>0}r_h[-\log c_h(x_h)].$$
+## Formal Derivation & Update Rules
 
-This prices the expected physical outcome of an action taken before a
-reading. It gives no advantage to a policy merely for predicting that a
-favorable reading will occur.
+### 1. Physical Reachability and Expected Preference Loss
 
-### Native tree and the two scores
+For observation history $h = (o_0, \dots, o_{t-1})$, let $x_h = (a_0, \dots, a_t)$ denote the action prefix prescribed along $h$ by a deterministic contingent policy $\pi$, and let $K_h(o \mid x_h)$ be the physical sensor law given past readings and interventions (propagated in hidden-state models by advancing the state belief through $B_{a_t}$, predicting $o$, and conditioning on each realized reading). Starting from $r_\varnothing = 1$, cumulative physical reachability is
 
-At each observation history a prefix variable stores the actions along
-its path. A child copies the parent's entire prefix and appends a fresh
-uniform action. All child wires share the same parent through equalities.
-This assigns the uniform prior $1/N$ to each complete policy, with
-$N=\prod_g A_g$ over distinct action choices $g$. For a fixed sequence,
-there is one $g$ per stage. Eliminating every choice in a physically
-unreachable subtree contributes one because its preferences are neutral
-and its action conditionals normalize. The tree therefore represents the
-whole-policy Gibbs law $q(\pi)\propto e^{-L(\pi)}$ without an axis of length
-$N$. Ordinary sum-product Bethe free energy on this tree is exact:
+$$
+r_{ho} = r_h\,K_h(o \mid x_h).
+$$
 
-$$F=-\log\left(N^{-1}\sum_\pi e^{-L(\pi)}\right),\qquad
-  F_{\pi}=L(\pi)+\log N.$$
+Equip each history with a preference likelihood $c_h(x_h) \in [0, 1]$ (defined from sensor-outcome preferences $c(y)$ via $\log c_h(x_h) = \sum_y K_h(y \mid x_h)\log c(y)$), encoded as a clamped binary preference factor with weight $w_h = c_h(x_h)^{r_h}$. Setting $w_h = 1$ on physically unreachable prefixes ($r_h = 0$, including $0^0 = 1$) while keeping $w_h = 0$ on reachable forbidden outcomes ($r_h > 0, c_h = 0$) yields the exact expected physical preference loss:
 
-The second score clamps all policy choices, including arbitrary ties in
-unreachable subtrees. The implementation also sums the selected observed
-factor terms directly in host double precision and checks $F_{\pi}$ against
-the native ledger. This recovers small losses that would be lost by
-subtracting two nearly equal floating-point scores.
+$$
+L(\pi) = -\sum_h \log w_h = \sum_{h:\,r_h > 0} r_h\,\big[-\log c_h(x_h)\big].
+$$
 
-The passive response leaf emits the local action with probability $r_h$ and
-an extra absent symbol with probability $1-r_h$. Summing it out gives one
-for every prefix. Do this before native max-product, since maximizing over
-the report would also optimize a chance outcome. Decode a joint maximizing
-policy top-down, restricting each prefix to the already selected ancestor
-actions and choosing the first maximizer in model order on ties. With those
-ancestor choices clamped on the sum-product tree, the posterior mass on the
-non-absent report is $r_h$; normalizing its action entries gives the
-conditional Gibbs action distribution. Other branches at that depth are
-independent given their ancestor choices. A stored branch can then execute
-without inferring again.
+### 2. Native Prefix-Equality Tree, Gibbs Partition, and MAP Decoding
 
-`tests/test_contingent_policy.py::test_native_policy_matches_full_enumeration`
-compares these distributions and both native energies with complete policy
-enumeration in float32 and float64. The same file's paid-cue test compares a
-fixed-sequence optimum of zero with a commitment earning
-$.9(4)+.1(-4)-1=2.2$. Its two-reading parity task requires a distinct
-action at each level to realize the analytic gain of $0.75$. These are
-expected-utility comparisons for the specified preference tables.
+At each node $h$, a categorical variable stores the action prefix $x_h$; children copy $x_h$ through equality nodes and append a fresh uniform action choice. Across all distinct decision slots $g$, this induces the uniform policy prior $1 / N$ with $N = \prod_g A_g$ (one slot $g$ per stage when evaluating a tied open-loop sequence). Because physically unreachable subtrees ($r_h = 0$) carry unit preference weights $w_h = 1$ and normalized action conditionals, summing out all choices in an unreachable subtree contributes $1$ identically.
 
-### Pruning causal policy trees
+Exact sum-product Bethe free energy on this acyclic factor graph evaluates the complete-policy Gibbs log-partition, while clamping all policy choices evaluates $F_\pi$:
 
-For a state belief $b$ and chosen action $a$, form the joint array
-$J_a(o,s)=A(o,s)(B_a b)_s$. Its row sums $p_o$ are physical reading
-probabilities. The conditional state on a positive row is $b_o=J_a(o,:)/p_o$.
-With $n$ actions remaining the Bellman equation is
+$$
+F = -\log\!\left(\frac{1}{N}\sum_\pi e^{-L(\pi)}\right), \qquad
+F_\pi = L(\pi) + \log N.
+$$
 
-$$V_n(b)=\min_a\sum_{o:p_o>0}p_o[-\log c_o+V_{n-1}(b_o)],\qquad V_0=0.$$
+To avoid catastrophic floating-point cancellation when comparing policies with small losses against $\log N$, the runtime also accumulates $-\log w_h$ directly in host float64 and cross-checks $F_\pi$ against the native ledger.
 
-The shared action at this stage constrains every successor. After a reading,
-each successor can choose independently, which justifies moving the minimum
-inside its own subtree. Equal complete-policy priors cancel in D17's MAP
-comparison, including when two choices have different reachable subtrees.
-Visit actions in model order to preserve the first minimizing commitment.
+**Passive response leaves and decoding.** Each node attaches a passive report leaf that emits the local action $a_t$ with probability $r_h$ and an extra `absent` symbol with probability $1 - r_h$. Summing out this leaf gives $1$ for every prefix and **must** precede native max-product so the solver does not optimize over chance reachability. Top-down MAP decoding restricts each child prefix to its already chosen ancestor actions (breaking ties by first model index). Clamping those ancestor choices on the sum-product tree leaves posterior mass $r_h$ on the non-absent slice of the report leaf; normalizing that slice yields the exact conditional Gibbs action distribution, and sibling subtrees remain conditionally independent for zero-inference execution as readings arrive.
 
-Write $m=\min_o(-\log c_o)$ and $M=\max_o(-\log c_o)$. Each unread
-positive-probability subtree with $k$ actions costs at least $km$ and at most
-$kM$. The upper bound can be infinite. Summing actual completed losses and
-the lower bound on unfinished readings gives an admissible action bound. An
-action can be discarded once that bound exceeds an incumbent upper bound.
-The implementation allows rounding slack before discarding. A bounded
-action counter reports exhaustion even on a fully reachable tree.
+### 3. Causal Bellman Recursion and Admissible Pruning
 
-Threshold pruning compares cumulative physical reach in log space. At a
-skipped positive history, store the posterior and return the interval
-$[km,kM]$. A parent action uses the reach-weighted child intervals. Search
-selects the smallest lower bound, so its lower endpoint bounds the optimal
-loss and its upper endpoint bounds the chosen partial policy's completion.
-An unexpanded history has no precommitted action. On observing it, solve
-again at reach one. This can report infeasibility if every continuation
-reaches a forbidden outcome. The complete-policy Gibbs partition and its
-action marginals are available from the shallow tree template.
+For a controlled hidden-state belief $b$ and candidate action $a$, form the joint observation–state array $J_a(o, s) = A(o, s)(B_a b)_s$ with reading probabilities $p_o = \sum_s J_a(o, s)$ and updated beliefs $b_o = J_a(o, :) / p_o$ on positive rows $p_o > 0$. Because choices after observing $o$ decouple across branches (and uniform policy priors $1/N$ cancel across all complete policies regardless of reachable subtree size), the exact optimal contingent loss with $n$ actions remaining satisfies
 
-`tests/test_contingent_search.py` enumerates up to 32,768 complete binary
-policies independently and checks first-action ties, both precisions,
-unreachable histories and infeasible realized continuations.
+$$
+V_n(b) = \min_a \sum_{o:\,p_o > 0} p_o\,\big[-\log c_o + V_{n-1}(b_o)\big], \qquad V_0 = 0,
+$$
 
-For four actions and seven possible readings, the costly-cue task has 400
-potential decision histories. An immediate arm choice is irreversible.
-With reward magnitude 4, cue accuracy 0.9 and cue price 2.8, search buys
-the cue and gains $0.9(4)+0.1(-4)-2.8=0.4$ relative to choosing an arm.
-The fixed H5 plan and the every-tick `RollingAgent` both choose an arm
-first. Their physical losses are 16.091373 nats each, versus 15.691373
-for the contingent plan. At cue price 1, every-tick replanning also buys
-the cue and matches the commitment at 13.978375 nats. The fixed H5 loss
-is 19.178375. `tools/hierarchy/compare_contingent_search.py` executes
-each policy and averages over every reachable observation, including each
-filter and replan on the rolling path.
+scanning actions $a$ in model order to preserve tie-breaking.
 
-### Measured size and execution cost
+Let $m = \min_o(-\log c_o)$ and $M = \max_o(-\log c_o)$ (with $M = +\infty$ permitted). Any unexpanded positive-reach subtree with $k$ remaining actions has conditional loss bounded in $[k m, k M]$:
+- **Branch-and-bound:** Summing completed branch losses plus $k m$ over unfinished positive readings gives an admissible lower bound on action $a$, discarding $a$ whenever that lower bound (with floating-point rounding slack) exceeds the incumbent upper bound.
+- **Log-reach threshold pruning:** When cumulative $\log r_h$ falls below threshold, search caches $b_h$ and returns $[k m, k M]$ without expanding descendants, choosing the root policy with minimal reach-weighted lower bound (bounding optimal loss below and completion loss above). If a pruned history is subsequently observed in execution, search re-solves dynamically from $b_h$ at reach $1$ (reporting infeasibility if all continuations hit $c = 0$).
 
-The same four-action, seven-reading paid-cue model gives the following costs
-on an Apple M2 Max CPU in float32 with JAX 0.10.2. Each depth used a fresh
-process. Preparation compiles the template to native execution structures.
-The first solve includes JAX compilation. Warm times are medians of three
-synchronized complete solves returning the same policy.
+### 4. Paid-Cue Comparisons and Measured Runtime Footprint
 
-| Quantity | One reading | Two readings |
+In the 4-action, 7-reading costly-cue benchmark (400 decision histories, irreversible arm commitment, reward magnitude $4$, cue accuracy $0.9$), buying the cue at price $2.8$ earns net analytical advantage $0.9(4) + 0.1(-4) - 2.8 = +0.4$ over immediate guessing: `ContingentSearch` achieves expected physical loss `15.691373 nats`, whereas both fixed-sequence H5 planning and every-tick open-loop replanning (`RollingAgent`) guess immediately for `16.091373 nats`. At cue price $1.0$, both `ContingentSearch` and `RollingAgent` buy the cue (`13.978375 nats`) vs. fixed H5 (`19.178375 nats`).
+
+Measured native `ContingentPlanner` compilation and execution footprint on that 4-action, 7-reading model (Apple M2 Max CPU, float32, JAX 0.10.2, fresh process per depth, warm medians over 3 synchronized runs):
+
+| Metric | Depth 1 (1 Reading) | Depth 2 (2 Readings) |
 |---|---:|---:|
-| Observable histories before selecting actions | 8 | 57 |
-| Generated factors / CPT entries over instances | 47 / 1,264 | 341 / 73,392 |
-| Unique source array bytes / saved CFFGZ bytes | 3,520 / 6,953 | 95,424 / 37,907 |
-| Build / native preparation | 0.008 / 0.157 s | 0.347 / 0.290 s |
-| First solve / warm solve | 3.645 s / 3.00 ms | 24.416 s / 14.57 ms |
-| Peak live numerical State bytes at Engine boundaries | 40,368 | 1,395,120 |
-| Peak process RSS, including compilation | 629,358,592 B | 1,637,433,344 B |
+| Observable histories before action selection | $8$ | $57$ |
+| Generated factors / total CPT entries | $47 \;/\; 1{,}264$ | $341 \;/\; 73{,}392$ |
+| Unique source array bytes / saved `.cffgz` bytes | $3{,}520 \;/\; 6{,}953$ | $95{,}424 \;/\; 37{,}907$ |
+| Template build / native preparation | $0.008\text{ s} \;/\; 0.157\text{ s}$ | $0.347\text{ s} \;/\; 0.290\text{ s}$ |
+| Cold solve (incl. XLA compile) / warm solve | $3.645\text{ s} \;/\; 3.00\text{ ms}$ | $24.416\text{ s} \;/\; 14.57\text{ ms}$ |
+| Peak live `State` buffer bytes at `Engine` boundaries | $40{,}368$ | $1{,}395{,}120$ |
+| Peak process RSS (incl. XLA compiler temporaries) | $629{,}358{,}592\text{ B}$ | $1{,}637{,}433{,}344\text{ B}$ |
 
-`tools/hierarchy/benchmark_contingent.py` counts distinct live State buffers
-at entry and return from public run/bind operations in a separate solve.
-Compiler temporaries and native executable storage contribute to process
-RSS outside that count. At depth two the largest prefix has 64 categories;
-explicitly listing every complete commitment would take $4^{57}$ entries.
-The source guard counts dense CPTs, including all uses of shared transitions,
-before allocating them. Process memory can be much larger than this guard.
+At depth 2, the largest prefix variable has $64$ categories while representing all $4^{57}$ complete contingent policies implicitly; a pre-allocation guard counts total dense CPT entries across shared transitions before materializing templates.
+
+## Scope & Executable Anchors
+
+- **Executable verification:**
+  - `tests/test_contingent_policy.py` — matches native sum-product Gibbs marginals, $F$, and $F_\pi$ against exhaustive policy enumeration in float32 and float64; verifies the 1-reading paid-cue gain ($0.9(4) + 0.1(-4) - 1 = 2.2$ vs. open-loop $0$) and 2-reading parity gain ($0.75$).
+  - `tests/test_contingent_search.py` — verifies Bellman branch-and-bound and reach pruning against independent enumeration of up to $32{,}768$ binary policies in float32/float64, including first-action ties, unreachable histories, budget exhaustion, and infeasible realized continuations.
+  - `tools/hierarchy/compare_contingent_search.py` & `tools/hierarchy/benchmark_contingent.py` — reproduce the exact rollout losses and memory/latency benchmarks above.

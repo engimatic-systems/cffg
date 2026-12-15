@@ -2,7 +2,7 @@
 
 [← README](../../README.md) · [Next: Discrete Active Inference →](02-discrete-aif.md)
 
-Every CFFG workflow follows the same four-stage pipeline: build a JAX-free `Template`, compile its static structure into an `Arena`, bind runtime data or parameters onto an immutable `State`, and status-gate `Engine.run(...)`.
+Every CFFG workflow follows four steps: declare a JAX-free `Template`, compile its static structure into an `Arena`, bind observations or parameters onto an immutable `State`, and run `Engine.run(...).require_converged()`.
 
 ```mermaid
 flowchart LR
@@ -54,15 +54,15 @@ print(engine.bfe(state), engine.objective_contract)
 
 ### Interpreting `bfe(state)`, `fe_breakdown(state)` & `eig(...)`
 
-`engine.bfe(state)` evaluates the graph's declared variational ledger; check `engine.objective_contract` and `engine.objective_metadata` for what that scalar represents:
+`engine.bfe(state)` evaluates the graph's variational free energy; `engine.objective_contract` and `engine.objective_metadata` describe whether that value is exact or approximate:
 
 | Graph Class | What `engine.bfe(state)` Means |
 |---|---|
-| Ordinary sum-product tree | Exact Bethe free energy $= -\log p(\text{observed data})$ |
-| Loopy ordinary graph | Bethe approximation at a BP fixed point |
-| `P_SUBSTITUTION` graph | Generalised Free Energy (extrinsic preference risk + epistemic ambiguity/novelty) |
-| `gaussian_mixture*` / `recurrence_link` | Declared moment-collapse lower bound ([D3](../derivations/D03-gaussian-mixtures.md)) or PG/JJ upper bound ([D8](../derivations/D08-polya-gamma-recurrence.md)) |
-| Nonlinear / neural Gaussian | Frozen-chart local surrogate ([D13](../derivations/D13-adaptive-nonlinear-gaussian.md)); not an original-model evidence bound |
+| Tree graph (sum-product) | Exact Bethe free energy $= -\log p(\text{observed data})$ |
+| Loopy graph | Bethe approximation at a belief-propagation fixed point |
+| `P_SUBSTITUTION` graph | Generalised Free Energy (preference risk + epistemic ambiguity/novelty) |
+| `gaussian_mixture*` / `recurrence_link` | Moment-collapse lower bound ([D3](../derivations/D03-gaussian-mixtures.md)) or PG/JJ upper bound ([D8](../derivations/D08-polya-gamma-recurrence.md)) |
+| Nonlinear / neural Gaussian | Local frozen-Gaussian surrogate ([D13](../derivations/D13-adaptive-nonlinear-gaussian.md)) |
 | `semiring="max"` | `bfe(state)` raises by design; read `engine.decode(state)` and `engine.objective(state)` |
 
 ```python

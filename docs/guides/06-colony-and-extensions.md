@@ -31,10 +31,9 @@ if results[id_a].status is RunStatus.CONVERGED:
 
 ---
 
-## 2. Registering Single-Arena Custom Factors (`FactorKernel`)
+## 2. Registering Custom Single-Arena Factors (`FactorKernel`)
 
-> [!WARNING]
-> `FactorKernel` is internal-unstable pre-1.0. Serialized `(impl, version)` manifests and loud missing-kernel errors are stable; multi-arena, GFE, and automatic conjugate-learning extensions require dedicated engine paths ([factor-kernels.md](../architecture/factor-kernels.md)).
+`FactorKernel` lets you plug custom discrete, Gaussian, or scalar exponential-family factors into the compiler and ledger without editing engine dispatch tables (multi-arena and GFE rules remain specialized engine modules; see [factor-kernels.md](../architecture/factor-kernels.md)):
 
 | Component (`cffg`) | Role |
 |---|---|

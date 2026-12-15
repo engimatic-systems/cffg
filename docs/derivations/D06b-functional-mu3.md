@@ -1,225 +1,79 @@
 [← Back to Derivations Index](README.md)
 
-# D6b — The functional `mu3(A)` message and importance sampling (cff-almk)
+# D06b — Functional Planning Message $\mu_3(A)$ and Importance Sampling
 
-### D6b.1 The plain-English version
+| Field | Summary |
+| :--- | :--- |
+| **Target Factor / Solver** | P-substituted observation composite $p(x \mid z, A) = \mathrm{Cat}(x \mid A z)$ with uncertain Dirichlet observation matrix $A$ (`cffg.mu3_is.v1`, `parameter_message=mu3_is_v1`), `RollingAgent`. |
+| **Approximation / Exactness** | Exact LAIF Part II functional message $\log \mu_3(A; \bar{A}, \bar{z}, c)$ evaluated via self-normalized importance sampling from the proper Dirichlet base $q_0(A)$ using common random numbers across sweeps. |
+| **Bound Direction** | Monte Carlo importance estimate of the exact P-substituted functional parameter ledger $-\log Z = \mathrm{KL}(q^* \parallel q_0) - \mathbb{E}_{q^*}[\Phi(A; \bar{A})]$ (satisfying the exact empirical identity $\widehat{\mathrm{KL}} - \sum_s \hat{w}_s \ell_s = -\log \hat{Z}$). |
+| **Code & Test Anchors** | `test_mu3_log_density_matches_expanded_formula_and_is_not_dirichlet`, `test_mu3_importance_sampling_matches_binary_quadrature`, `test_mu3_replays_from_explicit_key_and_combines_slices`, `test_mu3_hostile_support_weight_collapse_float32_and_scale`, `test_rolling_agent_two_plans_match_binary_quadrature_and_parameter_ledger`, `test_trial_loop_matches_direct_engines_and_checkpoint_replays` |
 
-The planning message back to an uncertain observation matrix is a function,
-not a familiar probability distribution. Given a possible matrix `A`, a state
-belief `z`, and an observation goal `c`, it scores how well that matrix makes
-the substituted future-observation objective. The score contains predictive
-entropy and `A log A` terms, so it cannot be reduced to fractional Dirichlet
-counts. The proper Dirichlet posterior supplied by perception is instead the
-**base distribution**; the planning function tilts that base.
+## Plain-English Intuition
 
-CFFG evaluates the tilted belief with importance sampling. It draws matrices
-from the proper base posterior, evaluates every future slice's functional
-log-message on the same draw, adds those log-messages, and normalizes the
-weights in log space. Sharing a draw is what combines future slices as one
-posterior rather than pretending each slice contributed a conjugate count.
-The result supplies weighted expectations of `A`, column entropy, the
-backward-message function, and the parameter part of the free-energy ledger.
+During perception ([D06a](D06a-vmp-dirichlet-edges.md)), an observed outcome sends soft categorical counts to the observation matrix $A$, keeping its posterior inside the conjugate Dirichlet family. During *future planning* under P-substitution, however, the planning message $\mu_3(A)$ back to $A$ scores how informative and goal-aligned each candidate matrix $A$ would be across future observations. Because that score contains $A_{xk}\log A_{xk}$ conditional-entropy terms alongside linear predictive terms, $\mu_3(A)$ is a non-conjugate **functional tilt** rather than a Dirichlet distribution.
 
-Randomness is explicit and replayable. One inference attempt draws its
-particles from a caller-provided JAX key and reuses them until the conditional
-message fixed point is reached. A fresh sampling epoch splits the returned key
-and draws a new set. Reusing particles gives a falsifiable convergence test;
-averaging independent post-burn-in policy scores reduces Monte Carlo noise but
-does not turn an unconverged or collapsed inference attempt into a converged
-one.
+CFFG evaluates this tilted parameter belief by self-normalized importance sampling against the proper Dirichlet posterior $q_0(A)$ learned from perception:
+1. Draw $S$ matrix particles $A_s \sim q_0(A)$ from an explicit JAX PRNG key, evaluate every future slice's functional log-score $\varphi_t(A_s; \bar{A}, \bar{z}_t, c_t)$ on the **same** particle $A_s$, sum the log-scores across slices, and normalize weights in log space. Sharing particles across slices forms one coherent joint posterior rather than pretending each slice contributed an independent conjugate count.
+2. Reuse that fixed particle set across all deterministic message-passing sweeps of an inference attempt (common random numbers) until the self-consistent mean $\bar{A} = \mathbb{E}_{q^*}[A]$ and structural messages reach stationarity. If effective sample size (ESS) falls below the configured fraction of $S$, the solver reports `budget_exhausted` loudly rather than hiding weight collapse behind bootstrap resampling.
+3. Keep serialization closure-free: templates store the registered evaluator ID (`cffg.mu3_is.v1`) and graph references to $(A, z, c)$, while particles and weights exist purely as replayable runtime state.
 
-The serialized graph stores a registered evaluator identity and the graph
-sources of `A`, `z`, and `c`; particles and weights are derived runtime state.
-For the built-in observation composite the identity is
-`cffg.mu3_is.v1`. A P-substitution constraint names it through
-`parameter_message=mu3_is_v1`; `A` is the likelihood's matrix parameter
-blob/base posterior, `z` its `in` edge, and `c` the facing categorical goal
-blob. Multiple composite instances reading the same `A` blob form one
-functional-message group. This representation survives JSON and `.cffgz`
-round trips without serializing a Python closure or a sample array.
+## Formal Derivation & Update Rules
 
-### D6b.2 Functional message
+### D06b.1 Functional Message Definition and Non-Closure
 
-Let `A ∈ [0,1]^{M×K}` be column-stochastic,
-`zbar ∈ Δ^{K−1}`, and `c ∈ Δ^{M−1}`. Let
-`Abar=E_q(A)[A]` be the current matrix marginal mean and
-`pbar=Abar zbar` the current posterior-predictive observation belief. The
-P-substituted observation model is `p(x|z,A)=Cat(x|Az)`. Part II §5.2,
-Fig. 5 and Appendix C.6 define
+Let $A \in [0, 1]^{M \times K}$ be column-stochastic, $\bar{z} \in \Delta^{K-1}$ the state belief, $c \in \Delta^{M-1}$ the facing categorical goal, $\bar{A} = \mathbb{E}_{q(A)}[A]$ the current marginal matrix mean, and $\bar{p} = \bar{A}\bar{z}$ the marginal posterior-predictive observation distribution. Following LAIF Part II (§5.2, Fig. 5, Appendix C.6), define:
 
-    h(A) := −diag(Aᵀ log A)
-    r(Abar,zbar,c) := log c − log(Abar zbar)
-    ξ(A;Abar,zbar,c) := Aᵀ r(Abar,zbar,c) − h(A)
-    log μ3(A;Abar,zbar,c) := zbarᵀ ξ(A;Abar,zbar,c).           (D6b.1)
+$$h(A) := -\mathrm{diag}(A^\top \log A), \qquad r(\bar{A}, \bar{z}, c) := \log c - \log(\bar{A}\bar{z}), \qquad \xi(A; \bar{A}, \bar{z}, c) := A^\top r(\bar{A}, \bar{z}, c) - h(A)$$
 
-The overbars are essential and are easy to lose in PDF text extraction: the
-denominator is the current marginal predictive `Abar zbar`, not the
-sample-specific `Azbar`. During one coordinate update it is held fixed while
-`μ3` is evaluated as a function of `A`; the outer message iteration brings
-`Abar` to self-consistency. A scalar form is
+$$\varphi(A; \bar{A}, \bar{z}, c) := \log \mu_3(A; \bar{A}, \bar{z}, c) = \bar{z}^\top \xi(A; \bar{A}, \bar{z}, c) = \sum_{x=0}^{M-1}\sum_{k=0}^{K-1} \bar{z}_k A_{xk}\log A_{xk} + \sum_{x=0}^{M-1} (A\bar{z})_x \big[\log c_x - \log \bar{p}_x\big]$$
 
-    φ(A;Abar,zbar,c) := log μ3(A;Abar,zbar,c)
-      = Σ_{x,k} zbar_k A_{xk} log A_{xk}
-        + Σ_x (Azbar)_x [log c_x − log pbar_x].                (D6b.2)
+*Overbar & boundary invariants:*
+- The log-ratio denominator uses the marginal predictive $\bar{p} = \bar{A}\bar{z}$ (held fixed during one coordinate weight evaluation and brought to self-consistency by outer iteration), *not* the particle-specific predictive $A\bar{z}$.
+- Exact zero conventions apply with zero probability floors: $0\log 0 = 0$, and whenever $(A\bar{z})_x = 0$, coordinate $x$ contributes $0$ even at a support boundary. If $(A\bar{z})_x > 0$ while $c_x = 0$, $\varphi = -\infty$ (assigning exact zero weight). If $(A\bar{z})_x > 0$ while $\bar{p}_x = 0$, $\varphi = +\infty$ (exposing an incoherent cavity and triggering `diverged`).
+- **Dirichlet non-closure:** Because $\varphi$ combines linear $A_{xk}$ and entropic $A_{xk}\log A_{xk}$ terms, its Hessian with respect to $\log A$ varies across the simplex and cannot match an affine Dirichlet log-density $\sum_{x,k}\eta_{xk}\log A_{xk} + \mathrm{const}$ on any open set (except the vacuous case $\bar{z} = 0$).
 
-Every `0 log 0` and zero-times-log-ratio term is exactly zero. If a sampled
-predictive `(Azbar)_x>0` while `c_x=0`, the score is `−∞`, correctly assigning
-zero functional weight. A positive sampled predictive with `pbar_x=0` makes
-the score `+∞` and exposes an incoherent cavity instead of being floored.
-When `(Azbar)_x=0`, that coordinate contributes zero even at a support
-boundary. No probability floor changes support.
+### D06b.2 Multi-Slice Tilted Posterior and Parameter Ledger
 
-**Non-closure.** A Dirichlet natural log-message is
-`const + Σ_{x,k} η_{xk} log A_{xk}`, affine in `log A`. Equation (D6b.2)
-contains both linear `A_{xk}` and `A_{xk} log A_{xk}` terms; the effective
-coefficient of `log A_{xk}` therefore varies with `A`. Its Hessian cannot
-equal that of a Dirichlet log monomial on an open subset. A column with
-`zbar_k=0` is the vacuous exception, but there is no Dirichlet family that
-represents the general message. It must not enter the D6a concentration/count
-slots or be silently moment-matched.
-*Executable:* `test_mu3_log_density_matches_expanded_formula_and_is_not_dirichlet`.
+Across planning slices $t = 1, \dots, T$ sharing $A$ under a strictly proper Dirichlet base $q_0(A) = \prod_{k=0}^{K-1} \mathrm{Dir}(A_{\cdot k} \mid \alpha_{\cdot k})$ ($\alpha_{xk} > 0$ finite):
 
-For planning slices `t=1…T` that share `A`,
+$$\Phi(A; \bar{A}) := \sum_{t=1}^T \varphi(A; \bar{A}, \bar{z}_t, c_t), \qquad q^*(A) := \frac{q_0(A)\exp\Phi(A; \bar{A})}{Z}, \qquad Z := \mathbb{E}_{q_0}\big[\exp\Phi(A; \bar{A})\big], \qquad \bar{A} = \mathbb{E}_{q^*}[A]$$
 
-    Φ(A;Abar) := Σ_t φ(A; Abar,zbar_t,c_t),                    (D6b.3)
-    q*(A) := q0(A) exp Φ(A;Abar) / Z,
-    Z := E_{q0}[exp Φ(A;Abar)],   Abar=E_q*[A].                (D6b.4)
+Two weighted moments from $q^*(A)$ drive all state-side GFE updates and slice energies $U_{x,t} = -\mathbb{E}\varphi_t$:
 
-where the base
-`q0(A)=∏_k Dir(A_.k|α_.k)` must be finite and strictly proper. A missing,
-vacuous, non-finite, zero, or negative base concentration is a hard error.
-The same draw `A_s` is evaluated against every slice before weights are
-normalized; normalizing slice-by-slice would define a different posterior.
+$$\bar{A} = \mathbb{E}_{q^*}[A], \qquad \bar{h} = -\mathbb{E}_{q^*}\big[\mathrm{diag}(A^\top \log A)\big], \qquad \bar{\rho}_t = \bar{A}^\top\big(\log c_t - \log(\bar{A}\bar{z}_t)\big) - \bar{h}, \qquad \mathbb{E}\varphi_t = \bar{z}_t^\top \bar{\rho}_t$$
 
-Equation (D6b.4) is a fixed-point definition: a coordinate update evaluates
-weights with the previous `Abar`, and repeated updates with reused particles
-must make both weights and `Abar` stationary.
+Because $q^*(A)$ is coordinate-optimal for the held cavity $\Phi(\cdot; \bar{A})$, its KL divergence from $q_0$ combines with the slice functional expectations $\mathbb{E}_{q^*}[\Phi(A; \bar{A})] = \sum_t \mathbb{E}\varphi_t$ into one exact parameter ledger contribution:
 
-The Figure 5 GFE composite needs only two primitive weighted moments:
+$$\mathrm{KL}(q^* \parallel q_0) = \mathbb{E}_{q^*}[\Phi(A; \bar{A})] - \log Z \implies F_{\mathrm{param}} = \mathrm{KL}(q^* \parallel q_0) - \mathbb{E}_{q^*}[\Phi(A; \bar{A})] = -\log Z$$
 
-    Abar       = E_q*[A]
-    hbar       = −E_q*[diag(Aᵀ log A)]
-    r_t        = log c_t − log(Abar zbar_t)
-    rhobar_t   = Abarᵀ r_t − hbar
-    Ephi_t     = zbar_tᵀ rhobar_t
-    EΦ         = Σ_t Ephi_t.                                  (D6b.5)
+### D06b.3 Self-Normalized Importance Sampling, ESS, and PRNG Contract
 
-`Abar zbar_t` is the posterior predictive observation belief. `rhobar_t`
-drives the state-side fixed point/message and gives the Figure 5 average
-energy `U_x,t=−zbar_tᵀrhobar_t`. There is no `E[log A]` in this local
-composite; it belongs to the separate Dirichlet base/prior ledger. Because
-(D6b.4) is the coordinate-optimal parameter belief for the held cavity,
+**Estimator.** Draw $S$ independent particles $A_s \sim q_0(A)$ ($s = 1, \dots, S$). Because the proposal equals the base $q_0$, proposal densities cancel identically:
 
-    KL(q* || q0) = E_q*[Φ(A;Abar)] − log Z,
-    KL(q* || q0) − E_q*[Φ(A;Abar)] = −log Z.                  (D6b.6)
+$$\ell_s = \Phi(A_s; \bar{A}), \qquad \log \hat{w}_s = \ell_s - \mathrm{logsumexp}(\ell_1, \dots, \ell_S), \qquad \hat{w}_s = \exp(\log \hat{w}_s), \qquad \log \hat{Z} = \mathrm{logsumexp}(\ell_1, \dots, \ell_S) - \log S$$
 
-Thus the complete parameter ledger is one prior/posterior KL correction plus
-all slice energies, or equivalently `−log Z`; it is not just `−EΦ`.
+Weighted sums $\bar{A} = \sum_s \hat{w}_s A_s$ and $\bar{h} = -\sum_s \hat{w}_s \mathrm{diag}(A_s^\top \log A_s)$ supply the next fixed-point iterate, while $\widehat{\mathrm{KL}} = \sum_s \hat{w}_s \ell_s - \log \hat{Z}$ preserves the exact ledger identity $\widehat{\mathrm{KL}} - \sum_s \hat{w}_s \ell_s = -\log \hat{Z}$ on the empirical measure.
 
-### D6b.3 Importance-sampling and status contract
+**ESS Collapse and Termination Status.** Define effective sample size:
 
-**Proposal and weights.** Draw `S` independent matrices
-`A_s ~ q0(A)` in canonical column order. The proposal is exactly the proper
-base, so no proposal-density subtraction remains:
+$$\mathrm{ESS} := \frac{1}{\sum_{s=1}^S \hat{w}_s^2}, \qquad \text{ESS fraction} := \frac{\mathrm{ESS}}{S}$$
 
-    ℓ_s = Φ(A_s;Abar)
-    log ŵ_s = ℓ_s − logsumexp(ℓ_1,…,ℓ_S)
-    ŵ_s = exp(log ŵ_s)
-    log Zhat = logsumexp(ℓ_1,…,ℓ_S) − log S.                  (D6b.7)
+| Status | Condition |
+| :--- | :--- |
+| **`converged`** | Fixed-particle outer message/FE stationarity holds, all moments and FE terms are finite, and $\mathrm{ESS}/S$ meets the configured threshold. |
+| **`budget_exhausted`** | Sweep budget ends before stationarity, or weights are finite but $\mathrm{ESS}/S$ falls below the threshold (no hidden SIR resampling). |
+| **`diverged`** | Improper base $q_0$, non-finite inputs/deltas/FE, any $\ell_s$ is `NaN` or $+\infty$, or all $\ell_s = -\infty$. |
 
-`−∞` scores have exactly zero weight. NaN or `+∞` scores are divergence. If
-every score is `−∞`, normalization is undefined and the result is divergence,
-not a uniform fallback. `Abar` and `hbar` in (D6b.5) are weighted sums with
-`ŵ_s`; the resulting `Abar` is the next fixed-point iterate. The
-finite-sample ledger uses
-`KLhat = Σ_s ŵ_s ℓ_s − log Zhat` and total parameter contribution
-`−log Zhat`, preserving the identity in (D6b.6) for the empirical base
-measure.
+Multi-epoch policy scoring may discard a configured burn-in prefix and average $-\log \hat{Z}$ / complete GFE across independent **converged** refresh epochs; any `diverged` or `budget_exhausted` epoch propagates its non-converged status.
 
-**Diagnostics and collapse.**
+**Deterministic PRNG and `RollingAgent` Lifecycle.** Each refresh splits `next_key, sample_key = jax.random.split(key)`, then `jax.random.split(sample_key, K)` across the $K$ columns in canonical order to draw $S$ Dirichlet samples per column, returning `next_key`. Particles are reused across all sweeps of one attempt for bitwise replay. In `RollingAgent`, perception folds observed $A$-counts once into `Learnables` and invalidates planning: under the `trial` policy a fresh split draws new particles at the episode boundary, whereas under the `posterior` policy a context-only rollover reuses stored particles when `base_alpha` is unchanged. Runtime checkpoints serialize the prepared particle state directly for backend-independent continuation.
 
-    ESS := 1 / Σ_s ŵ_s²,        ESS fraction := ESS/S.         (D6b.8)
+## Scope & Executable Anchors
 
-The runtime configuration supplies a dimensionless minimum ESS fraction.
-Below it, the attempt is `budget_exhausted`: diagnostics and particles may
-be inspected, but its beliefs/score cannot be required as converged.
-Resampling weighted particles would duplicate existing information without
-improving the importance estimate, so the built-in evaluator does not hide
-collapse behind SIR. The response is to increase `S`, improve the proposal in
-a future registered evaluator, or start an independent refresh epoch; a
-refresh consumes a new split key and replaces all particles.
-
-**PRNG and reuse.** An attempt receives one explicit key. At each refresh,
-exactly
-
-    next_key, sample_key = jax.random.split(key)
-
-is performed; `jax.random.split(sample_key, K)` then assigns one subkey to
-each of the `K` columns in canonical order and each subkey draws `S`
-Dirichlet columns. `next_key` is returned. The particles and weights are reused through
-every deterministic message sweep of that attempt (common random numbers).
-Identical evaluator metadata, arrays, configuration, and input key must replay
-bitwise. Samples/weights are runtime state, not template/blob state; a runtime
-checkpoint may store them for mid-attempt replay, while a fresh reconstruction
-needs only the template, blobs, configuration, and key.
-
-For the rolling trial lifecycle, the proper base is the exact raw A posterior
-written by `Learnables` before preparation. `RollingAgent` owns a small planning
-runtime `(epoch, key_cursor, RunResult, invalidation flags)`. A solved unchanged
-trial returns the same result and consumes no key. Perception accumulates the A
-sufficient statistic once, then invalidates planning; exact equality between
-the next written count rows and stored `base_alpha` is required before any
-particle reuse. The `trial` policy draws a new set at that boundary. Under the
-explicit `posterior` policy a context-only rollover reconstructs a fresh
-message state with the stored samples and base moments, then solves the same
-sample objective without another split. Checkpoints store the full prepared
-state rather than regenerating samples, so continuation does not depend on a
-later JAX sampler implementation.
-
-*Executable:* `test_trial_loop_matches_direct_engines_and_checkpoint_replays`,
-`test_metadata_key_and_fixed_epoch_are_explicit`, and
-`test_float32_ten_slice_agent_keeps_one_shared_evaluator_finite`;
-`test_rolling_agent_two_plans_match_binary_quadrature_and_parameter_ledger`
-supplies the independent two-plan quadrature and ledger anchor.
-
-**Reference-implementation boundary.** Part II requires a functional message,
-importance-sampled expectations, a stochastic GFE trace, and post-burn-in
-policy averaging; it does not prescribe the proposal, particle count, ESS
-threshold, resampling, reuse, or RNG protocol. LAIF commit `9453782`
-represents `mu3` as a Julia closure, requests 20 `LeftProposal` particles,
-and relies on RxInfer/BayesBase's global-RNG bootstrap sampler and
-linear-space weights. BayesBase reuses particles while multiplying further
-factors and resamples below ESS `S/10`, but neither ESS nor weight-collapse
-status reaches the LAIF result. Those are reference choices, not paper
-requirements. CFFG keeps the useful left/base proposal and particle reuse,
-but makes the evaluator serializable, normalization log-space, the key
-explicit, and collapse loud; it does not copy the reference's hidden
-resampling/global-RNG behavior.
-
-**Termination and policy scores.**
-
-- `converged`: with one fixed particle set, the ordinary FE/message
-  stationarity checks pass, every required expectation and FE is finite, and
-  the ESS threshold passes.
-- `budget_exhausted`: the deterministic sweep budget ends before stationarity,
-  or weights are finite but ESS collapses below the configured threshold.
-- `diverged`: the base is improper; inputs, deltas, expectations, or FE become
-  non-finite; a score is NaN/`+∞`; or all scores are `−∞`.
-
-A policy-score estimator may run independent refresh epochs, discard a
-configured burn-in prefix, and average `log Zhat`/complete FE over the
-remaining **converged** epochs. Burn-in length is estimation policy (Part II
-uses ten iterations), never a convergence criterion. Any diverged epoch makes
-the enclosing result diverged; a budget-exhausted/collapsed epoch prevents a
-converged label even if an average looks stable.
-
-**Hostile-input contract.** Proper sparse Dirichlet bases are accepted without
-floors. Boundary samples with exact-zero `A` entries use (D6b.2)'s exact
-support conventions. A goal zero yields either a zero contribution when the
-sample predictive is zero or `−∞` weight when it is positive; a zero marginal
-predictive facing positive sampled mass is incoherent and diverges. Float32
-uses dtype-derived validity checks, and matrix/state dimensions 10–100 times
-the binary oracle must remain finite.
-*Executable:* `test_mu3_importance_sampling_matches_binary_quadrature`,
-`test_mu3_replays_from_explicit_key_and_combines_slices`,
-`test_mu3_hostile_support_weight_collapse_float32_and_scale`.
+- **Reference-Implementation Boundary:** Unlike the original LAIF Julia prototype (which represented $\mu_3$ as an unserializable closure with 20 linear-space particles, global RNG state, and silent $\mathrm{ESS} < S/10$ bootstrap resampling), CFFG uses registered evaluator metadata (`cffg.mu3_is.v1`), log-space normalization, explicit JAX keys, and loud ESS collapse reporting.
+- **Executable Tests:**
+  - `test_mu3_log_density_matches_expanded_formula_and_is_not_dirichlet` verifies $\varphi$ and Dirichlet non-closure.
+  - `test_mu3_importance_sampling_matches_binary_quadrature` and `test_rolling_agent_two_plans_match_binary_quadrature_and_parameter_ledger` check IS expectations and $-\log \hat{Z}$ against exact 2D quadrature.
+  - `test_mu3_replays_from_explicit_key_and_combines_slices`, `test_metadata_key_and_fixed_epoch_are_explicit`, and `test_trial_loop_matches_direct_engines_and_checkpoint_replays` pin multi-slice pooling, PRNG replay, and checkpointing.
+  - `test_mu3_hostile_support_weight_collapse_float32_and_scale` and `test_float32_ten_slice_agent_keeps_one_shared_evaluator_finite` verify boundary zeros, ESS collapse, `float32`, and $10$–$100\times$ dimension scaling.

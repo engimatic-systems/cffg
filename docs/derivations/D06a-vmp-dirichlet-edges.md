@@ -1,184 +1,84 @@
 [← Back to Derivations Index](README.md)
 
-# D6a — VMP Dirichlet parameter edges and their VFE ledger (cff-l29q)
+# D06a — VMP Dirichlet Parameter Edges and Their VFE Ledger
 
-### D6a.1 The plain-English version
+| Field | Summary |
+| :--- | :--- |
+| **Target Factor / Solver** | In-graph Dirichlet parameter edges connected to `categorical` ($\theta[c]$), `matrix_cat` ($A[c, i]$), and `transition_mixture` ($B[u, c, i]$) under mean-field Variational Message Passing (VMP). |
+| **Approximation / Exactness** | Exact coordinate-ascent mean-field VMP under $q_f(s, \theta) = q(\theta)\prod_r q_r(s_r)$; exact entrywise parity with out-of-graph `Dirichlet.fold` at identical structural fixed points. |
+| **Bound Direction** | Exact mean-field Variational Free Energy (VFE) upper bound on $-\log Z$ ($F_{\mathrm{VFE}} \ge -\log Z$). |
+| **Code & Test Anchors** | `test_exact_bp_parameter_message_is_not_dirichlet_closed`, `test_categorical_fractional_counts_and_total_vfe`, `test_matrix_cat_fractional_counts_and_total_vfe`, `test_transition_mixture_fractional_counts_and_total_vfe`, `test_dirichlet_vmp_hostile_inputs_and_scale` |
 
-A categorical table can be an uncertain variable in the graph instead of a
-fixed blob. The useful conjugacy is specifically **mean-field VMP
-conjugacy**. A likelihood node sees the current beliefs over its ordinary
-categorical edges and sends their outer product to the table as fractional
-counts. A proper Dirichlet prior plus all such counts gives another proper
-Dirichlet; in the other direction, the likelihood uses the posterior expected
-log table, not the log posterior mean.
+## Plain-English Intuition
 
-This is the same algebra used by the out-of-graph `Learnables` fold, but that
-does not make the two procedures interchangeable without conditions. They
-agree when they start from the same proper prior, integrate the same
-mean-field node beliefs exactly once, use the same parameter tying and axis
-layout, and compare at the same inference fixed point. The in-graph form can
-feed the updated expected log table back into inference during a trial;
-`Learnables` normally folds a converged trial afterwards.
+When a categorical distribution, emission matrix, or transition tensor is placed in the factor graph as an uncertain variable rather than a fixed array, tractability hinges on **mean-field VMP conjugacy**—not ordinary sum-product belief propagation. Sum-product BP marginalizes latent discrete assignments into a linear mixture of table entries ($\sum_s w(s)\theta[\mathrm{cell}(s)]$), which is not a Dirichlet density unless every positive-weight assignment selects the exact same cell. Imposing a mean-field factorization $q_f(s, \theta) = q(\theta)\prod_r q_r(s_r)$ instead turns the factor-to-parameter message into a product of powers of $\theta$, sending soft outer-product counts directly into the Dirichlet natural parameters while sending expected log probabilities $\mathbb{E}_q[\log \theta]$ (not $\log \mathbb{E}_q[\theta]$) back to the discrete structural edges.
 
-Ordinary sum-product BP does **not** supply this message. Marginalizing a
-latent categorical assignment gives a weighted sum of table entries, while a
-Dirichlet-shaped message is a product of powers of those entries. They agree
-only when all roles selecting a table cell are hard (or, equivalently, every
-assignment with nonzero incoming mass selects the same cell). The Part II
-`mu3(A)` planning message is also not Dirichlet-shaped and is deliberately
-absent from this contract.
+In-graph VMP shares this count-and-digamma algebra with CFFG's between-trial `Learnables` fold, with one operational distinction: in-graph parameter edges update $\mathbb{E}_q[\log \theta]$ *during* inference sweeps, whereas `Learnables` folds counts once after a trial converges. When both consume the same proper prior and converged structural marginals without interleaved updates or functional planning tilts ([D06b](D06b-functional-mu3.md)), their posteriors are entrywise identical.
 
-The free-energy ledger must retain the parameter belief. A likelihood node
-contributes its expected negative log likelihood, the prior contributes its
-cross-entropy, and the parameter belief contributes its negative entropy.
-In the node-local CFFG spelling both adjacent nodes initially contain the
-parameter negative entropy; the parameter-edge correction removes one copy.
-Dropping that correction, or dropping the parameter entropy altogether,
-changes the VFE and therefore changes both convergence and policy scores.
+To keep convergence and policy scoring exact, the variational ledger must include the parameter belief's entropy and its interior edge correction. In CFFG's node-local accounting, both the Dirichlet prior node and each incident likelihood node carry the parameter negative entropy $\mathbb{E}_q[\log q(\theta)]$; each interior parameter edge subtracts one duplicate copy ($-\mathbb{E}_q[\log q(\theta)] = +H[q(\theta)]$), leaving the exact mean-field VFE.
 
-### D6a.2 Formal VMP updates
+## Formal Derivation & Update Rules
 
-**Layout and notation.** Every conditional table normalizes over its output
-axis. Let `c` index one output cell and `j` the remaining column indices:
+### D06a.1 Parameter Layouts, Fractional Counts, and VMP Messages
 
-    categorical:        θ[c]
-    matrix_cat:         A[c, i]
-    transition_mixture: B[u, c, i]     (serialized/blob parameter layout).
+**Layouts and Digamma Table.** Every conditional table normalizes along its output axis $c$, with $j$ indexing any conditioning columns:
+- `categorical`: $\theta[c]$
+- `matrix_cat`: $A[c, i]$
+- `transition_mixture`: $B[u, c, i]$ *(serialized parameter layout, transposed from the factor's internal $[c, i, u]$ belief tensor)*
 
-Each column has an independent Dirichlet prior
-`p(θ_.j | α⁰_.j) = Dir(α⁰_.j)`, with every concentration finite and strictly
-positive. Define
+Each column carries an independent, strictly positive, finite Dirichlet prior $p(\theta_{\cdot j} \mid \alpha^0_{\cdot j}) = \mathrm{Dir}(\alpha^0_{\cdot j})$. For posterior concentrations $\alpha$, define the expected log table (with zero numeric floors):
 
-    L[c,j] := E_q[log θ[c,j]]
-            = ψ(α[c,j]) − ψ(Σ_d α[d,j]).
+$$L[c, j] := \mathbb{E}_{q(\theta)}\big[\log \theta[c, j]\big] = \psi(\alpha[c, j]) - \psi\!\left(\sum_d \alpha[d, j]\right)$$
 
-There is no numeric floor in this definition. Positive concentrations may
-produce very negative finite expected logs, especially in float32; exact
-zero support belongs to categorical beliefs and contributes an exact zero
-count.
+**Factor-to-Parameter Message.** For $f(s, \theta) = \theta[\mathrm{cell}(s)]$ under $q_f(s, \theta) = q(\theta)\prod_r q_r(s_r)$:
 
-**Factor-to-parameter message.** For
-`f(s,θ) = θ[cell(s)]`, the mean-field constraint
-`q_f(s,θ) = q(θ) ∏_r q_r(s_r)` gives
+$$\log \mu_{f \to \theta}(\theta) = \mathbb{E}_{\prod_r q_r}[\log f(s, \theta)] + \mathrm{const} = \sum_{c,j} n[c, j]\log \theta[c, j] + \mathrm{const}$$
 
-    log μ_{f→θ}(θ)
-      = E_{∏q_r}[log f(s,θ)] + const
-      = Σ_{c,j} n[c,j] log θ[c,j] + const,
+Under the exponential-family Dirichlet convention $\log \mathrm{Dir}(\theta \mid \alpha) = \mathrm{const} + \sum_{c,j}(\alpha_{c,j} - 1)\log \theta_{c,j}$ ([D02](D02-exponential-family-contract.md)), the message natural parameter is the fractional count $\eta_f = n$ (not $n - 1$):
 
-so, under the Dirichlet natural convention
-`log Dir(θ|α) = const + Σ(α−1)log θ`, the message natural parameter is the
-fractional count `η_f = n` (not `n−1`). The three sufficient statistics are
+| Factor Family | Fractional Count Statistic $n$ | Structural VMP Message (Example $\to \mathrm{out}$) |
+| :--- | :--- | :--- |
+| **`categorical`** | $n[c] = q_{\mathrm{out}}(c)$ | $\log \mu_{f \to \mathrm{out}}(c) = L[c]$ |
+| **`matrix_cat`** | $n[c, i] = q_{\mathrm{out}}(c)\, q_{\mathrm{in}}(i)$ | $\log \mu_{f \to \mathrm{out}}(c) = \sum_i q_{\mathrm{in}}(i)\, L[c, i]$ |
+| **`transition_mixture`** | $n[u, c, i] = q_{\mathrm{sel}}(u)\, q_{\mathrm{out}}(c)\, q_{\mathrm{in}}(i)$ | $\log \mu_{f \to \mathrm{out}}(c) = \sum_{u,i} q_{\mathrm{sel}}(u)\, q_{\mathrm{in}}(i)\, L[u, c, i]$ |
 
-    categorical:        n[c]     = q_out(c)
-    matrix_cat:         n[c,i]   = q_out(c) q_in(i)
-    transition_mixture: n[u,c,i] = q_sel(u) q_out(c) q_in(i).
+Clamped roles use one-hot $q_r$, assigning exact zero counts to impossible cells. Across likelihood factors $a = 1, \dots, N$ sharing $\theta$, the aggregate marginal and parameter-to-factor cavity are:
 
-For clamped variables the corresponding `q` is a one-hot vector, so
-impossible cells receive exactly zero. Shapes above are parameter layout;
-the engine's transition node-belief layout `[c,i,u]` is transposed to
-`[u,c,i]`.
+$$q(\theta) = \mathrm{Dir}(\alpha), \qquad \alpha = \alpha^0 + \sum_{a=1}^N n_a, \qquad \eta_{\theta \to a} = (\alpha^0 - 1) + \sum_{b \ne a} n_b$$
 
-With likelihood nodes `a = 1…N`, the parameter marginal is
+Coordinate-ascent VMP updates from factor $a$ to its discrete structural roles always consume $L = \mathbb{E}_{q(\theta)}[\log \theta]$ from the *complete* marginal $q(\theta)$ (analogous contractions over the other two axes produce $\mu_{f \to \mathrm{in}}$ and $\mu_{f \to \mathrm{sel}}$).
 
-    q(θ) = Dir(α),                 α = α⁰ + Σ_a n_a.             (D6a.1)
+**Non-Closure of Sum-Product BP.** Exact sum-product sends $\mu_{f \to \theta}^{\mathrm{BP}}(\theta) = \sum_s w(s)\theta[\mathrm{cell}(s)]$, where $w(s)$ is the product of incoming structural messages. Whenever two distinct cells carry positive weight, $\log \mu_{f \to \theta}^{\mathrm{BP}}(\theta)$ has nonzero mixed second derivatives in $\log \theta$, whereas any Dirichlet log-density $\sum_{c,j} \eta_{c,j}\log\theta_{c,j} + \mathrm{const}$ is strictly affine in $\log \theta$. They coincide only when all nonzero weight hits a single cell $k$ ($\eta_k = 1$). Latent-state BP parameter edges are therefore rejected at compile time rather than silently approximated.
 
-The parameter-to-likelihood cavity message excludes that likelihood:
+### D06a.2 Complete Parameter VFE Ledger and Conjugate Equivalence
 
-    η_{θ→a} = (α⁰ − 1) + Σ_{b≠a} n_b.
+For a single column with multivariate log-Beta function $\log B(\alpha) = \sum_c \log\Gamma(\alpha_c) - \log\Gamma(\sum_c \alpha_c)$ and $\ell_c = \psi(\alpha_c) - \psi(\sum_d \alpha_d)$, the parameter VFE terms are:
 
-The VMP update *from* likelihood `a` to any structural role uses the complete
-current marginal `q(θ)` and replaces the fixed `log θ` table in the ordinary
-geometric rule by `L = E_q log θ`. For example,
+$$\mathbb{E}_q[\log q(\theta)] = -\log B(\alpha) + \sum_c (\alpha_c - 1)\ell_c, \qquad -\mathbb{E}_q[\log p(\theta \mid \alpha^0)] = \log B(\alpha^0) - \sum_c (\alpha_c^0 - 1)\ell_c, \qquad -\mathbb{E}_q[\log f] = -\sum_c n_c \ell_c$$
 
-    log μ_{f→out}(c) = Σ_i q_in(i) L[c,i] + const,
+Summing all three at the coordinate optimum $\alpha = \alpha^0 + n$ cancels every $\ell_c$ term identically:
 
-with the analogous two- or three-way contractions for the other roles.
-This use of the complete marginal is the coordinate-ascent VMP update; the
-cavity expression above defines edge-message bookkeeping, not a directive to
-discard `a` while taking `E_q log θ`.
+$$F_{\theta,\mathrm{prior},\mathrm{lik}} = \log B(\alpha^0) - \log B(\alpha^0 + n)$$
 
-**Why BP is not closed.** Exact sum-product instead sends
+Including structural state entropies (with $0\log 0 = 0$), the complete block VFE and its CFFG node-plus-edge realization are:
 
-    μ^BP_{f→θ}(θ) = Σ_s w(s) θ[cell(s)],
+$$F_{\mathrm{block}} = \sum_r \sum_{s_r} q_r(s_r)\log q_r(s_r) + \mathbb{E}_q[\log q(\theta)] - \mathbb{E}_q[\log p(\theta \mid \alpha^0)] - \mathbb{E}_{q(\theta)\prod_r q_r}[\log f(s, \theta)]$$
 
-where `w` is the product of incoming structural messages. A Dirichlet-shaped
-message would be `C ∏_{c,j} θ[c,j]^{η[c,j]}`. The former has nonzero mixed
-curvature in `log μ = log Σ_s w(s)θ[cell(s)]`; the latter is affine in
-`log θ`. They cannot agree on an open subset when two distinct cells have
-positive weight. If all nonzero weight selects one cell `k`, the sum reduces
-to `Cθ_k`, the hard-count special case `η_k=1`. Thus a latent-state BP
-parameter edge is rejected rather than silently approximated.
-*Executable:* `test_exact_bp_parameter_message_is_not_dirichlet_closed`.
+$$F_{\mathrm{prior\text{-}node}} = \mathbb{E}_q[\log q(\theta)] - \mathbb{E}_q[\log p(\theta \mid \alpha^0)], \qquad F_{\mathrm{lik\text{-}node}} = \mathbb{E}_q[\log q(\theta)] + \sum_r \mathbb{E}_{q_r}[\log q_r] - \mathbb{E}[\log f], \qquad H_{\mathrm{param\text{-}edge}} = -\mathbb{E}_q[\log q(\theta)]$$
 
-### D6a.3 Parameter VFE and the complete ledger
+Equality trees sharing one Dirichlet parameter across $N$ factors telescope mechanically: $N + 1$ incident node terms plus equality nodes minus internal parameter-edge entropies leave one copy of $\mathbb{E}_q[\log q(\theta)]$.
 
-For one column define the multivariate beta function
+**Theorem (In-Graph VMP $\iff$ Out-of-Graph `Dirichlet.fold` Equivalence).** The posterior $\alpha = \alpha^0 + \sum_a n_a$ equals an out-of-graph `Dirichlet.fold` posterior entrywise if and only if:
+1. Both start from the identical strictly positive prior $\alpha^0$;
+2. Every contributing likelihood carries the declared mean-field factorization;
+3. Both consume the same converged structural marginals once per factor instance;
+4. Parameter tying, source restrictions, and output-axis transpositions (`[c, i, u] -> [u, c, i]`) route statistics to identical columns; and
+5. Neither side interleaves intermediate parameter updates before the compared structural fixed point, and no functional planning tilt such as $\mu_3(A)$ ([D06b](D06b-functional-mu3.md)) is active.
 
-    log B(α) = Σ_c log Γ(α_c) − log Γ(Σ_c α_c)
+## Scope & Executable Anchors
 
-and `ℓ_c = ψ(α_c) − ψ(α_+)`. The three parameter-related terms are
-
-    Q term (negative entropy):
-      E_q log q = −log B(α) + Σ_c (α_c−1)ℓ_c
-
-    prior energy:
-      −E_q log p(θ|α⁰) = log B(α⁰) − Σ_c (α⁰_c−1)ℓ_c
-
-    likelihood energy:
-      −E_q log f = −Σ_c n_c ℓ_c.
-
-They sum over columns for matrix and transition tables. At the coordinate
-optimum `α = α⁰+n`, all expected-log terms cancel:
-
-    F_θ,prior,lik = log B(α⁰) − log B(α⁰+n).                    (D6a.2)
-
-The **complete** mean-field VFE also includes the ordinary state-belief terms
-and all other factors. For this likelihood block, with no other terms shown,
-
-    F_block = Σ_r Σ_{s_r} q_r(s_r) log q_r(s_r)
-              + E_q log q(θ) − E_q log p(θ|α⁰)
-              − E_{q(θ)∏q_r} log f(s,θ).                       (D6a.3)
-
-Zeros in `q_r` use the continuous convention `0 log 0 = 0`.
-
-In node-local CFFG form, the prior and likelihood node beliefs each contain
-the parameter marginal:
-
-    F_prior-node = E_q log q(θ) − E_q log p(θ|α⁰)
-    F_lik-node   = E_q log q(θ) + Σ_r E log q_r − E log f.
-
-The parameter-edge correction is `−E_q log q(θ)` (equivalently `−` the
-negative entropy), leaving exactly (D6a.3). Equality trees used to share one
-parameter repeat this accounting mechanically: every internal edge removes
-the one extra marginal-entropy copy introduced by its incident node terms.
-*Executable:* `test_categorical_fractional_counts_and_total_vfe`,
-`test_matrix_cat_fractional_counts_and_total_vfe`,
-`test_transition_mixture_fractional_counts_and_total_vfe`.
-
-**Conjugate-equivalence theorem.** An in-graph posterior (D6a.1) equals an
-out-of-graph `Dirichlet.fold` posterior iff:
-
-1. both start from the identical proper `α⁰`;
-2. every source likelihood carries the declared mean-field constraint;
-3. both consume the same converged structural marginals, whose product is
-   the VMP node belief, once per factor instance;
-4. blob/edge tying, source restrictions, and the output-axis layout route
-   every statistic to the same posterior column; and
-5. no update is interleaved on one side before the compared structural fixed
-   point, and no extra functional message such as `mu3` is present.
-
-Under these assumptions both sides are definitionally
-`α⁰ + Σ_a E_q[t_a]`; equality follows entrywise. Without (2), the exact BP
-node belief can carry correlations and its parameter message has the
-non-closure above. Without (3–4), a statistic is duplicated, omitted, or
-transposed. Without (5), the two algorithms are being compared at different
-coordinate-ascent iterates, not at the same posterior.
-
-**Hostile-input contract.** Missing, non-finite, zero, or negative prior
-concentrations are not vacuous messages; they make the Dirichlet base
-improper and compilation must fail loudly. Sparse *positive* concentrations
-remain valid without a literal floor. Exact-zero state mass remains an exact
-zero statistic. Expected logs must stay finite at float32, and contractions
-must operate at category/action sizes 10–100 times the tiny anchors without
-dimension-dependent guards. These cases are pinned by
-`test_dirichlet_vmp_hostile_inputs_and_scale`.
+- **Numerical & Compile-Time Contract:** Missing, non-finite, zero, or negative prior concentrations $\alpha^0$ fail compilation loudly (they define an improper Dirichlet base, not a vacuous message). Sparse *positive* concentrations run without literal numeric floors; exact-zero categorical state mass contributes exact zero counts; digamma expectations and contractions remain finite in `float32` and at $10$–$100\times$ category/action cardinalities.
+- **Executable Tests:**
+  - `test_exact_bp_parameter_message_is_not_dirichlet_closed` pins sum-product non-closure.
+  - `test_categorical_fractional_counts_and_total_vfe`, `test_matrix_cat_fractional_counts_and_total_vfe`, and `test_transition_mixture_fractional_counts_and_total_vfe` verify fractional counts, structural VMP messages, and node/edge VFE telescoping.
+  - `test_dirichlet_vmp_hostile_inputs_and_scale` verifies improper-prior rejection, sparse support, `float32` finiteness, and large-domain scaling.
