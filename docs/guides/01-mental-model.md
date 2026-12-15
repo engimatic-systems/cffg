@@ -1,0 +1,95 @@
+# 01 · Mental Model, Graph IR & Execution Spine
+
+[← README](../../README.md) · [Next: Discrete Active Inference →](02-discrete-aif.md)
+
+Every CFFG workflow follows the same four-stage pipeline: build a JAX-free `Template`, compile its static structure into an `Arena`, bind runtime data or parameters onto an immutable `State`, and status-gate `Engine.run(...)`.
+
+```mermaid
+flowchart LR
+    T["1. Template + Arrays<br/>(pure Python / .cffgz)"] --> C["2. compile_template()<br/>(static Arena & schedule)"]
+    C --> S["3. init_state() & bind_data()<br/>(dynamic messages, params, masks)"]
+    S --> R["4. Engine.run().require_converged()<br/>(marginals, stats, FE breakdown)"]
+```
+
+---
+
+## Reading a CFFG Diagram
+
+![Quickstart corridor factor graph](../assets/quickstart-gridworld.svg)
+
+| Visual Mark | IR Object | Meaning |
+|---|---|---|
+| **Box (`Cat`, `T`, `TM`, `𝒩A`, `!=`)** | `FactorSpec` | Local factor potential $f_a(x_a)$; glyph identifies the factor family |
+| **Box (`=`)** | `FactorSpec(..., "equality")` | Copies one variable across $3$ branches (FFG wires have max degree $2$) |
+| **Labeled wire (`z0`, `x1`, `ℝᵈ`)** | `VariableSpec` | Random variable edge carrying forward/backward log-space or natural messages |
+| **Open circle bead** | Default marginalization | Normalizes local variational belief $q_i$ on that edge |
+| **Square bead** | `ConstraintKind.P_SUBSTITUTION` | Substitutes $p(x \mid \text{rest})$ for $q(x)$, creating an epistemic GFE term |
+| **On-wire `∂` bead** | `ConstraintKind.DELTA` | Hardens discrete belief to argmax point mass during final sweeps |
+| **On-wire `𝔼` + dashed half-edge** | `ConstraintKind.MOMENT_MATCHING` | Projects continuous endpoint onto Gaussian first & second moments |
+| **Filled `∂` terminal** | `PortSpec(..., PortRole.DATA)` | Clamped runtime observation port (`bind_data`; pass `None` for missing) |
+| **Filled black square** | `FactorSpec.param_blobs` | Fixed model parameter array stored outside the template JSON |
+| **Three dots (`...`)** | `PortSpec(..., PortRole.GLUE)` | Open composition boundary for chaining or plate bonding |
+
+---
+
+## Compile, Bind, Run & Inspect
+
+```python
+from cffg import Engine, build_gridworld, compile_template
+
+template, arrays = build_gridworld(past=1, steps=1, k=2, acc=1.0)
+engine = Engine(compile_template(template, arrays=arrays, lint=True))
+
+state = engine.bind_data(engine.init_state(), {"act1": 1, "obs1": 0})
+result = engine.run(state, n_iters=20, tol=1e-6)
+state = result.require_converged()  # Never read beliefs from an uncertified run!
+
+print(engine.marginals(state, edges=["zm1"]))
+print(engine.bfe(state), engine.objective_contract)
+```
+
+- **Batch or clear observations in one call:** `engine.bind_data(state, {"y0": val, "y1": None})`. Omitted ports keep prior bindings; `None` clears evidence.
+- **Swap same-shape parameters without recompiling:** `state = set_params(engine, state, {"A": new_A})`.
+- **Pre-reserve capacity for online graph edits:** `engine = Engine.from_template(template, arrays=arrays, reserve=True)` (or pass an explicit `CapacitySpec`) buckets message/factor tables geometrically to avoid XLA retracing across small structural edits.
+
+### Interpreting `bfe(state)`, `fe_breakdown(state)` & `eig(...)`
+
+`engine.bfe(state)` evaluates the graph's declared variational ledger; check `engine.objective_contract` and `engine.objective_metadata` for what that scalar represents:
+
+| Graph Class | What `engine.bfe(state)` Means |
+|---|---|
+| Ordinary sum-product tree | Exact Bethe free energy $= -\log p(\text{observed data})$ |
+| Loopy ordinary graph | Bethe approximation at a BP fixed point |
+| `P_SUBSTITUTION` graph | Generalised Free Energy (extrinsic preference risk + epistemic ambiguity/novelty) |
+| `gaussian_mixture*` / `recurrence_link` | Declared moment-collapse lower bound ([D3](../derivations/D03-gaussian-mixtures.md)) or PG/JJ upper bound ([D8](../derivations/D08-polya-gamma-recurrence.md)) |
+| Nonlinear / neural Gaussian | Frozen-chart local surrogate ([D13](../derivations/D13-adaptive-nonlinear-gaussian.md)); not an original-model evidence bound |
+| `semiring="max"` | `bfe(state)` raises by design; read `engine.decode(state)` and `engine.objective(state)` |
+
+```python
+# Decompose total free energy by factor/edge owner (signed nats):
+for row in engine.fe_breakdown(state).entries:
+    print(row.owner_kind, row.owner_name, row.total, dict(row.components))
+
+# Score expected information gain (nats) of missing discrete sensors on a sum-product tree:
+gains = engine.eig(state, query_edge="zm1", data_ports=["obs1"])
+```
+
+---
+
+## Compose Fragments, Compact Plates & Safe Edits
+
+![Plated sensor bank](../assets/plated-sensors.svg)
+
+Use `cffg.models` when a built-in builder matches your problem, or author `Template` fragments directly with `cffg.core`:
+
+| Tool | Purpose |
+|---|---|
+| `cffg.core.compose` | Scope, merge, and bond `GLUE` ports across reusable `Template` fragments |
+| `PlateSpec(fragment, dims, bonds, per_copy_blobs)` | Replicate a fragment $N$ (or $R \times C$) times with tied blobs by default; wire copies via `Chain`, `Broadcast` (balanced `=` tree), or `Expose` |
+| `compile_template(plated_template, ...)` | Compiles compact plates directly into slot addresses without copying Python factor records; call `expand_plates(t)` only when bonding a generated copy port or `Broadcast` hub |
+| `fan_out(template, edge, branch_count)` | Splits an existing wire through a balanced equality tree and returns new `GLUE` ports |
+| `observe_interior(template, edge)` | Exposes a `DATA` tap on an interior variable (exact zero-covariance conditioning on affine Gaussian latents) |
+| `cffg.core.edits` | Transactional all-or-nothing graph mutations (used by Studio and structure search) |
+| `cffg.core.lint(template, arrays=...)` | Flags modeling pitfalls (`missing_p_substitution`, `unary_mean_field`, `goal_epistemic_crossover`, `goal_hard_zero`) |
+
+Runnable baseline: [examples/discrete_agent.py](../../examples/discrete_agent.py).

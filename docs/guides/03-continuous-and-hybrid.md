@@ -1,0 +1,73 @@
+# 03 · Continuous, Exponential-Family & Hybrid Models
+
+[← Discrete Active Inference](02-discrete-aif.md) · [Next: Learning, Bundles & Structure →](04-learning-and-bundles.md)
+
+CFFG runs Gaussian belief propagation in information form alongside scalar conjugate exponential families, assumed-density switching mixtures (rSLDS), nonlinear Taylor/sigma-point surrogates, and exact piecewise-linear interval forests.
+
+---
+
+## 1. Linear-Gaussian State-Space & Multi-Parent Affine Factors
+
+![Three-step linear-Gaussian state-space model](../assets/lgssm-kalman.svg)
+
+On linear-Gaussian trees (`lgssm`, `gaussian`, `gaussian_linear`, `gaussian_affine`), belief propagation matches exact Kalman/RTS smoothing and `engine.bfe(state) == -log p(y)`:
+
+```python
+import numpy as np
+from cffg import Engine, compile_template
+from cffg.models import lgssm
+
+template, arrays = lgssm(
+    3, f=np.array([[0.8]]), q=np.array([[0.1]]),
+    h=np.array([[1.0]]), r=np.array([[0.2]]),
+    m0=np.array([0.0]), p0=np.array([[1.0]]),
+)
+engine = Engine(compile_template(template, arrays=arrays))
+state = engine.bind_data(engine.init_state(), {"y0": np.array([0.2]), "y1": None, "y2": np.array([0.8])})
+state = engine.run(state, 20, tol=1e-6).require_converged()
+mean, cov = engine.gaussian_marginals(state)["x1"]
+```
+
+- **Multi-parent affine sums:** `gaussian_affine` models $y = b + \sum_j A_j x_j + \epsilon$ with `edges={"out": y, "x0": x0, "x1": x1}` and horizontally concatenated `matrix`. `gaussian_affine_mixture` adds discrete selector offsets `s0, s1, ...` ([D20](../derivations/D20-multiparent-gaussian-affine.md)).
+- **Continuous goals (`cffg.goals`):** `g.var("pose")[0].near(4.0).prefer(sd=1.0, objective="bfe")` lowers projected Gaussian preferences onto affine factors; `between`, `at_most`, `minimize`, and `maximize` score host monitors or interval targets.
+- **Scalar exponential families:** `gamma`, `beta`, `poisson_obs`, and `bernoulli_obs` propagate natural parameters; check `.proper` on every entry of `engine.ef_marginals(state)`.
+
+Runnable scripts: [examples/linear_gaussian.py](../../examples/linear_gaussian.py) · [examples/continuous_control.py](../../examples/continuous_control.py) · [examples/exponential_family.py](../../examples/exponential_family.py).
+
+---
+
+## 2. Hybrid Switching Dynamics & rSLDS
+
+![Two-step recurrent switching linear dynamical system](../assets/hybrid-rslds.svg)
+
+Hybrid graphs combine `gaussian_mixture(_linear)` moment collapse ([D3](../derivations/D03-gaussian-mixtures.md)) with `recurrence_link` stick-breaking regime transitions ([D8](../derivations/D08-polya-gamma-recurrence.md), [D9](../derivations/D09-structured-categorical-recurrence.md)):
+
+| Workflow | Entry Point | Notes |
+|---|---|---|
+| **Build & infer an rSLDS** | `cffg.models.rslds(...)` | Supports `RecurrenceTree.decision_list(K)`, `.balanced(K)`, or custom `Gate` trees + `RecurrenceOwners` tying |
+| **Fit rSLDS from observations** | `cffg.models.fit_rslds(...)` | Empirical-Bayes outer coordinate fit (`PCAARHMMInitializer` + bounded damping retry); inspect inner & outer status separately |
+| **Plan toward partial Gaussian goals** | `engine.plan_hybrid(state, mode="auto")` | Avoids `Engine.run` backward rank-1 collapse on `[pos, vel]` chains: enumerates exact paths ($\le 64$) or solves width-$2..4$ action cliques (`clique_width=3`) |
+| **Closed-loop rolling control** | `RollingAgent.from_gaussian_bundles(plan_path, filter_path)` | Pairs `GaussianPlanSpec`/`GaussianFilterSpec` or `HybridPlanSpec`/`HybridFilterSpec` via `propose(goals)` → plant → `observe(applied, reading, tick=decision.tick)` |
+
+> [!IMPORTANT]
+> Additive-control linear-Gaussian models have policy-independent epistemic terms ([D5](../derivations/D05-hybrid-gfe-epistemics.md)). Express curiosity in continuous systems through discrete regime or mode selectors on `gaussian_mixture*` nodes.
+
+Runnable scripts: [examples/hybrid_rslds.py](../../examples/hybrid_rslds.py) · [examples/hybrid_control.py](../../examples/hybrid_control.py).
+
+---
+
+## 3. Nonlinear / Neural Means, Actuator Bounds & Exact Intervals
+
+```python
+from cffg.core import FunctionSpec, MomentProjection, moment_matching
+from cffg import MeanImplementation, register_mean_function
+```
+
+| Capability | Key API | Contract & Envelope |
+|---|---|---|
+| **Nonlinear Gaussian (`gaussian_nonlinear`)** | `FunctionSpec`, `register_mean_function`, `moment_matching(factor, role, MomentProjection.GAUSSIAN)` | Positive-definite noise; Taylor or sigma-point adaptive root ([D13](../derivations/D13-adaptive-nonlinear-gaussian.md)). CPU Taylor chains auto-accelerate via `directed_chain_certified`. |
+| **Dense neural MLP means** | `neural_mean`, `initialize_neural_parameters`, `FixedPointDifferentiator` | Portable MLP `FunctionSpec`; implicit differentiation through certified adaptive roots ([D14](../derivations/D14-implicit-fixed-point-derivatives.md)). |
+| **Hard Gaussian actuator bounds** | `BoundedChainRegion` (CPU Taylor chain) or `BoundedGaussianPlan` (frozen joint) | Truncated-Gaussian moment & box-FE evaluation for 1–2 correlated action coordinates ([D15](../derivations/D15-bounded-actuator-planning.md); multi-step in-graph EP in Wave 0 `cgir-*`). |
+| **Exact zero-noise piecewise activations** | `VariableSpec(..., interval_dim=d, interval_capacity=C)`, `interval_potential`, `interval_activation` | Exact sum-product on interval-only forests (`IntervalMessage`, `interval_marginals`, `interval_ledger`; [D13a](../derivations/D13a-exact-interval-activations.md)). |
+
+Runnable scripts: [examples/nonlinear_gaussian.py](../../examples/nonlinear_gaussian.py) · [examples/cstr_planning.py](../../examples/cstr_planning.py) · [examples/bounded_coolant.py](../../examples/bounded_coolant.py) · [examples/physical_mean_training.py](../../examples/physical_mean_training.py).

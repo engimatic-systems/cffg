@@ -87,9 +87,9 @@ This project will span many context windows. The rule that makes that survivable
   and comments are the handoff.
 - **During**: atomic commits referencing the ticket ID. Discovered work becomes a
   *new ticket* (linked with a dependency), not scope drift in the current one.
-- **Before implementation**: the ticket handoff names the applicable row in the
-  `docs/ARCHITECTURE.md` change-path index and lists each duplicated execution
-  surface affected; checked pairs that do not apply are marked N/A.
+- **Before implementation**: check `docs/NORTH_STAR.md`; the ticket handoff names
+  the applicable row in the `docs/architecture/README.md` change-path index and
+  lists each duplicated execution surface affected (`N/A` where inapplicable).
 - **During implementation**, run focused test files as often as useful for the
   changed component. After a failing case passes, run a targeted suite of
   related cases when useful to check the fix and nearby behavior.
@@ -134,8 +134,9 @@ This project will span many context windows. The rule that makes that survivable
   them explicitly with `uv run pytest -m slow` only when the changed behavior
   needs that validation. They are not part of the default PR gate.
 - **Ticket- and documentation-only changes** do not require the short test suite.
-  Validate the artifacts they change, including `tk dep cycle` and
-  `git diff --check` for ticket-only work.
+  Validate changed artifacts with `uv run python tools/check_docs.py`,
+  `uv run pytest tests/test_hygiene.py tests/test_readme.py`, `tk dep cycle`, and
+  `git diff --check`.
 - **End of session**: leave `main` green and the tree clean. Update the ticket
   with a handoff comment — what's done, what's next, any gotcha — then close it
   or leave it `in_progress` with that comment as the resume point. A session
@@ -171,9 +172,9 @@ This project will span many context windows. The rule that makes that survivable
     so they cannot be satisfied by shrinking the input domain to toy stumps or
     returning `"unsupported"` on normal models.
   - **Design & Guardrails:** Note optional implementation direction, explicit
-    generality/anti-shortcut boundaries, and the applicable `docs/ARCHITECTURE.md`
-    change-path row plus duplicated execution surfaces (`N/A` where checked and
-    inapplicable).
+    generality/anti-shortcut boundaries aligned to `docs/NORTH_STAR.md`, and the
+    applicable `docs/architecture/README.md` change-path row plus duplicated
+    execution surfaces (`N/A` where checked and inapplicable).
 - A roadmap-refinement change includes a compact ASCII dependency tree in its
   ticket note or PR description. State the arrow direction and show the ready
   roots, parallel work, immediate blockers, and downstream roadmap
@@ -208,24 +209,29 @@ This project will span many context windows. The rule that makes that survivable
 - Never paste a paper or long raw report into the main context; never let a
   sub-agent's full output become a new markdown file.
 
-### Document policy
+### Document policy & style budgets
 
-Six canonical documents: `AGENTS.md` (rules), `docs/ARCHITECTURE.md`
-(design), `docs/LIMITATIONS.md` (scope honesty), `docs/DERIVATIONS.md`
-(formal message/FE derivations beyond the papers, each with a plain-English
-companion and executable-test anchors — added 2026-07-09 at Cooper's request
-for cff-fk2u), `docs/READING.md` (curated external reading list — added
-2026-07-12 at Cooper's request; keep it cream-of-the-crop short, verified
-links only), `README.md` (the user guide).
-**Update in place; do not create new markdown files** — with one sanctioned
-exception: `docs/todo-notes/` holds one note per *remaining* under-explained
-work thread (per Cooper, 2026-07-05). Each note names its `tk` ticket; when
-the work lands, **delete the note in the same commit** — todo-notes describe
-the future only, never the present (the present belongs to README/
-ARCHITECTURE/docstrings). Everything else lives in tickets (state,
-decisions-in-progress, research findings), code docstrings (durable
-knowledge), or tests (executable claims). If a decision changes the
-architecture, edit ARCHITECTURE.md in the same commit as the change.
+Sanctioned documentation layout (enforced by `tools/check_docs.py` and `tests/test_hygiene.py`):
+- **Root & overview files (strict line caps):** `AGENTS.md` (<=300), `README.md` (<=200),
+  `docs/NORTH_STAR.md` (<=220, Cooper-owned vision), `docs/ROADMAP.md` (<=250,
+  Waves 0–3 & `tk` tracks), `docs/CAPABILITIES.md` (<=260, cross-consumer matrix &
+  factor/facade inventories), `docs/LIMITATIONS.md` (<=260, `H1–H9` & soft-gap
+  tables), `docs/READING.md` (<=160).
+- **Indexed topic directories:** `docs/guides/*.md` (<=420 lines each, linked from
+  `README.md`), `docs/architecture/*.md` (<=750 lines, indexed in
+  `docs/architecture/README.md`), `docs/derivations/*.md` (<=600 lines, indexed in
+  `docs/derivations/README.md`), `notes/benchmarks/*.md` (empirical/timing receipts),
+  and `docs/todo-notes/*.md` (future-only notes naming a `tk` ticket; delete on landing).
+- **Scannability rules (no prose walls):**
+  1. Use Markdown tables for any comparison or list of >=3 modes, limits, or rules.
+  2. Cap paragraphs in `README.md`, `CAPABILITIES.md`, `LIMITATIONS.md`, and
+     `docs/guides/` at **3 sentences**; put formal proofs in `docs/derivations/`
+     and benchmark timings/seed receipts in `notes/benchmarks/`.
+  3. **Cross-consumer honesty:** Update the affected `docs/CAPABILITIES.md` matrix
+     row (`Engine`, `RollingAgent`, `Learnables`, `Goals`, `Colony`, `Studio`) and
+     clear closed `🚧` ticket badges in the commit that delivers the capability.
+  4. Regenerate `docs/assets/*.svg` via `uv run python tools/render_doc_diagrams.py`
+     if a canonical diagram template changes.
 
 ## Technical invariants
 

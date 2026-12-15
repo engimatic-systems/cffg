@@ -1,0 +1,72 @@
+# 04 · Parameter Learning, Persistence & Structure Search
+
+[← Continuous & Hybrid Models](03-continuous-and-hybrid.md) · [Next: Hard Constraints & MAP →](05-constraints-and-map.md)
+
+CFFG separates immutable graph declarations (`Template`) from accumulated Bayesian sufficient statistics (`Learnables`), point-parameter optimizers (`MeanTrainer`), and deployable archives (`.cffgz`).
+
+---
+
+## 1. Declared Conjugate & Empirical-Bayes Learning (`Learnables`)
+
+Attach `LearnableSpec(name, family, blobs, sources=...)` to a `Template`, initialize `cffg.learn.Learnables` with immutable priors, and update *only* from converged runs:
+
+| Method | Cadence Semantics |
+|---|---|
+| `learnables.write(engine, state)` | Installs current expected natural/point parameters into a runtime `State` |
+| `learnables.accumulate(engine, result)` | **Continual across independent trials:** adds converged sufficient statistics to the posterior |
+| `learnables.replace(engine, result)` | **Single-sequence outer EM:** recomputes posterior from the immutable initial prior + current trial |
+| `learnables.expected(name)` / `rollover(name)` | Returns point estimates or trial-boundary carry; `NIW.sample(key)` / `MNIW.sample(key)` draw joint parameter samples |
+
+| Registered Family | Target Factors | Numerical Notes |
+|---|---|---|
+| `dirichlet` | `categorical`, `matrix_cat`, `transition_mixture` | Supports `change_hazard` column decay ([D1a](../derivations/D01-dynamics-curiosity.md)) |
+| `niw` / `component_niw` | `gaussian` / `gaussian_mixture` | Consumes centered statistics (`gaussian_node_stats(..., centered_mixtures=True)`) |
+| `mniw` / `component_mniw` | `gaussian_linear` / `gaussian_mixture_linear` | Empirical-Bayes point rollover ([D4](../derivations/D04-gaussian-conjugate-learning.md)) |
+| `sqrt_mniw` / `component_sqrt_mniw` | `gaussian_linear` / `gaussian_mixture_linear` | `SquareRootMNIW` preserves column-precision contrasts on large/collinear offsets |
+| `pg_weights` | `recurrence_link` | Gaussian posterior over `[weight; offset]` gate owners via Pólya–Gamma moments ([D8](../derivations/D08-polya-gamma-recurrence.md), [D9](../derivations/D09-structured-categorical-recurrence.md)) |
+
+For mixed continuous + categorical object banks outside a factor graph, `cffg.mixed_learning` provides `MixedBank` (two-word compensated updates, `state_dict(exact=True)`) and `RoundedBank` (single-word fast updates).
+
+---
+
+## 2. Point Training, Hypothesis Banks & Parameter Particles
+
+| Parameter Workflow | Entry Point | Best Fit |
+|---|---|---|
+| **Differentiable physical or MLP constants** | `MeanTrainer` / `NeuralTrainer` + `TrainingConfig` | Full-batch deterministic Adam through certified adaptive roots (`step(state).require_applied()`); `GaussianAmortizer` warm-starts Gaussian messages over `PolynomialFeatures` ([D14](../derivations/D14-implicit-fixed-point-derivatives.md)). |
+| **Exact discrete parameter candidates** | `cffg.finite_hypotheses.FiniteHypotheses` | Exact posterior weights and cumulative `log_evidence` over `[K, P]` candidate parameter rows under Gaussian or custom log-likelihoods. |
+| **Continuous nonlinear static parameters** | `cffg.static_parameter_particles.StaticParameterParticles` | SMC + Metropolis rejuvenation over bounded Beta priors feeding a registered `FunctionSpec` ([D6d](../derivations/D06d-static-parameter-particles.md)). |
+
+Runnable scripts: [examples/learning_bundle.py](../../examples/learning_bundle.py) · [examples/joint_gaussian_draws.py](../../examples/joint_gaussian_draws.py) · [examples/physical_mean_training.py](../../examples/physical_mean_training.py) · [examples/finite_hypotheses.py](../../examples/finite_hypotheses.py) · [examples/static_parameter_particles.py](../../examples/static_parameter_particles.py).
+
+---
+
+## 3. Persistence: Choosing the Right Artifact
+
+| Artifact | API | Stores | Omits |
+|---|---|---|---|
+| **Model bundle (`.cffgz`, schema `"2"`)** | `save_bundle` / `load_bundle` | `Template`, point arrays, structure hash, complete `Learnables` immutable priors & posteriors | Mid-solve messages, agent tick/RNG, Adam moments |
+| **Rolling checkpoint (`.npz`)** | `agent.checkpoint` / `agent.restore` | Carried boundary beliefs, learning state, tick cadence, tie/sampling RNG, `mu3` particle state | External environment state; still requires source templates/bundles |
+| **Two-clock archive** | `Hierarchy.save_bundle` / `Hierarchy.load_bundle` | Parent & child templates/arrays, both clocks, joint boundary, staged child goal counts | External environment state |
+| **Optimizer / bank snapshots** | `MeanTrainer.save_checkpoint`, `FiniteHypotheses.save`, `StaticParameterParticles.save` | Parameters + Adam moments or particle/candidate weights & RNG cursor | General graph or rolling-agent state |
+
+---
+
+## 4. Structural Edits, Typed Fragments & Held-Out Comparison
+
+Propose auditable JSON edit records, attach reusable core-knowledge fragments, and rank candidate structures by held-out Bethe free energy:
+
+```python
+from cffg.structure_operators import PruneState
+from cffg.structure_scoring import Partition
+from cffg.structure_search import ProposalTrigger, search_round
+
+fit = Partition("train", {"ep1": [{"sensor": 0}, {"sensor": 1}]})
+heldout = Partition("test", {"ep2": [{"sensor": 1}]})
+round_result = search_round("rooms", {"rooms": (template, fitted_arrays)}, [PruneState("place", 2)], fit, heldout)
+print(round_result.selected_id, round_result.reason)
+```
+
+- **Built-in operators (`cffg.structure_operators`):** `MergeStates`, `SplitState`, `PruneState`, `AddRegime`, `PruneGaussianInput` (replayable via `cffg.structure_proposals.replay_proposal`).
+- **Typed fragments (`cffg.structure_fragments`):** `object_persistence()`, `contact_causality()`, and `agency()` with label-checked `GLUE` ports.
+- **Surprise tripwire:** `ProposalTrigger(threshold=3.0, consecutive=2)` fires after repeated high-BFE monitoring windows.

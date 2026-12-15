@@ -1,0 +1,48 @@
+# 05 · Hard Constraints & Discrete MAP
+
+[← Learning & Bundles](04-learning-and-bundles.md) · [Next: Colony, Custom Factors & Sizing →](06-colony-and-extensions.md)
+
+Combinatorial indicator factors compose directly with discrete probability factors without materializing dense $K^n$ tables.
+
+![Three-variable alldifferent CSP graph](../assets/hard-constraint.svg)
+
+---
+
+## 1. Combinatorial Constraint Vocabulary
+
+| Factor Type | Glyph | Roles & Blobs | Semantics & Envelope |
+|---|---:|---|---|
+| `alldifferent` | `!=` | `x0..x{n-1}` | Pairwise-distinct assignment indicator; exact bitmask-permanent DP capped at $n, K \le 10$ |
+| `exactly_k` | `Σk` | `x0..x{n-1}`; `k` | Exact cardinality DP requiring $k$ active inputs |
+| `at_most_k` | `≤k` | `x0..x{n-1}`; `k` | Exact upper-bound count DP allowing $\le k$ active inputs |
+| `table` | `tab` | `x0..x{n-1}`; `tuples` | Indicator over explicitly allowed discrete tuples (also masks `gaussian_mixture*` selectors in sum-product mode) |
+
+---
+
+## 2. Sum-Product Marginals vs. Max-Product MAP
+
+The same `Template` compiles in either semiring:
+
+```python
+from cffg import Engine, compile_template
+
+# 1. Sum-product: exact tree marginals and partition BFE = -log Z
+sum_engine = Engine(compile_template(template, arrays=arrays))
+sum_state = sum_engine.run(sum_engine.init_state(), 20, tol=1e-6).require_converged()
+marginals = sum_engine.marginals(sum_state)
+free_energy = sum_engine.bfe(sum_state)
+
+# 2. Max-product (min-sum): exact tree MAP assignment and -log f(x*)
+max_engine = Engine(compile_template(template, arrays=arrays, semiring="max"))
+max_state = max_engine.run(max_engine.init_state(), 20, tol=1e-6, harden_last=0).require_converged()
+assignment = max_engine.decode(max_state)
+cost = max_engine.objective(max_state)  # Note: max_engine.bfe(...) deliberately raises
+```
+
+| Execution Mode | Supported Graph Scope | Readout & Ledger |
+|---|---|---|
+| **Sum-product (`semiring="sum"`)** | Discrete, CSP, and hybrid selector-masked graphs | `engine.marginals(state)` and `engine.bfe(state)` (exact $-\log Z$ on trees) |
+| **Max-product (`semiring="max"`)** | Discrete-only graphs (VMP, GFE, Gaussian, EF, and hybrid groups reject `max`) | `engine.decode(state)` and `engine.objective(state)` (exact Viterbi MAP on trees; Wave 0 `ctmr-wqr8` hardens tie/zero tree traceback) |
+| **Loopy CSP decimation** | Loopy discrete CSPs where max-product ties or oscillates | `cffg.csp.decimate` clamps variables sequentially toward feasibility (Wave 1 `cff-94mg` adds persistent `State` clamp masks) |
+
+Runnable script: [examples/hard_constraint.py](../../examples/hard_constraint.py).
