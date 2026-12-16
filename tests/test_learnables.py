@@ -136,7 +136,7 @@ def test_perception_supplies_the_habit_statistic():
 
 def test_unknown_unversioned_family_is_a_validation_error():
     t, arrays = corridor_builder(past=1, steps=1)
-    t.learnables["B"] = LearnableSpec("B", "beta", ("Bs",))
+    t.learnables["B"] = LearnableSpec("B", "unknown_family", ("Bs",))
     with pytest.raises(ModelError, match="unknown conjugate family"):
         compile_template(t, arrays=arrays)
 
