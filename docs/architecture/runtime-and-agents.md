@@ -113,6 +113,16 @@ Python sensor/actuator callbacks to run unbounded episodes in constant memory
   prior digest and hazard before installing any saved posterior, clock or RNG state.
   Legacy payloads without that identity cannot restore changing transitions.
 
+A connected set of discrete rolling bindings requires either a single joint
+categorical carrier or explicit mean-field markers at every separate posterior.
+Disconnected components may carry independent joint beliefs. Learned categorical
+goal priors follow their compiled blob owners through planning, pending checkpoints
+and episode reset.
+
+Static parameter particle banks with `move_steps=0` retain no reading history.
+Legacy histories are validated before being discarded. Banks with rejuvenation
+enabled require the complete sequence of applied inputs and readings.
+
 ### Two-Clock Categorical Filtering (`cffg.hierarchy.Hierarchy`, D16)
 
 `Hierarchy` compiles a slow categorical transition template and a regime-selected fast

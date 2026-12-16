@@ -5,6 +5,7 @@ Templates must be loadable, validatable, and editable on a machine with no
 accelerator stack. JAX enters at the compiler boundary (cffg.compile).
 """
 
+from cffg.core.factor_axes import FactorAxisMap
 from cffg.core.ir import (
     FACTOR_TYPES,
     AgentSpec,
@@ -55,6 +56,7 @@ __all__ = [
     "ConstraintKind",
     "ConstraintSpec",
     "Expose",
+    "FactorAxisMap",
     "FactorSpec",
     "FactorType",
     "FanOut",

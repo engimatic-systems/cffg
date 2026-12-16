@@ -11,6 +11,7 @@ import numpy as np
 
 from cffg import Engine, compile_template, inits
 from cffg.core.edits import action_from_dict
+from cffg.core.factor_axes import FactorAxisMap
 from cffg.core.ir import (
     BlobRef,
     EDGE_CONSTRAINTS,
@@ -159,6 +160,25 @@ def factor_init(d, c):
     )
 
 
+def _permute(d, variable, mapping):
+    learning = d.learning
+    edit = FactorAxisMap(d.template, d.meta.get("axes")).permute(
+        variable, mapping, d.arrays,
+        priors=learning.initial_params if learning is not None else None,
+        posteriors=learning.params if learning is not None else None,
+        observations=d.meta.get("observations"), labels=d.meta.get("labels"),
+    )
+    arena = compile_template(edit.template, arrays=edit.arrays)
+    if learning is not None:
+        learning = Learnables.from_persistent_state(Engine(arena), edit.priors, edit.posteriors)
+    d.template.agent = edit.template.agent
+    d.arrays, d.learning = edit.arrays, learning
+    if "labels" in d.meta:
+        d.meta["labels"] = edit.labels
+    if "observations" in d.meta:
+        d.meta["observations"] = {key: np.asarray(value).tolist() for key, value in edit.observations.items()}
+
+
 def resize(d, c):
     t = d.template
     v = t.variables[c["name"]]
@@ -187,6 +207,8 @@ def resize(d, c):
         indexes = [i for i in mapping if i is not None]
         if len(set(indexes)) != len(indexes):
             raise ValueError("Mapped source indices must be unique")
+        if size == old_size and len(indexes) == size:
+            return _permute(d, v.name, mapping)
     recipe = d.meta.get("recipe", {})
     axes = d.meta.get("axes", {})
     axis = axes.get(v.name)

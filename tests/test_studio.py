@@ -469,3 +469,133 @@ def test_studio_interval_import_edit_export_and_job_admission(tmp_path):
         assert refused.status_code == 422
         assert f"{kind} jobs do not support interval forests" in refused.json()["detail"]
     assert client.get("/v1/runs", params={"model": model}).json() == []
+
+
+def _cycle(doc, variable, order=(1, 2, 0)):
+    apply_commands(doc, [dict(action="resize_variable", name=variable, size=len(order),
+                              policy="map", mapping=list(order))], "tester", "")
+
+
+def _infer(doc):
+    from cffg import Engine, compile_template
+
+    engine = Engine(compile_template(doc.template, arrays=doc.arrays))
+    state = engine.bind_data(engine.init_state(), doc.meta.get("observations", {}))
+    state = engine.run(state, 30, tol=1e-7).require_converged()
+    return engine, state
+
+
+@pytest.mark.parametrize("family", ["gaussian_affine", "noisy_max", "additive_logit"])
+def test_permute_one_middle_parent_slice_and_reload(family):
+    from cffg.core.ir import BlobRef, FactorSpec, PortRole, PortSpec, Template, VariableSpec
+
+    t = Template("parent permutation")
+    arrays = {}
+    rng = np.random.default_rng(75)
+    continuous = family == "gaussian_affine"
+
+    def prob(*shape):
+        sample = rng.uniform(.1, 2., shape)
+        return sample / sample.sum(axis=0)
+
+    def node(name, kind, edges, **values):
+        params = {k: name + k for k in values}
+        for k, blob in params.items():
+            t.blobs[blob] = BlobRef(blob, blob + ".npy")
+            arrays[blob] = values[k]
+        t.factors[name] = FactorSpec(name, kind, edges=edges, param_blobs=params)
+
+    for name, size in zip("abcy", (2, 3, 4, 2), strict=True):
+        t.variables[name] = VariableSpec(name, dim=size) if continuous else VariableSpec(name, size)
+        if name == "y":
+            continue
+        if continuous:
+            raw = rng.normal(size=(size, size))
+            node(name, "gaussian", {"out": name}, mean=rng.normal(size=size),
+                 cov=raw @ raw.T + np.eye(size))
+        else:
+            node(name, "categorical", {"out": name}, statistic=prob(size))
+    edges = {"out": "y", "x2": "c", "x0": "a", "x1": "b"}
+    if continuous:
+        node("child", family, edges, matrix=rng.normal(size=(2, 9)), cov=np.eye(2), offset=np.zeros(2))
+        t.ports["read"] = PortSpec("read", "y", PortRole.DATA)
+    else:
+        params = (dict(leak=prob(2), causes=prob(2, 9)) if family == "noisy_max"
+                  else dict(bias=rng.normal(size=2), weights=rng.normal(size=(2, 9))))
+        node("child", family, edges, **params)
+        node("evidence", "categorical", {"out": "y"}, statistic=prob(2))
+    doc = Document(t, dict(arrays), meta={"observations": {"read": [.1, -.5]} if continuous else {}})
+    before, original = _infer(doc)
+    _cycle(doc, "b")
+    reloaded = Document.load(doc.bundle(), doc.meta)
+    after, changed = _infer(reloaded)
+    np.testing.assert_allclose(after.bfe(changed), before.bfe(original), atol=1e-7)
+    order = [1, 2, 0]
+    if continuous:
+        m, v = before.gaussian_marginal(original, "b")
+        mm, vv = after.gaussian_marginal(changed, "b")
+        np.testing.assert_allclose(mm, m[order])
+        np.testing.assert_allclose(vv, v[np.ix_(order, order)])
+    else:
+        np.testing.assert_allclose(after.marginals(changed)["b"], before.marginals(original)["b"][order])
+    _cycle(reloaded, "b", (2, 0, 1))
+    for blob in arrays:
+        np.testing.assert_array_equal(reloaded.arrays[blob], arrays[blob])
+
+
+def test_permutation_moves_data_and_learning_with_both_gaussian_axes():
+    from cffg import Engine, compile_template, conj
+    from cffg.learn import Learnables
+    from test_gaussian_learnables import _learning_template
+
+    template, arrays = _learning_template(3)
+    engine = Engine(compile_template(template, arrays=arrays))
+    learning = Learnables(engine, priors={"a_state": conj.vague_niw(3),
+                                         "z_dynamics": conj.vague_mniw(3, 3)})
+    data = {"observation": [2., -1., 4.]}
+    result = engine.run(engine.bind_data(engine.init_state(), data), 12, tol=1e-6)
+    learning.replace(engine, result)
+    doc = Document(template, arrays, learning, {"observations": data, "axes": dict.fromkeys(("x0", "x1"), "x")})
+    _cycle(doc, "x0")
+    _cycle(doc, "y")
+    assert doc.meta["observations"]["observation"] == [-1., 4., 2.]
+    copy = Document.load(doc.bundle(), doc.meta)
+    old = learning.params["z_dynamics"]
+    new = copy.learning.params["z_dynamics"]
+    aug = [1, 2, 0, 3]
+    np.testing.assert_array_equal(new["lam"], old["lam"][np.ix_(aug, aug)])
+    np.testing.assert_array_equal(new["m"], old["m"][np.ix_([1, 2, 0], aug)])
+    after, state = _infer(copy)
+    np.testing.assert_allclose(after.bfe(state), engine.bfe(result.state))
+
+
+def test_discrete_agent_axis_mapping_and_unknown_factor_are_atomic():
+    from cffg import Engine, compile_template
+    from cffg.learn import Learnables
+    from cffg.models.gridworld import build_gridworld
+
+    t, arrays = build_gridworld(k=3, past=1, steps=1, learn=("A", "B"))
+    engine = Engine(compile_template(t, arrays=arrays))
+    priors = {k: np.arange(arrays[b].size).reshape(arrays[b].shape) + 1.
+              for k, b in (("A", "A"), ("B", "Bs"))}
+    learning = Learnables(engine, priors=priors)
+    readings = {"obs1": 0, "act1": 1}
+    doc = Document(t, arrays, learning, {"observations": readings, "labels": {"x1": list("ABC")}})
+    before, initial = _infer(doc)
+    _cycle(doc, "z0")
+    _cycle(doc, "x1")
+    order = [1, 2, 0]
+    assert doc.meta["observations"]["obs1"] == 2 and doc.meta["labels"]["x1"] == list("BCA")
+    np.testing.assert_array_equal(doc.arrays["A"], arrays["A"][np.ix_(order, order)])
+    np.testing.assert_array_equal(doc.arrays["Bs"], arrays["Bs"][:, order][:, :, order])
+    copy = Document.load(doc.bundle(), doc.meta)
+    np.testing.assert_array_equal(copy.learning.params["A"]["alpha"], priors["A"][np.ix_(order, order)])
+    np.testing.assert_array_equal(copy.learning.params["B"]["alpha"], priors["B"][:, order][:, :, order])
+    after, changed = _infer(copy)
+    edge = copy.template.agent.beliefs[0].posterior
+    np.testing.assert_allclose(after.marginals(changed)[edge], before.marginals(initial)[edge][order])
+    np.testing.assert_allclose(after.bfe(changed), before.bfe(initial))
+    copy.template.factors["obs1"] = replace(copy.template.factors["obs1"], type="unknown")
+    with pytest.raises(ValueError, match="unmapped factor"):
+        _cycle(copy, "z0")
+    np.testing.assert_array_equal(copy.arrays["A"], doc.arrays["A"])

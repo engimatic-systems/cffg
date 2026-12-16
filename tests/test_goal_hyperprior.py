@@ -1,7 +1,5 @@
 """Part-II Fig. 5 mu1(c): learned Dirichlet goals in GFE composites."""
 
-import functools
-
 import jax
 import jax.numpy as jnp
 import numpy as np
