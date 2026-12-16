@@ -1,6 +1,6 @@
 ---
 id: chgr-blty
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-13T04:35:46Z
@@ -49,3 +49,9 @@ live transition can legitimately have no influence on the preceding state.
   isolation. Checkpoint migration is N/A unless a persisted status changes.
   Preserve forward behavior in the shared helper. Use dtype-relative rank
   evidence from the producer. Never turn rounding noise into a direction.
+
+## Notes
+
+**2026-12-16T07:15:59Z**
+
+The producer certifies rank after propagation. A final backward check distinguishes constant or missing likelihoods, retained information, numerical uncertainty and dropped information. Engine and batched Colony results carry UNSUPPORTED with factor, phase and reason. Existing scalar-goal expectations now require the diagnostic before the shared-subspace implementation. Passed 45 hybrid and rank cases including slow, then three focused rank and Colony cases. Next chgr-g6k8 admits common subspaces and updates the reference.
