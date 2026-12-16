@@ -21,7 +21,8 @@ Attach `LearnableSpec(name, family, blobs, sources=...)` to a `Template`, initia
 |---|---|---|
 | `dirichlet` | `categorical`, `matrix_cat`, `transition_mixture` | Supports `change_hazard` column decay ([D1a](../derivations/D01-dynamics-curiosity.md)) |
 | `niw` / `component_niw` | `gaussian` / `gaussian_mixture` | Consumes centered statistics (`gaussian_node_stats(..., centered_mixtures=True)`) |
-| `mniw` / `component_mniw` | `gaussian_linear` / `gaussian_mixture_linear` | Empirical-Bayes point rollover ([D4](../derivations/D04-gaussian-conjugate-learning.md)) |
+| `gamma` / `beta` | Declare both prior blobs on `gamma` or `beta` | Prior cavities pool Poisson counts and exposures, Gaussian precision residuals or Bernoulli successes and failures. |
+| `mniw` / `component_mniw` | `gaussian_affine`, `gaussian_linear` / `gaussian_mixture_linear` | Empirical-Bayes point rollover ([D4](../derivations/D04-gaussian-conjugate-learning.md)) |
 | `sqrt_mniw` / `component_sqrt_mniw` | `gaussian_linear` / `gaussian_mixture_linear` | `SquareRootMNIW` preserves column-precision contrasts on large/collinear offsets |
 | `pg_weights` | `recurrence_link` | Gaussian posterior over `[weight; offset]` gate owners via Pólya–Gamma moments ([D8](../derivations/D08-polya-gamma-recurrence.md), [D9](../derivations/D09-structured-categorical-recurrence.md)) |
 
@@ -33,6 +34,7 @@ For mixed continuous + categorical object banks outside a factor graph, `cffg.mi
 
 | Parameter Workflow | Entry Point | Best Fit |
 |---|---|---|
+| **Streaming point updates** | `initial_online_state(key=...)`, `step_online(state, readings, tick=state.tick)` | Supply each DATA port. Use the returned state even on a masked tick, which advances only time and the key. Failed steps retain the input state. Use `save_online_checkpoint` and `load_online_checkpoint` across readings. |
 | **Differentiable physical or MLP constants** | `MeanTrainer` / `NeuralTrainer` + `TrainingConfig` | Full-batch deterministic Adam through certified adaptive roots (`step(state).require_applied()`); `GaussianAmortizer` warm-starts Gaussian messages over `PolynomialFeatures` ([D14](../derivations/D14-implicit-fixed-point-derivatives.md)). |
 | **Exact discrete parameter candidates** | `cffg.finite_hypotheses.FiniteHypotheses` | Exact posterior weights and cumulative `log_evidence` over `[K, P]` candidate parameter rows under Gaussian or custom log-likelihoods. |
 | **Continuous nonlinear static parameters** | `cffg.static_parameter_particles.StaticParameterParticles` | SMC + Metropolis rejuvenation over bounded Beta priors feeding a registered `FunctionSpec` ([D6d](../derivations/D06d-static-parameter-particles.md)). |

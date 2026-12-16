@@ -1,6 +1,6 @@
 """Deterministic full-batch Adam training of registered Gaussian mean functions."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import json
 
 import jax
@@ -9,6 +9,8 @@ import numpy as np
 
 from cffg.bundle import save_bundle
 from cffg.compiler import compile_template
+from cffg.core.ir import PortRole
+from cffg.mean_functions import resolve_mean_function
 from cffg.core.plates import expand_plates
 from cffg.core.serialize import from_dict, structure_hash, to_dict
 from cffg.core.validate import validate
@@ -60,12 +62,18 @@ class TrainingState:
 
 
 @dataclass(frozen=True)
+class OnlineTrainingState(TrainingState):
+    tick: int = 0
+    key: jax.Array | None = None
+
+
+@dataclass(frozen=True)
 class TrainingStep:
     state: TrainingState
     applied: bool
     message: str
     objective: float
-    inference: RunResult
+    inference: RunResult | None
     derivative: FixedPointGradient | None = None
 
     def require_applied(self):
@@ -100,6 +108,7 @@ class MeanTrainer:
                 or len(self.engine.arena.delta_pairs)):
             raise ValueError("mean training requires a deterministic smooth sum-product graph")
         state = self.engine.bind_data(self.engine.init_state(), observations)
+        factors = None if factors is None else tuple(sorted(set(factors)))
         self.parameters = MeanParameters.from_engine(self.engine, state.params, factors)
         self.initial_weights = self.parameters.extract(state.params)
         self.dtype = np.asarray(self.initial_weights).dtype
@@ -126,12 +135,29 @@ class MeanTrainer:
         self._metadata = json.loads(json.dumps(self._metadata, sort_keys=True))
         self.identity = array_digest({"metadata": np.asarray(json.dumps(self._metadata, sort_keys=True))})
 
+        self._ports = frozenset(k for k, p in expanded.ports.items() if p.role == PortRole.DATA)
+        self._online = {k: v for k, v in self._metadata.items()
+                        if k not in {"reference", "initial_arrays"}}
+        trained = {blob.name for blob in self.parameters.blobs}
+        self._online.update(
+            format="cffg.neural.online", selected=None if factors is None else list(factors),
+            fixed_arrays=array_digest({k: v for k, v in self.arrays.items() if k not in trained}),
+            functions={
+                name: [f.function.impl_id, resolve_mean_function(f.function).version,
+                       dict(f.param_blobs)]
+                for name, f in expanded.factors.items() if f.function is not None
+            },
+        )
+        self.online_identity = array_digest({
+            "schema": np.asarray(json.dumps(self._online, sort_keys=True))
+        })
+
     def initial_state(self):
         zeros = jnp.zeros_like(self.initial_weights)
         return TrainingState(self.identity, self.initial_weights, zeros, zeros)
 
-    def _validate(self, state):
-        if state.identity != self.identity:
+    def _validate(self, state, *, online=False):
+        if state.identity != (self.online_identity if online else self.identity):
             raise ValueError("training state belongs to another model, data set or configuration")
         if type(state.step) is not int or not 0 <= state.step < np.iinfo(np.int64).max:
             raise ValueError("optimizer step must be a nonnegative representable integer")
@@ -151,10 +177,22 @@ class MeanTrainer:
         return self.engine.run(initial, self.config.inference_iterations, tol=self.config.inference_tolerance)
 
     def step(self, state):
-        result = self.infer(state)
+        return self._adam(state, self.infer(state))
+
+    def _adam(self, state, result, *, online=False):
         if result.status is not RunStatus.CONVERGED:
             return TrainingStep(state, False, f"inference {result.status.value}", float("nan"), result)
-        derivative = self._derivative(result)
+        # Anchor each streaming chart at this batch's root. A restored trainer
+        # can have a different reference, with different supports and scales.
+        differentiate = self._derivative
+        if online:
+            differentiate = FixedPointDifferentiator(
+                self.engine, result, factors=self._derivative.factors,
+                tolerance=self.config.gradient_tolerance,
+                max_iterations=self.config.adjoint_iterations,
+                krylov_dimension=self.config.krylov_dimension,
+            )
+        derivative = differentiate(result)
         objective = derivative.value * self.config.objective_scale
         if derivative.status is not GradientStatus.CONVERGED:
             return TrainingStep(state, False, derivative.message, objective, result, derivative)
@@ -170,7 +208,7 @@ class MeanTrainer:
         weights = state.weights - config.learning_rate * first_hat / (jnp.sqrt(second_hat) + epsilon)
         if not all(np.isfinite(np.asarray(value)).all() for value in (weights, first, second)):
             return TrainingStep(state, False, "non-finite optimizer update", objective, result, derivative)
-        updated = TrainingState(self.identity, weights, first, second, step)
+        updated = replace(state, weights=weights, first_moment=first, second_moment=second, step=step)
         return TrainingStep(updated, True, "certified gradient applied", objective, result, derivative)
 
     def save_checkpoint(self, path, state):
@@ -196,8 +234,74 @@ class MeanTrainer:
         self._validate(state)
         return state
 
+    def resume(self, path):
+        """Restore an exact-data training problem."""
+        return self.load_checkpoint(path)
+
+    def initial_online_state(self, *, key):
+        zeros = jnp.zeros_like(self.initial_weights)
+        state = OnlineTrainingState(self.online_identity, self.initial_weights, zeros, zeros,
+                                    key=jax.random.key_data(key))
+        self._check_online(state)
+        return state
+
+    def _check_online(self, state):
+        self._validate(state, online=True)
+        if (not isinstance(state, OnlineTrainingState) or type(state.tick) is not int
+                or not state.step <= state.tick < np.iinfo(np.int64).max):
+            raise ValueError("invalid physical tick or Adam step")
+        if np.shape(state.key) != (2,) or np.asarray(state.key).dtype != np.uint32:
+            raise ValueError("expected a uint32 Threefry key")
+
+    def step_online(self, state, observations, *, tick):
+        """Consume one physical batch. A refusal returns the original state."""
+        self._check_online(state)
+        if type(tick) is not int or tick != state.tick:
+            raise ValueError(f"expected physical tick {state.tick}")
+        if set(observations) != self._ports:
+            raise ValueError("online observations must cover the DATA schema, using None for gaps")
+        initial = self.engine.bind_data(self.engine.init_state(), observations)
+        next_key, _ = jax.random.split(state.key)
+        if all(v is None or (np.ma.isMaskedArray(v) and np.ma.getmaskarray(v).all())
+               for v in observations.values()):
+            advanced = replace(state, tick=tick + 1, key=next_key)
+            return TrainingStep(advanced, False, "all readings masked", float("nan"), None)
+        initial = _replace(initial, params=self.parameters.inject(state.weights, initial.params))
+        result = self.engine.run(initial, self.config.inference_iterations,
+                                 tol=self.config.inference_tolerance)
+        step = self._adam(state, result, online=True)
+        if not step.applied:
+            return step
+        return replace(step, state=replace(step.state, tick=tick + 1, key=next_key))
+
+    def save_online_checkpoint(self, path, state):
+        self._check_online(state)
+        write_artifact(path, self._online, {
+            "weights": state.weights, "first_moment": state.first_moment,
+            "second_moment": state.second_moment, "key": state.key,
+            "tick": np.int64(state.tick), "step": np.int64(state.step),
+        })
+
+    def load_online_checkpoint(self, path):
+        vectors = ("weights", "first_moment", "second_moment")
+        metadata, arrays = read_artifact(path, format_name="cffg.neural.online",
+                                         fields=(*vectors, "step", "tick", "key"))
+        if metadata != self._online:
+            raise ValueError("online training schema, implementation or configuration mismatch")
+        if any(arrays[k].shape != () or arrays[k].dtype != np.int64 for k in ("step", "tick")):
+            raise ValueError("online clocks must be scalar int64")
+        if any(arrays[k].dtype != self.dtype for k in vectors) or arrays["key"].dtype != np.uint32:
+            raise ValueError("online training dtype mismatch")
+        state = OnlineTrainingState(self.online_identity, *(jnp.asarray(arrays[k]) for k in vectors),
+                                    int(arrays["step"]), int(arrays["tick"]), jnp.asarray(arrays["key"]))
+        self._check_online(state)
+        return state
+
     def save_bundle(self, path, state):
-        self._validate(state)
+        if isinstance(state, OnlineTrainingState):
+            self._check_online(state)
+        else:
+            self._validate(state)
         arrays = {**self.arrays, **self.parameters.values(state.weights)}
         save_bundle(path, self.template, arrays)
 

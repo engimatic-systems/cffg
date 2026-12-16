@@ -1,6 +1,6 @@
 ---
 id: cff-tn98
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-14T21:50:53Z
@@ -56,3 +56,9 @@ readings (`2.5`).
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`,
   `single-instance/vmap` (on `gaussian_affine` conditioning/kernels) and
   `current/legacy checkpoint` compatibility for `Learnables` and `MeanTrainer`.
+
+## Notes
+
+**2026-12-16T08:20:46Z**
+
+Implemented applied DATA conditioning and centered lag moments for affine MNIW, scalar prior cavity updates and separate schema-bound online Adam. Focused gates passed: 48 affine/rolling (including slow), 92 schema/bundle/scalar plus EF/VMP cases and 9 trainer tests. Documentation/hygiene clean. Use one deterministic affine input, whole-row masks and the returned online state on gaps. The shared dashboard run will follow the portable owner dependency.

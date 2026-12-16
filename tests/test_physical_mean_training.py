@@ -122,3 +122,36 @@ def test_physical_registration_rejects_malformed_parameters(example):
     for bad, reason in ((np.array([0.1, 0.2]), "shape"), (np.array([np.nan]), "finite")):
         with pytest.raises(ValueError, match=reason):
             MeanTrainer(template, {**arrays, "log_rate": bad}, observations)
+
+
+def test_online_clocks_new_readings_and_implementation_identity(example, tmp_path):
+    impl = mean_functions.register_mean_function(example["implementation"])
+    problem = example["problem"]
+    t, a, first = problem([6.1])
+    later = problem([4.8])[-1]
+    trainer = MeanTrainer(t, a, first)
+    fresh = MeanTrainer(t, a, later)
+    path = tmp_path / "adam.npz"
+    trainer.save_checkpoint(path, trainer.initial_state())
+    with pytest.raises(ValueError, match="data"):
+        fresh.resume(path)
+    state = trainer.initial_online_state(key=jax.random.key(37))
+    one = trainer.step_online(state, first, tick=0).require_applied()
+    gap = trainer.step_online(one, dict.fromkeys(first), tick=1)
+    assert not gap.applied and gap.state.step == 1 and gap.state.tick == 2
+    for field in ("weights", "first_moment", "second_moment"):
+        np.testing.assert_array_equal(getattr(gap.state, field), getattr(one, field))
+    trainer.save_online_checkpoint(path, gap.state)
+    recovered = fresh.load_online_checkpoint(path)
+    with pytest.raises(ValueError, match="tick"):
+        fresh.step_online(recovered, later, tick=1)
+    with pytest.raises(ValueError, match="schema"):
+        fresh.step_online(recovered, {}, tick=2)
+    actual = fresh.step_online(recovered, later, tick=2).require_applied()
+    direct = trainer.step_online(gap.state, later, tick=2).require_applied()
+    assert actual.tick == direct.tick == 3 and actual.step == direct.step == 2
+    for field in ("weights", "first_moment", "second_moment", "key"):
+        np.testing.assert_array_equal(getattr(actual, field), getattr(direct, field))
+    mean_functions.MEAN_IMPLEMENTATIONS[impl.impl_id] = replace(impl, version="1.9.0")
+    with pytest.raises(ValueError, match="schema"):
+        MeanTrainer(t, a, first).load_online_checkpoint(path)
