@@ -20,3 +20,9 @@ Follow the test discovery and execution change path. Check serial and four-worke
 
 Use measured per-test times to find redundant work, retain the full default test selection and assertions, and measure a complete passing dashboard run under 600 seconds on the qualified host. Separate cold-start measurements and estimates. Consult Cooper before any coverage trade.
 
+
+## Notes
+
+**2026-12-16T08:52:11Z**
+
+Measured 694.543 s at #321 with all 3792 tests complete. Slowest case was the new online streaming resume (27.326 s) with fresh JAX charts across trainers. Investigate reusable dynamic chart coordinates while preserving cross-data restart parity. Existing PCGym 23.522 s and physical training registration 23.120 s.
