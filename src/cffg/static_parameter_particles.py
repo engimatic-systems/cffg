@@ -22,7 +22,8 @@ __all__ = ["ParticleSupportError", "ParticleUpdate", "StaticParameterParticles"]
 
 _FORMAT = "cffg.static_parameter_particles"
 _MODEL_FIELDS = {"bounds", "beta_shapes", "covariance"}
-_FIELDS = _MODEL_FIELDS | {"z", "log_weights", "key", "inputs", "observations"}
+_FIELDS = _MODEL_FIELDS | {"z", "log_weights", "key"}
+_HISTORY = {"inputs", "observations"}
 
 
 class ParticleSupportError(ValueError):
@@ -134,8 +135,14 @@ class StaticParameterParticles:
         self._log_weights = np.full(self._size, -math.log(self._size))
         self._log_evidence = 0.
         self._count = 0
-        self._inputs = np.zeros((8, self._input_dim), self._dtype)
-        self._observations = np.zeros((8, self._dimension), self._dtype)
+        self._allocate_history()
+
+    def _allocate_history(self, count=0):
+        self._inputs = self._observations = None
+        if self._move_steps:
+            capacity = 1 << max(3, (count - 1).bit_length())
+            self._inputs = np.zeros((capacity, self._input_dim), self._dtype)
+            self._observations = np.zeros((capacity, self._dimension), self._dtype)
 
     def _configure(self, function, bounds, beta_shapes, covariance, input_dim, n_particles,
                    ess_fraction, proposal_scale, move_steps, dtype):
@@ -269,14 +276,15 @@ class StaticParameterParticles:
                 ancestors = tuple(indices.tolist())
                 z, parameters = z[indices], parameters[indices]
                 logs = np.full(self._size, -math.log(self._size))
-            inputs, observations = self._stage_reading(x, y)
             accepted = []
-            for key in jax.random.split(move_key, self._move_steps):
-                z, parameters, count = self._move(z, parameters, logs, key, inputs, observations)
-                accepted.append(count)
+            if self._move_steps:
+                inputs, observations = self._stage_reading(x, y)
+                for key in jax.random.split(move_key, self._move_steps):
+                    z, parameters, count = self._move(z, parameters, logs, key, inputs, observations)
+                    accepted.append(count)
+                self._inputs, self._observations = inputs, observations
 
             self._z, self._log_weights, self._key, self._log_evidence = z, logs, next_key, evidence
-            self._inputs, self._observations = inputs, observations
             self._count += 1
             return ParticleUpdate(increment, math.exp(log_ess), ancestors, tuple(accepted))
 
@@ -289,15 +297,16 @@ class StaticParameterParticles:
                         move_steps=self._move_steps, key_impl=str(jax.random.key_impl(self._key)),
                         n_observed=self._count, log_evidence=self._log_evidence)
             arrays = dict(bounds=self._bounds, beta_shapes=self._beta_shapes, covariance=self._covariance,
-                          z=self._z, log_weights=self._log_weights, key=_key_data(self._key),
-                          inputs=self._inputs[:self._count], observations=self._observations[:self._count])
+                          z=self._z, log_weights=self._log_weights, key=_key_data(self._key))
+            if self._move_steps:
+                arrays.update(inputs=self._inputs[:self._count], observations=self._observations[:self._count])
             meta["sha256"] = _digest(meta, arrays)
             write_artifact(path, meta, arrays)
 
     @classmethod
     def load(cls, path):
         """Restore the declared target and carry without drawing new particles."""
-        meta, arrays = read_artifact(path, format_name=_FORMAT, fields=_FIELDS)
+        meta, arrays = read_artifact(path, format_name=_FORMAT, fields=_FIELDS, optional_group=_HISTORY)
         if set(meta) != {"format", "version", "function", "input_dim", "n_particles", "dtype",
                          "ess_fraction", "proposal_scale", "move_steps", "key_impl",
                          "n_observed", "log_evidence", "sha256"}:
@@ -326,10 +335,13 @@ class StaticParameterParticles:
         if (type(evidence) is not float or not math.isfinite(evidence)
                 or (count == 0 and (evidence != 0. or np.any(logs != -math.log(bank._size))))):
             raise ValueError("invalid static particle checkpoint evidence")
-        inputs, observations = arrays["inputs"], arrays["observations"]
-        for rows, width in ((inputs, bank._input_dim), (observations, bank._dimension)):
-            if rows.shape != (count, width) or rows.dtype != bank._dtype or not np.isfinite(rows).all():
-                raise ValueError("invalid committed observation history")
+        if bank._move_steps and "inputs" not in arrays:
+            raise ValueError("particle moves require complete observation history")
+        if "inputs" in arrays:
+            for name, width in (("inputs", bank._input_dim), ("observations", bank._dimension)):
+                rows = arrays[name]
+                if rows.shape != (count, width) or rows.dtype != bank._dtype or not np.isfinite(rows).all():
+                    raise ValueError("invalid committed observation history")
         if arrays["key"].dtype != np.uint32 or not isinstance(meta["key_impl"], str):
             raise ValueError("invalid static particle checkpoint key")
         try:
@@ -340,9 +352,8 @@ class StaticParameterParticles:
         except (TypeError, ValueError) as error:
             raise ValueError("invalid static particle checkpoint key") from error
 
-        capacity = 1 << max(3, (count - 1).bit_length())
-        bank._inputs = np.zeros((capacity, bank._input_dim), bank._dtype)
-        bank._observations = np.zeros((capacity, bank._dimension), bank._dtype)
-        bank._inputs[:count], bank._observations[:count] = inputs, observations
+        bank._allocate_history(count)
+        if bank._move_steps:
+            bank._inputs[:count], bank._observations[:count] = arrays["inputs"], arrays["observations"]
         bank._z, bank._log_weights, bank._log_evidence, bank._count = z, logs, evidence, count
         return bank

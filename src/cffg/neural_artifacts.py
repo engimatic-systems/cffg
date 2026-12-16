@@ -39,10 +39,12 @@ def write_artifact(path, metadata, arrays):
         temporary.unlink(missing_ok=True)
 
 
-def read_artifact(path, *, format_name, fields):
+def read_artifact(path, *, format_name, fields, optional_group=()):
     with np.load(path, allow_pickle=False) as archive:
         if "metadata" not in archive.files:
             raise ValueError(f"incompatible {format_name} checkpoint: missing versioned metadata; legacy migration required")
+        if set(archive.files).intersection(optional_group):
+            fields = {*fields, *optional_group}
         if len(archive.files) != len(set(archive.files)) or set(archive.files) != {"metadata", *fields}:
             raise ValueError(f"{format_name} checkpoint array inventory mismatch")
         raw = archive["metadata"]
