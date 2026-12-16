@@ -253,3 +253,64 @@ def test_dense_gaussian_points_pool_in_the_same_observation_space():
     d = mean - a["m"]
     np.testing.assert_allclose(engine.bfe(state),
                                (2*log(2*pi) + np.linalg.slogdet(S)[1] + d @ np.linalg.solve(S, d))/2)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_hybrid_preference_projection_and_data_have_the_same_absolute_evidence(dtype):
+    from hybrid_planning_fixture import planning_fixture
+    from test_hybrid_goal_planning import _assert_plan, _dense_reference
+
+    with jax.enable_x64(dtype is np.float64):
+        model, arrays, readings = planning_fixture(2, dtype)
+        arrays["offset"][:] = .25
+        arrays["R"][:] = .5
+        readings["g2"][:] = 1.
+        explicit = Engine(compile_template(model, arrays=arrays))
+        for masked in (False, True):
+            data = dict(readings, g1=None if masked else readings["g1"])
+            state = explicit.bind_data(explicit.init_state(), data)
+            reference = _dense_reference(model, arrays, data)
+            _assert_plan(explicit.plan_hybrid(state), reference, dtype)
+            t, a = deepcopy(model), deepcopy(arrays)
+            # Keep the first DATA port, and replace the second by the
+            # convolution of an affine sensor and a normalized preference.
+            t.ports["g2"] = PortSpec("g2", "g2", PortRole.GOAL)
+            a["half"] = .5 * a["R"]
+            t.blobs["half"] = BlobRef("half", "half.npy")
+            t.factors["goal2"].param_blobs["cov"] = "half"
+            lower, points = g.lower(
+                t, a, bindings={"position": {"edge": "g2", "role": "predicted_observation",
+                                              "generator": ("goal2", "out")}},
+                goals={"target": g.var("position").near(1.).prefer(sd=.5, objective="bfe")},
+                dtype=dtype)
+            other = Engine(compile_template(lower, arrays=points))
+            current = other.bind_data(other.init_state(), {"g1": data["g1"]})
+            _assert_plan(other.plan_hybrid(current), reference, dtype)
+            for mode in ("exact", "paired"):
+                left = explicit.plan_hybrid(state, mode=mode)
+                right = other.plan_hybrid(current, mode=mode)
+                assert left.free_energy == pytest.approx(right.free_energy)
+                for edge in left.action_probabilities:
+                    np.testing.assert_allclose(left.action_probabilities[edge],
+                                               right.action_probabilities[edge])
+
+
+def test_twenty_step_partial_preference_matches_data_and_paired_oracle():
+    from test_hybrid_goal_horizon import _assert_terminal_plan, _position_chain
+
+    t, arrays = _position_chain(20, np.float64)
+    engine = Engine(compile_template(t, arrays=arrays))
+    reading = engine.bind_data(engine.init_state(), {"destination": [-2.]})
+    data = engine.plan_hybrid(reading)
+    _assert_terminal_plan(data, 20, -2., 1e-8)
+    del t.factors["sensor"], t.variables["reading"], t.ports["destination"]
+    for name in ("C", "offset", "R"):
+        del arrays[name], t.blobs[name]
+    t.ports["target"] = PortSpec("target", "x20", PortRole.GOAL)
+    rule = (g.var("pose")[0] + 1.).near(-1.).prefer(sd=np.sqrt(.5), objective="bfe")
+    lowered, points = g.lower(t, arrays, bindings={"pose": {"edge": "x20", "role": "state"}},
+                              goals={"terminal": rule}, dtype=np.float64)
+    engine = Engine(compile_template(lowered, arrays=points))
+    result = engine.plan_hybrid(engine.init_state(), mode="paired")
+    _assert_terminal_plan(result, 20, -2., 1e-8)
+    np.testing.assert_allclose(result.trace, data.trace, atol=1e-10)

@@ -125,6 +125,17 @@ When $(A, Q)$ are shared across actions, projecting along the scalar informative
 
 ### D03.4 Exact Backward Likelihood Pullback for Switching Affine Chains
 
+A normalized Gaussian preference on an affine forecast acts as an observation
+with the sensor and preference covariances added. Independent noise gives
+
+$$\int \mathcal N(z;Hx+d,R)\mathcal N(z;y,S)\,dz=\mathcal N(y;Hx+d,R+S).$$
+
+Keep the absolute normalizer including any state-independent directions. This
+works for rectangular and rank-deficient $H$. It also covers direct state
+preferences by setting $H=I$, $d=0$ and omitting the sensor noise.
+The [lowering tests](../../tests/test_goal_numeric_lowering.py) compare both
+encodings against path enumeration and a twenty-stage paired reference.
+
 To score partial goals without rank-deficiency loss over a fixed action sequence $s = (u_1, \dots, u_T)$, represent the suffix likelihood exactly in low-rank residual form $\ell(x) = \exp(c - \frac{1}{2}\|B x - v\|_2^2)$, initialized at $B \in \mathbb{R}^{0 \times d_x}$, $v \in \mathbb{R}^0$, $c = 0$:
 
 1. **Absorb goal** $y \sim \mathcal{N}(H x + d, R)$ with $R = S S^\top$ (lower Cholesky; missing goals skip):

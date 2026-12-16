@@ -95,8 +95,15 @@ selector messages and held-belief node energies are exact, yielding a lower-boun
 
 ### Hybrid Chain Goal Planning (`Engine.plan_hybrid`, [D3](../derivations/D03-gaussian-mixtures.md))
 
-`Engine.plan_hybrid(state)` performs detached host planning over live parameters and bound
-Gaussian `DATA` via `hybrid_goal_chain`:
+`Engine.plan_hybrid(state)` performs detached host planning over the supplied live parameters.
+`Learnables.write` can install a tied or source-free dynamics mirror. Every call
+checks live support and dynamics afresh without reading or changing counts.
+
+`hybrid_goal_chain` follows transition outputs through equality trees to distinguish
+a unique state prior from terminal preferences. Each serial projection integrates
+its noise into the preference in observation coordinates. Bound Gaussian `DATA`
+can coexist with these goals. A missing reading contributes unit likelihood.
+Ambiguous priors, disconnected factors and P-substitution are rejected.
 
 - **Automatic path-count dispatch**: Counts live supported selector paths up to the
   enumeration cap. Chains with $\le 64$ paths enumerate exactly; larger chains dispatch to
