@@ -20,7 +20,7 @@ flowchart LR
 
 | Track | Scope | Open Tickets (`tk`) | Status |
 |---|---|---|---|
-| **Tier-1 Contract & Studio Parity** | Changing-transition prior validation, heterogeneous `Colony` atomicity, `DELTA` hardening parity, Studio wire rename & partial-resize learner safety, planning option admission | `ct1r-2do2`, `ct1r-9qqy`, `ct1r-renn`, `ct1r-42zq`, `ct1r-ksai`, `ct1r-ul0i` | 🚧 Ready |
+| **Tier-1 Contract & Studio Parity** | Heterogeneous `Colony` atomicity, `DELTA` hardening parity, Studio wire rename & partial-resize learner safety, planning option admission | `ct1r-9qqy`, `ct1r-renn`, `ct1r-42zq`, `ct1r-ksai`, `ct1r-ul0i` | 🚧 Ready |
 | **Certified Tree MAP** | Exact log-zero assignment scoring, constrained-tree Viterbi traceback, solver-independent optimality check | `ctmr-yxun`, `ctmr-rrvx`, `ctmr-wqr8` | 🚧 Ready |
 | **In-Graph Gaussian Interval EP** | Serializable scalar interval factor, damping-safe EP moments, nonlinear/hybrid/Colony composition, rolling & Studio support | `cgir-d7lm`, `cgir-zmb5`, `cgir-01n4`, `cgir-9sok`, `cgir-a7rb` | 🚧 Ready |
 | **Hybrid Partial-Goal Planning** | Rank-loss diagnostics, shared-subspace backward Gaussian mixtures, rolling learned-dynamics planning, Studio objective view | `chgr-blty`, `chgr-m5hj`, `chgr-g6k8`, `chgr-6xdy`, `chgr-2y37`, `chgr-tnds` | 🚧 Ready |
@@ -37,7 +37,7 @@ Wave 1 unifies solver truthfulness, online dynamics adaptation, and learner port
 | `cff-94mg` | **Solver Residuals, Clamps & Masks** | Pre-damping fixed-point residual gate (`0 <= damp < 1`), persistent fixed-shape `EngineState` decimation clamps (`INFEASIBLE_PROVEN` vs. `SEARCH_FAILED`), mask-honest `rslds_fit`, direct `DATA` on `gaussian_mixture*` | 🚧 Ready |
 | `cff-0a1g` | **Hidden-Regime & Nonlinear Rolling** | Inferred hidden-regime IMM Gaussian mixture carry in `HybridRollingAgent`, closed-loop nonlinear/neural rolling transitions & bundle restore | 🚧 Blocked on `cff-czln`, `cff-94mg` |
 | `cff-tn98` | **Port Motor Learning & Online Adam** | Input-port `DATA` conditioning + MNIW `[A, B, b, Q]` ownership on `gaussian_affine`, `Gamma`/`Beta`/precision `Learnables` adapters, streaming `MeanTrainer.step_online()` | 🚧 Ready |
-| `cff-zndo` | **Portable Plate-Scoped `Learnables`** | Automatic `Bundle.learnables` ingestion in `RollingAgent` & `Colony`, `ScopedAddress` $O(1)$ tied plate manifests, explicit `old_to_new` private sensor resize maps | 🚧 Blocked on `ct1r-2do2`, `ct1r-9qqy` |
+| `cff-zndo` | **Portable Plate-Scoped `Learnables`** | Automatic `Bundle.learnables` ingestion in `RollingAgent` & `Colony`, `ScopedAddress` $O(1)$ tied plate manifests, explicit `old_to_new` private sensor resize maps | 🚧 Blocked on `ct1r-9qqy` |
 | `cff-ic9i` | **End-to-End "Adaptive Robot" Gate** | Coupled hidden regime + online `gaussian_affine` motor learning + EP actuator bounds + partial goals + intermittent sensor dropouts + checkpoint intervention replay | 🚧 Milestone Gate |
 
 ---
