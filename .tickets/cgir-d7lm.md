@@ -1,6 +1,6 @@
 ---
 id: cgir-d7lm
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-12T20:46:05Z
@@ -52,3 +52,9 @@ a defined approximation and a free energy that counts every contribution once.
 - Independent host oracles only. JIT, flooding/scheduled, single/vmap and
   current/legacy persistence are N/A for this derivation. Production parity
   belongs to cgir-zmb5 and cgir-01n4.
+
+## Notes
+
+**2026-12-16T05:05:27Z**
+
+Which correction prices an interval once? Match the scalar tilt and Gaussian separator moments, retain the truncated entropy, and add log(site integral / tilt mass) to the Gaussian-with-sites energy. The conditional entropy on remaining coordinates cancels. Local D13 §§4–5 and D15 §§1–3, high confidence. Before production work, cap well-scaled arithmetic errors at 256 eps, normalized update residual at 64 eps, mean and covariance approximation errors at 1% of half-width and half-width products, Pearson error at 0.01 and evidence cost error at 0.01 nat/site on D15 and a 12-step AR(1) example. These qualify fixtures only.
