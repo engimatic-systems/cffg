@@ -90,6 +90,7 @@ def _empty(di, do, dtype, reason, *, vacuous):
     return {
         "eta_in": message((di,)), "precision_in": message((di, di)),
         "eta_out": message((do,)), "precision_out": message((do, do)),
+        "matrix": bad((do, di)), "offset": bad((do,)), "noise": bad((do, do)),
         "mean_in": bad((di,)), "covariance_in": bad((di, di)),
         "mean_out": bad((do,)), "covariance_out": bad((do, do)),
         "energy": jnp.asarray(jnp.inf, dtype), "proper": jnp.asarray(False),
@@ -151,6 +152,7 @@ def _tilted(ei, li, eo, lo, matrix, offset, noise, observation, observed):
     result = {
         "eta_in": in_eta, "precision_in": _symmetric(in_precision),
         "eta_out": out_eta, "precision_out": out_precision,
+        "matrix": matrix, "offset": offset, "noise": noise,
         "mean_in": mx, "covariance_in": px,
         "mean_out": my, "covariance_out": py,
         "energy": energy, "proper": proper,
