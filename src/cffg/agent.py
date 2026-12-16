@@ -89,7 +89,7 @@ class RollingAgent:
         goals=None,
         monitors=None,
     ):
-        """Open affine or known-selector windows with a serialized Gaussian boundary."""
+        """Open affine or known-selector windows including Gaussian interval EP sites."""
         from cffg.gaussian_agent import GaussianRollingAgent
 
         return GaussianRollingAgent(

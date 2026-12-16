@@ -772,6 +772,11 @@ class Engine:
         """
         return self._state_lifecycle.with_goal_priors(state, priors)
 
+    @property
+    def has_interval_sites(self) -> bool:
+        """Whether the ordinary Gaussian ledger contains interval EP sites."""
+        return self._state_lifecycle.intervals is not None
+
     def interval_command(self, result: RunResult, edge: str, indices) -> np.ndarray:
         """Read bounded means after convergence, masking invalid commands with NaNs."""
         intervals = self._state_lifecycle.intervals

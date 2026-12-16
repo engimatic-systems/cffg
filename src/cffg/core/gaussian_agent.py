@@ -141,6 +141,12 @@ def _same_equality_class(t: Template, left: str, right: str) -> bool:
     return False
 
 
+def range_ports(t: Template) -> frozenset[str]:
+    """Return the DATA port names whose payload is a pair of interval endpoints."""
+    outputs = {f.edges["out"] for f in t.factors.values() if f.type == "gaussian_range"}
+    return frozenset(name for name, port in t.ports.items() if port.variable in outputs)
+
+
 def validate_window(t: Template, spec) -> list[str]:
     from cffg.core.ir import PortRole
 
