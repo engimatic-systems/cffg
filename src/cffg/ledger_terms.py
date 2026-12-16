@@ -8,7 +8,7 @@ import jax
 import jax.numpy as jnp
 
 from cffg.execution.parameters import recurrence_parameters
-from cffg import csp, efrules, gauss, hybrid_gfe, kernels, mixg, recurrence
+from cffg import csp, efrules, gauss, hybrid_gfe, kernels, mixg, observed_mixture, recurrence
 from cffg.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.compiled import Arena
 from cffg.execution import parameters as _parameters
@@ -61,7 +61,7 @@ def gaussian_energy(arena, g_eta, g_lam, g_obs, g_mask, params, report=None):
     return total
 
 
-def mixture_energy(arena, messages, g_eta, g_lam, params, report=None):
+def mixture_energy(arena, messages, g_eta, g_lam, g_obs, g_mask, params, report=None):
     """Hybrid Gaussian-mixture node energies: exact for the held
     labelled-mixture beliefs (mixg energies). The Gaussian and selector edge
     entropies need no code here — the out/in edges land in gauss_interior and
@@ -71,7 +71,12 @@ def mixture_energy(arena, messages, g_eta, g_lam, params, report=None):
         mu_e = messages[arena.message_indices(g.s_gather, g.k_sel)]
         inc_e, inc_l = _gauss_rows(arena, g_eta, g_lam, g.g_gather, g.dims)
         w = params[g.name + ":W"]
-        if g.type == "gaussian_mixture_linear":
+        if g.obs_rows is not None:
+            values = observed_mixture.energy(
+                mu_e, inc_e, inc_l, _parameters.mixture_parameters(g, params),
+                _obs_rows(arena, g_obs, g.obs_rows, g.dims[0]), g_mask[jnp.asarray(g.obs_rows)],
+            )
+        elif g.type == "gaussian_mixture_linear":
             do, di = g.dims
             a, b = params[g.name + ":A"], params[g.name + ":b"]
             e_o, l_o = inc_e[:, 0, :do], inc_l[:, 0, :do, :do]

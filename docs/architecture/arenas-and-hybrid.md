@@ -70,8 +70,9 @@ flowchart LR
 ### Assumed-Density Gaussian Mixtures (`MixGroupPlan`, `mixg.py`, [D3](../derivations/D03-gaussian-mixtures.md))
 
 `gaussian_mixture` and `gaussian_mixture_linear` straddle Gaussian `out`/`in` slots and a
-discrete selector slot (observed mixture outputs fail compilation; route emissions through
-`gaussian_linear`). Outgoing Gaussian messages collapse mixtures via moment matching with
+discrete selector slot. Direct `DATA` outputs use point observations and absolute branch
+densities. Missing rows integrate to one, preserve the forward predictive and supply zero
+emission counts. Outgoing Gaussian messages collapse mixtures via moment matching with
 direction-dependent weights (rebuilding per-component scales on backward collapse), while
 selector messages and held-belief node energies are exact, yielding a lower-bound BFE
 (`tests/test_mixg.py`).

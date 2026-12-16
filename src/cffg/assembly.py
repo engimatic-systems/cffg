@@ -71,7 +71,7 @@ def assemble_arena(
         gaussian_taps=data.gaussian_taps,
         n_obs_rows=data.n_obs_rows,
         g_obs_starts=data.g_obs_starts,
-        mix_groups=tuple(draft.plan for draft in drafts.mixtures),
+        mix_groups=data.mix_groups,
         recurrence_groups=tuple(draft.plan for draft in drafts.recurrence),
         recurrence_components=drafts.recurrence_components,
         prec_groups=tuple(draft.plan for draft in drafts.precision),

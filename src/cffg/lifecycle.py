@@ -179,6 +179,12 @@ class StateLifecycle:
                                None if value is None else (value,))
             elif port in self.arena.gauss_data:
                 row, dim = self.arena.gauss_data[port]
+                if np.ma.isMaskedArray(value):
+                    mask = np.ma.getmaskarray(value)
+                    if mask.any():
+                        if value.size != dim or not mask.all():
+                            raise ValueError(f"port {port!r}: mask the entire Gaussian row")
+                        value = None
                 if value is not None:
                     try:
                         value = np.asarray(self.gaussian_validators[port](value, dim),

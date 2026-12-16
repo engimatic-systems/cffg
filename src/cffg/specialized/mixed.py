@@ -19,17 +19,22 @@ from .requirements import array_requirement, member_requirements
 def lower_mixtures(claims: SpecializedClaims) -> tuple[PlanDraft[MixGroupPlan], ...]:
     t = claims.topology
     slot_of, opposite = t.slot_of, t.opposite
-    mix_buckets = {
-        (claim.type, claim.dims, claim.selector_cardinality): claim.members
-        for claim in claims.mixtures
-    }
+    outputs = {c.endpoint[0] for c in t.data_candidates if c.endpoint[1] == "out"}
+    mix_buckets = {}
+    for claim in claims.mixtures:
+        for member in claim.members:
+            key = (claim.type, claim.dims, claim.selector_cardinality, member in outputs)
+            mix_buckets.setdefault(key, []).append(member)
     requirements = []
     mix_groups: list[MixGroupPlan] = []
-    for (mtype, dims, k_sel), members in sorted(mix_buckets.items()):
+    for (mtype, dims, k_sel, observed), bucket in sorted(mix_buckets.items()):
+        members = tuple(bucket)
         gauss_roles = tuple(
             r for r in FACTOR_TYPES[mtype].edge_roles if r != "selector"
         )
         gname = f"mix:{mtype}:{'x'.join(map(str, dims))}:{k_sel}"
+        if observed:
+            gname += ":observed"
         g_gather = np.array(
             [[opposite[(m, r)] for r in gauss_roles] for m in members], dtype=np.int64
         )

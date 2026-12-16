@@ -7,7 +7,8 @@ from operator import attrgetter
 import jax.numpy as jnp
 import numpy as np
 
-from cffg import mixg
+from cffg import mixg, observed_mixture
+from cffg.execution.parameters import mixture_parameters
 from cffg.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.execution.transport import _gauss_rows, _obs_rows
 from cffg.kernel_runtime import gaussian_readout as _gauss_readout
@@ -191,7 +192,16 @@ def gaussian_node_stats(
             g.dims,
         )
         w = state.params[g.name + ":W"]
-        if g.type == "gaussian_mixture_linear":
+        if g.obs_rows is not None:
+            stats = observed_mixture.statistics(
+                mu_e, inc_e, inc_l, mixture_parameters(g, state.params),
+                _obs_rows(view, state.g_obs, g.obs_rows, g.dims[0]),
+                state.g_mask[jnp.asarray(g.obs_rows)],
+                centered=centered or (centered_mixtures and len(g.dims) == 1),
+            )
+            for i, name in enumerate(g.members):
+                out[name] = {key: np.asarray(value[i]) for key, value in stats.items()}
+        elif g.type == "gaussian_mixture_linear":
             do, di = g.dims
             read_stats = mixg.mixlin_centered_stats if centered else mixg.mixlin_stats
             stats = read_stats(

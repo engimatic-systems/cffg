@@ -51,7 +51,7 @@ from cffg.kernel_runtime import parameters as _kernel_params
 from cffg.schedule_contracts import Sweep
 
 
-def _mix_sweep(arena, messages, g_eta, g_lam, params, failures):
+def _mix_sweep(arena, messages, g_eta, g_lam, g_obs, g_mask, params, failures):
     """Gather mixture cavities and collect writes for both message arenas."""
     sel_writes = []
     gauss_writes = []
@@ -59,8 +59,12 @@ def _mix_sweep(arena, messages, g_eta, g_lam, params, failures):
     for g in arena.mix_groups:
         selector = messages[arena.message_indices(g.s_gather, g.k_sel)]
         eta, precision = _gauss_rows(arena, g_eta, g_lam, g.g_gather, g.dims)
+        y = mask = None
+        if g.obs_rows is not None:
+            y = _obs_rows(arena, g_obs, g.obs_rows, g.dims[0])
+            mask = g_mask[jnp.asarray(g.obs_rows)]
         delta = _cross_domain.execute_mixture(
-            g, selector, eta, precision, _parameters.mixture_parameters(g, params)
+            g, selector, eta, precision, _parameters.mixture_parameters(g, params), y, mask
         )
         failure = simultaneous_failure(failure, failures.delta(
             g, delta, "hybrid", discrete_dtype=messages.dtype,
@@ -403,7 +407,7 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
         # arena's damping phase — Gaussian writes below, selector writes with
         # the discrete blend (synchronous flooding: gather from OLD arrays).
         mix_sel, mix_gauss, mix_failure = (
-            _mix_sweep(arena, messages, g_eta, g_lam, params, failures)
+            _mix_sweep(arena, messages, g_eta, g_lam, g_obs, g_mask, params, failures)
             if arena.mix_groups
             else ([], [], empty_failure())
         )

@@ -234,12 +234,14 @@ def make_belief_energy(arena: Arena, *, detailed=False, discrete_energy=None):
         # prec_groups included so the interior-edge entropy tables run even for
         # a prec-only model: terms.gaussian_energy owns gauss_interior (the out edges),
         # terms.ef_energy owns ef_interior (the prec edges), both EdgeInfo-driven.
-        if arena.gauss_groups or arena.prec_groups or arena.recurrence_groups:
+        if arena.gauss_groups or arena.prec_groups or arena.recurrence_groups or arena.mix_groups:
             total = total + terms.gaussian_energy(
                 arena, g_eta, g_lam, g_obs, g_mask, params, report
             )
         if arena.mix_groups:
-            total = total + terms.mixture_energy(arena, messages, g_eta, g_lam, params, report)
+            total = total + terms.mixture_energy(
+                arena, messages, g_eta, g_lam, g_obs, g_mask, params, report
+            )
         if arena.recurrence_groups:
             total = total + terms.recurrence_energy(
                 arena, messages, g_eta, g_lam, params, report

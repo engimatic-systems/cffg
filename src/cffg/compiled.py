@@ -188,6 +188,7 @@ class MixGroupPlan(ImmutableRecord):
     g_scatter: FrozenArray  # [M, R_g] gaussian slot to write (own side)
     s_gather: FrozenArray  # [M] selector discrete slot to read (opposite side)
     s_scatter: FrozenArray  # [M] selector discrete slot to write (own side)
+    obs_rows: FrozenArray | None = None
 
 
 @dataclass(frozen=True)

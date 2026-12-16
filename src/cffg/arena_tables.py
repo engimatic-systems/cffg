@@ -48,7 +48,7 @@ _GROUP_TYPES = {
             "members priors gather_both scatter prior_scatter count_scatter",
         ),
         (compiled.ConstraintPlan, "members gather scatter"),
-        (compiled.MixGroupPlan, "members g_gather g_scatter s_gather s_scatter"),
+        (compiled.MixGroupPlan, "members g_gather g_scatter s_gather s_scatter obs_rows"),
         (
             compiled.RecurrencePlan,
             "members d_gather_both d_scatter drive_gather_both drive_scatter "
