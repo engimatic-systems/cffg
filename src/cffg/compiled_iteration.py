@@ -12,6 +12,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg.failure_facts import FailureAt, FailurePhase, empty_failure, empty_failure_at, record_failure
+from cffg.execution.clamps import sweep_parameters
 from cffg.execution.indexed_transition import IndexedTransitions, has_indexable_transition
 from cffg.execution.failures import FailureRanks
 from cffg.execution.owners import SCHEDULED_EXECUTORS
@@ -338,8 +339,9 @@ class CompiledIteration:
 
     def _execute(self, state, tol, damp, n_iters, harden_last, *, batched):
         params = state.params
-        if isinstance(params, ReservedParameters):
-            state = _replace(state, params=params.banks)
+        operands = sweep_parameters(state)
+        if operands is not params:
+            state = _replace(state, params=operands)
         run = self.program._batch if batched else self.program._single
         defer = self.is_max and 0 < harden_last < n_iters and bool(tol.delta != -np.inf)
         p = run(state, tol, damp, n_iters=n_iters, harden_last=harden_last, defer_hard=defer)
@@ -351,7 +353,7 @@ class CompiledIteration:
             reason, residual = self._certified(p._replace(reason=facts.reason, residual=facts.residual),
                                                batched=batched, params=params)
             facts = facts._replace(reason=reason, residual=residual)
-        return (_replace(p.state, params=params) if isinstance(params, ReservedParameters) else p.state), facts
+        return (_replace(p.state, params=params) if operands is not params else p.state), facts
 
     def run_single(self, state, *, n_iters, damp, harden_last, tol):
         state, facts = self._execute(state, tolerance(state.messages.dtype, tol), damp,

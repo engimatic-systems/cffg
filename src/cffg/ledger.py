@@ -30,6 +30,7 @@ class AssignmentScore:
 
     factor_energies: Mapping[str, float]
     conflicting_data: tuple[str, ...]
+    conflicting_clamps: tuple[str, ...]
 
     @property
     def rejected_factors(self) -> tuple[str, ...]:
@@ -44,7 +45,7 @@ class AssignmentScore:
             return float("nan")
         if not isfinite(total):
             return float("nan")
-        return float("inf") if self.conflicting_data or self.rejected_factors else total
+        return float("inf") if self.conflicting_data or self.conflicting_clamps or self.rejected_factors else total
 
 
 @dataclass(frozen=True)
@@ -136,7 +137,7 @@ class ObjectiveLedger:
         return self.score_assignment(assignment, params).energy
 
     def score_assignment(
-        self, assignment: Mapping[str, int], params: Parameters, *, messages=None
+        self, assignment: Mapping[str, int], params: Parameters, *, state=None
     ) -> AssignmentScore:
         """Evaluate live potentials once per member, independent of decoding."""
         arena = self.arena
@@ -178,15 +179,23 @@ class ObjectiveLedger:
                 costs[plan.members[0]] = 0.0 if valid else np.inf
 
         conflicts = []
-        if messages is not None and arena.data_slots:
+        if state is not None and arena.data_slots:
             # Only the external DATA side carries evidence. Incoming beliefs
             # must never affect the score of a supplied assignment.
-            messages = np.asarray(messages)
+            messages = np.asarray(state.messages)
             for port, slot in arena.data_slots.items():
                 index = arena.message_starts[slot] + slots[slot]
-                if not host_log_support(messages[index]):
+                if not state.clamp_mask[index] and not host_log_support(messages[index]):
                     conflicts.append(port)
-        return AssignmentScore(MappingProxyType(costs), tuple(conflicts))
+        clamps = []
+        if state is not None:
+            mask = np.asarray(state.clamp_mask)
+            evidence = np.asarray(state.clamp_evidence)
+            for name, edge in arena.edges.items():
+                index = arena.message_starts[edge.slot0] + slots[edge.slot0]
+                if mask[index] and not evidence[index]:
+                    clamps.append(name)
+        return AssignmentScore(MappingProxyType(costs), tuple(conflicts), tuple(clamps))
 
 
 def constraint_satisfied(

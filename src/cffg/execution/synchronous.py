@@ -9,6 +9,7 @@ import jax
 import jax.numpy as jnp
 from jax.scipy.special import logsumexp
 
+from cffg.execution.clamps import project_messages
 from cffg.execution.support import damp_messages
 from cffg.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.compiled import NEG, Arena
@@ -492,6 +493,6 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
                     i0 = jnp.where(group.active[:, None], i0, new.size)
                     i1 = jnp.where(group.active[:, None], i1, new.size)
                 new = new.at[i0].set(hot).at[i1].set(hot)
-        return new, new_eta, new_lam, new_ef, inner_residual, inner_status, failure
+        return project_messages(params, new), new_eta, new_lam, new_ef, inner_residual, inner_status, failure
 
     return step

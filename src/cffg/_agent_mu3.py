@@ -17,7 +17,10 @@ from cffg.outer import OuterTerminationReason
 from cffg.rules import mu3_particle_tolerance
 
 
-_STATE_FIELDS = tuple(field.name for field in fields(State))
+# CSP evidence is never part of a functional planning cache. Keep the
+# original wire inventory and reconstruct the empty arrays from the engine.
+_STATE_FIELDS = tuple(field.name for field in fields(State)
+                      if field.name not in ("clamp_mask", "clamp_evidence"))
 _RESULT_FIELDS = (
     "iterations",
     "message_deltas",
@@ -395,6 +398,8 @@ def _run_config(
 
 
 def _store_state(data: dict[str, np.ndarray], state: State) -> None:
+    if np.any(state.clamp_mask) or np.any(state.clamp_evidence):
+        raise ValueError("functional planning cannot checkpoint CSP evidence")
     metadata = {"params": sorted(state.params)}
     for name in _STATE_FIELDS:
         value = getattr(state, name)
@@ -430,7 +435,7 @@ def _load_state(data: Mapping[str, np.ndarray], engine: Engine) -> State:
             if storage not in data:
                 raise KeyError(f"functional checkpoint is missing state field {name!r}")
             restored[name] = _checked_array(data[storage], getattr(expected, name), storage)
-    return State(**restored)
+    return _replace(expected, **restored)
 
 
 def _checked_array(value: np.ndarray, expected: jax.Array, label: str) -> jax.Array:

@@ -25,6 +25,7 @@ from cffg.execution.scans import _flat_scan_fn as _flat_scan_fn
 from cffg.execution.scans import _registerized_scan_fn, _scan_stage_fn
 from cffg.execution.hmm_scan import hmm_update
 from cffg.execution.stage_tables import StageTables
+from cffg.execution.clamps import ClampedParameters, project_messages
 from cffg.execution.support import constraint_zero_support, damp_messages
 from cffg.execution.support import log_support as _jax_log_support
 from cffg.execution.transport import (
@@ -302,7 +303,9 @@ def _propagate_rows(tables, stages, messages, g_eta, g_lam, ef_eta, *observation
     for stage, plan, slots in stages.stages():
         if isinstance(stage, BatchStage):
             update = _batch_stage_fn(arena, stage, op, failures=ranks)
-        elif plan.registers is None:
+        elif plan.registers is None or isinstance(observations[-1], ClampedParameters):
+            # The flat scan applies evidence after each write, before a
+            # subsequent stage can read it through a carried register.
             update = _flat_scan_fn(arena, stage, op, failures=ranks)
         else:
             selectors = tuple(tuple(s.read(stages.indices) for s in row) for row in plan.registers)
@@ -356,7 +359,7 @@ def _batch_stage_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, f
             failure = failures.delta(g, delta, "disc", rows=rows, ids=ids(g, rows), discrete_dtype=messages.dtype)
             out = jnp.maximum(delta.outgoing, NEG)
             messages = _set_disc_rows(arena, messages, destinations(scatter, messages.size), g.cards, out)
-            return messages, g_eta, g_lam, ef_eta, failure
+            return project_messages(params, messages), g_eta, g_lam, ef_eta, failure
 
         return fn
 

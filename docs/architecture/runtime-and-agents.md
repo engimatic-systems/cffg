@@ -62,6 +62,12 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
   is tested by intersecting binary masks against the exact `NEG` sentinel in log
   space—never by `exp()` (which underflows near $-745$) or magnitude thresholds. Dirichlet
   rollover nudges accidental float-cast collisions with `NEG` by 1 ULP toward zero.
+- **Discrete decimation**. Two Boolean arrays aligned to `State.messages`
+  retain commitments across scheduled writes, scans and batched retries.
+  `SATISFIED` requires finite assignment energy under the original DATA.
+  `INFEASIBLE_PROVEN` requires a support contradiction or exhaustive exclusion.
+  A greedy dead end or an exhausted depth or node cap gives `SEARCH_FAILED`
+  and returns the original state for retry.
 - **D7 fixed-support chart & sequential `DELTA` hardening**: Packs supported categorical
   messages as log ratios, Gaussians in fixed initial whitening, and minimal EF messages in
   fixed Fisher metrics (exact zeros omitted; dtype-derived scale frozen per solve).

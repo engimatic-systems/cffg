@@ -220,9 +220,11 @@ def test_ordinary_iteration_keeps_exact_heterogeneous_arena_bytes():
         "g_eta": 2 * (low_width + high_dim) * item_size,
         "g_lam": 2 * (low_width + high_dim**2) * item_size,
         "g_obs": 0, "g_mask": 0, "ef_eta": 0, "ef_obs": 0, "ef_mask": 0,
+        "clamp_mask": 2 * (low_width * 2 + high_card),
+        "clamp_evidence": 2 * (low_width * 2 + high_card),
     }
     assert modeled_bytes == expected_bytes
-    assert sum(expected_bytes.values()) == 10_752
+    assert sum(expected_bytes.values()) == 11_392
     for state in (initial, result.state):
         assert {field: getattr(state, field).nbytes for field in expected_bytes} == expected_bytes
         assert all(np.isfinite(value).all() for value in jax.tree.leaves(state))

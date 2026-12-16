@@ -56,6 +56,7 @@ from cffg.exact_strategy import ExactRunStrategy
 from cffg.execution import (
     parameters as _parameters,
 )
+from cffg.execution.clamps import sweep_parameters
 from cffg.execution.owners import SCHEDULED_EXECUTORS
 from cffg.arena_tables import ArenaTables
 from cffg.reserved_parameters import ReservedParameters, numeric_parameters
@@ -406,7 +407,7 @@ class Engine:
     def _step_with_status(self, state, damp, harden):
         msgs, g_eta, g_lam, ef_eta, _, inner_code, *_ = self._step(
             state.messages, state.g_eta, state.g_lam, state.g_obs, state.g_mask,
-            state.ef_eta, state.ef_obs, state.ef_mask, numeric_parameters(state.params), damp, harden,
+            state.ef_eta, state.ef_obs, state.ef_mask, sweep_parameters(state), damp, harden,
         )
         return _replace(state, messages=msgs, g_eta=g_eta, g_lam=g_lam, ef_eta=ef_eta), int(inner_code)
 
@@ -912,7 +913,7 @@ class Engine:
 
     def score_assignment(self, state: State, assignment: Mapping[str, int]) -> AssignmentScore:
         """Score one discrete tuple against live parameters and bound DATA."""
-        return self._ledger.score_assignment(assignment, state.params, messages=state.messages)
+        return self._ledger.score_assignment(assignment, state.params, state=state)
 
     def objective(self, state: State) -> float:
         """Decoded energy. An impossible tuple alone cannot prove empty support."""

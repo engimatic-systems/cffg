@@ -346,7 +346,8 @@ def test_functional_checkpoint_has_one_exact_outer_and_runtime_manifest(tmp_path
     assert json.loads(str(arrays["checkpoint_fields"])) == sorted(arrays)
 
     state_fields = {
-        f"mu3:state:{field.name}" for field in fields(State) if field.name != "params"
+        f"mu3:state:{field.name}" for field in fields(State)
+        if field.name not in ("params", "clamp_mask", "clamp_evidence")
     }
     parameter_fields = {
         f"mu3:state:param:{name}" for name in source.last_plan_result.state.params

@@ -32,12 +32,18 @@ MAP is unique (Bayati, Shah & Sharma, IEEE-IT 54(3) 2008).
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from enum import Enum
+from math import isfinite
+from operator import index
+
+import numpy as np
+
 import jax.numpy as jnp
 from jax.scipy.special import logsumexp
 
 from cffg.compiled import NEG
-
-_TINY = 1e-12
+from cffg.runtime_types import RunStatus, State, _replace
 
 
 def _norm_pad(x: jnp.ndarray, card: int, k_max: int) -> jnp.ndarray:
@@ -229,69 +235,143 @@ CONSTRAINT_ENERGIES = {
 }
 
 
-# --- decimation (outer loop; agent/runtime level, not engine machinery) ------
+class DecimationStatus(str, Enum):
+    SATISFIED = "satisfied"
+    INFEASIBLE_PROVEN = "infeasible_proven"
+    SEARCH_FAILED = "search_failed"
 
 
-def clamp_edge(engine, state, var: str, value: int):
-    """Clamp a discrete edge to a one-hot pointmass by writing BOTH message
-    slots (mirroring the engine's delta-harden write). Returns a new State; the
-    edge stays pinned across subsequent sweeps. Compile-time delta constraints
-    are unavailable here (decimation chooses the edge at runtime), so this is
-    the runtime analog — a documented state-level write."""
-    import numpy as np
+@dataclass(frozen=True)
+class DecimationResult:
+    status: DecimationStatus
+    state: State
+    assignment: dict[str, int] | None
+    nodes: int
+    reason: str
 
-    e = engine.arena.edges[var]
-    row = np.full(e.card, NEG)
-    row[value] = 0.0
-    row = jnp.asarray(row, dtype=state.messages.dtype)
-    i0 = engine.arena.message_indices(e.slot0, e.card)
-    i1 = engine.arena.message_indices(e.slot1, e.card)
-    msgs = state.messages.at[i0].set(row).at[i1].set(row)
-    from cffg.engine import _replace
-
-    return _replace(state, messages=msgs)
+    def __iter__(self):
+        """Keep successful (state, assignment) unpacking without hiding failures."""
+        if self.status is not DecimationStatus.SATISFIED:
+            raise RuntimeError(f"decimation {self.status.value}: {self.reason}")
+        yield self.state
+        yield self.assignment
 
 
-def decimate(engine, state, *, max_rounds=None, n_sweeps=20, damp=0.0, tol=1e-9):
-    """BP-guided decimation (Montanari, Ricci-Tersenghi & Semerjian,
-    arXiv:0709.1667): run message passing to coherence, fix the lowest-entropy
-    free edge to the argmax of its marginal, and repeat. Returns
-    (state, decoded) where decoded maps every clamped variable to its value.
+def clamp_edge(engine, state: State, var: str, value: int) -> State:
+    """Commit a categorical label on both directions without changing DATA or parameters."""
+    edge = engine.arena.edges[var]
+    if edge.dim or edge.ef or edge.param_shape:
+        raise ValueError(f"{var!r} is not an ordinary categorical edge")
+    if engine.arena.gfe_groups or engine.arena.gfe_tm_groups or engine.arena.hybrid_gfe_groups:
+        raise ValueError("CSP evidence requires a discrete graph without P-substitution")
+    value = index(value)
+    if not 0 <= value < edge.card:
+        raise ValueError(f"label {value} outside {var!r} cardinality {edge.card}")
+    indices = engine.arena.message_indices([edge.slot0, edge.slot1], edge.card)
+    chosen = jnp.arange(edge.card) == value
+    if np.asarray(state.clamp_mask)[indices[0, 0]]:
+        if not np.asarray(state.clamp_evidence)[indices[0, value]]:
+            raise ValueError(f"conflicting clamp for {var!r}")
+        return state
+    # External evidence remains visible to assignment validation even when
+    # a contradictory choice empties the other side of the edge.
+    row = jnp.where(chosen, 0., NEG).astype(state.messages.dtype)
+    data = edge.slot1 in engine.arena.data_slots.values()
+    external = state.messages[indices[1]]
+    bound = data and np.any(np.asarray(external) == np.asarray(NEG, external.dtype))
+    other = external if bound else row
+    mask = state.clamp_mask.at[indices[0]].set(True).at[indices[1]].set(not bound)
+    return _replace(
+        state,
+        clamp_mask=mask,
+        clamp_evidence=state.clamp_evidence.at[indices].set(chosen),
+        messages=state.messages.at[indices[0]].set(row).at[indices[1]].set(other),
+    )
 
-    Each round: run `n_sweeps` (soft), pick the unclamped edge whose marginal
-    has the least Shannon entropy (the most-polarized decision), clamp it via a
-    one-hot message write to both slots, and continue. Stops when all edges are
-    clamped or `max_rounds` is reached. The clamp is the runtime cousin of the
-    engine's compile-time delta machinery."""
-    import numpy as np
 
+def _entropy(probability):
+    positive = probability[probability > 0]
+    return -float(positive @ np.log(positive))
+
+
+def decimate(engine, state, *, max_rounds=None, max_nodes=None, backtrack=False,
+             n_sweeps=20, damp=0.0, tol=1e-9):
+    """Search using low-entropy branches. Only exact support or exhaustion proves failure.
+
+    The default follows the most probable choice. With backtracking, even
+    labels whose probabilities underflow remain eligible. Limits count newly
+    committed edges along a path and visited nodes including the root.
+    """
+    from cffg.iteration_tolerance import validate_damping
+    from cffg.runtime_checks import state_is_finite
+
+    validate_damping(damp)
     arena = engine.arena
-    free = [
-        e.name
-        for e in arena.edges.values()
-        if not e.dim and not e.ef and not e.param_shape
-    ]
-    if max_rounds is None:
-        max_rounds = len(free)
-    clamped: dict[str, int] = {}
-    for _ in range(min(max_rounds, len(free))):
-        state = engine.run(
-            state, n_sweeps, tol=tol, damp=damp, harden_last=0
-        ).require_converged()
-        q = engine.marginals(state)
-        best, best_ent, best_val = None, np.inf, None
-        for name in free:
-            if name in clamped:
-                continue
-            p = np.clip(q[name], 1e-12, 1.0)
-            ent = float(-(p * np.log(p)).sum())
-            if ent < best_ent:
-                best, best_ent, best_val = name, ent, int(np.argmax(q[name]))
-        if best is None:
+    edges = arena.edges
+    if (arena.n_gslots or arena.n_efslots or arena.dirichlet_groups
+            or arena.gfe_groups or arena.gfe_tm_groups):
+        raise ValueError("decimation requires an ordinary discrete model")
+    mask = np.asarray(state.clamp_mask)
+    initial = {
+        name: int(np.argmax(np.asarray(state.clamp_evidence)[engine.arena.message_indices(e.slot0, e.card)]))
+        for name, e in edges.items() if not e.dim and not e.ef and not e.param_shape
+        and mask[engine.arena.message_starts[e.slot0]]
+    }
+    depth = len(edges) if max_rounds is None else index(max_rounds)
+    budget = np.inf if max_nodes is None else index(max_nodes)
+    if depth < 0 or budget < 0 or n_sweeps < 0:
+        raise ValueError("decimation limits must be nonnegative")
+    if not state_is_finite(state):
+        return DecimationResult(DecimationStatus.SEARCH_FAILED, state, None, 0, "nonfinite state")
+
+    # Never use zero support left by a previous run as original evidence.
+    # Start propagation from vacuous messages plus only DATA and commitments.
+    messages = np.asarray(engine._uniform_messages()).astype(state.messages.dtype)
+    source = np.asarray(state.messages)
+    for port, slot in arena.data_slots.items():
+        indices = arena.message_indices(slot, edges[arena.ports[port].variable].card)
+        messages[indices] = source[indices]
+    messages[mask] = np.where(np.asarray(state.clamp_evidence)[mask], 0., NEG)
+    root = _replace(state, messages=jnp.asarray(messages))
+    visited = 0
+    incomplete = None
+    pending = [(root, initial)]
+    while pending:
+        if visited >= budget:
+            incomplete = "node limit"
             break
-        clamped[best] = best_val
-        state = clamp_edge(engine, state, best, best_val)
-    state = engine.run(
-        state, n_sweeps, tol=tol, damp=damp, harden_last=0
-    ).require_converged()
-    return state, clamped
+        current, choices = pending.pop()
+        visited += 1
+        if len(choices) == len(edges):
+            energy = engine.score_assignment(state, choices).energy
+            if isfinite(energy):
+                return DecimationResult(DecimationStatus.SATISFIED, current, choices, visited,
+                                        "verified assignment")
+            if np.isnan(energy):
+                incomplete = "invalid assignment energy"
+            continue
+        outcome = engine.run(current, n_sweeps, tol=tol, damp=damp, harden_last=0)
+        if outcome.status is RunStatus.INFEASIBLE:
+            continue
+        if (outcome.status is RunStatus.DIVERGED
+                and (arena.semiring != "max" or not state_is_finite(outcome.state))):
+            incomplete = "inference diverged"
+            continue
+        if len(choices) - len(initial) >= depth:
+            incomplete = "depth limit"
+            continue
+        marginals = engine.marginals(outcome.state)
+        free = [name for name in edges if name not in choices]
+        name = min(free, key=lambda k: _entropy(marginals[k]))
+        order = np.argsort(-marginals[name], kind="stable")
+        if not backtrack and len(order) > 1:
+            order = order[:1]
+            incomplete = "greedy branch failed"
+        for label in reversed(order):
+            branch = clamp_edge(engine, outcome.state, name, int(label))
+            pending.append((branch, {**choices, name: int(label)}))
+
+    if incomplete:
+        return DecimationResult(DecimationStatus.SEARCH_FAILED, state, None, visited, incomplete)
+    return DecimationResult(DecimationStatus.INFEASIBLE_PROVEN, state, None, visited,
+                            "empty support" if visited == 1 else "all branches excluded")

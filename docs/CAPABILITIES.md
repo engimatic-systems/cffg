@@ -10,7 +10,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 |---|:---:|:---:|:---:|:---:|:---:|:---:|---|
 | **Discrete tabular & factored** | ✅ | ✅ (🚧 `cff-czln` split guard) | ✅ Dirichlet, including live reset-prior rewind | ✅ BFE + Fig. 5 GFE | ✅ BP / 〰️ GFE, atomic retry | ✅ | Exact $-\log p(y)$ on trees; Bethe / GFE on loops |
 | **Multi-parent discrete (`noisy_max`, `additive_logit`)** | ✅ | ✅ | 🚧 fixed blobs | ✅ BFE / 🚧 GFE (`cff-dft8`) | ✅ | ✅ | `noisy_max` exact on trees; `additive_logit` Hölder upper bound ([D19](derivations/D19-multiparent-categorical.md)) |
-| **Discrete CSP & MAP (`semiring="max"`)** | ✅ | ⛔ | ⛔ | ✅ BFE / MAP | ✅ / 🚧 tree (`ctmr-wqr8`) | ✅ | Exact tree $-\log Z$, named assignment costs and DATA conflicts. Tied modes can disagree. |
+| **Discrete CSP & MAP (`semiring="max"`)** | ✅ | ⛔ | ⛔ | ✅ BFE / MAP | ✅ / 🚧 tree (`ctmr-wqr8`) | ✅ | Exact tree $-\log Z$, named assignment costs and persistent CSP evidence. Tied modes can disagree. |
 | **Contingent policy trees** | ✅ (`ContingentPlanner`) | 〰️ lookup / replan | ⛔ | ✅ expected loss | ⛔ | 🚧 (`cff-1710`) | Exact causal policy-tree preference loss ([D17](derivations/D17-contingent-policy-trees.md)) |
 | **Two-clock discrete `Hierarchy`** | ✅ (`Hierarchy`) | ✅ two-rate | 🚧 (`cff-03s5`) | 〰️ child goal stage | ⛔ | ⛔ | Exact two-rate joint boundary filter ([D16](derivations/D16-two-timescale-filtering.md)) |
 | **Linear-Gaussian (`gaussian`, `gaussian_linear`, `gaussian_affine`)** | ✅ | ✅ (🚧 motor learn `cff-tn98`) | ✅ NIW / MNIW (🚧 affine `cff-tn98`) | ✅ BFE (⛔ GFE: [D5](derivations/D05-hybrid-gfe-epistemics.md)) | ✅ | ✅ | Exact Kalman/RTS moments & $-\log p(y)$ on trees |

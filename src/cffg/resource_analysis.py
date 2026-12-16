@@ -10,10 +10,10 @@ from time import perf_counter
 import jax
 
 from cffg.interval_execution import IntervalState
-from cffg.reserved_parameters import numeric_parameters
+from cffg.execution.clamps import sweep_parameters
 
 
-STATE_ARRAYS = (
+SWEEP_ARRAYS = (
     "messages",
     "g_eta",
     "g_lam",
@@ -23,6 +23,7 @@ STATE_ARRAYS = (
     "ef_obs",
     "ef_mask",
 )
+STATE_ARRAYS = (*SWEEP_ARRAYS, "clamp_mask", "clamp_evidence")
 
 
 def state_storage(state, batch_size=None):
@@ -145,8 +146,8 @@ def executable_reports(
 ):
     if isinstance(state, IntervalState):
         raise ValueError("Executable cost reports do not support interval forests")
-    params = numeric_parameters(state.params)
-    sweep_args = tuple(getattr(state, k) for k in STATE_ARRAYS) + (params,)
+    params = sweep_parameters(state)
+    sweep_args = tuple(getattr(state, k) for k in SWEEP_ARRAYS) + (params,)
     priming_args = (
         state.messages,
         state.g_eta,
