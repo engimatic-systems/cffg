@@ -47,6 +47,8 @@ print(posterior, energy, engine.objective_contract)
 
 `Engine.plan_hybrid` reads the latest `Learnables.write` points, Gaussian `DATA` and normalized BFE preferences. `Engine.run` propagates shared partial directions through switching dynamics. The [D3 comparison](docs/derivations/D03-gaussian-mixtures.md) separates action error from energy error. Check `result.require_converged()` before acting. If a linear mixture discards informative directions at stationarity, `RunStatus.UNSUPPORTED` identifies the factor and backward phase in `result.failure`.
 
+Rolling selector chains plan from live parameters each tick. Inspect `decision.planner` and `decision.objective` before comparing scores. Use `planner="bp"` to open an older hybrid checkpoint.
+
 Run `uv run python examples/rolling_interval.py /tmp/bounded` for two control windows with a box goal, actuator limits, range evidence and a learned sensor. Import the saved plan into Studio with `{"forecast":[0.4,1.0]}` to inspect the same initial decision.
 
 For a full loop including `.cffgz` bundling, a receding-horizon `RollingAgent`, and checkpoint/restore, run `uv run python examples/discrete_agent.py`. A live agent can rewind changing transitions to a saved tick when the reset prior and hazard match. Carry coupled discrete blocks in one `JOINT` variable or declare `MEAN_FIELD` explicitly in both windows.

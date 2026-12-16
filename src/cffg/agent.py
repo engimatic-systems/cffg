@@ -88,14 +88,20 @@ class RollingAgent:
         bindings=None,
         goals=None,
         monitors=None,
+        planner=None,
+        max_paths=None,
     ):
-        """Open affine or known-selector windows including Gaussian interval EP sites."""
+        """Use live hybrid planning for selector chains and BP for affine and EP windows.
+
+        Set planner="bp" for ordinary inference and older hybrid checkpoints.
+        The paired sweep budget is n_sweeps. max_paths caps exact enumeration.
+        """
         from cffg.gaussian_agent import GaussianRollingAgent
 
         return GaussianRollingAgent(
             plan_path, filter_path, n_sweeps=n_sweeps, tol=tol, select=select,
             seed=seed, on_failure=on_failure, initial_command=initial_command,
-            bindings=bindings, goals=goals, monitors=monitors,
+            bindings=bindings, goals=goals, monitors=monitors, planner=planner, max_paths=max_paths,
         )
 
     @classmethod

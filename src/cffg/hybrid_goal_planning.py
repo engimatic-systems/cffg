@@ -20,6 +20,10 @@ _AUTO_EXACT_PATHS = 64
 _DEFAULT_MAX_PATHS = 4096
 
 
+class PathLimitExceeded(ValueError):
+    """The current live action paths exceed the exact enumeration budget."""
+
+
 @dataclass(frozen=True)
 class HybridGoalPlan:
     """Detached host readouts. Energies and joint action-path entropy are in nats."""
@@ -204,7 +208,7 @@ def plan_hybrid(arena, state, *, mode="auto", max_paths=None, max_sweeps=None, c
                         message = f"supported action paths exceed max_paths={path_limit}"
                         if mode == "auto":
                             message += ". Paired inference requires shared A and Q across live actions"
-                        raise ValueError(message)
+                        raise PathLimitExceeded(message)
                     return _plan(chain, path_count)
             from cffg.hybrid_goal_paired import solve_paired
 

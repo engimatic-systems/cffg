@@ -45,6 +45,9 @@ def save(agent, path):
             feedback=pending.feedback if pending else None,
             rng=agent._rng.bit_generator.state,
         )
+    if agent.planner != "bp":
+        meta.update(version=4, planner=agent.planner, max_paths=agent.max_paths,
+                    sweeps=agent._budget, selected=decision.planner if decision else None)
     if agent._progress is not None:
         meta["progress"] = agent._progress.state_dict()
         meta["last_progress"] = (
@@ -98,6 +101,8 @@ def _stage_pending(agent, meta, arrays, *, legacy):
     probability_array = arrays.get("probabilities", np.empty(0, np.float64))
     dtype = np.dtype(np.int64) if agent._hybrid else agent._dtype
     if preview is None:
+        if meta.get("selected") is not None:
+            raise ValueError("unexpected pending hybrid solver")
         if energy is not None or status is not None or held is not False or failure is not None or feedback is not None:
             raise ValueError("invalid pending Gaussian decision")
         _empty(arrays["proposal"], dtype, "proposal")
@@ -129,7 +134,12 @@ def _stage_pending(agent, meta, arrays, *, legacy):
             raise ValueError("pending command differs from the categorical mode")
     else:
         q = _empty(probability_array, np.float64, "action probabilities")
-    return _Pending(preview, GaussianDecision(meta["tick"], command, energy, status, q, held, failure), feedback)
+    selected = meta.get("selected", "bp")
+    allowed = ("exact", "paired") if agent.planner == "auto" and not held else (agent.planner,)
+    if selected not in allowed:
+        raise ValueError("invalid pending solver for the configured planner")
+    decision = GaussianDecision(meta["tick"], command, energy, status, q, held, failure, selected)
+    return _Pending(preview, decision, feedback)
 
 
 def restore(agent, path):
@@ -143,11 +153,17 @@ def restore(agent, path):
         meta = json.loads(str(raw))
         arrays = {name: record[name] for name in fields - {"metadata"}}
     named = agent._progress is not None
+    version = 4 if agent.planner != "bp" else (3 if named else 2)
     if (not isinstance(meta, dict) or type(meta.get("version")) is not int
-            or meta["version"] != (3 if named else 2) or meta.get("identity") != agent._identity):
+            or meta["version"] != version or meta.get("identity") != agent._identity):
         raise ValueError("incompatible Gaussian agent checkpoint")
     legacy = "mode" not in meta
     metadata = set(_BASE_META)
+    if version == 4:
+        metadata.update({"planner", "max_paths", "sweeps", "selected"})
+        if (meta.get("planner") != agent.planner or meta.get("max_paths") != agent.max_paths
+                or meta.get("sweeps") != agent._budget):
+            raise ValueError("incompatible hybrid planning configuration")
     expected_arrays = set(_BASE_ARRAYS)
     if legacy:
         if not agent._legacy:

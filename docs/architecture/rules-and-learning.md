@@ -143,6 +143,29 @@ controller envelopes bind both window structure hashes, fixed priors/`B`, learni
 RNG, and any pending proposal/feedback before atomic restore (object-centric AXIOM episodes
 compose additional slot/reduction snapshots outside `RollingAgent`).
 
+### Rolling decision scores and restart
+
+| Selected planner | Score in `GaussianDecision.free_energy` | Budget |
+|---|---|---|
+| `exact` | Negative log evidence | `max_paths`, default 4096 |
+| `paired` | Variational free energy for the action law | `n_sweeps` |
+| `bp` | Bethe free energy | `n_sweeps` |
+
+The default selector-chain planner is `auto`. Each tick installs the carried
+prior and current learned points, binds preview DATA and uses the active goal
+layout. At most 64 live paths use enumeration within the path cap. Larger
+problems use paired inference when live actions share matrices and noise.
+Otherwise they require enumeration within the cap. Learning can change the
+solver or exhaust that cap on the next tick. There is no retry with a different
+objective. A failed proposal raises or marks a configured hold with no score.
+
+`GaussianDecision.planner` and `.objective` describe the pending score.
+Version 4 binds mode, budgets and scored solver to the checkpoint as well as
+the existing sampling, learning and goal progress state. Use `planner="bp"`
+to continue version 2 or 3 selector checkpoints. Affine and interval EP windows
+retain ordinary inference. The one-step filter always conditions on the actual
+command and only observed sources advance the learner.
+
 ## 5. Factored Rollout Lowering (`cffg.models.factored`)
 
 `build_factored_rollout` lowers multi-block declarations (`StateBlockSpec`, `CouplingSpec`,
