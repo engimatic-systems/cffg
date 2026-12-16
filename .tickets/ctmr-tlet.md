@@ -1,6 +1,6 @@
 ---
 id: ctmr-tlet
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-13T05:01:32Z
@@ -50,3 +50,9 @@ a forbidden tuple. Both off-diagonal assignments are feasible.
   Compare host scoring and JIT support checks, scheduled/flooding and
   single/batched calls. No iterative update or checkpoint format change.
   Incoming message propriety and legacy decoding are N/A for this scorer.
+
+## Notes
+
+**2026-12-16T05:00:59Z**
+
+Live assignment scores now report per-factor costs and conflicting DATA. Forbidden candidates reject with +inf. Invalid computations yield NaN. Independent tied modes can still fail certification until ctmr-yxun. Focused ledger, iteration checks, CSP, constraint DATA, registered kernels, hygiene and README passed (99). Documentation checks, dependency cycle and diff checks passed. Full suite follows on the stack.

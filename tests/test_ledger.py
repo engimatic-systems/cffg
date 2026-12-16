@@ -360,3 +360,101 @@ def test_empty_discrete_support_reports_infinite_named_guard():
     report = assert_reconciles(engine, state)
     proof, = report.entries
     assert proof.owner_name == "empty_exact_support" and proof.total == np.inf
+
+
+def _binary_chain(length, schedule):
+    variables = {f"x{i}": VariableSpec(f"x{i}", 2) for i in range(length + 1)}
+    factors = {
+        f"link{i}": FactorSpec(
+            f"link{i}", "matrix_cat", {"out": f"x{i+1}", "in": f"x{i}"},
+            param_blobs={"matrix": "flip"},
+        )
+        for i in range(length)
+    }
+    for i in (0, length):
+        name = f"prior{i}"
+        factors[name] = FactorSpec(name, "categorical", {"out": f"x{i}"},
+                                   param_blobs={"statistic": "fair"})
+    arrays = {"flip": 1.0 - np.eye(2), "fair": np.full(2, 0.5)}
+    template = Template("chain", variables=variables, factors=factors,
+                        blobs={k: BlobRef(k, k + ".npy") for k in arrays})
+    return Engine(compile_template(template, arrays=arrays, semiring="max"), schedule=schedule)
+
+
+@pytest.mark.parametrize("enabled", (False, True))
+@pytest.mark.parametrize("schedule", ("auto", "flood"))
+def test_forbidden_candidate_does_not_prove_empty_support(enabled, schedule):
+    with jax.enable_x64(enabled):
+        engine = _binary_chain(1, schedule)
+        state = engine.init_state()
+        forbidden = {"x0": 0, "x1": 0}
+        score = engine.score_assignment(state, forbidden)
+        assert score.energy == np.inf and score.rejected_factors == ("link0",)
+        assert not engine._has_zero_support(state)
+        assert engine.run(state, 8, tol=1e-6).status is not engine_module.RunStatus.INFEASIBLE
+        for bit in (0, 1):
+            score = engine.score_assignment(state, {"x0": bit, "x1": 1 - bit})
+            assert score.energy == pytest.approx(np.log(4))
+        group = next(g for g in engine.arena.groups if g.type == "matrix_cat")
+        key = dict(group.parameter_paths)["logf"]
+        original = state.params[key]
+        for log_mass in (np.log(0.1), np.log(np.finfo(original.dtype).tiny), -2e30):
+            live = original.at[0, 0, 0].set(log_mass)
+            live = live.at[0, 1, 0].set(np.log1p(-np.exp(log_mass)))
+            changed = _replace(state, params={**state.params, key: live})
+            score = engine.score_assignment(changed, forbidden)
+            assert score.energy == pytest.approx(np.log(4) - log_mass)
+        for invalid in (np.nan, np.inf):
+            bad = _replace(state, params={**state.params, key: original.at[0, 0, 0].set(invalid)})
+            score = engine.score_assignment(bad, forbidden)
+            assert np.isnan(score.energy) and not score.rejected_factors
+        with pytest.raises(ValueError, match="x1"):
+            engine.score_assignment(state, {"x0": 0, "x1": -1})
+
+
+@pytest.mark.parametrize("enabled", (False, True))
+def test_exact_support_on_shared_chain_and_invalid_arithmetic(enabled):
+    with jax.enable_x64(enabled):
+        engine = _binary_chain(10, "auto")
+        state = engine.init_state()
+        alternating = {f"x{i}": i % 2 for i in range(11)}
+        score = engine.score_assignment(state, alternating)
+        assert len(score.factor_energies) == 12
+        assert score.energy == pytest.approx(np.log(4))
+        flipped = dict(alternating, x5=0)
+        score = engine.score_assignment(state, flipped)
+        assert set(score.rejected_factors) == {"link4", "link5"}
+        prior = next(g for g in engine.arena.groups if g.type == "categorical")
+        key = dict(prior.parameter_paths)["logf"]
+        values = state.params[key].at[0, 0].set(engine_module.NEG)
+        changed = _replace(state, params={**state.params, key: values})
+        assert engine.score_assignment(changed, alternating).rejected_factors == (prior.members[0],)
+        invalid = _replace(state, params={**state.params, key: values.at[1, 0].set(np.nan)})
+        assert np.isnan(engine.score_assignment(invalid, flipped).energy)
+
+
+def test_transition_selector_and_equality_attribution():
+    from test_engine_tree import make_tree
+
+    engine = Engine(compile_template(make_tree(), arrays={
+        "d": np.ones(3) / 3, "A": np.ones((2, 3)) / 2, "Bm": np.ones((4, 3)) / 4,
+    }, semiring="max"))
+    labels = dict.fromkeys(engine.arena.edges, 0)
+    assert engine.score_assignment(engine.init_state(), dict(labels, za=1)).rejected_factors == ("eq",)
+
+    from cffg.core import PortRole, PortSpec
+
+    template = Template(
+        "switch",
+        variables={n: VariableSpec(n, 2) for n in ("x", "y", "u")},
+        factors={"tm": FactorSpec("tm", "transition_mixture",
+                                  {"out": "y", "in": "x", "selector": "u"},
+                                  param_blobs={"matrices": "B"})},
+        ports={n: PortSpec(n, n, PortRole.DATA) for n in ("x", "y", "u")},
+        blobs={"B": BlobRef("B", "B.npy")},
+    )
+    arrays = {"B": np.stack([np.eye(2), 1.0 - np.eye(2)])}
+    engine = Engine(compile_template(template, arrays=arrays, semiring="max"))
+    state = engine.init_state()
+    assert engine.score_assignment(state, dict(x=0, y=1, u=0)).rejected_factors == ("tm",)
+    assert engine.score_assignment(state, dict(x=0, y=1, u=1)).energy == 0

@@ -6,7 +6,8 @@ import jax
 import numpy as np
 
 from cffg._immutable import FrozenArray
-from cffg.compiled import NEG, Arena
+from cffg.compiled import Arena
+from cffg.execution.support import host_log_support as _np_log_support
 from cffg.execution import parameters as _parameters
 from cffg.kernel_runtime import (
     discrete_potential as _disc_potential,
@@ -15,18 +16,6 @@ from cffg.kernel_runtime import (
     parameters as _kernel_params,
 )
 from cffg.runtime_types import State
-
-
-def _np_log_support(values: np.ndarray) -> np.ndarray:
-    """Exact support of log-space values under the reserved NEG sentinel.
-
-    Discrete messages are clamped to NEG after every update, and compiled
-    exact-zero factor entries are NEG. Every other finite value is supported,
-    regardless of magnitude: exponentiation underflows and a numeric
-    threshold would merely move that same false-zero boundary elsewhere.
-    """
-    values = np.asarray(values)
-    return values != np.asarray(NEG, dtype=values.dtype)
 
 
 def state_is_finite(state: State) -> bool:

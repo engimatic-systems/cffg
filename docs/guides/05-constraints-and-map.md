@@ -32,7 +32,7 @@ sum_state = sum_engine.run(sum_engine.init_state(), 20, tol=1e-6).require_conver
 marginals = sum_engine.marginals(sum_state)
 free_energy = sum_engine.bfe(sum_state)
 
-# 2. Max-product (min-sum): exact tree MAP assignment and -log f(x*)
+# 2. Max-product (min-sum): score the decoded tuple
 max_engine = Engine(compile_template(template, arrays=arrays, semiring="max"))
 max_state = max_engine.run(max_engine.init_state(), 20, tol=1e-6, harden_last=0).require_converged()
 assignment = max_engine.decode(max_state)
@@ -42,7 +42,7 @@ cost = max_engine.objective(max_state)  # Note: max_engine.bfe(...) deliberately
 | Execution Mode | Supported Graph Scope | Readout & Ledger |
 |---|---|---|
 | **Sum-product (`semiring="sum"`)** | Discrete, CSP, and hybrid selector-masked graphs | `engine.marginals(state)` and `engine.bfe(state)` (exact $-\log Z$ on trees) |
-| **Max-product (`semiring="max"`)** | Discrete-only graphs (VMP, GFE, Gaussian, EF, and hybrid groups reject `max`) | `engine.decode(state)` and `engine.objective(state)` (exact Viterbi MAP on trees; Wave 0 `ctmr-wqr8` hardens tie/zero tree traceback) |
+| **Max-product (`semiring="max"`)** | Discrete-only graphs (VMP, GFE, Gaussian, EF, and hybrid groups reject `max`) | `engine.decode(state)` and `engine.objective(state)` score independent modes. `engine.score_assignment(state, labels)` checks explicit candidates. Coherent traceback for tied modes is tracked in `ctmr-wqr8`. |
 | **Loopy CSP decimation** | Loopy discrete CSPs where max-product ties or oscillates | `cffg.csp.decimate` clamps variables sequentially toward feasibility (Wave 1 `cff-94mg` adds persistent `State` clamp masks) |
 
 Runnable script: [examples/hard_constraint.py](../../examples/hard_constraint.py).

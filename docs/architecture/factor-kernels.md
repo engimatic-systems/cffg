@@ -93,6 +93,22 @@ flowchart LR
 
 ## 3. Modular Runtime, Schedule, Lifecycle, Ledger, and Readout Owners
 
+### Discrete assignment ledger
+
+`Engine.score_assignment(state, labels)` evaluates a complete discrete tuple.
+Each factor contributes once, including separate uses of shared parameters.
+The scorer reads only DATA slots for external evidence. Vacuous ports add no cost.
+
+| Result | Meaning |
+|---|---|
+| Finite `energy` | Sum of negative live log potentials in nats. No magnitude threshold applies. |
+| Positive infinity | `rejected_factors` names failed indicators and exact zeros. `conflicting_data` names violated observations. A different tuple can still be feasible. |
+| NaN | Invalid arithmetic takes precedence over rejection. `factor_energies` retains the individual contributions. |
+
+`Engine.objective(state)` scores the decoded labels through the same contract.
+Max-product has no public Bethe free energy. The solver checks empty support
+separately from the candidate objective.
+
 `Engine` is a pure wiring facade over leaf value types (`runtime_types.py` owning `State`,
 `RunResult`, and `OuterTerminationReason`; `iteration_types.py` owning `IterationOutcome`,
 `StepFacts`, and `TerminationFacts`) and modular execution packages:

@@ -96,7 +96,5 @@ def node_beliefs(view: NodeView, state: State) -> dict[str, np.ndarray]:
 
 
 def decode(state: State, *, marginals: Marginals) -> dict[str, int]:
-    """MAP decode x-hat: the per-edge argmax of the (max-)marginals. Defined
-    in both semirings (sum-mode marginals decode too); in max mode at a tree
-    fixed point this is the exact Viterbi assignment (cff-e8zk)."""
+    """Independent marginal modes, with first-index tie breaking."""
     return {name: int(np.argmax(q)) for name, q in marginals(state).items()}

@@ -2,6 +2,8 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from math import fsum, isfinite
+from types import MappingProxyType
 
 import jax
 import jax.numpy as jnp
@@ -12,6 +14,7 @@ from cffg import efrules
 from cffg import ledger_terms as terms
 from cffg.compiled import Arena, ConstraintPlan
 from cffg.execution import parameters as _parameters
+from cffg.execution.support import host_log_support
 from cffg.execution.transport import _disc_both, _disc_rows
 from cffg.kernel_runtime import discrete_energy as _disc_energy
 from cffg.kernel_runtime import discrete_potential as _disc_potential
@@ -19,6 +22,29 @@ from cffg.kernel_runtime import parameters as _kernel_params
 from cffg.reserved_parameters import numeric_parameters
 from cffg.runtime_types import State
 from cffg.schedule_contracts import FreeEnergy, Parameters
+
+
+@dataclass(frozen=True)
+class AssignmentScore:
+    """Energy of one tuple, with separate evidence and factor attribution."""
+
+    factor_energies: Mapping[str, float]
+    conflicting_data: tuple[str, ...]
+
+    @property
+    def rejected_factors(self) -> tuple[str, ...]:
+        return tuple(name for name, cost in self.factor_energies.items() if cost == np.inf)
+
+    @property
+    def energy(self) -> float:
+        # Invalid arithmetic takes precedence over an impossible tuple.
+        try:
+            total = fsum(cost for cost in self.factor_energies.values() if cost != np.inf)
+        except OverflowError:
+            return float("nan")
+        if not isfinite(total):
+            return float("nan")
+        return float("inf") if self.conflicting_data or self.rejected_factors else total
 
 
 @dataclass(frozen=True)
@@ -106,32 +132,61 @@ class ObjectiveLedger:
     def assignment_energy(
         self, assignment: Mapping[str, int], params: Parameters
     ) -> float:
-        """Score the supplied discrete assignment with current parameter values."""
-        xhat = assignment
-        slot2var = {}
-        for e in self.arena.edges.values():
-            if e.dim or e.ef or e.param_shape:
-                continue
-            slot2var[e.slot0] = e.name
-            slot2var[e.slot1] = e.name
-        total = 0.0
-        for g in self.arena.groups:
-            vals = [
-                [xhat[slot2var[int(g.scatter[i, r])]] for r in range(len(g.roles))]
-                for i in range(len(g.members))
-            ]
-            if g.type == "equality":
-                for v in vals:
-                    total += 0.0 if v[0] == v[1] == v[2] else np.inf
-                continue
-            logf = np.asarray(_disc_potential(g, _kernel_params(g, params)))
-            for i, v in enumerate(vals):
-                total += -float(logf[(i, *v)])
-        for c in self.arena.constraint_groups:
-            v = [xhat[slot2var[int(c.scatter[j])]] for j in range(len(c.cards))]
-            parameters = _parameters.constraint_parameters(c, params)
-            total += 0.0 if constraint_satisfied(c, v, parameters) else np.inf
-        return total
+        """Score a tuple using factor parameters alone, without external evidence."""
+        return self.score_assignment(assignment, params).energy
+
+    def score_assignment(
+        self, assignment: Mapping[str, int], params: Parameters, *, messages=None
+    ) -> AssignmentScore:
+        """Evaluate live potentials once per member, independent of decoding."""
+        arena = self.arena
+        if (arena.n_gslots or arena.n_efslots or arena.dirichlet_groups
+                or arena.gfe_groups or arena.gfe_tm_groups):
+            raise ValueError("assignment scoring requires ordinary discrete factors")
+        if assignment.keys() != arena.edges.keys():
+            raise ValueError("supply one label per edge, without extra labels")
+        slots = {}
+        for name, edge in arena.edges.items():
+            value = assignment[name]
+            if not isinstance(value, (int, np.integer)) or not 0 <= value < edge.card:
+                raise ValueError(f"invalid label {value!r} for edge {name!r}")
+            slots[edge.slot0] = slots[edge.slot1] = int(value)
+
+        costs = {}
+        for group in arena.groups:
+            equality = group.type == "equality"
+            if not equality:
+                logf = np.asarray(_disc_potential(group, _kernel_params(group, params)))
+            for i, name in enumerate(group.members):
+                labels = tuple(slots[int(slot)] for slot in group.scatter[i])
+                if equality:
+                    costs[name] = 0.0 if len(set(labels)) == 1 else np.inf
+                    continue
+                value = logf[(i, *labels)]
+                if not host_log_support(value):
+                    costs[name] = np.inf
+                else:
+                    costs[name] = -float(value) if np.isfinite(value) else np.nan
+
+        for plan in arena.constraint_groups:
+            values = [slots[int(slot)] for slot in plan.scatter]
+            parameters = _parameters.constraint_parameters(plan, params)
+            if any(p is not None and not np.isfinite(p).all() for p in parameters):
+                costs[plan.members[0]] = np.nan
+            else:
+                valid = constraint_satisfied(plan, values, parameters)
+                costs[plan.members[0]] = 0.0 if valid else np.inf
+
+        conflicts = []
+        if messages is not None and arena.data_slots:
+            # Only the external DATA side carries evidence. Incoming beliefs
+            # must never affect the score of a supplied assignment.
+            messages = np.asarray(messages)
+            for port, slot in arena.data_slots.items():
+                index = arena.message_starts[slot] + slots[slot]
+                if not host_log_support(messages[index]):
+                    conflicts.append(port)
+        return AssignmentScore(MappingProxyType(costs), tuple(conflicts))
 
 
 def constraint_satisfied(

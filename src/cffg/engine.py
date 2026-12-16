@@ -34,7 +34,7 @@ Paired paths:
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from functools import cached_property
 from math import isfinite
@@ -71,7 +71,7 @@ from cffg.iteration import (
 )
 from cffg.execution.failures import FailureIndex
 from cffg.readouts import energy as _energy_readout
-from cffg.ledger import ObjectiveLedger, constraint_satisfied
+from cffg.ledger import AssignmentScore, ObjectiveLedger, constraint_satisfied
 from cffg.ledger import make_belief_energy as _make_bfe
 from cffg.lifecycle import StateLifecycle
 from cffg.mu3_lifecycle import Mu3Lifecycle, Mu3PlanView, Mu3StateView
@@ -903,21 +903,16 @@ class Engine:
         return _energy_readout.unpack(total, blocks)
 
     def decode(self, state: State) -> dict[str, int]:
-        """MAP decode x-hat: the per-edge argmax of the (max-)marginals. Defined
-        in both semirings (sum-mode marginals decode too); in max mode at a tree
-        fixed point this is the exact Viterbi assignment (cff-e8zk)."""
-        return _discrete_readouts.decode(
-            state, marginals=self.marginals,
-        )
+        """Per-edge argmax. Tied maxima need not form a valid joint assignment."""
+        return _discrete_readouts.decode(state, marginals=self.marginals)
+
+    def score_assignment(self, state: State, assignment: Mapping[str, int]) -> AssignmentScore:
+        """Score one discrete tuple against live parameters and bound DATA."""
+        return self._ledger.score_assignment(assignment, state.params, messages=state.messages)
 
     def objective(self, state: State) -> float:
-        """Exact -log f(x-hat) of the decoded assignment, summed over every
-        factor from the compiled parameters + the decode (NOT from messages;
-        messages only guide the decode). Equality and hard-constraint indicators
-        contribute 0 when the decode is consistent and +inf when it is not — an
-        inconsistent decode is reported loudly. On a tree at the max-product
-        fixed point this equals the brute-force MAP energy (Viterbi identity)."""
-        return self._ledger.assignment_energy(self.decode(state), state.params)
+        """Decoded energy. An impossible tuple alone cannot prove empty support."""
+        return self.score_assignment(state, self.decode(state)).energy
 
     @staticmethod
     def _constraint_ok(c, v: list[int], parameters: _parameters.ConstraintParameters) -> bool:

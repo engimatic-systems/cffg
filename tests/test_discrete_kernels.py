@@ -732,3 +732,13 @@ def test_external_chain_scans_and_parameter_changes_reuse_trace(registered):
 
     visit(closed.jaxpr)
     assert scans and all(shape in {(), (1, 2)} for shape in scans)
+
+
+def test_registered_assignment_support_uses_live_potential(registered):
+    template, arrays = model()
+    arrays["support"][1, 2] = 0
+    engine = Engine(compile_template(template, arrays=arrays, semiring="max"))
+    state = engine.init_state()
+    score = engine.score_assignment(state, {"spin": 1, "color": 2})
+    assert score.energy == np.inf and score.rejected_factors == ("interaction",)
+    assert np.isfinite(engine.score_assignment(state, {"spin": 0, "color": 2}).energy)
