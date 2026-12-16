@@ -1,6 +1,6 @@
 ---
 id: ct1r-9qqy
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-12T21:12:49Z
@@ -53,3 +53,9 @@ does the same. Reversing spawn order leaves both populations untouched.
 - Extend `tests/test_colony_failures.py` and `tests/test_colony_mu3.py`.
   Specify rejection and retry in ARCHITECTURE §5b and README. Clarify the
   remaining mixed-population solver restrictions in LIMITATIONS.
+
+## Notes
+
+**2026-12-16T05:05:12Z**
+
+Colony now stages group results until the whole request succeeds. Both ordinary-first reproducers failed before the fix. Focused Colony, failure, mu3 and interval forest tests passed (41). Explicit slow mixed-request and converged/low-ESS/impossible-goal permutation cases passed (6), including retry, cached results and key cursors. Doc, diff and cycle checks passed. Full validation follows on the stack.

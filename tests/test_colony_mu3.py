@@ -159,28 +159,57 @@ def test_deterministic_and_stochastic_members_keep_their_execution_contracts():
 
 
 @pytest.mark.slow
-def test_one_group_routes_converged_low_ess_and_impossible_goal():
+@pytest.mark.parametrize("reverse", [False, True])
+def test_one_group_routes_converged_low_ess_and_impossible_goal(reverse):
+    from test_interval_forest import fixture
+
     colony = Colony()
     originals = []
-    for i, goal in enumerate(([.75, .25], [1., 1e-60], [1., 0.])):
-        arrays = dict(_arrays(), c0=np.array(goal))
+    template, params, obs = fixture()
+    if reverse:
+        colony.spawn(template, params, observations={"read": obs})
+    goals = ([.75, .25], [1., 1e-60], [1., 0.])
+    for i in ((2, 0, 1) if reverse else (0, 1, 2)):
+        arrays = dict(_arrays(), c0=np.array(goals[i]))
         key = jax.random.key(i + 13)
         iid = colony.spawn(_model(), arrays, mu3_key=key)
         engine = Engine(compile_template(_model(), arrays=arrays))
         initial, cursor = engine.prepare_mu3(engine.init_state(), key)
-        originals.append((iid, engine, initial, cursor))
-    assert len(colony.engines) == 1
+        originals.append((i, iid, engine, initial, cursor))
+    if not reverse:
+        colony.spawn(template, params, observations={"read": obs})
+    assert len(colony.engines) == 2
+
+    def reject():
+        states = {i: inst.state for i, inst in colony.instances.items()}
+        cache = colony.last_results.copy()
+        with pytest.raises(ValueError, match="interval forests"):
+            colony.run(70, tol=1e-7, outer_solver="trust_region")
+        assert colony.last_results.keys() == cache.keys()
+        for member, state in states.items():
+            assert colony.instances[member].state is state
+            assert colony.last_results.get(member) is cache.get(member)
+        for _, member, _, _, key in originals:
+            np.testing.assert_array_equal(key_bits(colony.mu3_key_cursor(member)), key_bits(key))
+
+    reject()
     outcomes = colony.run(70, tol=1e-7)
     statuses = (RunStatus.CONVERGED, RunStatus.BUDGET_EXHAUSTED, RunStatus.DIVERGED)
-    for (iid, engine, initial, cursor), desired in zip(originals, statuses, strict=True):
+    for i, iid, engine, initial, cursor in originals:
+        desired = statuses[i]
         expected = engine.run(initial, 70, tol=1e-7)
         actual = outcomes[iid]
         assert actual.status is expected.status is desired
+        assert actual.failure == expected.failure
+        assert actual.termination_reason is expected.termination_reason
+        assert actual.iterations == expected.iterations
+        np.testing.assert_array_equal(actual.free_energies, expected.free_energies)
         assert actual.mu3_statuses == expected.mu3_statuses == (desired,)
         state_equal(actual.state, expected.state)
         np.testing.assert_array_equal(actual.mu3_ess, expected.mu3_ess)
         np.testing.assert_array_equal(actual.mu3_log_normalizers, expected.mu3_log_normalizers)
         np.testing.assert_array_equal(key_bits(colony.mu3_key_cursor(iid)), key_bits(cursor))
+    reject()
 
 
 @pytest.mark.slow

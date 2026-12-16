@@ -8,7 +8,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 
 | Capability / Domain | `Engine` | `RollingAgent` | `Learnables` | `Goals` (BFE / GFE) | `Colony` | `Studio` | Free-Energy Semantics |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|---|
-| **Discrete tabular & factored** | ✅ | ✅ (🚧 `cff-czln` split guard) | ✅ Dirichlet, including live reset-prior rewind | ✅ BFE + Fig. 5 GFE | ✅ BP / 〰️ GFE | ✅ | Exact $-\log p(y)$ on trees; Bethe / GFE on loops |
+| **Discrete tabular & factored** | ✅ | ✅ (🚧 `cff-czln` split guard) | ✅ Dirichlet, including live reset-prior rewind | ✅ BFE + Fig. 5 GFE | ✅ BP / 〰️ GFE, atomic retry | ✅ | Exact $-\log p(y)$ on trees; Bethe / GFE on loops |
 | **Multi-parent discrete (`noisy_max`, `additive_logit`)** | ✅ | ✅ | 🚧 fixed blobs | ✅ BFE / 🚧 GFE (`cff-dft8`) | ✅ | ✅ | `noisy_max` exact on trees; `additive_logit` Hölder upper bound ([D19](derivations/D19-multiparent-categorical.md)) |
 | **Discrete CSP & MAP (`semiring="max"`)** | ✅ | ⛔ | ⛔ | ✅ BFE / MAP | ✅ / 🚧 tree (`ctmr-wqr8`) | ✅ | Exact tree $-\log Z$, named assignment costs and DATA conflicts. Tied modes can disagree. |
 | **Contingent policy trees** | ✅ (`ContingentPlanner`) | 〰️ lookup / replan | ⛔ | ✅ expected loss | ⛔ | 🚧 (`cff-1710`) | Exact causal policy-tree preference loss ([D17](derivations/D17-contingent-policy-trees.md)) |

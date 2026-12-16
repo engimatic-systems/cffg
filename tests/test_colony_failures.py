@@ -299,3 +299,52 @@ def test_terminal_objective_and_undefined_ledger_failures_report_infinite_residu
         assert_result_equal(actual[iid], reference)
         assert actual[iid].status is RunStatus.DIVERGED
         assert np.isinf(actual[iid].residual)
+
+
+def _mixed_colony(kind, reverse, size, schedule):
+    from dataclasses import replace
+
+    from nonlinear_fixture import model as nonlinear
+    from test_mu3 import _arrays, _model
+    from test_schedule import unit_categorical
+
+    colony = Colony(schedule=schedule)
+    template = unit_categorical()
+    template.variables["x"] = replace(template.variables["x"], cardinality=2)
+    special = nonlinear() if kind == "adaptive" else (_model(parameter_message=False), _arrays())
+    if reverse:
+        colony.spawn(*special)
+    for i in range(size):
+        colony.spawn(template, {"p": np.array([0.1, 0.9])}, observations={"data": i % 2 or None})
+    if not reverse:
+        colony.spawn(*special)
+    return colony
+
+
+@pytest.mark.parametrize("kind,options,reason", [
+    ("gfe", {"damp": 0.5}, "damp.*mixed-GFE"),
+    ("adaptive", {"outer_solver": "compiled_trust_region"}, "compiled_trust_region.*adaptive"),
+])
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("x64,schedule", [
+    (False, "auto"), pytest.param(True, "flood", marks=pytest.mark.slow),
+])
+def test_mixed_request_rejection_and_retry(kind, options, reason, reverse, x64, schedule):
+    with jax.enable_x64(x64):
+        size = 20 if reverse else 2
+        colony, control = (_mixed_colony(kind, reverse, size, schedule) for _ in range(2))
+        for populated in (False, True):
+            states = {i: inst.state for i, inst in colony.instances.items()}
+            cache = colony.last_results.copy()
+            assert bool(cache) is populated
+            with pytest.raises(ValueError, match=reason):
+                colony.run(3, tol=1e-5, **options)
+            assert colony.last_results.keys() == cache.keys()
+            for i, inst in colony.instances.items():
+                assert inst.state is states[i]
+                assert colony.last_results.get(i) is cache.get(i)
+            expected = control.run(3, tol=1e-5)
+            actual = colony.run(3, tol=1e-5)
+            assert list(actual) == list(colony.instances)
+            for i in expected:
+                assert_result_equal(actual[i], expected[i])
