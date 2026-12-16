@@ -9,8 +9,7 @@ This repository implements **Constrained Forney-style Factor Graphs (CFFGs)** an
   Graphical Specification Language* (Koudahl, van de Laar, de Vries — arXiv:2306.08014)
 - *Part II: Variational Message Updates* (van de Laar, Koudahl, de Vries)
 
-Both papers live in `notes/` (PDFs plus extracted text). The project brief is in the
-Obsidian vault at `agents/CFFG/0.0.md`.
+Both papers live in `notes/` (PDFs plus extracted text).
 
 ## Session bootstrap
 
@@ -142,8 +141,6 @@ This project will span many context windows. The rule that makes that survivable
   or leave it `in_progress` with that comment as the resume point. A session
   that ends with uncommitted work or an un-updated ticket has failed its
   landing.
-- **One ticket ≈ one context window.** If a ticket can't fit, split it before
-  starting, not after running out of context.
 
 ### Bounded reads
 
