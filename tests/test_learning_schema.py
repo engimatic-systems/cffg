@@ -47,7 +47,13 @@ def _categorical():
 
 @pytest.fixture(scope="module")
 def families():
+    from test_ef_engine import gamma_poisson, beta_bernoulli
+
     fixtures = [component_model()]
+    for factory in (gamma_poisson, beta_bernoulli):
+        t, arrays = factory(1)
+        t.learnables["q"] = LearnableSpec("q", t.factors["prior"].type, ("a0", "b0"))
+        fixtures.append((t, arrays, {}))
     t, arrays = _categorical()
     fixtures.append((t, arrays, {"q": np.ones(2)}))
     t, arrays = _learning_template(2)
@@ -164,7 +170,7 @@ def test_pre_ticket_declarations_migrate_only_known_unchanged_semantics(families
         with pytest.raises(ValueError, match=f"{plan.name}.*D8.*D9"):
             from_dict(document)
         assert legacy_learning_structure_hash(template) is None
-    elif family_name in ("sqrt_mniw", "component_sqrt_mniw"):
+    elif family_name in ("gamma", "beta", "sqrt_mniw", "component_sqrt_mniw"):
         with pytest.raises(ValueError, match="no safe semantic migration"):
             from_dict(document)
         assert legacy_learning_structure_hash(template) is None

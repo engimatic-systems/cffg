@@ -133,6 +133,8 @@ def resolve_learnables(
                 )
             member = member_of[r]
             read = sorted(blobs & set(t.factors[r].param_blobs.values()))
+            if spec.family in ("gamma", "beta") and len(read) != 2:
+                raise CompileError(f"learnable {name!r} must own both roles of {r!r}")
             for blob in read:
                 role = roles[blob]
                 parameter = member.parameter(role)

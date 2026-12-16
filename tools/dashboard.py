@@ -194,7 +194,7 @@ EPIC_FILES = {
         "test_ef.py",
         "test_ef_properties.py",
         "test_ef_rules.py",
-        "test_ef_engine.py",
+        "test_ef_engine.py", "test_scalar_learning.py",
         "test_kernels.py",
     ],
     "M15 · Learning (Gaussian)": [

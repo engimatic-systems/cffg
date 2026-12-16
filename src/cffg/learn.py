@@ -58,6 +58,7 @@ from urllib.parse import quote, unquote
 import numpy as np
 
 from cffg import conj, ef, efrules
+from cffg.scalar_learning import ScalarPrior, incoming_statistics
 from cffg.core.learning_identity import LEARNING_IDENTITIES
 from cffg.changing_learning import (
     check_count_representation,
@@ -91,6 +92,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 #: sufficient statistics of the same nodes, which is a different readout of
 #: the same object, not a different object.
 READOUTS = {
+    "ef_incoming": incoming_statistics,
     "node_beliefs": lambda engine, state: engine.node_beliefs(state),
     "gaussian_node_stats": lambda engine, state: engine.gaussian_node_stats(state),
     "centered_gaussian_stats": lambda engine, state: engine.gaussian_node_stats(state, centered=True),
@@ -317,6 +319,8 @@ from cffg.hybrid_learning import ComponentMNIWFamily, ComponentSquareRootMNIWFam
 
 
 FAMILIES: dict[str, Family] = {
+    "gamma": ScalarPrior("gamma", ("shape", "rate")),
+    "beta": ScalarPrior("beta", ("a", "b")),
     "dirichlet": Dirichlet(),
     "niw": NIWFamily(),
     "component_niw": ComponentNIWFamily(),
@@ -441,7 +445,10 @@ class Learnables:
         self.initial_params = MappingProxyType(initial_params)
 
     @staticmethod
-    def _from_compiled(engine: "Engine", plan: "LearnPlan") -> np.ndarray:
+    def _from_compiled(engine: "Engine", plan: "LearnPlan"):
+        family = FAMILIES[plan.family]
+        if isinstance(family, ScalarPrior):
+            return family.from_compiled(engine, plan)
         for tgt in plan.targets:
             if tgt.form == "counts":
                 return np.asarray(
@@ -649,12 +656,14 @@ class Learnables:
                         if tgt.form == "expected"
                         else family.raw(predicted, plan.ftype)
                     )
-                value = by_form[tgt.form][tgt.role]
+                value = by_form[tgt.form]["out" if isinstance(family, ScalarPrior) else tgt.role]
                 if tgt.layout == "tm":
                     value = value.transpose(1, 2, 0)  # [U, K', K] -> [K', K, U]
                 if tgt.transform == "covariance_to_precision":
                     value = np.linalg.inv(np.asarray(value))
                 value = np.asarray(value, dtype=params[tgt.key].dtype)
+                if isinstance(family, ScalarPrior) and not family.distribution.is_proper(value):
+                    raise ValueError(f"learnable {name!r}: improper {plan.family} runtime prior")
                 if plan.family == "dirichlet" and tgt.form == "expected":
                     # NEG's bit pattern is reserved for exact log-zero. A
                     # proper positive Dirichlet can produce any finite

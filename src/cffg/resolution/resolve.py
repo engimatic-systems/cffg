@@ -140,6 +140,7 @@ def resolve_compile_data(
             continue
         rows = observations.ef_rows(draft) if reuse is None else None
         parameters.update(pack_ef(template, draft, resolved))
+        add(draft.arrays)
         if reuse is not None:
             ef_groups.append(reuse.ef_groups[index])
             continue

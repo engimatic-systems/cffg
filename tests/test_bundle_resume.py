@@ -53,7 +53,16 @@ def _same_learning(actual, expected):
 
 
 def _fixture(kind, dtype):
-    if kind == "rslds":
+    if kind in ("gamma", "beta"):
+        from cffg.core import LearnableSpec
+        from test_ef_engine import gamma_poisson, beta_bernoulli
+
+        template, arrays = (gamma_poisson if kind == "gamma" else beta_bernoulli)(1)
+        template.learnables["q"] = LearnableSpec("q", kind, ("a0", "b0"))
+        priors = {}
+        port = next(iter(template.ports))
+        first, later = {port: 1}, {port: 0}
+    elif kind == "rslds":
         template, arrays = _model(dtype)
         priors = vague_rslds_fit_priors(2, 1, 1).learning_priors()
         first = {f"y{step}": np.array([value], dtype=dtype) for step, value in enumerate((0.3, -0.25, 0.6))}
@@ -91,6 +100,8 @@ def _run(engine, data, learning=None):
 @pytest.mark.slow
 @pytest.mark.parametrize("cadence,dtype,kind", [
     pytest.param("accumulate", np.float32, "rslds", marks=pytest.mark.slow),
+    ("accumulate", np.float32, "gamma"),
+    ("replace", np.float64, "beta"),
     ("accumulate", np.float32, "gaussian"),
     pytest.param("accumulate", np.float64, "rslds", marks=pytest.mark.slow),
     ("accumulate", np.float64, "gaussian"),
@@ -138,7 +149,7 @@ def test_all_families_resume_identical_next_update(tmp_path, kind, dtype, cadenc
 def test_workflow_fixtures_cover_the_runtime_family_registry():
     template, arrays, _ = component_model()
     covered = {plan.family for plan in compile_template(template, arrays=arrays).learn_plans}
-    for kind in ("rslds", "gaussian"):
+    for kind in ("rslds", "gaussian", "beta", "gamma"):
         _, _, _, learning, _, _ = _fixture(kind, np.float64)
         covered.update(plan.family for plan in learning.plans.values())
     for component in (False, True):
