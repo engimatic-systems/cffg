@@ -40,7 +40,7 @@ def _conditioning(topology, claims, registry):
                 if kernel is not None and kernel.arena == "gaussian"
                 else None
             )
-            if conditioning is not None and role == conditioning.role:
+            if conditioning is not None and conditioning.admits(role):
                 gaussian[candidate.variable] = candidate.port
             elif role == "out" and any(member in group.members for group in claims.mixtures):
                 continue  # The mixed-domain plan owns the observation.
@@ -114,15 +114,15 @@ def _group_keys(t, claims, gauss_data_ports, registry):
                 )
                 continue
             conditioning = kern.binding.conditioning
-            observed = (
-                conditioning is not None
-                and f.edges[conditioning.role] in gauss_data_ports
-            )
-            gtype = (
-                (conditioning.plan_type or f"{f.type}:observed:{conditioning.role}")
-                if observed
-                else f.type
-            )
+            data_roles = [r for r in roles if f.edges[r] in gauss_data_ports
+                          and conditioning is not None and conditioning.admits(r)]
+            if len(data_roles) > 1:
+                problem = problem or f"{fname!r} supports only one conditioned Gaussian DATA role"
+                continue
+            observed = bool(data_roles)
+            gtype = f.type
+            if observed:
+                gtype = conditioning.plan_type or f"{f.type}:observed:{data_roles[0]}"
             configuration = f.function.grouping_key if f.function is not None else ""
             gauss_buckets.setdefault((gtype, dims, f.type, observed, configuration), []).append(fname)
         elif ft.family == "ef" or (
@@ -280,7 +280,7 @@ def lower_registered(
         gather, scatter = _addresses(topology, members, roles)
         observation = None
         if observed:
-            role = kernel.binding.conditioning.role
+            role = next(r for r in roles if template.factors[members[0]].edges[r] in gauss_ports)
             observation = _observation(
                 topology, members, role, roles.index(role), gauss_ports
             )

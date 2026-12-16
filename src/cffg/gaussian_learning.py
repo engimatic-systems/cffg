@@ -161,7 +161,7 @@ def _regression_record(readout, weights):
         raise ValueError("incompatible centered regression statistic shapes")
     joint = np.zeros((*shape, dy + dx, dy + dx), dtype=cov_xx.dtype)
     joint[..., dy:, dy:] = cov_xx
-    if "mask" not in readout:
+    if "cov_yy" in readout or "mask" not in readout:
         yy, yx = np.asarray(readout["cov_yy"]), np.asarray(readout["cov_yx"])
         if yy.shape != (*shape, dy, dy) or yx.shape != (*shape, dy, dx):
             raise ValueError("incompatible centered regression statistic shapes")
@@ -193,14 +193,14 @@ class MNIWFamily:
         )
 
     def check(self, learnable, ftype, shapes, roles) -> None:
-        if ftype != "gaussian_linear":
+        if ftype not in ("gaussian_linear", "gaussian_affine"):
             raise ValueError(
                 f"learnable {learnable!r}: MNIW does not support factor type "
-                f"{ftype!r}; supported pair is {self.name}/gaussian_linear"
+                f"{ftype!r}; supported pair is {self.name}/gaussian_linear or gaussian_affine"
             )
         if set(roles.values()) != {"matrix", "offset", "cov"}:
             raise ValueError(
-                f"learnable {learnable!r}: {self.name}/gaussian_linear requires matrix, "
+                f"learnable {learnable!r}: {self.name}/{ftype} requires matrix, "
                 f"offset, and cov roles, got {sorted(roles.values())}"
             )
         by_role = {role: shapes[blob] for blob, role in roles.items()}

@@ -156,7 +156,7 @@ class GaussianRollingAgent:
         if select == "sample" and not self._hybrid:
             raise ValueError("sample selection requires a categorical command")
         for bundle in (plan, filt):
-            factors = {"gaussian", "gaussian_linear", "equality"} | GAUSSIAN_INTERVAL_TYPES
+            factors = {"gaussian", "gaussian_linear", "gaussian_affine", "equality"} | GAUSSIAN_INTERVAL_TYPES
             if self._hybrid:
                 factors |= {"categorical", "gaussian_mixture_linear"}
             invalid_constraint = any(
@@ -180,7 +180,8 @@ class GaussianRollingAgent:
         self._dtype = self.filter.init_state().g_eta.dtype
         self._bindings = self._progress = self._last_progress = None
         self._goals = {}
-        ports = self.filter.arena.gauss_data
+        self._control_port = getattr(self._f, "control_port", None)
+        ports = {k: v for k, v in self.filter.arena.gauss_data.items() if k != self._control_port}
         if bindings is None:
             if (any(group is not None and (not isinstance(group, Mapping) or group)
                     for group in (goals, monitors))
@@ -257,7 +258,7 @@ class GaussianRollingAgent:
         prior = plan.template.factors[self._p.prior].param_blobs
         self._initial = _moments(plan.arrays[prior["mean"]], plan.arrays[prior["cov"]],
                                  self._dim, self._dtype)
-        if not self._hybrid:
+        if not self._hybrid and self._control_port is None:
             offset_name = filt.template.factors[self._f.transition].param_blobs["offset"]
             self._offset = np.asarray(filt.arrays[offset_name], dtype=self._dtype)
             self._control = _array(filt.arrays[self._f.control_matrix],
@@ -501,6 +502,8 @@ class GaussianRollingAgent:
         observed = any(value is not None for value in data.values())
         if self._hybrid:
             data[self._f.selector_port] = applied
+        elif self._control_port is not None:
+            data[self._control_port] = applied
         else:
             with np.errstate(over="ignore", invalid="ignore"):
                 offset = self._offset + self._control @ applied

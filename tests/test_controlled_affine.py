@@ -1,0 +1,126 @@
+"""Exact application of a known control inside a learnable transition."""
+
+import jax
+import numpy as np
+import pytest
+from scipy.stats import multivariate_normal
+
+from cffg import Engine, RollingAgent, compile_template, conj, save_bundle
+from cffg.colony import Colony
+from cffg.core import (GaussianFilterSpec, GaussianPlanSpec, LearnableSpec,
+                       PortRole, PortSpec, Template, VariableSpec)
+from cffg.learn import Learnables
+from test_multiparent_gaussian import factor
+
+
+def motor_window(plan, dim=2):
+    t = Template("forecast" if plan else "filter")
+    a = {}
+    for name, d in (("x", dim), ("u", 1), ("next", dim), ("y", 1)):
+        t.variables[name] = VariableSpec(name, dim=d)
+    factor(t, a, "prior", "gaussian", {"out": "x"}, mean=np.zeros(dim), cov=np.eye(dim))
+    matrix = np.column_stack((.8 * np.eye(dim), np.linspace(.6, .2, dim)))
+    factor(t, a, "motor", "gaussian_affine", {"out": "next", "x0": "x", "x1": "u"},
+           matrix=matrix, offset=np.full(dim, .1), cov=.25 * np.eye(dim))
+    factor(t, a, "sensor", "gaussian_linear", {"out": "y", "in": "next"},
+           matrix=np.eye(1, dim), offset=[.1], cov=[[.2]])
+    names = tuple(f"axis{i}" for i in range(dim))
+    t.ports["reading"] = PortSpec("reading", "y", PortRole.DATA)
+    if plan:
+        factor(t, a, "action", "gaussian", {"out": "u"}, mean=[0.], cov=[[1.]])
+        t.agent = GaussianPlanSpec(names, "prior", ("drive",), "u", (0,), ("reading",))
+    else:
+        t.ports["applied"] = PortSpec("applied", "u", PortRole.DATA)
+        t.agent = GaussianFilterSpec(names, "prior", ("drive",), "next", "motor",
+                                     None, "reading", control_port="applied")
+    t.learnables["dynamics"] = LearnableSpec("dynamics", "mniw",
+        ("motor/matrix", "motor/offset", "motor/cov"), () if plan else ("motor",))
+    prior = conj.MNIW(np.column_stack((matrix, a["motor/offset"])), np.eye(dim + 2),
+                       (dim + 3.) * a["motor/cov"], dim + 3.)
+    return t, a, prior
+
+
+def oracle(a, applied, reading):
+    matrix = a["motor/matrix"]
+    d = len(matrix)
+    m = np.r_[a["motor/offset"] + matrix[:, -1] * applied, np.zeros(d), applied]
+    cov = np.zeros((2*d + 1, 2*d + 1))
+    cov[:d, :d] = a["motor/cov"] + matrix[:, :-1] @ matrix[:, :-1].T
+    cov[:d, d:-1] = matrix[:, :-1]
+    cov[d:-1, :d] = matrix[:, :-1].T
+    cov[d:-1, d:-1] = np.eye(d)
+    delta = reading - .1 - m[0]
+    variance = cov[0, 0] + .2
+    return (m + cov[0] * (delta / variance), cov - np.outer(cov[0], cov[0]) / variance,
+            -multivariate_normal.logpdf(delta, cov=variance))
+
+
+@pytest.mark.parametrize("dtype,schedule,dim", [
+    (np.float64, "auto", 2), (np.float32, "flood", 2),
+    pytest.param(np.float32, "auto", 20, marks=pytest.mark.slow),
+])
+def test_dense_joint_lag_correlation_and_exact_control(dtype, schedule, dim):
+    with jax.enable_x64(dtype is np.float64):
+        t, a, prior = motor_window(False, dim)
+        e = Engine(compile_template(t, arrays=a), schedule=schedule)
+        initial = e.init_state()
+        result = e.run(e.bind_data(initial, {"reading": [.3], "applied": [-.7]}), 40, tol=1e-5)
+        state = result.require_converged()
+        for name in initial.params:
+            np.testing.assert_array_equal(state.params[name], initial.params[name])
+        mean, cov, energy = oracle(a, -.7, .3)
+        stats = e.gaussian_node_stats(state, centered=True)["motor"]
+        joint = np.block([[stats["cov_yy"], stats["cov_yx"]],
+                          [stats["cov_yx"].T, stats["cov_xx"]]])
+        assert np.all(joint[-1] == 0.)
+        atol = 128 * dim * np.finfo(dtype).eps
+        np.testing.assert_allclose(stats["mean"], mean, atol=atol)
+        np.testing.assert_allclose(joint, cov, atol=atol)
+        assert result.free_energies[-1] == pytest.approx(energy, abs=atol)
+        raw = e.gaussian_node_stats(state)["motor"]
+        np.testing.assert_allclose(raw["Syx"][:, -2], mean[:dim] * -.7, atol=atol)
+        learning = Learnables(e, priors={"dynamics": prior})
+        learning.accumulate(e, result)
+        expected = prior.update_centered(mean[None], cov[None], np.ones(1))
+        for key, value in learning.params["dynamics"].items():
+            np.testing.assert_allclose(value, getattr(expected, key), atol=atol)
+
+
+def test_motor_override_and_restart_write_both_windows(tmp_path):
+    paths = [tmp_path / "plan.cffgz", tmp_path / "filter.cffgz"]
+    for path, plan in zip(paths, (True, False)):
+        t, a, prior = motor_window(plan)
+        learning = Learnables(Engine(compile_template(t, arrays=a)), priors={"dynamics": prior})
+        save_bundle(path, t, a, learnables=learning)
+    agent = RollingAgent.from_gaussian_bundles(*paths)
+    preview = {"reading": [1.5]}
+    first = agent.propose(preview)
+    assert first.command[0] > 0.
+    agent.observe([-.7], [.3], tick=0)
+    mean, cov, _ = oracle(a, -.7, .3)
+    expected = prior.update_centered(mean[None], cov[None], np.ones(1))
+    np.testing.assert_allclose(agent.learnables.params["dynamics"]["m"], expected.m, atol=1e-10)
+    agent.checkpoint(tmp_path / "motor.npz")
+    revived = RollingAgent.from_gaussian_bundles(*paths)
+    revived.restore(tmp_path / "motor.npz")
+    np.testing.assert_allclose(agent.propose(preview).command, revived.propose(preview).command)
+    for item in (agent, revived):
+        for eng in (item.plan, item.filter):
+            current = item.learnables.write(eng, eng.init_state().params)
+            group = next(g for g in eng.arena.gauss_groups if "motor" in g.members)
+            np.testing.assert_allclose(current[dict(group.parameter_paths)["A"]][0], expected.m[:, :-1], atol=1e-10)
+        item.observe([.4], None, tick=1)
+        assert item.learnables.params["dynamics"]["nu"] == expected.nu
+
+
+@pytest.mark.slow
+def test_distinct_control_batch():
+    t, a, _ = motor_window(False)
+    colony = Colony()
+    values = [.6, -.8, 0.]
+    ids = [colony.spawn(t, a, observations={"applied": [v], "reading": [.4]}) for v in values]
+    results = colony.run(30, tol=1e-7)
+    engine = next(iter(colony.engines.values()))
+    for i, value in zip(ids, values):
+        mean = engine.gaussian_marginal(results[i].require_converged(), "next")[0]
+        np.testing.assert_allclose(mean, oracle(a, value, .4)[0][:2], atol=1e-8)

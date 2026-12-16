@@ -159,7 +159,7 @@ def _factor_rows(factor, fragment, n, data, mean_field, arenas, leaves):
         for role, variable in variables.items():
             rows = data.get(variable.name, 0)
             if rows:
-                if binding.conditioning is None or role != binding.conditioning.role:
+                if binding.conditioning is None or not binding.conditioning.admits(role):
                     raise ValueError(f"unsupported Gaussian DATA on {factor.name}/{role}")
                 conditioned = rows
                 kind = binding.conditioning.plan_type or f"{factor.type}:observed:{role}"

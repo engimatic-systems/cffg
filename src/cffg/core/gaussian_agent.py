@@ -25,7 +25,7 @@ class GaussianPlanSpec:
 
 @dataclass(frozen=True)
 class GaussianFilterSpec:
-    """The known control contributes B @ applied to the transition offset.
+    """Bind an affine control_port, or add B @ applied using a fixed control_matrix.
 
     The primary observation port supports the single-vector call form. Other
     Gaussian DATA ports can be exposed by the named rolling bindings.
@@ -36,8 +36,9 @@ class GaussianFilterSpec:
     commands: tuple[str, ...]
     posterior: str
     transition: str
-    control_matrix: str
+    control_matrix: str | None
     observation_port: str
+    control_port: str | None = None
 
 
 @dataclass(frozen=True)
@@ -83,6 +84,8 @@ def to_document(spec):
     record = {"version": 2, "window": kind}
     for field in fields(spec):
         value = getattr(spec, field.name)
+        if value is None and field.name in ("control_matrix", "control_port"):
+            continue
         record[field.name] = list(value) if isinstance(value, tuple) else value
     return record
 
@@ -91,6 +94,11 @@ def from_document(record):
     if type(record["version"]) is not int or record["version"] != 2:
         raise ValueError("unsupported agent version")
     cls = _WINDOW_TYPES.get(record.get("window"))
+    if cls is GaussianFilterSpec:
+        controls = {"control_matrix", "control_port"}
+        if len(controls.intersection(record)) != 1:
+            raise ValueError("Gaussian filter requires one control matrix or control port")
+        record = {**dict.fromkeys(controls), **record}
     if cls is None or set(record) != {"version", "window", *(f.name for f in fields(cls))}:
         raise ValueError("invalid Gaussian agent declaration")
     values = {}
@@ -100,6 +108,8 @@ def from_document(record):
             if not isinstance(value, (list, tuple)):
                 raise ValueError(f"Gaussian agent {field.name} must be a sequence")
             value = tuple(value)
+        elif field.name in ("control_matrix", "control_port") and value is None:
+            pass
         elif not isinstance(value, str):
             raise ValueError(f"Gaussian agent {field.name} must be a name")
         values[field.name] = value
@@ -110,10 +120,11 @@ def scoped(spec, name):
     if isinstance(spec, PLAN_SPECS):
         return replace(spec, prior=name(spec.prior), action=name(spec.action),
                        preview_ports=tuple(map(name, spec.preview_ports)))
-    control = (
-        {"control_matrix": name(spec.control_matrix)} if isinstance(spec, GaussianFilterSpec)
-        else {"selector_port": name(spec.selector_port)}
-    )
+    if isinstance(spec, GaussianFilterSpec):
+        control = ({"control_port": name(spec.control_port)} if spec.control_port is not None
+                   else {"control_matrix": name(spec.control_matrix)})
+    else:
+        control = {"selector_port": name(spec.selector_port)}
     return replace(spec, prior=name(spec.prior), posterior=name(spec.posterior),
                    transition=name(spec.transition), observation_port=name(spec.observation_port),
                    **control)
@@ -159,8 +170,11 @@ def validate_window(t: Template, spec) -> list[str]:
 
     if not names(spec.coordinates) or not names(spec.commands):
         return ["Gaussian agent coordinates and commands require unique, ordered names"]
+    if isinstance(spec, GaussianFilterSpec) and (spec.control_matrix is None) == (spec.control_port is None):
+        return ["Gaussian filter requires one control matrix or control port"]
     bindings = [getattr(spec, field.name) for field in fields(spec)
-                if field.name not in ("coordinates", "commands", "indices", "preview_ports")]
+                if field.name not in ("coordinates", "commands", "indices", "preview_ports")
+                and not (field.name in ("control_matrix", "control_port") and getattr(spec, field.name) is None)]
     if any(not isinstance(value, str) or not value for value in bindings):
         return ["Gaussian agent bindings must be nonempty model-local names"]
     dim = len(spec.coordinates)
@@ -196,7 +210,18 @@ def validate_window(t: Template, spec) -> list[str]:
             errors.append("Gaussian agent posterior must be a vector matching the full boundary")
         transition = t.factors.get(spec.transition)
         if isinstance(spec, GaussianFilterSpec):
-            if (transition is None or transition.type != "gaussian_linear"
+            if spec.control_port is not None:
+                control = t.ports.get(spec.control_port)
+                if (transition is None or transition.type != "gaussian_affine"
+                        or control is None or control.role != PortRole.DATA
+                        or spec.control_port == spec.observation_port
+                        or transition.edges.get("out") != spec.posterior
+                        or set(transition.edges) != {"out", "x0", "x1"}
+                        or transition.edges["x1"] != control.variable
+                        or getattr(t.variables.get(control.variable), "dim", None) != len(spec.commands)
+                        or not _same_equality_class(t, prior.edges["out"], transition.edges["x0"])):
+                    errors.append("controlled affine transition requires state x0 and applied DATA x1")
+            elif (transition is None or transition.type != "gaussian_linear"
                     or "offset" not in transition.param_blobs or spec.control_matrix not in t.blobs):
                 errors.append("Gaussian filter requires an affine transition offset and control matrix blob")
             else:

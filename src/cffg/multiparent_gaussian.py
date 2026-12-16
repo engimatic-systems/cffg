@@ -123,8 +123,13 @@ def _inputs(eta, precision, params, dims, observed_role, observation, mask):
     padding = jnp.stack([jnp.diag(jnp.arange(width) >= d) for d in dims])
     precision = precision + padding
     if observed_role is not None:
-        precision = precision.at[:, 0].set(jnp.eye(width, dtype=eta.dtype))
-        eta = eta.at[:, 0].set(0)
+        r = observed_role
+        fixed = jnp.eye(width, dtype=eta.dtype)
+        # A missing parent is a free variable, never an implicit zero command.
+        if r:
+            fixed = jnp.where(mask[:, None, None], fixed, padding[r])
+        precision = precision.at[:, r].set(fixed)
+        eta = eta.at[:, r].set(0)
 
     resolved = jax.vmap(jax.vmap(gauss._resolved_precision))(precision) & gauss._symmetry_ok(precision)
     means, covs, roots, counts, logdets = jax.lax.cond(
@@ -135,12 +140,17 @@ def _inputs(eta, precision, params, dims, observed_role, observation, mask):
         precision,
         design,
     )
-    if observed_role is not None:
+    if observed_role == 0:
         means = means.at[:, 0].set(jnp.where(mask[:, None], observation, 0))
         covs = covs.at[:, 0].set(0)
         free = jnp.pad(jnp.eye(dims[0], dtype=eta.dtype), ((0, 1), (0, 1)))
         roots = roots.at[:, 0].set(jnp.where(mask[:, None, None], 0, free))
         counts = counts.at[:, 0].set(jnp.where(mask, 0, dims[0]))
+    elif observed_role is not None:
+        # A deterministic input contributes -B u and no covariance or entropy.
+        image = jnp.einsum("mij,mj->mi", design[:, r, :, :dims[r]], observation)
+        means = means.at[:, r].set(jnp.where(mask[:, None], image, means[:, r]))
+        covs = covs.at[:, r].set(jnp.where(mask[:, None, None], 0., covs[:, r]))
     return (
         design,
         jnp.where(
@@ -186,7 +196,7 @@ def messages(eta, precision, params, dims, observed_role, observation, mask):
     transposed = design.swapaxes(-2, -1)
     e = (transposed @ natural[..., None])[..., 0]
     l = transposed @ w @ design
-    if observed_role is not None:
+    if observed_role == 0:
         # Integrating an unobserved normalized child sends a neutral density.
         e = e.at[:, 1:].set(jnp.where(mask[:, None, None], e[:, 1:], 0))
         l = l.at[:, 1:].set(jnp.where(mask[:, None, None, None], l[:, 1:], 0))
@@ -207,7 +217,7 @@ def energy(eta, precision, params, dims, observed_role, observation, mask):
         jax.lax.cond((count != 0).any(), _all_roots, lambda x: x[:, 0], roots),
         count,
     )
-    dimension = sum(dims) if observed_role is None else sum(dims) - mask * dims[0]
+    dimension = sum(dims) if observed_role is None else sum(dims) - mask * dims[observed_role]
     quadratic = jnp.einsum("mi,mij,mj->m", natural, noise, natural)
     trace = jnp.einsum("mij,mji->m", noise, w)
     value = 0.5 * (
@@ -219,3 +229,56 @@ def energy(eta, precision, params, dims, observed_role, observation, mask):
         + quadratic
     )
     return jnp.where((rank == count) & jnp.isfinite(value), value, jnp.inf)
+
+
+def centered_affine_statistics(eta, precision, params, dims, observed_role, observation, mask):
+    """Joint moments of (output, ordered parents) including lag cross-covariances.
+
+    Substitute a fixed coordinate in the natural vector before solving. The
+    identity block for its unused solve slots is removed from both moments.
+    """
+    dy, n = dims[0], sum(dims)
+    w = params["W"]
+    eye = jnp.broadcast_to(jnp.eye(dy, dtype=eta.dtype), w.shape)
+    design = jnp.concatenate((eye, -params["A"]), axis=-1)
+    cross = design.swapaxes(-1, -2) @ w
+    j = cross @ design
+    h = (cross @ params["b"][..., None])[..., 0]
+    fixed = jnp.zeros_like(h)
+    known = jnp.zeros_like(h, dtype=bool)
+    start = 0
+    for r, d in enumerate(dims):
+        index = slice(start, start + d)
+        if r == observed_role:
+            known = known.at[:, index].set(mask[:, None] != 0)
+            fixed = fixed.at[:, index].set(jnp.where(mask[:, None], observation, 0.))
+        else:
+            j = j.at[:, index, index].add(precision[:, r, :d, :d])
+            h = h.at[:, index].add(eta[:, r, :d])
+        start += d
+    free = ~(known[:, :, None] | known[:, None, :])
+    h = jnp.where(known, 0., h - (j @ fixed[..., None])[..., 0])
+    j = jnp.where(free, j, jnp.eye(n, dtype=eta.dtype))
+    mean, cov = gauss.moments(h, j)
+    proper = gauss.is_proper_precision(w) & jnp.isfinite(mean).all(-1) & jnp.isfinite(cov).all((-1, -2))
+    mean = jnp.where(proper[:, None], mean + fixed, jnp.nan)
+    cov = jnp.where(proper[:, None, None], jnp.where(free, cov, 0.), jnp.nan)
+    result = dict(mean=mean, cov_yy=cov[:, :dy, :dy], cov_yx=cov[:, :dy, dy:],
+                  cov_xx=cov[:, dy:, dy:], proper=proper)
+    if observed_role is not None:
+        result["mask"] = mask
+    return result
+
+
+def statistics(eta, precision, params, dims, observed_role, observation, mask):
+    """Raw regression moments with the intercept appended after all parents."""
+    stats = centered_affine_statistics(eta, precision, params, dims, observed_role, observation, mask)
+    y, x = jnp.split(stats["mean"], [dims[0]], axis=-1)
+    x = jnp.concatenate((x, jnp.ones_like(y[:, :1])), axis=-1)
+    result = dict(Syy=stats["cov_yy"] + y[:, :, None] * y[:, None, :],
+                  Syx=jnp.pad(stats["cov_yx"], ((0, 0), (0, 0), (0, 1))) + y[:, :, None] * x[:, None, :],
+                  Sxx=jnp.pad(stats["cov_xx"], ((0, 0), (0, 1), (0, 1))) + x[:, :, None] * x[:, None, :],
+                  proper=stats["proper"])
+    if observed_role is not None:
+        result["mask"] = mask
+    return result
