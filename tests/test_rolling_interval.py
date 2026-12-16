@@ -24,6 +24,14 @@ def controller(paths, example, **options):
                                               tol=1e-5, **options)
 
 
+def test_fallback_refuses_to_discard_a_bound_even_with_hold_policy(tmp_path, example):
+    agent = controller(example["windows"](tmp_path), example, outer_solver="compiled_trust_region",
+                       fallback_solvers=("picard",), on_failure="hold", initial_command=[0.])
+    with pytest.raises(ValueError, match="preserves.*bounds"):
+        agent.propose({"forecast": [.4, 1.]})
+    assert agent.tick == 0 and agent._pending is None
+
+
 def test_validate_range_before_locking_feedback(tmp_path, example):
     from cffg.studio.worker import contract, random_observations, validate_tape
 
@@ -150,6 +158,8 @@ def test_studio_bounded_revision_and_isolated_jobs(tmp_path, example, monkeypatc
         tape = None
         for kind in ("run", "trace", "profile"):
             payload = {"observations": data} if tape is None else {"tape": tape}
+            if kind == "run":
+                payload.update(outer_solver="compiled_trust_region", fallback_solvers=["trust_region"])
             response = client.post("/v1/runs", json=dict(request, kind=kind, **payload))
             assert response.status_code == 200, response.text
             job = response.json()
@@ -161,6 +171,11 @@ def test_studio_bounded_revision_and_isolated_jobs(tmp_path, example, monkeypatc
             assert job["status"] == "finished", job["events"][-1:]
             got = job["result"]
             assert got["status"] == "converged" and got["approximation"] == "Gaussian interval EP"
+            if kind == "run":
+                dispatch = got["solver_dispatch"]
+                assert dispatch["requested_mode"] == "compiled_trust_region"
+                assert dispatch["effective_mode"] == "trust_region"
+                assert dispatch["approximation"] == got["approximation"] and dispatch["reason"]
             np.testing.assert_allclose(got["action"], expected)
             np.testing.assert_allclose(got["beliefs"]["state"]["mean"], mean)
             np.testing.assert_allclose(got["free_energies"][-1], result.free_energies[-1])

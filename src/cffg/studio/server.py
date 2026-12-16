@@ -64,6 +64,8 @@ class Run(BaseModel):
     iterations: int = Field(default=12, ge=1, le=1024)
     tolerance: float = Field(default=1.0e-5, gt=0, allow_inf_nan=False)
     repetitions: int = Field(default=5, ge=1, le=50)
+    outer_solver: Literal["auto", "trust_region", "compiled_trust_region", "picard"] = "auto"
+    fallback_solvers: tuple[Literal["trust_region", "compiled_trust_region", "picard"], ...] = ()
     paused: bool = False
     observations: dict | None = None
     tape: str | None = None

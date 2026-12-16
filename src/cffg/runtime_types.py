@@ -8,6 +8,8 @@ from enum import Enum
 import equinox as eqx
 import jax
 
+from cffg.solver_dispatch import SolverDispatch
+
 
 class OuterTerminationReason(str, Enum):
     """Machine-readable detail beneath the public inference status."""
@@ -121,6 +123,7 @@ class RunResult:
     solver_compilations: int = 0
     failure: FailureDiagnostic | None = None
     directed_attempts: int = 0
+    solver_dispatch: SolverDispatch | None = None
 
     @property
     def delta_trace(self) -> tuple[float, ...]:

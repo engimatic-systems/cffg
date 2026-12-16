@@ -50,6 +50,9 @@ def save(agent, path):
     if agent._regime is not None:
         meta.update(version=5, approximation=agent.approximation, filter_energy=agent.filter_energy)
         arrays.update(agent._regime.current.arrays())
+    if agent._alternatives:
+        dispatch = agent._dispatch()
+        meta.update(version=6, solver_dispatch=asdict(dispatch) if dispatch else None)
     if agent._progress is not None:
         meta["progress"] = agent._progress.state_dict()
         meta["last_progress"] = (
@@ -140,7 +143,8 @@ def _stage_pending(agent, meta, arrays, *, legacy):
     allowed = ("exact", "paired") if agent.planner == "auto" and not held else (agent.planner,)
     if selected not in allowed:
         raise ValueError("invalid pending solver for the configured planner")
-    decision = GaussianDecision(meta["tick"], command, energy, status, q, held, failure, selected, agent.approximation)
+    decision = GaussianDecision(meta["tick"], command, energy, status, q, held, failure, selected, agent.approximation,
+                                agent._dispatch())
     return _Pending(preview, decision, feedback)
 
 
@@ -158,11 +162,18 @@ def restore(agent, path):
     version = 4 if agent.planner != "bp" else (3 if named else 2)
     if agent._regime is not None:
         version = 5
+    if agent._alternatives:
+        version = 6
     if (not isinstance(meta, dict) or type(meta.get("version")) is not int
             or meta["version"] != version or meta.get("identity") != agent._identity):
         raise ValueError("incompatible Gaussian agent checkpoint")
     legacy = "mode" not in meta
     metadata = set(_BASE_META)
+    if version == 6:
+        metadata.add("solver_dispatch")
+        dispatch = agent._dispatch()
+        if meta.get("solver_dispatch") != (asdict(dispatch) if dispatch else None):
+            raise ValueError("incompatible solver dispatch")
     if version == 4:
         metadata.update({"planner", "max_paths", "sweeps", "selected"})
         if (meta.get("planner") != agent.planner or meta.get("max_paths") != agent.max_paths

@@ -447,6 +447,7 @@ class Engine:
         damp: float = 0.0,
         harden_last: int | None = None,
         outer_solver: str = "auto",
+        fallback_solvers: tuple[str, ...] = (),
         compute_root_gradient: bool = False,
         lint: bool = False,
         schedule: str | None = None,
@@ -473,6 +474,11 @@ class Engine:
         solve in auto mode when a tolerance is supplied. A rejected candidate
         spends one iteration before the coupled solver uses the remaining
         budget. ``outer_solver="trust_region"`` selects the coupled reference.
+
+        On adaptive Gaussian graphs, supplying ``fallback_solvers=("trust_region",)``
+        allows an explicit compiled or Picard request to switch before iteration.
+        The switch emits a warning and records ``solver_dispatch`` on the result.
+        The graph, bound data, objective and budget remain unchanged.
 
         Mixed-GFE plans use the proof-backed trust-region residual solver by
         default. ``damp`` remains a Picard/flooding parameter and is rejected
@@ -501,6 +507,21 @@ class Engine:
         (also with ``tol=None`` — the schedule proves the fixed point, so no
         sweep budget applies)."""
         validate_damping(damp)
+        if fallback_solvers:
+            import warnings
+            from cffg.solver_dispatch import fallback
+
+            dispatch = fallback(self, outer_solver, fallback_solvers)
+            if dispatch is not None:
+                warnings.warn(
+                    f"{dispatch.requested_mode} switched to {dispatch.effective_mode} "
+                    f"for {dispatch.approximation} because {dispatch.reason}",
+                    RuntimeWarning, stacklevel=2,
+                )
+                result = self.run(state, n_iters, tol=tol, damp=damp, harden_last=harden_last,
+                                  outer_solver=dispatch.effective_mode, schedule=schedule,
+                                  compute_root_gradient=compute_root_gradient, lint=lint)
+                return replace(result, solver_dispatch=dispatch)
         if schedule is not None and schedule != self._schedule_selection:
             if schedule not in ("auto", "flood", "two_pass"):
                 raise ValueError(f"unknown schedule {schedule!r}")

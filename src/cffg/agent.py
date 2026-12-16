@@ -90,6 +90,8 @@ class RollingAgent:
         monitors=None,
         planner=None,
         max_paths=None,
+        outer_solver="auto",
+        fallback_solvers=(),
     ):
         """Use live hybrid planning for selector chains and BP for affine and EP windows.
 
@@ -102,6 +104,7 @@ class RollingAgent:
             plan_path, filter_path, n_sweeps=n_sweeps, tol=tol, select=select,
             seed=seed, on_failure=on_failure, initial_command=initial_command,
             bindings=bindings, goals=goals, monitors=monitors, planner=planner, max_paths=max_paths,
+            outer_solver=outer_solver, fallback_solvers=fallback_solvers,
         )
 
     @classmethod
