@@ -33,7 +33,9 @@ class ClampedParameters(Mapping):
 def sweep_parameters(state):
     """Select one executable for the whole batch, independent of the chosen labels."""
     params = numeric_parameters(state.params)
-    if state.clamp_mask.size and np.asarray(state.clamp_mask).any():
+    # Traced masks are dynamic. Keep the projection in the transformed sweep.
+    mask = state.clamp_mask
+    if mask.size and (isinstance(mask, jax.core.Tracer) or np.asarray(mask).any()):
         return ClampedParameters(params, state.clamp_mask, state.clamp_evidence)
     return params
 
