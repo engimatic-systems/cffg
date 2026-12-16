@@ -250,13 +250,7 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
         raise KeyError("legacy checkpoint has no RNG state for stochastic selection")
 
     learnable_state = _restore_learnable_fields(agent, data, fields)
-    probe_learnables = Learnables(
-        agent.plan,
-        priors={
-            name: {key: value.copy() for key, value in params.items()}
-            for name, params in agent.learnables.initial_params.items()
-        },
-    )
+    probe_learnables = agent.learnables.copy()
     probe_learnables.load_state_dict(learnable_state, exact=True)
     restored_goal, pending = _restore_goals(agent, data, fields)
 

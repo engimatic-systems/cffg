@@ -19,6 +19,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg import run_results
+from cffg.bundle import LoadedBundle, load_bundle, save_bundle
 from cffg.compiler import _CompilationPlan, _IntervalCompilationPlan, _prepare_compilation
 from cffg.plate_lowering import PlateInputs
 from cffg.core.ir import Template
@@ -30,6 +31,7 @@ from cffg.compiled_iteration import controller_for
 from cffg.interval_plan import IntervalForest
 from cffg.readouts.selection import EdgeSelection
 from cffg.resolution.contracts import ResolvedCompileData
+from cffg.runtime_types import _replace
 from cffg.runtime_types import RunStatus as RunStatus  # noqa: PLC0414
 
 
@@ -38,6 +40,7 @@ class _Instance:
     key: str  # structure hash
     state: State
     key_cursor: jax.Array | None = None
+    bundle: LoadedBundle | None = None
 
 
 def _batch_signature(state: State) -> tuple:
@@ -127,6 +130,41 @@ class Colony:
         self._next_id = 0
         self.last_results: dict[int, RunResult] = {}
 
+    def spawn_bundle(self, path, *, observations=None, mu3_key=None):
+        """Create an independent learner and install its live rows before solving."""
+        bundle = path if isinstance(path, LoadedBundle) else load_bundle(path)
+        if bundle.learnables is None:
+            raise ValueError("bundle has no executable learning state")
+        owned = replace(bundle, learnables=bundle.learnables.copy())
+        return self.spawn(owned.template, owned.arrays, observations=observations,
+                          mu3_key=mu3_key, _bundle=owned)
+
+    def _bundle(self, iid):
+        bundle = self.instances[iid].bundle
+        if bundle is None:
+            raise ValueError("this member was not spawned from a bundle")
+        return bundle
+
+    def learnables(self, iid):
+        return self._bundle(iid).learnables
+
+    def accumulate(self, iid, **selection):
+        """Publish a member's learner and rows together, once per solved state."""
+        inst = self.instances[iid]
+        engine = self.engines[inst.key]
+        result = self.last_results.get(iid)
+        if result is None or result.state is not inst.state:
+            raise ValueError("a fresh converged result is required before learning")
+        candidate = self.learnables(iid).copy()
+        candidate.accumulate(engine, result, **selection)
+        updated = _replace(inst.state, params=candidate.write(engine, inst.state.params))
+        inst.bundle = replace(inst.bundle, learnables=candidate)
+        inst.state = updated
+
+    def save_bundle(self, iid, path):
+        bundle = self._bundle(iid)
+        save_bundle(path, bundle.template, bundle.arrays, learnables=bundle.learnables)
+
     def spawn(
         self,
         template: Template,
@@ -134,6 +172,7 @@ class Colony:
         *,
         observations: dict[str, object] | None = None,
         mu3_key: jax.Array | None = None,
+        _bundle: LoadedBundle | None = None,
     ) -> int:
         """Spawn a member, preparing its fixed μ3 particles from its explicit key."""
         fingerprint = structure_hash(template)
@@ -181,6 +220,8 @@ class Colony:
             params = (data.log_params if engine.arena.reservation is not None else
                       {name: jnp.asarray(value) for name, value in data.log_params.items()})
             state = engine._init_state_with_params(params)
+        if _bundle is not None and _bundle.learnables.plans:
+            state = _replace(state, params=_bundle.learnables.write(engine, state.params))
         if observations:
             state = engine.bind_data(state, observations)
         if engine.arena.mu3_groups:
@@ -190,7 +231,7 @@ class Colony:
             self._spawn_structures.setdefault(fingerprint, []).append(new)
         iid = self._next_id
         self._next_id += 1
-        self.instances[iid] = _Instance(key, state, mu3_key)
+        self.instances[iid] = _Instance(key, state, mu3_key, _bundle)
         return iid
 
     def kill(self, iid: int) -> None:

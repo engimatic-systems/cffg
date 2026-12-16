@@ -766,6 +766,40 @@ class Learnables:
         every family finishes before the new learner becomes available.
         """
         plans = {plan.name: plan for plan in engine.arena.learn_plans}
+        return cls._from_plans(plans, priors, posteriors)
+
+    @_committed
+    def copy(self):
+        """An independent learner sharing only immutable compiled plans."""
+        result = self._from_plans(dict(self.plans), self.initial_params, self.params)
+        result._restricted = self._restricted
+        return result
+
+    @classmethod
+    def for_windows(cls, plan, perception, planning_state, filtering_state):
+        """Union window owners. Shared mutable history belongs to perception."""
+        planning_state._selected_plans(plan, None)
+        filtering_state._selected_plans(perception, None)
+        plans = {p.name: p for p in (*perception.arena.learn_plans, *plan.arena.learn_plans)}
+        priors, posterior = {}, {}
+        for source in (planning_state, filtering_state):
+            for name, values in source.initial_params.items():
+                if name in priors:
+                    if set(values) != set(priors[name]) or any(
+                        not np.array_equal(v, priors[name][k]) for k, v in values.items()
+                    ):
+                        raise ValueError(f"conflicting window priors for {name!r}")
+                    if any(not np.array_equal(v, posterior[name][k]) for k, v in values.items()) and any(
+                        not np.array_equal(v, posterior[name][k]) for k, v in source.params[name].items()
+                    ):
+                        raise ValueError(f"conflicting window posteriors for {name!r}")
+                priors[name], posterior[name] = values, source.params[name]
+        result = cls._from_plans(plans, priors, posterior)
+        result._selected_plans(perception, None)
+        return result
+
+    @classmethod
+    def _from_plans(cls, plans, priors, posteriors):
         if set(priors) != set(plans) or set(posteriors) != set(plans):
             raise ValueError("persistent priors and posteriors must name every learnable")
         priors = {name: {key: np.asarray(value).copy() for key, value in values.items()}

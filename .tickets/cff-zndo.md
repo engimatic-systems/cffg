@@ -1,6 +1,6 @@
 ---
 id: cff-zndo
-status: open
+status: in_progress
 deps: [ct1r-2do2, ct1r-9qqy]
 links: []
 created: 2026-12-14T21:50:53Z

@@ -105,6 +105,20 @@ class RollingAgent:
         )
 
     @classmethod
+    def from_bundles(cls, plan, filter, **options):
+        """Load categorical windows with their committed priors and posteriors."""
+        from cffg.bundle import load_bundle
+
+        planning, perception = load_bundle(plan), load_bundle(filter)
+        if any(k in options for k in ("priors", "initial_counts", "initial_b_counts")):
+            raise ValueError("bundle owners supply their own priors")
+        return cls.from_templates(
+            plan=(planning.template, planning.arrays),
+            filter=(perception.template, perception.arrays),
+            _window_learning=(planning.learnables, perception.learnables), **options,
+        )
+
+    @classmethod
     def from_templates(
         cls,
         *,
@@ -167,6 +181,7 @@ class RollingAgent:
         learn: tuple[str, ...] = (),
         priors: dict[str, np.ndarray] | None = None,
         episode_learnables: tuple[str, ...] | None = None,
+        _window_learning=None,
         learn_a: bool = False,
         initial_counts: np.ndarray | None = None,
         learn_b: bool = False,
@@ -355,9 +370,12 @@ class RollingAgent:
             for binding in plan_spec.beliefs
         }
 
-        self.learnables = Learnables(self.plan, priors={
-            k: v for k, v in priors.items() if v is not None
-        })
+        if _window_learning is None:
+            self.learnables = Learnables(self.plan, priors={
+                k: v for k, v in priors.items() if v is not None
+            })
+        else:
+            self.learnables = Learnables.for_windows(self.plan, self.filter, *_window_learning)
         # Cadence: everything the perception graph can supply statistics for,
         # minus the episode-scale posteriors, updates per tick.
         filter_sources = {
