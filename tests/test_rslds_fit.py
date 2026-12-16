@@ -658,3 +658,41 @@ def test_structured_nascar_coordinates_avoid_the_legacy_finite_cycle():
     assert terminal.attempts[-1].recurrence_status is RunStatus.CONVERGED
     assert result.last_inference is not None
     assert result.last_inference.status is RunStatus.CONVERGED
+
+
+def test_partial_row_mask_rejected_before_float_conversion():
+    observations = np.ma.array(_observations(8), mask=False)
+    observations[3, 0] = np.ma.masked
+    with pytest.raises(ValueError, match="partially masked.*3"):
+        PCAARHMMInitializer()(observations, regimes=2, latent_dimension=1, key=jax.random.key(7))
+    with pytest.raises(ValueError, match="partially masked.*3"):
+        _fit(observations)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_masked_ticks_preserve_dynamics_and_exclude_emission_counts(dtype):
+    with jax.enable_x64(dtype == np.float64):
+        observations = np.ma.array(_observations(8, dtype), mask=False)
+        observations[[0, 3, 7]] = np.ma.masked
+        fits = []
+        for payload in (np.nan, np.finfo(dtype).max):
+            observations.data[observations.mask] = payload
+            result = _fit(observations)
+            assert result.inner_status is RunStatus.CONVERGED, result.error
+            assert result.status is not RunStatus.DIVERGED
+            for i, missing in enumerate(observations.mask[:, 0]):
+                row, _ = result.engine.arena.gauss_data[f"y{i}"]
+                assert result.state.g_mask[row] == int(not missing)
+            priors = vague_rslds_fit_priors(2, 1, 2)
+            assert result.emission_posterior["nu"] == pytest.approx(priors.emission.nu + 5)
+            count = sum(post.nu - prior.nu for post, prior in
+                        zip(result.model_posterior.dynamics, priors.dynamics, strict=True))
+            assert count == pytest.approx(7, abs=256 * np.finfo(dtype).eps)
+            fits.append(result)
+        a, b = fits
+        assert a.free_energies == b.free_energies
+        assert a.residuals == b.residuals
+        for x, y in zip(jax.tree.leaves(a.state), jax.tree.leaves(b.state), strict=True):
+            np.testing.assert_array_equal(x, y)
+        for name, x in a.initialization.arrays().items():
+            np.testing.assert_array_equal(x, b.initialization.arrays()[name])
