@@ -1,6 +1,6 @@
 ---
 id: cff-czln
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-14T21:50:53Z
@@ -66,3 +66,9 @@ downstream boundary, structure and Studio work without waiting on new math.
   `current/legacy checkpoint` decoding (`2.8a`, `4.1`, `1.7a`, rejecting
   ambiguous legacy `1.1a` splits); `flooding/scheduled` and `single/vmap` are
   `N/A` for these schema, recurrence and editing repairs.
+
+## Notes
+
+**2026-12-16T06:13:58Z**
+
+Implemented in b95b07e..df0ffb5. Reproduced agreement 1 vs 1/2 through a missed tick and restore. Both Fig. 5 owner names passed pending checkpoint tests. No-move particles imported validated legacy history then discarded it, with equivalent RNG, ancestry and constant storage at 1024 readings. All four 4096-tick drift failures now pass with centered transport and checkpointed rounding remainders. FactorAxisMap stages bijections before Studio publication, with tied arrays, learner state, label and DATA transforms. Noisy-max parent coordinates are reorderable, its ordinal output remains fixed. Focused 40 Studio/agent/codec/goal, 19 particle, 18 hierarchy and 2 slow rollover checks passed. Dashboard at df0ffb5 passed all 3735 in 643.55s, 43.55s over target. Fourteen new tests cost 14.249 aggregate worker seconds. Documentation, hygiene, dependency and diff checks passed.
