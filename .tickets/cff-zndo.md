@@ -1,6 +1,6 @@
 ---
 id: cff-zndo
-status: in_progress
+status: closed
 deps: [ct1r-2do2, ct1r-9qqy]
 links: []
 created: 2026-12-14T21:50:53Z
@@ -54,3 +54,9 @@ shared plate manifests as $O(N)$ (`4.8`).
 - Duplicated execution surfaces: verify `single-instance/vmap` (`Colony` batch
   isolation and permutation invariance) and `current/legacy checkpoint` / bundle
   migration; `host/JIT` and `flooding/scheduled` are `N/A` for manifest IO.
+
+## Notes
+
+**2026-12-16T08:51:49Z**
+
+RollingAgent.from_bundles and Colony.spawn_bundle install posterior history, including filter-only owners. Explicit ScopedAddress mappings preserve private calibrations; committed exclusions survive masked ticks. Wired, nested and private owners retain concrete validation. At 8 / 1024 tied scalar Gaussian sensors, manifest bytes 5930 / 5930, JSON selector bytes 154 / 154, tracemalloc peak during save and load 389489 / 477906, live JAX state bytes 960 / 122880 (float32). Full dashboard 3792 passed in 694.543s after updating two EF fixtures on cff-tn98. Docs and cycles clean.
