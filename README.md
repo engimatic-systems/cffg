@@ -45,6 +45,8 @@ print(posterior, energy, engine.objective_contract)
 ```
 <!-- executable-quickstart:end -->
 
+Run `uv run python examples/rolling_interval.py /tmp/bounded` for two control windows with a box goal, actuator limits, range evidence and a learned sensor. Import the saved plan into Studio with `{"forecast":[0.4,1.0]}` to inspect the same initial decision.
+
 For a full loop including `.cffgz` bundling, a receding-horizon `RollingAgent`, and checkpoint/restore, run `uv run python examples/discrete_agent.py`. A live agent can rewind changing transitions to a saved tick when the reset prior and hazard match. Carry coupled discrete blocks in one `JOINT` variable or declare `MEAN_FIELD` explicitly in both windows.
 
 ---

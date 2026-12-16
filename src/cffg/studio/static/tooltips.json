@@ -764,6 +764,16 @@
       "text": "This element is an input for the numerical tolerance threshold that inference uses to check whether results have settled.",
       "review": "approved"
     },
+    "field.intervalCoordinate": {
+      "text": "Choose the component of the Gaussian vector to restrict. The first component is 0.",
+      "draft": "Set the zero-based interval coordinate.",
+      "review": "approved"
+    },
+    "field.observations": {
+      "text": "Enter one JSON object keyed by all DATA port names. Use null for absent evidence and an ordered pair for a range. Leave this blank to replay a tape or draw seeded readings.",
+      "draft": "Supply DATA readings by port.",
+      "review": "approved"
+    },
     "field.tape": {
       "draft": "Optionally reuse observations recorded by a previous run by entering its run ID, instead of generating random observations.",
       "text": "This element is an optional input for a previous run ID. Entering an ID reuses the observations recorded during that earlier run instead of generating new random observations.",
@@ -1551,6 +1561,11 @@
     "activity.beliefs": {
       "draft": "Open the saved posterior summaries by variable for this result. Depending on the family, these include categorical weights, Gaussian means and marginal variances, or exponential-family and Dirichlet parameters.",
       "text": "This element is an action that opens the saved variable-by-variable posterior belief summaries for this result. Depending on the distribution family, these include categorical weights, Gaussian means and individual (marginal) variances, or exponential-family and Dirichlet parameters.",
+      "review": "approved"
+    },
+    "activity.details": {
+      "text": "The saved result identifies the approximation and shows the declared command only if the solver and readout checks succeeded. Trace replays each iteration budget independently.",
+      "draft": "Show solver and command details.",
       "review": "approved"
     },
     "activity.measurement": {

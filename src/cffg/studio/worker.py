@@ -15,8 +15,8 @@ import jax
 import numpy as np
 
 from cffg import Engine, compile_template
-from cffg.core.ir import PortRole
-from cffg.core.plates import expand_plates
+from cffg.core.gaussian_agent import GaussianPlanSpec, HybridPlanSpec
+from .observations import contract, random_observations, validate_tape
 from .jobs import write
 from .models import Document, json_bytes
 
@@ -25,58 +25,21 @@ def finite(value):
     return float(value) if np.isfinite(value) else None
 
 
-def contract(template):
-    t = expand_plates(template)
-    return {
-        name: {
-            "family": v.family,
-            "dimension": v.dim,
-            "cardinality": v.cardinality,
-            "ef": v.ef,
-        }
-        for name, p in t.ports.items()
-        if p.role == PortRole.DATA
-        for v in (t.variables[p.variable],)
-    }
-
-
-def random_observations(ports, seed):
-    rng = np.random.default_rng(seed)
-    out = {}
-    for name, p in sorted(ports.items()):
-        if p["family"] == "gaussian":
-            out[name] = rng.normal(size=p["dimension"]).tolist()
-        elif p["family"] == "discrete":
-            out[name] = int(rng.integers(p["cardinality"]))
-        elif p["ef"] == "poisson":
-            out[name] = int(rng.poisson(3))
-        elif p["ef"] == "bernoulli":
-            out[name] = int(rng.integers(2))
-        else:
-            raise ValueError(f"Supply observations for {name} ({p['ef']})")
-    return out
-
-
-def validate_tape(ports, obs):
-    if not isinstance(obs, dict) or obs.keys() != ports.keys():
-        raise ValueError(
-            "Observation names must exactly match DATA ports: " + ", ".join(ports)
-        )
-    for name, value in obs.items():
-        if value is None:
-            continue
-        a = np.asarray(value)
-        if a.dtype.kind not in "fibu" or not np.isfinite(a).all():
-            raise ValueError(f"{name}: expected finite numeric observations")
-        p = ports[name]
-        if p["family"] == "gaussian" and a.shape != (p["dimension"],):
-            raise ValueError(f"{name}: expected a vector of length {p['dimension']}")
-        if p["family"] == "discrete" and (
-            a.ndim or a.dtype.kind not in "iu" or not 0 <= int(a) < p["cardinality"]
-        ):
-            raise ValueError(
-                f"{name}: expected a categorical index in 0..{p['cardinality'] - 1}"
-            )
+def interval_summary(engine, spec, result):
+    """Use the same converged readout as a rolling proposal at this revision."""
+    if not engine.has_interval_sites:
+        return {}
+    summary = {"approximation": "Gaussian interval EP"}
+    if isinstance(spec, GaussianPlanSpec):
+        action = engine.interval_command(result, spec.action, spec.indices)
+        summary["action"] = action.tolist() if np.isfinite(action).all() else None
+    elif isinstance(spec, HybridPlanSpec):
+        summary["action"] = None
+        if result.status.value == "converged" and result.free_energies and np.isfinite(result.free_energies[-1]):
+            q = np.asarray(engine.marginals(result.state, [spec.action])[spec.action])
+            if np.isfinite(q).all() and (q >= 0).all() and q.sum() > 0:
+                summary["action"] = int(q.argmax())
+    return summary
 
 
 def work(folder):
@@ -138,6 +101,10 @@ def work(folder):
         return
     engine = Engine(compile_template(doc.template, arrays=doc.arrays))
     state = engine.init_state()
+    if engine.has_interval_sites and doc.learning is not None:
+        from cffg.runtime_types import _replace
+
+        state = _replace(state, params=doc.learning.write(engine, state.params))
     if engine.arena.mu3_groups:
         state, _ = engine.prepare_mu3(state, jax.random.key(spec["seed"]))
     setup = (time.perf_counter() - start) * 1000
@@ -228,6 +195,7 @@ def work(folder):
                 residual=finite(result.residual),
                 elapsed_ms=elapsed,
                 status=result.status.value,
+                **interval_summary(engine, doc.template.agent, result),
             )
             if result.status.value == "converged":
                 if i < n:
@@ -264,6 +232,9 @@ def work(folder):
         "device_memory": jax.devices()[0].memory_stats(),
         "failure": asdict(result.failure) if getattr(result, "failure", None) else None,
     }
+    detail.update(interval_summary(engine, doc.template.agent, result))
+    if kind == "trace":
+        detail["trace_mode"] = "Independent budget replays from the same starting state"
     beliefs = {}
     for name, row in engine.marginals(result.state).items():
         beliefs[name] = [finite(x) for x in np.asarray(row).flat]

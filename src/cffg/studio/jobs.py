@@ -87,6 +87,12 @@ class Jobs:
                     f"Studio {spec['kind']} jobs do not support interval forests. "
                     "Use the native Engine for interval observations and beliefs."
                 )
+            if spec.get("observations") is not None:
+                from .observations import contract, validate_tape
+
+                if spec.get("tape"):
+                    raise ValueError("Choose either an observation tape or explicit DATA readings")
+                validate_tape(contract(template), spec["observations"])
             if spec.get("tape"):
                 other = self.folder(spec["tape"]) / "tape.json"
                 (folder / "tape.json").write_bytes(other.read_bytes())
