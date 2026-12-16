@@ -7,7 +7,7 @@ import pytest
 from cffg import Engine, RunStatus, compile_template
 from cffg.colony import Colony
 from cffg.compiled import NEG
-from cffg.runtime_types import _replace
+from cffg.runtime_types import InferenceError, _replace
 from hybrid_planning_fixture import declared_rule_reference, planning_fixture
 
 
@@ -20,8 +20,12 @@ def retained():
 
 
 def assert_reference(engine, result, arrays, observations, *, tolerance=1e-8):
-    assert result.status is RunStatus.CONVERGED
-    assert result.failure is None
+    assert result.status is RunStatus.UNSUPPORTED
+    assert result.failure.reason == "dropped_information"
+    assert result.failure.factor.startswith("dyn")
+    assert result.failure.phase == "mixture_backward"
+    with pytest.raises(InferenceError):
+        result.require_converged()
     assert len(result.free_energies) >= 2
     assert np.isfinite(result.free_energies).all()
     reference = declared_rule_reference(arrays, observations)
@@ -77,7 +81,7 @@ def test_fixed_budget_and_initial_rejections_do_not_start_hidden_retries(retaine
     assert fixed.iterations == 17
     assert np.isfinite(fixed.free_energies).all()
     hardened = engine.run(initial, 16, tol=1e-9, harden_last=16)
-    assert hardened.status is RunStatus.CONVERGED
+    assert hardened.status is RunStatus.UNSUPPORTED
     assert hardened.iterations == 16  # No delta constraint exists in this model.
     invalid = _replace(initial, g_eta=initial.g_eta.at[0].set(np.nan))
     rejected = engine.run(invalid, 200, tol=1e-6)
@@ -97,6 +101,8 @@ def test_partial_goal_limitation_is_not_misrepresented_as_full_horizon_planning(
     changed = {**observations, "g15": np.array([2.])}
     later = engine.run(engine.bind_data(initial, changed), 200, tol=1e-9)
     assert_reference(engine, later, arrays, changed)
+    warm = engine.run(later.state, 5, tol=1e-9)
+    assert warm.status is RunStatus.UNSUPPORTED and warm.failure.phase == "mixture_backward"
     first = engine.marginals(baseline.state)
     second = engine.marginals(later.state)
     np.testing.assert_allclose(first["z0"], second["z0"], rtol=0, atol=1e-12)
@@ -112,8 +118,8 @@ def test_neighboring_noise_and_sparse_actions_have_truthful_results(dtype, sched
         engine = Engine(compile_template(template, arrays=arrays), schedule=schedule)
         initial = engine.bind_data(engine.init_state(), observations)
         result = engine.run(initial, 100, tol=1e-6)
-        assert result.status in (RunStatus.CONVERGED, RunStatus.BUDGET_EXHAUSTED)
-        if result.status is RunStatus.CONVERGED:
+        assert result.status in (RunStatus.UNSUPPORTED, RunStatus.BUDGET_EXHAUSTED)
+        if result.status is RunStatus.UNSUPPORTED:
             tolerance = 256 * np.finfo(dtype).eps if dtype is np.float32 else 1e-8
             assert_reference(engine, result, arrays, observations, tolerance=tolerance)
             reference = declared_rule_reference(arrays, observations)

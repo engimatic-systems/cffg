@@ -206,3 +206,23 @@ def finalize_outer(
         failure=None if status is RunStatus.CONVERGED else outer_diagnostic(outcome, factor_names),
         solver_compilations=outcome.solver_compilations,
     )
+
+
+def check_mixtures(arena, result):
+    """Only a certified fixed point can establish persistent information loss."""
+    if result.status is not RunStatus.CONVERGED or not arena.mix_groups:
+        return result
+
+    from dataclasses import replace
+
+    from cffg.mixture_rank import BackwardStatus, backward_statuses
+    from cffg.runtime_types import FailureDiagnostic
+
+    name, code = max(backward_statuses(arena, result.state), key=lambda row: row[1],
+                     default=(None, BackwardStatus.VACUOUS))
+    if code <= BackwardStatus.PRESERVED:
+        return result
+    status = {BackwardStatus.INVALID_RANK: RunStatus.DIVERGED,
+              BackwardStatus.EMPTY_SUPPORT: RunStatus.INFEASIBLE}.get(code, RunStatus.UNSUPPORTED)
+    failure = FailureDiagnostic(code.name.lower(), name, "mixture_backward", result.iterations)
+    return replace(result, status=status, failure=failure)

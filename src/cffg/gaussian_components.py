@@ -15,14 +15,19 @@ class GaussianComponent(NamedTuple):
     valid: jax.Array
 
 
-def _full_column_rank(generator, matrix, spectral_error):
+class RankEvidence(NamedTuple):
+    rank: jax.Array
+    generator: jax.Array
+    resolved: jax.Array
+    valid: jax.Array
+
+
+def _column_evidence(generator, matrix, spectral_error):
     """Certify rank before rounding a Gram matrix, independently of coordinate units."""
     generator, matrix, spectral_error = jax.lax.stop_gradient((generator, matrix, spectral_error))
     factor = generator @ matrix
     product_scale = jnp.abs(generator) @ jnp.abs(matrix)
     finite = jnp.all(jnp.isfinite(factor)) & jnp.all(jnp.isfinite(product_scale))
-    if factor.shape[0] < factor.shape[1]:
-        return jnp.asarray(False), finite
     # Equilibration must not amplify cancellation in a nullspace projection.
     error = 16 * matrix.shape[0] * jnp.finfo(factor.dtype).eps * product_scale + spectral_error
     factor = jnp.where(jnp.abs(factor) > error, factor, 0.0)
@@ -34,10 +39,18 @@ def _full_column_rank(generator, matrix, spectral_error):
     singular = jnp.linalg.svd(scaled, compute_uv=False, full_matrices=False)
     # Only numerically independent directions may define a normalized density.
     tolerance = 16 * max(factor.shape) * jnp.finfo(factor.dtype).eps * singular[0]
-    return finite & (singular[-1] > tolerance), finite
+    rank = jnp.sum(singular > tolerance)
+    # A value above roundoff but below the independence threshold is ambiguous.
+    ambiguous = (singular > tolerance / 8) & (singular <= tolerance)
+    return RankEvidence(rank, factor, ~ambiguous.any(), finite & jnp.isfinite(singular).all())
 
 
-def _backward_rank(precision, matrix, proper):
+def _full_column_rank(generator, matrix, spectral_error):
+    evidence = _column_evidence(generator, matrix, spectral_error)
+    return evidence.rank == matrix.shape[1], evidence.valid
+
+
+def backward_evidence(precision, matrix, proper):
     """For positive noise precision, null(G) = null(incoming precision).
 
     Use that unchanged subspace rather than eigenvectors of a subtractively
@@ -47,7 +60,7 @@ def _backward_rank(precision, matrix, proper):
     units = jnp.sqrt(jnp.where(diagonal > 0, diagonal, 1.0))
     equilibrated = precision / units[:, None] / units[None, :]
     # L = D C D: test C's informed subspace against D A, without overflow.
-    column_scale = jnp.max(jnp.abs(matrix), axis=0)
+    input_scale = column_scale = jnp.max(jnp.abs(matrix), axis=0)
     normalized = matrix / jnp.where(column_scale > 0, column_scale, 1.0)
     transformed = (units / jnp.max(units))[:, None] * normalized
     matrix = jnp.where(proper, matrix, transformed)
@@ -63,8 +76,10 @@ def _backward_rank(precision, matrix, proper):
     normalized = matrix / jnp.where(column_scale > 0, column_scale, 1.0)
     column_norm = jnp.linalg.norm(normalized, axis=0) * column_scale
     error = jnp.where(proper, 0.0, uncertainty[:, None] * column_norm[None, :])
-    rank, valid = _full_column_rank(basis, matrix, error)
-    return rank, valid & jnp.all(jnp.isfinite(error)) & jnp.where(proper, True, projection.valid)
+    evidence = _column_evidence(basis, matrix, error)
+    valid = evidence.valid & jnp.all(jnp.isfinite(error)) & (proper | projection.valid)
+    rows = evidence.generator * jnp.where(proper, 1., input_scale)
+    return evidence._replace(generator=rows, valid=valid & jnp.isfinite(rows).all())
 
 
 def forward_component(eta_i, precision_i, matrix, offset, noise_precision):
@@ -121,7 +136,9 @@ def backward_component(eta_o, precision_o, matrix, offset, noise_precision):
         gauss._pd_ok(covariance_o) & gauss._pd_ok(covariance_noise)
         & gauss._pd_ok(covariance) & gauss._pd_ok(combined_precision)
     )
-    normalizable, rank_valid = _backward_rank(precision_o, matrix, proper_output)
+    evidence = backward_evidence(precision_o, matrix, proper_output)
+    normalizable = evidence.rank == matrix.shape[1]
+    rank_valid = evidence.valid
     g = jnp.where(proper_output, combined_precision, projection.matrix)
     precision = matrix.T @ g @ matrix
     eta = jnp.where(

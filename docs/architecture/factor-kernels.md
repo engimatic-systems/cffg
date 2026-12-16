@@ -9,6 +9,19 @@ conditioning rules, and readouts without adding factor-type branches to the comp
 fixed-point solving and implicit differentiation, scheduled/synchronous message transport,
 failure provenance, the Bethe/GFE objective ledger, and typed state readouts.
 
+### Backward information in linear mixtures
+
+The Gaussian producer tests rank on the generator before forming a rounded Gram
+matrix. Exact-zero selector entries cannot affect the test. A missing observation
+or an empty output cavity is neutral. An informative cavity may also be constant
+in the state when its information annihilates every live transition.
+
+At stationarity `run_results.check_mixtures` reads the final opposing slots of
+each member. Unresolved rank or loss of informative directions blocks action
+with `UNSUPPORTED` and a `mixture_backward` diagnostic. This preserves the
+solver trace, selector evidence and FE for inspection. Transient startup, exhausted
+budgets and numerical failures retain their own outcomes.
+
 ### Coordinate bounds and range readings
 
 The [runnable affine example](../../examples/gaussian_interval.py) saves and reloads

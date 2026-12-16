@@ -208,3 +208,75 @@ def test_proper_matrix_gradients_do_not_differentiate_unused_repeated_eigenspace
     for derivative in (jax.jacfwd, jax.jacrev):
         np.testing.assert_allclose(jax.jit(derivative(production))(identity),
                                    derivative(oracle)(identity), rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.parametrize("dtype", [jnp.float32, jnp.float64])
+def test_backward_certificate_distinguishes_constant_and_lost_information(dtype):
+    from cffg.mixture_rank import BackwardStatus as S, classify
+
+    eye = jnp.eye(2, dtype=dtype)
+    along = jnp.asarray([3., 4.], dtype)
+    across = jnp.asarray([-4., 3.], dtype)
+    lo = jnp.outer(along, along)
+    constant = jnp.outer(across, along)
+    matrices = jnp.stack([eye, constant])
+    both = jnp.zeros(2, dtype)
+    first = jnp.asarray([0., -jnp.inf], dtype)
+    last = first[::-1]
+    evaluate = jax.jit(classify)
+    assert evaluate(lo, last, matrices, False, True) == S.CONSTANT
+    assert evaluate(lo, both, matrices, False, True) == S.DROPPED_INFORMATION
+    assert evaluate(lo, first, matrices, False, True) == S.DROPPED_INFORMATION
+    assert evaluate(eye, first, matrices, False, True) == S.PRESERVED
+    assert evaluate(eye, last, matrices, True, True) == S.PRESERVED
+    assert evaluate(eye, both, matrices, True, False) == S.VACUOUS
+    assert evaluate(lo * 0, both, matrices, False, True) == S.VACUOUS
+    assert evaluate(lo, jnp.full_like(both, -jnp.inf), matrices, False, True) == S.EMPTY_SUPPORT
+
+
+def two_sensors():
+    from cffg.core import BlobRef, FactorSpec, PortRole, PortSpec, Template, VariableSpec
+
+    t = Template("two coordinate sensors")
+    t.variables = {k: VariableSpec(k, dim=2) for k in ("x", "left", "right")}
+    t.factors["prior"] = FactorSpec("prior", "gaussian", {"out": "x"},
+                                    param_blobs={"mean": "m", "cov": "P"})
+    t.factors["fork"] = FactorSpec("fork", "equality", {"a": "x", "b": "left", "c": "right"})
+    arrays = dict(m=np.zeros(2), P=np.eye(2), Q=np.ones((2, 1, 1)), b=np.zeros((2, 1)),
+                  habit=np.array([.4, .6]))
+    for index, edge in enumerate(("left", "right")):
+        selector, out = "s" + edge, "y" + edge
+        t.variables[selector] = VariableSpec(selector, cardinality=2)
+        t.variables[out] = VariableSpec(out, dim=1)
+        t.ports[out] = PortSpec(out, out, PortRole.DATA)
+        t.factors[selector] = FactorSpec(selector, "categorical", {"out": selector},
+                                         param_blobs={"statistic": "habit"})
+        arrays[edge] = np.tile(np.eye(2)[index], (2, 1, 1))
+        t.factors[edge] = FactorSpec(edge, "gaussian_mixture_linear",
+                                     {"in": edge, "out": out, "selector": selector},
+                                     param_blobs={"matrix": edge, "offset": "b", "cov": "Q"})
+    t.blobs = {name: BlobRef(name, name + ".npy") for name in arrays}
+    return t, arrays, {"yleft": [2.], "yright": [-1.]}
+
+
+def test_incompatible_backward_ranges_do_not_authorize_a_colony_decision():
+    from cffg import RunStatus
+    from cffg.colony import Colony
+    from cffg.runtime_types import InferenceError
+
+    t, arrays, readings = two_sensors()
+    arrays["left"][1, 0] = [0., 1.]
+    colony = Colony()
+    bad = colony.spawn(t, arrays, observations=readings)
+    good = colony.spawn(t, dict(arrays, habit=np.array([1., 0.])), observations=readings)
+    missing = colony.spawn(t, arrays, observations=dict.fromkeys(readings))
+    results = colony.run(40, tol=1e-6)
+    assert results[bad].status is RunStatus.UNSUPPORTED
+    assert results[bad].failure.factor == "left"
+    assert results[bad].failure.phase == "mixture_backward"
+    with pytest.raises(InferenceError):
+        results[bad].require_converged()
+    results[good].require_converged()
+    results[missing].require_converged()
+    engine = next(iter(colony.engines.values()))
+    np.testing.assert_allclose(engine.gaussian_marginal(results[good].state, "x")[0], [1., -.5])

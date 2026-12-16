@@ -54,6 +54,7 @@ class RunStatus(str, Enum):
     BUDGET_EXHAUSTED = "budget_exhausted"
     DIVERGED = "diverged"
     INFEASIBLE = "infeasible"
+    UNSUPPORTED = "unsupported"
 
 
 class InferenceError(RuntimeError):
