@@ -7,7 +7,7 @@ import pytest
 from cffg import Engine, RunStatus, compile_template
 from cffg.colony import Colony
 from cffg.compiled import NEG
-from cffg.runtime_types import InferenceError, _replace
+from cffg.runtime_types import _replace
 from hybrid_planning_fixture import declared_rule_reference, planning_fixture
 
 
@@ -20,12 +20,8 @@ def retained():
 
 
 def assert_reference(engine, result, arrays, observations, *, tolerance=1e-8):
-    assert result.status is RunStatus.UNSUPPORTED
-    assert result.failure.reason == "dropped_information"
-    assert result.failure.factor.startswith("dyn")
-    assert result.failure.phase == "mixture_backward"
-    with pytest.raises(InferenceError):
-        result.require_converged()
+    assert result.status is RunStatus.CONVERGED
+    assert result.failure is None
     assert len(result.free_energies) >= 2
     assert np.isfinite(result.free_energies).all()
     reference = declared_rule_reference(arrays, observations)
@@ -81,7 +77,7 @@ def test_fixed_budget_and_initial_rejections_do_not_start_hidden_retries(retaine
     assert fixed.iterations == 17
     assert np.isfinite(fixed.free_energies).all()
     hardened = engine.run(initial, 16, tol=1e-9, harden_last=16)
-    assert hardened.status is RunStatus.UNSUPPORTED
+    assert hardened.status is RunStatus.CONVERGED
     assert hardened.iterations == 16  # No delta constraint exists in this model.
     invalid = _replace(initial, g_eta=initial.g_eta.at[0].set(np.nan))
     rejected = engine.run(invalid, 200, tol=1e-6)
@@ -95,17 +91,17 @@ def test_fixed_budget_and_initial_rejections_do_not_start_hidden_retries(retaine
     assert result.iterations == 0
 
 
-def test_partial_goal_limitation_is_not_misrepresented_as_full_horizon_planning(retained):
+def test_distant_partial_goal_changes_the_first_action_distribution(retained):
     engine, initial, arrays, observations = retained
     baseline = engine.run(initial, 200, tol=1e-9)
     changed = {**observations, "g15": np.array([2.])}
     later = engine.run(engine.bind_data(initial, changed), 200, tol=1e-9)
     assert_reference(engine, later, arrays, changed)
     warm = engine.run(later.state, 5, tol=1e-9)
-    assert warm.status is RunStatus.UNSUPPORTED and warm.failure.phase == "mixture_backward"
+    assert warm.status is RunStatus.CONVERGED and warm.failure is None
     first = engine.marginals(baseline.state)
     second = engine.marginals(later.state)
-    np.testing.assert_allclose(first["z0"], second["z0"], rtol=0, atol=1e-12)
+    assert abs(first["z0"][0] - second["z0"][0]) > 1e-6
     assert np.max(np.abs(first["z14"] - second["z14"])) > .5
     assert abs(later.free_energies[-1] - baseline.free_energies[-1]) > 100
 
@@ -118,8 +114,8 @@ def test_neighboring_noise_and_sparse_actions_have_truthful_results(dtype, sched
         engine = Engine(compile_template(template, arrays=arrays), schedule=schedule)
         initial = engine.bind_data(engine.init_state(), observations)
         result = engine.run(initial, 100, tol=1e-6)
-        assert result.status in (RunStatus.UNSUPPORTED, RunStatus.BUDGET_EXHAUSTED)
-        if result.status is RunStatus.UNSUPPORTED:
+        assert result.status in (RunStatus.CONVERGED, RunStatus.BUDGET_EXHAUSTED)
+        if result.status is RunStatus.CONVERGED:
             tolerance = 256 * np.finfo(dtype).eps if dtype is np.float32 else 1e-8
             assert_reference(engine, result, arrays, observations, tolerance=tolerance)
             reference = declared_rule_reference(arrays, observations)
@@ -165,3 +161,32 @@ def test_tenfold_horizon_preserves_bounded_initialization_and_fixed_point():
     assert_reference(engine, result, arrays, observations)
     assert result.iterations == 151
     assert len(result.free_energies) == 2
+
+
+def test_shared_direction_switch_compared_with_nine_paths():
+    from itertools import product
+    from scipy.special import softmax
+    from scipy.stats import multivariate_normal
+
+    t, a, data = planning_fixture(2)
+    engine = Engine(compile_template(t, arrays=a))
+    matrix, q, c = a["A"][0], a["Q"][0], a["C"]
+    p = q + matrix @ a["P0"] @ matrix.T
+    block = np.block([[p, p @ matrix.T], [matrix @ p, q + matrix @ p @ matrix.T]])
+    sensor = np.kron(np.eye(2), c)
+    noise = sensor @ block @ sensor.T + a["R"].item() * np.eye(2)
+    for target, expected, energy in [(0., .0001196458, 233.9275071448), (2., .9699397041, 417.4129580592)]:
+        data["g2"] = np.array([target])
+        run = engine.run(engine.bind_data(engine.init_state(), data), 30, tol=1e-9)
+        first = engine.marginals(run.require_converged())["z0"]
+        scores = []
+        for b1, b2 in product(a["b"], repeat=2):
+            m = matrix @ a["m0"] + b1
+            means = sensor @ np.r_[m, matrix @ m + b2]
+            scores.append(multivariate_normal.logpdf([0., target], means, noise))
+        exact = softmax(scores).reshape(3, 3).sum(1)
+        assert first.argmax() == exact.argmax() == (2 if target else 0)
+        assert first[2] == pytest.approx(expected, abs=1e-9)
+        assert abs(first[2] - exact[2]) < .0003
+        assert run.free_energies[-1] == pytest.approx(energy, abs=1e-7)
+        assert_reference(engine, run, a, data)

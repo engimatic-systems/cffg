@@ -6,7 +6,7 @@
 | :--- | :--- |
 | **Target Factor / Solver** | `gaussian_mixture_linear(out, in, selector)` ($f_s(y \mid x) = \mathcal{N}(y; A_s x + b_s, V_s)$), `gaussian_mixture` prior, and hybrid affine goal-planning solvers (`Engine.plan_hybrid`). |
 | **Approximation / Exactness** | Exact discrete selector evidence; moment-matched Gaussian collapse on continuous edges; exact path pullback (`D03.4`) and structured $w$-clique variational families (`D03.5`–`D03.6`) for shared-dynamics planning. |
-| **Bound Direction** | Mixture-collapse BFE is an **optimistic lower bound** relative to mixture-Bethe at the same moments (max-entropy collapsed Gaussian edge $+H$); shared-dynamics clique VFE (`D03.5`–`D03.6`) is an **upper bound** on $-\log p(y)$ ($F(q) + \log p(y) = D_{\mathrm{KL}}(q(u) \parallel p(u \mid y)) \ge 0$). |
+| **Bound Direction** | Ordinary moment collapse has no general evidence bound. Shared-dynamics clique VFE bounds $-\log p(y)$ above by the global variational KL identity (D03.5–D03.6). |
 | **Code & Test Anchors** | `src/cffg/mixture_evidence.py`, `tests/test_mixg.py`, `tests/test_mixture_collapse.py`, `tests/test_mixture_evidence.py`, `tests/test_mixture_rank.py`, `tests/test_switching_kf.py`, `tests/test_hybrid_planning.py`, `tests/test_hybrid_goal_planning.py`, `tests/test_hybrid_goal_paired.py` |
 
 ## Plain-English Intuition
@@ -15,7 +15,7 @@ In a switching linear-Gaussian state-space model, a discrete regime or action $s
 
 1. **Exact selector evidence with zero catastrophic cancellation.** Scoring how well regime $s$ explains its continuous neighbors is an exact Gaussian integral. Evaluating it via raw canonical log-partitions subtracts huge quadratics in `float32`; anchoring all predictive components at a single shared reference point eliminates the cancellation while remaining valid even when the facing output precision is singular or indefinite.
 2. **Direction-dependent collapse weights.** Gaussian messages in CFFG are stored in scale-free information form $(\eta, \Lambda)$. In the *forward* direction ($\to \mathrm{out}$), every normalized transition integrates to $1$, so component weights equal the incoming selector probabilities. In the *backward* direction ($\to \mathrm{in}$), each regime carries a distinct likelihood scale $\tilde{c}_s Z_b(s)$ that scale-free messages discard; the backward rule must reconstruct those scales or silently misweight regimes.
-3. **Bounded ledger and rank-deficient goals.** Inside the factor, the engine holds an exact labelled mixture $q(y, x, s) = \rho_s q(y, x \mid s)$ with closed-form node energy. The sole approximation in the Bethe ledger sits on interior continuous *edges*, which score the entropy $+H$ of the collapsed Gaussian. Because a Gaussian maximizes entropy at fixed second moments, $+H$ overestimates mixture entropy and the reported BFE is an **optimistic lower bound** on the mixture-Bethe value at the same moments. Conversely, when future goals constrain only a subspace of the state (such as scalar position in a position-velocity plant), single-step backward components are rank-deficient and fall back to vacuous messages—motivating the exact backward pullback (`D03.4`) and structured Markov/clique action planners (`D03.5`–`D03.6`).
+3. **Partial goals and energy.** A scalar goal carries information along one direction. Backward messages preserve the space shared by all live components. The node energy uses the exact local labelled mixture while the edge entropy uses the projected Gaussian. Their marginals may disagree.
 
 ## Formal Derivation & Update Rules
 
@@ -51,7 +51,18 @@ $$\tilde{w}_s \propto \exp\!\big(\mu_e(s) + \log \tilde{c}_s + \log Z(\eta_b(s),
 
 Moment-match $(m_s, C_s) = (\Lambda_b(s)^{-1}\eta_b(s), \Lambda_b(s)^{-1})$ with weights $\tilde{w}_s$ as in the forward rule.
 
-*Equilibrated subspace rank guard:* Every supported component must inform all $d_x$ input coordinates (otherwise emit vacuous). Since $G = W_s(W_s + \Lambda_o)^{-1}\Lambda_o$ shares the nullspace of $\Lambda_o$, $\mathrm{rank}(A_s^\top G A_s) = \mathrm{rank}(U_+^\top A_s)$ where $U_+$ spans the retained positive eigenspace of $\Lambda_o$. Equilibrate $\Lambda_o = D C D$ by its positive diagonal entries and transform $A_s \mapsto D A_s$; screen $|U_+^\top (D A_s)|$ against roundoff $16 d_y \epsilon_{\mathrm{dtype}} |U_+^\top| |D A_s|$ plus an eigenspace-uncertainty allowance $\propto \mathrm{scale}(C)/\lambda_j$ per column norm, then equilibrate rows/columns and test singular values against $16 \max(d_y, d_x)\epsilon_{\mathrm{dtype}}\sigma_{\max}$. Once admitted, any non-PD computed covariance or precision emits nonfinite failure evidence rather than inventing a ridge or falling back to vacuous.
+*Equilibrated subspace rank guard:* Every live component must inform the same subspace. Since $G = W_s(W_s + \Lambda_o)^{-1}\Lambda_o$ shares the nullspace of $\Lambda_o$, $\mathrm{rank}(A_s^\top G A_s) = \mathrm{rank}(U_+^\top A_s)$ where $U_+$ spans the retained positive eigenspace of $\Lambda_o$. Equilibrate $\Lambda_o = D C D$ by its positive diagonal entries and transform $A_s \mapsto D A_s$; screen $|U_+^\top (D A_s)|$ against roundoff $16 d_y \epsilon_{\mathrm{dtype}} |U_+^\top| |D A_s|$ plus an eigenspace-uncertainty allowance $\propto \mathrm{scale}(C)/\lambda_j$ per column norm, then equilibrate rows/columns and test singular values against $16 \max(d_y, d_x)\epsilon_{\mathrm{dtype}}\sigma_{\max}$. Once admitted, any non-PD computed covariance or precision emits nonfinite failure evidence rather than inventing a ridge or falling back to vacuous.
+
+For a shared rank $r>0$, take $U$ with orthonormal columns spanning that input space.
+On $v=U^\top x$, use $h_s=U^\top\eta_b(s)$ and $J_s=U^\top\Lambda_b(s)U$.
+Use the previous weight formula with $Z_r(h_s,J_s)$, including $|J_s|^{-1/2}$ and the component scale.
+If $\bar m,\bar C$ are the matched moments in this space, send
+
+$$\eta=U\bar C^{-1}\bar m,\qquad \Lambda=U\bar C^{-1}U^\top.$$
+
+All null directions stay flat. Shared diagonal rescaling changes all masses by the same Jacobian.
+In padded JAX arrays the discarded block is an independent standard normal with the same integral for every branch.
+Zero columns in the lift remove it completely. Different ranges, including mixed zero and nonzero ranks, cannot use this construction.
 
 At a stationary candidate, test each live generator again with its final cavity.
 Rank zero across every supported component is a constant state likelihood. The
@@ -78,22 +89,37 @@ $$F_a = -H(\rho) - \sum_s \rho_s H\big[q(y, x \mid s)\big] - \sum_s \rho_s \math
 
 $$\mathbb{E}_{q \mid s}[\log f_s] = \frac{1}{2}\log|W_s| - \frac{d_y}{2}\log(2\pi) - \frac{1}{2}\Big(r_s^\top W_s r_s + \mathrm{tr}\big(W_s J_s \Sigma_J(s) J_s^\top\big)\Big), \qquad r_s = J_s m_J(s) - b_s,\quad J_s = [I,\; -A_s]$$
 
-$F_a$ is exact for the held labelled-mixture belief. Interior Gaussian edges add $+H[\mathcal{N}(\bar{m}, \bar{C})]$ using the collapsed belief; since $H[\mathcal{N}(\bar{m}, \bar{C})] \ge H[q_{\mathrm{mix}}]$ at fixed $(\bar{m}, \bar{C})$, the reported BFE is a **strict lower bound** on the mixture-Bethe free energy whenever regimes separate, and reduces identically to `gaussian_linear` when $K = 1$ or $(A_s, b_s, V_s) \equiv (A, b, V)$.
+$F_a$ is exact for the held labelled-mixture belief. With fixed node beliefs and matched edge moments,
+replacing a proper edge mixture $q$ by its Gaussian $G$ increases the edge correction by
+$H(G)-H(q)=D_{\mathrm{KL}}(q\parallel G)\ge 0$.
+The actual algorithm collapses an outgoing message before multiplication by the facing prior.
+Consequently the edge need not even match the moments of the tilted local marginal.
+There is no global KL identity for this ledger and no general evidence bound in either direction.
+
+For $x\sim N(z,1)$ and $y\mid x,s\sim N(x+s,1)$ with equiprobable $s=\pm1$ and $y=0$,
+the projected likelihood is $N(0,2)$ as a function of $x$.
+The ledger error is half the difference of the expected prior squared residuals under the
+projected and tilted beliefs. Quadrature gives $-0.04167$ at $z=0$ and $+0.04026$ at $z=1.5$
+(see the complementary sensor test in [test_mixture_rank.py](../../tests/test_mixture_rank.py)).
 
 ---
 
 ### D03.3 Partial-Goal Rank Deficiency
 
-When a 2D state $x = (\text{pos}, \text{vel})^\top$ evolves under $x' \sim \mathcal{N}(A x + b_s, Q)$ ($s \in \{0, 1, 2\}$) and goals observe only scalar position $g \sim \mathcal{N}(C x' + d, R)$ with $C = (1, 0)$, integrating out $x'$ gives a rank-1 backward likelihood $\mathcal{N}(g; h x + C b_s + d, S)$ along $h = C A$ with $S = R + C Q C^\top$. Because every component has zero precision orthogonal to $h$, local backward collapse (`D03.1`) falls back to vacuous, leaving multi-step lookahead blind to distant goals:
+When a 2D state $x = (\text{pos}, \text{vel})^\top$ evolves under $x' \sim \mathcal{N}(A x + b_s, Q)$ ($s \in \{0, 1, 2\}$) and goals observe only scalar position $g \sim \mathcal{N}(C x' + d, R)$ with $C = (1, 0)$, integrating out $x'$ gives a rank-1 backward likelihood $\mathcal{N}(g; h x + C b_s + d, S)$ along $h = C A$ with $S = R + C Q C^\top$. Projecting on the common row $h$ preserves that likelihood for earlier decisions.
 
-| Horizon $T$ | Final Goal | Collapsed BP First Action | Exact Path Enumeration | Future-Push Gaussian Approx. |
-| ---: | ---: | ---: | ---: | ---: |
-| 1 | 0 | $0$ ($78.6921\%$) | $0$ ($78.6921\%$) | $0$ ($78.6921\%$) |
-| 1 | 2 | $2$ ($84.2798\%$) | $2$ ($84.2798\%$) | $2$ ($84.2798\%$) |
-| 2 | 0 | $0$ ($78.6921\%$) | $0$ ($98.8740\%$) | $0$ ($98.8711\%$) |
-| 2 | 2 | $0$ ($78.6921\%$) | $2$ ($97.0204\%$) | $2$ ($96.9940\%$) |
-| 15 | 0 | $0$ ($78.6921\%$) | $0$ ($99.9997\%$) | $0$ ($99.9977\%$) |
-| 15 | 2 | $0$ ($78.6921\%$) | $0$ ($99.9996\%$) | $0$ ($99.9981\%$) |
+The independent observation-space recursion and native BFE agree. The table compares
+the selected action probability with exact path summation, and reports energy error in nats.
+Reproduce with `uv run python tools/partial_goal_comparison.py --native`.
+
+| Horizon | Final goal | First action | Local probability | Exact probability | BFE | Exact negative log evidence | Difference |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0 | 0 | 0.786921 | 0.786921 | 147.417 | 147.779 | −0.362 |
+| 1 | 2 | 2 | 0.842798 | 0.842798 | 217.839 | 218.524 | −0.685 |
+| 2 | 0 | 0 | 0.988711 | 0.988740 | 233.928 | 241.829 | −7.902 |
+| 2 | 2 | 2 | 0.969940 | 0.970204 | 417.413 | 422.725 | −5.312 |
+| 15 | 0 | 0 | 0.999977 | 0.999997 | 259.076 | 319.323 | −60.247 |
+| 15 | 2 | 0 | 0.999981 | 0.999996 | 764.503 | 938.724 | −174.220 |
 
 When $(A, Q)$ are shared across actions, projecting along the scalar informative coordinate $v = h x$ gives mean $m = g - d - \mathbb{E}_p[C b_s]$ and variance $V = S + \mathrm{Var}_p(C b_s)$, corresponding to rank-1 state information $(h^\top m / V,\; h^\top h / V)$ (which spans $\mathbb{R}^2$ once combined with an earlier step's $C = (1, 0)$). Replacing future pushes $b_s$ by $\mathcal{N}(\mathbb{E}_p[b_s], \mathrm{Cov}_p(b_s))$ recovers the action switch in $O(K T)$ filter steps, though its marginal log-evidence drifts over long horizons ($-870.939$ vs. exact $-938.724$ nats at $T = 15$).
 
@@ -138,5 +164,5 @@ $$F(q) = \mathbb{E}_q\!\left[-\log p(y \mid u) + \sum_{t=1}^T \log \frac{K_t(u_t
 
 ## Scope & Executable Anchors
 
-- **Mixture Collapse & Rank Guards:** `tests/test_mixg.py` (quadrature moments/energy, backward weight-trap regression, lower-bound direction), `tests/test_mixture_collapse.py` (multidimensional collapse, overflow, zero-support masking), `tests/test_mixture_evidence.py` (anchored relative evidence, nullspace linear terms, indefinite $\Lambda_o$, improper-input Jacobians), `tests/test_mixture_rank.py` (equilibrated subspace rank in `float32`/`float64`), `tests/test_switching_kf.py` (exact path enumeration & IMM smoother parity).
+- **Mixture Collapse & Rank Guards:** `tests/test_mixg.py` (quadrature moments/energy, backward weight-trap regression, entropy correction sign), `tests/test_mixture_collapse.py` (multidimensional collapse, overflow, zero-support masking), `tests/test_mixture_evidence.py` (anchored relative evidence, nullspace linear terms, indefinite $\Lambda_o$, improper-input Jacobians), `tests/test_mixture_rank.py` (equilibrated subspace rank in `float32`/`float64`), `tests/test_switching_kf.py` (exact path enumeration & IMM smoother parity).
 - **Hybrid Goal Planning:** `tests/test_hybrid_planning.py` & `tests/hybrid_planning_fixture.py` (rank-1 partial-goal fixed-point behavior), `tools/partial_goal_comparison.py` & `tools/partial_goal_comparison_check.py` (horizon 1/2/15 benchmarks), `tests/test_hybrid_goal_planning.py` (`D03.4` exact pullback), `tools/compact_goal_score.py` (`D03.5` factored marginals), `tools/paired_goal_score_check.py` & `tests/test_hybrid_goal_paired.py` (`D03.6` Markov and width-$w$ cliques up to $T = 30$).

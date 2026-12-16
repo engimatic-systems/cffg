@@ -9,6 +9,7 @@ import numpy as np
 from cffg import gauss, mixg
 from cffg.execution.transport import _gauss_rows
 from cffg.gaussian_components import backward_evidence
+from cffg.mixture_subspace import common_subspace
 
 
 class BackwardStatus(IntEnum):
@@ -24,15 +25,15 @@ class BackwardStatus(IntEnum):
 def classify(precision, selector, matrices, observed, present):
     """An informative output can induce a constant likelihood on the input."""
     support, (matrices,) = mixg._active_components(selector, matrices)
-    width = matrices.shape[-1]
     identity = jnp.eye(precision.shape[-1], dtype=precision.dtype)
     source = jnp.where(observed, identity, precision)
     proper = gauss._pd_ok(source)
     evidence = jax.vmap(backward_evidence, (None, 0, None))(source, matrices, proper)
-    preserved = (evidence.rank == width).all() | (observed & (support.sum() == 1))
+    space = common_subspace(evidence)
+    preserved = space.common | (observed & (support.sum() == 1))
     status = jnp.where(preserved, BackwardStatus.PRESERVED, BackwardStatus.DROPPED_INFORMATION)
     status = jnp.where((evidence.rank == 0).all(), BackwardStatus.CONSTANT, status)
-    status = jnp.where(evidence.resolved.all(), status, BackwardStatus.UNRESOLVED_RANK)
+    status = jnp.where(space.resolved, status, BackwardStatus.UNRESOLVED_RANK)
     status = jnp.where(evidence.valid.all(), status, BackwardStatus.INVALID_RANK)
     status = jnp.where(jnp.where(observed, present, (source != 0).any()), status, BackwardStatus.VACUOUS)
     return jnp.where(support.any(), status, BackwardStatus.EMPTY_SUPPORT)

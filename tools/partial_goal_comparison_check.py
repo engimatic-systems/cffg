@@ -76,7 +76,7 @@ def test_float32_public_solver_and_exact_response():
             )
             actual = engine.marginals(run.require_converged(), edges=["z0"])["z0"]
             assert actual.dtype == np.float32
-            assert np.argmax(actual) == 0
+            assert np.argmax(actual) == (2 if final else 0)
             declared = declared_rule_reference(reference, changed)
             np.testing.assert_allclose(
                 actual,

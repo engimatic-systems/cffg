@@ -4,7 +4,8 @@ import jax
 import jax.numpy as jnp
 
 from cffg import gauss, mixg
-from cffg.gaussian_components import _full_column_rank
+from cffg.gaussian_components import _column_evidence
+from cffg.mixture_subspace import common_subspace
 from cffg.mixture_evidence import node_constant
 
 
@@ -38,18 +39,22 @@ def _backward(le, y, active, a, b, w):
     eta, precision = _likelihood(y, a, b, w)
     dim = a.shape[-1]
     identity = jnp.eye(dim, dtype=a.dtype)
-    rank, finite = jax.vmap(
-        lambda matrix: _full_column_rank(jnp.eye(len(matrix), dtype=a.dtype), matrix, 0.)
+    evidence = jax.vmap(
+        lambda matrix: _column_evidence(jnp.eye(len(matrix), dtype=a.dtype), matrix, 0.)
     )(a)
-    safe = jnp.where(rank[:, None, None], precision, identity)
-    mass = _log_integral(eta, safe, y, a, b, w, 0., jnp.zeros_like(identity))
-    collapsed = mixg._collapse(le + mass, eta, safe, support=support)
-    # A single supported linear likelihood is Gaussian even when singular.
+    space = common_subspace(evidence)
+    h, j = space.restrict(eta, precision)
+    informative = space.common & space.resolved & (evidence.rank[0] > 0)
+    safe = jnp.where(informative, j, identity)
+    mass = _log_integral(h, safe, y, a @ space.embedding, b, w, 0., jnp.zeros_like(identity))
+    collapsed = mixg._collapse(le + mass, h, safe, support=support)
+    h, j = space.lift(collapsed.eta, collapsed.precision)
+    # A single observed Gaussian likelihood is already in canonical form.
     first = jnp.argmax(support)
     single = support.sum() == 1
-    valid = finite.all() & support.any() & jnp.isfinite(eta).all() & jnp.isfinite(precision).all()
-    h = jnp.where(single, eta[first], jnp.where(rank.all(), collapsed.eta, 0.))
-    j = jnp.where(single, precision[first], jnp.where(rank.all(), collapsed.precision, 0.))
+    valid = evidence.valid.all() & support.any() & jnp.isfinite(eta).all() & jnp.isfinite(precision).all()
+    h = jnp.where(single, eta[first], jnp.where(informative, h, 0.))
+    j = jnp.where(single, precision[first], jnp.where(informative, j, 0.))
     return (jnp.where(active, mixg._nan_unless(valid, h), 0.),
             jnp.where(active, mixg._nan_unless(valid, j), 0.))
 

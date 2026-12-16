@@ -1,6 +1,6 @@
 ---
 id: chgr-g6k8
-status: open
+status: in_progress
 deps: [chgr-blty]
 links: []
 created: 2026-12-13T04:35:46Z
@@ -58,3 +58,7 @@ recovers this switch. At 15 steps it overstates log evidence by 67.785 nats.
 High confidence for this fixture only (tools/partial_goal_comparison.py).
 tests/test_mixg.py checks the entropy inequality. Since ledger_terms.py adds
 +H, the claimed lower bound needs a separate argument.
+
+**2026-12-16T07:16:18Z**
+
+Does local mixture collapse bound evidence? No general bound. The fixed-moment Gaussian edge replacement adds KL to the entropy correction. The projected outgoing message times its prior can disagree with the actual tilted node marginal. Only a consistent global variational family gives the usual upper bound. Check both signs with a symmetric two-offset scalar likelihood and use independent Kalman path scores at H15. Sources D03.1–D03.5, docs/LIMITATIONS.md S1d and tools/partial_goal_comparison.py. High confidence.

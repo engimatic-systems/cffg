@@ -16,6 +16,11 @@ matrix. Exact-zero selector entries cannot affect the test. A missing observatio
 or an empty output cavity is neutral. An informative cavity may also be constant
 in the state when its information annihilates every live transition.
 
+For a common nonzero range, `mixture_subspace.common_subspace` constructs a
+shared coordinate system. Ordinary and observed backward updates include
+component scales and the projected log partitions before lifting the matched
+moments. Incompatible ranges cannot use a single normalized projection.
+
 At stationarity `run_results.check_mixtures` reads the final opposing slots of
 each member. Unresolved rank or loss of informative directions blocks action
 with `UNSUPPORTED` and a `mixture_backward` diagnostic. This preserves the

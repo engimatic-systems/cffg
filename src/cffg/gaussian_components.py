@@ -119,6 +119,10 @@ def forward_component(eta_i, precision_i, matrix, offset, noise_precision):
 
 def backward_component(eta_o, precision_o, matrix, offset, noise_precision):
     """Check the generating factor's input rank, not its rounded Gram matrix."""
+    return backward_with_evidence(eta_o, precision_o, matrix, offset, noise_precision)[0]
+
+
+def backward_with_evidence(eta_o, precision_o, matrix, offset, noise_precision):
     proper_output = gauss._pd_ok(precision_o)
     system = noise_precision + precision_o
     solved = gauss._pd_solve(system, noise_precision)
@@ -153,7 +157,7 @@ def backward_component(eta_o, precision_o, matrix, offset, noise_precision):
         & jnp.where(proper_output, covariance_valid, projection.valid)
         & jnp.where(normalizable, gauss._pd_ok(precision), True)
     )
-    return GaussianComponent(eta, precision, normalizable, valid)
+    return GaussianComponent(eta, precision, normalizable, valid), evidence
 
 
 def _distinct_diagonal(matrix):

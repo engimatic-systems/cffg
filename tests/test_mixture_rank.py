@@ -39,7 +39,7 @@ def test_forward_rotated_nullspace_is_not_reclassified_after_reconstruction(dtyp
 
 
 @pytest.mark.parametrize("dtype", [jnp.float32, pytest.param(jnp.float64, marks=pytest.mark.slow)])
-def test_backward_proportional_columns_remain_vacuous(dtype):
+def test_backward_proportional_columns_preserve_the_shared_direction(dtype):
     matrix = jnp.array([[1., 2.], [2., 4.]], dtype)
     identity = jnp.eye(2, dtype=dtype)
     component = backward_component(jnp.zeros(2, dtype), identity, matrix,
@@ -49,8 +49,9 @@ def test_backward_proportional_columns_remain_vacuous(dtype):
     result = jax.jit(message, static_argnames=("direction", "components"))(
         "backward", jnp.zeros(2, dtype), identity, matrix, identity,
     )
-    for value in result:
-        np.testing.assert_array_equal(value, 0.)
+    np.testing.assert_array_equal(result[0], 0.)
+    np.testing.assert_allclose(result[1][0], .5 * matrix.T @ matrix,
+                               rtol=64 * np.finfo(dtype).eps)
 
 
 @pytest.mark.parametrize("dtype", [jnp.float32, pytest.param(jnp.float64, marks=pytest.mark.slow)])
@@ -166,7 +167,8 @@ def test_large_rank_deficient_map_and_vmap_members_are_independent(dtype):
     batched = jax.jit(jax.vmap(evaluate))(matrices)
     np.testing.assert_allclose(batched[1][0, 0], np.eye(dimension) * .5,
                                rtol=128 * np.finfo(dtype).eps, atol=0)
-    np.testing.assert_array_equal(batched[1][1], 0.)
+    np.testing.assert_allclose(batched[1][1, 0], .5 * singular.T @ singular,
+                               rtol=128 * np.finfo(dtype).eps, atol=128 * np.finfo(dtype).eps)
     for index in range(2):
         single = evaluate(matrices[index])
         for actual, expected in zip(batched, single):
@@ -226,7 +228,7 @@ def test_backward_certificate_distinguishes_constant_and_lost_information(dtype)
     evaluate = jax.jit(classify)
     assert evaluate(lo, last, matrices, False, True) == S.CONSTANT
     assert evaluate(lo, both, matrices, False, True) == S.DROPPED_INFORMATION
-    assert evaluate(lo, first, matrices, False, True) == S.DROPPED_INFORMATION
+    assert evaluate(lo, first, matrices, False, True) == S.PRESERVED
     assert evaluate(eye, first, matrices, False, True) == S.PRESERVED
     assert evaluate(eye, last, matrices, True, True) == S.PRESERVED
     assert evaluate(eye, both, matrices, True, False) == S.VACUOUS
@@ -280,3 +282,58 @@ def test_incompatible_backward_ranges_do_not_authorize_a_colony_decision():
     results[missing].require_converged()
     engine = next(iter(colony.engines.values()))
     np.testing.assert_allclose(engine.gaussian_marginal(results[good].state, "x")[0], [1., -.5])
+
+
+def test_complementary_observations_and_held_ledger_have_no_evidence_bound():
+    from scipy.integrate import quad
+    from scipy.stats import norm
+
+    from cffg import Engine, compile_template
+
+    t, arrays, data = two_sensors()
+    engine = Engine(compile_template(t, arrays=arrays))
+    run = engine.run(engine.bind_data(engine.init_state(), data), 30, tol=1e-8)
+    mean, cov = engine.gaussian_marginal(run.require_converged(), "x")
+    np.testing.assert_allclose(mean, [1., -.5])
+    np.testing.assert_allclose(cov, .5 * np.eye(2))
+    assert run.free_energies[-1] == pytest.approx(-norm.logpdf([2., -1.], scale=np.sqrt(2)).sum())
+
+    arrays.update(b=np.array([[-1.], [1.]]), habit=np.array([.5, .5]))
+    for z, sign in [(0., -1), (1.5, 1)]:
+        arrays["m"][0] = z
+        engine = Engine(compile_template(t, arrays=arrays))
+        obs = {"yleft": [0.], "yright": None}
+        run = engine.run(engine.bind_data(engine.init_state(), obs), 40, tol=1e-8)
+        mean, cov = engine.gaussian_marginal(run.require_converged(), "x")
+        # N(0, 2) projected likelihood times N(z, 1).
+        np.testing.assert_allclose(mean, [2 * z / 3, 0.], atol=1e-12)
+        np.testing.assert_allclose(cov, np.diag([2/3, 1.]))
+
+        def density(x):
+            return norm.pdf(x - z) * .5 * (norm.pdf(x - 1) + norm.pdf(x + 1))
+
+        mass = quad(density, -np.inf, np.inf)[0]
+        tilted = quad(lambda x: (x - z)**2 * density(x), -np.inf, np.inf)[0] / mass
+        # The prior quadratic uses the projected marginal. The local
+        # likelihood node retains the exact tilted conditional moments.
+        difference = run.free_energies[-1] + np.log(mass)
+        assert sign * difference > 0
+        assert difference == pytest.approx(.5 * (2/3 + (z/3)**2 - tilted), abs=1e-10)
+
+
+@pytest.mark.parametrize("dtype", [jnp.float32, jnp.float64])
+def test_rotated_partial_likelihood_uses_projected_volume_and_component_scale(dtype):
+    # For y=3 and v=[2,-1]x, component distributions of v have means
+    # 2 and 1, variances 2 and .5 and integrated masses 1 and 1/2.
+    v = jnp.array([2., -1.], dtype)
+    a = jnp.array([1., 2.], dtype)[:, None, None] * v[None, None, :]
+    h, j = mixg.mixlin_backward(
+        jnp.array([[3.]], dtype), jnp.ones((1, 1, 1), dtype), jnp.zeros((1, 2), dtype),
+        a[None], jnp.ones((1, 2, 1), dtype), jnp.ones((1, 2, 1, 1), dtype),
+    )
+    m = 5/3
+    variance = (2 * (2 + (2 - m)**2) + .5 + (1 - m)**2) / 3
+    tol = 128 * np.finfo(dtype).eps
+    np.testing.assert_allclose(h[0], v * m / variance, rtol=tol)
+    np.testing.assert_allclose(j[0], np.outer(v, v) / variance, rtol=tol)
+    np.testing.assert_allclose(j[0] @ np.array([1., 2.]), 0, atol=tol)

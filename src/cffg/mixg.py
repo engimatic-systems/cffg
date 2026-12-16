@@ -35,7 +35,8 @@ import jax.numpy as jnp
 
 from cffg import gauss
 from cffg.compiled import NEG
-from cffg.gaussian_components import backward_component, forward_component
+from cffg.gaussian_components import backward_with_evidence, forward_component
+from cffg.mixture_subspace import common_subspace
 from cffg.mixture_evidence import joint_blocks as _joint_blocks
 from cffg.mixture_evidence import log_z as _log_z
 from cffg.mixture_evidence import linear_evidence, prior_evidence
@@ -351,20 +352,23 @@ def mixlin_backward(eta_o, lam_o, log_mu_e, a, b, w):
     def one(eo, lo, le, A, bb, W):
         support, (A, bb, W) = _active_components(le, A, bb, W)
         def bwd(Ak, bk, Wk):
-            component = backward_component(eo, lo, Ak, bk, Wk)
+            component, evidence = backward_with_evidence(eo, lo, Ak, bk, Wk)
             # log c̃: mass of ∫ N(y; b_k, V_k) μ_o(y) dy (D3)
             log_c = _log_z(Wk @ bk + eo, Wk + lo) - 0.5 * bk @ Wk @ bk
             logdet_w = gauss._pd_logdet(Wk)
             log_c = log_c + 0.5 * logdet_w - 0.5 * bk.shape[-1] * _LOG2PI
-            return component, log_c
+            return component, log_c, evidence
 
-        components, log_c = jax.vmap(bwd)(A, bb, W)
-        ok = jnp.all(components.valid & components.normalizable)
-        log_w = le + log_c + jnp.where(
-            ok, _log_z(components.eta, components.precision), 0.0,
-        )
-        collapsed = _collapse(log_w, components.eta, components.precision, support=support)
-        return _component_message(components, collapsed)
+        components, log_c, evidence = jax.vmap(bwd)(A, bb, W)
+        space = common_subspace(evidence)
+        h, j = space.restrict(components.eta, components.precision)
+        active = space.common & space.resolved & (evidence.rank[0] > 0)
+        safe = jnp.where(active, j, jnp.eye(j.shape[-1], dtype=j.dtype))
+        log_w = le + log_c + _log_z(h, safe)
+        collapsed = _collapse(log_w, h, safe, support=support)
+        lifted = space.lift(collapsed.eta, collapsed.precision)
+        valid = components.valid.all() & support.any()
+        return tuple(_nan_unless(valid, jnp.where(active, value, 0.)) for value in lifted)
 
     return jax.vmap(one)(eta_o, lam_o, log_mu_e, a, b, w)
 
