@@ -146,6 +146,16 @@ def test_max_stationarity_certifies_the_host_probability_tie(harden):
     messages = state.messages.astype(jnp.float32).at[left].set(logits).at[right].set(0)
     state = _replace(state, messages=messages)
     assert np.argmax(logits) == 1
+    # Isolate the probability tie at a fixed point without freezing
+    # the solver by damping. Keep the actual hard phase for the last sweep.
+    original = engine._iter_step
+
+    def stationary(messages, eta, lam, obs, mask, ef, fo, fm, params, damp, hard):
+        if hard:
+            return original(messages, eta, lam, obs, mask, ef, fo, fm, params, damp, hard)
+        return messages, eta, lam, ef, 0., 0
+
+    engine._iter_step = stationary
     host_decode = engine.decode(state)["x0"]
     assert np.isfinite(engine.objective(state)) == (host_decode == 0)
     plan, = engine.arena.constraint_groups
@@ -154,13 +164,15 @@ def test_max_stationarity_certifies_the_host_probability_tie(harden):
         params = {**state.params, plan.parameter_key: payload}
         candidate = _replace(state, params=params)
         assert not engine._has_zero_support(candidate)
-        result = engine.run(candidate, 2, damp=1., harden_last=int(harden), tol=1e-6)
+        result = engine.run(candidate, 2, harden_last=int(harden), tol=1e-6)
         finite = np.isfinite(engine.objective(candidate))
         if finite and harden:
             assert result.status is RunStatus.BUDGET_EXHAUSTED
             assert result.iterations == 2
-            # Hardening uses logit argmax, which selects one and changes the state.
-            assert engine.decode(result.state)["x0"] == 1
+            # Compare against a direct hard sweep after soft certification.
+            expected = engine.step(candidate, harden=True)
+            np.testing.assert_array_equal(result.state.messages, expected.messages)
+            assert np.count_nonzero(engine.marginals(result.state)["x0"]) == 1
         else:
             assert result.status is (RunStatus.CONVERGED if finite else RunStatus.DIVERGED)
             assert result.iterations == 1

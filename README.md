@@ -26,7 +26,7 @@ JAX defaults to `float32`. When you need 64-bit precision, set `JAX_ENABLE_X64=1
 
 ## 60-Second Quickstart
 
-Declare a `Template`, compile it once into a static `Engine`, bind observations onto a `State`, verify convergence, and read back posteriors and free energy:
+Declare a `Template`, compile it once into a static `Engine`, bind observations onto a `State`, verify convergence, and read back posteriors and free energy. Ordinary iterative runs check an undamped sweep at the returned state even with `damp` close to one.
 
 <!-- executable-quickstart:start -->
 ```python

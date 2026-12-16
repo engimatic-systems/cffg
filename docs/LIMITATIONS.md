@@ -26,7 +26,6 @@
 
 | Area | Current Behavior | Remedy / Active Ticket |
 |---|---|---|
-| **Heavy damping** | `damp` near `1.0` shrinks post-damping step size before reaching a true fixed point. | 🚧 `cff-94mg`: check undamped residual $\|\mathcal{T}(\mu)-\mu\|_\infty$ and require `0 <= damp < 1`. |
 | **Float32 precision** | JAX defaults to `float32`; extreme variance ratios or large coordinate offsets lose precision. | Set `JAX_ENABLE_X64=1` before import for tight parity, or use `SquareRootMNIW` on collinear predictors. |
 | **Continuous point clamps** | `ConstraintKind.DELTA` is discrete-only (Dirac spikes diverge differential entropy). | Condition continuous values via `PortRole.DATA` or `observe_interior` on affine latents. |
 | **Tree MAP & decimation** | Independent maxima can violate a factor even on trees. A $+\infty$ assignment score rejects the tuple alone. `csp.decimate` clamps get overwritten on later sweeps. | 🚧 `ctmr-wqr8` (exact tree Viterbi traceback) & 🚧 `cff-94mg` (persistent `State` clamp arrays). |

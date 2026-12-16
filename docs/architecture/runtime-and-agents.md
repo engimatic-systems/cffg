@@ -46,6 +46,12 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
   DATA. Independent marginal ties can select an impossible tuple even on a tree.
   A nonfinite candidate objective fails certification. Only a separate proof of
   empty support warrants `INFEASIBLE`.
+- **Returned-state verification**. Ordinary host and compiled iterations use
+  the step size and FE change only to trigger an undamped sweep on the candidate.
+  The categorical support must agree exactly. Normalized categorical log messages,
+  other natural parameters and the FE change must pass the dtype-scaled tolerance.
+  Max-product checks the decoded cost in place of FE. Verification leaves the
+  candidate and sweep counts unchanged. The accepted damping range is `0 <= damp < 1`.
 - **Gaussian/EF propagation warmup & NaN preservation**: Sum-mode continuous graphs may
   start with an undefined ledger while proper information propagates, converging after two
   finite energies and a small message delta (ending without finite FE reports

@@ -1,6 +1,6 @@
 ---
 id: cff-94mg
-status: open
+status: in_progress
 deps: [ctmr-tlet]
 links: []
 created: 2026-12-14T21:50:53Z
@@ -60,3 +60,9 @@ Gaussian outputs reject direct `DATA` (`3.8`).
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled` and
   `single-instance/vmap` (including a 3-member permuted mixed-outcome `Colony`
   run); `current/legacy checkpoint` is `N/A`.
+
+## Notes
+
+**2026-12-16T05:25:47Z**
+
+Damping now validates before dispatch. Host and compiled iterations probe the undamped map at the returned candidate, including normalized categorical support, natural parameters and FE. Strong damping cannot freeze individual Colony members into false convergence. Focused solver, schedule, iteration and Colony tests passed (134). Remaining components are row masks, persistent clamps and direct mixture DATA.

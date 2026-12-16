@@ -1,6 +1,7 @@
 """Compare compiled stopping with the pre-existing host iteration controller."""
 
 from dataclasses import replace
+from functools import partial
 
 import jax
 import jax.numpy as jnp
@@ -225,3 +226,57 @@ def test_ordinary_iteration_keeps_exact_heterogeneous_arena_bytes():
     for state in (initial, result.state):
         assert {field: getattr(state, field).nbytes for field in expected_bytes} == expected_bytes
         assert all(np.isfinite(value).all() for value in jax.tree.leaves(state))
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_undamped_certificate_is_member_local_and_preserves_support(dtype):
+    with jax.enable_x64(dtype == np.float64):
+        eps = np.finfo(dtype).eps
+        damp = 1 - eps
+        for order in ((0, 1, 2), (2, 0, 1)):
+            colony = Colony(schedule="flood")
+            template = unit_categorical()
+            priors = (np.full(3, 1/3), np.array([.1, .8, .1]), np.array([0., .8, .2]))
+            ids = {i: colony.spawn(template, {"p": priors[i].astype(dtype)}) for i in order}
+            engine = next(iter(colony.engines.values()))
+            initial = colony.instances[ids[1]].state
+            expected = host(engine, initial, 4, damp=damp, tol=64*eps)
+            results = colony.run(4, damp=damp, tol=64*eps)
+            assert results[ids[0]].status is RunStatus.CONVERGED
+            slow = results[ids[1]]
+            assert slow.status is expected.status is RunStatus.BUDGET_EXHAUSTED
+            assert slow.message_deltas[-1] <= 64*eps < slow.residual
+            assert_state_equal(slow.state, expected.state)
+            sparse = results[ids[2]]
+            assert sparse.status is RunStatus.BUDGET_EXHAUSTED
+            assert engine.marginals(sparse.state)["x"][0] == 0
+            retry = colony.run(8, tol=64*eps)
+            for i in order:
+                solved = retry[ids[i]].require_converged()
+                np.testing.assert_allclose(engine.marginals(solved)["x"], priors[i], rtol=64*eps)
+
+
+@pytest.mark.parametrize("kind", ["flood", "colored", "mixed_cycle"])
+def test_small_step_cannot_certify_unchecked_successor(kind):
+    engine = Engine(program_arena(kind), schedule="flood" if kind == "flood" else "auto")
+    initial = engine.init_state()
+    # An almost frozen previous step can pass both the delta and FE tests.
+    for solve in (engine.run, partial(host, engine)):
+        outcome = solve(initial, 16, damp=1 - np.finfo(float).eps, tol=1e-6)
+        assert outcome.status is RunStatus.BUDGET_EXHAUSTED
+        assert outcome.iterations == 16
+        assert outcome.message_deltas[-1] < 1e-6
+        assert outcome.residual > 1e-6
+
+
+@pytest.mark.parametrize("bad", [-0.01, 1.0, 1.2, np.inf, np.nan])
+def test_invalid_damping_rejected_before_dispatch(bad):
+    colony = Colony()
+    iid = colony.spawn(unit_categorical(), {"p": np.full(3, 1/3)})
+    engine = next(iter(colony.engines.values()))
+    state = colony.instances[iid].state
+    for solve in (partial(engine.run, state, 0), partial(engine.step, state), partial(colony.run, 0)):
+        with pytest.raises(ValueError, match="0 <= damp < 1"):
+            solve(damp=bad)
+    assert colony.instances[iid].state is state
+    assert not colony.last_results

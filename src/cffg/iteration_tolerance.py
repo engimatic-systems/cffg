@@ -90,3 +90,9 @@ def energy_within(fe, previous, controls):
     )
     unbounded = controls.energy_high == np.float32(np.inf)
     return jnp.isfinite(fe) & jnp.isfinite(previous) & (inside | unbounded)
+
+
+def validate_damping(damp):
+    """Reject frozen or extrapolating sweeps before any solver prepares state."""
+    if not 0 <= damp < 1:
+        raise ValueError("damp must satisfy 0 <= damp < 1")

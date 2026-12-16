@@ -25,7 +25,7 @@ from cffg.execution.scans import _flat_scan_fn as _flat_scan_fn
 from cffg.execution.scans import _registerized_scan_fn, _scan_stage_fn
 from cffg.execution.hmm_scan import hmm_update
 from cffg.execution.stage_tables import StageTables
-from cffg.execution.support import constraint_zero_support
+from cffg.execution.support import constraint_zero_support, damp_messages
 from cffg.execution.support import log_support as _jax_log_support
 from cffg.execution.transport import (
     _disc_rows,
@@ -222,7 +222,7 @@ def _colored_step(
         ef_mask,
         params,
     )
-    m2 = damp * messages + (1.0 - damp) * m2
+    m2 = damp_messages(messages, m2, damp)
     e2 = damp * g_eta + (1.0 - damp) * e2
     l2 = damp * g_lam + (1.0 - damp) * l2
     f2 = damp * ef_eta + (1.0 - damp) * f2

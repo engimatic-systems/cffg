@@ -25,6 +25,7 @@ from cffg.core.ir import Template
 from cffg.core.plates import expanded_blob_refs
 from cffg.core.serialize import structure_hash
 from cffg.engine import Engine, RunResult, State
+from cffg.iteration_tolerance import validate_damping
 from cffg.compiled_iteration import controller_for
 from cffg.interval_plan import IntervalForest
 from cffg.readouts.selection import EdgeSelection
@@ -235,6 +236,7 @@ class Colony:
         controller by default. Select ``outer_solver="compiled_trust_region"``
         to batch deterministic fixed-support phases across compatible members.
         """
+        validate_damping(damp)
         if n_iters < 0:
             raise ValueError("n_iters must be non-negative")
         if outer_solver not in ("auto", "trust_region", "compiled_trust_region"):

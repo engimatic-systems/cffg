@@ -9,6 +9,7 @@ import jax
 import jax.numpy as jnp
 from jax.scipy.special import logsumexp
 
+from cffg.execution.support import damp_messages
 from cffg.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.compiled import NEG, Arena
 from cffg.execution import (
@@ -467,7 +468,7 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
         # Log-space damping: stabilizes the outer coordination between GFE
         # composites (their local solves are exact, but synchronous flooding
         # between them can limit-cycle — the outer face of Part II §4.5).
-        new = damp * messages + (1.0 - damp) * new
+        new = damp_messages(messages, new, damp)
         # Floor at NEG: exact log-zeros compound additively through chains
         # (NEG + NEG + ...), and unchecked they overflow to -inf and NaN once
         # δ-hardened controls make states truly impossible. exp(NEG) == 0

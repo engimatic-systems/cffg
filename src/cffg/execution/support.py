@@ -86,3 +86,10 @@ def constraint_zero_support(
     empty = subsets == 0
     reachable, _ = jax.lax.scan(include, empty, jnp.stack(incoming))
     return ~reachable.any()
+
+
+def damp_messages(old, proposal, damp):
+    """Interpolate log weights on common support and adopt changed support exactly."""
+    common = log_support(old) & log_support(proposal)
+    mixed = damp * old + (1.0 - damp) * proposal
+    return jnp.where(common & jnp.isfinite(old) & jnp.isfinite(proposal), mixed, proposal)

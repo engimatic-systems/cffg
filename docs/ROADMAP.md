@@ -69,7 +69,7 @@ Wave 1 unifies solver truthfulness, online dynamics adaptation, and learner port
 
 | Joint | Design Rule |
 |---|---|
-| **Undamped Residual First** | `Engine.run` and `Colony.run` check $\|\mathcal{T}(\mu) - \mu\|_\infty$ before iterative box EP or loopy interior GFE land. |
+| **Undamped Residual First** | `Engine.run` and `Colony.run` verify the normalized undamped map and exact support on returned candidates. |
 | **One `FactorAxisMap`** | Studio parent permutation and structure-learning state edits share one port-to-axis registry in `cffg.core`. |
 | **Port-Conditioned Controls** | Applied actions enter `gaussian_affine` as port `DATA`, never by mutating `b <- b + B @ u` over `Learnables`. |
 | **Logical `ScopedAddress`** | `Learnables` keys by `(plate_path, factor_template, role)`, eliminating $O(N)$ tied-plate JSON bloat and surviving resizes. |
