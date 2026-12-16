@@ -237,7 +237,16 @@ def test_feedback_retry_keeps_evidence_identity_and_two_agents_are_independent(t
     assert_payload_equal(a.learnables.state_dict(), restored.learnables.state_dict())
     assert_payload_equal(before, b.learnables.state_dict())
     assert b.tick == 0
-    assert a.propose(preview).command == restored.propose(preview).command
+    # Learning one arm rotates its informative line. Ordinary BP cannot
+    # collapse the two ranges, even though the preview has a finite density.
+    for agent in (a, restored):
+        with pytest.raises(InferenceError) as refused:
+            agent.propose(preview)
+        assert refused.value.result.status is RunStatus.UNSUPPORTED
+        assert refused.value.result.failure.factor == "motion0"
+        assert agent._rng.bit_generator.state == rng_state
+    missing = {"goal": None}
+    assert a.propose(missing).command == restored.propose(missing).command
     assert a._rng.bit_generator.state == restored._rng.bit_generator.state
 
 
@@ -278,11 +287,14 @@ def test_longer_plan_and_both_restart_cuts_in_fresh_process(tmp_path):
     paths, _ = pair(tmp_path, habit=(.4, .6), horizon=10)
     agent = RollingAgent.from_gaussian_bundles(*paths, n_sweeps=160, select="sample", seed=91)
     first = {"goal": [.4]}
-    second = {"goal": [-.2]}
+    second = {"goal": None}
     first_decision = agent.propose(first)
     agent.checkpoint(tmp_path / "pending.npz")
     agent.observe(1, [.5], tick=0)
     agent.checkpoint(tmp_path / "committed.npz")
+    with pytest.raises(InferenceError) as incompatible:
+        agent.propose({"goal": [-.2]})
+    assert incompatible.value.result.status is RunStatus.UNSUPPORTED
     manual_plan = manual(agent.plan, agent.belief, second, agent.learnables, budget=160)
     expected = agent.propose(second)
     assert expected.free_energy == manual_plan.free_energies[-1]
