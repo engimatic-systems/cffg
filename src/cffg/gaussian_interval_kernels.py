@@ -1,11 +1,8 @@
 """Registered rank-one EP sites for hard bounds, preferences and range evidence."""
 
-import jax
-import jax.numpy as jnp
 import numpy as np
 
 from cffg.core.ir import FACTOR_TYPES
-from cffg.gaussian_interval import IntervalStatus, interval_moments
 from cffg.kernel_bindings import GaussianBinding, GaussianConditioning, ParameterSpec
 
 
@@ -31,12 +28,16 @@ def _bounds(value, dtype, *, preference=False):
 
 
 def validate_range(value, dimension):
+    import jax.numpy as jnp
+
     if dimension != 2:
         raise ValueError("range readings require two endpoints")
     return _bounds(value, jnp.asarray(0.).dtype)
 
 
 def _pack(template, members, resolved):
+    import jax.numpy as jnp
+
     bounds, axes, constants = [], [], []
     dtype = jnp.asarray(0.).dtype
     for name in members:
@@ -59,6 +60,9 @@ def _cavity(eta, precision, dims):
 
 
 def admission(eta, precision, params, dims, observed_role, observation, mask):
+    import jax
+    import jax.numpy as jnp
+
     from cffg.failure_facts import FailureReason
     from cffg.gaussian_readiness import InputReadiness, input_readiness
 
@@ -82,7 +86,10 @@ def results(eta, precision, params, dims, observed_role, observation, mask):
     H(cavity) - H(scalar cavity). Add it to the tilted scalar entropy for the
     local D15a contribution. The ordinary vector edge supplies the correction.
     """
+    import jax.numpy as jnp
+
     from cffg import gauss
+    from cffg.gaussian_interval import IntervalStatus, interval_moments
 
     h, j = _cavity(eta, precision, dims)
     axis = params["axis"]
@@ -134,6 +141,9 @@ def results(eta, precision, params, dims, observed_role, observation, mask):
 
 
 def message(*args):
+    import jax.numpy as jnp
+    from cffg.gaussian_interval import IntervalStatus
+
     from cffg.execution.contracts import ExecutionDelta
     from cffg.failure_facts import FailureReason
 

@@ -55,3 +55,7 @@ Use the same scalar moments for both and for box preferences on vector edges.
 **2026-12-16T06:28:41Z**
 
 Implemented the D15a scalar moments and three serialized potentials. Attach one MOMENT_MATCHING endpoint per coordinate, use equality branches for multiple restrictions. Intersect overlapping observations before projection. DATA endpoints are excluded from the latent Gaussian chart. Derivative checks caught nonfinite gradients at infinite bounds, now fixed. 135 kernel/codec/plate/doc checks passed. After final storage and invalid readout edits 22 interval and storage checks passed. Reusable example: uv run python examples/gaussian_interval.py /tmp/cffg-interval-example.cffgz (confirmed float32 FE 1.15691996). Continue combined suite at the coupled qualification tip. No evidence bound for multiple EP sites.
+
+**2026-12-16T06:50:45Z**
+
+The combined gate exposed two runtime import violations. Moved numerical imports out of factor registration. Core, compiled-value and interval checks now pass (53 tests). See the coupled branch for the full rerun.
