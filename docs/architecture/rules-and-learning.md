@@ -129,7 +129,7 @@ offset against independent two-step simplex enumeration on fixed-$A$ joint bound
 
 ### Continuous and Hybrid v2 Boundaries (`agent.version = 2`)
 
-`RollingAgent.from_gaussian_bundles` carries **one proper joint Gaussian**
+`RollingAgent.from_gaussian_bundles` by default carries **one proper joint Gaussian**
 `(mean (d,), cov (d, d))` between a planning `.cffgz` and a one-step perception `.cffgz`,
 preserving state/disturbance cross-covariances via `Engine.gaussian_marginal` and validated
 member writes:
@@ -137,7 +137,7 @@ member writes:
 | Window | Continuous control (`GaussianPlanSpec` / `GaussianFilterSpec`) | Categorical switch control (`HybridPlanSpec` / `HybridFilterSpec`) |
 |---|---|---|
 | Planning | Reads ordered posterior mean indices from one Gaussian edge (e.g., control coordinates of an augmented state). | Reads normalized first-selector marginal via MAP tie-breaking or seeded categorical sampling while preserving exact zero support. |
-| Perception | `control_port` binds the actual affine input directly for joint MNIW learning. Fixed linear models can still use an external control matrix. | Binds executed action index to the filter's selector `DATA` port (known executed switch, enabling component-MNIW learning; hidden persistent boundary regimes are rejected). |
+| Perception | `control_port` binds the actual affine input directly for joint MNIW learning. Fixed linear models can still use an external control matrix. | Binds executed action index to the filter's selector `DATA` port (known executed switch, enabling component-MNIW learning). |
 
 Planning with preview at tick $t$ stages an idempotent pending proposal (either raising
 with diagnostics or holding the last *applied* command on solve failure). Committing
@@ -170,6 +170,16 @@ the existing sampling, learning and goal progress state. Use `planner="bp"`
 to continue version 2 or 3 selector checkpoints. Affine and interval EP windows
 retain ordinary inference. The one-step filter always conditions on the actual
 command and only observed sources advance the learner.
+
+### Hidden regimes and nonlinear transitions
+
+`RegimeSpec(prior, factorization, transition)` binds a categorical prior in both continuous windows. The plan carries $q(s)q(x|s)$ through a `gaussian_mixture` prior. The filter declares a square `matrix_cat` transition into the hidden selector of a switching Gaussian sensor. The separate affine input remains the known command. A registered neural or physical mean with a Taylor or sigma-point bead can transform the state before that input.
+
+For each supported transition $i$ to $j$, a conditioned engine run supplies $F_{ji}$ and posterior moments. Normalize $q_i T_{ji} \exp(-F_{ji})$ in log space. The conditional graph has unit mass on the selected transition. Its original mass enters once in this normalization. MNIW pools centered joint statistics weighted by these same probabilities, once per observed tick.
+
+`JOINT` uses an interacting multiple model (IMM) projection. Merge histories ending in $j$ using total covariance including the spread of their means. `MEAN_FIELD` further replaces all conditional moments with the global moments. Version 5 stores the projection, log weights and every conditional, including the state of a pending proposal. The transition work is quadratic in regime count with linear boundary storage.
+
+In the two-step scalar regression, the unmerged and merged histories give commands −0.083456 and −0.083912 under the same Gaussian planning projection. Enumerating the final action law as well gives −0.085387. The differences isolate the cost of merging from the planner’s additional projection.
 
 ## 5. Factored Rollout Lowering (`cffg.models.factored`)
 

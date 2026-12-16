@@ -79,7 +79,7 @@ Vision principles live in [docs/NORTH_STAR.md](docs/NORTH_STAR.md); wave details
 | Wave | Milestone Focus | Status |
 |---|---|---|
 | **Wave 0** | Tree MAP traceback, Tier-1 contract/Studio fixes, 1D in-graph Gaussian interval EP, hybrid partial-goal chains | In flight |
-| **Wave 1** | **Core Honesty + "Adaptive Robot" Gate** (undamped residuals, mask-honest observations, hidden-regime/nonlinear rolling, `gaussian_affine` motor learning, portable `ScopedAddress` `Learnables`) | Active / Next |
+| **Wave 1** | **Core Honesty + "Adaptive Robot" Gate** (undamped residuals, mask-honest observations, hidden-regime IMM and nonlinear rolling, `gaussian_affine` motor learning, portable `ScopedAddress` `Learnables`) | Active / Next |
 | **Wave 2** | **Compositional Depth** (interior-edge `P_SUBSTITUTION` with zero new goal types, multi-parent GFE, two-clock `Hierarchy` learning, incident-star structure operators, Studio contingent UI) | Queued |
 | **Wave 3** | **Cognitive Substrate** (vectorized `jax.vmap` `Colony` across GFE/adaptive/exact, SMC parameter particles, Sophisticated AIF & Theory of Mind) | Later horizon |
 

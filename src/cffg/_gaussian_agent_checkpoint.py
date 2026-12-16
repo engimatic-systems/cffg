@@ -6,7 +6,6 @@ import json
 import numpy as np
 
 from cffg.gaussian_agent import GaussianDecision, _Pending, _array, _moments
-from cffg.learn import Learnables
 from cffg.neural_artifacts import array_digest, write_artifact
 from cffg.runtime_types import FailureDiagnostic, RunStatus
 
@@ -48,6 +47,9 @@ def save(agent, path):
     if agent.planner != "bp":
         meta.update(version=4, planner=agent.planner, max_paths=agent.max_paths,
                     sweeps=agent._budget, selected=decision.planner if decision else None)
+    if agent._regime is not None:
+        meta.update(version=5, approximation=agent.approximation, filter_energy=agent.filter_energy)
+        arrays.update(agent._regime.current.arrays())
     if agent._progress is not None:
         meta["progress"] = agent._progress.state_dict()
         meta["last_progress"] = (
@@ -138,7 +140,7 @@ def _stage_pending(agent, meta, arrays, *, legacy):
     allowed = ("exact", "paired") if agent.planner == "auto" and not held else (agent.planner,)
     if selected not in allowed:
         raise ValueError("invalid pending solver for the configured planner")
-    decision = GaussianDecision(meta["tick"], command, energy, status, q, held, failure, selected)
+    decision = GaussianDecision(meta["tick"], command, energy, status, q, held, failure, selected, agent.approximation)
     return _Pending(preview, decision, feedback)
 
 
@@ -154,6 +156,8 @@ def restore(agent, path):
         arrays = {name: record[name] for name in fields - {"metadata"}}
     named = agent._progress is not None
     version = 4 if agent.planner != "bp" else (3 if named else 2)
+    if agent._regime is not None:
+        version = 5
     if (not isinstance(meta, dict) or type(meta.get("version")) is not int
             or meta["version"] != version or meta.get("identity") != agent._identity):
         raise ValueError("incompatible Gaussian agent checkpoint")
@@ -165,6 +169,14 @@ def restore(agent, path):
                 or meta.get("sweeps") != agent._budget):
             raise ValueError("incompatible hybrid planning configuration")
     expected_arrays = set(_BASE_ARRAYS)
+    if agent._regime is not None:
+        metadata.update({"approximation", "filter_energy"})
+        expected_arrays.update(agent._regime.current.arrays())
+        energy = meta.get("filter_energy")
+        if meta.get("approximation") != agent.approximation or (
+            energy is not None and (type(energy) is not float or not np.isfinite(energy))
+        ):
+            raise ValueError("incompatible regime projection or score")
     if legacy:
         if not agent._legacy:
             raise ValueError("incompatible legacy Gaussian agent checkpoint")
@@ -200,12 +212,15 @@ def restore(agent, path):
                 raise ValueError("incompatible prior Gaussian episode progress")
     learner, rng = agent.learnables, agent._rng
     if not legacy:
-        learner = Learnables.from_persistent_state(agent.filter, learner.initial_params, learner.params)
+        learner = learner.copy()
         learner.load_state_dict({
             key.removeprefix("learn:"): value for key, value in arrays.items() if key.startswith("learn:")
         }, exact=True)
         rng = _rng(meta["rng"])
     plan = agent._planning_engine(progress) if named else agent.plan
+    if agent._regime is not None:
+        agent._regime.current = agent._regime.restored(arrays, moments)
+    agent.filter_energy = meta.get("filter_energy")
     agent._moments, agent._applied, agent._pending = moments, applied, pending
     agent.learnables, agent._rng = learner, rng
     agent.plan, agent._progress, agent._last_progress = plan, progress, last_progress

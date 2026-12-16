@@ -1,6 +1,6 @@
 ---
 id: cff-0a1g
-status: open
+status: closed
 deps: [cff-czln, cff-94mg]
 links: []
 created: 2026-12-14T21:50:53Z
@@ -51,3 +51,9 @@ neural dynamics bundles that already plan in `Engine` (`2.1`).
   `current/legacy checkpoint` round-trips (rejecting mismatched boundary forms
   cleanly); `single-instance/vmap` is `N/A` for single-agent rolling wrappers,
   while underlying factor kernels remain `vmap`-compatible.
+
+## Notes
+
+**2026-12-16T09:00:50Z**
+
+Implemented declared JOINT IMM and MEAN_FIELD boundaries in the shared Gaussian/hybrid rolling adapter. Every supported old/new pair runs through Engine, then centered motor statistics pool once. Version 5 restores the mode-conditioned carry and projection. 32 focused and five slow tests passed across float32/64, ten dimensions, neural and cubic means, both nonlinear rules and overrides. Scalar two-step commands -0.083912 projected vs -0.083456 without history merge and -0.085387 for exact enumeration including control. Integration with EP bounds remains cff-ic9i. Docs and cycles passed.
