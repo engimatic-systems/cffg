@@ -1,0 +1,158 @@
+[← Back to Architecture Index](README.md)
+
+# Message Rules, Learnables, Plates, and Rolling Boundaries
+
+`cffg.rules` and `cffg.learn` implement the variational message/energy library and
+declarative blob-addressed parameter learning across discrete, Gaussian, and hybrid factor
+families. Compact plate grounding (`PlateSpec`), logical rolling-window contracts
+(`AgentSpec` and `agent.version = 2`), and factored rollout lowering
+(`cffg.models.factored`) construct multi-slice temporal and multi-entity models directly
+over these primitives.
+
+## 1. Message and Local Free-Energy Rule Library (`cffg.rules`)
+
+Every message update pairs with a matching node-local energy and entropy function;
+`ledger.make_belief_energy` sums those local terms with arena-derived interior
+edge-entropy corrections so global BFE/GFE always evaluates the true constrained Bethe
+Lagrangian.
+
+| Rule family | Scope & mathematical contract |
+|---|---|
+| Standard BP & VMP | Sum-product (and discrete max-product) BP plus mean-field VMP for `categorical`, `matrix_cat`, `dirichlet`, `transition_mixture` (Part I App. C), `equality`, `DELTA`, and conjugate scalar EF factors, dispatched via `FactorKernel` bindings. |
+| Goal-observation GFE (Part II Fig. 5) | Conjugate Dirichlet message $\mu_1(c)$ to learned goal statistics; gauge-projected globalized Newton solve for the Corollary-1 backward state message $\mu_2(z)$; and explicit-key importance-sampled functional log-message $\mu_3(A)$ (`parameter_message=mu3_is_v1` $\to$ `cffg.mu3_is.v1`). |
+| Transition-mixture GFE (`GFE-TM`, D1) | P-substitution on `transition_mixture` yields dynamics curiosity via the Corollary-1 fixed point over the joint `(state, action)` simplex, emitting the predictive cavity on the substituted interior edge and omitting downstream Lagrange coupling in node energy. |
+| Hybrid GFE (D5) | P-substitution on `gaussian_mixture(_linear)` facing a Gaussian goal solves the selector fixed point, retains D3 continuous messages, and reports the collapse-entropy bound plus on-demand exact-channel sandwich diagnostics. |
+| Structured recurrence (D9) | Source-specific stick-breaking transitions coupled to a Gaussian drive via coordinate-optimal Pólya–Gamma / Jaakkola–Jordan `(source, destination)` pair potentials under flooding or mixed schedules. |
+
+## 2. Declared Learnables and Parameter Addressing (`cffg.learn`)
+
+```mermaid
+flowchart LR
+    PERC["Perception Engine Readouts (READOUTS)"] -->|"LearnableSpec.sources"| FOLD["Family.stats + Family.fold (Learnables)"]
+    FOLD -->|"accumulate / replace"| POST["Validated Posteriors & PersistentStateDescriptor"]
+    POST -->|"Learnables.write (Family.rollover / raw)"| TARGETS["Tied MemberAddress Targets (Perception + Planning)"]
+```
+
+Parameter learning is declared in `Template.learnables`, resolved by
+`resolution/addresses.py:resolve_learnables` into `LearnTarget` and `LearnPlan` records,
+and managed at runtime by `cffg.learn.Learnables` (`tests/test_learnables.py`):
+
+1. **Blob-set unit of learning**: `Arena.member_of[factor_name] -> MemberAddress` maps each
+   grounded factor's blob-backed roles to `ParameterAddress(role, blob, key, index, transform)`
+   where `transform` is `identity`, `probability_to_log`, or `covariance_to_precision`.
+   `cffg.set_params` validates serialized values, fans a blob/role write out to every tied
+   runtime row, and updates each stacked array once.
+2. **Typed `Family` protocol (`cffg.learn.FAMILIES`)**: Each registered `Family` declares
+   nine operations—`check` (compile-time admissibility), `stats` (engine readout $\to$
+   statistic), `fold` (statistic $\to$ posterior), `rollover` (posterior $\to$ inference
+   parameters), `raw` (posterior $\to$ raw counts target), `mean` (reporting readout),
+   `semantic_identity`, `parameter_forms`, and `persistent_parameters`.
+3. **Source restrictions (`LearnableSpec.sources`)**: Reading a parameter is not evidence.
+   `sources=None` pools every reader; a tuple restricts evidence to named perception/past
+   factors; `()` marks a read-only planning target (e.g., habit priors read across future
+   slices or planning `A` matrices receiving raw counts $\alpha$ while perception writes
+   $\mathbb{E}[\log \theta] = \psi(\alpha) - \psi(\alpha_0)$). Masked conditioned outputs
+   and exact-zero mixture components contribute exact zero evidence.
+4. **Hazard-discounted transitions (`LearnableSpec.change_hazard`, D1a)**: Compilation and
+   `set_params` enforce matching positive-support faces across planning and filtering
+   windows. `changing_learning.py` decays counts toward the immutable reset prior once per
+   physical update (including unobserved columns), `transition_change.py` projects mean and
+   total-variance columns on host and JAX, and planning GFE-TM slices read zero-count
+   forecast concentrations. Checkpoints bind the hazard and reset-prior digest.
+5. **Atomic cadence & persistence (`Learnables`, `learning_schema.py`)**: `accumulate` adds
+   a distinct trial to current posteriors; `replace` recomputes from immutable priors;
+   `write` installs point rollovers atomically (`hyperparameter_snapshot()` provides
+   diagnostic views). `Learnables.persistent_descriptors()` emits
+   `PersistentStateDescriptor`s recording `semantic_identity` (learning schema `1`,
+   included in `structure_hash`), logical targets, canonical `dtype.str`, and SHA-256
+   C-order byte digests without arena indices. `state_dict()` / `load_state_dict(exact=...)`
+   checks `__cffg_learning_manifest__` (`1.0.0`) and migrates legacy non-recurrence and D9
+   manifests (`RollingAgent.checkpoint` namespaces and delegates this manifest); `.cffgz`
+   schema `"2"` restores both priors and posteriors via `Learnables.from_persistent_state`.
+
+### Registered Conjugate & Semi-Conjugate Families (`cffg.learn.FAMILIES`)
+
+| Family & `semantic_identity` | Target factors & `READOUTS` | Sufficient statistics & inference rollover |
+|---|---|---|
+| `dirichlet` (`cffg.learning.dirichlet/1.0.0`) | `categorical` `[K]`, `matrix_cat` `[K_out, K_in]`, `transition_mixture` `[U, K', K]` (`Engine.node_beliefs`) | Accumulates posterior counts (exact on tree BP; factorized on VMP). Rollover writes mean-field-consistent $\mathbb{E}[\log \theta]$, never $\log \mathbb{E}[\theta]$. |
+| `niw` (`cffg.learning.niw/1.0.0`) & `mniw` (`cffg.learning.mniw/1.0.0`) | `gaussian`, `gaussian_linear` including conditioned outputs (`Engine.gaussian_node_stats(centered=True)`) | QR coefficient increment + squared residuals relative to prior (D4.2). Rollover writes inverse expected precision $\Psi / \nu$. Host `cffg.NIW` / `cffg.MNIW` also draw joint parameters via JAX-key-seeded NumPy PCG64. |
+| `component_mniw` (`cffg.learning.component-mniw/1.0.0`) & `component_niw` | `gaussian_mixture_linear`, `gaussian_mixture` (`Engine.gaussian_node_stats`) | Responsibility-weighted conditional/centered moments. Float32 arrays keep float32 iff directional increment rounding error $\le \sqrt{\varepsilon_{\text{f32}}}$ and positive definiteness holds; otherwise promoted to float64. |
+| `sqrt_mniw` & `component_sqrt_mniw` | Same Gaussian linear / mixture factors | Stores equilibrated upper QR root `lam_root` (float64 centered fold; correlation-unit Gram/Cholesky check within $\sqrt{\varepsilon}$; root-based joint sampling). |
+| `pg_weights` (`cffg.recurrence.d9-structured-pair/1.0.0`) | `recurrence_link` (`Engine.recurrence_weight_stats`) | Pools additive `[R; r]` `linear` and `quadratic` Pólya–Gamma statistics into `conj.PGWeights` and rolls posterior means into point weights and offsets. |
+
+### Specialized and Non-Conjugate Parameter Learners
+
+| Module | Parameter estimation contract |
+|---|---|
+| `mixed_learning.py` | Batched mixed Gaussian + multi-head categorical bank updates (`MixedBank` compensated v3 vs. `RoundedBank` 7-field v2 via `as_rounded()` / `as_compensated()`; component lifecycle v1/v2 envelopes). Supports receiver-centered device merges with `NUMERICAL_RANGE` host rational-arithmetic fallback. |
+| `finite_hypotheses.FiniteHypotheses` | Exact log-space Bayes weight updates (`w + l - logsumexp(w + l)`) over fixed candidate parameter vectors scored via normalized Gaussian `DATA` equality-tap densities, with versioned numeric checkpoints. |
+| `static_parameter_particles.StaticParameterParticles` | Bounded continuous beta–Gaussian SMC (D6d): vmapped registered mean evaluations, host stratified resampling, and fixed Metropolis kernels replaying chronological history inside geometrically growing buffers. |
+| `frame_regression.py` & `rollout_planning.py` | `score_pixels` and `fit_frame` run per-slot appearance regression over fractional pixel assignments; `sample_action_sequences` executes immutable parameter snapshots across action sequences with stable per-(policy, sample, step) keys. |
+| `experiments/axiom_*` | Object-centric learning suite: `axiom_spatial.py` & `axiom_slots.py` (pixel-slot assignment, Gaussian position updates, worst-pixel birth), `axiom_evidence.release_view` & `axiom_reduction.reduce_interactions` (shared covariance repair and 500-action synthetic merge scoring), `axiom_observation.py` & `axiom_tracking.py` (foreground/visibility-masked updates and read-only `Scene.identity_beliefs()`). |
+
+## 3. Compact Plates and Scoped Grounding (`PlateSpec`, `PlateGrid`)
+
+`PlateGrid` indexes copies in row-major order (last coordinate fastest, bounded to signed
+`int64` copy counts; `tests/test_plates.py`). After validating the compact source, the
+compiler resolves inner `Chain` connections (`(N // L) * max(L - k, 0)` bonds per axis of
+length $L$, offset $k$) and `Broadcast` hubs ($N - 1$ ternary equalities + $N - 1$ edges)
+once, laying out concrete addresses in lexical expansion order matching
+`resource_analysis.state_storage` and preallocation estimation.
+
+`PlateSpec.shared_scope` bumps Template JSON to schema `1.1` (`expand_plates(model)` emits
+flat schema-`1` JSON for older readers). Tied blobs and posteriors resolve under
+`shared_scope`, whereas private inner owners carry enclosing plate names and coordinates
+(`{index}` on flat disk paths; `{index:0}`, `{index:1}` per level inside `.cffgz` archives).
+
+## 4. Rolling Window Contracts (`AgentSpec` and v2 Continuous/Hybrid Boundaries)
+
+### Discrete `AgentSpec` and `BeliefBinding`
+
+`RollingAgent` consumes only logical `AgentSpec` bindings—never convention-based variable
+names (`RollingAgent.belief` remains an exact alias only for single-block models). Each
+`BeliefBinding` declares either:
+
+- **`BoundaryFactorization.JOINT`**: carries one correlated categorical joint over all
+  named blocks across filtering, checkpointing, and next-window prior injection.
+- **`BoundaryFactorization.MEAN_FIELD`**: carries per-block marginals, requiring the
+  template to anchor explicit `MEAN_FIELD` node constraints (such as neutral `[1, K]`
+  `matrix_cat` boundary markers facing singleton categoricals that contribute zero net FE).
+
+`tests/test_constraint_flip.py` verifies exact action posteriors, filter posteriors,
+carried boundaries, and the derived $-\log p(x_1 \mid u_1, d_0)$ conditioned-past ledger
+offset against independent two-step simplex enumeration on fixed-$A$ joint boundaries.
+
+### Continuous and Hybrid v2 Boundaries (`agent.version = 2`)
+
+`RollingAgent.from_gaussian_bundles` carries **one proper joint Gaussian**
+`(mean (d,), cov (d, d))` between a planning `.cffgz` and a one-step perception `.cffgz`,
+preserving state/disturbance cross-covariances via `Engine.gaussian_marginal` and validated
+member writes:
+
+| Window | Continuous control (`GaussianPlanSpec` / `GaussianFilterSpec`) | Categorical switch control (`HybridPlanSpec` / `HybridFilterSpec`) |
+|---|---|---|
+| Planning | Reads ordered posterior mean indices from one Gaussian edge (e.g., control coordinates of an augmented state). | Reads normalized first-selector marginal via MAP tie-breaking or seeded categorical sampling while preserving exact zero support. |
+| Perception | Writes effective affine offset `b + B @ applied` from fixed base offset `b` and control matrix `B`. | Binds executed action index to the filter's selector `DATA` port (known executed switch, enabling component-MNIW learning; hidden persistent boundary regimes are rejected). |
+
+Planning with preview at tick $t$ stages an idempotent pending proposal (either raising
+with diagnostics or holding the last *applied* command on solve failure). Committing
+`(t, applied, obs_{t+1})` runs one-step filtering, updates per-transition learnables
+(skipping learning on fully missing observations), and advances belief, learning, and tick
+together while leaving failed filter/learning attempts retry-safe. Version-2 `.npz`
+controller envelopes bind both window structure hashes, fixed priors/`B`, learning state,
+RNG, and any pending proposal/feedback before atomic restore (object-centric AXIOM episodes
+compose additional slot/reduction snapshots outside `RollingAgent`).
+
+## 5. Factored Rollout Lowering (`cffg.models.factored`)
+
+`build_factored_rollout` lowers multi-block declarations (`StateBlockSpec`, `CouplingSpec`,
+`ObservationSpec`) into standard IR with zero compiler special cases:
+
+1. **Cartesian selector products**: C-order products (`[P₁, ..., Pₙ, U, K', K]`, flattening
+   `[P₁, ..., Pₙ, U]` into the selector axis) lower into left-deep chains of deterministic,
+   exact-zero `transition_mixture` multipliers (`out = left * K_right + right`).
+2. **Degree-two FFG wiring**: Every logical net with more than two endpoints lowers into a
+   minimum-depth balanced tree of ternary `equality` factors.
+3. **Epistemic dynamics tying**: Blocks with `epistemic_b` and `transition_counts` tie raw
+   Dirichlet counts on future P-substituted GFE-TM slices with expected-log parameters on
+   perception slices under one past-sourced `LearnableSpec`.

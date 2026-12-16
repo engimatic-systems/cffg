@@ -1,0 +1,357 @@
+"""Validate documentation layout, line budgets, links, facades, and ticket badges.
+
+Usage:
+  uv run python tools/check_docs.py
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+import re
+import sys
+
+import cffg
+import cffg.core
+import cffg.models
+import cffg.viz
+
+
+REPO = Path(__file__).resolve().parents[1]
+
+ROOT_BUDGETS: dict[str, int] = {
+    "AGENTS.md": 300,
+    "README.md": 200,
+    "docs/NORTH_STAR.md": 220,
+    "docs/ROADMAP.md": 250,
+    "docs/CAPABILITIES.md": 260,
+    "docs/LIMITATIONS.md": 260,
+    "docs/READING.md": 160,
+}
+
+DIR_BUDGETS: dict[str, int] = {
+    "docs/guides": 420,
+    "docs/architecture": 750,
+    "docs/derivations": 600,
+}
+
+EXEMPT_TOP_DIRS = {
+    ".git",
+    ".venv",
+    ".tickets",
+    ".pytest_cache",
+    ".ruff_cache",
+    "node_modules",
+    "notes",
+}
+
+EXAMPLES = {
+    "examples/bounded_coolant.py",
+    "examples/continuous_control.py",
+    "examples/cstr_planning.py",
+    "examples/discrete_agent.py",
+    "examples/discrete_rollout.py",
+    "examples/exponential_family.py",
+    "examples/finite_hypotheses.py",
+    "examples/hard_constraint.py",
+    "examples/hybrid_control.py",
+    "examples/hybrid_rslds.py",
+    "examples/joint_gaussian_draws.py",
+    "examples/learning_bundle.py",
+    "examples/linear_gaussian.py",
+    "examples/nonlinear_gaussian.py",
+    "examples/physical_mean_training.py",
+    "examples/static_parameter_particles.py",
+}
+
+
+def find_repo_markdown(repo: Path = REPO) -> list[Path]:
+    files: list[Path] = []
+    for path in sorted(repo.rglob("*.md")):
+        rel = path.relative_to(repo)
+        if rel.parts[0] in EXEMPT_TOP_DIRS:
+            continue
+        if len(rel.parts) >= 2 and rel.parts[:2] == ("docs", "todo-notes"):
+            continue
+        files.append(path)
+    return files
+
+
+def check_layout_and_budgets(repo: Path = REPO) -> list[str]:
+    errors: list[str] = []
+    for rel_str in ROOT_BUDGETS:
+        if not (repo / rel_str).is_file():
+            errors.append(f"Missing required canonical document: {rel_str}")
+
+    for dir_rel in DIR_BUDGETS:
+        dir_path = repo / dir_rel
+        if not dir_path.is_dir() or not any(dir_path.glob("*.md")):
+            errors.append(f"Missing or empty documentation directory: {dir_rel}/")
+
+    for path in find_repo_markdown(repo):
+        rel_str = path.relative_to(repo).as_posix()
+        parent_str = path.parent.relative_to(repo).as_posix()
+        line_count = len(path.read_text().splitlines())
+        if rel_str in ROOT_BUDGETS:
+            limit = ROOT_BUDGETS[rel_str]
+            if line_count > limit:
+                errors.append(f"{rel_str}: {line_count} lines exceeds budget of {limit}")
+        elif parent_str in DIR_BUDGETS:
+            limit = DIR_BUDGETS[parent_str]
+            if line_count > limit:
+                errors.append(f"{rel_str}: {line_count} lines exceeds {parent_str}/ budget of {limit}")
+        else:
+            errors.append(f"Unsanctioned markdown path: {rel_str}")
+
+    # Every file inside docs/guides, docs/architecture, docs/derivations must be indexed.
+    readme_text = (repo / "README.md").read_text() if (repo / "README.md").is_file() else ""
+    for dir_rel in ("docs/architecture", "docs/derivations"):
+        index_path = repo / dir_rel / "README.md"
+        if not index_path.is_file():
+            errors.append(f"Missing index file: {dir_rel}/README.md")
+            continue
+        index_text = index_path.read_text()
+        for member in sorted((repo / dir_rel).glob("*.md")):
+            if member.name == "README.md":
+                continue
+            if member.name not in index_text:
+                errors.append(f"{dir_rel}/{member.name} is not linked in {dir_rel}/README.md")
+
+    guides_dir = repo / "docs" / "guides"
+    if guides_dir.is_dir():
+        for guide in sorted(guides_dir.glob("*.md")):
+            if guide.name == "README.md":
+                continue
+            if f"docs/guides/{guide.name}" not in readme_text:
+                errors.append(f"docs/guides/{guide.name} is not linked from root README.md")
+
+    return errors
+
+
+def heading_anchors(path: Path) -> set[str]:
+    anchors: set[str] = set()
+    in_fence = False
+    for line in path.read_text().splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith(("```", "~~~")):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        match = re.match(r"^#{1,6}\s+(.+)$", line)
+        if match:
+            raw = match.group(1).strip()
+            slug = re.sub(r"[^a-z0-9 _-]", "", raw.lower()).replace(" ", "-")
+            anchors.add(re.sub(r"-+", "-", slug))
+    return anchors
+
+
+def _strip_fences(text: str) -> str:
+    out: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            out.append(line)
+    cleaned = "\n".join(out)
+    # Strip display/inline LaTeX math and inline code spans so expressions like
+    # `$\bar{B}_u[z', z](\log q_w)$` are not mistaken for markdown links.
+    cleaned = re.sub(r"\$\$.*?\$\$", "", cleaned, flags=re.DOTALL)
+    cleaned = re.sub(r"`[^`\n]+`", "", cleaned)
+    cleaned = re.sub(r"\$[^$\n]+\$", "", cleaned)
+    return cleaned
+
+
+def check_links_and_examples(repo: Path = REPO) -> list[str]:
+    errors: list[str] = []
+    linked_examples: set[str] = set()
+    md_files = find_repo_markdown(repo)
+    bench_dir = repo / "notes" / "benchmarks"
+    if bench_dir.is_dir():
+        md_files.extend(sorted(bench_dir.glob("*.md")))
+
+    anchor_cache: dict[Path, set[str]] = {}
+    link_pattern = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+
+    for doc in md_files:
+        rel_doc = doc.relative_to(repo).as_posix()
+        prose = _strip_fences(doc.read_text())
+        if rel_doc != "AGENTS.md" and "agent-share" in prose:
+            # Allow literal CLI output description only in 07-studio.md if needed, never links.
+            for dest in link_pattern.findall(prose):
+                if "agent-share" in dest:
+                    errors.append(f"{rel_doc}: forbidden link into agent-share ({dest})")
+
+        for raw_dest in link_pattern.findall(prose):
+            dest = raw_dest.strip().split()[0]
+            if dest.startswith(("http://", "https://", "mailto:")):
+                continue
+            target_part, _, fragment = dest.partition("#")
+            target_path = doc if not target_part else (doc.parent / target_part).resolve()
+            if not target_path.exists():
+                errors.append(f"{rel_doc}: broken link {dest!r}")
+                continue
+            try:
+                target_rel = target_path.relative_to(repo.resolve()).as_posix()
+            except ValueError:
+                errors.append(f"{rel_doc}: link escapes repository ({dest!r})")
+                continue
+            if target_rel.startswith("examples/") and target_rel.endswith(".py"):
+                linked_examples.add(target_rel)
+            if fragment and target_path.suffix == ".md":
+                anchors = anchor_cache.setdefault(target_path, heading_anchors(target_path))
+                if fragment not in anchors:
+                    errors.append(f"{rel_doc}: missing anchor #{fragment} in {target_rel}")
+
+    missing_examples = sorted(EXAMPLES - linked_examples)
+    if missing_examples:
+        errors.append(f"Runnable examples not linked from documentation: {missing_examples}")
+    return errors
+
+
+def _marked(text: str, name: str) -> str:
+    start = f"<!-- {name}:start -->"
+    end = f"<!-- {name}:end -->"
+    if text.count(start) != 1 or text.count(end) != 1:
+        raise ValueError(f"Expected unique marker {name!r}")
+    return text.split(start, 1)[1].split(end, 1)[0]
+
+
+def _symbols(text: str, name: str) -> list[str]:
+    return re.findall(r"`([A-Za-z_][A-Za-z0-9_]*)`", _marked(text, name))
+
+
+def check_quickstart_and_vocabularies(repo: Path = REPO) -> list[str]:
+    errors: list[str] = []
+    readme = (repo / "README.md").read_text()
+    for required in (
+        "uv init --python 3.12",
+        "uv add --editable ../cffg",
+        "uv run python -c 'import cffg;",
+    ):
+        if required not in readme:
+            errors.append(f"README.md missing installation line: {required!r}")
+    if "\n[tool.uv.sources]\n" in readme:
+        errors.append("README.md should not include hand-written [tool.uv.sources]")
+
+    try:
+        marked = _marked(readme, "executable-quickstart")
+        source = marked.split("```python", 1)[1].split("```", 1)[0]
+        syntax = ast.parse(source)
+        imports = [node for node in ast.walk(syntax) if isinstance(node, ast.ImportFrom)]
+        if not imports or not all(node.module == "cffg" for node in imports):
+            errors.append("Quickstart must import exclusively from top-level `cffg`")
+        for node in imports:
+            for alias in node.names:
+                if alias.name not in cffg.__all__:
+                    errors.append(f"Quickstart imports non-facade symbol {alias.name!r}")
+        if ".require_converged()" not in source or "objective_contract" not in source:
+            errors.append("Quickstart must demonstrate .require_converged() and objective_contract")
+    except Exception as exc:
+        errors.append(f"README.md executable-quickstart invalid: {exc}")
+
+    cap_path = repo / "docs" / "CAPABILITIES.md"
+    if not cap_path.is_file():
+        errors.append("Missing docs/CAPABILITIES.md")
+        return errors
+    cap_text = cap_path.read_text()
+
+    for factor in cffg.core.FACTOR_TYPES:
+        if f"`{factor}`" not in cap_text:
+            errors.append(f"docs/CAPABILITIES.md missing built-in factor `{factor}`")
+    for constraint in cffg.core.ConstraintKind:
+        if f"`{constraint.value}`" not in cap_text:
+            errors.append(f"docs/CAPABILITIES.md missing ConstraintKind `{constraint.value}`")
+
+    expected_facades = {
+        "facade-cffg": cffg.__all__,
+        "facade-core": cffg.core.__all__,
+        "facade-models": cffg.models.__all__,
+        "facade-viz": cffg.viz.__all__,
+    }
+    for marker, runtime_exports in expected_facades.items():
+        try:
+            documented = _symbols(cap_text, marker)
+            if documented != list(runtime_exports):
+                errors.append(
+                    f"docs/CAPABILITIES.md {marker} mismatch: documented={documented!r} != runtime={list(runtime_exports)!r}"
+                )
+        except ValueError as exc:
+            errors.append(f"docs/CAPABILITIES.md: {exc}")
+
+    return errors
+
+
+def check_open_ticket_badges(repo: Path = REPO) -> list[str]:
+    errors: list[str] = []
+    tickets_dir = repo / ".tickets"
+    if not tickets_dir.is_dir():
+        return errors
+
+    ticket_status: dict[str, str] = {}
+    for ticket_file in tickets_dir.glob("*.md"):
+        m = re.search(r"^status:\s*(\S+)", ticket_file.read_text(), re.MULTILINE)
+        if m:
+            ticket_status[ticket_file.stem] = m.group(1)
+
+    # Lines bearing 🚧 in CAPABILITIES.md, LIMITATIONS.md, or ROADMAP.md must not cite closed tickets.
+    ticket_re = re.compile(r"`([a-z][a-z0-9]{1,6}-[a-z0-9]{4})`")
+    for rel in ("docs/CAPABILITIES.md", "docs/LIMITATIONS.md", "docs/ROADMAP.md"):
+        path = repo / rel
+        if not path.is_file():
+            continue
+        for lineno, line in enumerate(path.read_text().splitlines(), start=1):
+            if "🚧" not in line:
+                continue
+            for tid in ticket_re.findall(line):
+                if tid not in ticket_status:
+                    errors.append(f"{rel}:{lineno}: unknown ticket `{tid}` on active-gap row")
+                elif ticket_status[tid] == "closed":
+                    errors.append(
+                        f"{rel}:{lineno}: ticket `{tid}` is closed in .tickets/ — update 🚧 status badge"
+                    )
+    return errors
+
+
+def check_svg_assets(repo: Path = REPO) -> list[str]:
+    from render_doc_diagrams import render_all
+
+    errors: list[str] = []
+    assets_dir = repo / "docs" / "assets"
+    for name, expected_svg in render_all().items():
+        path = assets_dir / name
+        if not path.is_file():
+            errors.append(f"Missing SVG diagram: docs/assets/{name}")
+        elif path.read_text() != expected_svg:
+            errors.append(
+                f"Stale SVG diagram: docs/assets/{name} (re-run tools/render_doc_diagrams.py)"
+            )
+    return errors
+
+
+def run_all_checks(repo: Path = REPO) -> list[str]:
+    sys.path.insert(0, str(repo / "tools"))
+    errors: list[str] = []
+    errors.extend(check_layout_and_budgets(repo))
+    errors.extend(check_links_and_examples(repo))
+    if (repo / "README.md").is_file() and (repo / "docs" / "CAPABILITIES.md").is_file():
+        errors.extend(check_quickstart_and_vocabularies(repo))
+    errors.extend(check_open_ticket_badges(repo))
+    errors.extend(check_svg_assets(repo))
+    return errors
+
+
+def main() -> int:
+    errors = run_all_checks(REPO)
+    if errors:
+        for err in errors:
+            print(f"DOC CHECK FAILED: {err}", file=sys.stderr)
+        return 1
+    print("All documentation layout, budget, link, vocabulary, ticket, and SVG checks passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,12 @@
+# Benchmark and Qualification Receipts
+
+Historical empirical studies, preregistered readiness tables, and hardware-specific timing medians relocated out of user-facing docs so `README.md`, `docs/CAPABILITIES.md`, and `docs/LIMITATIONS.md` stay concise.
+
+| Study Note | Scope | Key Reproducers / Artifacts |
+|---|---|---|
+| [changing-corridor.md](changing-corridor.md) | Preregistered changing-transition warmup readiness & exact reset-history replay | `tools/changing_corridor_exact_replay.py`, `notes/changing-corridor-readiness/` |
+| [cstr-runtime.md](cstr-runtime.md) | CSTR nonlinear RK4 envelope, bounded coolant fixture, and directed-chain M2 Max speedups | `tools/cstr_runtime_fixture.py`, `tools/benchmark_adaptive_runtime.py` |
+| [gaussian-and-hybrid-studies.md](gaussian-and-hybrid-studies.md) | Float32 equality-cavity certification, partial-goal hybrid cliques, SquareRootMNIW & two-word checkpoints | `tests/test_first_order_precision.py`, `tests/test_square_root_mniw.py` |
+| [schedules-and-colony.md](schedules-and-colony.md) | `H=5..25` corridor sweep depth, 32-member Colony throughput, and fused `T=256` HMM scan | `tools/benchmark_ordinary_iteration.py`, `tools/benchmark_hmm_scan.py` |
+| [rslds-and-scale-validation.md](rslds-and-scale-validation.md) | 784-leaf broadcast tree scaling, `T=10,000` NASCAR validation, and balanced-tree vs. decision-list rSLDS fits | `tools/rslds_topology_protocol.json`, `notes/rslds-topology-comparison/` |
+| [mixed-learning-and-studies.md](mixed-learning-and-studies.md) | Compensated vs. rounded `MixedBank` timings, CPU thread-pool scaling, AXIOM & navigation study scripts | `tools/axiom/mixed_learning_speed.py`, `tools/navigation/` |

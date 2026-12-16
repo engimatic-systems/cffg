@@ -1,0 +1,121 @@
+# Capabilities & Public Surface
+
+Legend: `✅ Full` · `〰️ Approximate / Partial` · `🚧 Planned` (tracked in [ROADMAP.md](ROADMAP.md)) · `⛔ N/A` (excluded by math or model scope).
+
+## 1. Support Across Runtime Surfaces
+
+A feature is end-to-end complete when it composes across `Engine`, `RollingAgent`, `Learnables`, `Goals`, `Colony`, and `Studio`:
+
+| Capability / Domain | `Engine` | `RollingAgent` | `Learnables` | `Goals` (BFE / GFE) | `Colony` | `Studio` | Free-Energy Semantics |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|---|
+| **Discrete tabular & factored** | ✅ | ✅ (🚧 `cff-czln` split guard) | ✅ Dirichlet | ✅ BFE + Fig. 5 GFE | ✅ BP / 〰️ GFE | ✅ | Exact $-\log p(y)$ on trees; Bethe / GFE on loops |
+| **Multi-parent discrete (`noisy_max`, `additive_logit`)** | ✅ | ✅ | 🚧 fixed blobs | ✅ BFE / 🚧 GFE (`cff-dft8`) | ✅ | ✅ | `noisy_max` exact on trees; `additive_logit` Hölder upper bound ([D19](derivations/D19-multiparent-categorical.md)) |
+| **Discrete CSP & MAP (`semiring="max"`)** | ✅ | ⛔ | ⛔ | ✅ BFE / MAP | ✅ / 🚧 tree (`ctmr-wqr8`) | ✅ | Exact tree $-\log Z$ or Viterbi `objective`; heuristic on loops |
+| **Contingent policy trees** | ✅ (`ContingentPlanner`) | 〰️ lookup / replan | ⛔ | ✅ expected loss | ⛔ | 🚧 (`cff-1710`) | Exact causal policy-tree preference loss ([D17](derivations/D17-contingent-policy-trees.md)) |
+| **Two-clock discrete `Hierarchy`** | ✅ (`Hierarchy`) | ✅ two-rate | 🚧 (`cff-03s5`) | 〰️ child goal stage | ⛔ | ⛔ | Exact two-rate joint boundary filter ([D16](derivations/D16-two-timescale-filtering.md)) |
+| **Linear-Gaussian (`gaussian`, `gaussian_linear`, `gaussian_affine`)** | ✅ | ✅ (🚧 motor learn `cff-tn98`) | ✅ NIW / MNIW (🚧 affine `cff-tn98`) | ✅ BFE (⛔ GFE: [D5](derivations/D05-hybrid-gfe-epistemics.md)) | ✅ | ✅ | Exact Kalman/RTS moments & $-\log p(y)$ on trees |
+| **Scalar exponential family (`gamma`, `beta`, Poisson/Bernoulli obs)** | ✅ | ⛔ | 🚧 registry (`cff-tn98`) | ⛔ | ✅ | ✅ | Exact conjugate natural-parameter tree BFE ([D2](derivations/D02-exponential-family-contract.md)) |
+| **Hybrid mixtures & rSLDS (`gaussian_mixture*`, `recurrence_link`)** | ✅ (`plan_hybrid`) | 🚧 hidden switch (`cff-0a1g`) | ✅ comp-NIW/MNIW, PG | 〰️ leaf GFE / 🚧 interior (`cff-toie`) | ✅ BP / 〰️ GFE | ✅ | Moment-matched mixtures ([D3](derivations/D03-gaussian-mixtures.md)) + PG/JJ bound ([D8](derivations/D08-polya-gamma-recurrence.md), [D9](derivations/D09-structured-categorical-recurrence.md)) |
+| **Nonlinear & neural Gaussian (`gaussian_nonlinear`)** | ✅ | 🚧 (`cff-0a1g`) | 〰️ `MeanTrainer` (🚧 online `cff-tn98`) | 〰️ BFE surrogate | 〰️ serial | ✅ | Local frozen-Gaussian surrogate ([D13](derivations/D13-adaptive-nonlinear-gaussian.md), [D14](derivations/D14-implicit-fixed-point-derivatives.md)) |
+| **Bounded Gaussian actions** | 〰️ 2D / CPU chain | 🚧 (`cgir-9sok`) | ⛔ | ✅ BFE | 🚧 (`cgir-01n4`) | 🚧 (`cgir-9sok`) | Truncated-Gaussian moments ([D15](derivations/D15-bounded-actuator-planning.md); multi-step EP in `cgir-zmb5`) |
+| **Exact interval activations (`interval_*`)** | ✅ | ⛔ | ⛔ | ✅ piecewise | ✅ | 🚧 (`cmw34-mxyy`) | Exact sum-product on interval forests ([D13a](derivations/D13a-exact-interval-activations.md)) |
+| **Compact plates & `.cffgz` bundles** | ✅ | 🚧 learner ingest (`cff-zndo`) | 🚧 resize/O(1) (`cff-zndo`) | 〰️ expand first | 🚧 (`cff-zndo`) | 🚧 nested (`cff-1710`) | Preserves graph structure + schema-2 priors & posteriors |
+| **Structure operators & held-out search** | ✅ | ⛔ | 🚧 count carry (`cff-m3xj`) | ⛔ | ✅ grouped | ✅ preview/apply | Held-out Bethe ranking (🚧 sequential carry `cff-m3xj`) |
+
+---
+
+## 2. Built-In Factor Vocabulary (26 Factors)
+
+| Family | Factor Type | Glyph | Roles & Parameters | Notes |
+|---|---|:---:|---|---|
+| **Discrete** | `categorical` | `Cat` | `out`; `statistic` | Unary discrete prior or preference potential |
+| **Discrete** | `matrix_cat` | `T` | `in, out`; `matrix` (edge or blob) | Conditional CPT; supports Dirichlet VMP & Fig. 5 GFE |
+| **Discrete** | `transition_mixture` | `TM` | `in, ctrl, out`; `matrices` | Action-selected state transition; supports `epistemic_b` ([D1](derivations/D01-dynamics-curiosity.md)) |
+| **Discrete** | `noisy_max` | `Max` | `out, x0..xn`; `leak, causes` | Independent ordinal causes / Noisy-OR; exact on trees ([D19](derivations/D19-multiparent-categorical.md)) |
+| **Discrete** | `additive_logit` | `Σℓ` | `out, x0..xn`; `bias, weights` | Multi-parent softmax via Hölder lower bound ([D19](derivations/D19-multiparent-categorical.md)) |
+| **Discrete** | `dirichlet` | `Dir` | `out`; `alpha` | Conjugate prior edge for `matrix_cat` and learned goals ([D6a](derivations/D06a-vmp-dirichlet-edges.md), [D6c](derivations/D06c-learned-goal-mu1.md)) |
+| **Any** | `equality` | `=` | `x0, x1, x2` | Copies a discrete, Gaussian, or interval variable across branches |
+| **Constraint** | `alldifferent` | `!=` | `x0..xn` ($n, K \le 10$) | Exact bitmask-permanent DP indicator messages & energy |
+| **Constraint** | `exactly_k` | `Σk` | `x0..xn`; `k` | Exact cardinality indicator ($k$ active inputs) |
+| **Constraint** | `at_most_k` | `≤k` | `x0..xn`; `k` | Exact upper-bound count indicator ($\le k$ active inputs) |
+| **Constraint** | `table` | `tab` | `x0..xn`; `tuples` | Allowed-tuple indicator (also masks `gaussian_mixture*` selectors) |
+| **Gaussian** | `gaussian` | `𝒩` | `out`; `mean, cov` | Multivariate Gaussian prior/target in information form |
+| **Gaussian** | `gaussian_linear` | `𝒩A` | `in, out`; `matrix, offset, cov` | Single-parent affine conditional $y = Ax + b + \epsilon$ |
+| **Gaussian** | `gaussian_affine` | `𝒩Σ` | `out, x0..xn`; `matrix, offset, cov` | Multi-parent affine conditional $y = b + \sum_j A_j x_j + \epsilon$ ([D20](derivations/D20-multiparent-gaussian-affine.md)) |
+| **Gaussian** | `gaussian_nonlinear` | `𝒩g` | `in, out`; `cov` + `FunctionSpec` | Taylor or sigma-point positive-noise conditional ([D13](derivations/D13-adaptive-nonlinear-gaussian.md)) |
+| **Exp. Family** | `gamma` | `Γ` | `out`; `shape, rate` | Scalar positive-rate prior ([D2](derivations/D02-exponential-family-contract.md)) |
+| **Exp. Family** | `beta` | `β` | `out`; `alpha, beta` | Scalar $[0, 1]$ probability prior ([D2](derivations/D02-exponential-family-contract.md)) |
+| **Exp. Family** | `poisson_obs` | `Poi` | `rate, obs` (`DATA` leaf) | Conjugate Gamma–Poisson observation factor |
+| **Exp. Family** | `bernoulli_obs` | `Ber` | `prob, obs` (`DATA` leaf) | Conjugate Beta–Bernoulli observation factor |
+| **Hybrid** | `gaussian_mixture` | `𝒩M` | `selector, out`; `means, covs` | Discrete-selected Gaussian emission/prior ([D3](derivations/D03-gaussian-mixtures.md), [D5](derivations/D05-hybrid-gfe-epistemics.md)) |
+| **Hybrid** | `gaussian_mixture_linear` | `𝒩MA` | `in, selector, out`; `matrices, offsets, covs` | Switching linear dynamics $x_t \sim \mathcal{N}(A_s x_{t-1} + b_s, Q_s)$ ([D3](derivations/D03-gaussian-mixtures.md)) |
+| **Hybrid** | `gaussian_affine_mixture` | `𝒩MΣ` | `out, x0.., s0..`; transforms & component moments | Multi-parent affine Gaussian with discrete selector offsets ([D20](derivations/D20-multiparent-gaussian-affine.md)) |
+| **Hybrid** | `recurrence_link` | `Rσ` | `in, drive, out`; `weights, offsets` (+ `RecurrenceTree`) | Stick-breaking logistic regime transition driven by Gaussian state ([D8](derivations/D08-polya-gamma-recurrence.md), [D9](derivations/D09-structured-categorical-recurrence.md)) |
+| **Hybrid** | `gaussian_prec` | `𝒩τ` | `out, prec`; `mean` | Univariate Gaussian with Gamma precision VMP edge ([D4](derivations/D04-gaussian-conjugate-learning.md)) |
+| **Interval** | `interval_potential` | `φ` | `out`; `lower, upper, log_height, count, tails` | Piecewise-constant disjoint cell potential ([D13a](derivations/D13a-exact-interval-activations.md)) |
+| **Interval** | `interval_activation` | `f` | `in, out`; `knot, offset, left, right` | Exact zero-noise invertible two-slope coordinatewise map ([D13a](derivations/D13a-exact-interval-activations.md)) |
+
+---
+
+## 3. Variational Constraints (`ConstraintKind`)
+
+| Kind | Target | Diagram Bead | Effect |
+|---|---|---|---|
+| `delta` | Discrete variable | On-wire `∂` | Projects edge marginal to argmax point mass during hardening sweeps (MAP actions) |
+| `mean_field` | Factor node | Per-edge circles | Factorizes $q_a$ into product of edge beliefs (selects VMP / Dirichlet-VMP) |
+| `p_substitution` | Factor + `substituted_role` | Square bead | Substitutes $p(x \mid \text{rest})$ for $q(x)$ locally, yielding epistemic GFE ([D1](derivations/D01-dynamics-curiosity.md), [D5](derivations/D05-hybrid-gfe-epistemics.md)) |
+| `moment_matching` | Factor + `(role, projection)` | `𝔼` + dashed wire | Projects continuous endpoint onto `gaussian_first_second` moments ([D13](derivations/D13-adaptive-nonlinear-gaussian.md)) |
+
+---
+
+## 4. Readouts & Runnable Examples (`examples/`)
+
+| Domain | `Engine` Readouts | Runnable Scripts |
+|---|---|---|
+| **Discrete & LAIF** | `marginals`, `node_beliefs`, `eig`, `fe_breakdown`, `dirichlet_marginals`, `goal_marginals`, `goal_prior_updates` | [discrete_agent.py](../examples/discrete_agent.py), [discrete_rollout.py](../examples/discrete_rollout.py) |
+| **CSP & MAP** | `marginals`, `bfe` (sum); `decode`, `objective` (max) | [hard_constraint.py](../examples/hard_constraint.py) |
+| **Linear & Controlled Gaussian** | `gaussian_marginals`, `gaussian_marginal`, `gaussian_node_stats` | [linear_gaussian.py](../examples/linear_gaussian.py), [continuous_control.py](../examples/continuous_control.py), [bounded_coolant.py](../examples/bounded_coolant.py) |
+| **Exponential Family** | `ef_marginals` (check `.proper`), `bfe` | [exponential_family.py](../examples/exponential_family.py) |
+| **Hybrid & rSLDS** | `marginals`, `gaussian_marginals`, `plan_hybrid`, `gaussian_mixture_predictives`, `recurrence_pair_beliefs`, `recurrence_weight_stats`, `hybrid_gfe_diagnostics` | [hybrid_rslds.py](../examples/hybrid_rslds.py), [hybrid_control.py](../examples/hybrid_control.py) |
+| **Nonlinear & Neural** | `gaussian_marginals`, `objective_contract`, `objective_metadata` | [nonlinear_gaussian.py](../examples/nonlinear_gaussian.py), [cstr_planning.py](../examples/cstr_planning.py), [physical_mean_training.py](../examples/physical_mean_training.py) |
+| **Learning & Parameter Banks** | `Learnables`, `NIW`/`MNIW.sample`, `FiniteHypotheses`, `StaticParameterParticles` | [learning_bundle.py](../examples/learning_bundle.py), [joint_gaussian_draws.py](../examples/joint_gaussian_draws.py), [finite_hypotheses.py](../examples/finite_hypotheses.py), [static_parameter_particles.py](../examples/static_parameter_particles.py) |
+
+---
+
+## 5. Package Facade Exports
+
+<details>
+<summary><code>cffg</code> — top-level runtime and extension exports (43)</summary>
+
+<!-- facade-cffg:start -->
+`CapacitySpec`, `CorridorEnv`, `DiscreteBinding`, `DiscreteMode`, `EFBinding`, `Engine`, `FactorKernel`, `FailureDiagnostic`, `FixedPointDifferentiator`, `FixedPointGradient`, `FunctionSpec`, `GaussianAmortizer`, `GaussianBinding`, `GaussianConditioning`, `GradientStatus`, `HostileInputs`, `LoadedBundle`, `MNIW`, `SquareRootMNIW`, `MeanImplementation`, `MeanTrainer`, `NIW`, `NeuralTrainer`, `ParameterSpec`, `PersistentArray`, `PersistentParameter`, `PersistentStateDescriptor`, `PersistentTarget`, `PolynomialFeatures`, `RollingAgent`, `RunStatus`, `TrainingConfig`, `build_gridworld`, `compile_template`, `fixed_point_gradient`, `initialize_neural_parameters`, `load_bundle`, `neural_mean`, `save_bundle`, `register_kernel`, `register_mean_function`, `resolve_persistent_state`, `set_params`
+<!-- facade-cffg:end -->
+
+</details>
+
+<details>
+<summary><code>cffg.core</code> — graph IR, plates, edits, and lint (40)</summary>
+
+<!-- facade-core:start -->
+`FACTOR_TYPES`, `AgentSpec`, `BeliefBinding`, `BlobRef`, `BoundaryFactorization`, `Broadcast`, `Chain`, `ConstraintKind`, `ConstraintSpec`, `Expose`, `FactorSpec`, `FactorType`, `FanOut`, `ObserveInterior`, `FunctionSpec`, `GaussianFilterSpec`, `GaussianPlanSpec`, `GoalSpec`, `HybridFilterSpec`, `HybridPlanSpec`, `LearnableSpec`, `LintFinding`, `ModelError`, `MomentMatchingEndpoint`, `MomentProjection`, `PlateSpec`, `PortRole`, `PortSpec`, `Template`, `VariableSpec`, `expand_plates`, `fan_out`, `lint`, `observe_interior`, `plate_observations`, `migrate_moment_matching`, `moment_matching`, `moment_matching_endpoint`, `register_factor_type`, `validate`
+<!-- facade-core:end -->
+
+</details>
+
+<details>
+<summary><code>cffg.models</code> — model builders and rSLDS fitting (22)</summary>
+
+<!-- facade-models:start -->
+`CorridorEnv`, `CouplingSpec`, `ObservationSpec`, `PCAARHMMInitializer`, `RSLDSFitPriors`, `RSLDSFitPhase`, `RSLDSFitResult`, `RSLDSInitialization`, `RSLDSInferenceAttempt`, `RSLDSInitializer`, `RSLDSLearning`, `StateBlockSpec`, `build_factored_corridor`, `build_factored_rollout`, `build_gridworld`, `build_rollout`, `build_tmaze`, `fit_rslds`, `lgssm`, `rslds`, `vague_rslds_fit_priors`, `vague_rslds_learning`
+<!-- facade-models:end -->
+
+</details>
+
+<details>
+<summary><code>cffg.viz</code> — diagram scene and SVG/PNG renderer (27)</summary>
+
+<!-- facade-viz:start -->
+`BeadGroup`, `BeadShape`, `CompositeView`, `Diagram`, `FULL_COMPRESSION`, `LayoutStyle`, `MessageArrow`, `MessageEvent`, `NodeEnd`, `NodeView`, `Presentation`, `Scene`, `ScheduleOverlay`, `SvgStyle`, `TerminalEnd`, `TerminalKind`, `WireView`, `build_scene`, `derive`, `derive_schedule_overlay`, `layout`, `present`, `render_svg`, `save_png`, `save_svg`, `to_svg`
+<!-- facade-viz:end -->
+
+</details>
