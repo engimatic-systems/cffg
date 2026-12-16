@@ -66,3 +66,7 @@ Gaussian outputs reject direct `DATA` (`3.8`).
 **2026-12-16T05:25:47Z**
 
 Damping now validates before dispatch. Host and compiled iterations probe the undamped map at the returned candidate, including normalized categorical support, natural parameters and FE. Strong damping cannot freeze individual Colony members into false convergence. Focused solver, schedule, iteration and Colony tests passed (134). Remaining components are row masks, persistent clamps and direct mixture DATA.
+
+**2026-12-16T05:54:15Z**
+
+Implemented all four repairs in 02ceae6..f92cd1b. Masked rSLDS excludes emissions and only interpolates latent seeds. Clamps persist as two state arrays, certified against the original live evidence, including after DATA rebind. Direct Gaussian output DATA uses point densities, flat-input Jacobians, zero-count missing rows and conditional moments. Focused groups passed (29 rSLDS, 72 clamp/lifecycle plus 2 slow, 121 mixture/learning). Initial dashboard 3718 passed and 3 failed. Fixed traced mask handling and stale byte accounting. All 66 affected tests now pass. Revalidate at the next stack tip before closing. Shared rank-deficient mixtures remain tracked by chgr-blty and chgr-g6k8.
