@@ -1,6 +1,6 @@
 ---
 id: cgir-9sok
-status: in_progress
+status: closed
 deps: [cgir-zmb5]
 links: []
 created: 2026-12-12T20:46:05Z
@@ -50,3 +50,9 @@ reports a range should be usable in the same graph as a Gaussian state.
 - Compare host and compiled inference with matching schedules. Separate
   flooding/scheduled and single/vmap kernel implementations are N/A in these
   consumers. Reuse the engine checks in cgir-01n4 and the ordinary ledger.
+
+## Notes
+
+**2026-12-16T07:11:29Z**
+
+Rolling windows accept projected restrictions and sensor ranges. Only certified tilted actions can execute. Applied feedback and learner counts survive restore. Studio supports range inputs, isolated Run, Trace and Profile. The checked example prints 0.18859857 and 0.17141712 in f32. Passed five controller checks including 15D and selector, two 20-tick streams (f32/f64), isolated Studio job parity, 43 focused regressions after fixing a logical input name, docs and browser help (Playwright 1.63). Trace replays budgets. No changes to the exact interval worker, specialized planner or contingent policies. Combined full gate follows with rank qualification.
