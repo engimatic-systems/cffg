@@ -690,6 +690,9 @@ class Engine:
         return state_is_finite(state)
 
     def _has_zero_support(self, state: State) -> bool:
+        intervals = self._state_lifecycle.intervals
+        if intervals and intervals.empty(self.arena, state):
+            return True
         return bool(iteration_support(self.tables, _replace(state, params=numeric_parameters(state.params))
                                       if isinstance(state.params, ReservedParameters) else state))
 

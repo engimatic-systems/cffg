@@ -348,6 +348,7 @@ def _spec_to_dict(spec) -> dict:
             "edges": dict(spec.edges),
             "param_edges": dict(spec.param_edges),
             "param_blobs": dict(spec.param_blobs),
+            **({"interval_coordinate": spec.interval_coordinate} if spec.interval_coordinate is not None else {}),
             **({"function": spec.function.to_dict()} if spec.function is not None else {}),
             **({"recurrence_owners": spec.recurrence_owners.to_dict()} if spec.recurrence_owners is not None else {}),
             **({"recurrence_tree": spec.recurrence_tree.to_dict()} if spec.recurrence_tree is not None else {}),
@@ -427,6 +428,7 @@ def action_from_dict(d: dict) -> EditAction:
                 s["name"],
                 s["type"],
                 edges=dict(s.get("edges", {})),
+                interval_coordinate=s.get("interval_coordinate"),
                 param_edges=dict(s.get("param_edges", {})),
                 param_blobs=dict(s.get("param_blobs", {})),
                 function=FunctionSpec.from_dict(s["function"])

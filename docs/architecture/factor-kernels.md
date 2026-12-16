@@ -9,6 +9,31 @@ conditioning rules, and readouts without adding factor-type branches to the comp
 fixed-point solving and implicit differentiation, scheduled/synchronous message transport,
 failure provenance, the Bethe/GFE objective ledger, and typed state readouts.
 
+### Coordinate bounds and range readings
+
+The [runnable affine example](../../examples/gaussian_interval.py) saves and reloads
+a two-control box model. Each scalar site specifies an `interval_coordinate` on the
+Gaussian `in` edge and requires `moment_matching(name, "in", MomentProjection.GAUSSIAN)`.
+Use equality branches to attach independent sites to the same vector.
+
+| Factor | Data | Contribution |
+|---|---|---|
+| `gaussian_interval` | `bounds` blob containing two ordered endpoints | Unit-height feasible set, optionally one-sided |
+| `gaussian_box` | Finite `bounds` with positive width | Uniform preference including its log-width term |
+| `gaussian_range` | Two-endpoint `out` DATA vector or `None` | Likelihood for the reported sensor bin or a neutral observation |
+
+The [D15a](../derivations/D15a-gaussian-interval-ep.md) rule uses the incoming
+Gaussian cavity and returns a replacement rank-one site. The opposite slot excludes
+the prior site. The ledger adds the negative tilted entropy, including the unchanged
+conditional entropy of other coordinates, and the usual Gaussian edge correction.
+Equality-linked restrictions on one coordinate are intersected before projecting.
+Each preference retains its normalization. A singleton gives zero continuous mass.
+
+`Engine.gaussian_node_stats` reports tilted moments, site parameters, log mass,
+energy and `IntervalStatus`. A finite box under a flat cavity has uniform local
+moments but no normalized cavity probability. Startup defers unready sites.
+The solver requires proper cavities and projected beliefs at convergence.
+
 ## 1. `FactorKernel` Registration and Arena Bindings (`cffg.kernels`)
 
 A `FactorKernel` encapsulates a structural `FactorType`, per-role edge-family pins,

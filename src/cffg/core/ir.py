@@ -303,6 +303,7 @@ class FactorSpec(RecurrenceDeclaration):
     function: FunctionSpec | None = None
     recurrence_tree: RecurrenceTree | None = None
     recurrence_owners: RecurrenceOwners | None = None
+    interval_coordinate: int | None = None
 
     def all_edges(self) -> dict[str, str]:
         """All connected variables by role, structural and parameter alike."""
@@ -416,6 +417,10 @@ register_factor_type(FactorType("matrix_cat", edge_roles=("out", "in"), param_ro
 register_factor_type(
     FactorType("transition_mixture", edge_roles=("out", "in", "selector"), param_roles=("matrices",))
 )
+GAUSSIAN_INTERVAL_TYPES = frozenset(("gaussian_interval", "gaussian_box", "gaussian_range"))
+register_factor_type(FactorType("gaussian_interval", ("in",), ("bounds",), family="gaussian"))
+register_factor_type(FactorType("gaussian_box", ("in",), ("bounds",), family="gaussian"))
+register_factor_type(FactorType("gaussian_range", ("out", "in"), (), family="gaussian"))
 register_factor_type(FactorType("gaussian_affine_mixture", ("out",), ("matrix", "offset", "cov"),
                                family="hybrid", variadic=True,
                                selector_parameters=("component_mean", "component_cov")))

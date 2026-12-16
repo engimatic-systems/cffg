@@ -9,7 +9,7 @@ from numbers import Integral
 import numpy as np
 
 from cffg import kernels
-from cffg.core.ir import Broadcast, Chain, ConstraintKind, PortRole
+from cffg.core.ir import GAUSSIAN_INTERVAL_TYPES, Broadcast, Chain, ConstraintKind, PortRole
 from cffg.core.plate_grid import PlateGrid
 from cffg.core.plates import _with_shared_owners
 from cffg.core.validate import _copy_port, validate
@@ -17,6 +17,7 @@ from cffg.resource_analysis import STATE_ARRAYS
 
 
 _FIXED_ROW_TYPES = frozenset({
+    *GAUSSIAN_INTERVAL_TYPES,
     "categorical", "matrix_cat", "transition_mixture", "gaussian",
     "gaussian_linear", "gamma", "beta", "poisson_obs", "bernoulli_obs",
 })
@@ -161,12 +162,20 @@ def _factor_rows(factor, fragment, n, data, mean_field, arenas, leaves):
                 if binding.conditioning is None or role != binding.conditioning.role:
                     raise ValueError(f"unsupported Gaussian DATA on {factor.name}/{role}")
                 conditioned = rows
-                kind = binding.conditioning.plan_type
+                kind = binding.conditioning.plan_type or f"{factor.type}:observed:{role}"
                 groups[f"gauss:{kind}:{shape_id}"] = rows
                 arenas["g_mask"] += rows
                 arenas["g_obs"] += rows * sizes[role]
         if n > conditioned:
             groups[f"gauss:{factor.type}:{shape_id}"] = n - conditioned
+    if factor.type in GAUSSIAN_INTERVAL_TYPES:
+        if "bounds" in factor.param_blobs:
+            yield factor.param_blobs["bounds"], (2,)
+        widths = dict(axis=sizes["in"], bounds=2, intersection=2, log_height=1, combined=1)
+        for group, rows in groups.items():
+            for key, path in kernels.parameter_paths(kernel, group).items():
+                leaves[path] += rows * widths[key]
+        return
     for role, param in binding.parameters.items():
         shape = tuple(_dimension(s) for s in param.shape(sizes))
         yield factor.param_blobs[role], shape
@@ -235,6 +244,8 @@ def estimate_plate_storage(template, *, dtype=None, source_dtype=np.float64, bat
             if port.role in (PortRole.PRIOR, PortRole.GOAL) and remaining:
                 raise ValueError(f"unterminated {port.role.value} port {port.name!r}")
         if any(c.kind not in (ConstraintKind.MEAN_FIELD, ConstraintKind.DELTA)
+               and not (c.kind is ConstraintKind.MOMENT_MATCHING and
+                        fragment.factors[c.target].type in GAUSSIAN_INTERVAL_TYPES)
                for c in fragment.constraints):
             raise UnknownStorageLayout("specialized constraint storage requires compilation")
         mean_field = {c.target for c in fragment.constraints if c.kind is ConstraintKind.MEAN_FIELD}

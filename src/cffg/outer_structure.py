@@ -21,8 +21,20 @@ class OuterStructure(ImmutableRecord):
 
     @classmethod
     def from_arena(cls, arena: Arena) -> "OuterStructure":
+        # Range ports carry interval endpoints, never Gaussian latent variables.
+        # Their DATA rows stay in the state but have no density to whiten.
+        ranges = {
+            int(slot) for group in arena.gauss_groups
+            if group.kernel is not None and group.kernel.binding.objective == "interval EP"
+            and group.observed_role is not None
+            for slot in group.scatter[:, group.observed_role]
+        }
+        edges = arena.edges
+        if ranges:
+            edges = {name: edge for name, edge in edges.items()
+                     if not edge.dim or ranges.isdisjoint((edge.slot0, edge.slot1))}
         return cls(
-            arena.edges,
+            edges,
             arena.goal_parameter_plans,
             arena.message_starts,
             arena.g_eta_starts,

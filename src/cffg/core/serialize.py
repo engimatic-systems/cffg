@@ -149,6 +149,7 @@ def _template_to_dict(t: Template, ancestors: frozenset[int]) -> dict[str, Any]:
                     if f.name in trees
                     else {}
                 ),
+                **({"interval_coordinate": f.interval_coordinate} if f.interval_coordinate is not None else {}),
                 "edges": dict(sorted(f.edges.items())),
                 "param_edges": dict(sorted(f.param_edges.items())),
                 "param_blobs": dict(sorted(f.param_blobs.items())),
@@ -316,6 +317,7 @@ def from_dict(d: dict[str, Any]) -> Template:
     for name, spec in d["factors"].items():
         factor = FactorSpec(
             name, spec["type"], edges=dict(spec["edges"]),
+            interval_coordinate=spec.get("interval_coordinate"),
             param_edges=dict(spec.get("param_edges", {})),
             param_blobs=dict(spec.get("param_blobs", {})),
             function=FunctionSpec.from_dict(spec["function"]) if "function" in spec else None,

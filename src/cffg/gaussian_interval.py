@@ -53,12 +53,17 @@ def _centered(start, width, sigma):
 
 def _ordinary(a, b, sigma):
     """CDF difference on the reflected side, with infinite boundary terms zero."""
-    log_hi = log_ndtr(-a)
-    log_mass = log_hi + jnp.log(-jnp.expm1(log_ndtr(-b) - log_hi))
-    fa = jnp.exp(-.5 * (a**2 + _LOG_2PI) - log_mass)
-    fb = jnp.exp(-.5 * (b**2 + _LOG_2PI) - log_mass)
+    # The derivative of an absent boundary is zero. Substitute finite
+    # operands before log_ndtr and squaring, including for reverse-mode AD.
+    left, right = jnp.isfinite(a), jnp.isfinite(b)
+    a, b = jnp.where(left, a, 0.), jnp.where(right, b, 0.)
+    log_hi = jnp.where(left, log_ndtr(-a), 0.)
+    log_lo = jnp.where(right, log_ndtr(-b), -jnp.inf)
+    log_mass = log_hi + jnp.log(-jnp.expm1(log_lo - log_hi))
+    fa = jnp.where(left, jnp.exp(-.5 * (a**2 + _LOG_2PI) - log_mass), 0.)
+    fb = jnp.where(right, jnp.exp(-.5 * (b**2 + _LOG_2PI) - log_mass), 0.)
     delta = fa - fb
-    second = 1 + jnp.where(jnp.isfinite(a), a, 0.) * fa - jnp.where(jnp.isfinite(b), b, 0.) * fb
+    second = 1 + a * fa - b * fb
     variance = (second - delta**2) * sigma**2
     entropy = jnp.log(sigma) + log_mass + .5 * (_LOG_2PI + second)
     return sigma * delta, variance, log_mass, entropy
@@ -89,7 +94,8 @@ def interval_moments(mean, variance, lower, upper):
     reflect = -b > a
     start, end = jnp.where(reflect, -b, a), jnp.where(reflect, -a, b)
     direction = jnp.where(reflect, -1., 1.).astype(dtype)
-    width = (hi - lo) / sigma
+    finite_width = jnp.isfinite(hi - lo)
+    width = jnp.where(finite_width, jnp.where(finite_width, hi - lo, 1.) / sigma, jnp.inf)
     # In remote tails the second raw moment loses the variance to cancellation.
     # A short interval needs its original width before standardization.
     local = (start >= 2.) | (width < 1.)

@@ -37,6 +37,7 @@ class FactorDeclaration(ImmutableRecord, RecurrenceDeclaration):
     function: object = None
     recurrence_tree: RecurrenceTree | None = None
     recurrence_owners: RecurrenceOwners | None = None
+    interval_coordinate: int | None = None
 
     def all_edges(self) -> dict[str, str]:
         return {**self.edges, **self.param_edges}
@@ -146,7 +147,7 @@ def build_topology(template: Template) -> TopologyLayout:
     factors = {
         name: FactorDeclaration(
             factor.name, factor.type, factor.edges, factor.param_edges, factor.param_blobs,
-            factor.function, factor.recurrence_tree, factor.recurrence_owners,
+            factor.function, factor.recurrence_tree, factor.recurrence_owners, factor.interval_coordinate,
         )
         for name, factor in template.factors.items()
     }
