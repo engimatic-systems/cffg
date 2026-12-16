@@ -1,6 +1,6 @@
 ---
 id: cff-94mg
-status: in_progress
+status: closed
 deps: [ctmr-tlet]
 links: []
 created: 2026-12-14T21:50:53Z
@@ -70,3 +70,7 @@ Damping now validates before dispatch. Host and compiled iterations probe the un
 **2026-12-16T05:54:15Z**
 
 Implemented all four repairs in 02ceae6..f92cd1b. Masked rSLDS excludes emissions and only interpolates latent seeds. Clamps persist as two state arrays, certified against the original live evidence, including after DATA rebind. Direct Gaussian output DATA uses point densities, flat-input Jacobians, zero-count missing rows and conditional moments. Focused groups passed (29 rSLDS, 72 clamp/lifecycle plus 2 slow, 121 mixture/learning). Initial dashboard 3718 passed and 3 failed. Fixed traced mask handling and stale byte accounting. All 66 affected tests now pass. Revalidate at the next stack tip before closing. Shared rank-deficient mixtures remain tracked by chgr-blty and chgr-g6k8.
+
+**2026-12-16T06:13:58Z**
+
+Combined dashboard at df0ffb5 passed all 3735 tests in 643.55s with no incomplete workers. This verifies the transformed-step fix and the revised byte assertions. The 600s target remains open. No coverage removed.
