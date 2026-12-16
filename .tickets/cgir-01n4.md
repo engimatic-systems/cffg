@@ -1,6 +1,6 @@
 ---
 id: cgir-01n4
-status: in_progress
+status: closed
 deps: [cgir-zmb5]
 links: []
 created: 2026-12-12T20:46:05Z
@@ -58,3 +58,9 @@ dynamics without requiring a one-pass directed-chain certificate.
   existing unconstrained behavior. A per-instance wrapper around D15 fails.
 - Use the model round trip from cgir-zmb5. New current/legacy checkpoint
   formats are N/A to solver execution. Agent continuity belongs to cgir-9sok.
+
+## Notes
+
+**2026-12-16T07:02:29Z**
+
+Registered interval sites now participate in nonlinear and hybrid updates. The checked command requires convergence, finite energy and agreement with current tilted marginals. CPU only. Adaptive solves remain host controlled per member, with JIT and vmap for the step. Nine coupled tests including slow passed, plus the independent quadrature rerun. The 15-D EP first mean differs from exact by 2.735e-6 and the energy by 1.016e-5 nats. Fixed core imports on cgir-zmb5 after the first combined gate. Full dashboard then passed 3745 tests in 674.781s, runtime follow-up cff-o339. Rolling and Studio next on cgir-9sok.
