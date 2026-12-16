@@ -495,3 +495,30 @@ def test_hybrid_glyphs_and_diagram(viz_gallery):
     d = derive(t)
     assert d.nodes["mix"].glyph == "𝒩MA"
     viz_gallery(t, tag="gaussian_mixture_linear switching node")
+
+
+@pytest.mark.parametrize("x64,schedule", [(False, "auto"), pytest.param(True, "flood", marks=pytest.mark.slow)])
+def test_bounded_mixture_chart_tracks_each_output_mask(x64, schedule):
+    from cffg.core import MomentProjection, moment_matching
+
+    t, arrays = _observed_mixture(True)
+    t.variables.update(tap=VariableSpec("tap", dim=1), bounded=VariableSpec("bounded", dim=1))
+    t.factors["mix"].edges["in"] = "tap"
+    t.factors["fork"] = FactorSpec("fork", "equality", {"a": "x", "b": "tap", "c": "bounded"})
+    t.factors["limit"] = FactorSpec("limit", "gaussian_interval", {"in": "bounded"},
+                                    param_blobs={"bounds": "limits"}, interval_coordinate=0)
+    t.constraints.append(moment_matching("limit", "in", MomentProjection.GAUSSIAN))
+    t.blobs.update(_blobs("limits"))
+    arrays["limits"] = np.array([-.5, .5])
+    with jax.enable_x64(x64):
+        engine = Engine(compile_template(t, arrays=arrays), schedule=schedule)
+        states = [engine.bind_data(engine.init_state(), {"yout": y}) for y in ([.4], None, [-.4])]
+        results = engine._run_outer_batch(states, 50, tol=1e-5, harden_last=0, compiled=False)
+        for result in results:
+            assert np.isfinite(engine.bfe(result.require_converged()))
+        for index, sign in [(0, 1), (2, -1)]:
+            m, c = engine.gaussian_marginal(results[index].state, "y")
+            np.testing.assert_allclose(m, [sign * .4])
+            np.testing.assert_array_equal(c, 0.)
+        mean, cov = engine.gaussian_marginal(results[1].state, "y")
+        assert abs(mean[0]) < 1e-5 and cov[0, 0] > 0

@@ -670,7 +670,13 @@ class Engine:
                 self._update_mu3 if self.arena.mu3_groups else None,
             ),
         )
-        outcomes = run_phases([strategy.phases(state, n_iters, tol=tol, harden_last=harden_last)
+
+        def member(state):
+            if not any(g.obs_rows is not None for g in self.arena.mix_groups):
+                return strategy
+            return replace(strategy, structure=OuterStructure.from_arena(self.arena, state.g_mask))
+
+        outcomes = run_phases([member(state).phases(state, n_iters, tol=tol, harden_last=harden_last)
                                for state in states])
         return [self._outer_result(outcome) for outcome in outcomes]
 
