@@ -99,3 +99,51 @@ def test_learned_goal_matches_standalone_through_replanning_pending_restore_and_
         np.testing.assert_array_equal(run.goal_priors["Cc"],expected["Cc"])
         assert not run.finish_episode()
         previous = expected
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("reading", [0, None])
+def test_long_period_replay_and_endpoint_integrity(dtype, reading):
+    p, t, d, b, a = tables(dtype)
+    thickness = 4096
+
+    def start():
+        return Hierarchy.from_tables(p, t, d, b, a, thickness=thickness)
+
+    run, restored = start(), start()
+    joint = np.outer(p.astype(float), d.astype(float))
+    eps = np.finfo(dtype).eps
+    for tick in range(1, thickness + 3):
+        result = run.step(reading).require_converged()
+        joint = np.einsum("rij,rj->ri", b, joint)
+        if reading is not None:
+            joint *= a[reading]
+        joint /= joint.sum()
+        if tick == thickness - 1:
+            saved = run.checkpoint()
+            restored.restore(saved)
+            corrupt = saved["cost"].copy()
+            corrupt[0, 0, 1] += 1
+            with pytest.raises(ValueError, match="path costs"):
+                restored.restore(dict(saved, cost=corrupt))
+        if tick >= thickness:
+            other = restored.step(reading).require_converged()
+            np.testing.assert_array_equal(result.joint, other.joint)
+            assert result.ledger == other.ledger
+            np.testing.assert_allclose(result.joint, joint, atol=128 * eps, rtol=128 * eps)
+            if tick == thickness:
+                assert result.period_complete
+                joint = t @ joint
+                restored.restore(run.checkpoint())
+
+
+def test_legacy_hierarchy_checkpoint_and_invalid_rounding_state():
+    run = build()
+    run.step(1).require_converged()
+    snap = run.checkpoint()
+    legacy = {k: v for k, v in snap.items() if not k.endswith("_error")}
+    restored = build()
+    restored.restore(dict(legacy, version=np.array(1)))
+    np.testing.assert_allclose(restored.step(0).joint, run.step(0).joint)
+    with pytest.raises(ValueError, match="rounding"):
+        restored.restore(dict(snap, cost_error=snap["cost_error"] + 1))
