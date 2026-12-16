@@ -772,6 +772,19 @@ class Engine:
         """
         return self._state_lifecycle.with_goal_priors(state, priors)
 
+    def interval_command(self, result: RunResult, edge: str, indices) -> np.ndarray:
+        """Read bounded means after convergence, masking invalid commands with NaNs."""
+        intervals = self._state_lifecycle.intervals
+        if intervals is None:
+            raise ValueError("interval_command requires an interval site")
+        indices = tuple(indices)
+        dimension = self.arena.edges[edge].dim
+        if not indices or len(set(indices)) != len(indices) or any(
+            type(i) is not int or not 0 <= i < dimension for i in indices
+        ):
+            raise ValueError("expected distinct Gaussian coordinate indices")
+        return intervals.command(self, result, edge, indices)
+
     def gaussian_marginal(self, state: State, edge: str) -> tuple[np.ndarray, np.ndarray]:
         """Read one named Gaussian mean and covariance on the host."""
         return _gaussian_readouts.gaussian_marginal(self.arena, state, edge)

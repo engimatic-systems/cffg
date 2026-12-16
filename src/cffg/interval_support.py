@@ -6,7 +6,8 @@ from dataclasses import dataclass
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.runtime_types import _replace
+from cffg._immutable import FrozenMap
+from cffg.runtime_types import RunStatus, _replace
 
 
 @dataclass(frozen=True)
@@ -15,6 +16,8 @@ class IntervalSupport:
 
     groups: tuple
     overlaps: tuple
+    edge_classes: FrozenMap
+    coordinates: FrozenMap
 
     @classmethod
     def build(cls, arena):
@@ -51,7 +54,10 @@ class IntervalSupport:
             for i, (axis, slot) in enumerate(zip(axes, np.asarray(g.scatter)[:, -1], strict=True)):
                 by_coordinate[root(slot), axis].append((index, i))
         overlaps = tuple(tuple(block) for block in by_coordinate.values() if len(block) > 1)
-        return cls(tuple(groups), overlaps)
+        edge_classes = FrozenMap({edge.name: root(edge.slot0) for edge in arena.edges.values() if edge.dim})
+        coordinates = FrozenMap({key: (sites[block[0][0]].members[block[0][1]], *block[0])
+                                 for key, block in by_coordinate.items()})
+        return cls(tuple(groups), overlaps, edge_classes, coordinates)
 
     def _pairs(self, arena, state):
         for paths, rows in self.groups:
@@ -79,6 +85,48 @@ class IntervalSupport:
             params[paths["intersection"]] = pair
             params[paths["combined"]] = jnp.ones_like(params[paths["combined"]])
         return _replace(state, params=params)
+
+    def command(self, engine, result, edge, indices):
+        """Return certified tilted means. Mask the complete command on any failed check."""
+        state = result.state
+        missing = np.full(len(indices), np.nan, dtype=state.g_eta.dtype)
+        if (result.status is not RunStatus.CONVERGED or not result.free_energies
+                or not np.isfinite(result.free_energies[-1])
+                or not np.isfinite(result.outer_residual)):
+            return missing
+        mean, covariance = engine.gaussian_marginal(state, edge)
+        values = mean[list(indices)].copy()
+        owner = self.edge_classes[edge]
+        sites = [self.coordinates.get((owner, i)) for i in indices]
+        if not any(sites):
+            return values if np.isfinite(values).all() else missing
+        stats = engine.kernel_readouts(state)
+        pairs = list(self._pairs(engine.arena, state))
+        # Compare in the physical units of the first and second moments. The
+        # root tolerance is measured in the whitened outer coordinates.
+        tolerance = max(256 * np.finfo(values.dtype).eps, 8 * result.outer_residual)
+        for position, (coordinate, site) in enumerate(zip(indices, sites, strict=True)):
+            if site is None:
+                continue
+            member, group, row = site
+            local = stats[member]
+            if not local["proper"]:
+                return missing
+            m = local["tilted_mean"][coordinate]
+            v = local["tilted_covariance"][coordinate, coordinate]
+            if not (np.isfinite(m) and v > 0 and np.isfinite(v)):
+                return missing
+            if (abs(m - mean[coordinate]) > tolerance * (1 + abs(m))
+                    or abs(v - covariance[coordinate, coordinate]) > tolerance * (1 + v)):
+                return missing
+            contributors = next((block for block in self.overlaps if block[0] == (group, row)),
+                                ((group, row),))
+            for g, i in contributors:
+                lower, upper = np.asarray(pairs[g][i])
+                if not lower <= m <= upper:
+                    return missing
+            values[position] = m
+        return values if np.isfinite(values).all() else missing
 
     def empty(self, arena, state):
         pairs = (state.params[paths["intersection"]] for paths, _ in self.groups) if self.overlaps else self._pairs(arena, state)

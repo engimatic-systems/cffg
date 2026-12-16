@@ -34,6 +34,17 @@ energy and `IntervalStatus`. A finite box under a flat cavity has uniform local
 moments but no normalized cavity probability. Startup defers unready sites.
 The solver requires proper cavities and projected beliefs at convergence.
 
+Coupled EP sites use the adaptive startup and globalized residual solver. The
+scheduled path eliminates affine subtrees between iterative updates. Flooding
+retains the full system. The host checks the final undamped successor and FE.
+`Colony` runs the adaptive controller per member. JAX can batch the local updates.
+The nonlinear readout includes the effective matrix, offset and noise for checking
+the frozen Taylor or sigma-point approximation at the accepted cavity.
+
+`Engine.interval_command(result, edge, indices)` reads the certified tilted mean
+for bounded coordinates and checks its agreement with the corresponding marginal.
+It returns a full NaN vector on failure, exhaustion, or support violation.
+
 ## 1. `FactorKernel` Registration and Arena Bindings (`cffg.kernels`)
 
 A `FactorKernel` encapsulates a structural `FactorType`, per-role edge-family pins,
