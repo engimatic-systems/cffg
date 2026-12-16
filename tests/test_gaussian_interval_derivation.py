@@ -52,7 +52,10 @@ def integrate_tilt(mean, variance, bounds, order=64):
     prob = np.exp(log_weight - log_mass[:, None])
     centered = (prob * offsets).sum(axis=1)
     var = (prob * (offsets - centered[:, None])**2).sum(axis=1)
-    entropy = log_mass - (prob * log_density).sum(axis=1)
+    # Integrate the normalized log density directly. Subtracting expectations
+    # of two values near -800 amplifies tiny weight normalization errors.
+    prob /= prob.sum(axis=1, keepdims=True)
+    entropy = -(prob * (log_density - log_mass[:, None])).sum(axis=1)
     return shift + centered, var, log_mass, entropy
 
 
