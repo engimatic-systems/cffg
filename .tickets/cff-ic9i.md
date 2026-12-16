@@ -1,6 +1,6 @@
 ---
 id: cff-ic9i
-status: in_progress
+status: closed
 deps: [cff-94mg, cff-0a1g, cff-tn98, cff-zndo, cgir-01n4, cgir-9sok, chgr-6xdy, chgr-g6k8, cff-y4dd, cff-al0s]
 links: []
 created: 2026-12-14T21:50:53Z
@@ -57,3 +57,9 @@ checkpoints, or defines Decision 3's warned solver-fallback contract.
 - Duplicated execution surfaces: compare `host/JIT`, `flooding/scheduled`,
   `single-instance/vmap` (3-member permuted `Colony` isolation check) and
   `current/legacy checkpoint` restore parity.
+
+## Notes
+
+**2026-12-16T09:43:48Z**
+
+Qualified the switching-sensor robot in examples/adaptive_robot.py. Changing only regime weights changes the command. Tightening the future range moved the command from 0.268676 to 0.295492. Across all three bands in float32/64, absolute errors vs 48/80-point tensor quadrature stayed below 0.00116 in action and 0.0111 nats in score. Both slow interventions passed including exact restart of pending dispatch, action moments, MNIW, correlations and RNG. CLI, Studio, Colony permutation, hold refusal and H13 dispatch passed. The two integration defects have standalone regressions in cff-y4dd and cff-al0s. Full dashboard passed 3802 tests in 709.176 s after fixing the result comparator. Runtime work remains cff-o339. The score is approximate, with no general evidence bound. Bilinear mode-specific plants remain cff-831g.
