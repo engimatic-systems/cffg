@@ -105,6 +105,10 @@ flat schema-`1` JSON for older readers). Tied blobs and posteriors resolve under
 `shared_scope`, whereas private inner owners carry enclosing plate names and coordinates
 (`{index}` on flat disk paths; `{index:0}`, `{index:1}` per level inside `.cffgz` archives).
 
+A `ScopedAddress` carries an ordered tuple of plate names and integer coordinates followed by the local name. The bundle records these addresses and persistent source exclusions. For independent tied plates, one representative verifies the declaration and runtime compilation supplies every concrete reader. An exclusion persists across batches, while a missing reading suppresses only the current increment.
+
+`LoadedBundle.remap_learning` maps full copy paths through `old_to_new`. Retained copies keep their original priors and posteriors. A new device takes the common immutable prior of its peers, or an explicit prior if those differ. Conflicting destinations and split MNIW parameters fail validation.
+
 ## 4. Rolling Window Contracts (`AgentSpec` and v2 Continuous/Hybrid Boundaries)
 
 ### Discrete `AgentSpec` and `BeliefBinding`

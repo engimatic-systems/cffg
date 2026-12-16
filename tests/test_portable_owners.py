@@ -7,7 +7,7 @@ import pytest
 from cffg import Engine, RollingAgent, compile_template, load_bundle, save_bundle
 from cffg.colony import Colony, _batch_signature
 from cffg.learn import Learnables
-from cffg.runtime_types import _replace
+from cffg.runtime_types import InferenceError, _replace
 from test_agent import K, builder
 from test_changing_transition_learning import model, OWNER
 from test_learning_schema import _categorical
@@ -95,3 +95,26 @@ def test_colony_gfe_uses_sparse_counts_at_original_concentration(tmp_path):
         result = colony.run(100, tol=1e-6)[i]
         np.testing.assert_allclose(engine.bfe(result.require_converged()), engine.bfe(ref.require_converged()))
         np.testing.assert_array_equal(colony.learnables(i).params[OWNER]["alpha"] == 0, initial == 0)
+
+
+def test_permuted_members_refuse_nonconverged_learning(tmp_path):
+    from cffg import RunStatus
+    from cffg.compiled import NEG
+    import jax.numpy as jnp
+
+    t, a = _categorical()
+    bundle = archive(tmp_path / "shared", t, a, "q", np.ones(2), np.array([9., 1.]))
+    for order in (("ok", "bad", "empty"), ("empty", "ok", "bad")):
+        colony = Colony(schedule="flood")
+        ids = {label: colony.spawn_bundle(bundle) for label in order}
+        for label, value in (("bad", np.nan), ("empty", NEG)):
+            inst = colony.instances[ids[label]]
+            inst.state = _replace(inst.state, messages=jnp.full_like(inst.state.messages, value))
+        results = colony.run(20, tol=1e-6)
+        assert results[ids["empty"]].status is RunStatus.INFEASIBLE
+        assert results[ids["bad"]].status is RunStatus.DIVERGED
+        colony.accumulate(ids["ok"])
+        for label in ("bad", "empty"):
+            with pytest.raises(InferenceError):
+                colony.accumulate(ids[label])
+            np.testing.assert_array_equal(colony.learnables(ids[label]).expected("q"), [.9, .1])

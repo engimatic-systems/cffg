@@ -27,14 +27,14 @@ import numpy as np
 
 from cffg.array_identity import array_descriptor
 from cffg.core.ir import Template
-from cffg.core.plates import PLATE_INDEX_TOKEN, expand_plates
+from cffg.core.plates import PLATE_INDEX_TOKEN, expanded_blob_refs
+from cffg import plate_learning
 from cffg.core.serialize import (
     document_structure_hash,
     from_dict,
     structure_hash,
     to_json,
 )
-from cffg.core.validate import validate
 from cffg.learning_schema import (
     encode_persistent_manifest, validate_learning_declarations,
     validate_persistent_manifest,
@@ -67,6 +67,10 @@ class LoadedBundle:
     @property
     def resumable(self) -> bool:
         return self.manifest["resumable"]
+
+    def remap_learning(self, template, arrays, *, old_to_new, priors=None):
+        """Transport history by tuples of (plate, coordinate) for each nested copy."""
+        return plate_learning.remap_learning(self, template, arrays, old_to_new, priors or {})
 
     def __iter__(self):
         yield self.template
@@ -198,13 +202,16 @@ def save_bundle(
     with learnables._lock if learnables is not None else nullcontext():
         template = copy.deepcopy(template)
         arrays = {name: np.asarray(value).copy() for name, value in arrays.items()}
-        expanded = expand_plates(template)
-        validate(expanded)
-        _point_arrays(expanded, arrays)
-        validate_learning_declarations(expanded, arrays)
-        if expanded.learnables and learnables is None:
+        small, reduced = plate_learning.representative(template)
+        _point_arrays(replace(template, blobs=expanded_blob_refs(template)), arrays)
+        if not template.plates:
+            validate_learning_declarations(template, arrays)
+        if template.learnables and learnables is None:
             raise BundleError("declared learnables require complete prior and posterior learning state")
-        learning, learning_arrays = _learning_snapshot(learnables)
+        resolved = plate_learning.representative_learning(template, small, reduced, arrays, learnables)
+        learning, learning_arrays = _learning_snapshot(resolved)
+        scoped = (plate_learning.selectors(template, reduced, learnables)
+                  if learnables is not None and (template.plates or learnables.exclude_sources) else None)
     bundled = _rewrite_blob_paths(template)
     blob_paths = {name: _blob_member(name) for name in sorted(arrays)}
     raw_blobs = {name: _npy(value) for name, value in arrays.items()}
@@ -218,6 +225,8 @@ def save_bundle(
         "created": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "generator": "cffg",
     }
+    if scoped is not None:
+        manifest["scoped_learning"] = scoped
     members = {
         "model.json": (to_json(bundled) + "\n").encode(),
         "manifest.json": (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode(),
@@ -348,8 +357,10 @@ def _load_archive(archive, reserve=False):
         raise BundleError("structure hash mismatch")
     template = from_dict(document)
     try:
-        expanded = expand_plates(template)
-        validate(expanded)
+        small, reduced = plate_learning.representative(template)
+        if "scoped_learning" not in manifest:
+            small, reduced = template, ()
+        expanded = replace(template, blobs=expanded_blob_refs(template))
     except (ValueError, KeyError) as error:
         raise BundleError(f"invalid bundled plate structure: {error}") from error
     paths = manifest.get("blob_paths")
@@ -389,8 +400,10 @@ def _load_archive(archive, reserve=False):
     expected_members = {"model.json", "manifest.json", *paths.values(), *learning_members}
     if names != expected_members:
         raise BundleError(f"unexpected ZIP members {sorted(names - expected_members)}")
-    arena = compile_template(template, arrays=arrays, reserve=reserve)
+    arena = compile_template(small, arrays=arrays, reserve=reserve)
     learning = _restore_learning(inventory, {
         member: _read_array(archive, member) for member in learning_members
     }, arena)
+    if "scoped_learning" in manifest:
+        plate_learning.install_selectors(template, reduced, learning, manifest["scoped_learning"])
     return LoadedBundle(template, arrays, {**manifest, "resumable": True}, learning)
