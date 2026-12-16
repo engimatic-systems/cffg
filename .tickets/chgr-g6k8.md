@@ -1,6 +1,6 @@
 ---
 id: chgr-g6k8
-status: in_progress
+status: closed
 deps: [chgr-blty]
 links: []
 created: 2026-12-13T04:35:46Z
@@ -62,3 +62,7 @@ tests/test_mixg.py checks the entropy inequality. Since ledger_terms.py adds
 **2026-12-16T07:16:18Z**
 
 Does local mixture collapse bound evidence? No general bound. The fixed-moment Gaussian edge replacement adds KL to the entropy correction. The projected outgoing message times its prior can disagree with the actual tilted node marginal. Only a consistent global variational family gives the usual upper bound. Check both signs with a symmetric two-offset scalar likelihood and use independent Kalman path scores at H15. Sources D03.1–D03.5, docs/LIMITATIONS.md S1d and tools/partial_goal_comparison.py. High confidence.
+
+**2026-12-16T07:48:29Z**
+
+Common ranges now use a projected Gaussian partition with component scales and flat nullspace, both for DATA and ordinary cavities. Independent moments and held ledger match H1/2/15. At H2 target 2, P(2)=.96993970 vs .97020396 exact and BFE gap is -5.3120 nats. At H15 the largest gap is -174.2204 nats. Both signs are possible by direct quadrature. D3 records all comparisons. Verified 62 focused tests, 14 planning cases including slow, 4 branching and quadrature cases and fresh-process restore. Legacy switching and post-learning non-shared directions now assert refusal. Full gate passed 3753 tests in 675.635s (cost follow-up cff-o339). chgr-m5hj and chgr-6xdy handle exact planning after learning.
