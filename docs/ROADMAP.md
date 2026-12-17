@@ -23,7 +23,7 @@ flowchart LR
 | **Tier-1 Contract & Studio Parity** | `DELTA` hardening parity, Studio wire rename & partial-resize learner safety, planning option admission | `ct1r-renn`, `ct1r-42zq`, `ct1r-ksai`, `ct1r-ul0i` | 🚧 Ready |
 | **Certified Tree MAP** | Exact log-zero assignment scoring, constrained-tree Viterbi traceback, solver-independent optimality check | `ctmr-yxun`, `ctmr-rrvx`, `ctmr-wqr8` | 🚧 Ready |
 | **In-Graph Gaussian Interval EP** | Serializable scalar interval factor, damping-safe EP moments, nonlinear/hybrid/Colony composition, rolling & Studio support | `cgir-a7rb` | 🚧 Rolling and Studio supported, epic qualification pending |
-| **Hybrid Partial-Goal Planning** | Rank-loss diagnostics, shared-subspace backward Gaussian mixtures, rolling learned-dynamics planning, Studio objective view | `chgr-2y37`, `chgr-tnds` | 🚧 Learned rolling plans implemented, Studio objective pending |
+| **Hybrid Partial-Goal Planning** | Rank-loss diagnostics, shared-subspace backward Gaussian mixtures, mixture ledger contract & batch-BFE guard, unified automatic planning dispatch, rolling learned-dynamics planning, Studio objective view | `cff-mlah`, `cff-nnzx`, `chgr-2y37`, `chgr-tnds` | 🚧 Learned rolling plans implemented; ledger guard, auto-dispatch & Studio pending |
 
 ---
 
@@ -48,7 +48,7 @@ Wave 1 unifies solver truthfulness, online dynamics adaptation, and learner port
 |---|---|---|---|
 | `cff-toie` | **Interior-Edge GFE & Learned-Sensor Goals** | Pure `jax.vmap`-clean interior-edge `P_SUBSTITUTION` on `matrix_cat` and `gaussian_mixture*` (**zero new goal types**), joint filter-`A` + episode-`C` goal lowering | 🚧 Wave 2 |
 | `cff-dft8` | **Compact Multi-Parent Discrete GFE** | Factored multi-parent observation `P_SUBSTITUTION` on `noisy_max` and `additive_logit` (paired with `cpi-l6nv` parent coupling) without $\prod K_i$ table blowup | 🚧 Wave 2 |
-| `cff-m3xj` | **Incident-Star Structure & Prequential Score** | Neighborhood-complete `SplitState`/`MergeStates`/`PruneGaussianInput` via `FactorAxisMap`, natural-coordinate `posterior - prior` count migration, causal prequential `-log p(y_{1:T})` scoring | 🚧 Wave 2 |
+| `cff-m3xj` | **Incident-Star Structure & Prequential Score** | Neighborhood-complete `SplitState`/`MergeStates`/`PruneGaussianInput` via `FactorAxisMap`, natural-coordinate `posterior - prior` count migration, strictly proper prequential $-\sum_t \log q_t(y_t \mid y_{<t})$ scoring (exact-tree fast path, mixture add/prune safe) | 🚧 Wave 2 |
 | `cff-03s5` | **Two-Clock `Hierarchy` Learning & Planning** | Active `Learnables` commits at fast/slow rollover cadences and extrinsic-cavity parent-to-child planning proven against an explicitly unrolled two-rate CFFG | 🚧 Wave 2 |
 | `cff-1710` | **`ScopedAddress` Studio, Sizing & Policy UI** | Lazy `ScopedAddress` host/Studio plate resolution, recursive nested-plate Studio import, `reserve` active/padding byte profiles, Studio `ContingentPlanner` branch-tree view | 🚧 Wave 2 |
 
@@ -75,6 +75,7 @@ Wave 1 unifies solver truthfulness, online dynamics adaptation, and learner port
 | **Logical `ScopedAddress`** | `Learnables` keys by `(plate_path, factor_template, role)`, eliminating $O(N)$ tied-plate JSON bloat and surviving resizes. |
 | **Zero New Goal Types** | Distal, hierarchical, and Theory-of-Mind goals are ordinary variables wired through existing factors with interior `P_SUBSTITUTION`. |
 | **`vmap`-Clean State Shapes** | Persistent clamps and per-member `Learnables` use fixed-shape JAX arrays on `State` (never Python dicts keyed by active edges). |
+| **Honest Predictive Currency** | Collapsed mixture BFE (`gaussian_mixture*`) is an unbounded surrogate (`approximate=True`, `evidence_bound=None`); cross-model comparison uses strictly proper one-step predictive log-likelihoods (`cff-m3xj`), and `Engine.plan` keeps certified `plan_hybrid` bounds distinct from `Engine.run`. |
 
 ---
 
