@@ -17,7 +17,7 @@ from cffg.execution import parameters as _parameters
 from cffg.execution.support import host_log_support
 from cffg.execution.transport import _disc_both, _disc_rows
 from cffg.kernel_runtime import discrete_energy as _disc_energy
-from cffg.kernel_runtime import discrete_potential as _disc_potential
+from cffg.kernel_runtime import discrete_assignment as _disc_assignment
 from cffg.kernel_runtime import parameters as _kernel_params
 from cffg.reserved_parameters import numeric_parameters
 from cffg.runtime_types import State
@@ -158,15 +158,13 @@ class ObjectiveLedger:
 
         costs = {}
         for group in arena.groups:
-            equality = group.type == "equality"
-            if not equality:
-                logf = np.asarray(_disc_potential(group, _kernel_params(group, params)))
-            for i, name in enumerate(group.members):
-                labels = tuple(slots[int(slot)] for slot in group.scatter[i])
-                if equality:
-                    costs[name] = 0.0 if len(set(labels)) == 1 else np.inf
-                    continue
-                value = logf[(i, *labels)]
+            labels = np.array([[slots[int(s)] for s in row] for row in group.scatter], dtype=np.int32)
+            if group.type == "equality":
+                for name, row in zip(group.members, labels, strict=True):
+                    costs[name] = 0.0 if np.all(row == row[0]) else np.inf
+                continue
+            values = _disc_assignment(group, _kernel_params(group, params), labels)
+            for name, value in zip(group.members, values, strict=True):
                 if not host_log_support(value):
                     costs[name] = np.inf
                 else:

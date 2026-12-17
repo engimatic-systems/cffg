@@ -504,6 +504,7 @@ def test_declaration_and_packing_failures_leave_no_partial_registration(register
     kernels.unregister_kernel(CUSTOM)
     for binding in (
         replace(registered.binding, potential=None),
+        replace(registered.binding, assignment=3),
         replace(registered.binding, bp=DiscreteMode(None, bp_energy)),
         replace(registered.binding, parameters={}),
         replace(registered.binding, roles=("color", "spin")),
