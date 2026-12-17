@@ -142,6 +142,11 @@ changes spawn distinct cached engines; `tests/test_colony*.py`):
 | Exact `two_pass` | Dispatches per-instance `Engine.run` propagation and certification while isolating failed members (`tests/test_exact_colony.py`). |
 | Mixed GFE & stochastic `mu3` | Shares compiled trust kernels across instances (`compiled_trust_region` batches deterministic fixed-chart phases; host controllers manage per-instance trust radii, active supports, and explicit `mu3` PRNG cursors). |
 
+A `Colony.run` request stages every group's results before publishing any member.
+A rejected request leaves all bindings, states, cached results, fixed particles and
+PRNG cursors intact, so the caller can correct the option and retry. A completed
+request publishes each member's own outcome, including infeasibility or exhaustion.
+
 Pre-priming checks classify non-finite (`diverged`, $\infty$ residual) and empty-support
 (`infeasible`) inputs at iteration 0 without disrupting healthy `vmap` neighbors
 (`tests/test_colony_failures.py`, `tests/test_constraint_data.py`,

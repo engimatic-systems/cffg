@@ -225,6 +225,10 @@ class Colony:
     ) -> dict[int, RunResult]:
         """Run each structure batch and return one truthful result per instance.
 
+        Publish state and result changes only after all groups finish.
+        A returned numerical failure belongs to its member. An exception
+        rejects the request for the entire population.
+
         Ordinary iterative rule evaluation remains vmapped. Exact schedules
         reuse Engine's per-instance propagation and certification. Termination
         is tracked independently for each member. Mixed GFE uses the host trust
@@ -244,14 +248,13 @@ class Colony:
             mask = hubs.mask(inst.state) if hubs is not None and n_iters and damp == 0 else ()
             by_key.setdefault((inst.key, _batch_signature(inst.state), mask), []).append(iid)
 
+        staged: dict[int, RunResult] = {}
         for (key, _signature, mask), iids in by_key.items():
             engine = self.engines[key]
             states = [self.instances[i].state for i in iids]
             if isinstance(engine.arena, IntervalForest):
                 results = engine.run_batch(states, n_iters, tol=tol, damp=damp, outer_solver=outer_solver)
-                for iid, result in zip(iids, results, strict=True):
-                    self.instances[iid].state = result.state
-                    self.last_results[iid] = result
+                staged.update(zip(iids, results, strict=True))
                 continue
             if (engine.arena.gfe_groups or engine.arena.gfe_tm_groups
                     or engine.arena.hybrid_gfe_groups or engine.has_adaptive_gaussian):
@@ -276,28 +279,27 @@ class Colony:
                                    outer_solver=outer_solver, compute_root_gradient=compute_root_gradient)
                         for state in states
                     ]
-                for iid, result in zip(iids, results, strict=True):
-                    self.instances[iid].state = result.state
-                    self.last_results[iid] = result
+                staged.update(zip(iids, results, strict=True))
                 continue
             if (len(states) == 1 or engine._can_run_exact(n_iters, damp, n_iters)
                     or (mask and engine._observed_hubs.for_mask(mask) is not None)):
                 for iid, state in zip(iids, states, strict=True):
-                    result = engine.run(
+                    staged[iid] = engine.run(
                         state, n_iters, tol=tol, damp=damp, harden_last=n_iters
                     )
-                    self.instances[iid].state = result.state
-                    self.last_results[iid] = result
                 continue
             outcomes = controller_for(engine).run_batch(
                 states, n_iters=n_iters, damp=damp, tol=tol,
                 harden_last=n_iters if len(engine.arena.delta_pairs) else 0,
             )
             for iid, outcome in zip(iids, outcomes, strict=True):
-                result = run_results.finalize_iteration(outcome, factor_names=engine._failure_names)
-                self.instances[iid].state = result.state
-                self.last_results[iid] = result
-        return {iid: self.last_results[iid] for iid in self.instances}
+                staged[iid] = run_results.finalize_iteration(outcome, factor_names=engine._failure_names)
+
+        ordered = {iid: staged[iid] for iid in self.instances}
+        for iid, result in ordered.items():
+            self.instances[iid].state = result.state
+        self.last_results.update(ordered)
+        return ordered
 
     def marginals(self, iid: int, edges: EdgeSelection = None) -> dict[str, np.ndarray]:
         inst = self.instances[iid]
