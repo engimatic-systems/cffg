@@ -37,10 +37,10 @@ git pull --ff-only origin "$BASE_BRANCH"
    resolves them. Write concise, human-reviewable tickets following **Ticket and
    roadmap authoring** below. Before starting work, check `tk` for ready tickets.
 
-4. **Act autonomously.** The agent has broad access to this machine and should use
-   it: run tests, install deps, create tickets, commit, and keep moving without
-   asking for permission on routine steps. Ask only for genuinely irreversible or
-   scope-changing decisions.
+4. **Act autonomously on routine execution.** The agent has broad access to this
+   machine and should use it: run tests, install deps, create tickets, and commit
+   without asking permission on routine steps. Ask Cooper clarifying or design
+   questions whenever helpful, especially when invited.
 
 5. **GitHub access: use authenticated `gh` for this private repository.** The
    official GitHub skill's app connector currently returns `404 Not Found` for
