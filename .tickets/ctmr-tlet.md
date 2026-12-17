@@ -1,6 +1,6 @@
 ---
 id: ctmr-tlet
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-13T05:01:32Z
@@ -50,3 +50,17 @@ a forbidden tuple. Both off-diagonal assignments are feasible.
   Compare host scoring and JIT support checks, scheduled/flooding and
   single/batched calls. No iterative update or checkpoint format change.
   Incoming message propriety and legacy decoding are N/A for this scorer.
+
+## Notes
+
+**2026-12-16T05:00:59Z**
+
+Live assignment scores now report per-factor costs and conflicting DATA. Forbidden candidates reject with +inf. Invalid computations yield NaN. Independent tied modes can still fail certification until ctmr-yxun. Focused ledger, iteration checks, CSP, constraint DATA, registered kernels, hygiene and README passed (99). Documentation checks, dependency cycle and diff checks passed. Full suite follows on the stack.
+
+**2026-12-17T17:21:14Z**
+
+PR 307 review. Check all external DATA entries for NaN and positive infinity while preserving native log zeros, reject both Boolean label types, and score individual D19 tuples from live compact parameters. Compare to small dense potentials, sparse rows and large 17/33-parent fixtures in float32/64. Follow the runtime numerical invariant and registered factor rows for the host ledger. Message updates, schedules, solver limits and checkpoints are unchanged.
+
+**2026-12-17T17:38:56Z**
+
+Addressed all three PR 307 findings in 3b8860a9 and 27dbc9b7. Invalid DATA has named attribution and NaN precedence. Boolean labels fail consistently. D19 kernels read only the selected parent columns. Wide regressions forbid Cartesian reads. CPU float32 first / median 20 more scores were 353 / 0.685 ms for 17-parent Noisy-MAX and 255 / 0.585 ms for 33-parent additive logits, with 64 child states. Passed 103 focused cases, two slow ones, docs and cycles. Dashboard 3683 passed and two optional Studio skips in 606.292 s. All 11 Studio tests passed after installing extras. JIT of the small reference tables cut two 6 s checks to about 1.3 s each locally. Remaining timing work is cff-o339. A local integration with #311 preserved clamp attribution and passed 25 targeted cases. Reconcile the ledger there when restacking.

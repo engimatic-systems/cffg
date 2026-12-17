@@ -218,6 +218,8 @@ def register_kernel(k: FactorKernel) -> FactorKernel:
             problems.append("discrete roles must be nonempty and unique")
         if b.supported is not None and not callable(b.supported):
             problems.append("discrete compact support must be callable when declared")
+        if b.assignment is not None and not callable(b.assignment):
+            problems.append("discrete assignment must be callable when declared")
         if not callable(b.potential):
             problems.append(
                 "discrete support and assignment scoring require a potential accessor"

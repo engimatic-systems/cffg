@@ -166,3 +166,50 @@ def test_max_stationarity_certifies_the_host_probability_tie(harden):
             assert result.iterations == 1
             assert result.residual == (0.0 if finite else np.inf)
             np.testing.assert_array_equal(result.state.messages, candidate.messages)
+
+
+@pytest.mark.parametrize("x64", (False, True))
+def test_invalid_data_takes_precedence_over_rejected_tuple(x64):
+    with jax.enable_x64(x64):
+        engine = _constraint_engine("exactly_k", (2, 2), 1, semiring="max")
+        labels = {"x0": 0, "x1": 1}
+        state = engine.bind_data(engine.init_state(), labels)
+        start = engine.arena.message_starts[engine.arena.data_slots["x0"]]
+        for value in (np.nan, np.inf):
+            for label in (0, 1):
+                corrupt = _replace(state, messages=state.messages.at[start + label].set(value))
+                for candidate in (labels, dict(labels, x1=0)):
+                    score = engine.score_assignment(corrupt, candidate)
+                    assert np.isnan(score.energy)
+                    assert score.invalid_data == ("x0",)
+                assert score.rejected_factors == ("constraint",)
+                assert score.conflicting_data == ("x1",)
+
+        for zero in (NEG, -np.inf):
+            excluded = _replace(state, messages=state.messages.at[start].set(zero))
+            score = engine.score_assignment(excluded, labels)
+            assert score.energy == np.inf and score.conflicting_data == ("x0",)
+            assert score.invalid_data == ()
+
+
+@pytest.mark.parametrize("kind,payload", [
+    ("alldifferent", None), ("exactly_k", 1), ("at_most_k", 1), ("table", [[0, 1]]),
+])
+def test_candidate_rejection_and_contradictory_data_match_mapped_support(kind, payload):
+    engine = _constraint_engine(kind, (2, 2), payload, semiring="max")
+    state = engine.init_state()
+    valid = {"x0": 0, "x1": 1}
+    invalid = dict(valid, x0=1)
+    assert engine.score_assignment(state, valid).energy == 0.0
+    rejected = engine.score_assignment(state, invalid)
+    assert rejected.energy == np.inf and rejected.rejected_factors == ("constraint",)
+    bound = engine.bind_data(state, valid)
+    conflict = engine.score_assignment(bound, invalid)
+    assert conflict.conflicting_data == ("x0",)
+    contradictory = engine.bind_data(bound, invalid)
+    conflict = engine.score_assignment(contradictory, valid)
+    assert conflict.energy == np.inf and not conflict.rejected_factors
+    batch = jax.tree.map(lambda *xs: jnp.stack(xs), bound, contradictory, state)
+    check = jax.jit(jax.vmap(make_iteration_support(engine.arena)))
+    np.testing.assert_array_equal(check(batch), [False, True, False])
+    assert engine.run(contradictory, 3).status is RunStatus.INFEASIBLE

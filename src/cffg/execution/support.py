@@ -2,14 +2,21 @@
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from cffg.compiled import NEG, ConstraintPlan, GroupPlan
 from cffg.execution.parameters import ConstraintParameters
 from cffg.kernel_runtime import discrete_potential
 
 
+def host_log_support(values: np.ndarray) -> np.ndarray:
+    """Recognize the sentinel before widening or summing native log values."""
+    values = np.asarray(values)
+    return (values != np.asarray(NEG, dtype=values.dtype)) & ~np.isneginf(values)
+
+
 def log_support(values: jax.Array) -> jax.Array:
-    """Entries other than the reserved sentinel; finite checks are separate."""
+    """Message storage uses the finite sentinel. Finiteness is checked separately."""
     return values != jnp.asarray(NEG, dtype=values.dtype)
 
 
@@ -32,7 +39,9 @@ def discrete_zero_support(
     if plan.kernel.binding.supported is not None:
         return empty(plan.kernel.binding.supported(incoming, params, plan.cards))
     n = len(plan.members)
-    support = log_support(discrete_potential(plan, params))
+    # Registered potentials also admit literal log zero.
+    potential = discrete_potential(plan, params)
+    support = log_support(potential) & ~jnp.isneginf(potential)
     for role, card in enumerate(plan.cards):
         shape = [n] + [1] * len(plan.cards)
         shape[1 + role] = card

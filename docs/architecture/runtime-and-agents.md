@@ -42,8 +42,10 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
   `tests/test_engine_contracts.py`, `tests/test_run_strategies.py`). Mixed-GFE results
   expose outer residual/merit, merit-gradient norm, trust radius, step/Krylov/compile
   counts, and `OuterTerminationReason` (merit guides step acceptance only and never enters
-  `ledger.make_belief_energy` or policy scoring). Max-product validates decoded assignment
-  objectives.
+  `ledger.make_belief_energy` or policy scoring). Max-product checks the decoded tuple against live potentials and bound
+  DATA. Independent marginal ties can select an impossible tuple even on a tree.
+  A nonfinite candidate objective fails certification. Only a separate proof of
+  empty support warrants `INFEASIBLE`.
 - **Gaussian/EF propagation warmup & NaN preservation**: Sum-mode continuous graphs may
   start with an undefined ledger while proper information propagates, converging after two
   finite energies and a small message delta (ending without finite FE reports

@@ -31,7 +31,7 @@ constraint modes, and optional statistics/readout hooks (`tests/test_kernels.py`
 
 | Arena binding (`kernel_bindings.py`) | Callback inputs & conditioning contract | Energy, support, and readout hooks |
 |---|---|---|
-| `DiscreteBinding` | Ordered role cardinalities + named packed parameters. BP receives padded opposite-side cavities; VMP receives normalized `(q, log_q)` from both sides (`categorical`, `matrix_cat`, `transition_mixture`, and external discrete factors). | Mode-specific node energy, optional compact local support test, and `log-potential` accessor for support checks, BP joint beliefs, and max-product assignment scoring (`tests/test_discrete_kernels.py`). |
+| `DiscreteBinding` | Ordered role cardinalities + named packed parameters. BP receives padded opposite-side cavities; VMP receives normalized `(q, log_q)` from both sides (`categorical`, `matrix_cat`, `transition_mixture`, and external discrete factors). | Mode-specific node energy, a log-potential accessor for BP joint beliefs and optional compact support and assignment callbacks (`tests/test_discrete_kernels.py`). |
 | `GaussianBinding` | Local information-form `(eta, Lambda)` blocks, named parameters, ordered dimensions, and optional `(obs_role_idx, value, mask)` declared by `GaussianConditioning` on *any* role (`gaussian_linear_obs` is an internal lowering of `gaussian_linear`). Missing observations marginalize the conditioned role. | Node energy callback, host `statistics` callback feeding `gaussian_node_stats`, and optional `readout` feeding `kernel_readouts` (`tests/test_gaussian_kernels.py`, `tests/test_gaussian_kernel_schedules.py`). |
 | `EFBinding` | Scalar `[2]` natural-parameter cavities, edge-family pins, and optional terminating observation conditioning (preserving the legacy EF constructor and lookup timing). | Conjugate natural-parameter energy and `readouts/exponential_family.py` marginals. |
 
@@ -92,6 +92,26 @@ flowchart LR
   certified by `Engine.run`.
 
 ## 3. Modular Runtime, Schedule, Lifecycle, Ledger, and Readout Owners
+
+### Discrete assignment ledger
+
+`Engine.score_assignment(state, labels)` evaluates a complete discrete tuple.
+Each factor contributes once, including separate uses of shared parameters.
+Labels must be integers. Python and NumPy booleans are rejected.
+The scorer reads only DATA slots for external evidence. Vacuous ports add no cost.
+`invalid_data` names ports containing NaN or positive infinity anywhere in the external row.
+
+`DiscreteBinding.assignment(params, cards, labels)` takes one row of integer labels per member in role order and returns one log potential per row. Without it, the ledger indexes the ordinary joint potential. The [D19](../derivations/D19-multiparent-categorical.md) kernels gather the selected column of each parent. `noisy_max` folds the selected causes into the leak, and `additive_logit` sums the same Hölder terms used by the ledger. Both use space linear in parent count at fixed child cardinality.
+
+| Result | Meaning |
+|---|---|
+| Finite `energy` | Sum of negative live log potentials in nats. No magnitude threshold applies. |
+| Positive infinity | `rejected_factors` names failed indicators and exact zeros. `conflicting_data` names violated observations. A different tuple can still be feasible. |
+| NaN | Invalid arithmetic takes precedence over rejection. `factor_energies` retains the individual contributions. |
+
+`Engine.objective(state)` scores the decoded labels through the same contract.
+Max-product has no public Bethe free energy. The solver checks empty support
+separately from the candidate objective.
 
 `Engine` is a pure wiring facade over leaf value types (`runtime_types.py` owning `State`,
 `RunResult`, and `OuterTerminationReason`; `iteration_types.py` owning `IterationOutcome`,
