@@ -254,7 +254,7 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
         agent.plan,
         priors={
             name: {key: value.copy() for key, value in params.items()}
-            for name, params in agent.learnables.params.items()
+            for name, params in agent.learnables.initial_params.items()
         },
     )
     probe_learnables.load_state_dict(learnable_state, exact=True)

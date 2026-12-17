@@ -45,7 +45,7 @@ print(posterior, energy, engine.objective_contract)
 ```
 <!-- executable-quickstart:end -->
 
-For a full loop including `.cffgz` bundling, a receding-horizon `RollingAgent`, and checkpoint/restore, run `uv run python examples/discrete_agent.py`.
+For a full loop including `.cffgz` bundling, a receding-horizon `RollingAgent`, and checkpoint/restore, run `uv run python examples/discrete_agent.py`. A live agent can rewind changing transitions to a saved tick when the reset prior and hazard match.
 
 ---
 

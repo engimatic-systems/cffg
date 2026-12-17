@@ -1,6 +1,6 @@
 ---
 id: ct1r-2do2
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-12T21:12:49Z
@@ -46,3 +46,9 @@ Restored counts agree, yet next forecast concentrations differ by up to 0.130.
 - Document live rewind in README and the checkpoint contract in ARCHITECTURE.
   Clarify H7 in LIMITATIONS so the remaining projection error is distinguished
   from restart identity.
+
+## Notes
+
+**2026-12-16T05:02:42Z**
+
+Rewind stages against immutable initial_params before restoring posteriors. All seven regressions failed before the fix and passed after, including rejected foreign prior and hazard, both precisions and 20 actions. Changing-transition, agent, mu3 agent and spec suites passed (36). Docs, diff and cycle checks passed. No checkpoint schema change. Full validation follows on the stack.

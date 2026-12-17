@@ -318,3 +318,94 @@ def test_float32_packing_rejects_source_mass_outside_the_face(forbidden):
             epistemic_b=True,
             transition_counts={OWNER: counts},
         )
+
+
+def _assert_same_forecast(left, right):
+    assert (left.tick, left.episode_tick) == (right.tick, right.episode_tick)
+    assert left.rng.bit_generator.state == right.rng.bit_generator.state
+    for name, belief in left.beliefs.items():
+        np.testing.assert_array_equal(belief, right.beliefs[name])
+    for field in ("initial_params", "params"):
+        np.testing.assert_array_equal(
+            getattr(left.learnables, field)[OWNER]["alpha"],
+            getattr(right.learnables, field)[OWNER]["alpha"],
+        )
+    np.testing.assert_array_equal(
+        left.learnables.predicted_transition_counts(OWNER),
+        right.learnables.predicted_transition_counts(OWNER),
+    )
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("sparse", [False, True])
+def test_live_transition_rewind_and_continuation(tmp_path, dtype, sparse):
+    with jax.enable_x64(dtype == np.float64):
+        builder = model(0.2, sparse=sparse, dtype=dtype)
+        live = agent(builder)
+        live.observe(0, 1)
+        prior = live.learnables.initial_params[OWNER]["alpha"]
+        counts = live.learnables.params[OWNER]["alpha"]
+        assert not np.array_equal(prior[0, :, 0], counts[0, :, 0])
+        np.testing.assert_array_equal(prior[1], counts[1])
+        path = tmp_path / "learned.npz"
+        live.checkpoint(path)
+        fresh = agent(builder)
+        fresh.restore(path)
+        live.restore(path)
+        _assert_same_forecast(live, fresh)
+        live.observe(1, 0)
+        live.restore(path)
+        _assert_same_forecast(live, fresh)
+        assert live.act() == fresh.act()
+        for learner in (live, fresh):
+            learner.observe(1, 1)
+        _assert_same_forecast(live, fresh)
+        assert np.all(live.learnables.params[OWNER]["alpha"][prior == 0] == 0)
+
+
+def test_live_posterior_cannot_impersonate_reset_prior(tmp_path):
+    live = agent(model(0.2))
+    live.observe(0, 1)
+    live.act()
+    impostor = model(0.2)
+    impostor.keywords["transition_counts"][OWNER] = live.learnables.params[OWNER]["alpha"].copy()
+    before = tmp_path / "before.npz"
+    after = tmp_path / "after.npz"
+    foreign = tmp_path / "foreign.npz"
+    live.checkpoint(before)
+    plan = live._planning
+    result = plan.result
+    for builder in (impostor, model(0.3)):
+        other = agent(builder)
+        other.observe(0, 0)
+        other.checkpoint(foreign)
+        with pytest.raises(ValueError, match="(identity|declaration|ownership|shapes|structure|differs)"):
+            live.restore(foreign)
+        assert live._planning is plan and plan.result is result
+        live.checkpoint(after)
+        with np.load(before) as expected, np.load(after) as actual:
+            assert expected.files == actual.files
+            for key in expected:
+                np.testing.assert_array_equal(expected[key], actual[key])
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_live_rewind_tenfold_transition_columns(tmp_path, dtype):
+    with jax.enable_x64(dtype == np.float64):
+        builder = model(0.2, sparse=True, dtype=dtype)
+        block, = builder.keywords["blocks"]
+        transition = np.tile(block.transition, (10, 1, 1))
+        builder.keywords.update(
+            blocks=(StateBlockSpec("phase", block.initial, transition, transition_learnable=OWNER),),
+            actions=np.full(20, 1 / 20, dtype=dtype),
+            transition_counts={OWNER: np.tile(builder.keywords["transition_counts"][OWNER], (10, 1, 1))},
+        )
+        live = agent(builder)
+        live.observe(19, 1)
+        path = tmp_path / "wide.npz"
+        live.checkpoint(path)
+        live.observe(0, 0)
+        fresh = agent(builder)
+        live.restore(path)
+        fresh.restore(path)
+        _assert_same_forecast(live, fresh)

@@ -97,6 +97,9 @@ Python sensor/actuator callbacks to run unbounded episodes in constant memory
   hashes, horizon/solver/damping/action/precision settings, named beliefs, cadence, NumPy
   action RNG, `Learnables`, and prepared `mu3` state (`_constraint_checkpoint.py` migrates
   older functional caches saved before constraint values moved into `State`).
+  A live rewind validates changing-transition identity against the original reset
+  prior digest and hazard before installing any saved posterior, clock or RNG state.
+  Legacy payloads without that identity cannot restore changing transitions.
 
 ### Two-Clock Categorical Filtering (`cffg.hierarchy.Hierarchy`, D16)
 
