@@ -30,6 +30,7 @@ class AssignmentScore:
 
     factor_energies: Mapping[str, float]
     conflicting_data: tuple[str, ...]
+    invalid_data: tuple[str, ...] = ()
 
     @property
     def rejected_factors(self) -> tuple[str, ...]:
@@ -38,6 +39,8 @@ class AssignmentScore:
     @property
     def energy(self) -> float:
         # Invalid arithmetic takes precedence over an impossible tuple.
+        if self.invalid_data:
+            return float("nan")
         try:
             total = fsum(cost for cost in self.factor_energies.values() if cost != np.inf)
         except OverflowError:
@@ -148,7 +151,8 @@ class ObjectiveLedger:
         slots = {}
         for name, edge in arena.edges.items():
             value = assignment[name]
-            if not isinstance(value, (int, np.integer)) or not 0 <= value < edge.card:
+            if (isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer))
+                    or not 0 <= value < edge.card):
                 raise ValueError(f"invalid label {value!r} for edge {name!r}")
             slots[edge.slot0] = slots[edge.slot1] = int(value)
 
@@ -178,15 +182,18 @@ class ObjectiveLedger:
                 costs[plan.members[0]] = 0.0 if valid else np.inf
 
         conflicts = []
+        invalid_data = []
         if messages is not None and arena.data_slots:
             # Only the external DATA side carries evidence. Incoming beliefs
             # must never affect the score of a supplied assignment.
             messages = np.asarray(messages)
             for port, slot in arena.data_slots.items():
-                index = arena.message_starts[slot] + slots[slot]
-                if not host_log_support(messages[index]):
+                row = messages[arena.message_starts[slot]:arena.message_starts[slot + 1]]
+                if np.any(np.isnan(row) | np.isposinf(row)):
+                    invalid_data.append(port)
+                if not host_log_support(row[slots[slot]]):
                     conflicts.append(port)
-        return AssignmentScore(MappingProxyType(costs), tuple(conflicts))
+        return AssignmentScore(MappingProxyType(costs), tuple(conflicts), tuple(invalid_data))
 
 
 def constraint_satisfied(

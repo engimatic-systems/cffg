@@ -97,13 +97,14 @@ flowchart LR
 
 `Engine.score_assignment(state, labels)` evaluates a complete discrete tuple.
 Each factor contributes once, including separate uses of shared parameters.
+Labels must be integers. Python and NumPy booleans are rejected.
 The scorer reads only DATA slots for external evidence. Vacuous ports add no cost.
 
 | Result | Meaning |
 |---|---|
 | Finite `energy` | Sum of negative live log potentials in nats. No magnitude threshold applies. |
 | Positive infinity | `rejected_factors` names failed indicators and exact zeros. `conflicting_data` names violated observations. A different tuple can still be feasible. |
-| NaN | Invalid arithmetic takes precedence over rejection. `factor_energies` retains the individual contributions. |
+| NaN | Invalid arithmetic takes precedence over rejection. `invalid_data` names ports containing NaN or positive infinity anywhere in the external row. `factor_energies` retains the individual contributions. |
 
 `Engine.objective(state)` scores the decoded labels through the same contract.
 Max-product has no public Bethe free energy. The solver checks empty support
