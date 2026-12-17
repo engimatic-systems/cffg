@@ -495,3 +495,23 @@ def test_hybrid_glyphs_and_diagram(viz_gallery):
     d = derive(t)
     assert d.nodes["mix"].glyph == "𝒩MA"
     viz_gallery(t, tag="gaussian_mixture_linear switching node")
+
+
+@pytest.mark.parametrize("x64,schedule", [(False, "flood"), (True, "auto")])
+def test_dead_singular_regime_preserves_vacuous_input_jacobians(x64, schedule):
+    t, arrays = _observed_mixture(True, 3)
+    del t.factors["xprior"]
+    t.ports["xin"] = PortSpec("xin", "x", PortRole.GLUE)
+    arrays["A"][:, 0, 0] = [2., -5., 0.]
+    arrays["c"][:] = [.5, .5, 0.]
+    with jax.enable_x64(x64):
+        engine = Engine(compile_template(t, arrays=arrays), schedule=schedule)
+        initial = engine.bind_data(engine.init_state(), {"yout": [.75]})
+        state = engine.run(initial, 30, tol=1e-5).require_converged()
+        stats = engine.gaussian_node_stats(state)["mix"]
+        np.testing.assert_allclose(stats["log_evidence"][:2], -np.log([2., 5.]), atol=2e-6)
+        expected = [5 / 7, 2 / 7, 0.]
+        np.testing.assert_allclose(engine.marginals(state)["s"], expected, atol=2e-6)
+        np.testing.assert_allclose(stats["responsibility"], expected, atol=2e-6)
+        assert stats["responsibility"][2] == 0
+        np.testing.assert_array_equal(stats["Sxx"][2], 0.)
