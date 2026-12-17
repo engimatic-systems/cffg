@@ -1,6 +1,6 @@
 ---
 id: cff-94mg
-status: in_progress
+status: closed
 deps: [ctmr-tlet]
 links: []
 created: 2026-12-14T21:50:53Z
@@ -60,6 +60,16 @@ Gaussian outputs reject direct `DATA` (`3.8`).
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled` and
   `single-instance/vmap` (including a 3-member permuted mixed-outcome `Colony`
   run); `current/legacy checkpoint` is `N/A`.
+
+## PR 311 review
+
+**2026-12-17T19:03:42Z**
+
+PR 311 review. Recheck unsupported singular mixture branches and vacuous inputs, VMP decimation proof status, adaptive clamping through startup and outer kernels, observed hub rebinding and count-only raw residuals including shared goals. Keep existing domain and sparse support, exercise float32/64, host/JIT and mixed members where applicable. No checkpoint changes.
+
+**2026-12-17T19:34:50Z**
+
+All five #311 findings reproduced and fixed. Singular zero-weight regimes leave odds 5/7 and 2/7. VMP decimation checks only clean evidence for contradictions and verifies every returned tuple. Clamps survive observed-hub resets and adaptive startup, host and compiled root maps. Gauge shifts now cancel while every raw Dirichlet prior and count alias is checked. The compiled probe also uses the normalized residual. Standalone VMP status is tracked in cpr-k1ou. Passed 69 adaptive and hybrid plus 92 solver tests, 14 derivative and runtime checks after repairing the fixture, then all 3730 dashboard cases at 5953ff0c in 637.061 s. PCGym was slowest at 23.506 s. Timing follow-up cff-o339. A local check on the #323 stack including the #307 fixes passed 17 cases and three-member interval clamps in both precisions. Ready for re-review.
 
 ## Notes
 
