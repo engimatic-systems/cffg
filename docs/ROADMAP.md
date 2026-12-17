@@ -65,6 +65,22 @@ Wave 1 unifies solver truthfulness, online dynamics adaptation, and learner port
 
 ---
 
+## Mathematical Derivation Track (`cdr-*`)
+
+Targeted capability and certificate extensions grounded in the December 2026 mathematical derivation survey:
+
+| Ticket | Derivation & Surface | Practical Decision / Modeling Unlock | Status |
+|---|---|---|---|
+| `cdr-d5zu` | **11-Term Gaussian-Softplus Hybrid GFE (`D05`/`D03`)** | Encloses two-regime shared-covariance mixture MI (`arXiv:2611.32270v3`) and local selector solves so costly probes aren't chosen on collapsed-Gaussian optimism | 🚧 Ready |
+| `cdr-9z9j` | **Two-Slope Destination-Softmax VMP (`D18`)** | Eliminates $>200\times$ strong-drive regime erasure across $K$-label, two-slope switching models with nonlinear Price-precision Gaussian updates | 🚧 Blocked on `cdr-d5zu`, `cff-94mg` |
+| `cdr-091t` | **Gaussian Propeller Multi-Slope Bound (`D18`)** | Linear-growth convex upper bound (`lean/docs/096.md`, `arXiv:2610.32158`) certifying $\ge 3$-slope switching source decisions where shifted Jensen stalls | 🚧 Ready |
+| `cdr-k4ny` | **Cholesky + QMC Box Moments & Entropy (`D15`)** | Error-budgeted single-pass conditioned covariance & truncated entropy (`10.1007/s00180-026-01794-8`) qualified across 15-command CSTR reactor windows | 🚧 Ready |
+| `cdr-filg` | **Loopy Pairwise-Exclusion Odds Bracket (`H1`/`S1f`)** | BP-free Lee–Seo independence-polynomial + clique-cover probability certificates (`arXiv:2602.02450v2`) for loopy binary conflict scheduling | 🚧 Ready |
+| `cdr-or4y` | **Non-Bipartite Matching Entropy & Count (`H1`/`S1f`)** | Blossom feasibility check, Family 113 Bethe matching-entropy error bracket (`lean/docs/113.md`), and general-graph pairing count diagnostic | 🚧 Ready |
+| `cdr-x1ei` | **Exact Narrow-Frontier `alldifferent` DP (`S1f`)** | Exact $O(n K 2^w)$ cofactor-minor DP (including zero-incoming cavities) and Hopcroft–Karp support checks for $24\times 24+$ gated track assignments | 🚧 Ready |
+
+---
+
 ## Cross-Wave Architectural Invariants
 
 | Joint | Design Rule |
@@ -87,4 +103,5 @@ Wave 1 unifies solver truthfulness, online dynamics adaptation, and learner port
 | **Live interactive Studio episode stepping** | Keep safe structural edits, resource sizing, and one-shot planners; revisit if checkpoint diagnosis needs interactive tick stepping. |
 | **3+ clock / event-driven runtime** | Prove two-clock learning and extrinsic-cavity coupling in `cff-03s5` first. |
 | **Analytic BMR pre-screen & auto-proposals** | Un-shortcut incident-star structure operators and causal prequential scoring (`cff-m3xj`) before measuring rescoring bottlenecks. |
+| **Subexponential signed `#SAT` / weighted 3-CNF** | Impractical constants and exact-arithmetic signed cancellation requirements (`arXiv:2611.00517`); use small-separator elimination for discrete boundary checks. |
 | **Simglucose continual controller (`cff-cr8s`, `cff-t2g3`)** | Parked application benchmark (`docs/todo-notes/glucose-cffg-agent.md`); start only when unparked by Cooper. |
