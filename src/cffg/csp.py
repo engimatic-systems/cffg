@@ -301,6 +301,8 @@ def decimate(engine, state, *, max_rounds=None, max_nodes=None, backtrack=False,
     The default follows the most probable choice. With backtracking, even
     labels whose probabilities underflow remain eligible. Limits count newly
     committed edges along a path and visited nodes including the root.
+    Mean-field updates may order the search. Only the original DATA and
+    commitments can establish local contradictions on a mean-field graph.
     """
     from cffg.iteration_tolerance import validate_damping
     from cffg.runtime_checks import state_is_finite
@@ -311,6 +313,7 @@ def decimate(engine, state, *, max_rounds=None, max_nodes=None, backtrack=False,
     if (arena.n_gslots or arena.n_efslots or arena.dirichlet_groups
             or arena.gfe_groups or arena.gfe_tm_groups):
         raise ValueError("decimation requires an ordinary discrete model")
+    mean_field = any(group.mode == "vmp" for group in arena.groups)
     mask = np.asarray(state.clamp_mask)
     initial = {
         name: int(np.argmax(np.asarray(state.clamp_evidence)[engine.arena.message_indices(e.slot0, e.card)]))
@@ -350,8 +353,12 @@ def decimate(engine, state, *, max_rounds=None, max_nodes=None, backtrack=False,
             if np.isnan(energy):
                 incomplete = "invalid assignment energy"
             continue
+        # VMP averages log zeros with fractional beliefs. Its inferred zeros
+        # cannot exclude tuples, even on a different edge after propagation.
+        if mean_field and engine._has_zero_support(current):
+            continue
         outcome = engine.run(current, n_sweeps, tol=tol, damp=damp, harden_last=0)
-        if outcome.status is RunStatus.INFEASIBLE:
+        if not mean_field and outcome.status is RunStatus.INFEASIBLE:
             continue
         if (outcome.status is RunStatus.DIVERGED
                 and (arena.semiring != "max" or not state_is_finite(outcome.state))):
@@ -360,7 +367,8 @@ def decimate(engine, state, *, max_rounds=None, max_nodes=None, backtrack=False,
         if len(choices) - len(initial) >= depth:
             incomplete = "depth limit"
             continue
-        marginals = engine.marginals(outcome.state)
+        ranked = current if outcome.status is RunStatus.INFEASIBLE else outcome.state
+        marginals = engine.marginals(ranked)
         free = [name for name in edges if name not in choices]
         name = min(free, key=lambda k: _entropy(marginals[k]))
         order = np.argsort(-marginals[name], kind="stable")
@@ -368,7 +376,7 @@ def decimate(engine, state, *, max_rounds=None, max_nodes=None, backtrack=False,
             order = order[:1]
             incomplete = "greedy branch failed"
         for label in reversed(order):
-            branch = clamp_edge(engine, outcome.state, name, int(label))
+            branch = clamp_edge(engine, current if mean_field else outcome.state, name, int(label))
             pending.append((branch, {**choices, name: int(label)}))
 
     if incomplete:
