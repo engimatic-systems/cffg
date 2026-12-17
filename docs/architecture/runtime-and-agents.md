@@ -50,6 +50,8 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
   the step size and FE change only to trigger an undamped sweep on the candidate.
   The categorical support must agree exactly. Normalized categorical log messages,
   other natural parameters and the FE change must pass the dtype-scaled tolerance.
+  Dirichlet priors and counts share message storage with categorical slots.
+  Compare their raw values, including every alias of a learned goal.
   Max-product checks the decoded cost in place of FE. Verification leaves the
   candidate and sweep counts unchanged. The accepted damping range is `0 <= damp < 1`.
 - **Gaussian/EF propagation warmup & NaN preservation**: Sum-mode continuous graphs may
@@ -64,8 +66,13 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
   rollover nudges accidental float-cast collisions with `NEG` by 1 ULP toward zero.
 - **Discrete decimation**. Two Boolean arrays aligned to `State.messages`
   retain commitments across scheduled writes, scans and batched retries.
+  Rebinding an observed equality hub clears stale inferences and reapplies the
+  commitments. Adaptive hybrid solvers also project them at startup, during
+  reconstruction and in every host or compiled update.
   `SATISFIED` requires finite assignment energy under the original DATA.
   `INFEASIBLE_PROVEN` requires a support contradiction or exhaustive exclusion.
+  Mean-field beliefs only rank branches. Each child starts from the original
+  evidence and its commitments so a variational zero cannot prune a valid tuple.
   A greedy dead end or an exhausted depth or node cap gives `SEARCH_FAILED`
   and returns the original state for retry.
 - **D7 fixed-support chart & sequential `DELTA` hardening**: Packs supported categorical
