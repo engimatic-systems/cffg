@@ -60,6 +60,7 @@ def _backward(le, y, active, a, b, w):
 
 
 def _condition(le, ei, li, y, active, p):
+    supported = mixg._selector_support(le)
     w = p.precision
     if p.matrix is None:
         log_mass = node_constant(y - p.mean, w)
@@ -83,14 +84,15 @@ def _condition(le, ei, li, y, active, p):
         predictive = gauss._pd_inverse(w) + a @ prior_cov @ a.swapaxes(-1, -2)
         normalized = node_constant(innovation, gauss._pd_inverse(predictive))
         integral = _log_integral(eta, safe, y, a, b, w, ei, li)
-        # Unresolved initial cavities have no normalized component odds yet.
-        log_mass = jnp.where(proper_input, normalized, jnp.where(joint_ok.all(), integral, 0.))
+        # Wait for all live tilts. A singular zero-weight branch has no
+        # integral and must not erase the Jacobians of supported branches.
+        ready = jnp.all(~supported | joint_ok)
+        log_mass = jnp.where(proper_input, normalized, jnp.where(ready & joint_ok, integral, 0.))
         residual = y - b - _matvec(a, mean)
         expected = node_constant(residual, w) - .5 * jnp.einsum("kij,kji->k", j, covariance)
         cost = gauss._neg_entropy(safe) - jnp.where(active, expected, 0.)
     log_mass = jnp.where(active, log_mass, 0.)
     rho, valid = mixg._exact_probability(le, log_mass)
-    supported = mixg._selector_support(le)
     valid &= jnp.all(~supported | (joint_ok & jnp.isfinite(cost)))
     neg_entropy = (rho * jnp.log(jnp.where(rho > 0, rho, 1.))).sum()
     energy = neg_entropy + (rho * jnp.where(supported, cost, 0.)).sum()

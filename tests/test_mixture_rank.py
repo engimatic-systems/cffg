@@ -106,8 +106,7 @@ def test_singular_incoming_subspace_preserves_independently_scaled_information(d
     matrix = jnp.eye(3, dtype=dtype)[:, :2]
     result = message("backward", jnp.zeros(3, dtype), incoming, matrix, jnp.eye(3, dtype=dtype))
     expected = np.asarray(information[:2]) / (1 + np.asarray(information[:2]))
-    # The singular branch still computes a subtractive Schur complement.
-    tolerance = 32 * np.finfo(dtype).eps / min(information[:2])
+    tolerance = 64 * np.finfo(dtype).eps
     np.testing.assert_allclose(result[1][0], np.diag(expected), rtol=tolerance, atol=0)
 
 
@@ -234,6 +233,10 @@ def test_backward_certificate_distinguishes_constant_and_lost_information(dtype)
     assert evaluate(eye, both, matrices, True, False) == S.VACUOUS
     assert evaluate(lo * 0, both, matrices, False, True) == S.VACUOUS
     assert evaluate(lo, jnp.full_like(both, -jnp.inf), matrices, False, True) == S.EMPTY_SUPPORT
+    assert evaluate(lo * 0, last, matrices, False, True, eta=along) == S.CONSTANT
+    assert evaluate(lo * 0, first, matrices, False, True, eta=along) == S.DROPPED_LINEAR_TERM
+    assert evaluate(lo, first, matrices, False, True, eta=across) == S.DROPPED_LINEAR_TERM
+    assert evaluate(lo, last, matrices, False, True, eta=along) == S.CONSTANT
 
 
 def two_sensors():
@@ -337,3 +340,50 @@ def test_rotated_partial_likelihood_uses_projected_volume_and_component_scale(dt
     np.testing.assert_allclose(h[0], v * m / variance, rtol=tol)
     np.testing.assert_allclose(j[0], np.outer(v, v) / variance, rtol=tol)
     np.testing.assert_allclose(j[0] @ np.array([1., 2.]), 0, atol=tol)
+
+
+@pytest.mark.parametrize("dtype,tight", [(jnp.float32, 1e12), (jnp.float64, 1e32)])
+def test_tight_sibling_keeps_both_backward_directions(dtype, tight):
+    from cffg.mixture_rank import BackwardStatus as S, classify
+
+    matrix = jnp.array([[1., 1.], [1., -1.], [0., 0.]], dtype)
+    precision = jnp.diag(jnp.array([tight, 1., 0.], dtype))
+    noise = jnp.eye(3, dtype=dtype)
+    target = jnp.array([0., 3., 0.], dtype)
+    eta, lam = jax.jit(message, static_argnames=("direction", "components"))(
+        "backward", target, precision, matrix, noise, components=2,
+    )
+    # Effective precisions along the sum and difference are tight/(1+tight) and 1/2.
+    tol = 64 * np.finfo(dtype).eps
+    np.testing.assert_allclose(lam[0], [[1.5, .5], [.5, 1.5]], rtol=tol)
+    np.testing.assert_allclose(eta[0], [1.5, -1.5], rtol=tol)
+    mixed = jnp.stack([matrix, matrix.at[1].set(0.)])
+    evaluate = jax.jit(classify)
+    assert evaluate(precision, jnp.zeros(2, dtype), mixed, False, True) == S.DROPPED_INFORMATION
+    first = jnp.array([0., -jnp.inf], dtype)
+    assert evaluate(precision, first, mixed, False, True) == S.PRESERVED
+
+
+def test_final_cavity_rejects_dropped_nullspace_tilt():
+    from cffg import Engine, RunStatus, compile_template, run_results
+    from cffg.runtime_types import InferenceError, RunResult, _replace
+    from hybrid_planning_fixture import planning_fixture
+
+    t, arrays, _ = planning_fixture(horizon=1)
+    arrays["A"] = np.tile(np.eye(2), (3, 1, 1))
+    engine = Engine(compile_template(t, arrays=arrays))
+    state = engine.init_state()
+    arena = engine.arena
+    slot = arena.mix_groups[0].g_gather[0, 0]
+    eta = arena.g_eta_indices(slot, 2)
+    lam = arena.g_lam_indices(slot, 2)
+    for h, j in (([0., 5.], [0., 0.]), ([2., 5.], [1., 0.])):
+        cavity = _replace(state, g_eta=state.g_eta.at[eta].set(jnp.array(h)),
+                         g_lam=state.g_lam.at[lam].set(jnp.diag(jnp.array(j))))
+        candidate = RunResult(cavity, RunStatus.CONVERGED, 1, (0.,), (0.,), 0.)
+        checked = run_results.check_mixtures(arena, candidate)
+        assert checked.status is RunStatus.UNSUPPORTED
+        assert checked.failure.factor == "dyn1"
+        assert checked.failure.reason == "dropped_linear_term"
+        with pytest.raises(InferenceError):
+            checked.require_converged()

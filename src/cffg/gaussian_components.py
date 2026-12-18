@@ -31,6 +31,10 @@ def _column_evidence(generator, matrix, spectral_error):
     # Equilibration must not amplify cancellation in a nullspace projection.
     error = 16 * matrix.shape[0] * jnp.finfo(factor.dtype).eps * product_scale + spectral_error
     factor = jnp.where(jnp.abs(factor) > error, factor, 0.0)
+    return _rank_evidence(factor, finite)
+
+
+def _rank_evidence(factor, finite):
     scaled = jnp.where(jnp.isfinite(factor), factor, 0.0)
     for axis in (0, 1):
         scale = jnp.max(jnp.abs(scaled), axis=axis, keepdims=True)
@@ -50,36 +54,42 @@ def _full_column_rank(generator, matrix, spectral_error):
     return evidence.rank == matrix.shape[1], evidence.valid
 
 
-def backward_evidence(precision, matrix, proper):
-    """For positive noise precision, null(G) = null(incoming precision).
+def _backward_root(precision, noise_precision, proper):
+    """Factor G on the source-resolved channels before forming a Gram matrix.
 
-    Use that unchanged subspace rather than eigenvectors of a subtractively
-    computed G. Proper incoming information reduces the rank question to A.
+    For precision B.T B and R.T R = I + B inv(W) B.T, the effective
+    likelihood has root inv(R.T) B. A tight channel saturates at the
+    process precision, so its scale cannot erase a sibling channel.
     """
     diagonal = jnp.diag(precision)
-    units = jnp.sqrt(jnp.where(diagonal > 0, diagonal, 1.0))
-    equilibrated = precision / units[:, None] / units[None, :]
-    # L = D C D: test C's informed subspace against D A, without overflow.
-    input_scale = column_scale = jnp.max(jnp.abs(matrix), axis=0)
-    normalized = matrix / jnp.where(column_scale > 0, column_scale, 1.0)
-    transformed = (units / jnp.max(units))[:, None] * normalized
-    matrix = jnp.where(proper, matrix, transformed)
-    projection = _schur_projection(equilibrated, equilibrated, proper)
-    retained = projection.eigenvalues > 0
-    basis = jnp.where(retained[:, None], projection.eigenvectors.T, 0.0)
-    basis = jnp.where(proper, jnp.eye(matrix.shape[0], dtype=matrix.dtype), basis)
-    # Eigenspace error scales with the separation from the discarded zero space.
-    eigenvalue = jnp.where(retained, projection.eigenvalues, 1.0)
-    uncertainty = 16 * matrix.shape[0] * jnp.finfo(matrix.dtype).eps
-    uncertainty = uncertainty * gauss._matrix_scale(equilibrated) / eigenvalue
-    column_scale = jnp.max(jnp.abs(matrix), axis=0)
-    normalized = matrix / jnp.where(column_scale > 0, column_scale, 1.0)
-    column_norm = jnp.linalg.norm(normalized, axis=0) * column_scale
-    error = jnp.where(proper, 0.0, uncertainty[:, None] * column_norm[None, :])
-    evidence = _column_evidence(basis, matrix, error)
-    valid = evidence.valid & jnp.all(jnp.isfinite(error)) & (proper | projection.valid)
-    rows = evidence.generator * jnp.where(proper, 1., input_scale)
-    return evidence._replace(generator=rows, valid=valid & jnp.isfinite(rows).all())
+    units = jnp.sqrt(jnp.where(diagonal > 0, diagonal, 1.))
+    correlation = precision / units[:, None] / units[None, :]
+    projection = _schur_projection(correlation, correlation, proper)
+    channel = jnp.sqrt(projection.eigenvalues)[:, None] * projection.eigenvectors.T * units
+    _, _, r = gauss._channel_noise(channel, noise_precision)
+    root = jax.lax.linalg.triangular_solve(r, channel, left_side=True, transpose_a=True)
+    return root, projection.valid
+
+
+def _root_evidence(root, matrix, proper, valid):
+    # A proper output preserves the rank of A exactly. For partial outputs,
+    # bound projection roundoff using each noise-adjusted row in its own units.
+    root = jnp.where(proper, jnp.eye(len(root), dtype=root.dtype), root)
+    scale = jnp.max(jnp.abs(matrix), axis=0)
+    normalized = matrix / jnp.where(scale > 0, scale, 1.)
+    column_norm = jnp.linalg.norm(normalized, axis=0) * scale
+    tolerance = 16 * len(root) * jnp.finfo(root.dtype).eps
+    error = tolerance * jnp.linalg.norm(root, axis=1)[:, None] * column_norm
+    evidence = _column_evidence(root, matrix, jnp.where(proper, 0., error))
+    return evidence._replace(valid=evidence.valid & (proper | valid))
+
+
+def backward_evidence(precision, matrix, proper, noise_precision=None):
+    """Certify the same likelihood generator used in the backward message."""
+    if noise_precision is None:
+        noise_precision = jnp.eye(len(precision), dtype=precision.dtype)
+    root, valid = _backward_root(precision, noise_precision, proper)
+    return _root_evidence(root, matrix, proper, valid)
 
 
 def forward_component(eta_i, precision_i, matrix, offset, noise_precision):
@@ -126,10 +136,8 @@ def backward_with_evidence(eta_o, precision_o, matrix, offset, noise_precision):
     proper_output = gauss._pd_ok(precision_o)
     system = noise_precision + precision_o
     solved = gauss._pd_solve(system, noise_precision)
-    projection = _schur_projection(
-        noise_precision - noise_precision @ solved, noise_precision, proper_output,
-    )
-    eta_schur = matrix.T @ (solved.T @ eta_o - projection.matrix @ offset)
+    root, root_valid = _backward_root(precision_o, noise_precision, proper_output)
+    eta_schur = matrix.T @ (solved.T @ eta_o - root.T @ (root @ offset))
 
     covariance_o = gauss._pd_inverse(precision_o)
     mean_o = gauss._pd_solve(precision_o, eta_o)
@@ -140,11 +148,11 @@ def backward_with_evidence(eta_o, precision_o, matrix, offset, noise_precision):
         gauss._pd_ok(covariance_o) & gauss._pd_ok(covariance_noise)
         & gauss._pd_ok(covariance) & gauss._pd_ok(combined_precision)
     )
-    evidence = backward_evidence(precision_o, matrix, proper_output)
+    evidence = _root_evidence(root, matrix, proper_output, root_valid)
     normalizable = evidence.rank == matrix.shape[1]
     rank_valid = evidence.valid
-    g = jnp.where(proper_output, combined_precision, projection.matrix)
-    precision = matrix.T @ g @ matrix
+    design = root @ matrix
+    precision = jnp.where(proper_output, matrix.T @ combined_precision @ matrix, design.T @ design)
     eta = jnp.where(
         proper_output, matrix.T @ (combined_precision @ (mean_o - offset)), eta_schur,
     )
@@ -154,7 +162,7 @@ def backward_with_evidence(eta_o, precision_o, matrix, offset, noise_precision):
         & jnp.all(jnp.isfinite(matrix)) & jnp.all(jnp.isfinite(offset))
         & jnp.all(jnp.isfinite(eta_o)) & jnp.all(jnp.isfinite(eta))
         & jnp.all(jnp.isfinite(precision)) & rank_valid
-        & jnp.where(proper_output, covariance_valid, projection.valid)
+        & jnp.where(proper_output, covariance_valid, root_valid)
         & jnp.where(normalizable, gauss._pd_ok(precision), True)
     )
     return GaussianComponent(eta, precision, normalizable, valid), evidence

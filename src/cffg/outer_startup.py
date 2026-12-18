@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import jax.numpy as jnp
 import numpy as np
 
+from cffg.execution.clamps import sweep_parameters
 from cffg.execution.startup import StartupProgram
 from cffg.failure_facts import FailurePhase, FailureReason, empty_failure, first_failure, in_phase
 from cffg.outer_chart import OuterArrays, build_outer_chart
@@ -39,6 +40,7 @@ def run_startup(program: StartupProgram, structure, eliminated, services, state,
         )
         return StartupOutcome(state, iterations, tuple(deltas), outcome)
 
+    params = sweep_parameters(state)
     while True:
         check = program.inspect(state.g_eta, state.g_lam, state.g_obs, state.g_mask,
                                 numeric_parameters(state.params), eligible, admitted)
@@ -57,7 +59,7 @@ def run_startup(program: StartupProgram, structure, eliminated, services, state,
 
         result = program.step(
             state.messages, state.g_eta, state.g_lam, state.g_obs, state.g_mask,
-            state.ef_eta, state.ef_obs, state.ef_mask, numeric_parameters(state.params), eligible, admitted,
+            state.ef_eta, state.ef_obs, state.ef_mask, params, eligible, admitted,
         )
         sweep = result.sweep
         state = _replace(state, messages=sweep[0], g_eta=sweep[1], g_lam=sweep[2], ef_eta=sweep[3])

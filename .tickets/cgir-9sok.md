@@ -56,3 +56,7 @@ reports a range should be usable in the same graph as a Gaussian state.
 **2026-12-16T07:11:29Z**
 
 Rolling windows accept projected restrictions and sensor ranges. Only certified tilted actions can execute. Applied feedback and learner counts survive restore. Studio supports range inputs, isolated Run, Trace and Profile. The checked example prints 0.18859857 and 0.17141712 in f32. Passed five controller checks including 15D and selector, two 20-tick streams (f32/f64), isolated Studio job parity, 43 focused regressions after fixing a logical input name, docs and browser help (Playwright 1.63). Trace replays budgets. No changes to the exact interval worker, specialized planner or contingent policies. Combined full gate follows with rank qualification.
+
+**2026-12-18T05:52:25Z**
+
+PR #315 re-review. Reproduced both Studio findings in five failing regressions. 046100e1 follows retained Gaussian coordinates across permutation, plate edits and resizing, and rejects removal of referenced components. A reload after each of five edits kept BFE at 1.0970665 nats. 738f58df checks explicit and saved ranges at worker precision before enqueueing. A null endpoint represents an open tail, a whole null reading is missing, and integer endpoints retain their tape digest. Passed 51 focused tests, both isolated Studio tests, Chromium help, and 3,778 default tests on four workers in 693.01 s. Runtime remains tracked in cff-o339. Ready for re-review.

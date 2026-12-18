@@ -18,6 +18,11 @@ CFFG Studio is a browser and CLI workstation for inspecting, editing, profiling,
 | **Import & export** | **Open** / **Export** | Imports/exports portable `.cffgz` bundles or `.cffgstudio` projects (layout, notes, tours) |
 | **Run, step & simulate** | **Run** / **Step through inference** / **Simulator** | Binds seeded or saved observation tapes, steps solver budgets, or generates isolated NumPy tapes |
 
+For a Gaussian range, enter an ordered pair such as `[0.1, 1.5]`. Use
+`[0, null]` for no upper limit, `[null, 1]` for no lower limit, or `null` for
+a missing reading. Studio checks explicit readings and replayed tapes at the
+worker’s precision before queueing the job.
+
 ---
 
 ## 2. Guided Tours (Human & Coding-Agent Authoring)
