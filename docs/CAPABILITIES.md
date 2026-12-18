@@ -17,14 +17,14 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 | **Scalar exponential family (`gamma`, `beta`, Poisson/Bernoulli obs)** | ✅ | ⛔ | 🚧 registry (`cff-tn98`) | ⛔ | ✅ | ✅ | Exact conjugate natural-parameter tree BFE ([D2](derivations/D02-exponential-family-contract.md)) |
 | **Hybrid mixtures & rSLDS (`gaussian_mixture*`, `recurrence_link`)** | ✅ (`plan_hybrid`, direct mixture `DATA`) | 🚧 hidden switch (`cff-0a1g`) | ✅ comp-NIW/MNIW, PG, full-row rSLDS masks | 〰️ leaf GFE / 🚧 interior (`cff-toie`) | ✅ BP / 〰️ GFE | ✅ | Moment-matched mixtures ([D3](derivations/D03-gaussian-mixtures.md)) + PG/JJ bound ([D8](derivations/D08-polya-gamma-recurrence.md), [D9](derivations/D09-structured-categorical-recurrence.md)) |
 | **Nonlinear & neural Gaussian (`gaussian_nonlinear`)** | ✅ | 🚧 (`cff-0a1g`) | 〰️ `MeanTrainer` (🚧 online `cff-tn98`) | 〰️ BFE surrogate | 〰️ serial | ✅ | Local frozen-Gaussian surrogate ([D13](derivations/D13-adaptive-nonlinear-gaussian.md), [D14](derivations/D14-implicit-fixed-point-derivatives.md)) |
-| **Bounded Gaussian actions** | 〰️ 2D / CPU chain | 🚧 (`cgir-9sok`) | ⛔ | ✅ BFE | 🚧 (`cgir-01n4`) | 🚧 (`cgir-9sok`) | Truncated-Gaussian moments ([D15](derivations/D15-bounded-actuator-planning.md); multi-step EP in `cgir-zmb5`) |
+| **Bounded Gaussian actions** | ✅ interval EP / 〰️ 2D / CPU chain | 🚧 (`cgir-9sok`) | ⛔ | ✅ BFE | 🚧 (`cgir-01n4`) | 🚧 (`cgir-9sok`) | Truncated-Gaussian moments ([D15](derivations/D15-bounded-actuator-planning.md)), [interval EP](derivations/D15a-gaussian-interval-ep.md) |
 | **Exact interval activations (`interval_*`)** | ✅ | ⛔ | ⛔ | ✅ piecewise | ✅ | 🚧 (`cmw34-mxyy`) | Exact sum-product on interval forests ([D13a](derivations/D13a-exact-interval-activations.md)) |
 | **Compact plates & `.cffgz` bundles** | ✅ | 🚧 learner ingest (`cff-zndo`) | 🚧 resize/O(1) (`cff-zndo`) | 〰️ expand first | 🚧 (`cff-zndo`) | 🚧 nested (`cff-1710`) | Preserves graph structure + schema-2 priors & posteriors |
 | **Structure operators & held-out search** | ✅ | ⛔ | 🚧 count carry (`cff-m3xj`) | ⛔ | ✅ grouped | ✅ preview/apply | Held-out Bethe ranking (🚧 sequential carry `cff-m3xj`) |
 
 ---
 
-## 2. Built-In Factor Vocabulary (26 Factors)
+## 2. Built-In Factor Vocabulary (29 Factors)
 
 | Family | Factor Type | Glyph | Roles & Parameters | Notes |
 |---|---|:---:|---|---|
@@ -42,6 +42,9 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 | **Gaussian** | `gaussian` | `𝒩` | `out`; `mean, cov` | Multivariate Gaussian prior/target in information form |
 | **Gaussian** | `gaussian_linear` | `𝒩A` | `in, out`; `matrix, offset, cov` | Single-parent affine conditional $y = Ax + b + \epsilon$ |
 | **Gaussian** | `gaussian_affine` | `𝒩Σ` | `out, x0..xn`; `matrix, offset, cov` | Multi-parent affine conditional $y = b + \sum_j A_j x_j + \epsilon$ ([D20](derivations/D20-multiparent-gaussian-affine.md)) |
+| **Gaussian** | `gaussian_interval` | `𝟙I` | `in`; `bounds` | Scalar coordinate restriction, unit height ([D15a](derivations/D15a-gaussian-interval-ep.md)) |
+| **Gaussian** | `gaussian_box` | `𝒰` | `in`; `bounds` | Normalized box preference, including the width term |
+| **Gaussian** | `gaussian_range` | `𝟙R` | `in, out` (`DATA`) | Range observation on one coordinate, neutral when missing |
 | **Gaussian** | `gaussian_nonlinear` | `𝒩g` | `in, out`; `cov` + `FunctionSpec` | Taylor or sigma-point positive-noise conditional ([D13](derivations/D13-adaptive-nonlinear-gaussian.md)) |
 | **Exp. Family** | `gamma` | `Γ` | `out`; `shape, rate` | Scalar positive-rate prior ([D2](derivations/D02-exponential-family-contract.md)) |
 | **Exp. Family** | `beta` | `β` | `out`; `alpha, beta` | Scalar $[0, 1]$ probability prior ([D2](derivations/D02-exponential-family-contract.md)) |

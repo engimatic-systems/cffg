@@ -8,7 +8,7 @@ Legacy factor-only payloads retain their meaning until explicitly migrated.
 from dataclasses import dataclass
 from enum import Enum
 
-from cffg.core.ir import ConstraintKind, ConstraintSpec, Template
+from cffg.core.ir import GAUSSIAN_INTERVAL_TYPES, ConstraintKind, ConstraintSpec, PortRole, Template
 
 
 class MomentProjection(str, Enum):
@@ -86,10 +86,29 @@ def migrate_moment_matching(
 def moment_matching_problems(template: Template) -> list[str]:
     """Preserve legacy placeholders; reject incomplete or invalid new details."""
     problems = []
+    endpoints = {}
     for constraint in template.constraints:
         if constraint.kind is ConstraintKind.MOMENT_MATCHING and constraint.detail:
             try:
-                moment_matching_endpoint(constraint, template)
+                endpoint = moment_matching_endpoint(constraint, template)
+                endpoints.setdefault(constraint.target, []).append(endpoint.role)
             except ValueError as exc:
                 problems.append(str(exc))
+    data = {port.variable for port in template.ports.values() if port.role is PortRole.DATA}
+    for factor in template.factors.values():
+        coordinate = factor.interval_coordinate
+        if factor.type not in GAUSSIAN_INTERVAL_TYPES:
+            if coordinate is not None:
+                problems.append(f"factor {factor.name!r} does not accept interval_coordinate")
+            continue
+        prefix = f"factor {factor.name!r}: "
+        if endpoints.get(factor.name) != ["in"]:
+            problems.append(prefix + "requires exactly one MOMENT_MATCHING declaration on 'in'")
+        variable = template.variables.get(factor.edges.get("in"))
+        if type(coordinate) is not int or variable is None or not 0 <= coordinate < variable.dim:
+            problems.append(prefix + "interval_coordinate must index the Gaussian input")
+        if factor.type == "gaussian_range":
+            output = template.variables.get(factor.edges.get("out"))
+            if output is None or output.dim != 2 or output.name not in data:
+                problems.append(prefix + "range output requires a two-endpoint Gaussian DATA port")
     return problems

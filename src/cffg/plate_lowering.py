@@ -65,7 +65,7 @@ class _PlateWiring:
         self.factors = {
             name: FactorDeclaration(
                 f.name, f.type, f.edges, f.param_edges, f.param_blobs, f.function,
-                f.recurrence_tree, f.recurrence_owners,
+                f.recurrence_tree, f.recurrence_owners, f.interval_coordinate,
             )
             for name, f in template.factors.items()
         }
@@ -88,7 +88,7 @@ class _PlateWiring:
             source.name,
             variables={name: VariableSpec(name, v.cardinality, v.dim, v.ef) for name, v in self.domains.items()},
             factors={name: FactorSpec(name, f.type, dict(f.edges), dict(f.param_edges), dict(f.param_blobs),
-                                      f.function, f.recurrence_tree, f.recurrence_owners)
+                                      f.function, f.recurrence_tree, f.recurrence_owners, f.interval_coordinate)
                      for name, f in self.factors.items()},
             constraints=[ConstraintSpec(c.kind, c.target, c.detail) for c in self.constraints],
             ports={name: PortSpec(name, p.variable, p.role) for name, p in self.ports.items()},
@@ -170,7 +170,7 @@ class _PlateWiring:
                     {r: endpoint(prefix, v) for r, v in f.param_edges.items()},
                     {r: f"{prefix}/{b}" if b in private else spec.shared_name(b)
                      for r, b in f.param_blobs.items()}, f.function,
-                    f.recurrence_tree, f.recurrence_owners,
+                    f.recurrence_tree, f.recurrence_owners, f.interval_coordinate,
                 )
             for c in constraints:
                 target = endpoint(prefix, c.target) if c.kind in EDGE_CONSTRAINTS else f"{prefix}/{c.target}"

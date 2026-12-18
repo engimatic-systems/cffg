@@ -176,7 +176,7 @@ EPIC_FILES = {
         "test_gaussian_tap_execution.py",
         "test_gaussian_tap_oracle.py",
         "test_first_order_precision.py",
-        "test_gaussian_interval_derivation.py", "test_bounded_action_derivation.py", "test_bounded_action_numerics.py", "test_bounded_chain.py",
+        "test_gaussian_interval.py", "test_gaussian_interval_derivation.py", "test_bounded_action_derivation.py", "test_bounded_action_numerics.py", "test_bounded_chain.py",
         "test_nonlinear_rules.py", "test_nonlinear_schema.py", "test_nonlinear_engine.py",
         "test_neural.py",
         "test_neural_delta_derivation.py",

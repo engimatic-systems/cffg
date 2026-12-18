@@ -720,6 +720,18 @@ _install_gaussian(
     ),
 )
 
+from cffg.gaussian_interval_kernels import install as _install_interval
+
+_install_interval(
+    register_kernel, FactorKernel,
+    HostileInputs(
+        sparse_support="Intersect hard bounds before projection. Singletons have zero continuous mass.",
+        improper_messages="Defer neutral startup, require proper cavities and combined beliefs.",
+        float32="Resolve endpoint widths before casting, integrate remote or narrow tilts locally.",
+        scale="One scalar tilt per member, batched up to 500 sites.",
+    ),
+)
+
 from cffg.nonlinear_kernels import install as _install_nonlinear
 
 _install_nonlinear(

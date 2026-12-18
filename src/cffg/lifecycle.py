@@ -9,6 +9,7 @@ import numpy as np
 
 from cffg import kernels
 from cffg._immutable import FrozenMap
+from cffg.interval_support import IntervalSupport
 from cffg.compiled import NEG, Arena
 from cffg.changing_learning import initial_count_errors
 from cffg.runtime_types import State, _replace
@@ -76,6 +77,7 @@ class StateLifecycle:
     """Host operations over immutable layout and current numerical inputs."""
 
     arena: Arena
+    intervals: IntervalSupport | None = field(init=False, repr=False)
     categorical_segments: Mapping[str, range] = field(init=False, repr=False)
     gaussian_segments: Mapping[str, range] = field(init=False, repr=False)
     gaussian_validators: Mapping[str, Callable] = field(init=False, repr=False)
@@ -85,6 +87,7 @@ class StateLifecycle:
 
     def __post_init__(self):
         a = self.arena
+        object.__setattr__(self, "intervals", IntervalSupport.build(a))
         from cffg.reserved_parameters import parameter_layout
         object.__setattr__(self, "parameter_rows", parameter_layout(a))
         object.__setattr__(self, "changing_count_errors", initial_count_errors(a))
@@ -133,7 +136,7 @@ class StateLifecycle:
     def init_state(self, params: dict[str, jax.Array]) -> State:
         """Install supplied initial parameters and representation-specific arrays."""
         a = self.arena
-        return State(
+        state = State(
             messages=self.uniform_messages(),
             params=params,
             g_eta=jnp.zeros(a.n_g_eta_values),  # zeros = vacuous
@@ -146,6 +149,8 @@ class StateLifecycle:
             clamp_mask=jnp.zeros(a.n_message_values, dtype=bool),
             clamp_evidence=jnp.zeros(a.n_message_values, dtype=bool),
         )
+
+        return self.intervals.refresh(a, state) if self.intervals else state
 
     def uniform_messages(self) -> jax.Array:
         rows = np.zeros(self.arena.n_message_values)
@@ -225,7 +230,7 @@ class StateLifecycle:
                 bound.messages, state.clamp_mask, state.clamp_evidence, external, internal, missing
             )
             bound = _replace(bound, messages=messages, clamp_mask=mask)
-        return bound
+        return self.intervals.refresh(self.arena, bound) if self.intervals else bound
 
     def with_goal_priors(self, state: State, priors: dict[str, np.ndarray]) -> State:
         """Install trial priors on a fresh state without accumulating sweeps.

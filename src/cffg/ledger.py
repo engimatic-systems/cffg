@@ -73,10 +73,17 @@ class ObjectiveLedger:
                 "evidence_bound": None,
                 "stationarity": "max-product message fixed point",
             }
-        adaptive = any(
-            g.kernel is not None and g.kernel.binding.iterative
-            for g in self.arena.gauss_groups
-        )
+        objectives = {g.kernel.binding.objective for g in self.arena.gauss_groups
+                      if g.kernel is not None and g.kernel.binding.iterative}
+        if "interval EP" in objectives:
+            return {
+                "objective": "interval_moment_constrained_bethe_energy",
+                "approximate": True,
+                "evidence_bound": None,
+                "stationarity": ("matched interval moments and frozen Gaussian coefficients"
+                                 if len(objectives) > 1 else "matched interval moments"),
+            }
+        adaptive = bool(objectives)
         return {
             "objective": "energy_with_adaptive_gaussian_surrogates" if adaptive else "declared_bethe_or_generalised_energy",
             "approximate": True if adaptive else None,
@@ -92,6 +99,13 @@ class ObjectiveLedger:
             binding = group.kernel.binding if group.kernel is not None else None
             adaptive = binding is not None and binding.iterative
             for name in group.members:
+                if binding is not None and binding.objective == "interval EP":
+                    result[name] = {
+                        "objective": binding.objective, "approximate": True,
+                        "normalization": ("uniform density" if group.type == "gaussian_box" else "indicator"),
+                        "stationarity": "matched interval moments", "evidence_bound": None,
+                    }
+                    continue
                 result[name] = {
                     "objective": binding.objective if binding is not None else "analytic",
                     "approximate": adaptive,
