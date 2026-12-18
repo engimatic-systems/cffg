@@ -54,32 +54,41 @@ def _full_column_rank(generator, matrix, spectral_error):
     return evidence.rank == matrix.shape[1], evidence.valid
 
 
-def _backward_root(precision, noise_precision, proper):
-    """Factor G on the source-resolved channels before forming a Gram matrix.
+def _backward_root(precision, noise_precision, proper, solved):
+    """Factor the quadratic at its conditional mode S = inv(W + precision) W.
 
-    For precision B.T B and R.T R = I + B inv(W) B.T, the effective
-    likelihood has root inv(R.T) B. A tight channel saturates at the
-    process precision, so its scale cannot erase a sibling channel.
+    For W = L L.T and precision = B.T B, the residuals L.T (I - S)
+    and B S give a root of G. This avoids subtracting large nearly equal
+    matrices or mixing tight and weak measurements in a channel solve.
     """
     diagonal = jnp.diag(precision)
     units = jnp.sqrt(jnp.where(diagonal > 0, diagonal, 1.))
     correlation = precision / units[:, None] / units[None, :]
     projection = _schur_projection(correlation, correlation, proper)
     channel = jnp.sqrt(projection.eigenvalues)[:, None] * projection.eigenvectors.T * units
-    _, _, r = gauss._channel_noise(channel, noise_precision)
-    root = jax.lax.linalg.triangular_solve(r, channel, left_side=True, transpose_a=True)
+    identity = jnp.eye(len(precision), dtype=precision.dtype)
+    noise = jnp.linalg.cholesky(noise_precision).T
+    # S acts as identity on an empty source column. Restore that exact
+    # column so a solve residual cannot supply information on a flat axis.
+    solved = jnp.where((precision != 0).any(axis=0), solved, identity)
+    root = jnp.vstack((noise @ (identity - solved), channel @ solved))
     return root, projection.valid
 
 
-def _root_evidence(root, matrix, proper, valid):
+def _root_evidence(root, matrix, noise_precision, proper, valid):
     # A proper output preserves the rank of A exactly. For partial outputs,
     # bound projection roundoff using each noise-adjusted row in its own units.
-    root = jnp.where(proper, jnp.eye(len(root), dtype=root.dtype), root)
+    root = jnp.where(proper, jnp.eye(*root.shape, dtype=root.dtype), root)
     scale = jnp.max(jnp.abs(matrix), axis=0)
     normalized = matrix / jnp.where(scale > 0, scale, 1.)
     column_norm = jnp.linalg.norm(normalized, axis=0) * scale
-    tolerance = 16 * len(root) * jnp.finfo(root.dtype).eps
-    error = tolerance * jnp.linalg.norm(root, axis=1)[:, None] * column_norm
+    tolerance = 16 * len(matrix) * jnp.finfo(root.dtype).eps
+    # In the process block, S close to identity cancels almost every digit.
+    # Bound that subtraction against the rows before cancellation.
+    row_scale = jnp.linalg.norm(root, axis=1)
+    noise_scale = jnp.linalg.norm(jnp.linalg.cholesky(noise_precision), axis=0)
+    row_scale = row_scale.at[:len(matrix)].max(noise_scale)
+    error = tolerance * row_scale[:, None] * column_norm
     evidence = _column_evidence(root, matrix, jnp.where(proper, 0., error))
     return evidence._replace(valid=evidence.valid & (proper | valid))
 
@@ -88,8 +97,9 @@ def backward_evidence(precision, matrix, proper, noise_precision=None):
     """Certify the same likelihood generator used in the backward message."""
     if noise_precision is None:
         noise_precision = jnp.eye(len(precision), dtype=precision.dtype)
-    root, valid = _backward_root(precision, noise_precision, proper)
-    return _root_evidence(root, matrix, proper, valid)
+    solved = gauss._pd_solve(noise_precision + precision, noise_precision)
+    root, valid = _backward_root(precision, noise_precision, proper, solved)
+    return _root_evidence(root, matrix, noise_precision, proper, valid)
 
 
 def forward_component(eta_i, precision_i, matrix, offset, noise_precision):
@@ -132,7 +142,7 @@ def backward_component(eta_o, precision_o, matrix, offset, noise_precision):
     proper_output = gauss._pd_ok(precision_o)
     system = noise_precision + precision_o
     solved = gauss._pd_solve(system, noise_precision)
-    root, root_valid = _backward_root(precision_o, noise_precision, proper_output)
+    root, root_valid = _backward_root(precision_o, noise_precision, proper_output, solved)
     eta_schur = matrix.T @ (solved.T @ eta_o - root.T @ (root @ offset))
 
     covariance_o = gauss._pd_inverse(precision_o)
@@ -144,7 +154,7 @@ def backward_component(eta_o, precision_o, matrix, offset, noise_precision):
         gauss._pd_ok(covariance_o) & gauss._pd_ok(covariance_noise)
         & gauss._pd_ok(covariance) & gauss._pd_ok(combined_precision)
     )
-    evidence = _root_evidence(root, matrix, proper_output, root_valid)
+    evidence = _root_evidence(root, matrix, noise_precision, proper_output, root_valid)
     normalizable = evidence.rank == matrix.shape[1]
     rank_valid = evidence.valid
     design = root @ matrix

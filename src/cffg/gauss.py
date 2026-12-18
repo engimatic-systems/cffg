@@ -200,19 +200,13 @@ def _spans_input(li, lo, a):
     return singular[-1] > max(design.shape) * jnp.finfo(a.dtype).eps * singular[0]
 
 
-def _channel_noise(channel, w):
-    """Whiten the likelihood channels and factor their total noise covariance."""
+def _observed_affine(channel, target, flat, a, b, w):
+    """Integrate those channels against N(y; Ax+b, W⁻¹), returning a Gram precision."""
     chol = jnp.linalg.cholesky(w)
     noise = jax.lax.linalg.triangular_solve(chol, channel.T, left_side=True, lower=True)
     # QR obtains a square root of I + B V Bᵀ without adding the identity
     # to a large squared singular value. No inverse of Λo is taken.
     r = jnp.linalg.qr(jnp.concatenate((noise, jnp.eye(len(w), dtype=w.dtype))), mode="r")
-    return chol, noise, r
-
-
-def _observed_affine(channel, target, flat, a, b, w):
-    """Integrate those channels against N(y; Ax+b, W⁻¹), returning a Gram precision."""
-    chol, noise, r = _channel_noise(channel, w)
     shift = jax.lax.linalg.triangular_solve(chol, flat[:, None], left_side=True, lower=True)
     rhs = target - channel @ b - (noise.T @ shift)[:, 0]
     design = channel @ a

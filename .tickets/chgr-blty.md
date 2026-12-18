@@ -59,3 +59,7 @@ The producer certifies rank after propagation. A final backward check distinguis
 **2026-12-18T06:12:26Z**
 
 PR #316 re-review. Reproduced zero backward precision under a tight sibling in both dtypes and a false CONVERGED on a nullspace tilt. b3d49ccf factors the likelihood with process noise before testing rank. e067ee56 checks the final natural vector on each live transition and reports dropped_linear_term for a lost tilt. Passed 55 rank, hybrid and switching tests including slow cases, 76 related Gaussian and collapse cases, docs and dependency checks. Combined dashboard gate follows with chgr-g6k8 in #317.
+
+**2026-12-18T06:25:59Z**
+
+Additional correlated-channel stress exposed cancellation in the first QR formulation. The final generator stacks the process and source residuals at the conditional mode, with an explicit subtraction error bound. All 36 rank cases including correlated and nullspace checks passed. The largest component error on correlations 0.25, 0.5 and 0.9 was 1.2e-7 in float32 and 2.3e-16 in float64.
