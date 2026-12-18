@@ -55,3 +55,7 @@ live transition can legitimately have no influence on the preceding state.
 **2026-12-16T07:15:59Z**
 
 The producer certifies rank after propagation. A final backward check distinguishes constant or missing likelihoods, retained information, numerical uncertainty and dropped information. Engine and batched Colony results carry UNSUPPORTED with factor, phase and reason. Existing scalar-goal expectations now require the diagnostic before the shared-subspace implementation. Passed 45 hybrid and rank cases including slow, then three focused rank and Colony cases. Next chgr-g6k8 admits common subspaces and updates the reference.
+
+**2026-12-18T06:12:26Z**
+
+PR #316 re-review. Reproduced zero backward precision under a tight sibling in both dtypes and a false CONVERGED on a nullspace tilt. b3d49ccf factors the likelihood with process noise before testing rank. e067ee56 checks the final natural vector on each live transition and reports dropped_linear_term for a lost tilt. Passed 55 rank, hybrid and switching tests including slow cases, 76 related Gaussian and collapse cases, docs and dependency checks. Combined dashboard gate follows with chgr-g6k8 in #317.
