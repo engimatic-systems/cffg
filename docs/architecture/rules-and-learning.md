@@ -135,6 +135,10 @@ member writes:
 | Planning | Reads ordered posterior mean indices from one Gaussian edge (e.g., control coordinates of an augmented state). | Reads normalized first-selector marginal via MAP tie-breaking or seeded categorical sampling while preserving exact zero support. |
 | Perception | `control_port` binds the actual affine input directly for joint MNIW learning. Fixed linear models can still use an external control matrix. | Binds executed action index to the filter's selector `DATA` port (known executed switch, enabling component-MNIW learning; hidden persistent boundary regimes are rejected). |
 
+For affine control ports, the planner defines public command order. The filter names
+commands in its local DATA order. The agent matches these names when binding the
+applied action, keeping proposals, feedback and checkpoints in public order.
+
 Planning with preview at tick $t$ stages an idempotent pending proposal (either raising
 with diagnostics or holding the last *applied* command on solve failure). Committing
 `(t, applied, obs_{t+1})` runs one-step filtering, updates per-transition learnables

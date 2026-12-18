@@ -1,6 +1,6 @@
 ---
 id: cff-tn98
-status: closed
+status: in_progress
 deps: []
 links: []
 created: 2026-12-14T21:50:53Z
@@ -62,3 +62,7 @@ readings (`2.5`).
 **2026-12-16T08:20:46Z**
 
 Implemented applied DATA conditioning and centered lag moments for affine MNIW, scalar prior cavity updates and separate schema-bound online Adam. Focused gates passed: 48 affine/rolling (including slow), 92 schema/bundle/scalar plus EF/VMP cases and 9 trainer tests. Documentation/hygiene clean. Use one deterministic affine input, whole-row masks and the returned online state on gaps. The shared dashboard run will follow the portable owner dependency.
+
+**2026-12-18T19:34:48Z**
+
+Review #320 covers lossless control-port permutations and source identity for central affine learning. Check the New IR field and Learnable or checkpoint feature paths. Keep public command order stable across mapped DATA, MNIW priors, checkpoints and retries. Verify both MNIW variants against serialized flat and plated source declarations. Rule math and numerical guards stay unchanged. Host and compiled learning share resolution, including Colony reuse.

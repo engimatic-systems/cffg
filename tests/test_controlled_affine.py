@@ -1,5 +1,7 @@
 """Exact application of a known control inside a learnable transition."""
 
+from dataclasses import replace
+
 import jax
 import numpy as np
 import pytest
@@ -7,19 +9,24 @@ from scipy.stats import multivariate_normal
 
 from cffg import Engine, RollingAgent, compile_template, conj, save_bundle
 from cffg.colony import Colony
-from cffg.core import (GaussianFilterSpec, GaussianPlanSpec, LearnableSpec,
+from cffg.core import (FactorAxisMap, GaussianFilterSpec, GaussianPlanSpec, LearnableSpec,
                        PortRole, PortSpec, Template, VariableSpec)
+from cffg.core.serialize import structure_hash
 from cffg.learn import Learnables
 from test_multiparent_gaussian import factor
 
 
-def motor_window(plan, dim=2):
+def motor_window(plan, dim=2, controls=None):
     t = Template("forecast" if plan else "filter")
     a = {}
-    for name, d in (("x", dim), ("u", 1), ("next", dim), ("y", 1)):
+    if controls is None:
+        controls = np.linspace(.6, .2, dim)[:, None]
+    width = controls.shape[1]
+    commands = ("drive",) if width == 1 else tuple(f"drive{i}" for i in range(width))
+    for name, d in (("x", dim), ("u", width), ("next", dim), ("y", 1)):
         t.variables[name] = VariableSpec(name, dim=d)
     factor(t, a, "prior", "gaussian", {"out": "x"}, mean=np.zeros(dim), cov=np.eye(dim))
-    matrix = np.column_stack((.8 * np.eye(dim), np.linspace(.6, .2, dim)))
+    matrix = np.column_stack((.8 * np.eye(dim), controls))
     factor(t, a, "motor", "gaussian_affine", {"out": "next", "x0": "x", "x1": "u"},
            matrix=matrix, offset=np.full(dim, .1), cov=.25 * np.eye(dim))
     factor(t, a, "sensor", "gaussian_linear", {"out": "y", "in": "next"},
@@ -27,15 +34,15 @@ def motor_window(plan, dim=2):
     names = tuple(f"axis{i}" for i in range(dim))
     t.ports["reading"] = PortSpec("reading", "y", PortRole.DATA)
     if plan:
-        factor(t, a, "action", "gaussian", {"out": "u"}, mean=[0.], cov=[[1.]])
-        t.agent = GaussianPlanSpec(names, "prior", ("drive",), "u", (0,), ("reading",))
+        factor(t, a, "action", "gaussian", {"out": "u"}, mean=np.zeros(width), cov=np.eye(width))
+        t.agent = GaussianPlanSpec(names, "prior", commands, "u", tuple(range(width)), ("reading",))
     else:
         t.ports["applied"] = PortSpec("applied", "u", PortRole.DATA)
-        t.agent = GaussianFilterSpec(names, "prior", ("drive",), "next", "motor",
+        t.agent = GaussianFilterSpec(names, "prior", commands, "next", "motor",
                                      None, "reading", control_port="applied")
     t.learnables["dynamics"] = LearnableSpec("dynamics", "mniw",
         ("motor/matrix", "motor/offset", "motor/cov"), () if plan else ("motor",))
-    prior = conj.MNIW(np.column_stack((matrix, a["motor/offset"])), np.eye(dim + 2),
+    prior = conj.MNIW(np.column_stack((matrix, a["motor/offset"])), np.eye(dim + width + 1),
                        (dim + 3.) * a["motor/cov"], dim + 3.)
     return t, a, prior
 
@@ -111,6 +118,47 @@ def test_motor_override_and_restart_write_both_windows(tmp_path):
             np.testing.assert_allclose(current[dict(group.parameter_paths)["A"]][0], expected.m[:, :-1], atol=1e-10)
         item.observe([.4], None, tick=1)
         assert item.learnables.params["dynamics"]["nu"] == expected.nu
+
+
+@pytest.mark.parametrize("order", [(1, 0), (2, 0, 1)])
+def test_motor_permutation_preserves_public_commands_and_learning(tmp_path, order):
+    controls = np.array([[.6, -.4, .8], [.2, .7, -.1]])[:, :len(order)]
+    paths = [tmp_path / "plan.cffgz", tmp_path / "filter.cffgz"]
+    moved = [path.with_name("moved-" + path.name) for path in paths]
+    for i, plan in enumerate((True, False)):
+        t, a, prior = motor_window(plan, controls=controls)
+        learning = Learnables(Engine(compile_template(t, arrays=a)), priors={"dynamics": prior})
+        save_bundle(paths[i], t, a, learnables=learning)
+        edit = FactorAxisMap(t).permute("u", order, a, priors=learning.initial_params)
+        restored = FactorAxisMap(edit.template).permute("u", np.argsort(order), edit.arrays)
+        assert structure_hash(restored.template) == structure_hash(t)
+        engine = Engine(compile_template(edit.template, arrays=edit.arrays))
+        save_bundle(moved[i], edit.template, edit.arrays, learnables=Learnables(engine, edit.priors))
+
+    original = RollingAgent.from_gaussian_bundles(*paths)
+    permuted = RollingAgent.from_gaussian_bundles(*moved)
+    preview = {"reading": [1.5]}
+    np.testing.assert_allclose(permuted.propose(preview).command, original.propose(preview).command)
+    for agent in (original, permuted):
+        agent.observe([-.7, .2, .4][:len(order)], [.3], tick=0)
+    for got, expected in zip(permuted.belief, original.belief, strict=True):
+        np.testing.assert_allclose(got, expected, atol=1e-10)
+    expected = FactorAxisMap(t).permute("u", order, a, posteriors=original.learnables.params)
+    for key, value in expected.posteriors["dynamics"].items():
+        np.testing.assert_allclose(permuted.learnables.params["dynamics"][key], value, atol=1e-10)
+    np.testing.assert_allclose(permuted.propose(preview).command, original.propose(preview).command)
+
+
+def test_motor_port_requires_the_same_command_names(tmp_path):
+    paths = [tmp_path / "plan.cffgz", tmp_path / "filter.cffgz"]
+    for path, plan in zip(paths, (True, False), strict=True):
+        t, a, _ = motor_window(plan, controls=np.eye(2))
+        t.learnables.clear()
+        if not plan:
+            t.agent = replace(t.agent, commands=("drive1", "unknown"))
+        save_bundle(path, t, a)
+    with pytest.raises(ValueError, match="command names"):
+        RollingAgent.from_gaussian_bundles(*paths)
 
 
 @pytest.mark.slow

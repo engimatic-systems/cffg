@@ -97,6 +97,19 @@ def _prior_digest(priors):
     })
 
 
+def _control_order(plan, filt):
+    """Only an affine DATA port has its own named command axis."""
+    if plan.coordinates != filt.coordinates:
+        raise ValueError("planning and filter coordinate names and order must agree")
+    if isinstance(filt, GaussianFilterSpec) and filt.control_port is not None:
+        positions = {name: i for i, name in enumerate(plan.commands)}
+        if positions.keys() != set(filt.commands):
+            raise ValueError("planning and filter command names must agree")
+        return [positions[name] for name in filt.commands]
+    if plan.commands != filt.commands:
+        raise ValueError("planning and filter command names and order must agree")
+
+
 def _validate_learning(plan, filt):
     prior = filt.learnables.initial_params
     for name, values in plan.learnables.initial_params.items():
@@ -151,8 +164,7 @@ class GaussianRollingAgent:
         if not ((self._hybrid and isinstance(self._f, HybridFilterSpec))
                 or (isinstance(self._p, GaussianPlanSpec) and isinstance(self._f, GaussianFilterSpec))):
             raise ValueError("expected matching Gaussian planning and filtering bundle declarations")
-        if (self._p.coordinates != self._f.coordinates or self._p.commands != self._f.commands):
-            raise ValueError("planning and filter coordinate names and order must agree")
+        self._control_order = _control_order(self._p, self._f)
         if select == "sample" and not self._hybrid:
             raise ValueError("sample selection requires a categorical command")
         for bundle in (plan, filt):
@@ -503,7 +515,7 @@ class GaussianRollingAgent:
         if self._hybrid:
             data[self._f.selector_port] = applied
         elif self._control_port is not None:
-            data[self._control_port] = applied
+            data[self._control_port] = applied[self._control_order]
         else:
             with np.errstate(over="ignore", invalid="ignore"):
                 offset = self._offset + self._control @ applied
