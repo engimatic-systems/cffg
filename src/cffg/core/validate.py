@@ -376,6 +376,41 @@ def _check_learnables(t: Template) -> list[str]:
     return problems
 
 
+def _coupled_boundaries(t, beliefs):
+    """Group bindings whose priors or posteriors share a connected component."""
+    if len(beliefs) < 2:
+        return []
+    parent = {}
+
+    def root(edge):
+        parent.setdefault(edge, edge)
+        while parent[edge] != edge:
+            parent[edge] = parent[parent[edge]]
+            edge = parent[edge]
+        return edge
+
+    for factor in t.factors.values():
+        edges = iter(factor.all_edges().values())
+        first = next(edges, None)
+        for edge in edges:
+            parent[root(edge)] = root(first)
+    for belief in beliefs:
+        prior = t.factors.get(belief.prior)
+        if prior and "out" in prior.edges:
+            parent[root(belief.posterior)] = root(prior.edges["out"])
+    components = {}
+    for belief in beliefs:
+        components.setdefault(root(belief.posterior), []).append(belief)
+    return [
+        f"coupled boundary blocks {sorted(block for b in group for block in b.blocks)} "
+        "require one multi-block JOINT variable or explicit MEAN_FIELD bindings "
+        "with matching Template constraints"
+        for group in components.values()
+        if len(group) > 1 and any(b.factorization is not BoundaryFactorization.MEAN_FIELD
+                                  for b in group)
+    ]
+
+
 def _check_agent(t: Template) -> list[str]:
     """Validate the serialized model/runtime bindings (cff-nhxf).
 
@@ -552,6 +587,7 @@ def _check_agent(t: Template) -> list[str]:
                     f"{label}: episode learnable {belief.episode_learnable!r} "
                     f"does not own prior blob {prior_blob!r}"
                 )
+    problems.extend(_coupled_boundaries(t, spec.beliefs))
     return problems
 
 

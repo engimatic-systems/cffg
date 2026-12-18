@@ -379,11 +379,13 @@ class RollingAgent:
             sorted(filter_sources - set(self.episode_learnables))
         )
         self.n_ctrl = plan_t.variables[plan_spec.action].cardinality
-        self.goal_priors = (
-            {"Cc": np.asarray(plan_arrays["Cc"], dtype=float).copy()}
-            if learn_goal
-            else {}
-        )
+        owners = self.plan.arena.goal_parameter_plans
+        if learn_goal and not owners:
+            raise ValueError("learn_goal requires a learned categorical goal in the planning template")
+        self.goal_priors = {
+            owner.prior_blob: np.asarray(plan_arrays[owner.prior_blob], dtype=float).copy()
+            for owner in owners if learn_goal
+        }
         self._pending_goal_priors: dict[str, np.ndarray] | None = None
         self._last_filter_result: RunResult | None = None
         self.tick = 0
@@ -634,8 +636,9 @@ class RollingAgent:
     @property
     def goal_counts(self) -> np.ndarray | None:
         """Shared goal Dirichlet prior, rolled only at episode boundaries."""
-        value = self.goal_priors.get("Cc")
-        return None if value is None else value.copy()
+        if len(self.goal_priors) > 1:
+            raise ValueError("multiple learned goal owners; use goal_priors by blob name")
+        return next(iter(self.goal_priors.values())).copy() if self.goal_priors else None
 
     @property
     def functional_mu3(self) -> bool:

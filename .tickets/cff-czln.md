@@ -1,6 +1,6 @@
 ---
 id: cff-czln
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-14T21:50:53Z
@@ -66,3 +66,19 @@ downstream boundary, structure and Studio work without waiting on new math.
   `current/legacy checkpoint` decoding (`2.8a`, `4.1`, `1.7a`, rejecting
   ambiguous legacy `1.1a` splits); `flooding/scheduled` and `single/vmap` are
   `N/A` for these schema, recurrence and editing repairs.
+
+## Notes
+
+**2026-12-16T06:13:58Z**
+
+Implemented in b95b07e..df0ffb5. Reproduced agreement 1 vs 1/2 through a missed tick and restore. Both Fig. 5 owner names passed pending checkpoint tests. No-move particles imported validated legacy history then discarded it, with equivalent RNG, ancestry and constant storage at 1024 readings. All four 4096-tick drift failures now pass with centered transport and checkpointed rounding remainders. FactorAxisMap stages bijections before Studio publication, with tied arrays, learner state, label and DATA transforms. Noisy-max parent coordinates are reorderable, its ordinal output remains fixed. Focused 40 Studio/agent/codec/goal, 19 particle, 18 hierarchy and 2 slow rollover checks passed. Dashboard at df0ffb5 passed all 3735 in 643.55s, 43.55s over target. Fourteen new tests cost 14.249 aggregate worker seconds. Documentation, hygiene, dependency and diff checks passed.
+
+**2026-12-18T03:15:06Z**
+
+PR #312 review 7809079236. Reproduced all three plated failures on the reviewed base. Studio changed BFE from 2.475749 to 0.684981, a shared emission changed BFE from 1.625146 to 1.433134, and a separate plate DATA port raised KeyError. Integrated #311, brought the scoped address and Studio reader forward from cff-zndo (20954903), and staged complete permutations against canonical plate wiring (2d8683d3). Copies share a domain convention. Tied arrays move once, private arrays retain their values in that order, and host DATA, labels, plate metadata and both learning inventories follow. Accepted proposals use the same path. Unmapped readers and invalid compound edits fail atomically.
+
+113 focused tests passed across plate permutations, Studio, plates, learning bundles and edit codec. The four-worker dashboard at 2d8683d3 passed all 3,750 selected tests in 654.938 s. The six regressions used 1.112 aggregate test seconds. The 600 s target remains open in cff-o339. The archived PCGym window took 24.306 s and the observed balanced fit took 20.162 s. No coverage changes. Saved ~/agent-share/cffg-pr312-review-2d8683d3-runtimes.json separately because merging generated history conflicts with #314. Ready for re-review in stack order.
+
+**2026-12-18T03:49:53Z**
+
+Integration gate on reviewed main through #312. At 234cb9d4 all 3,759 selected tests passed in 651.877 s, including simultaneous invalid DATA and clamp attribution. cff-o339 tracks the 600 s budget. PCGym took 23.767 s and registration took 21.123 s. The new regression took 0.343 s. No coverage removed.

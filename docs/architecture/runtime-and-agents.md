@@ -120,6 +120,16 @@ Python sensor/actuator callbacks to run unbounded episodes in constant memory
   prior digest and hazard before installing any saved posterior, clock or RNG state.
   Legacy payloads without that identity cannot restore changing transitions.
 
+A connected set of discrete rolling bindings requires either a single joint
+categorical carrier or explicit mean-field markers at every separate posterior.
+Disconnected components may carry independent joint beliefs. Learned categorical
+goal priors follow their compiled blob owners through planning, pending checkpoints
+and episode reset.
+
+Static parameter particle banks with `move_steps=0` retain no reading history.
+Legacy histories are validated before being discarded. Banks with rejuvenation
+enabled require the complete sequence of applied inputs and readings.
+
 ### Two-Clock Categorical Filtering (`cffg.hierarchy.Hierarchy`, D16)
 
 `Hierarchy` compiles a slow categorical transition template and a regime-selected fast
@@ -128,6 +138,13 @@ predicts and updates the fast state per regime, returning the normalized
 `(regime, fast_state)` joint and per-regime child log likelihoods; at the declared period
 boundary, the slow transition acts directly on that correlated joint before committing
 statistics and clocks.
+
+The child transports cost differences relative to the most likely predecessor.
+This keeps reverse-probability roundoff from multiplying the accumulated history.
+Checkpoint v2 preserves the rounding remainders of both cost and cavity sums.
+Version 1 restores with zero remainders. Restore checks each supported endpoint
+against its independently accumulated log mass at the same dtype-scaled tolerance
+as the joint ledger, including immediately before a slow transition.
 
 ### AXIOM Agent and Checkpoint Boundary (`cffg.axiom_agent`, `cffg.axiom_checkpoint`)
 

@@ -1,4 +1,4 @@
-"""Checkpoint and bundle format v1 for the deterministic categorical hierarchy."""
+"""Checkpoint v2 and bundle format v1 for the deterministic categorical hierarchy."""
 
 from dataclasses import replace
 from hashlib import sha256
@@ -16,13 +16,14 @@ from cffg.bundle import load_bundle, save_bundle
 from cffg.hierarchy_model import HierarchySpec
 
 
-_ARRAYS = ("prior", "frontier", "cavity", "cost", "child_statistics", "parent_statistics")
+_ARRAYS = ("prior", "frontier", "cavity", "cost", "child_statistics", "parent_statistics",
+           "cost_error", "cavity_error")
 
 
 def checkpoint(runtime):
     state = runtime._state
     data = {k: np.array(getattr(state, k)) for k in _ARRAYS}
-    data.update(version=np.array(1), artifact=np.array(runtime.artifact_hash),
+    data.update(version=np.array(2), artifact=np.array(runtime.artifact_hash),
                 ticks=np.array(state.ticks), periods=np.array(state.periods))
     goals = runtime._goals
     if goals is not None:
@@ -50,8 +51,13 @@ def _counts(data, key, shape):
 
 
 def restore(runtime, data):
-    if "version" not in data or _integer(data, "version") != 1:
+    if "version" not in data or _integer(data, "version") not in (1, 2):
         raise ValueError("unsupported or unversioned hierarchy checkpoint")
+    if data["version"] == 1:
+        if "cost_error" in data or "cavity_error" in data:
+            raise ValueError("unexpected rounding state in legacy hierarchy checkpoint")
+        data = dict(data, cost_error=np.zeros_like(runtime._state.cost),
+                    cavity_error=np.zeros_like(runtime._state.cavity))
     required = set(_ARRAYS) | {"version", "artifact", "ticks", "periods"}
     if not required.issubset(data) or np.asarray(data["artifact"]).shape != () or str(data["artifact"]) != runtime.artifact_hash:
         raise ValueError("hierarchy checkpoint is incomplete or belongs to a different artifact")
@@ -77,6 +83,12 @@ def restore(runtime, data):
             raise ValueError(f"hierarchy checkpoint {k} disagrees with clock")
     prior, cond, cavity = (arrays[k].astype(np.float64) for k in ("prior", "frontier", "cavity"))
     eps = np.finfo(arrays["prior"].dtype).eps
+    # The low word represents only rounding in the final addition, never
+    # additional model evidence. Reject a corrupted carry before continuation.
+    for name in ("cost", "cavity"):
+        high, low = arrays[name], arrays[name + "_error"]
+        if np.any(np.abs(low) > eps * np.abs(high)) or np.any(low[~np.isfinite(high)]):
+            raise ValueError("hierarchy checkpoint contains an invalid rounding remainder")
     rows = np.logaddexp.reduce(cond, axis=1)
     if (abs(np.logaddexp.reduce(prior)) > 32*eps or not np.isfinite(np.logaddexp.reduce(prior+cavity))
             or np.any(np.abs(rows[np.isfinite(cavity)]) > 32*eps)):

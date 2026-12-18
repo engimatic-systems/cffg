@@ -292,3 +292,35 @@ def test_prior_predictive_posterior_ranks():
     assert abs(np.mean(ranks) - .5) <= 4 / np.sqrt(12 * len(ranks))
     assert abs(np.median(ranks) - .5) <= 4 / np.sqrt(4 * len(ranks))
     print("predictive rank mean", np.mean(ranks), "median", np.median(ranks))
+
+
+def test_no_move_storage_and_legacy_restart(tmp_path):
+    original = bank(move_steps=0, ess_fraction=1.)
+    path = tmp_path / "fixed.npz"
+    for i in range(1024):
+        original.update([1.], [(i % 7) / 10])
+        if i == 0:
+            _, early = snapshot(original, path)
+            size = path.stat().st_size
+    meta, carry = snapshot(original, path)
+    assert set(carry) == set(early)
+    assert not {"inputs", "observations"}.intersection(carry)
+    assert original._inputs is original._observations is None
+    assert abs(path.stat().st_size - size) < 512
+    fresh = StaticParameterParticles.load(path)
+    del meta["sha256"]
+    history = dict(inputs=np.ones((1024, 1)), observations=(np.arange(1024) % 7)[:, None] / 10)
+    legacy = dict(carry, **history)
+    np.savez(path, **legacy, metadata=json.dumps(dict(meta, sha256=_digest(meta, legacy))))
+    restored = StaticParameterParticles.load(path)
+    assert restored._inputs is restored._observations is None
+    for reading in (.2, -.8, .9):
+        result = original.update([1.], [reading])
+        assert fresh.update([1.], [reading]) == restored.update([1.], [reading]) == result
+        expected = snapshot(original, path)
+        assert_snapshot(restored, path, expected)
+        assert_snapshot(fresh, path, expected)
+    meta["move_steps"] = 1
+    np.savez(path, **carry, metadata=json.dumps(dict(meta, sha256=_digest(meta, carry))))
+    with pytest.raises(ValueError, match="history"):
+        StaticParameterParticles.load(path)

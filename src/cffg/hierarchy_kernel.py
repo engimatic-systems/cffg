@@ -15,8 +15,17 @@ def initial_cost(log_conditional):
     return jnp.stack((-_finite_logs(log_conditional), zeros, zeros, zeros), axis=-1)
 
 
+def _add(high, increment):
+    """TwoSum retains the rounding remainder for the next child tick."""
+    total = high + increment
+    delta = total - high
+    low = (high - (total - delta)) + (increment - delta)
+    return total, jnp.where(jnp.isfinite(total), low, 0.)
+
+
 @jax.jit
-def child_message(frontier, old_cavity, old_cost, transition, emission, observation):
+def child_message(frontier, old_cavity, old_cost, transition, emission, observation,
+                  cost_error=None, cavity_error=None):
     """Eliminate the old fast state for each regime, excluding *all* parent mass.
 
     Costs retain, conditional on the endpoint, E[-log initial], E[-log B],
@@ -31,19 +40,31 @@ def child_message(frontier, old_cavity, old_cost, transition, emission, observat
     missing = observation < 0
     log_likelihood = jnp.where(missing, jnp.zeros_like(emission[0]), emission[observation])
     new_frontier = pred + log_likelihood
-    costs = jnp.einsum("rji,rik->rjk", reverse, old_cost)
+    # Transport deviations from a supported endpoint. A rounding error in
+    # sum(reverse) must never multiply the entire accumulated path cost.
+    anchor = jnp.take_along_axis(old_cost, jnp.argmax(reverse, axis=-1)[..., None], axis=1)
+    differences = old_cost[:, None] - anchor[:, :, None]
+    if cost_error is not None:
+        differences += cost_error[:, None]
+    change = jnp.einsum("rji,rjik->rjk", reverse, differences)
     transition_cost = -jnp.sum(reverse * _finite_logs(transition), axis=2)
     emission_entropy = -jnp.sum(jnp.exp(emission) * _finite_logs(emission), axis=0)
     emission_cost = jnp.where(missing, emission_entropy, -_finite_logs(log_likelihood))
     entropy = jnp.sum(reverse * _finite_logs(log_reverse), axis=2) - jnp.where(missing, emission_entropy, 0)
-    costs = costs + jnp.stack((jnp.zeros_like(pred), transition_cost,
-                               jnp.broadcast_to(emission_cost, pred.shape), entropy), axis=-1)
+    increment = jnp.stack((jnp.zeros_like(pred), transition_cost,
+                           jnp.broadcast_to(emission_cost, pred.shape), entropy), axis=-1)
+    costs, remainder = _add(anchor, change + increment)
     scale = logsumexp(new_frontier, axis=1)
     # Per-regime scaling keeps a rare event history out of subsequent softmax
     # differences. Keep its true likelihood separately, including exact zeros.
     conditional = new_frontier - _finite_logs(scale)[:, None]
-    finite = jnp.isfinite(costs).all() & jnp.isfinite(reverse).all()
-    return conditional, costs, reverse, old_cavity + scale, finite
+    # A marginalized reading has unit likelihood for every reachable regime.
+    evidence = jnp.where(missing & jnp.isfinite(scale), 0., scale)
+    if cavity_error is not None:
+        evidence += cavity_error
+    cavity, residual = _add(old_cavity, evidence)
+    finite = jnp.isfinite(costs).all() & jnp.isfinite(reverse).all() & jnp.isfinite(remainder).all()
+    return conditional, costs, reverse, cavity, remainder, residual, finite
 
 
 @jax.jit

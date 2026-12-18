@@ -154,6 +154,7 @@ EPIC_FILES = {
         "test_suite_selection.py",
         "test_estimate.py",
         "test_studio.py",
+        "test_plate_permutations.py",
         "test_edit_codec.py",
         "test_ticket_dashboard.py",
     ],

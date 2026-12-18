@@ -2,28 +2,17 @@
 
 from collections import defaultdict
 
+from cffg.core.factor_axes import PARAMETER_AXES
 from cffg.core.ir import FACTOR_TYPES
 
-# Each role names the variable that sets an axis length. A recurrence has K-1 sticks.
-PARAMETER_AXES = {
-    "gaussian": {"mean": ("out",), "cov": ("out", "out")},
-    "gaussian_linear": {
-        "matrix": ("out", "in"),
-        "offset": ("out",),
-        "cov": ("out", "out"),
-    },
-    "gaussian_mixture_linear": {
-        "matrix": ("selector", "out", "in"),
-        "offset": ("selector", "out"),
-        "cov": ("selector", "out", "out"),
-    },
+
+_RESIZE_AXES = {
+    **{kind: roles for kind, roles in PARAMETER_AXES.items()
+       if not any("parents" in axes for axes in roles.values())},
     "recurrence_link": {
         "weights": ("in", "out-1", "drive"),
         "offsets": ("in", "out-1"),
     },
-    "categorical": {"statistic": ("out",)},
-    "matrix_cat": {"matrix": ("out", "in")},
-    "transition_mixture": {"matrices": ("selector", "out", "in")},
 }
 
 
@@ -34,7 +23,7 @@ def dependencies(template, variable, recipe_axes):
         if FACTOR_TYPES[factor.type].symmetric_domain:
             groups["factor", factor.name].update(factor.edges.values())
         for role, blob in factor.param_blobs.items():
-            spec = PARAMETER_AXES.get(factor.type, {}).get(role)
+            spec = _RESIZE_AXES.get(factor.type, {}).get(role)
             if spec is None:
                 continue
             dims = []

@@ -71,6 +71,8 @@ class _Boundary:
     cost: object
     child_statistics: object
     parent_statistics: object
+    cost_error: object
+    cavity_error: object
     ticks: int = 0
     periods: int = 0
 
@@ -107,7 +109,8 @@ class Hierarchy:
         self._transition, self._child_transition, self._emission = (jnp.asarray(v, dtype) for v in (t, b, a))
         start = jnp.broadcast_to(d.astype(dtype), (p.size, d.size))
         self._state = _Boundary(p.astype(dtype), start, jnp.zeros_like(p, dtype=dtype), initial_cost(start), jnp.zeros_like(self._child_transition),
-                                jnp.zeros_like(self._transition))
+                                jnp.zeros_like(self._transition), jnp.zeros_like(initial_cost(start)),
+                                jnp.zeros_like(p, dtype=dtype))
         self.structure_hash = spec.structure_hash(parent, child)
         h = sha256(self.structure_hash.encode())
         for value in (p, t, d, b, a):
@@ -184,8 +187,9 @@ class Hierarchy:
         if not cb:
             return HierarchyResult(budget, budget, None)
         state = self._state
-        frontier, cost, reverse, cavity, finite = child_message(
-            state.frontier, state.cavity, state.cost, self._child_transition, self._emission, code)
+        frontier, cost, reverse, cavity, cost_error, cavity_error, finite = child_message(
+            state.frontier, state.cavity, state.cost, self._child_transition, self._emission, code,
+            state.cost_error, state.cavity_error)
         if not bool(finite):
             return HierarchyResult(diverged, diverged, None)
         cavity = np.asarray(cavity)
@@ -223,10 +227,12 @@ class Hierarchy:
         complete = ticks % self.spec.thickness == 0
         if commit:
             staged = replace(state, ticks=ticks, frontier=frontier, cavity=jnp.asarray(cavity), cost=cost,
+                             cost_error=cost_error, cavity_error=cavity_error,
                              child_statistics=state.child_statistics + stat)
             if complete:
                 prior, frontier, cost, pstat = rollover(log_joint, self._transition)
                 staged = replace(staged, prior=prior, frontier=frontier, cavity=jnp.zeros_like(prior), cost=cost,
+                                 cost_error=jnp.zeros_like(cost), cavity_error=jnp.zeros_like(prior),
                                  periods=state.periods+1,
                                  parent_statistics=state.parent_statistics + pstat)
             self._state = staged

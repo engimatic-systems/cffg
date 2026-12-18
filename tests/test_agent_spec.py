@@ -438,3 +438,64 @@ def test_exact_zero_float32_and_32_by_4_boundaries_stay_factored():
         for belief in result.values():
             assert np.all(np.isfinite(belief))
             np.testing.assert_allclose(belief.sum(), 1.0, rtol=1e-5)
+
+
+def _fair_pair(*, past, steps, split, declared=True, **kwargs):
+    if not split:
+        t, arrays = _joint_builder(past=past, steps=steps)
+        arrays["d"] = np.full(4, .25)
+        return from_json(to_json(t)), arrays
+    t, arrays = _two_block_builder(past=past, steps=steps, cards=(2, 2))
+    arrays["initial_mode"][:] = arrays["initial_position"][:] = .5
+    arrays["motion"][:] = np.eye(2)
+    arrays["sensor"] = np.stack([np.eye(2), np.eye(2)[::-1]])
+    del t.factors["prefer_mode"]
+    t.factors["read_position"] = FactorSpec(
+        "read_position", "transition_mixture",
+        edges={"out": "reading", "in": "position_copy", "selector": "mode_copy"},
+        param_blobs={"matrices": "sensor"},
+    )
+    bindings = []
+    for binding in t.agent.beliefs:
+        name = binding.name
+        copy, marker = f"{name}_copy", f"{name}_marker"
+        for edge in (copy, marker):
+            t.variables[edge] = VariableSpec(edge, 2)
+        t.factors[copy] = FactorSpec(
+            copy, "equality", edges={"a": binding.posterior, "b": copy, "c": marker}
+        )
+        t.factors[marker] = FactorSpec(
+            marker, "categorical", edges={"out": marker}, param_blobs={"statistic": "mode_goal"}
+        )
+        if declared:
+            t.constraints.append(ConstraintSpec(ConstraintKind.MEAN_FIELD, marker))
+            binding = dataclasses.replace(binding, factorization=BoundaryFactorization.MEAN_FIELD,
+                                          constraints=(marker,))
+        bindings.append(dataclasses.replace(binding, posterior=marker))
+    t.agent = dataclasses.replace(t.agent, beliefs=tuple(bindings))
+    return from_json(to_json(t)), arrays
+
+
+def test_coupled_boundaries_require_explicit_split_in_both_windows():
+    for invalid_past in (0, 1):
+        with pytest.raises(ModelError, match="mode.*position.*JOINT.*MEAN_FIELD"):
+            RollingAgent(lambda **kw: _fair_pair(
+                split=True, declared=kw["past"] != invalid_past, **kw), horizon=1)
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_agreement_after_checkpoint_and_missing_reading(tmp_path, split):
+    def build(**kwargs):
+        return _fair_pair(split=split, **kwargs)
+
+    agent = RollingAgent(build, horizon=1)
+    agent.observe(0, 0)
+    path = tmp_path / "pair.npz"
+    agent.checkpoint(path)
+    restored = RollingAgent(build, horizon=1)
+    restored.restore(path)
+    beliefs = restored.observe(1, None)
+    if split:
+        assert beliefs["position"] @ beliefs["mode"] == pytest.approx(.5)
+    else:
+        assert beliefs["correlated_pair"][[0, 3]].sum() == pytest.approx(1.)

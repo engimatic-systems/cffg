@@ -1,7 +1,5 @@
 """Part-II Fig. 5 mu1(c): learned Dirichlet goals in GFE composites."""
 
-import functools
-
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -295,8 +293,18 @@ def test_float32_sparse_zero_mass_and_uncomfortable_observation_scale():
 
 
 @pytest.mark.slow
-def test_rolling_agent_rolls_once_at_episode_boundary_and_checkpoints_pending(tmp_path):
-    builder = functools.partial(build_gridworld, k=4)
+@pytest.mark.parametrize("owner", ["Cc", "preferred_outcome"])
+def test_rolling_agent_rolls_once_at_episode_boundary_and_checkpoints_pending(tmp_path, owner):
+    def builder(**kwargs):
+        template, arrays = build_gridworld(k=4, **kwargs)
+        if "Cc" in template.blobs:
+            del template.blobs["Cc"]
+            template.blobs[owner] = BlobRef(owner, f"{owner}.npy")
+            arrays[owner] = arrays.pop("Cc")
+            for factor in template.factors.values():
+                if factor.param_blobs.get("counts") == "Cc":
+                    factor.param_blobs["counts"] = owner
+        return template, arrays
     agent = RollingAgent(
         builder,
         horizon=2,
@@ -304,6 +312,7 @@ def test_rolling_agent_rolls_once_at_episode_boundary_and_checkpoints_pending(tm
         initial_goal_counts=np.array([1.0, 1.0, 1.0, 2.0]),
         n_sweeps=100,
     )
+    assert set(agent.goal_priors) == {owner}
     before = agent.goal_counts
     agent.act()
     np.testing.assert_array_equal(agent.goal_counts, before)

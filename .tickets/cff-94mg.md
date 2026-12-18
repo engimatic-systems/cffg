@@ -81,6 +81,10 @@ Damping now validates before dispatch. Host and compiled iterations probe the un
 
 Implemented all four repairs in 02ceae6..f92cd1b. Masked rSLDS excludes emissions and only interpolates latent seeds. Clamps persist as two state arrays, certified against the original live evidence, including after DATA rebind. Direct Gaussian output DATA uses point densities, flat-input Jacobians, zero-count missing rows and conditional moments. Focused groups passed (29 rSLDS, 72 clamp/lifecycle plus 2 slow, 121 mixture/learning). Initial dashboard 3718 passed and 3 failed. Fixed traced mask handling and stale byte accounting. All 66 affected tests now pass. Revalidate at the next stack tip before closing. Shared rank-deficient mixtures remain tracked by chgr-blty and chgr-g6k8.
 
+**2026-12-16T06:13:58Z**
+
+Combined dashboard at df0ffb5 passed all 3735 tests in 643.55s with no incomplete workers. This verifies the transformed-step fix and the revised byte assertions. The 600s target remains open. No coverage removed.
+
 **2026-12-18T03:38:23Z**
 
 Integration with #307 after #310 merged. Kept the live assignment kernel and both diagnostics in the ledger. A masked external slot reports the clamp alone. A subsequent DATA binding exposes distinct conflicting and invalid rows. The combined regression confirms invalid arithmetic still takes precedence. All 97 focused iteration, CSP, ledger and multiparent cases passed. The complete integrated gate runs at the #312 stack tip.
