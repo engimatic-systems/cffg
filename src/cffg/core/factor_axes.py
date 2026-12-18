@@ -12,6 +12,8 @@ import numpy as np
 
 from cffg.core.gaussian_agent import GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
 from cffg.core.ir import AgentSpec, Template
+from cffg.core.plate_grid import PlateGrid
+from cffg.core.plates import _prefix, expand_plates
 
 
 # Ordered variable roles on each axis of a serialized blob (before compiler packing).
@@ -40,6 +42,34 @@ class PermutedGraph:
     posteriors: dict
     observations: dict
     labels: dict
+    affected_variables: frozenset[str]
+
+
+def permute_metadata(template, names, order, observations, labels):
+    """Move bound DATA and display labels in the same frame as the factor axes."""
+    data, labels = dict(observations or {}), dict(labels or {})
+    inverse = np.argsort(order)
+    for port, value in data.items():
+        if port not in template.ports:
+            raise ValueError(f"unknown observation port {port!r}")
+        edge = template.ports[port].variable
+        if edge not in names or value is None:
+            continue
+        if template.variables[edge].dim:
+            data[port] = np.take(value, order, axis=-1)
+        else:
+            if type(value) is bool or not isinstance(value, (int, np.integer)) or not 0 <= value < len(order):
+                raise ValueError(f"invalid categorical observation at {port!r}")
+            data[port] = int(inverse[value])
+    for key, values in labels.items():
+        edge = key
+        if key not in template.variables and key in template.ports:
+            edge = template.ports[key].variable
+        if edge in names:
+            if len(values) != len(order):
+                raise ValueError("label count disagrees with variable domain")
+            labels[key] = [values[i] for i in order]
+    return data, labels
 
 
 def _size(variable):
@@ -97,19 +127,24 @@ class FactorAxisMap:
 
     def __init__(self, template: Template, recipe_axes=None):
         self.template = template
-        self.uses = defaultdict(list)
+        self.uses = defaultdict(set)
         self.links = defaultdict(set)
         self.roles = {}
         self.unsupported = {}
-        t = template
-        for name, axis in (recipe_axes or {}).items():
-            if name in t.variables:
-                self.links["recipe", axis].add(name)
+        # Plan against the canonical wiring and owner names. Only the compact
+        # source template belongs in the edited document.
+        t = self._flat = expand_plates(template)
+        self._aliases = {}
+        self._link_copies(template)
+        self.link_recipe_axes(recipe_axes)
         counts = {f.edges["out"]: f.param_blobs["counts"] for f in t.factors.values()
                   if f.type == "dirichlet" and "counts" in f.param_blobs}
         for factor in t.factors.values():
             if factor.type == "equality":
                 self.links["equality", factor.name].update(factor.edges.values())
+                continue
+            if factor.type == "dirichlet":
+                # Its counts take their axes from the consuming likelihood below.
                 continue
             if factor.type not in PARAMETER_AXES:
                 self.unsupported[factor.name] = set(factor.all_edges().values())
@@ -147,14 +182,36 @@ class FactorAxisMap:
             self.links["state", agent.prior].update(
                 (t.factors[agent.prior].edges["out"], agent.posterior))
 
+    def _link_copies(self, template, prefix="", path=()):
+        """All copies of a compact variable use one coordinate convention."""
+        for name, plate in template.plates.items():
+            fragment = plate.fragment
+            for index in PlateGrid(plate.dims):
+                copy = prefix + _prefix(name, index) + "/"
+                # Chain and single-branch Broadcast can rename an edge. Its
+                # factor role still identifies the actual edge after wiring.
+                for factor in fragment.factors.values():
+                    wired = self._flat.factors[copy + factor.name].all_edges()
+                    for role, local in factor.all_edges().items():
+                        edge = wired[role]
+                        if edge != copy + local:
+                            self._aliases[copy + local] = edge
+                        self.links["plate", (*path, name), local].add(edge)
+                self._link_copies(fragment, copy, (*path, name))
+
+    def link_recipe_axes(self, axes, prefix=""):
+        for name, axis in (axes or {}).items():
+            variable = self._aliases.get(prefix + name, prefix + name)
+            if variable in self._flat.variables:
+                self.links["recipe", prefix, axis].add(variable)
+
     def _record(self, blob, role, blocks):
-        if blocks not in self.uses[blob]:
-            self.uses[blob].append(blocks)
+        self.uses[blob].add(blocks)
         self.roles[blob] = role
         for index, names in enumerate(blocks):
             offset = 0
             for name in names:
-                size = _size(self.template.variables[name])
+                size = _size(self._flat.variables[name])
                 self.links[blob, index, offset, size].add(name)
                 offset += size
 
@@ -168,7 +225,7 @@ class FactorAxisMap:
                 for name in group:
                     adjacent[name].add(first)
         seen = set()
-        pending = [variable]
+        pending = [self._aliases.get(variable, variable)]
         while pending:
             name = pending.pop()
             if name not in seen:
@@ -177,7 +234,7 @@ class FactorAxisMap:
         return seen
 
     def _agent(self, names, order, inverse, arrays):
-        t, agent = self.template, self.template.agent
+        t, agent = self._flat, self.template.agent
         if agent is None or isinstance(agent, AgentSpec):
             return agent
         if t.factors[agent.prior].edges["out"] in names:
@@ -194,8 +251,13 @@ class FactorAxisMap:
 
     def permute(self, variable, order, arrays, *, priors=None, posteriors=None,
                 observations=None, labels=None):
-        """Return a staged lossless edit, including external DATA keyed by port."""
-        t = self.template
+        """Return a staged lossless edit, including external DATA keyed by port.
+
+        A scoped variable selects the coordinate convention of its whole plate
+        fragment. Per-copy arrays keep their individual values in that frame.
+        """
+        t = self._flat
+        variable = self._aliases.get(variable, variable)
         size = _size(t.variables[variable])
         order = tuple(order)
         if (not size or any(isinstance(i, (bool, np.bool_)) or not isinstance(i, (int, np.integer))
@@ -229,24 +291,16 @@ class FactorAxisMap:
             if len(maps) > 1:
                 raise ValueError(f"incompatible tied axis maps for {blob!r}")
             if maps and any(orders := maps.pop()):
+                if blob not in arrays:
+                    raise ValueError(f"missing parameter {blob!r} on the permuted domain")
                 changed[blob] = orders
                 staged[blob] = _take(arrays[blob], orders)
+        for factor in self.unsupported:
+            if changed.keys() & t.factors[factor].param_blobs.values():
+                raise ValueError(f"unmapped factor {factor!r} shares a permuted parameter")
         agent = self._agent(names, order, inverse, staged)
-        data, labels = dict(observations or {}), dict(labels or {})
-        for port, value in data.items():
-            edge = t.ports[port].variable
-            if edge not in names or value is None:
-                continue
-            if t.variables[edge].dim:
-                data[port] = np.take(value, order, axis=-1)
-            else:
-                if type(value) is bool or not isinstance(value, (int, np.integer)) or not 0 <= value < size:
-                    raise ValueError(f"invalid categorical observation at {port!r}")
-                data[port] = int(inverse[value])
-        for name in names.intersection(labels):
-            if len(labels[name]) != size:
-                raise ValueError("label count disagrees with variable domain")
-            labels[name] = [labels[name][i] for i in order]
+        affected = names.union(alias for alias, edge in self._aliases.items() if edge in names)
+        data, labels = permute_metadata(t, affected, order, observations, labels)
 
         def learning(records):
             updated = dict(records or {})
@@ -261,5 +315,5 @@ class FactorAxisMap:
                     updated[name] = _posterior(record, axes)
             return updated
 
-        return PermutedGraph(replace(t, agent=agent), staged, learning(priors),
-                             learning(posteriors), data, labels)
+        return PermutedGraph(replace(self.template, agent=agent), staged, learning(priors),
+                             learning(posteriors), data, labels, frozenset(affected))

@@ -80,3 +80,17 @@ def test_colony_members_choose_schedules_from_their_own_clamps():
         assert results[member].status == ref.status == RunStatus.CONVERGED
         assert results[member].iterations == ref.iterations
         np.testing.assert_allclose(results[member].state.messages, ref.state.messages)
+
+
+def test_rebind_keeps_clamped_hub_beliefs_even_before_propagation():
+    from cffg import csp
+
+    t, a, latent = shared_sensor([[.9, .3], [.1, .7]], [[.8, .4], [.2, .6]])
+    engine = Engine(compile_template(t, arrays=a))
+    state = csp.clamp_edge(engine, engine.init_state(), latent, 0)
+    for reading in (1, None, 0):
+        state = engine.bind_data(state, {"X": reading})
+        for candidate in (state, engine.run(state, 0).state):
+            np.testing.assert_array_equal(engine.marginals(candidate)[latent], [1., 0.])
+        state = engine.run(state, 50, tol=1e-6).require_converged()
+        np.testing.assert_array_equal(engine.marginals(state)[latent], [1., 0.])
