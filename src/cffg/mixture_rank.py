@@ -8,7 +8,7 @@ import numpy as np
 
 from cffg import gauss, mixg
 from cffg.execution.transport import _gauss_rows
-from cffg.gaussian_components import _rank_evidence, backward_evidence
+from cffg.gaussian_components import _rank_evidence, backward_projection
 
 
 class BackwardStatus(IntEnum):
@@ -23,10 +23,10 @@ class BackwardStatus(IntEnum):
 
 
 def _with_linear_term(eta, matrix, evidence):
-    """On ker(F A) the backward linear term is exactly eta.T A.
+    """Test the noise-adjusted term before normalizing its magnitude.
 
-    Offset and process corrections lie in the row space of F A. An extra
-    direction in the augmented design is a tilt the collapse cannot carry.
+    On ker(F A) the adjusted term equals the original tilt. A large
+    supported component would conceal it if normalized before integration.
     """
     scale = jnp.max(jnp.abs(eta))
     eta = eta / jnp.where(scale > 0, scale, 1.)
@@ -49,15 +49,15 @@ def classify(precision, selector, matrices, observed, present, noise_precision=N
     if eta is None:
         eta = jnp.zeros(len(precision), dtype=precision.dtype)
     eta = jnp.where(observed, 0., eta)
-    proper = gauss._pd_ok(source)
-    evidence = jax.vmap(backward_evidence, (None, 0, None, 0))(
-        source, matrices, proper, noise_precision,
+    proper = gauss._resolved_precision(source)
+    _, linear, evidence = jax.vmap(backward_projection, (None, None, 0, 0, None))(
+        eta, source, matrices, noise_precision, proper,
     )
     preserved = (evidence.rank == width).all() | (observed & (support.sum() == 1))
     status = jnp.where(preserved, BackwardStatus.PRESERVED, BackwardStatus.DROPPED_INFORMATION)
     status = jnp.where((evidence.rank == 0).all(), BackwardStatus.CONSTANT, status)
     status = jnp.where(evidence.resolved.all(), status, BackwardStatus.UNRESOLVED_RANK)
-    augmented = jax.vmap(_with_linear_term, (None, 0, 0))(eta, matrices, evidence)
+    augmented = jax.vmap(_with_linear_term)(linear, matrices, evidence)
     extra = (augmented.rank > evidence.rank).any()
     status = jnp.where(~proper & extra, BackwardStatus.DROPPED_LINEAR_TERM, status)
     valid = evidence.valid.all() & augmented.valid.all()

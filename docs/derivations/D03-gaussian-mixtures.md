@@ -54,21 +54,28 @@ Moment-match $(m_s, C_s) = (\Lambda_b(s)^{-1}\eta_b(s), \Lambda_b(s)^{-1})$ with
 *Equilibrated subspace rank guard:* Every supported component must inform all $d_x$ input coordinates.
 For partial output information, write $\Lambda_o = D C D = B^\top B$ using
 the square roots of the positive diagonal entries for $D$ and the resolved
-eigenchannels of $C$ for $B$. Write $W_s=L L^\top$ and
-$S=(W_s+\Lambda_o)^{-1}W_s$. At the conditional mode the two quadratic
-residuals have generators $L^\top(I-S)$ and $B S$. Stacking them gives $F$,
-so $G=F^\top F$. This form preserves weak channels even when they correlate
-with a tight channel whose information saturates at the process precision.
+eigenchannels of $C$ for $B$. A rounded outer product can have positive
+Cholesky pivots. Check resolution in correlation units before assuming full rank.
+
+Write $W_s=L L^\top$. Factor $B L^{-\top}P=Q R$ by column-pivoted QR.
+In $U=R P^\top$ set rows beyond the source rank to zero. A second QR on
+the vertical stack of $U^\top$ and $I$ gives $H^\top H=I+U U^\top$.
+Then $F=H^{-\top}U L^\top$ and $G=F^\top F$. The row count is fixed
+before any noise adjustment, including for rotated rank-one observations.
 Test $F A_s$ before forming its Gram matrix, screening projection roundoff
 relative to each row and input column. For proper output information, test $A_s$
 directly. Equilibrate columns then rows and compare singular values with
 $16\max(d_y,d_x)\epsilon_{\mathrm{dtype}}\sigma_{\max}$.
 A failed positive-definite solve produces nonfinite evidence.
 
-At a stationary candidate, test each live generator again with its final cavity.
-Along $u\in\ker(F A_s)$ the linear term is $\eta_o^\top A_s u$ because the
-offset and process corrections vanish there. If appending this row increases
-rank on any live branch, report `dropped_linear_term`. Rank zero across all
+Decompose $\eta_o=B^\top t+f$ in the same correlation coordinates, retaining
+any linear term $f$ along the flat channels. Completing the square shifts
+the process mean by $W_s^{-1}f$. Before the transition offset, the adjusted
+linear term is $h=f+F^\top H^{-\top}(Q^\top t-U L^{-1}f)=S^\top\eta_o$
+where $S=(W_s+\Lambda_o)^{-1}W_s$.
+At stationarity append $h^\top A_s$ to the generator of each live branch.
+It equals $\eta_o^\top A_s$ on the kernel, and the noise adjustment keeps a
+tight channel from hiding a weaker tilt. If the rank increases, report `dropped_linear_term`. Rank zero across all
 branches is constant only when the linear terms also vanish. The selector
 still receives each component's integrated score. A discarded nonzero
 direction or unresolved numerical rank instead makes the result `UNSUPPORTED`

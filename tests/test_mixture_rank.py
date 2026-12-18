@@ -339,3 +339,75 @@ def test_final_cavity_rejects_dropped_nullspace_tilt():
         assert checked.failure.reason == "dropped_linear_term"
         with pytest.raises(InferenceError):
             checked.require_converged()
+
+
+@pytest.mark.parametrize("dtype,scales", [(jnp.float32, [1e2, 1e3]), (jnp.float64, [1e5, 1e8])])
+def test_rotated_channel_has_only_one_backward_direction(dtype, scales):
+    from cffg.gaussian_components import backward_evidence
+    from cffg.mixture_rank import BackwardStatus as S, classify
+
+    eye = jnp.eye(2, dtype=dtype)
+    maps = jnp.stack([eye, eye.at[1, 1].set(2.)])
+    weights = jnp.zeros(2, dtype)
+    noise = jnp.stack([eye, eye])
+
+    def evaluate(u):
+        precision = jnp.outer(u, u)
+        evidence = backward_evidence(precision, eye, False, eye)
+        component = backward_component(u, precision, eye, weights, eye)
+        code = classify(precision, weights, maps, False, True, noise, u)
+        h, j = mixg.mixlin_backward(u[None], precision[None], weights[None], maps[None],
+                                    jnp.zeros((1, 2, 2), dtype), noise[None])
+        return evidence, component, code, h, j
+
+    # The last two outer products can round to positive Cholesky pivots.
+    u = np.array([[scales[0], 1.], [scales[1], 1.], [.31, .132], [.1, .3]])
+    evidence, component, code, h, j = jax.jit(jax.vmap(evaluate))(jnp.array(u, dtype))
+    assert evidence.valid.all() and evidence.resolved.all()
+    np.testing.assert_array_equal(evidence.rank, 1)
+    assert component.valid.all() and not component.normalizable.any()
+    denominator = 1 + (u * u).sum(axis=1)
+    tol = 64 * np.finfo(dtype).eps
+    np.testing.assert_allclose(component.eta, u / denominator[:, None], rtol=tol)
+    np.testing.assert_allclose(component.precision, u[:, :, None] * u[:, None, :] /
+                               denominator[:, None, None], rtol=tol)
+    np.testing.assert_array_equal(code, S.DROPPED_INFORMATION)
+    np.testing.assert_array_equal(h, 0.)
+    np.testing.assert_array_equal(j, 0.)
+
+
+@pytest.mark.parametrize("dtype,scales", [(jnp.float32, [1e6, 1e12]), (jnp.float64, [1e15, 1e32])])
+def test_tight_channel_does_not_hide_a_flat_direction_tilt(dtype, scales):
+    from cffg.mixture_rank import BackwardStatus as S, classify
+
+    matrix = jnp.array([[1., 1.], [1., -1.]], dtype)
+    maps = jnp.stack([matrix, matrix.at[1].set(0.)])
+    noise = jnp.stack([jnp.eye(2, dtype=dtype), jnp.array([[2., .5], [.5, 1.]], dtype)])
+    both = jnp.zeros(2, dtype)
+    last = jnp.array([-jnp.inf, 0.], dtype)
+
+    def evaluate(tight):
+        precision = jnp.diag(jnp.array([tight, 0.], dtype))
+        eta = jnp.array([tight, 1.], dtype)
+        return (classify(precision, both, maps, False, True, noise, eta),
+                classify(precision, last, maps, False, True, noise, eta),
+                classify(precision, both, maps, False, True, noise, eta.at[1].set(0.)))
+
+    lost, excluded, clean = jax.jit(jax.vmap(evaluate))(jnp.array(scales, dtype))
+    np.testing.assert_array_equal(lost, S.DROPPED_LINEAR_TERM)
+    assert (excluded != S.DROPPED_LINEAR_TERM).all()
+    np.testing.assert_array_equal(clean, excluded)
+
+
+def test_rotated_channel_noise_derivative_uses_the_gaussian_integral():
+    u = jnp.array([1e8, 1.])
+    eye = jnp.eye(2)
+
+    def projected(weight):
+        component = backward_component(u, jnp.outer(u, u), eye, jnp.zeros(2), weight * eye)
+        return jnp.concatenate([component.eta, component.precision.ravel()])
+
+    # The common multiplier is w / (w + u.T u).
+    expected = (u @ u) / (1 + u @ u)**2 * jnp.concatenate([u, jnp.outer(u, u).ravel()])
+    for derivative in (jax.jacfwd, jax.jacrev):
+        np.testing.assert_allclose(jax.jit(derivative(projected))(1.), expected, rtol=64 * np.finfo(float).eps)
