@@ -41,9 +41,12 @@ retains the full system. The host checks the final undamped successor and FE.
 The nonlinear readout includes the effective matrix, offset and noise for checking
 the frozen Taylor or sigma-point approximation at the accepted cavity.
 
-`Engine.interval_command(result, edge, indices)` reads the certified tilted mean
-for bounded coordinates and checks its agreement with the corresponding marginal.
-It returns a full NaN vector on failure, exhaustion, or support violation.
+Before releasing any coordinate, `Engine.interval_command(result, edge, indices)`
+recomputes free energy and checks it against the solver trace. Each interval's
+tilted mean and variance must match its Gaussian marginal, including downstream
+sites and equality branches. A bounded action uses the agreed tilted mean.
+The command is a full NaN vector on failure, exhaustion, or support violation.
+After rebinding observations, rerun inference before requesting a command.
 
 ## 1. `FactorKernel` Registration and Arena Bindings (`cffg.kernels`)
 

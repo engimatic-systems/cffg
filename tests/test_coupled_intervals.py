@@ -57,6 +57,43 @@ def solve(t, arrays, *, schedule="auto", tol=1e-9):
     return engine, result.state
 
 
+def test_downstream_rebind_invalidates_bounded_and_unbounded_commands():
+    from dataclasses import replace
+    from test_gaussian_interval import _overlapping_intervals
+
+    t, arrays = _overlapping_intervals()
+    for name in ("drive", "limit"):
+        t.variables[name] = VariableSpec(name, dim=2)
+    t.factors["plant"].edges["in"] = "drive"
+    t.factors["split"] = FactorSpec("split", "equality", {"a": "state", "b": "drive", "c": "limit"})
+    restrict(t, arrays, "limit", "action", 1, [-.8, .8])
+    engine = Engine(compile_template(t, arrays=arrays))
+    initial = engine.bind_data(engine.init_state(), {"reading": [-1., 1.]})
+    result = engine.run(initial, 50, tol=1e-8)
+    state = result.require_converged()
+    command = engine.interval_command(result, "state", (0, 1))
+    assert_allclose(command, engine.gaussian_marginal(state, "state")[0], atol=1e-7)
+
+    impossible = engine.bind_data(state, {"reading": [-2., -1.]})
+    assert np.isposinf(engine.bfe(impossible))
+    wider = engine.bind_data(state, {"reading": [-1., 1.5]})
+    energy = engine.bfe(wider)
+    assert np.isfinite(energy)
+    # The old mean still fits the wider interval. Even a current ledger
+    # value cannot certify the old moments against the new cavity tilt.
+    assert 0 < engine.gaussian_marginal(wider, "controls")[0][1] < 1.
+    for stale in (replace(result, state=impossible), replace(result, state=wider),
+                  replace(result, free_energies=(energy,)),
+                  replace(result, state=wider, free_energies=(energy,))):
+        for indices in ((1,), (0,), (0, 1)):
+            assert np.isnan(engine.interval_command(stale, "state", indices)).all()
+
+    updated = engine.run(wider, 50, tol=1e-8)
+    updated.require_converged()
+    new_command = engine.interval_command(updated, "state", (0, 1))
+    assert np.isfinite(new_command).all() and not np.allclose(new_command, command)
+
+
 def _integrate_common_component(order):
     from scipy.special import ndtr, roots_hermitenorm
 
