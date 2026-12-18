@@ -166,5 +166,22 @@ Orders 64 and 128 must agree to $256\epsilon_{64}$.
 A small residual certifies the projected equations even when the exact
 correlation differs. The host stress case repeats three intervals 100 times,
 including 40-standard-deviation tails and adjacent representable endpoints.
-Native scalar work should scale linearly with site count per sweep. Test
-15, 50 and 500 sites with per-member failure masks in the production rule.
+The native tests exercise 15, 50 and 500 scalar sites with per-member failure
+masks. The scalar update work is linear in site count for a fixed vector size.
+
+### Coupled execution
+
+For a centered 15-coordinate Gaussian with unit variance and pairwise
+correlation 0.6, the first bound is $[-1.5,1.5]$ and the others are $[-1,0.5]$.
+Conditioning on the common Gaussian component gives an independent integral
+over one standard normal. The feasible mode is zero.
+
+| Quantity | Latent-component integral | EP root | Absolute error |
+|---|---:|---:|---:|
+| First decision mean | −0.1967491060 | −0.1967518405 | 0.0000027345 |
+| Negative log mass (nats) | 5.1624353968 | 5.1624455570 | 0.0000101602 |
+
+The executable comparison in `tests/test_coupled_intervals.py` requires agreement
+with the EP reference within $10^{-8}$ in both orderings. The separate integral
+comparison allows $2\times10^{-5}$. The connected 15-step and 50-step cases
+also compare the ordinary node and separator ledger to a dense EP solve.
