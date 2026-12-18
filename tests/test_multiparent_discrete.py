@@ -1,5 +1,6 @@
 """Independent Cartesian evidence and posterior oracles for compact conditionals."""
 
+from dataclasses import replace
 from itertools import product
 import jax
 import numpy as np
@@ -10,12 +11,12 @@ from cffg import Engine, RunStatus, compile_template
 from cffg.models.factored import _Graph
 
 
-def model(family, *, loopy=False, large=False):
+def model(family, *, loopy=False, large=False, parent_count=17):
     rng = np.random.default_rng(285)
     graph = _Graph(family)
     rows = []
     if large:
-        names = [f"p{i}" for i in range(17)]
+        names = [f"p{i}" for i in range(parent_count)]
         specs = [("y", names, 64)]
     elif loopy:
         names = ["a", "b", "c", "d"]
@@ -115,6 +116,70 @@ def test_tree_and_loopy_evidence(family, x64, loopy):
 
 
 @pytest.mark.parametrize("family", ["noisy_max", "additive_logit"])
+@pytest.mark.parametrize("x64", [False, True])
+def test_assignment_matches_joint_readout_with_live_parent_columns(family, x64):
+    from cffg.kernel_runtime import discrete_potential, parameters
+    from cffg.params import set_params
+
+    with jax.enable_x64(x64):
+        for loopy in (False, True):
+            t, arrays, _ = model(family, loopy=loopy)
+            engine = Engine(compile_template(t, arrays=arrays))
+            state = engine.init_state()
+            role = "causes" if family == "noisy_max" else "weights"
+            update = {"y_factor": {role: arrays["y_factor/" + role][::-1].copy()}}
+            updated = replace(state, params=set_params(engine, state.params, update))
+            groups = [g for g in engine.arena.groups if g.type == family]
+
+            @jax.jit
+            def joint_tables(params):
+                return [discrete_potential(g, parameters(g, params)) for g in groups]
+
+            labels = {edge: int(edge in ("c", "e", "g")) for edge in t.variables}
+            for current in (state, updated):
+                tables = jax.device_get(joint_tables(current.params))
+                for y in range(3):
+                    labels.update(y=y, z=2-y)
+                    score = engine.score_assignment(current, labels)
+                    for group, table in zip(groups, tables, strict=True):
+                        for i, name in enumerate(group.members):
+                            values = tuple(labels[t.factors[name].edges[r]] for r in group.roles)
+                            assert score.factor_energies[name] == pytest.approx(-table[(i, *values)], rel=2e-6)
+
+
+@pytest.mark.parametrize("family,n", [("noisy_max", 17), ("additive_logit", 33)])
+def test_wide_assignment_never_requests_joint_table(family, n):
+    from scipy.special import log_softmax
+
+    def forbidden(*args):
+        pytest.fail("one assignment must not request a joint table")
+
+    with jax.enable_x64(False):
+        t, arrays, (_, rows, _) = model(family, large=True, parent_count=n)
+        arena = compile_template(t, arrays=arrays)
+        groups = []
+        for group in arena.groups:
+            if group.type == family:
+                binding = replace(group.kernel.binding, potential=forbidden)
+                group = replace(group, kernel=replace(group.kernel, binding=binding))
+            groups.append(group)
+        engine = Engine(replace(arena, groups=tuple(groups)))
+        labels = {f"p{i}": i % 2 for i in range(n)}
+        labels["y"] = 47
+        params = rows[0][2]
+        columns = 2 * np.arange(n) + np.arange(n) % 2
+        if family == "noisy_max":
+            cdf = params["leak"].cumsum() * params["causes"][:, columns].cumsum(axis=0).prod(axis=1)
+            expected = -np.log(cdf[47] - cdf[46])
+        else:
+            logits = params["bias"][:, None] + n * params["weights"][:, columns]
+            expected = -log_softmax(logits, axis=0)[47].mean()
+        score = engine.score_assignment(engine.init_state(), labels)
+        assert score.factor_energies["y_factor"] == pytest.approx(expected, rel=2e-6)
+        assert np.isfinite(score.energy)
+
+
+@pytest.mark.parametrize("family", ["noisy_max", "additive_logit"])
 @pytest.mark.slow
 def test_seventeen_binary_parents_and_sixty_four_output_values(family):
     t, a, _ = model(family, large=True)
@@ -141,6 +206,12 @@ def test_zero_causes_and_leak_preserve_impossible_outcomes(schedule):
     assert result.status is RunStatus.CONVERGED
     np.testing.assert_array_equal(state_engine.marginals(result.state)["z"], [1, 0, 0])
     np.testing.assert_allclose(state_engine.marginals(result.state)["a"], [.5, .5])
+
+    labels = dict.fromkeys(t.variables, 0)
+    assert np.isfinite(state_engine.score_assignment(result.state, labels).energy)
+    labels["z"] = 2
+    score = state_engine.score_assignment(result.state, labels)
+    assert score.energy == np.inf and score.rejected_factors == ("z_factor",)
 
     a["evidence_z/statistic"][:] = [0, 0, 1]
     engine = Engine(compile_template(t, arrays=a), schedule=schedule)
