@@ -1,6 +1,6 @@
 ---
 id: cpr-8fix
-status: in_progress
+status: closed
 deps: [chgr-blty]
 links: []
 created: 2026-12-18T06:14:57Z
@@ -28,3 +28,7 @@ Match analytic branch densities and selector probabilities when a common channel
 **2026-12-18T06:16:31Z**
 
 The reported float32 example gave log evidence -29.468899 instead of -16.369360. The analytic determinant is 3s²+2. Both precision cases now match it, including responsibilities and marginal odds. Seven focused tests passed. Verify both orders and Colony with the common-subspace change.
+
+**2026-12-18T06:44:45Z**
+
+536688ab evaluates the posterior-mode integral. Both selector orders now converge with identical continuous posteriors and energy. The smaller probability at scale 1e6 is 3.41157e-6 in float32. Direct evidence, responsibilities, the flooding Colony batch, missing readings, exact log zeros, 20 branches and vacuous-input Jacobians passed. The combined dashboard passed at 1e50875c. No further work here.

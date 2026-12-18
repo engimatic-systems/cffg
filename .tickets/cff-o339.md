@@ -25,3 +25,7 @@ Use measured per-test times to find redundant work, retain the full default test
 **2026-12-18T05:52:25Z**
 
 At 738f58df, four workers passed all 3,778 default tests in 693.01 s. Largest individual durations were the archived PCGym window (21.821 s), registration (21.531 s) and float32 masked ticks (20.672 s). The five added Studio cases took 19.567 s of aggregate worker time, mainly interval growth (9.939 s) and HTTP admission (9.272 s). Durations overlap across workers. Preserve energy and pre-enqueue checks when investigating shared setup costs.
+
+**2026-12-18T06:44:45Z**
+
+At 1e50875c, four workers passed all 3,794 default tests in 708.88 s. The archived PCGym window took 23.801 s, registration 22.162 s and the auto mixed-family workflow 20.108 s. The new shared-unit cases took 12.255 and 11.677 s, the scaled-sensor cases 8.216 and 7.604 s. Worker timings overlap. Investigate repeated JAX compilation while keeping both dtypes, selector orders and analytic checks.
