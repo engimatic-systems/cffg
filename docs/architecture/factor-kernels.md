@@ -15,6 +15,8 @@ The Gaussian producer tests rank on the generator before forming a rounded Gram
 matrix. Exact-zero selector entries cannot affect the test. A missing observation
 or an empty output cavity is neutral. An informative cavity may also be constant
 in the state when its information annihilates every live transition.
+A linear term outside the propagated precision range gives
+`dropped_linear_term`, even if the output precision is zero.
 
 At stationarity `run_results.check_mixtures` reads the final opposing slots of
 each member. Unresolved rank or loss of informative directions blocks action

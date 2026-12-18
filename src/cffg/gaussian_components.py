@@ -31,6 +31,10 @@ def _column_evidence(generator, matrix, spectral_error):
     # Equilibration must not amplify cancellation in a nullspace projection.
     error = 16 * matrix.shape[0] * jnp.finfo(factor.dtype).eps * product_scale + spectral_error
     factor = jnp.where(jnp.abs(factor) > error, factor, 0.0)
+    return _rank_evidence(factor, finite)
+
+
+def _rank_evidence(factor, finite):
     scaled = jnp.where(jnp.isfinite(factor), factor, 0.0)
     for axis in (0, 1):
         scale = jnp.max(jnp.abs(scaled), axis=axis, keepdims=True)

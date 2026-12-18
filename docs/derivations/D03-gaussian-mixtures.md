@@ -65,8 +65,11 @@ $16\max(d_y,d_x)\epsilon_{\mathrm{dtype}}\sigma_{\max}$.
 A failed positive-definite solve produces nonfinite evidence.
 
 At a stationary candidate, test each live generator again with its final cavity.
-Rank zero across every supported component is a constant state likelihood. The
-selector still receives each component's integrated score. A discarded nonzero
+Along $u\in\ker(F A_s)$ the linear term is $\eta_o^\top A_s u$ because the
+offset and process corrections vanish there. If appending this row increases
+rank on any live branch, report `dropped_linear_term`. Rank zero across all
+branches is constant only when the linear terms also vanish. The selector
+still receives each component's integrated score. A discarded nonzero
 direction or unresolved numerical rank instead makes the result `UNSUPPORTED`
 with the responsible factor in the backward phase. This check skips startup.
 

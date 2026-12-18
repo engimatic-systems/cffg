@@ -231,6 +231,10 @@ def test_backward_certificate_distinguishes_constant_and_lost_information(dtype)
     assert evaluate(eye, both, matrices, True, False) == S.VACUOUS
     assert evaluate(lo * 0, both, matrices, False, True) == S.VACUOUS
     assert evaluate(lo, jnp.full_like(both, -jnp.inf), matrices, False, True) == S.EMPTY_SUPPORT
+    assert evaluate(lo * 0, last, matrices, False, True, eta=along) == S.CONSTANT
+    assert evaluate(lo * 0, first, matrices, False, True, eta=along) == S.DROPPED_LINEAR_TERM
+    assert evaluate(lo, first, matrices, False, True, eta=across) == S.DROPPED_LINEAR_TERM
+    assert evaluate(lo, last, matrices, False, True, eta=along) == S.CONSTANT
 
 
 def two_sensors():
@@ -301,3 +305,28 @@ def test_tight_sibling_keeps_both_backward_directions(dtype, tight):
     assert evaluate(precision, jnp.zeros(2, dtype), mixed, False, True) == S.DROPPED_INFORMATION
     first = jnp.array([0., -jnp.inf], dtype)
     assert evaluate(precision, first, mixed, False, True) == S.PRESERVED
+
+
+def test_final_cavity_rejects_dropped_nullspace_tilt():
+    from cffg import Engine, RunStatus, compile_template, run_results
+    from cffg.runtime_types import InferenceError, RunResult, _replace
+    from hybrid_planning_fixture import planning_fixture
+
+    t, arrays, _ = planning_fixture(horizon=1)
+    arrays["A"] = np.tile(np.eye(2), (3, 1, 1))
+    engine = Engine(compile_template(t, arrays=arrays))
+    state = engine.init_state()
+    arena = engine.arena
+    slot = arena.mix_groups[0].g_gather[0, 0]
+    eta = arena.g_eta_indices(slot, 2)
+    lam = arena.g_lam_indices(slot, 2)
+    for h, j in (([0., 5.], [0., 0.]), ([2., 5.], [1., 0.])):
+        cavity = _replace(state, g_eta=state.g_eta.at[eta].set(jnp.array(h)),
+                         g_lam=state.g_lam.at[lam].set(jnp.diag(jnp.array(j))))
+        candidate = RunResult(cavity, RunStatus.CONVERGED, 1, (0.,), (0.,), 0.)
+        checked = run_results.check_mixtures(arena, candidate)
+        assert checked.status is RunStatus.UNSUPPORTED
+        assert checked.failure.factor == "dyn1"
+        assert checked.failure.reason == "dropped_linear_term"
+        with pytest.raises(InferenceError):
+            checked.require_converged()
