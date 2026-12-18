@@ -15,6 +15,7 @@ import numpy as np
 from cffg.bundle import load_bundle
 from cffg.compiler import compile_template
 from cffg.core import GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
+from cffg.core.ir import ConstraintKind, GAUSSIAN_INTERVAL_TYPES
 from cffg.ef import resolved_correlation
 from cffg.engine import Engine
 from cffg.neural_artifacts import array_digest
@@ -55,6 +56,17 @@ def _array(value, shape, dtype, label, *, exact=False):
     if not np.isfinite(value).all():
         raise ValueError(f"{label} must be finite at the execution precision")
     return value
+
+
+def _reading(value, dim, dtype, label, *, is_range):
+    if value is None:
+        return None
+    if is_range:
+        from cffg.gaussian_interval_kernels import _bounds
+
+        # Check the original pair before casting can erase a positive width.
+        _bounds(value, dtype)
+    return _array(value, (dim,), dtype, label)
 
 
 def _moments(mean, cov, dim, dtype, *, exact=False):
@@ -100,6 +112,8 @@ def _synchronized(method):
 class GaussianRollingAgent:
     """Carry a proper Gaussian across affine or known-selector hybrid windows.
 
+    Interval observations take ordered finite pairs or None. Interval plans
+    return the checked first tilted mean only on convergence, without clipping.
     Named bindings connect optional filter readings to independently compiled
     planning goals and real-feedback monitors. A proposal stays pending until
     the feedback for its actual command has been filtered successfully.
@@ -129,13 +143,22 @@ class GaussianRollingAgent:
         if select == "sample" and not self._hybrid:
             raise ValueError("sample selection requires a categorical command")
         for bundle in (plan, filt):
-            factors = {"gaussian", "gaussian_linear", "equality"}
+            factors = {"gaussian", "gaussian_linear", "equality"} | GAUSSIAN_INTERVAL_TYPES
             if self._hybrid:
                 factors |= {"categorical", "gaussian_mixture_linear"}
-            if bundle.template.plates or bundle.template.constraints or any(
+            invalid_constraint = any(
+                c.kind != ConstraintKind.MOMENT_MATCHING
+                or bundle.template.factors[c.target].type not in GAUSSIAN_INTERVAL_TYPES
+                for c in bundle.template.constraints
+            )
+            if bundle.template.plates or invalid_constraint or any(
                 factor.type not in factors for factor in bundle.template.factors.values()
             ):
                 raise ValueError("Gaussian control requires flat affine or known-selector Gaussian windows")
+        from cffg.core.gaussian_agent import range_ports
+
+        self._preview_ranges = range_ports(plan.template)
+        self._observation_ranges = range_ports(filt.template)
         _validate_learning(plan, filt)
         self.filter = Engine(compile_template(filt.template, arrays=filt.arrays))
         self.learnables = filt.learnables
@@ -316,8 +339,11 @@ class GaussianRollingAgent:
                 q = q / mass
                 command = int(np.argmax(q) if self._select == "map" else self._rng.choice(self._nu, p=q))
         else:
-            mean, _ = self.plan.gaussian_marginal(result.state, self._p.action)
-            command = mean[list(self._p.indices)]
+            if self.plan.has_interval_sites:
+                command = self.plan.interval_command(result, self._p.action, self._p.indices)
+            else:
+                mean, _ = self.plan.gaussian_marginal(result.state, self._p.action)
+                command = mean[list(self._p.indices)]
             valid = np.isfinite(command).all()
         if not valid:
             diagnostic = FailureDiagnostic("invalid_action_readout", None, "readout", result.iterations)
@@ -334,7 +360,7 @@ class GaussianRollingAgent:
         data = {}
         for port, value in preview.items():
             dim = self.plan.arena.gauss_data[port][1]
-            data[port] = None if value is None else _array(value, (dim,), self._dtype, port)
+            data[port] = _reading(value, dim, self._dtype, port, is_range=port in self._preview_ranges)
         key = array_digest({p: np.empty(0, self._dtype) if v is None else v for p, v in data.items()})
         if self._pending is None:
             if self._bindings is not None:
@@ -378,9 +404,8 @@ class GaussianRollingAgent:
                 if set(observation) - {port}:
                     raise ValueError(f"observation mapping may only name {port!r}")
                 observation = observation.get(port)
-            if observation is not None:
-                observation = _array(observation, (self.filter.arena.gauss_data[port][1],),
-                                     self._dtype, port)
+            observation = _reading(observation, self.filter.arena.gauss_data[port][1],
+                                   self._dtype, port, is_range=port in self._observation_ranges)
             data = {port: observation}
             payload["observation"] = np.empty(0, self._dtype) if observation is None else observation
         else:

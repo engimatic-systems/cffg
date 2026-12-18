@@ -19,3 +19,9 @@ Follow the test discovery and execution change path. Check serial and four-worke
 ## Acceptance Criteria
 
 Use measured per-test times to find redundant work, retain the full default test selection and assertions, and measure a complete passing dashboard run under 600 seconds on the qualified host. Separate cold-start measurements and estimates. Consult Cooper before any coverage trade.
+
+## Notes
+
+**2026-12-18T05:52:25Z**
+
+At 738f58df, four workers passed all 3,778 default tests in 693.01 s. Largest individual durations were the archived PCGym window (21.821 s), registration (21.531 s) and float32 masked ticks (20.672 s). The five added Studio cases took 19.567 s of aggregate worker time, mainly interval growth (9.939 s) and HTTP admission (9.272 s). Durations overlap across workers. Preserve energy and pre-enqueue checks when investigating shared setup costs.

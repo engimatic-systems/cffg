@@ -48,6 +48,17 @@ sites and equality branches. A bounded action uses the agreed tilted mean.
 The command is a full NaN vector on failure, exhaustion, or support violation.
 After rebinding observations, rerun inference before requesting a command.
 
+The [rolling example](../../examples/rolling_interval.py) carries a joint Gaussian
+and passes the actual command to the filter. `GaussianRollingAgent` checks range
+width at the execution dtype before staging a preview or accepting feedback.
+A failed plan raises or reports a separately marked hold under an explicit hold policy.
+
+Studio Run, Profile and Trace evaluate the stored revision at its saved prior and
+learning state. They publish the interval approximation and the checked action
+(or MAP selector for a hybrid plan). Trace restarts from the same initial state for
+each budget, so intermediate residuals can differ from a single uninterrupted run.
+Exact interval forests retain their own worker restrictions.
+
 ## 1. `FactorKernel` Registration and Arena Bindings (`cffg.kernels`)
 
 A `FactorKernel` encapsulates a structural `FactorType`, per-role edge-family pins,

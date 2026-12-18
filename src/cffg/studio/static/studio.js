@@ -190,7 +190,8 @@ function inspector() {
       }
     }
     actions.append(button('Edit factor',()=>factorForm(false),'command.bindings'),button('Position',positionFactor,'command.position'));
-    if(Object.keys(f.param_blobs).length) actions.append(button('Initialize parameters',initialize,'command.init'));
+    if(f.interval_coordinate!=null) entries(panel,[['Interval EP coordinate',f.interval_coordinate,'inspector.dimension']]);
+    else if(Object.keys(f.param_blobs).length) actions.append(button('Initialize parameters',initialize,'command.init'));
     actions.append(button('Add constraint',constraint,'command.constraint'));
   } else if(kind==='blob' && arrays[name]) {
     const a=arrays[name]; entries(panel,[['Shape',a.shape.join(' × ') || 'scalar','inspector.shape'],['Type',a.dtype,'inspector.dtype'],['Storage',bytes(a.bytes),'inspector.storage'],['Values',a.sample.map(x=>Number(x.toPrecision(4))).join(', '),'inspector.sample']]);
@@ -291,12 +292,15 @@ function factorForm(add=false) {
   const f=state.model.template.factors[name] || {type:'gaussian',edges:{out:''},param_blobs:{mean:'',cov:''},param_edges:{}};
   const inputs=editForm(name?'Edit factor bindings':'Add a factor',[
     field('field.factorName','name','Factor name','text',name),field('field.factorType','type','Factor type','select',f.type,{choices:Object.keys(state.caps.factors).sort()}),
+    field('field.intervalCoordinate','coordinate','Interval coordinate (zero-based, for interval EP only)','text',f.interval_coordinate??'',{required:false}),
     field('field.edges','edges','Edge roles → variable names (JSON)','area',JSON.stringify(f.edges,null,2),{rows:3}),
     field('field.params','params','Parameter roles → blob names (JSON)','area',JSON.stringify(f.param_blobs,null,2),{rows:3}),
     field('field.paramEdges','param_edges','Uncertain parameter edges (JSON)','text',JSON.stringify(f.param_edges)),
     field('field.before','before','Additional commands to apply first (JSON)','area','[]',{rows:2})],
     v=>{if(name && v.name!==name) throw Error('Use the existing factor name when editing bindings');
-      return [...JSON.parse(v.before),{action:name?'replace_factor':'add_factor',spec:{...f,name:v.name,type:v.type,edges:JSON.parse(v.edges),param_blobs:JSON.parse(v.params),param_edges:JSON.parse(v.param_edges)}}];});
+      const interval=['gaussian_interval','gaussian_box','gaussian_range'].includes(v.type);
+      if(interval && !/^\d+$/.test(v.coordinate)) throw Error('Enter a nonnegative interval coordinate');
+      return [...JSON.parse(v.before),{action:name?'replace_factor':'add_factor',spec:{...f,interval_coordinate:interval?Number(v.coordinate):undefined,name:v.name,type:v.type,edges:JSON.parse(v.edges),param_blobs:JSON.parse(v.params),param_edges:JSON.parse(v.param_edges)}}];});
   inputs.type.onchange=()=>{
     const def=state.caps.factors[inputs.type.value];
     const roles=[...def.edge_roles], params=[...def.param_roles];
@@ -419,6 +423,12 @@ async function watchJob(id) {
     const job=await api('/v1/runs/'+id);
     if(state.job!==id || state.tab!=='job') return;
     const p=$('activity');renderTrace(p,job,async action=>{await post('/v1/runs/'+id+'/control',{action});await draw();});
+    if(job.result?.approximation) {
+      const r=job.result;
+      p.append(el('p',r.approximation+' · '+r.status,null,'activity.details'));
+      if('action' in r) p.append(el('p',r.action===null?'Action withheld':'Action '+JSON.stringify(r.action),null,'activity.details'));
+      if(r.trace_mode) p.append(el('p',r.trace_mode,null,'activity.details'));
+    }
     if(job.result?.source) p.append(button('Inspect and run generated source',()=>simCode(job.result.source),'activity.inspectSource'));
     if(job.kind==='simulate' && job.result) p.append(button('Run this observation tape',()=>runForm('run',id),'activity.tape'));
     if(job.result?.beliefs) p.append(button('Inspect posterior beliefs',()=>form('Posterior beliefs',[],async()=>{},'Close',JSON.stringify(job.result.beliefs,null,2),'form.close','form.beliefs'),'activity.beliefs'));
@@ -440,9 +450,15 @@ function runForm(kind,tape='') {
   form(kind==='profile'?'Benchmark this revision':kind==='trace'?'Trace inference':'Run inference',[
     field('field.runSeed','seed','Observation seed','number',7),field('field.iterations','iterations','Iteration budget','number',kind==='trace'?6:12,{min:1,max:kind==='trace'?128:1024}),
     field('field.tolerance','tolerance','Convergence tolerance','number',.00001),field('field.tape','tape','Prior observation tape (optional run ID)','text',tape,{required:false}),
+    field('field.observations','readings','DATA by port (optional JSON, use [0, null] for a range with no upper limit)','area','',{required:false,rows:2}),
     ...(kind==='trace'?[field('field.playback','paused','Playback','select','yes',{choices:[['yes','Start paused'],['no','Play continuously']]})]:[]),
     ...(kind==='profile'?[field('field.repetitions','repetitions','Warm samples','number',5,{min:1,max:50})]:[])],
-    async v=>{const job=await post('/v1/runs',{...v,kind,tape:v.tape || null,paused:v.paused==='yes',model:m.id,revision:m.revision});await watchJob(job.id);},'Start','','form.start');
+    async ({readings,...v})=>{
+      if(readings.trim() && v.tape) throw Error('Choose a tape or enter explicit readings');
+      const observations=readings.trim()?JSON.parse(readings):null;
+      const job=await post('/v1/runs',{...v,observations,kind,tape:v.tape || null,paused:v.paused==='yes',model:m.id,revision:m.revision});
+      await watchJob(job.id);
+    },'Start','','form.start');
 }
 function generateSimulator() {
   const m=state.model;

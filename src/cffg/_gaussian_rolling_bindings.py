@@ -130,6 +130,9 @@ class GaussianBindings:
         if (len(inputs) != len(set(inputs)) or set(inputs) != set(ports)
                 or len({ports[port][0] for port in inputs}) != len(inputs)):
             raise ValueError("observation bindings must cover each Gaussian filter DATA port once")
+        from cffg.core.gaussian_agent import range_ports
+
+        self.ranges = range_ports(filt)
         self.ports = ports
         self.sources = {port: observation_sources(filt, port) for port in inputs}
         self.dtype = dtype
@@ -158,7 +161,7 @@ class GaussianBindings:
         return next(name for name, item in self._fields.items() if item.data == port)
 
     def readings(self, observations):
-        from cffg.gaussian_agent import _array
+        from cffg.gaussian_agent import _reading
 
         if not isinstance(observations, Mapping):
             raise ValueError("named feedback requires a mapping of observation fields")
@@ -174,8 +177,7 @@ class GaussianBindings:
             value = observations.get(name)
             if item.data in data:
                 dim = self.ports[item.data][1]
-                if value is not None:
-                    value = _array(value, (dim,), self.dtype, name)
+                value = _reading(value, dim, self.dtype, name, is_range=item.data in self.ranges)
                 data[item.data] = value
                 sample[name] = _logical_array(value)
             elif _host_only(item):

@@ -15,6 +15,8 @@ import time
 from uuid import uuid4
 from zipfile import ZipFile
 
+import numpy as np
+
 from cffg.compiler import _has_interval_variables
 from cffg.core.serialize import from_json
 
@@ -34,6 +36,17 @@ def events(folder):
         return []
     lines = file.read_bytes().splitlines(keepends=True)
     return [json.loads(line) for line in lines if line.endswith(b"\n")]
+
+
+def _worker_x64():
+    # A fresh JAX process reads its precision from the environment, independently
+    # of any thread-local configuration in the server.
+    flag = os.getenv("JAX_ENABLE_X64", "false").lower()
+    if flag in ("1", "true", "yes", "on", "y", "t"):
+        return True
+    if flag in ("0", "false", "no", "off", "n", "f"):
+        return False
+    raise ValueError("Invalid JAX_ENABLE_X64 setting for Studio workers")
 
 
 class Jobs:
@@ -87,9 +100,23 @@ class Jobs:
                     f"Studio {spec['kind']} jobs do not support interval forests. "
                     "Use the native Engine for interval observations and beliefs."
                 )
-            if spec.get("tape"):
-                other = self.folder(spec["tape"]) / "tape.json"
-                (folder / "tape.json").write_bytes(other.read_bytes())
+            x64 = _worker_x64()
+            if spec.get("observations") is not None or spec.get("tape"):
+                from .observations import contract, portable_observations, validate_tape
+
+                if spec.get("tape") and spec.get("observations") is not None:
+                    raise ValueError("Choose either an observation tape or explicit DATA readings")
+                if spec.get("tape"):
+                    other = self.folder(spec["tape"]) / "tape.json"
+                    tape = json.loads(other.read_text())
+                else:
+                    tape = spec
+                ports = contract(template)
+                dtype = np.float64 if x64 else np.float32
+                readings = validate_tape(ports, tape["observations"], dtype=dtype)
+                tape["observations"] = portable_observations(ports, readings)
+                if spec.get("tape"):
+                    write(folder / "tape.json", tape)
             (folder / "model.cffgz").write_bytes(bundle)
             write(folder / "request.json", spec)
             write(
@@ -98,7 +125,7 @@ class Jobs:
             )
             write(folder / "status.json", {"status": "queued"})
             folder.rename(self.root / job)
-            self.pool.submit(self._work, self.root / job, spec)
+            self.pool.submit(self._work, self.root / job, spec, x64)
         return self.get(job)
 
     def shutdown(self):
@@ -131,7 +158,7 @@ class Jobs:
             except (OSError, subprocess.TimeoutExpired):
                 pass
 
-    def _work(self, folder, spec):
+    def _work(self, folder, spec, x64):
         try:
             with self.lock, (folder / "worker.log").open("wb") as log:
                 if self.status(folder) == "cancelled":
@@ -140,6 +167,7 @@ class Jobs:
                     **os.environ,
                     "CFFG_WORKER_STARTED": str(time.time()),
                     "JAX_ENABLE_COMPILATION_CACHE": "false",
+                    "JAX_ENABLE_X64": str(x64).lower(),
                     "PYTHONUNBUFFERED": "1",
                 }
                 proc = subprocess.Popen(
