@@ -37,6 +37,16 @@ $$u_s = G_s^{-1}\big(L_s^{-1}\delta_s + L_s^\top r\big), \qquad p_s = L_s u_s, \
 
 Completing the square shows $\mathrm{score}_s$ drops only the $s$-independent output potential at $a$, avoiding subtraction of large canonical constants. It remains exact when $\Lambda_o$ is singular or symmetric indefinite provided $G_s \succ 0$, and preserves linear terms $\eta_o$ in $\ker(\Lambda_o)$. When $\Lambda_i$ is improper, the full joint formula above is retained because component masses carry $s$-dependent Jacobians (e.g., $1/|A_s|$).
 
+For nearby actions under a distant goal, split the solve into
+$u_0=G_s^{-1}L_s^\top r$ and $u_\delta=G_s^{-1}L_s^{-1}\delta_s$.
+With $p_0=L_s u_0$ the same score is
+
+$$\tfrac12 r^\top p_0 + \delta_s^\top(L_s^{-\top}u_0 - \tfrac12\Lambda_o L_s u_\delta)-\tfrac12\log|G_s|.$$
+
+Center $p_0$ across regimes before the dot product. This drops a shared constant
+while allowing small shifts in action to affect log odds. Subtract the anchor
+from the larger of the linear prediction and offset before adding the smaller term.
+
 **2. Collapsed Forward Message to `out` ($y$).** Because $\iint f_s(y \mid x)\mu_i(x)\,dy\,dx = \int \mu_i(x)\,dx$ is independent of $s$, forward weights depend only on the selector: $w_s = \mathrm{softmax}(\mu_e)_s$. With per-component forward moments $(m_s, C_s) = (\Lambda_f(s)^{-1}\eta_f(s), \Lambda_f(s)^{-1})$ from `linear_forward`:
 
 $$\bar{m} = \sum_s w_s m_s, \qquad \bar{C} = \sum_s w_s\big(C_s + m_s m_s^\top\big) - \bar{m}\bar{m}^\top, \qquad \mu_{\to\mathrm{out}} = \big(\bar{C}^{-1}\bar{m},\; \bar{C}^{-1}\big)$$
