@@ -268,3 +268,104 @@ def test_plate_permutation_moves_host_and_sibling_interval_coordinates():
         assert t.factors["bound"].interval_coordinate == 0
     np.testing.assert_equal(loaded.arrays["A"], arrays["A"][[1, 0]])
     np.testing.assert_equal(loaded.arrays["box"], [0., 1.])
+
+
+def test_range_tape_checks_precision_and_open_endpoints(example):
+    from cffg.studio.models import json_bytes
+    from cffg.studio.observations import contract, portable_observations, validate_tape
+
+    ports = contract(example["window"](True)[0])
+    for pair in ([0, 1], [0., None], [None, 2], None):
+        tape = {"forecast": pair}
+        native = validate_tape(ports, tape)
+        assert json_bytes(portable_observations(ports, native)) == json_bytes(tape)
+    narrow = [1., 1. + 1e-10]
+    sentinel = [1., 3.4028235e38]
+    with jax.enable_x64(False):
+        for pair in (narrow, sentinel, [True, False], [np.nan, 1.], [np.inf, np.inf]):
+            with pytest.raises(ValueError, match="forecast"):
+                validate_tape(ports, {"forecast": pair})
+        for pair in ([0., np.inf], [-np.inf, 0.], [1., 1.], None):
+            validate_tape(ports, {"forecast": pair})
+    with jax.enable_x64(True):
+        for pair in (narrow, sentinel):
+            validate_tape(ports, {"forecast": pair})
+
+
+def test_range_jobs_reject_bad_endpoints_before_enqueue(tmp_path, example, monkeypatch):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from cffg.studio.models import Document
+    from cffg.studio.server import create_app
+
+    monkeypatch.setenv("JAX_ENABLE_X64", "false")
+    doc = Document(*example["window"](True))
+    app = create_app(tmp_path / "home", tmp_path / "workspace", roots=[])
+    submitted = []
+    monkeypatch.setattr(app.state.jobs.pool, "submit", lambda *args: submitted.append(args))
+    with TestClient(app) as client:
+        token = app.state.access.manage("issue", "Ranges")["token"]
+        client.headers["authorization"] = "Bearer " + token
+        model = client.post("/v1/import/bundle", content=doc.bundle()).json()
+        request = dict(model=model["id"], revision=model["revision"])
+
+        def submit(pair):
+            return client.post("/v1/runs", json=dict(request, observations={"forecast": pair}))
+
+        for pair in ([1., 1. + 1e-10], [1., 3.4028235e38], [2., 1.]):
+            response = submit(pair)
+            assert response.status_code == 422 and "forecast" in response.json()["detail"]
+        assert not submitted
+        assert client.get("/v1/runs", params={"model": model["id"]}).json() == []
+        assert submit([0., None]).status_code == 200
+        monkeypatch.setenv("JAX_ENABLE_X64", "true")
+        narrow = submit([1., 1. + 1e-10])
+        assert narrow.status_code == 200
+        from cffg.studio.jobs import write
+
+        job = narrow.json()
+        write(app.state.jobs.folder(job["id"]) / "tape.json", {"observations": job["observations"]})
+        monkeypatch.setenv("JAX_ENABLE_X64", "false")
+        replay = client.post("/v1/runs", json=dict(request, tape=job["id"]))
+        assert replay.status_code == 422 and "collapse" in replay.json()["detail"]
+        assert len(submitted) == 2
+
+
+@pytest.mark.slow
+def test_studio_open_range_worker_and_replay(tmp_path, monkeypatch):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from cffg.studio.models import Document
+    from cffg.studio.server import create_app
+    from test_gaussian_interval import interval_model
+
+    monkeypatch.setenv("JAX_ENABLE_X64", "false")
+    doc = Document(*interval_model("gaussian_range"))
+    app = create_app(tmp_path / "home", tmp_path / "workspace", roots=[])
+    with TestClient(app) as client:
+        token = app.state.access.manage("issue", "Ranges")["token"]
+        client.headers["authorization"] = "Bearer " + token
+        model = client.post("/v1/import/bundle", content=doc.bundle()).json()
+        request = dict(model=model["id"], revision=model["revision"], iterations=30)
+        data = {"reading": [0., None]}
+        payload = {"observations": data}
+        digests = []
+        for _ in range(2):
+            response = client.post("/v1/runs", json={**request, **payload})
+            assert response.status_code == 200, response.text
+            job = response.json()
+            path = "/v1/runs/" + job["id"]
+            deadline = time.monotonic() + 180
+            while job["status"] in ("queued", "running") and time.monotonic() < deadline:
+                time.sleep(.25)
+                job = client.get(path).json()
+            assert job["status"] == "finished", job["events"][-1:]
+            assert client.get(path + "/tape").json()["observations"] == data
+            result = job["result"]
+            assert result["dtype"] == "float32" and result["status"] == "converged"
+            np.testing.assert_allclose(result["free_energies"][-1], np.log(2.), atol=1e-5)
+            digests.append(result["tape_sha256"])
+            payload = {"tape": job["id"]}
+        assert digests[0] == digests[1]
