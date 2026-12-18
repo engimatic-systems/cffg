@@ -106,7 +106,7 @@ $$\mathbb{E}_{q \mid s}[\log f_s] = \frac{1}{2}\log|W_s| - \frac{d_y}{2}\log(2\p
 $F_a$ is exact for the held labelled-mixture belief. With fixed node beliefs and matched edge moments,
 replacing a proper edge mixture $q$ by its Gaussian $G$ increases the edge correction by
 $H(G)-H(q)=D_{\mathrm{KL}}(q\parallel G)\ge 0$.
-The actual algorithm collapses an outgoing message before multiplication by the facing prior.
+The actual algorithm collapses an outgoing message before multiplication by the facing message.
 Consequently the edge need not even match the moments of the tilted local marginal.
 There is no global KL identity for this ledger and no general evidence bound in either direction.
 
