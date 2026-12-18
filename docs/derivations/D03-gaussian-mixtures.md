@@ -51,7 +51,18 @@ $$\tilde{w}_s \propto \exp\!\big(\mu_e(s) + \log \tilde{c}_s + \log Z(\eta_b(s),
 
 Moment-match $(m_s, C_s) = (\Lambda_b(s)^{-1}\eta_b(s), \Lambda_b(s)^{-1})$ with weights $\tilde{w}_s$ as in the forward rule.
 
-*Equilibrated subspace rank guard:* Every supported component must inform all $d_x$ input coordinates (otherwise emit vacuous). Since $G = W_s(W_s + \Lambda_o)^{-1}\Lambda_o$ shares the nullspace of $\Lambda_o$, $\mathrm{rank}(A_s^\top G A_s) = \mathrm{rank}(U_+^\top A_s)$ where $U_+$ spans the retained positive eigenspace of $\Lambda_o$. Equilibrate $\Lambda_o = D C D$ by its positive diagonal entries and transform $A_s \mapsto D A_s$; screen $|U_+^\top (D A_s)|$ against roundoff $16 d_y \epsilon_{\mathrm{dtype}} |U_+^\top| |D A_s|$ plus an eigenspace-uncertainty allowance $\propto \mathrm{scale}(C)/\lambda_j$ per column norm, then equilibrate rows/columns and test singular values against $16 \max(d_y, d_x)\epsilon_{\mathrm{dtype}}\sigma_{\max}$. Once admitted, any non-PD computed covariance or precision emits nonfinite failure evidence rather than inventing a ridge or falling back to vacuous.
+*Equilibrated subspace rank guard:* Every supported component must inform all $d_x$ input coordinates.
+For partial output information, write $\Lambda_o = D C D = B^\top B$ using
+the square roots of the positive diagonal entries for $D$ and the resolved
+eigenchannels of $C$ for $B$. With $W_s=L L^\top$, a QR factorization of
+$[L^{-1}B^\top; I]$ gives $R^\top R = I + B W_s^{-1} B^\top$.
+The effective likelihood has generator $F=R^{-\top} B$ and precision
+$G=F^\top F$. A tight channel saturates at the process precision.
+Test $F A_s$ before forming its Gram matrix, screening projection roundoff
+relative to each row and input column. For proper output information, test $A_s$
+directly. Equilibrate columns then rows and compare singular values with
+$16\max(d_y,d_x)\epsilon_{\mathrm{dtype}}\sigma_{\max}$.
+A failed positive-definite solve produces nonfinite evidence.
 
 At a stationary candidate, test each live generator again with its final cavity.
 Rank zero across every supported component is a constant state likelihood. The

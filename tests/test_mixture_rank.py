@@ -105,8 +105,7 @@ def test_singular_incoming_subspace_preserves_independently_scaled_information(d
     matrix = jnp.eye(3, dtype=dtype)[:, :2]
     result = message("backward", jnp.zeros(3, dtype), incoming, matrix, jnp.eye(3, dtype=dtype))
     expected = np.asarray(information[:2]) / (1 + np.asarray(information[:2]))
-    # The singular branch still computes a subtractive Schur complement.
-    tolerance = 32 * np.finfo(dtype).eps / min(information[:2])
+    tolerance = 64 * np.finfo(dtype).eps
     np.testing.assert_allclose(result[1][0], np.diag(expected), rtol=tolerance, atol=0)
 
 
@@ -280,3 +279,25 @@ def test_incompatible_backward_ranges_do_not_authorize_a_colony_decision():
     results[missing].require_converged()
     engine = next(iter(colony.engines.values()))
     np.testing.assert_allclose(engine.gaussian_marginal(results[good].state, "x")[0], [1., -.5])
+
+
+@pytest.mark.parametrize("dtype,tight", [(jnp.float32, 1e12), (jnp.float64, 1e32)])
+def test_tight_sibling_keeps_both_backward_directions(dtype, tight):
+    from cffg.mixture_rank import BackwardStatus as S, classify
+
+    matrix = jnp.array([[1., 1.], [1., -1.], [0., 0.]], dtype)
+    precision = jnp.diag(jnp.array([tight, 1., 0.], dtype))
+    noise = jnp.eye(3, dtype=dtype)
+    target = jnp.array([0., 3., 0.], dtype)
+    eta, lam = jax.jit(message, static_argnames=("direction", "components"))(
+        "backward", target, precision, matrix, noise, components=2,
+    )
+    # Effective precisions along the sum and difference are tight/(1+tight) and 1/2.
+    tol = 64 * np.finfo(dtype).eps
+    np.testing.assert_allclose(lam[0], [[1.5, .5], [.5, 1.5]], rtol=tol)
+    np.testing.assert_allclose(eta[0], [1.5, -1.5], rtol=tol)
+    mixed = jnp.stack([matrix, matrix.at[1].set(0.)])
+    evaluate = jax.jit(classify)
+    assert evaluate(precision, jnp.zeros(2, dtype), mixed, False, True) == S.DROPPED_INFORMATION
+    first = jnp.array([0., -jnp.inf], dtype)
+    assert evaluate(precision, first, mixed, False, True) == S.PRESERVED

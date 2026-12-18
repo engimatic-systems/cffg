@@ -21,14 +21,18 @@ class BackwardStatus(IntEnum):
     EMPTY_SUPPORT = 6
 
 
-def classify(precision, selector, matrices, observed, present):
+def classify(precision, selector, matrices, observed, present, noise_precision=None):
     """An informative output can induce a constant likelihood on the input."""
-    support, (matrices,) = mixg._active_components(selector, matrices)
     width = matrices.shape[-1]
     identity = jnp.eye(precision.shape[-1], dtype=precision.dtype)
+    if noise_precision is None:
+        noise_precision = jnp.broadcast_to(identity, (len(selector), *identity.shape))
+    support, (matrices, noise_precision) = mixg._active_components(selector, matrices, noise_precision)
     source = jnp.where(observed, identity, precision)
     proper = gauss._pd_ok(source)
-    evidence = jax.vmap(backward_evidence, (None, 0, None))(source, matrices, proper)
+    evidence = jax.vmap(backward_evidence, (None, 0, None, 0))(
+        source, matrices, proper, noise_precision,
+    )
     preserved = (evidence.rank == width).all() | (observed & (support.sum() == 1))
     status = jnp.where(preserved, BackwardStatus.PRESERVED, BackwardStatus.DROPPED_INFORMATION)
     status = jnp.where((evidence.rank == 0).all(), BackwardStatus.CONSTANT, status)
@@ -38,7 +42,7 @@ def classify(precision, selector, matrices, observed, present):
     return jnp.where(support.any(), status, BackwardStatus.EMPTY_SUPPORT)
 
 
-_classify_rows = jax.jit(jax.vmap(classify, (0, 0, 0, None, 0)))
+_classify_rows = jax.jit(jax.vmap(classify, (0, 0, 0, None, 0, 0)))
 
 
 def backward_statuses(arena, state):
@@ -53,6 +57,7 @@ def backward_statuses(arena, state):
                   else jnp.ones(len(group.members), dtype=bool))
         selector = state.messages[arena.message_indices(group.s_gather, group.k_sel)]
         codes = _classify_rows(precision[:, 0, :width, :width], selector,
-                               state.params[group.name + ":A"], observed, active)
+                               state.params[group.name + ":A"], observed, active,
+                               state.params[group.name + ":W"])
         for name, code in zip(group.members, np.asarray(codes), strict=True):
             yield name, BackwardStatus(int(code))
