@@ -72,6 +72,14 @@ If $\bar m,\bar C$ are the matched moments in this space, send
 $$\eta=U\bar C^{-1}\bar m,\qquad \Lambda=U\bar C^{-1}U^\top.$$
 
 All null directions stay flat. Shared diagonal rescaling changes all masses by the same Jacobian.
+
+In the implementation, scale the columns of all live generators together by $D_x^{-1}$,
+then normalize the rows individually. Pivoted QR on the stacked rows chooses a
+permutation $P$ and $r$ independent columns. With $T=[I_r,\ R_{11}^{-1} R_{12}]$,
+verify that every live row in pivot order is reproduced by its first $r$ entries times $T$.
+The coordinates are $v=T P^\top D_x x$. Restrict with $E=D_x^{-1}P[:,1:r]$
+and lift with $D_x P T^\top$, since $T P^\top D_x E=I_r$.
+Keeping independent coordinates avoids rotating disparate component scales into a nearly singular precision.
 In padded JAX arrays the discarded block is an independent standard normal with the same integral for every branch.
 Zero columns in the lift remove it completely. Different ranges, including mixed zero and nonzero ranks, cannot use this construction.
 

@@ -567,11 +567,39 @@ def test_scaled_sensor_retains_predictive_noise(x64, scale):
     expected = np.exp(log_mass - np.logaddexp.reduce(log_mass))
     with jax.enable_x64(x64):
         t, arrays = scaled_sensor(scale)
-        engine = Engine(compile_template(t, arrays=arrays))
-        initial = engine.bind_data(engine.init_state(), {"yout": [1., 2.]})
-        state = engine.run(initial, 40, tol=1e-5).require_converged()
-        stats = engine.gaussian_node_stats(state)["mix"]
-        tol = 128 * np.finfo(state.g_eta.dtype).eps
-        np.testing.assert_allclose(stats["log_evidence"], log_mass, atol=tol, rtol=tol)
-        np.testing.assert_allclose(stats["responsibility"], expected, rtol=tol)
-        np.testing.assert_allclose(engine.marginals(state)["s"], expected, rtol=tol)
+        previous = None
+        for order in ([0, 1], [1, 0]):
+            model = dict(arrays, A=arrays["A"][order])
+            engine = Engine(compile_template(t, arrays=model))
+            initial = engine.bind_data(engine.init_state(), {"yout": [1., 2.]})
+            state = engine.run(initial, 40, tol=1e-5).require_converged()
+            stats = engine.gaussian_node_stats(state)["mix"]
+            tol = 128 * np.finfo(state.g_eta.dtype).eps
+            np.testing.assert_allclose(stats["log_evidence"], log_mass[order], atol=tol, rtol=tol)
+            np.testing.assert_allclose(stats["responsibility"], expected[order], rtol=tol)
+            np.testing.assert_allclose(engine.marginals(state)["s"], expected[order], rtol=tol)
+            current = (*engine.gaussian_marginal(state, "x"), engine.bfe(state))
+            if previous is not None:
+                for actual, reference in zip(current, previous, strict=True):
+                    np.testing.assert_allclose(actual, reference, rtol=tol, atol=tol)
+            previous = current
+
+
+@pytest.mark.slow
+def test_scaled_sensor_permutations_in_one_flooding_batch():
+    from cffg.colony import Colony
+
+    with jax.enable_x64(False):
+        t, arrays = scaled_sensor(1e6)
+        colony = Colony(schedule="flood")
+        observations = {"yout": [1., 2.]}
+        first = colony.spawn(t, arrays, observations=observations)
+        second = colony.spawn(t, dict(arrays, A=arrays["A"][::-1]), observations=observations)
+        results = colony.run(40, tol=1e-5)
+        engine, = colony.engines.values()
+        for member, scaled_index in ((first, 1), (second, 0)):
+            state = results[member].require_converged()
+            mean, _ = engine.gaussian_marginal(state, "x")
+            np.testing.assert_allclose(mean, [.5, 1., 0.], atol=128 * np.finfo(np.float32).eps)
+            np.testing.assert_allclose(engine.marginals(state)["s"][scaled_index],
+                                       3.41157605e-6, rtol=128 * np.finfo(np.float32).eps)

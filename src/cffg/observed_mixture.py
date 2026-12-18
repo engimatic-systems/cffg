@@ -35,9 +35,9 @@ def _backward(le, y, active, a, b, w):
     evidence = jax.vmap(
         lambda matrix: _column_evidence(jnp.eye(len(matrix), dtype=a.dtype), matrix, 0.)
     )(a)
-    space = common_subspace(evidence)
+    space = common_subspace(evidence, support)
     h, j = space.restrict(eta, precision)
-    informative = space.common & space.resolved & (evidence.rank[0] > 0)
+    informative = space.common & space.resolved & (support & (evidence.rank > 0)).any()
     safe = jnp.where(informative, j, identity)
     mode = gauss._pd_solve(safe, h[..., None])[..., 0]
     mass = node_constant(y - b - _matvec(a @ space.embedding, mode), w) + _log_volume(safe)

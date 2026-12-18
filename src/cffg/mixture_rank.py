@@ -53,7 +53,7 @@ def classify(precision, selector, matrices, observed, present, noise_precision=N
     evidence = jax.vmap(backward_evidence, (None, 0, None, 0))(
         source, matrices, proper, noise_precision,
     )
-    space = common_subspace(evidence)
+    space = common_subspace(evidence, support)
     preserved = space.common | (observed & (support.sum() == 1))
     status = jnp.where(preserved, BackwardStatus.PRESERVED, BackwardStatus.DROPPED_INFORMATION)
     status = jnp.where((evidence.rank == 0).all(), BackwardStatus.CONSTANT, status)

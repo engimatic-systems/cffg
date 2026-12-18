@@ -387,3 +387,21 @@ def test_final_cavity_rejects_dropped_nullspace_tilt():
         assert checked.failure.reason == "dropped_linear_term"
         with pytest.raises(InferenceError):
             checked.require_converged()
+
+
+@pytest.mark.parametrize("dtype,scale", [(jnp.float32, 1e5), (jnp.float64, 1e15)])
+def test_shared_units_precede_row_scaling(dtype, scale):
+    from cffg.mixture_rank import BackwardStatus as S, classify
+
+    matrix = jnp.array([[scale, 1., 0., 0.], [scale, 0., 0., 0.], [0., 1., 1., 0.]], dtype)
+    noise = jnp.eye(3, dtype=dtype)
+    target = jnp.array([1., 2., 3.], dtype)
+    status = classify(noise, jnp.zeros(2, dtype), jnp.stack([matrix, matrix]), False, True)
+    assert status == S.PRESERVED
+    h, j = message("backward", target, noise, matrix, noise, components=2)
+    units = np.array([scale, 1., 1., 1.])
+    design = np.asarray(matrix) / units
+    tol = 256 * np.finfo(dtype).eps
+    np.testing.assert_allclose(h[0] / units, .5 * design.T @ target, rtol=tol, atol=tol)
+    np.testing.assert_allclose(j[0] / units[:, None] / units, .5 * design.T @ design,
+                               rtol=tol, atol=tol)

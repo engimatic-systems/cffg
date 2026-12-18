@@ -19,7 +19,9 @@ A linear term outside the propagated precision range gives
 `dropped_linear_term`, even if the output precision is zero.
 
 For a common nonzero range, `mixture_subspace.common_subspace` constructs a
-shared coordinate system. Ordinary and observed backward updates include
+shared coordinate system. It scales columns across all live transitions,
+normalizes rows and selects independent input coordinates by pivoted QR.
+Ordinary and observed backward updates include
 component scales and the projected log partitions before lifting the matched
 moments. Incompatible ranges cannot use a single normalized projection.
 
