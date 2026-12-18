@@ -63,3 +63,7 @@ PR #316 re-review. Reproduced zero backward precision under a tight sibling in b
 **2026-12-18T06:25:59Z**
 
 Additional correlated-channel stress exposed cancellation in the first QR formulation. The final generator stacks the process and source residuals at the conditional mode, with an explicit subtraction error bound. All 36 rank cases including correlated and nullspace checks passed. The largest component error on correlations 0.25, 0.5 and 0.9 was 1.2e-7 in float32 and 2.3e-16 in float64.
+
+**2026-12-18T18:31:35Z**
+
+Second review of #316 reproduced phantom rank and hidden linear tilts in f32/f64. 0f37877b uses pivoted QR on the supported whitened channels, retains the source rank and integrates the flat term before testing for lost information. Derivatives use the conditional Gaussian integral with a fixed rank decision. Passed 96 focused cases including slow, both JVP and VJP, the earlier correlated siblings, 720 additional rank-one cavities across 2/3/6 dimensions, docs and ticket checks. Combined dashboard follows on #317.
