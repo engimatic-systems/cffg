@@ -176,6 +176,14 @@ class FactorAxisMap:
                 pending.extend(adjacent[name] - seen)
         return seen
 
+    def affected_learnables(self, variable):
+        """Owners whose parameter axes move with this variable."""
+        names = self.connected(variable)
+        blobs = {blob for blob, uses in self.uses.items()
+                 if any(not names.isdisjoint(block) for use in uses for block in use)}
+        return {name for name, owner in self.template.learnables.items()
+                if not blobs.isdisjoint(owner.blobs)}
+
     def _agent(self, names, order, inverse, arrays):
         t, agent = self.template, self.template.agent
         if agent is None or isinstance(agent, AgentSpec):

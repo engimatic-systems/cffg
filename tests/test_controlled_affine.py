@@ -10,7 +10,7 @@ from scipy.stats import multivariate_normal
 from cffg import Engine, RollingAgent, compile_template, conj, save_bundle
 from cffg.colony import Colony
 from cffg.core import (FactorAxisMap, GaussianFilterSpec, GaussianPlanSpec, LearnableSpec,
-                       PortRole, PortSpec, Template, VariableSpec)
+                       PortRole, PortSpec, Template, VariableSpec, fan_out)
 from cffg.core.serialize import structure_hash
 from cffg.learn import Learnables
 from test_multiparent_gaussian import factor
@@ -147,6 +147,41 @@ def test_motor_permutation_preserves_public_commands_and_learning(tmp_path, orde
     for key, value in expected.posteriors["dynamics"].items():
         np.testing.assert_allclose(permuted.learnables.params["dynamics"][key], value, atol=1e-10)
     np.testing.assert_allclose(permuted.propose(preview).command, original.propose(preview).command)
+
+
+@pytest.mark.parametrize("move_plan", [False, True])
+def test_shared_motor_rejects_different_column_orders_even_with_symmetric_prior(tmp_path, move_plan):
+    paths = [tmp_path / "plan.cffgz", tmp_path / "filter.cffgz"]
+    for path, plan in zip(paths, (True, False), strict=True):
+        t, a, _ = motor_window(plan, controls=np.eye(2))
+        if plan and move_plan:
+            t, _ = fan_out(t, "u", 1)
+            assert t.factors["motor"].edges["x1"] != t.agent.action
+        if plan == move_plan:
+            edit = FactorAxisMap(t).permute("u", (1, 0), a)
+            t, a = edit.template, edit.arrays
+        engine = Engine(compile_template(t, arrays=a))
+        learning = Learnables(engine, {"dynamics": conj.vague_mniw(2, 4)})
+        save_bundle(path, t, a, learnables=learning)
+    with pytest.raises(ValueError, match="dynamics.*command order"):
+        RollingAgent.from_gaussian_bundles(*paths)
+
+
+def test_filter_only_motor_can_use_its_own_command_order(tmp_path):
+    paths = [tmp_path / "plan.cffgz", tmp_path / "filter.cffgz"]
+    t, a, _ = motor_window(True, controls=np.eye(2))
+    t.learnables.clear()
+    save_bundle(paths[0], t, a)
+    t, a, prior = motor_window(False, controls=np.eye(2))
+    original = Learnables(Engine(compile_template(t, arrays=a)), {"dynamics": prior})
+    edit = FactorAxisMap(t).permute("u", (1, 0), a, priors=original.initial_params)
+    engine = Engine(compile_template(edit.template, arrays=edit.arrays))
+    learning = Learnables(engine, edit.priors)
+    save_bundle(paths[1], edit.template, edit.arrays, learnables=learning)
+    agent = RollingAgent.from_gaussian_bundles(*paths)
+    agent.propose({"reading": [1.]})
+    agent.observe([.7, -.3], None, tick=0)
+    np.testing.assert_allclose(agent.belief[0], [.8, -.2], atol=1e-10)
 
 
 def test_motor_port_requires_the_same_command_names(tmp_path):

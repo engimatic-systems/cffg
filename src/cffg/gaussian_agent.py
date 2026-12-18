@@ -14,7 +14,7 @@ import numpy as np
 
 from cffg.bundle import load_bundle
 from cffg.compiler import compile_template
-from cffg.core import GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
+from cffg.core import FactorAxisMap, GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
 from cffg.core.ir import ConstraintKind, GAUSSIAN_INTERVAL_TYPES
 from cffg.ef import resolved_correlation
 from cffg.engine import Engine
@@ -111,6 +111,14 @@ def _control_order(plan, filt):
 
 
 def _validate_learning(plan, filt):
+    p, f = plan.template.agent, filt.template.agent
+    if isinstance(f, GaussianFilterSpec) and f.control_port is not None and plan.template.learnables:
+        # Shared posterior arrays are written in physical order, even for symmetric priors.
+        physical = tuple(p.commands[i] for i in np.argsort(p.indices))
+        if physical != f.commands:
+            owners = FactorAxisMap(plan.template).affected_learnables(p.action)
+            if owners:
+                raise ValueError(f"shared learnables {sorted(owners)} require the same physical command order")
     prior = filt.learnables.initial_params
     for name, values in plan.learnables.initial_params.items():
         if name not in prior or _prior_digest({name: values}) != _prior_digest({name: prior[name]}):

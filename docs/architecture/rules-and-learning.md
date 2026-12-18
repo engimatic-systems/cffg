@@ -144,6 +144,9 @@ member writes:
 For affine control ports, the planner defines public command order. The filter names
 commands in its local DATA order. The agent matches these names when binding the
 applied action, keeping proposals, feedback and checkpoints in public order.
+When the windows share learned action parameters, the physical command order
+must also agree because the planner reads those arrays directly. Apply the
+same axis permutation to both windows, including their priors and posteriors.
 
 Planning with preview at tick $t$ stages an idempotent pending proposal (either raising
 with diagnostics or holding the last *applied* command on solve failure). Committing

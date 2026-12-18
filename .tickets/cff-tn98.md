@@ -1,6 +1,6 @@
 ---
 id: cff-tn98
-status: closed
+status: in_progress
 deps: []
 links: []
 created: 2026-12-14T21:50:53Z
@@ -72,3 +72,7 @@ Review #320 covers lossless control-port permutations and source identity for ce
 Resolved both #320 findings. 90ab15c5 maps public commands by name into the affine DATA port. Verified a swap and a three-cycle through the next learned proposal, with mismatched names rejected. ff04988b retains gaussian_affine_mixture ownership for dense and square-root MNIW after lowering. Both families resumed flat and tied updates here and in a local #321 integration. Cached Colony kept nested source paths. Studio preserved the learner and a forged central factor type failed validation. The selector effects use D20 projected moments.
 
 29 control and serialization tests passed including slow cases, plus 169 related cases. The four final resume cases passed on both branches. The dashboard at ff04988b completed 3,790 cases in 688.264 s with 3,788 passes and two Studio skips. Both passed separately in seven Studio checks with the extra installed. The online trainer took 25.425 s and the two-copy dense resume case took 10.079 s. cff-o339 tracks the 600 s target. Kept the runtime receipt in ~/agent-share/cffg-320-test-suite-runtimes.json to avoid overwriting #321 history. Ready for re-review.
+
+**2026-12-18T22:30:24Z**
+
+Second review of #320. Check shared action parameter axes before any raw writes, even for symmetric priors and tied or equality-linked motor edges. Preserve independent control-port ordering for unshared dynamics. Lower full-width action goals in public command order, including covariance and projected targets. Keep partial command views ineligible. Learnable or checkpoint and factor/rule paths cover ordinary versus goal layouts, filter feedback, restart and native BFE. No change to message equations or stochastic behavior.
