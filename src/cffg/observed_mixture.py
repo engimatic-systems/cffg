@@ -22,16 +22,9 @@ def _likelihood(y, a, b, w):
     return _matvec(atw, y - b), atw @ a
 
 
-def _log_integral(eta, precision, y, a, b, w, incoming_eta, incoming_precision):
-    """Gaussian integral in input coordinates, retaining the Jacobian.
-
-    Evaluate both quadratics at the mode to avoid subtracting large constants.
-    """
-    mean = gauss._pd_solve(precision, eta[..., None])[..., 0]
-    residual = y - b - _matvec(a, mean)
-    value = node_constant(residual, w)
-    value += (mean * (incoming_eta - .5 * _matvec(incoming_precision, mean))).sum(-1)
-    return value + .5 * (mean.shape[-1] * mixg._LOG2PI - gauss._pd_logdet(precision))
+def _log_volume(precision):
+    """Log integral of a unit-height Gaussian in the chosen coordinates."""
+    return .5 * (precision.shape[-1] * mixg._LOG2PI - gauss._pd_logdet(precision))
 
 
 def _backward(le, y, active, a, b, w):
@@ -46,7 +39,8 @@ def _backward(le, y, active, a, b, w):
     h, j = space.restrict(eta, precision)
     informative = space.common & space.resolved & (evidence.rank[0] > 0)
     safe = jnp.where(informative, j, identity)
-    mass = _log_integral(h, safe, y, a @ space.embedding, b, w, 0., jnp.zeros_like(identity))
+    mode = gauss._pd_solve(safe, h[..., None])[..., 0]
+    mass = node_constant(y - b - _matvec(a @ space.embedding, mode), w) + _log_volume(safe)
     collapsed = mixg._collapse(le + mass, h, safe, support=support)
     h, j = space.lift(collapsed.eta, collapsed.precision)
     # A single observed Gaussian likelihood is already in canonical form.
@@ -76,20 +70,21 @@ def _condition(le, ei, li, y, active, p):
         joint_ok = gauss._pd_ok(precision)
         safe = jnp.where(joint_ok[:, None, None], precision, identity)
         covariance = gauss._pd_inverse(safe)
-        mean = _matvec(covariance, eta)
+        mean = gauss._pd_solve(safe, eta[..., None])[..., 0]
 
-        proper_input = gauss._pd_ok(li)
-        prior_cov = gauss._pd_inverse(jnp.where(proper_input, li, identity))
-        innovation = y - b - a @ (prior_cov @ ei)
-        predictive = gauss._pd_inverse(w) + a @ prior_cov @ a.swapaxes(-1, -2)
-        normalized = node_constant(innovation, gauss._pd_inverse(predictive))
-        integral = _log_integral(eta, safe, y, a, b, w, ei, li)
+        # Integrate at the posterior mode. Forming A P A.T + V can round
+        # away the observation noise along a shared high-gain channel.
+        likelihood = node_constant(y - b - _matvec(a, mean), w)
+        mass = likelihood + _log_volume(safe)
+        proper_input, prior = gauss._safe_pd(li)
+        delta = mean - gauss._pd_solve(prior, ei)
+        normalized = mass - _log_volume(prior) - .5 * (delta * _matvec(prior, delta)).sum(-1)
+        integral = mass + (mean * (ei - .5 * _matvec(li, mean))).sum(-1)
         # Wait for all live tilts. A singular zero-weight branch has no
         # integral and must not erase the Jacobians of supported branches.
         ready = jnp.all(~supported | joint_ok)
         log_mass = jnp.where(proper_input, normalized, jnp.where(ready & joint_ok, integral, 0.))
-        residual = y - b - _matvec(a, mean)
-        expected = node_constant(residual, w) - .5 * jnp.einsum("kij,kji->k", j, covariance)
+        expected = likelihood - .5 * jnp.einsum("kij,kji->k", j, covariance)
         cost = gauss._neg_entropy(safe) - jnp.where(active, expected, 0.)
     log_mass = jnp.where(active, log_mass, 0.)
     rho, valid = mixg._exact_probability(le, log_mass)

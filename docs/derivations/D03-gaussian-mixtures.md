@@ -87,6 +87,10 @@ with the responsible factor in the backward phase. This check skips startup.
 #### Point observations on the mixture output
 
 For an observed $y$ the selector receives $\ell_s=\log\mathcal N(y;A_s m+b_s,R_s+A_s P A_s^\top)$ for a normalized input $\mathcal N(m,P)$.
+With strongly scaled $A_s$, constructing the predictive covariance can lose the observation noise.
+Evaluate the same log density at the posterior mode $m_s$ in input coordinates,
+adding $\tfrac12\log(|\Lambda_i|/|J_s|)-\tfrac12(m_s-m)^\top\Lambda_i(m_s-m)$
+to the log likelihood at $m_s$ for a proper input.
 A prior mixture omits the input terms. Keep the absolute log density in `gaussian_node_stats(state)[factor]['log_evidence']` and subtract a common offset for transport.
 With a flat input and full column rank, integrate the likelihood over $x$ using its Gaussian partition, retaining the volume factor $1/|\det A_s|$ for square maps.
 

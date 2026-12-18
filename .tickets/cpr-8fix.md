@@ -1,0 +1,30 @@
+---
+id: cpr-8fix
+status: in_progress
+deps: [chgr-blty]
+links: []
+created: 2026-12-18T06:14:57Z
+type: bug
+priority: 1
+assignee: coopwilliams
+parent: chgr-tnds
+tags: [hybrid, inference]
+---
+# Preserve selector odds for observed mixtures with strongly scaled input coordinates
+
+The selector permutation case on PR #317 also loses the thin direction of the predictive covariance in float32 and float64. Its inverse placeholder gives finite but incorrect branch odds. A decision needs the same probability after changing labels, with the absolute likelihood verified independently.
+
+## Design
+
+Runtime numerical or status invariant. Use the posterior mode and Gaussian log determinants in input coordinates for point DATA. Exercise observed_mixture on Engine, both schedules, Colony, batched messages, statistics and energy. Ordinary unobserved updates and checkpoint formats are unchanged.
+
+## Acceptance Criteria
+
+Match analytic branch densities and selector probabilities when a common channel dominates the independent observation noise by 10 or more orders of magnitude. Check both selector orders, f32/f64, missing readings, zero support and vacuous Jacobians, plus 10x components. Preserve explicit failure for invalid live precision, with no artificial floor.
+
+
+## Notes
+
+**2026-12-18T06:16:31Z**
+
+The reported float32 example gave log evidence -29.468899 instead of -16.369360. The analytic determinant is 3s²+2. Both precision cases now match it, including responsibilities and marginal odds. Seven focused tests passed. Verify both orders and Colony with the common-subspace change.

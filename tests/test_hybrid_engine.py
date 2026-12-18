@@ -546,3 +546,32 @@ def test_hybrid_glyphs_and_diagram(viz_gallery):
     d = derive(t)
     assert d.nodes["mix"].glyph == "𝒩MA"
     viz_gallery(t, tag="gaussian_mixture_linear switching node")
+
+
+def scaled_sensor(scale):
+    t, arrays = mixlin_template(di=3, do=2)
+    t.ports["yout"] = PortSpec("yout", "y", PortRole.DATA)
+    arrays.update(mx=np.zeros(3), Vx=np.eye(3), b=np.zeros((2, 2)), V=np.tile(np.eye(2), (2, 1, 1)),
+                  A=np.array([np.eye(2, 3), [[scale, 1., 0.], [scale, 0., 0.]]]))
+    return t, arrays
+
+
+@pytest.mark.parametrize("x64,scale", [(False, 1e6), (True, 1e16)])
+def test_scaled_sensor_retains_predictive_noise(x64, scale):
+    # In output coordinates the scaled covariance is s² 11ᵀ + diag(2,1).
+    # Expand the determinant and quadratic before rounding those two sums.
+    det = 3 * scale**2 + 2
+    log_mass = -np.log(2 * np.pi) - .5 * np.array([
+        np.log(4.) + 2.5, np.log(det) + (scale**2 + 9) / det,
+    ])
+    expected = np.exp(log_mass - np.logaddexp.reduce(log_mass))
+    with jax.enable_x64(x64):
+        t, arrays = scaled_sensor(scale)
+        engine = Engine(compile_template(t, arrays=arrays))
+        initial = engine.bind_data(engine.init_state(), {"yout": [1., 2.]})
+        state = engine.run(initial, 40, tol=1e-5).require_converged()
+        stats = engine.gaussian_node_stats(state)["mix"]
+        tol = 128 * np.finfo(state.g_eta.dtype).eps
+        np.testing.assert_allclose(stats["log_evidence"], log_mass, atol=tol, rtol=tol)
+        np.testing.assert_allclose(stats["responsibility"], expected, rtol=tol)
+        np.testing.assert_allclose(engine.marginals(state)["s"], expected, rtol=tol)
