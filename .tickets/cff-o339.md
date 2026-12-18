@@ -19,4 +19,3 @@ Follow the test discovery and execution change path. Check serial and four-worke
 ## Acceptance Criteria
 
 Use measured per-test times to find redundant work, retain the full default test selection and assertions, and measure a complete passing dashboard run under 600 seconds on the qualified host. Separate cold-start measurements and estimates. Consult Cooper before any coverage trade.
-
