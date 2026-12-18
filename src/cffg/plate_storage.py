@@ -262,6 +262,8 @@ def estimate_plate_storage(template, *, dtype=None, source_dtype=np.float64, bat
         _checked(number, name)
     multiplier = dtype.itemsize * batch_size
     arrays = {name: _checked(count * multiplier, name) for name, count in arenas.items()}
+    for name in ("clamp_mask", "clamp_evidence"):
+        arrays[name] = _checked(arenas["messages"] * batch_size * np.dtype(bool).itemsize, name)
     parameters = {f"[{name!r}]": _checked(count * multiplier, name)
                   for name, count in leaves.items()}
     source_bytes = _checked(sum(blob["bytes"] for blob in blobs.values()), "source bytes")

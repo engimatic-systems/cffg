@@ -43,6 +43,8 @@ class State(eqx.Module):
     ef_eta: jax.Array  # [n_efslots, 2] EF natural parameters (cff-8s6a)
     ef_obs: jax.Array  # [n_ef_obs] conditioned counts/flips
     ef_mask: jax.Array  # [n_ef_obs] 1.0 = bound, 0.0 = missing
+    clamp_mask: jax.Array  # [n_message_values] selected categorical segments
+    clamp_evidence: jax.Array  # permitted labels within those segments
 
 
 class RunStatus(str, Enum):
@@ -164,6 +166,8 @@ def _replace(state: State, **kw) -> State:
                 "ef_eta",
                 "ef_obs",
                 "ef_mask",
+                "clamp_mask",
+                "clamp_evidence",
             )
         }
     )

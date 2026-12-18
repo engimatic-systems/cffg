@@ -168,11 +168,132 @@ def test_non_symmetric_covariance_rejected():
         compile_template(t, arrays=arrays)
 
 
-def test_data_port_on_mixture_output_rejected():
-    t, arrays = mixlin_template(K=2, do=1, di=1)
+def _observed_mixture(linear, k=2):
+    t, arrays = mixlin_template(K=k)
     t.ports["yout"] = PortSpec("yout", "y", PortRole.DATA)
-    with pytest.raises(CompileError, match="observed mixture outputs are not"):
-        compile_template(t, arrays=arrays)
+    arrays["mx"][:] = 0.
+    arrays["A"][:] = 1.
+    arrays["b"][:] = 0.
+    if not linear:
+        del t.variables["x"], t.factors["xprior"]
+        t.factors["mix"] = FactorSpec(
+            "mix", "gaussian_mixture", edges={"out": "y", "selector": "s"},
+            param_blobs={"mean": "b", "cov": "V"},
+        )
+        for key in ("mx", "Vx", "A"):
+            del arrays[key], t.blobs[key]
+    return t, arrays
+
+
+@pytest.mark.parametrize("linear", [False, True])
+@pytest.mark.parametrize("x64,k", [(True, 2), (False, 20)])
+def test_direct_mixture_data_and_missing_tick(linear, x64, k):
+    t, arrays = _observed_mixture(linear, k)
+    if k > 2:
+        arrays["c"][2::2] = 0.
+        arrays["c"] /= arrays["c"].sum()
+    with jax.enable_x64(x64):
+        engine = Engine(compile_template(t, arrays=arrays))
+        y = 1.25
+        initial = engine.bind_data(engine.init_state(), {"yout": [y]})
+        assert initial.g_obs.dtype == (jnp.float64 if x64 else jnp.float32)
+        state = engine.run(initial, 10, tol=1e-5).require_converged()
+        stats = engine.gaussian_node_stats(state)["mix"]
+        variance = arrays["V"][:, 0, 0] + (.8 if linear else 0.)
+        log_p = -.5 * (np.log(2 * np.pi * variance) + y**2 / variance)
+        weights = arrays["c"] * np.exp(log_p)
+        rho = weights / weights.sum()
+        tol = 1e-10 if x64 else 2e-5
+        np.testing.assert_allclose(stats["log_evidence"], log_p, atol=tol)
+        np.testing.assert_allclose(engine.marginals(state)["s"], rho, atol=tol)
+        np.testing.assert_allclose(stats["responsibility"], rho, atol=tol)
+        assert np.all(stats["responsibility"][arrays["c"] == 0] == 0)
+        mean, covariance = engine.gaussian_marginals(state)["y"]
+        np.testing.assert_allclose(mean, [y], atol=tol)
+        np.testing.assert_array_equal(covariance, 0.)
+        if linear:
+            post_mean = .8 * y / variance
+            post_var = .8 * (1 - .8 / variance)
+            np.testing.assert_allclose(stats["Sxx"][:, 0, 0], rho * (post_var + post_mean**2), atol=tol)
+            np.testing.assert_allclose(stats["Syx"][:, 0, 0], rho * y * post_mean, atol=tol)
+            np.testing.assert_allclose(stats["Syy"][:, 0, 0], rho * y**2, atol=tol)
+        else:
+            np.testing.assert_allclose(engine.bfe(state), -np.log(weights.sum()), atol=tol)
+            np.testing.assert_allclose(stats["weighted_mean"][:, 0], rho * y, atol=tol)
+        hidden = np.ma.array([np.nan], mask=True) if x64 else None
+        missing = engine.bind_data(state, {"yout": hidden})
+        assert not missing.g_mask[0]
+        missing = engine.run(missing, 10, tol=1e-5).require_converged()
+        np.testing.assert_allclose(engine.marginals(missing)["s"], arrays["c"], atol=tol)
+        np.testing.assert_allclose(engine.bfe(missing), 0., atol=tol)
+        absent = engine.gaussian_node_stats(missing)["mix"]
+        assert absent.pop("proper")
+        for value in absent.values():
+            np.testing.assert_array_equal(value, 0.)
+
+
+def test_observed_linear_mixture_vacuous_input_retains_jacobian():
+    t, arrays = _observed_mixture(True)
+    del t.factors["xprior"]
+    t.ports["xin"] = PortSpec("xin", "x", PortRole.GLUE)
+    arrays["A"][:, 0, 0] = [2., -5.]
+    engine = Engine(compile_template(t, arrays=arrays))
+    initial = engine.bind_data(engine.init_state(), {"yout": [.75]})
+    state = engine.run(initial, 10, tol=1e-6).require_converged()
+    stats = engine.gaussian_node_stats(state)["mix"]
+    np.testing.assert_allclose(stats["log_evidence"], -np.log([2., 5.]))
+    np.testing.assert_allclose(stats["responsibility"], [5 / 7, 2 / 7])
+
+
+@pytest.mark.parametrize("x64,schedule", [(False, "flood"), (True, "auto")])
+def test_dead_singular_regime_preserves_vacuous_input_jacobians(x64, schedule):
+    t, arrays = _observed_mixture(True, 3)
+    del t.factors["xprior"]
+    t.ports["xin"] = PortSpec("xin", "x", PortRole.GLUE)
+    arrays["A"][:, 0, 0] = [2., -5., 0.]
+    arrays["c"][:] = [.5, .5, 0.]
+    with jax.enable_x64(x64):
+        engine = Engine(compile_template(t, arrays=arrays), schedule=schedule)
+        initial = engine.bind_data(engine.init_state(), {"yout": [.75]})
+        state = engine.run(initial, 30, tol=1e-5).require_converged()
+        stats = engine.gaussian_node_stats(state)["mix"]
+        np.testing.assert_allclose(stats["log_evidence"][:2], -np.log([2., 5.]), atol=2e-6)
+        expected = [5 / 7, 2 / 7, 0.]
+        np.testing.assert_allclose(engine.marginals(state)["s"], expected, atol=2e-6)
+        np.testing.assert_allclose(stats["responsibility"], expected, atol=2e-6)
+        assert stats["responsibility"][2] == 0
+        np.testing.assert_array_equal(stats["Sxx"][2], 0.)
+
+
+@pytest.mark.parametrize("schedule,x64", [("auto", True), ("flood", False)])
+def test_adaptive_clamp_survives_startup_and_outer_solves(schedule, x64):
+    from nonlinear_fixture import model
+    from cffg import csp
+
+    t, arrays = model(affine=True)
+    t.variables["s"] = VariableSpec("s", cardinality=2)
+    t.factors["prior"] = FactorSpec("prior", "gaussian_mixture", {"out": "x", "selector": "s"},
+                                    param_blobs={"mean": "m", "cov": "P"})
+    t.factors["selector"] = FactorSpec("selector", "categorical", {"out": "s"},
+                                       param_blobs={"statistic": "c"})
+    t.blobs.update(_blobs("c"))
+    arrays.update(m=np.array([[-1.], [1.]]), P=np.array([[[.5]], [[.5]]]), c=np.array([.1, .9]))
+    with jax.enable_x64(x64):
+        engine = Engine(compile_template(t, arrays=arrays), schedule=schedule)
+        assert engine.has_adaptive_gaussian
+        for label in (0, 1):
+            start = csp.clamp_edge(engine, engine.init_state(), "s", label)
+            early = engine.run(start, 1, tol=1e-5)
+            np.testing.assert_array_equal(engine.marginals(early.state)["s"], np.eye(2)[label])
+            result = engine.run(start, 40, tol=1e-5)
+            state = result.require_converged()
+            np.testing.assert_array_equal(engine.marginals(state)["s"], np.eye(2)[label])
+            assert engine.decode(state)["s"] == label
+            mean, variance = engine.gaussian_marginal(state, "x")
+            # Identity sensor with independent observation and target noise.
+            expected = arrays["m"][label] + .5 / .75 * (arrays["e"] - arrays["m"][label])
+            np.testing.assert_allclose(mean, expected, atol=2e-5)
+            np.testing.assert_allclose(variance, [[1 / 6]], atol=2e-5)
 
 
 def test_mean_field_bead_on_hybrid_rejected():

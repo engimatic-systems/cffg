@@ -3,7 +3,7 @@
 import jax
 import jax.numpy as jnp
 
-from cffg import gauss, mixg, recurrence
+from cffg import gauss, mixg, observed_mixture, recurrence
 from cffg.compiled import MixGroupPlan, PrecGroupPlan, RecurrencePlan
 from cffg.execution.contracts import (
     ExecutionDelta,
@@ -22,7 +22,15 @@ def execute_mixture(
     eta: jax.Array,
     precision: jax.Array,
     params: MixtureParameters,
+    observation=None,
+    mask=None,
 ) -> ExecutionDelta[HybridMessages]:
+    if plan.obs_rows is not None:
+        to_selector, outgoing = observed_mixture.messages(
+            selector, eta, precision, params, observation, mask
+        )
+        gaussian = tuple(GaussianMessage(*pair) for pair in outgoing)
+        return ExecutionDelta(HybridMessages(to_selector, gaussian))
     do = plan.dims[0]
     out_eta, out_precision = eta[:, 0, :do], precision[:, 0, :do, :do]
     if plan.type == "gaussian_mixture_linear":

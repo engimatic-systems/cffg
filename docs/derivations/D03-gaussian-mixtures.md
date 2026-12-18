@@ -53,6 +53,17 @@ Moment-match $(m_s, C_s) = (\Lambda_b(s)^{-1}\eta_b(s), \Lambda_b(s)^{-1})$ with
 
 *Equilibrated subspace rank guard:* Every supported component must inform all $d_x$ input coordinates (otherwise emit vacuous). Since $G = W_s(W_s + \Lambda_o)^{-1}\Lambda_o$ shares the nullspace of $\Lambda_o$, $\mathrm{rank}(A_s^\top G A_s) = \mathrm{rank}(U_+^\top A_s)$ where $U_+$ spans the retained positive eigenspace of $\Lambda_o$. Equilibrate $\Lambda_o = D C D$ by its positive diagonal entries and transform $A_s \mapsto D A_s$; screen $|U_+^\top (D A_s)|$ against roundoff $16 d_y \epsilon_{\mathrm{dtype}} |U_+^\top| |D A_s|$ plus an eigenspace-uncertainty allowance $\propto \mathrm{scale}(C)/\lambda_j$ per column norm, then equilibrate rows/columns and test singular values against $16 \max(d_y, d_x)\epsilon_{\mathrm{dtype}}\sigma_{\max}$. Once admitted, any non-PD computed covariance or precision emits nonfinite failure evidence rather than inventing a ridge or falling back to vacuous.
 
+#### Point observations on the mixture output
+
+For an observed $y$ the selector receives $\ell_s=\log\mathcal N(y;A_s m+b_s,R_s+A_s P A_s^\top)$ for a normalized input $\mathcal N(m,P)$.
+A prior mixture omits the input terms. Keep the absolute log density in `gaussian_node_stats(state)[factor]['log_evidence']` and subtract a common offset for transport.
+With a flat input and full column rank, integrate the likelihood over $x$ using its Gaussian partition, retaining the volume factor $1/|\det A_s|$ for square maps.
+
+The conditional input precision and vector are $J_s=\Lambda_i+A_s^\top W_s A_s$ and $h_s=\eta_i+A_s^\top W_s(y-b_s)$.
+The observed node contributes $-H(\rho)-\sum_s\rho_s[H(x\mid s,y)+E\log p(y\mid x,s)]$.
+There is no differential entropy for a fixed output. Weighted emission moments use the point $y$ and the conditional input moments.
+A missing row integrates out $y$ so each log likelihood and all emission counts are zero. The remaining incoming entropy terms cancel the corresponding interior edge corrections at consistency.
+
 ### D03.2 Node Free-Energy Ledger and Bound Direction
 
 With posterior regime responsibilities $\rho_s = \mathrm{softmax}_s(\mu_e(s) + \log \mu_{\to\mathrm{sel}}(s))$ and conditional Gaussian beliefs $q(y, x \mid s) = \mathcal{N}(m_J(s), \Sigma_J(s))$ where $\Sigma_J(s) = \Lambda_J(s)^{-1}$ and $m_J(s) = \Sigma_J(s)\eta_J(s)$:

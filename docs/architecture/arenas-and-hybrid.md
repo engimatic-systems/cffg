@@ -70,8 +70,9 @@ flowchart LR
 ### Assumed-Density Gaussian Mixtures (`MixGroupPlan`, `mixg.py`, [D3](../derivations/D03-gaussian-mixtures.md))
 
 `gaussian_mixture` and `gaussian_mixture_linear` straddle Gaussian `out`/`in` slots and a
-discrete selector slot (observed mixture outputs fail compilation; route emissions through
-`gaussian_linear`). Outgoing Gaussian messages collapse mixtures via moment matching with
+discrete selector slot. Direct `DATA` outputs use point observations and absolute branch
+densities. Missing rows integrate to one, preserve the forward predictive and supply zero
+emission counts. Outgoing Gaussian messages collapse mixtures via moment matching with
 direction-dependent weights (rebuilding per-component scales on backward collapse), while
 selector messages and held-belief node energies are exact, yielding a lower-bound BFE
 (`tests/test_mixg.py`).
@@ -148,7 +149,7 @@ at the output of `PCAARHMMInitializer`.
 | Responsibility | Module owner | Contract |
 |---|---|---|
 | Topology & tied statistic sources | `cffg.models.rslds` | Declares recurrence, mixture dynamics, shared emissions, and `DATA` ports; learning binds via explicit `sources`/blobs independent of factor naming. |
-| Observation-derived initialization | `cffg.models.rslds_init` | `PCAARHMMInitializer` establishes PCA latent coordinates, initial regime order, and fixed continuous $x_0$ prior. |
+| Observation-derived initialization | `cffg.models.rslds_init` | `PCAARHMMInitializer` computes PCA and emission variance from observed rows only. Latent seeds interpolate gaps and extend the closest observed endpoint for initial dynamics estimation. The graph retains every tick, with `g_mask=0` and no emission count for a missing row. Partial vector masks raise before initialization. |
 | Atomic posterior updates & rollover | `cffg.learn.Learnables` | `RSLDSLearning` provides multi-trial online `accumulate` compatibility (fixed emission); `fit_rslds` runs single-sequence `Learnables.replace` from immutable priors. |
 | Coordinate residual & certification | `cffg.models.coordinate_fit`, `rslds_coordinate` | Measures scale-normalized runtime-map residuals (plus diagnostic posterior and latent transition-probe views); requires two consecutive maps $\le \text{tol}$ to certify the evaluated coordinate without installing its unchecked proposal. |
 | Retry loop, terminal solve & evidence | `cffg.models.rslds_fit` | Doubles convex damping on finite `budget_exhausted` restarts from fresh state, runs a terminal hidden-state solve on exhaustion, rejects stochastic `mu3` engines, and records per-attempt provenance in `RSLDSFitResult.phases`. |

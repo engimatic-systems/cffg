@@ -12,7 +12,7 @@ from cffg.runtime_types import State, _replace
 from cffg.schedule_contracts import ExactUnit
 
 
-from cffg.reserved_parameters import numeric_parameters
+from cffg.execution.clamps import sweep_parameters
 
 
 class ExactReason(IntEnum):
@@ -77,7 +77,7 @@ class ExactRunStrategy:
                 state.ef_eta,
                 state.ef_obs,
                 state.ef_mask,
-                numeric_parameters(state.params),
+                sweep_parameters(state),
             )
         )
         if bool(pre_bad):

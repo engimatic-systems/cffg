@@ -8,6 +8,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from cffg.execution.clamps import ClampedParameters, active_clamps
 from cffg.outer import OuterArrays, OuterChart, chart_arrays, chart_coordinates
 from cffg.runtime_types import State
 from cffg.reserved_parameters import numeric_parameters
@@ -26,11 +27,18 @@ class RootContext(NamedTuple):
     hard_values: tuple[jax.Array, ...] = ()
     metrics: ChartMetrics | None = None
     execution: object = None
+    clamps: tuple[jax.Array, jax.Array] | None = None
+
+    @property
+    def sweep_params(self):
+        # Evidence stays fixed when differentiation replaces the numeric parameters.
+        return self.params if self.clamps is None else ClampedParameters(self.params, *self.clamps)
 
 
 def root_context(chart: OuterChart, state: State, hard_values=()) -> RootContext:
     return RootContext(chart.base, state.g_obs, state.g_mask, state.ef_obs,
-                       state.ef_mask, numeric_parameters(state.params), tuple(hard_values), chart.metrics)
+                       state.ef_mask, numeric_parameters(state.params), tuple(hard_values), chart.metrics,
+                       clamps=active_clamps(state))
 
 
 @dataclass(frozen=True)
@@ -47,7 +55,7 @@ class RootProgram:
             return arrays, empty_failure()
         values = self.reconstruct(
             arrays.messages, arrays.g_eta, arrays.g_lam, arrays.ef_eta,
-            context.g_obs, context.g_mask, context.ef_obs, context.ef_mask, context.params,
+            context.g_obs, context.g_mask, context.ef_obs, context.ef_mask, context.sweep_params,
         )
         return OuterArrays(*values[:4]), values[4] if len(values) > 4 else empty_failure()
 
@@ -58,7 +66,7 @@ class RootProgram:
     def map_arrays(self, arrays, context: RootContext):
         messages, g_eta, g_lam, ef_eta, residual, status, *auxiliary = self.iter_step(
             arrays.messages, arrays.g_eta, arrays.g_lam, context.g_obs, context.g_mask,
-            arrays.ef_eta, context.ef_obs, context.ef_mask, context.params, 0.0, False,
+            arrays.ef_eta, context.ef_obs, context.ef_mask, context.sweep_params, 0.0, False,
         )
         for (i0, i1), hot in zip(self.hard_indices, context.hard_values, strict=True):
             messages = messages.at[i0].set(hot).at[i1].set(hot)

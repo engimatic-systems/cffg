@@ -26,10 +26,9 @@
 
 | Area | Current Behavior | Remedy / Active Ticket |
 |---|---|---|
-| **Heavy damping** | `damp` near `1.0` shrinks post-damping step size before reaching a true fixed point. | 🚧 `cff-94mg`: check undamped residual $\|\mathcal{T}(\mu)-\mu\|_\infty$ and require `0 <= damp < 1`. |
 | **Float32 precision** | JAX defaults to `float32`; extreme variance ratios or large coordinate offsets lose precision. | Set `JAX_ENABLE_X64=1` before import for tight parity, or use `SquareRootMNIW` on collinear predictors. |
 | **Continuous point clamps** | `ConstraintKind.DELTA` is discrete-only (Dirac spikes diverge differential entropy). | Condition continuous values via `PortRole.DATA` or `observe_interior` on affine latents. |
-| **Tree MAP & decimation** | Independent maxima can violate a factor even on trees. A $+\infty$ assignment score rejects the tuple alone. `csp.decimate` clamps get overwritten on later sweeps. | 🚧 `ctmr-wqr8` (exact tree Viterbi traceback) & 🚧 `cff-94mg` (persistent `State` clamp arrays). |
+| **Tree MAP & decimation** | Independent maxima can violate a factor even on trees. A $+\infty$ assignment score rejects the tuple alone. Greedy decimation can fail despite a solution. | Enable backtracking and check the search status. Tree traceback is tracked in 🚧 `ctmr-wqr8`. |
 | **Long horizons ($H > 20$)** | Messages move ~1 slice per flooding sweep, so fixed 120-sweep budgets stall on deep rollouts. | Scale `n_iters` with horizon depth and always check `result.require_converged()`. |
 
 ### Continuous, Hybrid, Nonlinear & Interval Factors
@@ -37,9 +36,9 @@
 | Area | Current Behavior | Remedy / Active Ticket |
 |---|---|---|
 | **Gaussian-only curiosity** | **Theorem ([D5](derivations/D05-hybrid-gfe-epistemics.md)):** additive-control linear-Gaussian epistemics are constant across policies. | Channel continuous exploration through discrete regime/mode selectors on `gaussian_mixture*`. |
-| **Gaussian mixtures** | `gaussian_mixture*` moment-matches continuous wires ([D3](derivations/D03-gaussian-mixtures.md)), lower-bounding mixture BFE. Direct `DATA` ports on mixture outputs are currently blocked. | Attach a `gaussian_linear` emission today; 🚧 `cff-94mg` enables direct `DATA` on `gaussian_mixture*`. |
+| **Gaussian mixtures** | `gaussian_mixture*` moment-matches continuous wires ([D3](derivations/D03-gaussian-mixtures.md)), lower-bounding mixture BFE. Direct `DATA` conditions the full output vector. | Use `None` or a fully masked row for a missing observation. |
 | **Partial-goal rank collapse** | Position-only goals on `[pos, vel]` states produce rank-1 backward messages that collapse to vacuous in `Engine.run`. | Use `Engine.plan_hybrid` (`exact` $\le 64$ paths, `paired` cliques above); 🚧 `chgr-tnds` integrates learning & rolling control. |
-| **Recurrent regimes (`recurrence_link`)** | Combines pair categorical smoothing ([D9](derivations/D09-structured-categorical-recurrence.md)) with Pólya–Gamma / Jaakkola–Jordan bounds ([D8](derivations/D08-polya-gamma-recurrence.md)), upper-bounding transition VFE. No `P_SUBSTITUTION` or `max` mode. | `fit_rslds` masked-observation handling lands in 🚧 `cff-94mg`. |
+| **Recurrent regimes (`recurrence_link`)** | Combines pair categorical smoothing ([D9](derivations/D09-structured-categorical-recurrence.md)) with Pólya–Gamma / Jaakkola–Jordan bounds ([D8](derivations/D08-polya-gamma-recurrence.md)), upper-bounding transition VFE. No `P_SUBSTITUTION` or `max` mode. | `fit_rslds` skips fully masked emissions and rejects partial vector masks. |
 | **Nonlinear & neural means** | `gaussian_nonlinear` requires positive-definite noise and optimizes a local frozen-Gaussian surrogate ([D13](derivations/D13-adaptive-nonlinear-gaussian.md)). `MeanTrainer` runs full-batch Adam point updates. | Online `step_online()` Adam in 🚧 `cff-tn98`; rolling nonlinear control in 🚧 `cff-0a1g`. |
 | **Bounded Gaussian actions** | `BoundedGaussianPlan` handles up to 2 correlated action coordinates; `BoundedChainRegion` requires a CPU Taylor chain ([D15](derivations/D15-bounded-actuator-planning.md)). | 🚧 `cgir-zmb5` / `cgir-a7rb`: in-graph 1D Gaussian interval EP across arbitrary horizons & `float32`. |
 | **Exact interval factors** | `interval_potential` and `interval_activation` run on acyclic interval-only forests with positive two-slope maps; no Gaussian bridge or learning rule. | Use `gaussian_nonlinear` when noise, loops, or gradient fitting are needed; Studio support in 🚧 `cmw34-mxyy`. |

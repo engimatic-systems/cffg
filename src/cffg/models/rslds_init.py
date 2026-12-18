@@ -51,12 +51,19 @@ class RSLDSInitializer(Protocol):
 
 
 def _validate_observations(observations: np.ndarray) -> np.ndarray:
-    observations = np.asarray(observations)
+    observations = np.asanyarray(observations)
     if observations.ndim != 2 or observations.shape[0] < 2 or observations.shape[1] < 1:
         raise ValueError("observations must have shape [T,p] with T>=2 and p>=1")
     if not np.issubdtype(observations.dtype, np.inexact):
         raise TypeError("observations must use a floating dtype")
-    if not np.all(np.isfinite(observations)):
+    if np.ma.isMaskedArray(observations):
+        mask = np.ma.getmaskarray(observations)
+        partial = np.flatnonzero(mask.any(axis=1) != mask.all(axis=1))
+        if partial.size:
+            raise ValueError(f"partially masked observation rows {partial.tolist()} require a full vector")
+        # Sanitize hidden data even for third-party initializers that inspect .data.
+        observations = np.ma.array(observations.filled(0), mask=mask.copy())
+    if not np.all(np.isfinite(np.ma.getdata(observations))):
         raise ValueError("observations must be finite")
     return observations
 
@@ -158,7 +165,9 @@ def _transition_kmeans(
 class PCAARHMMInitializer:
     """PCA coordinates plus transition-pair clustering and local AR fits.
 
-    PCA fixes an observation-derived latent coordinate system. K-means on
+    PCA uses only complete readings. Interpolate latent seeds across missing
+    ticks for the initial AR fit, retaining endpoint values outside the observed
+    span. The inference graph receives no observation at those ticks. K-means on
     consecutive latent pairs assigns regime labels, after which regularized
     local autoregressions initialize the switching dynamics. Each ordered pair
     of regime labels receives the transition pseudocount. Gate offsets are the
@@ -209,11 +218,21 @@ class PCAARHMMInitializer:
             raise ValueError("initializer needs at least one transition per regime")
         gate_shape = coefficient_shape(regimes, recurrence_tree, recurrence_owners)
 
+        observed = ~np.ma.getmaskarray(observations)[:, 0]
+        observations = np.ma.getdata(observations)[observed]
+        if len(observations) < max(2, latent_dimension):
+            raise ValueError("PCA requires at least two observed rows and enough rows for the latent dimension")
         observation_mean = np.mean(observations, axis=0)
         centered = observations - observation_mean
         _, _, right = np.linalg.svd(centered, full_matrices=False)
         components = _canonicalize_components(right[:latent_dimension])
-        states = centered @ components.T
+        observed_states = centered @ components.T
+        states = observed_states
+        if not observed.all():
+            ticks = np.flatnonzero(observed)
+            states = np.column_stack([
+                np.interp(np.arange(steps), ticks, column) for column in observed_states.T
+            ]).astype(observations.dtype)
         labels_tail = _transition_kmeans(
             states, regimes, key, self.kmeans_iterations
         )
@@ -272,7 +291,7 @@ class PCAARHMMInitializer:
         )
         initial_counts[labels[0]] += 1.0
         emission_residuals = observations - (
-            states @ components + observation_mean
+            observed_states @ components + observation_mean
         )
         observation_scale = max(
             float(np.max(np.abs(_covariance(observations)))),
@@ -281,7 +300,7 @@ class PCAARHMMInitializer:
         discarded_dimensions = observation_dimension - latent_dimension
         residual_variance = float(
             np.sum(np.square(emission_residuals))
-            / (steps * max(discarded_dimensions, 1))
+            / (len(observations) * max(discarded_dimensions, 1))
         )
         # This dtype-scaled guard protects PPCA when no discarded axis exists.
         variance_guard = (

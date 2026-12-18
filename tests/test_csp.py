@@ -489,3 +489,121 @@ def test_constraint_glyphs_and_diagram(viz_gallery):
     d = derive(t)
     assert d.nodes["c"].glyph == "!="
     viz_gallery(t, tag="alldifferent over four categorical priors")
+
+
+@pytest.mark.parametrize("schedule", ["auto", "flood"])
+@pytest.mark.parametrize("enabled", [False, True])
+def test_commitments_survive_sweeps_and_mixed_batch_permutations(enabled, schedule):
+    import jax
+    from cffg.colony import Colony, _batch_signature
+
+    p = [np.array([.1, .9]), np.array([.8, .2])]
+    template, arrays = priors_plus_constraints(2, 2, p, _alldiff(2))
+    with jax.enable_x64(enabled):
+        for order in ((1, 0, 2), (2, 1, 0)):
+            colony = Colony(schedule=schedule)
+            ids = {label: colony.spawn(template, arrays) for label in order}
+            engine = next(iter(colony.engines.values()))
+            for choice, iid in ids.items():
+                instance = colony.instances[iid]
+                original = instance.state
+                state = csp.clamp_edge(engine, original, "x0", choice % 2)
+                if choice == 2:
+                    state = csp.clamp_edge(engine, state, "x1", 0)
+                assert _batch_signature(state) == _batch_signature(original)
+                assert not original.clamp_mask.any()
+                instance.state = state
+            for _ in range(2):
+                results = colony.run(16, tol=1e-5)
+                assert results[ids[2]].status is RunStatus.INFEASIBLE
+                for choice in (0, 1):
+                    state = results[ids[choice]].require_converged()
+                    assert engine.decode(state) == {"x0": choice, "x1": 1-choice}
+                    assert engine.decode(engine.step(state)) == engine.decode(state)
+                    wrong = {"x0": 1-choice, "x1": choice}
+                    assert engine.score_assignment(state, wrong).conflicting_clamps == ("x0",)
+                    assert engine.bfe(state) == pytest.approx(-np.log(p[0][choice]*p[1][1-choice]),
+                                                              abs=128*np.finfo(state.messages.dtype).eps)
+
+
+def test_decimation_exhaustion_is_not_a_proof_and_retry_preserves_data():
+    from test_constraint_data import constraint_model
+
+    template, arrays = constraint_model("table", [[1, 0]])
+    engine = Engine(compile_template(template, arrays=arrays))
+    original = engine.bind_data(engine.init_state(), {"b": 0})
+    # A zero-sweep proposal follows the initial tie to a=0. The next branch works.
+    options = dict(n_sweeps=0, backtrack=True)
+    found = csp.decimate(engine, original, **options)
+    assert found.status is csp.DecimationStatus.SATISFIED
+    assert found.assignment == {"a": 1, "b": 0}
+    assert np.isfinite(engine.score_assignment(original, found.assignment).energy)
+    for cap in (dict(max_nodes=found.nodes - 1), dict(max_rounds=1), dict(backtrack=False)):
+        failed = csp.decimate(engine, original, **(options | cap))
+        assert failed.status is csp.DecimationStatus.SEARCH_FAILED
+        assert failed.assignment is None and failed.state is original
+    contradictory = engine.bind_data(original, {"a": 0})
+    proven = csp.decimate(engine, contradictory, backtrack=True)
+    assert proven.status is csp.DecimationStatus.INFEASIBLE_PROVEN
+    assert proven.state is contradictory
+
+
+def test_persistent_clamp_at_an_internal_tree_edge():
+    from test_ledger import _binary_chain
+
+    for schedule in ("auto", "flood"):
+        engine = _binary_chain(20, schedule)
+        state = csp.clamp_edge(engine, engine.init_state(), "x10", 1)
+        for _ in range(2):
+            state = engine.run(state, 32, tol=1e-6).require_converged()
+            np.testing.assert_array_equal(engine.marginals(state)["x10"], [0, 1])
+            assert engine.decode(state) == {f"x{i}": 1 - i % 2 for i in range(21)}
+        with pytest.raises(ValueError, match="conflicting clamp"):
+            csp.clamp_edge(engine, state, "x10", 0)
+
+
+def test_clamp_does_not_override_rebound_data():
+    import jax
+    from test_constraint_data import constraint_model
+
+    template, arrays = constraint_model("table", [[0, 1], [1, 0]])
+    engine = Engine(compile_template(template, arrays=arrays))
+    state = csp.clamp_edge(engine, engine.init_state(), "a", 1)
+    impossible = jax.jit(lambda s: engine.bind_data(s, {"a": 0}))(state)
+    assert engine.run(impossible, 8).status is RunStatus.INFEASIBLE
+    assert engine.score_assignment(impossible, {"a": 1, "b": 0}).conflicting_data == ("a",)
+    restored = engine.bind_data(impossible, {"a": None})
+    assert engine.run(restored, 8, tol=1e-6).status is RunStatus.CONVERGED
+    assert engine.decode(restored)["a"] == 1
+
+
+@pytest.mark.parametrize("schedule", ["auto", "flood"])
+def test_mean_field_is_not_an_infeasibility_proof(schedule):
+    from cffg.core import ConstraintKind, ConstraintSpec
+    from cffg.models.factored import _Graph
+
+    graph = _Graph("two anti-diagonal likelihoods")
+    for name in ("x", "y"):
+        graph.factor("prior_" + name, "categorical", {"out": (name, 2)},
+                     param_blobs={"statistic": graph.blob(name, [.9, .1])})
+    for name in ("left", "right"):
+        graph.factor(name, "matrix_cat", {"in": ("x", 2), "out": ("y", 2)},
+                     param_blobs={"matrix": graph.blob(name, np.eye(2)[::-1])})
+    template, edges = graph.materialize()
+    template.constraints = [ConstraintSpec(ConstraintKind.MEAN_FIELD, name)
+                            for name in ("left", "right")]
+    engine = Engine(compile_template(template, arrays=graph.arrays), schedule=schedule)
+    state = engine.init_state()
+    witness = {name: int(name.startswith("y")) for name in template.variables}
+    assert engine.score_assignment(state, witness).energy == pytest.approx(-np.log(.09))
+    limited = csp.decimate(engine, state, backtrack=True, max_nodes=1)
+    assert limited.status is csp.DecimationStatus.SEARCH_FAILED and limited.state is state
+    result = csp.decimate(engine, state, backtrack=True)
+    assert result.status is csp.DecimationStatus.SATISFIED
+    assert engine.score_assignment(state, result.assignment).energy == pytest.approx(-np.log(.09))
+
+    # A direct contradiction in the committed evidence is still a proof.
+    for role in ("in", "out"):
+        state = csp.clamp_edge(engine, state, edges["factor", "left", role], 0)
+    impossible = csp.decimate(engine, state, backtrack=True, max_nodes=1)
+    assert impossible.status is csp.DecimationStatus.INFEASIBLE_PROVEN

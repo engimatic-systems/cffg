@@ -166,7 +166,7 @@ def test_iterative_colony_results_match_distinct_standalone_instances(
         assert actual.state.messages.dtype == np.dtype("float64")
         assert sum(
             value.nbytes for value in jax.tree_util.tree_leaves(actual.state)
-        ) == (152 if size == 3 else 192)
+        ) == (152 if size == 3 else 192) + 2 * actual.state.messages.size
         assert actual.status is (
             RunStatus.BUDGET_EXHAUSTED if budget == 1 else RunStatus.CONVERGED
         )

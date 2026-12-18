@@ -264,8 +264,9 @@ def _point_parameters(learning: Learnables) -> dict[str, np.ndarray]:
     }
 
 
-def _data(observations: np.ndarray) -> dict[str, np.ndarray]:
-    return {f"y{step}": row for step, row in enumerate(observations)}
+def _data(observations: np.ndarray) -> dict[str, np.ndarray | None]:
+    return {f"y{step}": None if np.ma.is_masked(row) else np.asarray(row)
+            for step, row in enumerate(observations)}
 
 
 def _cast_state(state: State, dtype: np.dtype) -> State:
@@ -447,6 +448,8 @@ def fit_rslds(
     larger convex update step, up to ``max_inner_retries`` times. The terminal
     state is inferred once after the last parameter replacement.
 
+    Fully masked rows preserve the time index and omit the emission. Partial
+    vector masks are rejected before initialization or parameter updates.
     Explicit recurrence tree and owner arguments are passed to the initializer.
     The recurrence prior must use the same ownership as the fitted model.
     """
@@ -516,7 +519,11 @@ def fit_rslds(
     }
     current_snapshot = legacy_snapshot(current_learning, current_points)
     current_runtime_blocks = initial_runtime_blocks(current_points)
-    probe_states = observation_probe_states(observations, initialization)
+    observed = ~np.ma.getmaskarray(observations)[:, 0]
+    probe_states = (
+        observation_probe_states(np.ma.getdata(observations)[observed], initialization)
+        if observed.any() else initialization.initial_state_mean[None, :].copy()
+    )
     current_state = engine.bind_data(
         _cast_state(engine.init_state(), observations.dtype), _data(observations)
     )

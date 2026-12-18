@@ -6,9 +6,10 @@ from dataclasses import dataclass
 import jax.numpy as jnp
 import numpy as np
 
+from cffg.iteration_checks import fixed_point_error
 from cffg.iteration_types import IterationOutcome, IterationReason, StepFacts
 from cffg.failure_facts import FailurePhase, FailureReason, empty_failure, empty_failure_at, record_failure
-from cffg.reserved_parameters import numeric_parameters
+from cffg.execution.clamps import sweep_parameters
 from cffg.runtime_types import State, _replace
 from cffg.schedule_program import ScheduleProgram
 
@@ -44,6 +45,7 @@ class IterationServices:
     free_energy: StateObjective
     objective: StateObjective
     update_functional: FunctionalUpdate
+    tables: object
 
 
 def step_facts(
@@ -172,11 +174,7 @@ class IterationProgress:
         if self.policy.semiring == "max":
             self.residual = delta
             if tolerance is not None and delta <= tolerance:
-                if np.isfinite(services.objective(state)):
-                    self.reason = IterationReason.MAX_STATIONARY
-                else:
-                    self.reason = IterationReason.OBJECTIVE_NONFINITE
-                    self.residual = float("inf")
+                self.reason = IterationReason.MAX_STATIONARY
             return
 
         fe = services.free_energy(state)
@@ -257,7 +255,7 @@ def run_iterations(
             state.g_mask,
             state.ef_obs,
             state.ef_mask,
-            numeric_parameters(state.params),
+            sweep_parameters(state),
         )
         state = _replace(state, messages=msgs, g_eta=eta, g_lam=lam, ef_eta=ef_eta)
         progress.invalidate_checks()
@@ -265,6 +263,48 @@ def run_iterations(
             auxiliary[0] if auxiliary else empty_failure(),
             phase=FailurePhase.PRIMING, iteration=0,
         )
+
+    def certify(current, harden):
+        source, functional, code, residual = services.update_functional(current)
+        if code:
+            progress.reject_functional(code, residual)
+            return
+        m, e, l, f, inner, code, *auxiliary = program.iter_step(
+            source.messages, source.g_eta, source.g_lam, source.g_obs, source.g_mask,
+            source.ef_eta, source.ef_obs, source.ef_mask, sweep_parameters(source),
+            0., harden,
+        )
+        successor = _replace(source, messages=m, g_eta=e, g_lam=l, ef_eta=f)
+        progress.record_failure(auxiliary[0] if auxiliary else empty_failure(),
+                                phase=FailurePhase.CERTIFICATION, iteration=len(progress.deltas))
+        error, agrees = fixed_point_error(services.tables, current, successor)
+        error = float(np.maximum(error, functional))
+        progress.inner_code = int(code)
+        progress.inner_residual = float(inner)
+        tol = policy.effective_tolerance
+        if not np.isfinite([error, inner]).all() or not services.finite(successor):
+            progress.reason = IterationReason.UPDATE_NONFINITE
+        elif code:
+            progress.reason = IterationReason.INNER_BUDGET if code == 1 else IterationReason.INNER_DIVERGED
+        elif services.zero_support(successor):
+            progress.reason = IterationReason.EMPTY_SUPPORT
+        elif not agrees or error > tol:
+            progress.reason = IterationReason.RUNNING
+            progress.residual = error if agrees else float("inf")
+            return
+        elif policy.semiring == "max":
+            if np.isfinite(services.objective(current)):
+                return
+            progress.reason = IterationReason.OBJECTIVE_NONFINITE
+        else:
+            fe = services.free_energy(successor)
+            if np.isfinite(fe):
+                if abs(fe - progress.previous_fe) > tol:
+                    progress.reason = IterationReason.RUNNING
+                    progress.residual = abs(fe - progress.previous_fe)
+                return
+            progress.reason = IterationReason.OBJECTIVE_NONFINITE
+        progress.residual = float("inf")
 
     def phase(current: State, count: int, *, harden: bool) -> State:
         progress.begin_phase(FailurePhase.HARD if harden else FailurePhase.SOFT)
@@ -284,7 +324,7 @@ def run_iterations(
                 current.ef_eta,
                 current.ef_obs,
                 current.ef_mask,
-                numeric_parameters(current.params),
+                sweep_parameters(current),
                 damp,
                 harden,
             )
@@ -301,6 +341,8 @@ def run_iterations(
             current = candidate
             progress.record_failure(auxiliary[0] if auxiliary else empty_failure())
             progress.consume(current, facts, services)
+            if progress.converged:
+                certify(current, harden)
             if progress.stopped:
                 break
         return current

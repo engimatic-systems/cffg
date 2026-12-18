@@ -56,6 +56,7 @@ from cffg.exact_strategy import ExactRunStrategy
 from cffg.execution import (
     parameters as _parameters,
 )
+from cffg.execution.clamps import sweep_parameters
 from cffg.execution.owners import SCHEDULED_EXECUTORS
 from cffg.arena_tables import ArenaTables
 from cffg.reserved_parameters import ReservedParameters, numeric_parameters
@@ -66,6 +67,7 @@ from cffg.execution.transport import _disc_rows as _disc_rows  # noqa: PLC0414
 from cffg.execution.transport import _gauss_rows as _gauss_rows  # noqa: PLC0414
 from cffg.execution.transport import _obs_rows as _obs_rows  # noqa: PLC0414
 from cffg.compiled_iteration import controller_for
+from cffg.iteration_tolerance import validate_damping
 from cffg.iteration import (
     IterationPolicy, IterationServices, allows_initial_undefined_energy, run_iterations,
 )
@@ -390,6 +392,7 @@ class Engine:
     # -- execution --------------------------------------------------------
 
     def step(self, state: State, damp: float = 0.0, harden: bool = True) -> State:
+        validate_damping(damp)
         state, _, mu3_code, _ = self._update_mu3(self._prepared_state(state))
         if mu3_code:
             outcome = "budget exhausted" if mu3_code == 1 else "diverged"
@@ -404,7 +407,7 @@ class Engine:
     def _step_with_status(self, state, damp, harden):
         msgs, g_eta, g_lam, ef_eta, _, inner_code, *_ = self._step(
             state.messages, state.g_eta, state.g_lam, state.g_obs, state.g_mask,
-            state.ef_eta, state.ef_obs, state.ef_mask, numeric_parameters(state.params), damp, harden,
+            state.ef_eta, state.ef_obs, state.ef_mask, sweep_parameters(state), damp, harden,
         )
         return _replace(state, messages=msgs, g_eta=g_eta, g_lam=g_lam, ef_eta=ef_eta), int(inner_code)
 
@@ -447,11 +450,11 @@ class Engine:
     ) -> RunResult:
         """Flood up to ``n_iters`` sweeps and return explicit termination data.
 
-        In sum/GFE mode, ``tol`` applies to free-energy stationarity; message
-        delta must also be below the dtype-scaled tolerance so an accidentally
-        flat ledger cannot certify incoherent messages.  In max mode there is
-        no FE: the message fixed-point residual is the stopping criterion and
-        the decoded objective is validated when stationarity is reached.
+        Ordinary iteration validates a candidate with an undamped sweep,
+        requiring normalized messages, exact support and free energy to
+        remain stationary. The verification sweep leaves the candidate and
+        its traces unchanged. Max-product checks the decoded objective
+        instead of free energy. Damping must satisfy ``0 <= damp < 1``.
 
         With ``tol=None`` the requested fixed sweep budget is always consumed
         and the status is ``budget_exhausted`` unless the run fails earlier.
@@ -494,6 +497,7 @@ class Engine:
         the elementwise dtype-scaled mixed absolute/relative certificate
         (also with ``tol=None`` — the schedule proves the fixed point, so no
         sweep budget applies)."""
+        validate_damping(damp)
         if schedule is not None and schedule != self._schedule_selection:
             if schedule not in ("auto", "flood", "two_pass"):
                 raise ValueError(f"unknown schedule {schedule!r}")
@@ -599,6 +603,7 @@ class Engine:
             self.bfe,
             self.objective,
             self._update_mu3,
+            self.tables,
         )
 
     def _iteration_policy(self, state: State, tol: float | None) -> IterationPolicy:
@@ -908,7 +913,7 @@ class Engine:
 
     def score_assignment(self, state: State, assignment: Mapping[str, int]) -> AssignmentScore:
         """Score one discrete tuple against live parameters and bound DATA."""
-        return self._ledger.score_assignment(assignment, state.params, messages=state.messages)
+        return self._ledger.score_assignment(assignment, state.params, state=state)
 
     def objective(self, state: State) -> float:
         """Decoded energy. An impossible tuple alone cannot prove empty support."""

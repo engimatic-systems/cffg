@@ -2,9 +2,11 @@
 
 import jax
 import jax.numpy as jnp
+
 import numpy as np
 from jax.scipy.special import logsumexp
 
+from cffg.execution.clamps import project_messages
 from cffg.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.compiled import NEG, Arena
 from cffg.execution.failures import FailureIndex
@@ -509,7 +511,9 @@ def _flat_scan_fn(arena: Arena, stage, op, executors=SCHEDULED_EXECUTORS, *, fai
                     )
                     out = jnp.maximum(delta.outgoing, NEG)
                     for r, card in enumerate(g.cards):
-                        messages = messages.at[x["sv"][r]].set(out[:, r, :card])
+                        indices = x["sv"][r]
+                        values = project_messages(params, out[:, r, :card], indices)
+                        messages = messages.at[indices].set(values)
                 elif kind == "ef":
                     obs = ef_obs[x["or"]] if "or" in x else None
                     mask = ef_mask[x["or"]] if "or" in x else None

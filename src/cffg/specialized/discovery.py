@@ -563,12 +563,7 @@ def discover_specialized(
         kind = topology.factors[name].type
         if not topology.variables[candidate.variable].dim:
             continue
-        if kind in ("gaussian_mixture", "gaussian_mixture_linear"):
-            conditioning[candidate.port] = (
-                f"port {candidate.port!r}: observed mixture outputs are not "
-                f"supported yet (Gaussian DATA port on {name!r}/{role!r})"
-            )
-        elif kind == "gaussian_prec":
+        if kind == "gaussian_prec":
             conditioning[candidate.port] = (
                 f"port {candidate.port!r}: observed gaussian_prec outputs: bind "
                 "observations via a gaussian_linear emission or an equality branch"

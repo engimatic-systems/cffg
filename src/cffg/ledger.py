@@ -31,6 +31,7 @@ class AssignmentScore:
     factor_energies: Mapping[str, float]
     conflicting_data: tuple[str, ...]
     invalid_data: tuple[str, ...] = ()
+    conflicting_clamps: tuple[str, ...] = ()
 
     @property
     def rejected_factors(self) -> tuple[str, ...]:
@@ -47,7 +48,7 @@ class AssignmentScore:
             return float("nan")
         if not isfinite(total):
             return float("nan")
-        return float("inf") if self.conflicting_data or self.rejected_factors else total
+        return float("inf") if self.conflicting_data or self.conflicting_clamps or self.rejected_factors else total
 
 
 @dataclass(frozen=True)
@@ -139,7 +140,7 @@ class ObjectiveLedger:
         return self.score_assignment(assignment, params).energy
 
     def score_assignment(
-        self, assignment: Mapping[str, int], params: Parameters, *, messages=None
+        self, assignment: Mapping[str, int], params: Parameters, *, state=None
     ) -> AssignmentScore:
         """Evaluate live potentials once per member, independent of decoding."""
         arena = self.arena
@@ -181,17 +182,30 @@ class ObjectiveLedger:
 
         conflicts = []
         invalid_data = []
-        if messages is not None and arena.data_slots:
-            # Only the external DATA side carries evidence. Incoming beliefs
-            # must never affect the score of a supplied assignment.
-            messages = np.asarray(messages)
-            for port, slot in arena.data_slots.items():
-                row = messages[arena.message_starts[slot]:arena.message_starts[slot + 1]]
-                if np.any(np.isnan(row) | np.isposinf(row)):
-                    invalid_data.append(port)
-                if not host_log_support(row[slots[slot]]):
-                    conflicts.append(port)
-        return AssignmentScore(MappingProxyType(costs), tuple(conflicts), tuple(invalid_data))
+        clamps = []
+        if state is not None:
+            mask = np.asarray(state.clamp_mask)
+            evidence = np.asarray(state.clamp_evidence)
+            if arena.data_slots:
+                messages = np.asarray(state.messages)
+                for port, slot in arena.data_slots.items():
+                    start = arena.message_starts[slot]
+                    # A clamp can occupy the external slot when DATA is missing.
+                    if mask[start]:
+                        continue
+                    row = messages[start:arena.message_starts[slot + 1]]
+                    if np.any(np.isnan(row) | np.isposinf(row)):
+                        invalid_data.append(port)
+                    if not host_log_support(row[slots[slot]]):
+                        conflicts.append(port)
+            for name, edge in arena.edges.items():
+                index = arena.message_starts[edge.slot0] + slots[edge.slot0]
+                if mask[index] and not evidence[index]:
+                    clamps.append(name)
+        return AssignmentScore(
+            MappingProxyType(costs), tuple(conflicts),
+            invalid_data=tuple(invalid_data), conflicting_clamps=tuple(clamps),
+        )
 
 
 def constraint_satisfied(
@@ -230,12 +244,14 @@ def make_belief_energy(arena: Arena, *, detailed=False, discrete_energy=None):
         # prec_groups included so the interior-edge entropy tables run even for
         # a prec-only model: terms.gaussian_energy owns gauss_interior (the out edges),
         # terms.ef_energy owns ef_interior (the prec edges), both EdgeInfo-driven.
-        if arena.gauss_groups or arena.prec_groups or arena.recurrence_groups:
+        if arena.gauss_groups or arena.prec_groups or arena.recurrence_groups or arena.mix_groups:
             total = total + terms.gaussian_energy(
                 arena, g_eta, g_lam, g_obs, g_mask, params, report
             )
         if arena.mix_groups:
-            total = total + terms.mixture_energy(arena, messages, g_eta, g_lam, params, report)
+            total = total + terms.mixture_energy(
+                arena, messages, g_eta, g_lam, g_obs, g_mask, params, report
+            )
         if arena.recurrence_groups:
             total = total + terms.recurrence_energy(
                 arena, messages, g_eta, g_lam, params, report

@@ -43,6 +43,9 @@ cost = max_engine.objective(max_state)  # Note: max_engine.bfe(...) deliberately
 |---|---|---|
 | **Sum-product (`semiring="sum"`)** | Discrete, CSP, and hybrid selector-masked graphs | `engine.marginals(state)` and `engine.bfe(state)` (exact $-\log Z$ on trees) |
 | **Max-product (`semiring="max"`)** | Discrete-only graphs (VMP, GFE, Gaussian, EF, and hybrid groups reject `max`) | `engine.decode(state)` and `engine.objective(state)` score independent modes. `engine.score_assignment(state, labels)` checks explicit candidates. Coherent traceback for tied modes is tracked in `ctmr-wqr8`. |
-| **Loopy CSP decimation** | Loopy discrete CSPs where max-product ties or oscillates | `cffg.csp.decimate` clamps variables sequentially toward feasibility (Wave 1 `cff-94mg` adds persistent `State` clamp masks) |
+| **Loopy CSP decimation** | Loopy discrete CSPs where max-product ties or oscillates | `cffg.csp.decimate` returns a status and a verified assignment on success. Use `backtrack=True` to explore alternatives. `max_nodes` counts the root and `max_rounds` limits the depth. |
+
+On a graph with `MEAN_FIELD` factors, inference can lose all local support even when a valid assignment exists.
+Use `decimate(..., backtrack=True)` for a feasibility search. The search checks hard evidence separately and uses the variational beliefs to order choices.
 
 Runnable script: [examples/hard_constraint.py](../../examples/hard_constraint.py).

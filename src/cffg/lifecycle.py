@@ -24,6 +24,16 @@ def _scatter_observations(updates):
     }
 
 
+@jax.jit
+def _bind_clamped_slots(messages, mask, evidence, external, internal, missing):
+    # DATA stays independent of the commitment. A missing observation
+    # exposes the commitment again on the external side.
+    use_clamp = missing & mask[internal]
+    hot = jnp.where(evidence[external], 0., NEG).astype(messages.dtype)
+    values = jnp.where(use_clamp, hot, messages[external])
+    return messages.at[external].set(values), mask.at[external].set(use_clamp)
+
+
 class _ObservationWrites:
     """Collect validated segments in host memory until the entire bind succeeds."""
 
@@ -133,6 +143,8 @@ class StateLifecycle:
             ef_eta=jnp.zeros((a.n_efslots, 2)),  # zeros = vacuous
             ef_obs=jnp.zeros(a.n_ef_obs),
             ef_mask=jnp.zeros(a.n_ef_obs),
+            clamp_mask=jnp.zeros(a.n_message_values, dtype=bool),
+            clamp_evidence=jnp.zeros(a.n_message_values, dtype=bool),
         )
 
     def uniform_messages(self) -> jax.Array:
@@ -153,6 +165,7 @@ class StateLifecycle:
     def bind_data(self, state: State, observations: dict) -> State:
         """Validate the partial host update, then scatter just its named observations."""
         writes = _ObservationWrites()
+        categorical = []
         for port, value in observations.items():
             if port in self.arena.ef_data:
                 row, fam = self.arena.ef_data[port]
@@ -166,6 +179,12 @@ class StateLifecycle:
                                None if value is None else (value,))
             elif port in self.arena.gauss_data:
                 row, dim = self.arena.gauss_data[port]
+                if np.ma.isMaskedArray(value):
+                    mask = np.ma.getmaskarray(value)
+                    if mask.any():
+                        if value.size != dim or not mask.all():
+                            raise ValueError(f"port {port!r}: mask the entire Gaussian row")
+                        value = None
                 if value is not None:
                     try:
                         value = np.asarray(self.gaussian_validators[port](value, dim),
@@ -191,12 +210,22 @@ class StateLifecycle:
                     message = np.full(card, NEG)
                     message[value] = 0.0
                 writes.add("messages", indices, message)
+                edge = self.arena.edges[self.arena.ports[port].variable]
+                start = self.arena.message_starts[edge.slot0]
+                categorical.extend((i, start, value is None) for i in indices)
             else:
                 raise KeyError(
                     f"no DATA port {port!r}; have "
                     f"{sorted([*self.arena.data_slots, *self.arena.gauss_data, *self.arena.ef_data])}"
                 )
-        return writes.apply(state)
+        bound = writes.apply(state)
+        if categorical:
+            external, internal, missing = map(np.asarray, zip(*categorical, strict=True))
+            messages, mask = _bind_clamped_slots(
+                bound.messages, state.clamp_mask, state.clamp_evidence, external, internal, missing
+            )
+            bound = _replace(bound, messages=messages, clamp_mask=mask)
+        return bound
 
     def with_goal_priors(self, state: State, priors: dict[str, np.ndarray]) -> State:
         """Install trial priors on a fresh state without accumulating sweeps.

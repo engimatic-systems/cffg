@@ -12,12 +12,13 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg.failure_facts import FailureAt, FailurePhase, empty_failure, empty_failure_at, record_failure
+from cffg.execution.clamps import sweep_parameters
 from cffg.execution.indexed_transition import IndexedTransitions, has_indexable_transition
 from cffg.execution.failures import FailureRanks
 from cffg.execution.owners import SCHEDULED_EXECUTORS
 from cffg.execution.synchronous import make_sweep
 from cffg.iteration import allows_initial_undefined_energy
-from cffg.iteration_checks import make_iteration_support
+from cffg.iteration_checks import fixed_point_error, make_iteration_support
 from cffg.schedule_program import iteration_support
 from cffg.iteration_tolerance import energy_within, tolerance
 from cffg.iteration_types import IterationOutcome, IterationReason as Reason
@@ -111,6 +112,7 @@ class _IterationProgram(eqx.Module):
     bad_support: Callable
     is_max: bool
     allow_undefined: bool
+    tables: object
 
     def _initial(self, state, n_iters):
         finite = _state_finite(state)
@@ -147,7 +149,11 @@ class _IterationProgram(eqx.Module):
                                    FailurePhase.PRIMING, 0),
         )
 
-    def _advance(self, p, *, damp, harden, tol):
+    def _advance(self, carry, *, damp, harden, tol):
+        p, checking = carry
+        # Reuse the same compiled sweep to verify a candidate. A probe
+        # never advances the state, iteration count or public traces.
+        damp = jnp.where(checking, 0., damp)
         s = p.state
         m, e, l, f, inner, code, *facts = self.step(
             s.messages, s.g_eta, s.g_lam, s.g_obs, s.g_mask,
@@ -177,7 +183,8 @@ class _IterationProgram(eqx.Module):
         previous = p.previous_fe
         comparison = jnp.int32(-1)
         if self.is_max:
-            stationary = normal & (delta <= tol.delta)
+            objective_ok = normal
+            stationary = objective_ok & (delta <= tol.delta)
             reason = jnp.where(stationary, Reason.MAX_STATIONARY, reason)
             residual = jnp.where(normal, delta, residual)
         else:
@@ -188,7 +195,8 @@ class _IterationProgram(eqx.Module):
             compared = defined & jnp.isfinite(previous)
             invalid = normal & ~defined & (jnp.isfinite(previous) | (not self.allow_undefined))
             difference = jnp.abs(fe - previous)
-            stationary = compared & (delta <= tol.delta) & energy_within(fe, previous, tol)
+            objective_ok = compared & energy_within(fe, previous, tol)
+            stationary = objective_ok & (delta <= tol.delta)
             reason = jnp.where(invalid, Reason.OBJECTIVE_NONFINITE,
                                jnp.where(stationary, Reason.FE_STATIONARY, reason))
             retain = normal & ~invalid & ~compared
@@ -198,7 +206,7 @@ class _IterationProgram(eqx.Module):
             energy = jnp.where(defined, fe, inf)
             record_energy |= defined
 
-        return p._replace(
+        advanced = p._replace(
             state=new, reason=reason.astype(jnp.int32), count=p.count + 1,
             energy_count=p.energy_count + record_energy.astype(jnp.int32),
             deltas=p.deltas.at[p.count].set(delta),
@@ -212,12 +220,43 @@ class _IterationProgram(eqx.Module):
                                    p.phase, p.count + 1),
         )
 
+        def certify():
+            error, same_support = fixed_point_error(self.tables, s, new)
+            failed = ~normal | ~jnp.isfinite(error)
+            if not self.is_max:
+                failed |= invalid
+            # The raw step size triggers a probe. Only the gauge-invariant
+            # residual, support and objective certify the undamped update.
+            certified = objective_ok & same_support & (error <= tol.delta)
+            cause = jnp.where(~jnp.isfinite(error), Reason.UPDATE_NONFINITE, reason)
+            retry = jnp.where(certified, p.reason, Reason.RUNNING)
+            mismatch = jnp.where(same_support, error, inf)
+            if not self.is_max:
+                mismatch = jnp.where(same_support & (error <= tol.delta) & ~objective_ok,
+                                     difference, mismatch)
+            return p._replace(
+                reason=jnp.where(failed, cause, retry).astype(jnp.int32),
+                residual=jnp.where(failed, inf, jnp.where(certified, p.residual, mismatch)),
+                comparison=jnp.where(certified & ~failed, p.comparison, -1),
+                inner_code=code, inner_residual=advanced.inner_residual,
+                failure=record_failure(p.failure, facts[0] if facts else empty_failure(),
+                                       FailurePhase.CERTIFICATION, p.count),
+            )
+
+        return jax.lax.cond(checking, certify, lambda: advanced), stationary & ~checking
+
     def _phase(self, p, tol, damp, harden, budget):
         stop = p.count + budget
-        return jax.lax.while_loop(
-            lambda current: (current.reason == Reason.RUNNING) & (current.count < stop),
-            partial(self._advance, damp=damp, harden=harden, tol=tol), p,
+
+        def active(carry):
+            current, checking = carry
+            return checking | ((current.reason == Reason.RUNNING) & (current.count < stop))
+
+        result, _ = jax.lax.while_loop(
+            active, partial(self._advance, damp=damp, harden=harden, tol=tol),
+            (p, jnp.asarray(False)),
         )
+        return result
 
     def _hard(self, p, tol, damp, budget):
         enter = ((p.reason == Reason.RUNNING) | (p.reason == Reason.FE_STATIONARY)
@@ -288,7 +327,7 @@ class CompiledIteration:
             support = jax.tree_util.Partial(iteration_support, engine.tables)
         self.program = _IterationProgram(
             step, prime, override_energy or jax.tree_util.Partial(_evaluate_state, energy),
-            support, self.is_max, self.allow_undefined,
+            support, self.is_max, self.allow_undefined, engine.tables,
         )
 
     def _certified(self, p, *, batched, params=None):
@@ -307,8 +346,9 @@ class CompiledIteration:
 
     def _execute(self, state, tol, damp, n_iters, harden_last, *, batched):
         params = state.params
-        if isinstance(params, ReservedParameters):
-            state = _replace(state, params=params.banks)
+        operands = sweep_parameters(state)
+        if operands is not params:
+            state = _replace(state, params=operands)
         run = self.program._batch if batched else self.program._single
         defer = self.is_max and 0 < harden_last < n_iters and bool(tol.delta != -np.inf)
         p = run(state, tol, damp, n_iters=n_iters, harden_last=harden_last, defer_hard=defer)
@@ -320,7 +360,7 @@ class CompiledIteration:
             reason, residual = self._certified(p._replace(reason=facts.reason, residual=facts.residual),
                                                batched=batched, params=params)
             facts = facts._replace(reason=reason, residual=residual)
-        return (_replace(p.state, params=params) if isinstance(params, ReservedParameters) else p.state), facts
+        return (_replace(p.state, params=params) if operands is not params else p.state), facts
 
     def run_single(self, state, *, n_iters, damp, harden_last, tol):
         state, facts = self._execute(state, tolerance(state.messages.dtype, tol), damp,

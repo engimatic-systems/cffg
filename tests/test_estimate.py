@@ -26,7 +26,7 @@ def test_analytic_memory_is_exact():
         name: int(getattr(state, name).nbytes)
         for name in (
             "messages", "g_eta", "g_lam", "g_obs", "g_mask",
-            "ef_eta", "ef_obs", "ef_mask",
+            "ef_eta", "ef_obs", "ef_mask", "clamp_mask", "clamp_evidence",
         )
     }
     assert est.arena_bytes == actual

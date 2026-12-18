@@ -22,7 +22,7 @@ flowchart LR
 |---|---|---|---|
 | **Tier-1 Contract & Studio Parity** | `DELTA` hardening parity, Studio wire rename & partial-resize learner safety, planning option admission | `ct1r-renn`, `ct1r-42zq`, `ct1r-ksai`, `ct1r-ul0i` | 🚧 Ready |
 | **Certified Tree MAP** | Exact log-zero assignment scoring, constrained-tree Viterbi traceback, solver-independent optimality check | `ctmr-yxun`, `ctmr-rrvx`, `ctmr-wqr8` | 🚧 Ready |
-| **In-Graph Gaussian Interval EP** | Serializable scalar interval factor, damping-safe EP moments, nonlinear/hybrid/Colony composition, rolling & Studio support | `cgir-zmb5`, `cgir-01n4`, `cgir-9sok`, `cgir-a7rb` | 🚧 Blocked on `cff-94mg` |
+| **In-Graph Gaussian Interval EP** | Serializable scalar interval factor, damping-safe EP moments, nonlinear/hybrid/Colony composition, rolling & Studio support | `cgir-zmb5`, `cgir-01n4`, `cgir-9sok`, `cgir-a7rb` | 🚧 `cgir-zmb5` ready |
 | **Hybrid Partial-Goal Planning** | Rank-loss diagnostics, shared-subspace backward Gaussian mixtures, rolling learned-dynamics planning, Studio objective view | `chgr-blty`, `chgr-m5hj`, `chgr-g6k8`, `chgr-6xdy`, `chgr-2y37`, `chgr-tnds` | 🚧 Ready |
 
 ---
@@ -34,8 +34,8 @@ Wave 1 unifies solver truthfulness, online dynamics adaptation, and learner port
 | Ticket | Cohesive Track | Unlocks | Status |
 |---|---|---|---|
 | `cff-czln` | **Fast-Track Contract Repairs** | Explicit `JOINT` vs. `MEAN_FIELD` rolling boundary guard, schema-driven goal rollover lookup, $O(1)$ `move_steps=0` particle checkpoints, stabilized $4,096+$ tick `Hierarchy` recurrence, lossless `FactorAxisMap.permute` | 🚧 Ready |
-| `cff-94mg` | **Solver Residuals, Clamps & Masks** | Pre-damping fixed-point residual gate (`0 <= damp < 1`), persistent fixed-shape `EngineState` decimation clamps (`INFEASIBLE_PROVEN` vs. `SEARCH_FAILED`), mask-honest `rslds_fit`, direct `DATA` on `gaussian_mixture*` | 🚧 Ready |
-| `cff-0a1g` | **Hidden-Regime & Nonlinear Rolling** | Inferred hidden-regime IMM Gaussian mixture carry in `HybridRollingAgent`, closed-loop nonlinear/neural rolling transitions & bundle restore | 🚧 Blocked on `cff-czln`, `cff-94mg` |
+| `cff-94mg` | **Solver Residuals, Clamps & Masks** | Pre-damping fixed-point residual gate (`0 <= damp < 1`), persistent fixed-shape `EngineState` decimation clamps (`INFEASIBLE_PROVEN` vs. `SEARCH_FAILED`), mask-honest `rslds_fit`, direct `DATA` on `gaussian_mixture*` | ✅ Implemented |
+| `cff-0a1g` | **Hidden-Regime & Nonlinear Rolling** | Inferred hidden-regime IMM Gaussian mixture carry in `HybridRollingAgent`, closed-loop nonlinear/neural rolling transitions & bundle restore | 🚧 Blocked on `cff-czln` |
 | `cff-tn98` | **Port Motor Learning & Online Adam** | Input-port `DATA` conditioning + MNIW `[A, B, b, Q]` ownership on `gaussian_affine`, `Gamma`/`Beta`/precision `Learnables` adapters, streaming `MeanTrainer.step_online()` | 🚧 Ready |
 | `cff-zndo` | **Portable Plate-Scoped `Learnables`** | Automatic `Bundle.learnables` ingestion in `RollingAgent` & `Colony`, `ScopedAddress` $O(1)$ tied plate manifests, explicit `old_to_new` private sensor resize maps | 🚧 Ready |
 | `cff-ic9i` | **End-to-End "Adaptive Robot" Gate** | Coupled hidden regime + online `gaussian_affine` motor learning + EP actuator bounds + partial goals + intermittent sensor dropouts + checkpoint intervention replay | 🚧 Milestone Gate |
@@ -69,7 +69,7 @@ Wave 1 unifies solver truthfulness, online dynamics adaptation, and learner port
 
 | Joint | Design Rule |
 |---|---|
-| **Undamped Residual First** | `Engine.run` and `Colony.run` check $\|\mathcal{T}(\mu) - \mu\|_\infty$ before iterative box EP or loopy interior GFE land. |
+| **Undamped Residual First** | `Engine.run` and `Colony.run` verify the normalized undamped map and exact support on returned candidates. |
 | **One `FactorAxisMap`** | Studio parent permutation and structure-learning state edits share one port-to-axis registry in `cffg.core`. |
 | **Port-Conditioned Controls** | Applied actions enter `gaussian_affine` as port `DATA`, never by mutating `b <- b + B @ u` over `Learnables`. |
 | **Logical `ScopedAddress`** | `Learnables` keys by `(plate_path, factor_template, role)`, eliminating $O(N)$ tied-plate JSON bloat and surviving resizes. |

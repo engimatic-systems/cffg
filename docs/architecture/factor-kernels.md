@@ -106,7 +106,7 @@ The scorer reads only DATA slots for external evidence. Vacuous ports add no cos
 | Result | Meaning |
 |---|---|
 | Finite `energy` | Sum of negative live log potentials in nats. No magnitude threshold applies. |
-| Positive infinity | `rejected_factors` names failed indicators and exact zeros. `conflicting_data` names violated observations. A different tuple can still be feasible. |
+| Positive infinity | `rejected_factors` names failed indicators and exact zeros. `conflicting_data` names violated observations and `conflicting_clamps` names violated decimation choices. A different tuple can still be feasible. |
 | NaN | Invalid arithmetic takes precedence over rejection. `factor_energies` retains the individual contributions. |
 
 `Engine.objective(state)` scores the decoded labels through the same contract.

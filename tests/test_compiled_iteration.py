@@ -1,6 +1,7 @@
 """Compare compiled stopping with the pre-existing host iteration controller."""
 
 from dataclasses import replace
+from functools import partial
 
 import jax
 import jax.numpy as jnp
@@ -219,9 +220,102 @@ def test_ordinary_iteration_keeps_exact_heterogeneous_arena_bytes():
         "g_eta": 2 * (low_width + high_dim) * item_size,
         "g_lam": 2 * (low_width + high_dim**2) * item_size,
         "g_obs": 0, "g_mask": 0, "ef_eta": 0, "ef_obs": 0, "ef_mask": 0,
+        "clamp_mask": 2 * (low_width * 2 + high_card),
+        "clamp_evidence": 2 * (low_width * 2 + high_card),
     }
     assert modeled_bytes == expected_bytes
-    assert sum(expected_bytes.values()) == 10_752
+    assert sum(expected_bytes.values()) == 11_392
     for state in (initial, result.state):
         assert {field: getattr(state, field).nbytes for field in expected_bytes} == expected_bytes
         assert all(np.isfinite(value).all() for value in jax.tree.leaves(state))
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_undamped_certificate_is_member_local_and_preserves_support(dtype):
+    with jax.enable_x64(dtype == np.float64):
+        eps = np.finfo(dtype).eps
+        damp = 1 - eps
+        for order in ((0, 1, 2), (2, 0, 1)):
+            colony = Colony(schedule="flood")
+            template = unit_categorical()
+            priors = (np.full(3, 1/3), np.array([.1, .8, .1]), np.array([0., .8, .2]))
+            ids = {i: colony.spawn(template, {"p": priors[i].astype(dtype)}) for i in order}
+            engine = next(iter(colony.engines.values()))
+            initial = colony.instances[ids[1]].state
+            expected = host(engine, initial, 4, damp=damp, tol=64*eps)
+            results = colony.run(4, damp=damp, tol=64*eps)
+            assert results[ids[0]].status is RunStatus.CONVERGED
+            slow = results[ids[1]]
+            assert slow.status is expected.status is RunStatus.BUDGET_EXHAUSTED
+            assert slow.message_deltas[-1] <= 64*eps < slow.residual
+            assert_state_equal(slow.state, expected.state)
+            sparse = results[ids[2]]
+            assert sparse.status is RunStatus.BUDGET_EXHAUSTED
+            assert engine.marginals(sparse.state)["x"][0] == 0
+            retry = colony.run(8, tol=64*eps)
+            for i in order:
+                solved = retry[ids[i]].require_converged()
+                np.testing.assert_allclose(engine.marginals(solved)["x"], priors[i], rtol=64*eps)
+
+
+@pytest.mark.parametrize("kind", ["flood", "colored", "mixed_cycle"])
+def test_small_step_cannot_certify_unchecked_successor(kind):
+    engine = Engine(program_arena(kind), schedule="flood" if kind == "flood" else "auto")
+    initial = engine.init_state()
+    # An almost frozen previous step can pass both the delta and FE tests.
+    for solve in (engine.run, partial(host, engine)):
+        outcome = solve(initial, 16, damp=1 - np.finfo(float).eps, tol=1e-6)
+        assert outcome.status is RunStatus.BUDGET_EXHAUSTED
+        assert outcome.iterations == 16
+        assert outcome.message_deltas[-1] < 1e-6
+        assert outcome.residual > 1e-6
+
+
+@pytest.mark.parametrize("bad", [-0.01, 1.0, 1.2, np.inf, np.nan])
+def test_invalid_damping_rejected_before_dispatch(bad):
+    colony = Colony()
+    iid = colony.spawn(unit_categorical(), {"p": np.full(3, 1/3)})
+    engine = next(iter(colony.engines.values()))
+    state = colony.instances[iid].state
+    for solve in (partial(engine.run, state, 0), partial(engine.step, state), partial(colony.run, 0)):
+        with pytest.raises(ValueError, match="0 <= damp < 1"):
+            solve(damp=bad)
+    assert colony.instances[iid].state is state
+    assert not colony.last_results
+
+
+@pytest.mark.parametrize("goal", [False, True])
+def test_categorical_gauge_and_raw_dirichlet_slots_in_one_certificate(goal):
+    from test_dirichlet_param_edges import _make_template
+    from test_shared_goals import mixed_goals
+    from cffg.iteration_checks import fixed_point_error
+
+    if goal:
+        template, arrays = mixed_goals()
+    else:
+        template = _make_template("matrix_cat", (3, 2), latent_parents=True)
+        arrays = {"alpha0": np.arange(1., 7.).reshape(3, 2), "d_in": np.array([.6, .4])}
+    engine = Engine(compile_template(template, arrays=arrays), schedule="flood")
+    initial = engine.init_state()
+    if not goal:
+        initial = engine.bind_data(initial, {"out": 1})
+    state = engine.run(initial, 200, tol=1e-9, outer_solver="picard").require_converged()
+    arena = engine.arena
+    plan, = arena.goal_parameter_plans if goal else arena.dirichlet_groups
+    edge = next(e for e in arena.edges.values() if not e.param_shape and e.interior)
+    indices = arena.message_indices(edge.slot0, edge.card)
+    shifted = replace(state, messages=state.messages.at[indices].add(.5))
+    assert engine.bfe(shifted) == pytest.approx(engine.bfe(state))
+    for solve in (partial(engine.run, outer_solver="picard"), partial(host, engine)):
+        result = solve(shifted, 4, damp=1 - np.finfo(float).eps, tol=1e-7)
+        assert result.status is RunStatus.CONVERGED
+    compare = jax.jit(partial(fixed_point_error, engine.tables))
+    error, same = compare(state, shifted)
+    assert same and error < 1e-12
+    for slots in (plan.prior_scatter, plan.count_scatter):
+        for slot in slots:
+            # A shift of the entire count vector is a real change, also on an alias.
+            size = plan.cardinality if goal else plan.param_size
+            update = shifted.messages.at[arena.message_indices(slot, size)].add(.25)
+            error, same = compare(state, replace(shifted, messages=update))
+            assert same and error == pytest.approx(.25)

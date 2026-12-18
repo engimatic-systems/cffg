@@ -13,6 +13,7 @@ from cffg.compiled import (
     LearnPlan,
     MemberAddress,
     Mu3Plan,
+    MixGroupPlan,
 )
 
 
@@ -23,6 +24,7 @@ class ResolvedCompileData(ImmutableRecord):
     groups: tuple[GroupPlan, ...]
     gauss_groups: tuple[GaussGroupPlan, ...]
     ef_groups: tuple[EfGroupPlan, ...]
+    mix_groups: tuple[MixGroupPlan, ...]
     constraint_groups: tuple[ConstraintPlan, ...]
     gauss_data: Mapping[str, tuple[int, int]]
     gaussian_taps: Mapping[str, int]

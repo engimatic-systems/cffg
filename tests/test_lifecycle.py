@@ -49,6 +49,8 @@ def test_public_value_aliases_and_state_fields_remain_unchanged():
         "ef_eta",
         "ef_obs",
         "ef_mask",
+        "clamp_mask",
+        "clamp_evidence",
     )
 
 
