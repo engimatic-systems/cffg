@@ -350,13 +350,22 @@ def test_tight_sibling_keeps_both_backward_directions(dtype, tight):
     precision = jnp.diag(jnp.array([tight, 1., 0.], dtype))
     noise = jnp.eye(3, dtype=dtype)
     target = jnp.array([0., 3., 0.], dtype)
-    eta, lam = jax.jit(message, static_argnames=("direction", "components"))(
-        "backward", target, precision, matrix, noise, components=2,
-    )
+    backward = jax.jit(message, static_argnames=("direction", "components"))
+    eta, lam = backward("backward", target, precision, matrix, noise, components=2)
     # Effective precisions along the sum and difference are tight/(1+tight) and 1/2.
     tol = 64 * np.finfo(dtype).eps
     np.testing.assert_allclose(lam[0], [[1.5, .5], [.5, 1.5]], rtol=tol)
     np.testing.assert_allclose(eta[0], [1.5, -1.5], rtol=tol)
+    # Correlation mixes the tight and ordinary channels in the source
+    # eigenbasis. The effective precision still has a well-conditioned limit.
+    coupling = .5 * tight**.5
+    correlated = precision.at[0, 1].set(coupling).at[1, 0].set(coupling)
+    inverse = np.array([[2., -coupling], [-coupling, 1. + tight]]) / (1.75 * tight + 2.)
+    g = np.eye(2) - inverse
+    design = np.asarray(matrix[:2])
+    eta, lam = backward("backward", target, correlated, matrix, noise, components=2)
+    np.testing.assert_allclose(lam[0], design.T @ g @ design, rtol=tol, atol=tol)
+    np.testing.assert_allclose(eta[0], design.T @ inverse @ np.asarray(target[:2]), rtol=tol, atol=tol)
     mixed = jnp.stack([matrix, matrix.at[1].set(0.)])
     evaluate = jax.jit(classify)
     assert evaluate(precision, jnp.zeros(2, dtype), mixed, False, True) == S.DROPPED_INFORMATION

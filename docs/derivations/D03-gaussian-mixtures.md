@@ -54,10 +54,11 @@ Moment-match $(m_s, C_s) = (\Lambda_b(s)^{-1}\eta_b(s), \Lambda_b(s)^{-1})$ with
 *Equilibrated subspace rank guard:* Every supported component must inform the same subspace.
 For partial output information, write $\Lambda_o = D C D = B^\top B$ using
 the square roots of the positive diagonal entries for $D$ and the resolved
-eigenchannels of $C$ for $B$. With $W_s=L L^\top$, a QR factorization of
-$[L^{-1}B^\top; I]$ gives $R^\top R = I + B W_s^{-1} B^\top$.
-The effective likelihood has generator $F=R^{-\top} B$ and precision
-$G=F^\top F$. A tight channel saturates at the process precision.
+eigenchannels of $C$ for $B$. Write $W_s=L L^\top$ and
+$S=(W_s+\Lambda_o)^{-1}W_s$. At the conditional mode the two quadratic
+residuals have generators $L^\top(I-S)$ and $B S$. Stacking them gives $F$,
+so $G=F^\top F$. This form preserves weak channels even when they correlate
+with a tight channel whose information saturates at the process precision.
 Test $F A_s$ before forming its Gram matrix, screening projection roundoff
 relative to each row and input column. For proper output information, test $A_s$
 directly. Equilibrate columns then rows and compare singular values with
