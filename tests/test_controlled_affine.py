@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from scipy.stats import multivariate_normal
 
-from cffg import Engine, RollingAgent, compile_template, conj, save_bundle
+from cffg import Engine, RollingAgent, compile_template, conj, goals as g, save_bundle
 from cffg.colony import Colony
 from cffg.core import (FactorAxisMap, GaussianFilterSpec, GaussianPlanSpec, LearnableSpec,
                        PortRole, PortSpec, Template, VariableSpec, fan_out)
@@ -182,6 +182,51 @@ def test_filter_only_motor_can_use_its_own_command_order(tmp_path):
     agent.propose({"reading": [1.]})
     agent.observe([.7, -.3], None, tick=0)
     np.testing.assert_allclose(agent.belief[0], [.8, -.2], atol=1e-10)
+
+
+@pytest.mark.parametrize("order,projected", [((1, 0), False), ((2, 0, 1), False), ((2, 0, 1), True)])
+def test_action_goal_uses_public_coordinates_for_planning_and_feedback(tmp_path, order, projected):
+    width = len(order)
+    controls = np.array([[.6, -.4, .8], [.2, .7, -.1]])[:, :width]
+    paths = [tmp_path / "plan.cffgz", tmp_path / "filter.cffgz"]
+    for path, plan in zip(paths, (True, False), strict=True):
+        t, a, prior = motor_window(plan, controls=controls)
+        learning = Learnables(Engine(compile_template(t, arrays=a)), {"dynamics": prior})
+        edit = FactorAxisMap(t).permute("u", order, a, priors=learning.initial_params)
+        engine = Engine(compile_template(edit.template, arrays=edit.arrays))
+        save_bundle(path, edit.template, edit.arrays, learnables=Learnables(engine, edit.priors))
+
+    action = g.var("act")
+    if projected:
+        h, target, cov = np.array([[2., 0., -1.]]), np.array([.6]), np.array([[.25]])
+        rule = (2 * action[0] - action[2]).near(.6).prefer(sd=.5, objective="bfe")
+    elif width == 2:
+        h, target, cov = np.eye(2), np.array([.6, -.4]), .25 * np.eye(2)
+        rule = action.near(target).prefer(sd=.5, objective="bfe")
+    else:
+        h = np.eye(width)
+        target = np.array([.6, -.4, .2])
+        cov = np.array([[.25, .08, .01], [.08, .5, .03], [.01, .03, .35]])
+        rule = action.near(target).prefer(cov=cov, objective="bfe")
+    bindings = {"act": {"role": "action", "edges": ("u",)},
+                "sensor": {"role": "predicted_observation", "data": "reading"}}
+    agent = RollingAgent.from_gaussian_bundles(*paths, bindings=bindings, goals={"trim": rule})
+    decision = agent.propose({"reading": [.9]})
+
+    # Independent joint Gaussian for the preview and the public command target.
+    design = np.vstack((controls[0], h))
+    noise = np.zeros((len(target) + 1, len(target) + 1))
+    noise[0, 0] = .8**2 + .25 + .2
+    noise[1:, 1:] = cov
+    innovation = np.r_[.9 - .2, target]
+    variance = noise + design @ design.T
+    expected = design.T @ np.linalg.solve(variance, innovation)
+    np.testing.assert_allclose(decision.command, expected, atol=1e-9)
+    assert decision.free_energy == pytest.approx(-multivariate_normal.logpdf(innovation, cov=variance))
+    applied = np.array([-.3, .2, .6])[:width]
+    agent.observe(applied, {"sensor": [.1]}, tick=0)
+    delta = h @ applied - target
+    assert agent.goal_records["trim"]["log_weight"] == pytest.approx(-.5 * delta @ np.linalg.solve(cov, delta))
 
 
 def test_motor_port_requires_the_same_command_names(tmp_path):

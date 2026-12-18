@@ -144,9 +144,16 @@ member writes:
 For affine control ports, the planner defines public command order. The filter names
 commands in its local DATA order. The agent matches these names when binding the
 applied action, keeping proposals, feedback and checkpoints in public order.
+
 When the windows share learned action parameters, the physical command order
 must also agree because the planner reads those arrays directly. Apply the
 same axis permutation to both windows, including their priors and posteriors.
+
+Continuous action goals require a full command edge. The planner maps the
+public target and covariance to physical coordinates using `GaussianPlanSpec.indices`.
+For projected goals it reorders the projection columns instead. Equality copies
+and tied action axes use the same map. Executed goal scores use the supplied
+command in public order.
 
 Planning with preview at tick $t$ stages an idempotent pending proposal (either raising
 with diagnostics or holding the last *applied* command on solve failure). Committing

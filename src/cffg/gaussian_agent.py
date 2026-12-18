@@ -223,8 +223,7 @@ class GaussianRollingAgent:
                                          for goal in self._goals.values())):
                 width = len(self._p.commands)
                 edges = self._bindings.fields[self._bindings.action]["edges"]
-                if (self._p.indices != tuple(range(width))
-                        or any(plan.template.variables[edge].dim != width for edge in edges)):
+                if any(plan.template.variables[edge].dim != width for edge in edges):
                     raise ValueError("a planned continuous action goal needs the full command edge")
             self._goal_program = RollingGoals(
                 plan.template, plan.arrays, self._bindings, self._goals, monitors,
