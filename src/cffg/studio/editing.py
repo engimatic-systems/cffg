@@ -11,7 +11,7 @@ import numpy as np
 
 from cffg import Engine, compile_template, inits
 from cffg.core.edits import action_from_dict
-from cffg.core.factor_axes import FactorAxisMap, permute_metadata
+from cffg.core.factor_axes import FactorAxisMap, permute_metadata, remap_gaussian_coordinates
 from cffg.core.plate_grid import PlateGrid
 from cffg.core.plates import _prefix
 from cffg.core.scoped_address import ScopedAddress
@@ -206,7 +206,7 @@ def _permute(d, variable, mapping):
     arena = compile_template(edit.template, arrays=edit.arrays)
     if learning is not None:
         learning = Learnables.from_persistent_state(Engine(arena), edit.priors, edit.posteriors)
-    d.template.agent = edit.template.agent
+    d.template = edit.template
     d.arrays, d.learning = edit.arrays, learning
     for scope, changes in metadata:
         scope.update(changes)
@@ -255,6 +255,13 @@ def resize(d, c):
     axes = d.meta.get("axes", {})
     axis = axes.get(v.name)
     names, bindings = dependencies(t, v.name, axes)
+    if v.dim:
+        for factor in t.factors.values():
+            bounds = factor.param_blobs.get("bounds")
+            if any(n in names for n, _ in bindings.get(bounds, ())):
+                raise ValueError(f"cannot resize shared interval endpoints {bounds!r}")
+        order = mapping if policy == "map" else range(size)
+        t = d.template = remap_gaussian_coordinates(t, names, order)
     for n in names:
         t.variables[n] = replace(
             t.variables[n], **{"dim" if v.dim else "cardinality": size}
@@ -425,8 +432,7 @@ def apply_fragment(d, command, actor, base):
             pending.append(c)
     if pending:
         _edit_copies(staged, name, pending, actor, base)
-    d.template.plates[name] = staged.template.plates[name]
-    d.template.agent = staged.template.agent
+    d.template = staged.template
     d.arrays, d.learning = staged.arrays, staged.learning
     for key in ("observations", "labels", "scopes"):
         if key in staged.meta:
@@ -482,8 +488,8 @@ def _edit_copies(d, name, commands, actor, base):
 def apply_commands(d, commands, actor, base):
     if not 1 <= len(commands) <= 256:
         raise ValueError("A transaction needs 1–256 commands")
-    t = d.template
     for index, c in enumerate(commands):
+        t = d.template
         try:
             op = c["action"]
             if op == "edit_plate":

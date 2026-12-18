@@ -54,6 +54,11 @@ Covariances move on both axes, and categorical DATA values use the inverse map.
 An ordinal noisy-max output has a fixed order. Unsupported factors fail before publication.
 Changing dimension or splitting states follows the separate resize path.
 
+A Gaussian coordinate map moves each interval restriction and planned action
+index with its input component, including when the vector grows. Remove or
+retarget a restriction before dropping its component. A bounds array and a
+range DATA port always keep their lower and upper endpoints in that order.
+
 For compact plates, the editor uses the expanded wiring to find every consumer
 and returns the original compact structure. A scoped variable selects the same
 coordinate order in every copy. The edit moves each shared parameter once,

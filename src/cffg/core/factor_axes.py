@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from cffg.core.gaussian_agent import GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
-from cffg.core.ir import AgentSpec, Template
+from cffg.core.ir import GAUSSIAN_INTERVAL_TYPES, AgentSpec, Template
 from cffg.core.plate_grid import PlateGrid
 from cffg.core.plates import _prefix, expand_plates
 
@@ -43,6 +43,45 @@ class PermutedGraph:
     observations: dict
     labels: dict
     affected_variables: frozenset[str]
+
+
+def remap_gaussian_coordinates(template, names, order):
+    """Move serialized coordinate references with retained Gaussian components.
+
+    The order lists old indices at new positions. A new component (None)
+    cannot take over an existing restriction or command.
+    """
+    positions = {old: new for new, old in enumerate(order) if old is not None}
+
+    def position(old, owner):
+        if old not in positions:
+            raise ValueError(f"cannot remove coordinate {old} referenced by {owner!r}")
+        return positions[old]
+
+    def remap(t, prefix):
+        factors = dict(t.factors)
+        for name, factor in t.factors.items():
+            if factor.type not in GAUSSIAN_INTERVAL_TYPES:
+                continue
+            if (factor.type == "gaussian_range" and prefix + factor.edges["out"] in names
+                    and tuple(order) != (0, 1)):
+                raise ValueError(f"{prefix + name!r} requires fixed lower and upper DATA endpoints")
+            if prefix + factor.edges["in"] in names:
+                index = position(factor.interval_coordinate, prefix + name)
+                factors[name] = replace(factor, interval_coordinate=index)
+        plates = {}
+        for name, plate in t.plates.items():
+            # All copies of a compact variable share one coordinate convention.
+            copy = prefix + _prefix(name, (0,) * len(plate.dims)) + "/"
+            plates[name] = replace(plate, fragment=remap(plate.fragment, copy))
+        return replace(t, factors=factors, plates=plates)
+
+    result = remap(template, "")
+    agent = result.agent
+    if isinstance(agent, GaussianPlanSpec) and agent.action in names:
+        indices = tuple(position(i, agent.action) for i in agent.indices)
+        result.agent = replace(agent, indices=indices)
+    return result
 
 
 def permute_metadata(template, names, order, observations, labels):
@@ -143,6 +182,12 @@ class FactorAxisMap:
             if factor.type == "equality":
                 self.links["equality", factor.name].update(factor.edges.values())
                 continue
+            if factor.type in GAUSSIAN_INTERVAL_TYPES:
+                # Bounds have a fixed endpoint axis with no variable blocks.
+                # A conflicting use of this same blob must still be detected.
+                for blob in factor.param_blobs.values():
+                    self.uses[blob].add(((),))
+                continue
             if factor.type == "dirichlet":
                 # Its counts take their axes from the consuming likelihood below.
                 continue
@@ -233,7 +278,7 @@ class FactorAxisMap:
                 pending.extend(adjacent[name] - seen)
         return seen
 
-    def _agent(self, names, order, inverse, arrays):
+    def _agent(self, names, order, arrays):
         t, agent = self._flat, self.template.agent
         if agent is None or isinstance(agent, AgentSpec):
             return agent
@@ -241,8 +286,6 @@ class FactorAxisMap:
             agent = replace(agent, coordinates=tuple(agent.coordinates[i] for i in order))
         if isinstance(agent, GaussianFilterSpec) and t.factors[agent.transition].edges["out"] in names:
             arrays[agent.control_matrix] = np.take(arrays[agent.control_matrix], order, axis=0)
-        if isinstance(agent, GaussianPlanSpec) and agent.action in names:
-            agent = replace(agent, indices=tuple(int(inverse[i]) for i in agent.indices))
         if isinstance(agent, (HybridPlanSpec, HybridFilterSpec)):
             edge = agent.action if isinstance(agent, HybridPlanSpec) else t.ports[agent.selector_port].variable
             if edge in names:
@@ -264,7 +307,6 @@ class FactorAxisMap:
                             for i in order) or sorted(order) != list(range(size))):
             raise ValueError("expected a bijection of the variable coordinates")
         names = self.connected(variable)
-        inverse = np.argsort(order)
         for factor, edges in self.unsupported.items():
             if edges & names:
                 raise ValueError(f"unmapped factor {factor!r} touches the permuted domain")
@@ -298,8 +340,9 @@ class FactorAxisMap:
         for factor in self.unsupported:
             if changed.keys() & t.factors[factor].param_blobs.values():
                 raise ValueError(f"unmapped factor {factor!r} shares a permuted parameter")
-        agent = self._agent(names, order, inverse, staged)
+        agent = self._agent(names, order, staged)
         affected = names.union(alias for alias, edge in self._aliases.items() if edge in names)
+        template = remap_gaussian_coordinates(replace(self.template, agent=agent), affected, order)
         data, labels = permute_metadata(t, affected, order, observations, labels)
 
         def learning(records):
@@ -315,5 +358,5 @@ class FactorAxisMap:
                     updated[name] = _posterior(record, axes)
             return updated
 
-        return PermutedGraph(replace(self.template, agent=agent), staged, learning(priors),
+        return PermutedGraph(template, staged, learning(priors),
                              learning(posteriors), data, labels, frozenset(affected))

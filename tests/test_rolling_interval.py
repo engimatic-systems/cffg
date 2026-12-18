@@ -189,3 +189,82 @@ def test_long_range_stream_with_tail_and_missing_readings(tmp_path, example, x64
                 assert reading[0] <= m[0] <= reading[1]
             np.linalg.cholesky(cov)
         assert agent.learnables.params["sensor"]["nu"] == 4
+
+
+def _map_coordinates(doc, name, mapping, plate=None):
+    from cffg.studio.editing import apply_commands
+
+    command = dict(action="resize_variable", name=name, size=len(mapping),
+                   policy="map", mapping=mapping)
+    if plate is not None:
+        command = dict(action="edit_plate", plate=plate, commands=[command])
+    apply_commands(doc, [command], "tester", "")
+
+
+def test_interval_permutation_moves_all_projected_inputs_and_preserves_endpoints(example):
+    from cffg.core import FactorAxisMap
+    from cffg.studio.models import Document
+
+    t, arrays = example["window"](True)
+    readings = {"forecast": [.25, 1.]}
+    edit = FactorAxisMap(t).permute("controls", [1, 0], arrays, observations=readings)
+    assert edit.observations == readings
+    assert t.factors["bound"].interval_coordinate == 1
+    doc = Document(t, dict(arrays), meta={"observations": readings})
+    _map_coordinates(doc, "controls", [1, 0])
+    loaded = Document.load(doc.certify(), doc.meta)
+    for name, coordinate in (("bound", 0), ("forecast", 1), ("goal_box", 1)):
+        assert edit.template.factors[name].interval_coordinate == coordinate
+        assert loaded.template.factors[name].interval_coordinate == coordinate
+    assert loaded.meta["observations"] == readings
+    for name in ("target", "box"):
+        np.testing.assert_equal(loaded.arrays[name], arrays[name])
+    _map_coordinates(loaded, "controls", [1, 0])
+    for name in arrays:
+        np.testing.assert_equal(loaded.arrays[name], arrays[name])
+    _map_coordinates(loaded, "state", [1, 0])
+    plan = Document.load(loaded.certify()).template
+    assert plan.factors["limit0"].interval_coordinate == plan.agent.indices[0] == 0
+    with pytest.raises(ValueError, match="endpoint"):
+        _map_coordinates(loaded, "forecast", [1, 0])
+
+
+def test_interval_growth_keeps_the_bound_on_the_same_physical_coordinate():
+    from scipy.special import ndtr
+    from cffg.studio.models import Document
+    from test_gaussian_interval import interval_model
+
+    t, arrays = interval_model(bounds=(0., 1.))
+    arrays["b"] = np.array([2.5, .2])
+    doc = Document(t, dict(arrays))
+    _map_coordinates(doc, "controls", [1, 0, None])
+    loaded = Document.load(doc.certify())
+    assert loaded.template.factors["bound"].interval_coordinate == 0
+    np.testing.assert_equal(loaded.arrays["box"], [0., 1.])
+    np.testing.assert_equal(loaded.arrays["b"], [.2, 2.5, 0.])
+    e = Engine(compile_template(loaded.template, arrays=loaded.arrays))
+    state = e.run(e.init_state(), 30, tol=1e-7).require_converged()
+    expected = -np.log(ndtr(.8 / np.sqrt(1.25)) - ndtr(-.2 / np.sqrt(1.25)))
+    np.testing.assert_allclose(e.bfe(state), expected, atol=1e-7)
+    with pytest.raises(ValueError, match="bound"):
+        _map_coordinates(loaded, "controls", [1, 2])
+    assert loaded.template.variables["controls"].dim == 3
+    np.testing.assert_equal(loaded.arrays["b"], [.2, 2.5, 0.])
+
+
+def test_plate_permutation_moves_host_and_sibling_interval_coordinates():
+    from cffg.core import PlateSpec
+    from cffg.studio.models import Document
+    from test_gaussian_interval import interval_model
+
+    host, arrays = interval_model(bounds=(0., 1.))
+    for name in ("left", "right"):
+        fragment, _ = interval_model(bounds=(0., 1.))
+        host.plates[name] = PlateSpec(fragment, (2,))
+    doc = Document(host, dict(arrays))
+    _map_coordinates(doc, "controls", [1, 0], plate="left")
+    loaded = Document.load(doc.certify())
+    for t in (loaded.template, *(p.fragment for p in loaded.template.plates.values())):
+        assert t.factors["bound"].interval_coordinate == 0
+    np.testing.assert_equal(loaded.arrays["A"], arrays["A"][[1, 0]])
+    np.testing.assert_equal(loaded.arrays["box"], [0., 1.])
