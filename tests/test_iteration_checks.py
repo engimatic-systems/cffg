@@ -180,6 +180,49 @@ def test_max_stationarity_certifies_the_host_probability_tie(harden):
             np.testing.assert_array_equal(result.state.messages, candidate.messages)
 
 
+def test_assignment_separates_clamps_from_invalid_and_conflicting_data():
+    from cffg.csp import clamp_edge
+
+    engine = _constraint_engine("exactly_k", (2, 2), 1, semiring="max")
+    state = clamp_edge(engine, engine.init_state(), "x0", 0)
+    candidate = {"x0": 1, "x1": 0}
+    score = engine.score_assignment(state, candidate)
+    assert score.conflicting_clamps == ("x0",) and not score.conflicting_data
+    assert score.energy == np.inf
+
+    state = engine.bind_data(state, {"x0": 0, "x1": 0})
+    start = engine.arena.message_starts[engine.arena.data_slots["x1"]]
+    state = _replace(state, messages=state.messages.at[start + 1].set(np.nan))
+    score = engine.score_assignment(state, candidate)
+    assert score.conflicting_clamps == score.conflicting_data == ("x0",)
+    assert score.invalid_data == ("x1",)
+    assert np.isnan(score.energy)
+
+
+@pytest.mark.parametrize("x64", (False, True))
+def test_invalid_data_takes_precedence_over_rejected_tuple(x64):
+    with jax.enable_x64(x64):
+        engine = _constraint_engine("exactly_k", (2, 2), 1, semiring="max")
+        labels = {"x0": 0, "x1": 1}
+        state = engine.bind_data(engine.init_state(), labels)
+        start = engine.arena.message_starts[engine.arena.data_slots["x0"]]
+        for value in (np.nan, np.inf):
+            for label in (0, 1):
+                corrupt = _replace(state, messages=state.messages.at[start + label].set(value))
+                for candidate in (labels, dict(labels, x1=0)):
+                    score = engine.score_assignment(corrupt, candidate)
+                    assert np.isnan(score.energy)
+                    assert score.invalid_data == ("x0",)
+                assert score.rejected_factors == ("constraint",)
+                assert score.conflicting_data == ("x1",)
+
+        for zero in (NEG, -np.inf):
+            excluded = _replace(state, messages=state.messages.at[start].set(zero))
+            score = engine.score_assignment(excluded, labels)
+            assert score.energy == np.inf and score.conflicting_data == ("x0",)
+            assert score.invalid_data == ()
+
+
 @pytest.mark.parametrize("kind,payload", [
     ("alldifferent", None), ("exactly_k", 1), ("at_most_k", 1), ("table", [[0, 1]]),
 ])

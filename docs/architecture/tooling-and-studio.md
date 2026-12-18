@@ -54,6 +54,15 @@ Covariances move on both axes, and categorical DATA values use the inverse map.
 An ordinal noisy-max output has a fixed order. Unsupported factors fail before publication.
 Changing dimension or splitting states follows the separate resize path.
 
+For compact plates, the editor uses the expanded wiring to find every consumer
+and returns the original compact structure. A scoped variable selects the same
+coordinate order in every copy. The edit moves each shared parameter once,
+reorders each private array independently, and carries the order through host
+and sibling factors tied to those parameters. Bound observations use the
+concrete port name (for example, `pix/0/read`). Labels may name the variable
+or its port. Studio stages these changes together with priors and posteriors
+before publishing a plate edit or accepting a proposal.
+
 ### Git-Backed Library, Sidecars, and Camera Tours (`cffg.studio.library.Library`)
 
 - **Atomic model revisions**: Publishes fully staged Git trees via conditional updates to a
