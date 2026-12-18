@@ -15,8 +15,10 @@ The Gaussian producer tests rank on the generator before forming a rounded Gram
 matrix. Exact-zero selector entries cannot affect the test. A missing observation
 or an empty output cavity is neutral. An informative cavity may also be constant
 in the state when its information annihilates every live transition.
-A linear term outside the propagated precision range gives
-`dropped_linear_term`, even if the output precision is zero.
+A pivoted QR preserves the source rank through process noise. The final check
+uses the same noise-adjusted linear term as the message. A tilt outside the
+propagated precision range gives `dropped_linear_term`, even if the output
+precision is zero.
 
 For a common nonzero range, `mixture_subspace.common_subspace` constructs a
 shared coordinate system. It scales columns across all live transitions,
