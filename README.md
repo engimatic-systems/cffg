@@ -45,7 +45,9 @@ print(posterior, energy, engine.objective_contract)
 ```
 <!-- executable-quickstart:end -->
 
-`Engine.run` propagates shared partial directions through switching dynamics. The [D3 comparison](docs/derivations/D03-gaussian-mixtures.md) separates action error from energy error. Check `result.require_converged()` before acting. If a linear mixture discards informative directions at stationarity, `RunStatus.UNSUPPORTED` identifies the factor and backward phase in `result.failure`.
+`Engine.run` propagates shared partial directions through switching dynamics. The [D3 comparison](docs/derivations/D03-gaussian-mixtures.md) separates action error from energy error.
+
+Call `result.require_converged()` before acting. If a linear mixture discards information at stationarity, the result reports `RunStatus.UNSUPPORTED` and identifies the factor and backward phase in `result.failure`.
 
 Run `uv run python examples/rolling_interval.py /tmp/bounded` for two control windows with a box goal, actuator limits, range evidence and a learned sensor. Import the saved plan into Studio with `{"forecast":[0.4,1.0]}` to inspect the same initial decision.
 
