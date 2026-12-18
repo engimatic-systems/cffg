@@ -41,11 +41,17 @@ def fixed_point_error(tables, before, proposal):
 
         difference = normalized(left, live) - normalized(right, next_live)
         error = jnp.maximum(error, jnp.max(jnp.abs(difference)))
-    fields = ("g_eta", "g_lam", "ef_eta")
-    if arena.dirichlet_groups:
-        # Count slots share the flat buffer but have no categorical gauge.
-        fields += ("messages",)
-    for field in fields:
+    # Only concentration and count slots lack a categorical gauge. Include
+    # every alias of a shared goal, ignoring reserved discard addresses.
+    parameters = [(g, g.param_size) for g in arena.dirichlet_groups]
+    parameters.extend((p, p.cardinality) for p in arena.goal_parameter_plans)
+    for plan, width in parameters:
+        for slots in (plan.prior_scatter, plan.count_scatter):
+            indices = arena.message_indices(slots, width)
+            left = before.messages.at[indices].get(mode="fill", fill_value=0.)
+            right = proposal.messages.at[indices].get(mode="fill", fill_value=0.)
+            error = jnp.maximum(error, jnp.max(jnp.abs(right - left)))
+    for field in ("g_eta", "g_lam", "ef_eta"):
         old = getattr(before, field)
         if old.size:
             error = jnp.maximum(error, jnp.max(jnp.abs(getattr(proposal, field) - old)))
