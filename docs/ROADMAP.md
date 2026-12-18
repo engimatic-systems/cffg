@@ -22,7 +22,7 @@ flowchart LR
 |---|---|---|---|
 | **Tier-1 Contract & Studio Parity** | `DELTA` hardening parity, Studio wire rename & partial-resize learner safety, planning option admission | `ct1r-renn`, `ct1r-42zq`, `ct1r-ksai`, `ct1r-ul0i` | 🚧 Ready |
 | **Certified Tree MAP** | Exact log-zero assignment scoring, constrained-tree Viterbi traceback, solver-independent optimality check | `ctmr-yxun`, `ctmr-rrvx`, `ctmr-wqr8` | 🚧 Ready |
-| **In-Graph Gaussian Interval EP** | Serializable scalar interval factor, damping-safe EP moments, nonlinear/hybrid/Colony composition, rolling & Studio support | `cgir-d7lm`, `cgir-zmb5`, `cgir-01n4`, `cgir-9sok`, `cgir-a7rb` | 🚧 Ready |
+| **In-Graph Gaussian Interval EP** | Serializable scalar interval factor, damping-safe EP moments, nonlinear/hybrid/Colony composition, rolling & Studio support | `cgir-zmb5`, `cgir-01n4`, `cgir-9sok`, `cgir-a7rb` | 🚧 Blocked on `cff-94mg` |
 | **Hybrid Partial-Goal Planning** | Rank-loss diagnostics, shared-subspace backward Gaussian mixtures, rolling learned-dynamics planning, Studio objective view | `chgr-blty`, `chgr-m5hj`, `chgr-g6k8`, `chgr-6xdy`, `chgr-2y37`, `chgr-tnds` | 🚧 Ready |
 
 ---
