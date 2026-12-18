@@ -65,6 +65,8 @@ class IntervalSupport:
         """One active site per coordinate. Leave each density constant on its node."""
         if not self.overlaps:
             return state
+        from cffg.reserved_parameters import ReservedParameters
+
         raw = list(self._pairs(arena, state))
         effective = list(raw)
         for first, *rest in self.overlaps:
@@ -78,6 +80,8 @@ class IntervalSupport:
         for (paths, _), pair in zip(self.groups, effective, strict=True):
             params[paths["intersection"]] = pair
             params[paths["combined"]] = jnp.ones_like(params[paths["combined"]])
+        if isinstance(state.params, ReservedParameters):
+            params = ReservedParameters.pack(params, state.params.rows)
         return _replace(state, params=params)
 
     def empty(self, arena, state):
