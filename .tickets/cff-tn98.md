@@ -1,6 +1,6 @@
 ---
 id: cff-tn98
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-14T21:50:53Z
@@ -76,3 +76,9 @@ Resolved both #320 findings. 90ab15c5 maps public commands by name into the affi
 **2026-12-18T22:30:24Z**
 
 Second review of #320. Check shared action parameter axes before any raw writes, even for symmetric priors and tied or equality-linked motor edges. Preserve independent control-port ordering for unshared dynamics. Lower full-width action goals in public command order, including covariance and projected targets. Keep partial command views ineligible. Learnable or checkpoint and factor/rule paths cover ordinary versus goal layouts, filter feedback, restart and native BFE. No change to message equations or stochastic behavior.
+
+**2026-12-18T22:48:09Z**
+
+Second review resolved. 90d3cb23 checks the physical order of shared command axes across equality and tied parameters. A symmetric prior no longer hides mismatched layouts. Filter-only learning can still use independent command order. 1caf5eea maps full action goals, covariance and projected columns for planning while preserving public feedback. Commands and BFE agree with dense Gaussian conditioning. A delayed goal and pending restart matched over three ticks in both precisions.
+
+Passed 23 focused checks including slow cases, 66 related cases and all 3,797 dashboard tests at 1caf5eea. Documentation, hygiene and dependency checks passed. Four workers took 691.340 s versus the 600 s target. The longest online trainer case took 26.071 s and the seven new tests totalled 10.281 case seconds. Runtime follow-up cff-o339. The receipt is ~/agent-share/cffg-320-1caf5eea-test-suite-runtimes.json to avoid conflicts with #321. Ready for re-review.
