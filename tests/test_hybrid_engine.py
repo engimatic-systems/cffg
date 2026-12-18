@@ -245,6 +245,57 @@ def test_observed_linear_mixture_vacuous_input_retains_jacobian():
     np.testing.assert_allclose(stats["responsibility"], [5 / 7, 2 / 7])
 
 
+@pytest.mark.parametrize("x64,schedule", [(False, "flood"), (True, "auto")])
+def test_dead_singular_regime_preserves_vacuous_input_jacobians(x64, schedule):
+    t, arrays = _observed_mixture(True, 3)
+    del t.factors["xprior"]
+    t.ports["xin"] = PortSpec("xin", "x", PortRole.GLUE)
+    arrays["A"][:, 0, 0] = [2., -5., 0.]
+    arrays["c"][:] = [.5, .5, 0.]
+    with jax.enable_x64(x64):
+        engine = Engine(compile_template(t, arrays=arrays), schedule=schedule)
+        initial = engine.bind_data(engine.init_state(), {"yout": [.75]})
+        state = engine.run(initial, 30, tol=1e-5).require_converged()
+        stats = engine.gaussian_node_stats(state)["mix"]
+        np.testing.assert_allclose(stats["log_evidence"][:2], -np.log([2., 5.]), atol=2e-6)
+        expected = [5 / 7, 2 / 7, 0.]
+        np.testing.assert_allclose(engine.marginals(state)["s"], expected, atol=2e-6)
+        np.testing.assert_allclose(stats["responsibility"], expected, atol=2e-6)
+        assert stats["responsibility"][2] == 0
+        np.testing.assert_array_equal(stats["Sxx"][2], 0.)
+
+
+@pytest.mark.parametrize("schedule,x64", [("auto", True), ("flood", False)])
+def test_adaptive_clamp_survives_startup_and_outer_solves(schedule, x64):
+    from nonlinear_fixture import model
+    from cffg import csp
+
+    t, arrays = model(affine=True)
+    t.variables["s"] = VariableSpec("s", cardinality=2)
+    t.factors["prior"] = FactorSpec("prior", "gaussian_mixture", {"out": "x", "selector": "s"},
+                                    param_blobs={"mean": "m", "cov": "P"})
+    t.factors["selector"] = FactorSpec("selector", "categorical", {"out": "s"},
+                                       param_blobs={"statistic": "c"})
+    t.blobs.update(_blobs("c"))
+    arrays.update(m=np.array([[-1.], [1.]]), P=np.array([[[.5]], [[.5]]]), c=np.array([.1, .9]))
+    with jax.enable_x64(x64):
+        engine = Engine(compile_template(t, arrays=arrays), schedule=schedule)
+        assert engine.has_adaptive_gaussian
+        for label in (0, 1):
+            start = csp.clamp_edge(engine, engine.init_state(), "s", label)
+            early = engine.run(start, 1, tol=1e-5)
+            np.testing.assert_array_equal(engine.marginals(early.state)["s"], np.eye(2)[label])
+            result = engine.run(start, 40, tol=1e-5)
+            state = result.require_converged()
+            np.testing.assert_array_equal(engine.marginals(state)["s"], np.eye(2)[label])
+            assert engine.decode(state)["s"] == label
+            mean, variance = engine.gaussian_marginal(state, "x")
+            # Identity sensor with independent observation and target noise.
+            expected = arrays["m"][label] + .5 / .75 * (arrays["e"] - arrays["m"][label])
+            np.testing.assert_allclose(mean, expected, atol=2e-5)
+            np.testing.assert_allclose(variance, [[1 / 6]], atol=2e-5)
+
+
 def test_mean_field_bead_on_hybrid_rejected():
     t, arrays = mixlin_template(K=2)
     t.constraints.append(ConstraintSpec(ConstraintKind.MEAN_FIELD, "mix"))

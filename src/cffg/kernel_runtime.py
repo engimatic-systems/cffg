@@ -81,6 +81,15 @@ def discrete_potential(group, params):
     return out
 
 
+def discrete_assignment(group, params, labels):
+    """Select one log potential per member, retaining the native support dtype."""
+    compact = group.kernel.binding.assignment
+    if compact is not None:
+        return np.asarray(compact(params, group.cards, jnp.asarray(labels)))
+    joint = np.asarray(discrete_potential(group, params))
+    return joint[(np.arange(len(group.members)), *labels.T)]
+
+
 def discrete_readout(group, incoming, params):
     mode = group.kernel.binding.vmp if group.mode == "vmp" else group.kernel.binding.bp
     values = mode.readout(discrete_input(group, incoming), params, group.cards)
@@ -149,6 +158,12 @@ def _check_discrete_shapes(group, parameters, semiring, dtype):
             lambda masks, p: group.kernel.binding.supported(masks, p, group.cards), support, params)
         if mask.shape != (m,) or mask.dtype != jnp.bool_:
             raise ValueError(f"group {group.name!r}: support must return one boolean per member")
+    assignment = group.kernel.binding.assignment
+    if assignment is not None:
+        labels = jax.ShapeDtypeStruct((m, r), jnp.int32)
+        scores = jax.eval_shape(lambda p, x: assignment(p, group.cards, x), params, labels)
+        if scores.shape != (m,) or not jnp.issubdtype(scores.dtype, jnp.floating):
+            raise ValueError(f"group {group.name!r}: assignment must return one log value per member")
     modes = ("bp", "vmp") if group.kernel.binding.vmp is not None else ("bp",)
     for mode in modes:
         plan = replace(group, mode=mode)

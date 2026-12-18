@@ -7,6 +7,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg.compiled import NEG
+from cffg.execution.clamps import project_messages, sweep_parameters
 from cffg.runtime_types import _replace
 from cffg.schedule import (
     Schedule, _compile_rounds, _island_nodes_and_links, _round_stages, build_rounds,
@@ -113,4 +114,4 @@ class ObservedHubs:
         if not np.any(old[self.inferred] == NEG) or not np.isfinite(old[self.inferred]).all():
             return after
         values = jnp.where(self.inferred, lifecycle.uniform_messages(), after.messages)
-        return _replace(after, messages=values)
+        return _replace(after, messages=project_messages(sweep_parameters(after), values))
