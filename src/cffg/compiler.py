@@ -149,11 +149,12 @@ class _CompilationPlan:
     topology: TopologyLayout
     registered: RegisteredPlanDrafts
     specialized: SpecializedPlanDrafts
-    lowered_mixtures: bool = False
+    lowered_mixtures: frozenset[str] = frozenset()
 
     def resolve(self, template, arrays, root, **options):
         return resolve_compile_data(
-            template, arrays, root, self.topology, self.registered, self.specialized, **options
+            template, arrays, root, self.topology, self.registered, self.specialized,
+            lowered_mixtures=self.lowered_mixtures, **options
         )
 
     def assemble(self, data, *, reserve=False):
@@ -195,10 +196,10 @@ def _prepare_compilation(t: Template, semiring: str) -> tuple[Template | PlateIn
     if semiring not in ("sum", "max"):
         raise CompileError(f"semiring must be 'sum' or 'max', got {semiring!r}")
     from cffg.core.affine_mixtures import has_affine_mixtures, lower_affine_mixtures
-    lowered_mixtures = has_affine_mixtures(t)
-    if lowered_mixtures:
+    lowered_mixtures = frozenset()
+    if has_affine_mixtures(t):
         validate(t)
-        t = lower_affine_mixtures(t)
+        t, lowered_mixtures = lower_affine_mixtures(t)
     if _has_interval_variables(t):
         expanded = expand_plates(t)
         validate(expanded)

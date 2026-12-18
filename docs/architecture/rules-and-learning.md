@@ -81,6 +81,12 @@ and managed at runtime by `cffg.learn.Learnables` (`tests/test_learnables.py`):
 | `sqrt_mniw` & `component_sqrt_mniw` | Same Gaussian linear / mixture factors | Stores equilibrated upper QR root `lam_root` (float64 centered fold; correlation-unit Gram/Cholesky check within $\sqrt{\varepsilon}$; root-based joint sampling). |
 | `pg_weights` (`cffg.recurrence.d9-structured-pair/1.0.0`) | `recurrence_link` (`Engine.recurrence_weight_stats`) | Pools additive `[R; r]` `linear` and `quadratic` Pólya–Gamma statistics into `conj.PGWeights` and rolls posterior means into point weights and offsets. |
 
+For `gaussian_affine_mixture`, the compiler retains each declared factor name through
+plate scoping. Both MNIW variants learn the central regression from the joint
+Gaussian moments after [D20](../derivations/D20-multiparent-gaussian-affine.md)
+projection. The learning plan and manifest retain the mixture type even though
+the runtime reads statistics from the central `gaussian_affine` node.
+
 ### Specialized and Non-Conjugate Parameter Learners
 
 | Module | Parameter estimation contract |

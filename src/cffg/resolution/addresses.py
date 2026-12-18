@@ -56,6 +56,7 @@ def resolve_learnables(
     t: Template,
     resolved: dict[str, np.ndarray],
     addresses: AddressBuilder,
+    lowered_mixtures: frozenset[str] = frozenset(),
 ) -> list[LearnPlan]:
     """Bind each declared learnable to its stat sources and write targets
     after every earlier compile gate has passed.
@@ -87,7 +88,9 @@ def resolve_learnables(
             raise CompileError(
                 f"learnable {name!r}: no factor reads blobs {sorted(blobs)}"
             )
-        ftypes = {t.factors[r].type for r in readers}
+        # The central affine node supplies moments, but ownership belongs to the source model.
+        ftypes = {"gaussian_affine_mixture" if r in lowered_mixtures else t.factors[r].type
+                  for r in readers}
         if len(ftypes) > 1:
             raise CompileError(
                 f"learnable {name!r}: blobs {sorted(blobs)} are read by mixed factor "
