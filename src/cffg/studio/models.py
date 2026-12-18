@@ -176,12 +176,16 @@ class Document:
         return out.getvalue()
 
     def fragment(self, name, index=None):
-        from cffg.core.plates import _prefix
+        from cffg.core import ScopedAddress
+        from cffg.core.plate_grid import PlateGrid
 
         plate = self.template.plates[name]
-        prefix = _prefix(name, index or (0,) * len(plate.dims)) + "/"
+        coordinate = tuple(index) if index is not None else (0,) * len(plate.dims)
+        PlateGrid(plate.dims).ordinal(coordinate)
+        levels = ((name, coordinate),)
         arrays = {
-            blob: self.arrays[prefix + blob if blob in plate.per_copy_blobs else blob]
+            blob: self.arrays[ScopedAddress(levels, blob).name if blob in plate.per_copy_blobs
+                              else plate.shared_name(blob)]
             for blob in plate.fragment.blobs
         }
         metadata = self.meta.setdefault("scopes", {}).setdefault(name, {})

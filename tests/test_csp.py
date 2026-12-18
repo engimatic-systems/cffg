@@ -575,3 +575,35 @@ def test_clamp_does_not_override_rebound_data():
     restored = engine.bind_data(impossible, {"a": None})
     assert engine.run(restored, 8, tol=1e-6).status is RunStatus.CONVERGED
     assert engine.decode(restored)["a"] == 1
+
+
+@pytest.mark.parametrize("schedule", ["auto", "flood"])
+def test_mean_field_is_not_an_infeasibility_proof(schedule):
+    from cffg.core import ConstraintKind, ConstraintSpec
+    from cffg.models.factored import _Graph
+
+    graph = _Graph("two anti-diagonal likelihoods")
+    for name in ("x", "y"):
+        graph.factor("prior_" + name, "categorical", {"out": (name, 2)},
+                     param_blobs={"statistic": graph.blob(name, [.9, .1])})
+    for name in ("left", "right"):
+        graph.factor(name, "matrix_cat", {"in": ("x", 2), "out": ("y", 2)},
+                     param_blobs={"matrix": graph.blob(name, np.eye(2)[::-1])})
+    template, edges = graph.materialize()
+    template.constraints = [ConstraintSpec(ConstraintKind.MEAN_FIELD, name)
+                            for name in ("left", "right")]
+    engine = Engine(compile_template(template, arrays=graph.arrays), schedule=schedule)
+    state = engine.init_state()
+    witness = {name: int(name.startswith("y")) for name in template.variables}
+    assert engine.score_assignment(state, witness).energy == pytest.approx(-np.log(.09))
+    limited = csp.decimate(engine, state, backtrack=True, max_nodes=1)
+    assert limited.status is csp.DecimationStatus.SEARCH_FAILED and limited.state is state
+    result = csp.decimate(engine, state, backtrack=True)
+    assert result.status is csp.DecimationStatus.SATISFIED
+    assert engine.score_assignment(state, result.assignment).energy == pytest.approx(-np.log(.09))
+
+    # A direct contradiction in the committed evidence is still a proof.
+    for role in ("in", "out"):
+        state = csp.clamp_edge(engine, state, edges["factor", "left", role], 0)
+    impossible = csp.decimate(engine, state, backtrack=True, max_nodes=1)
+    assert impossible.status is csp.DecimationStatus.INFEASIBLE_PROVEN

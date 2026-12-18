@@ -1,54 +1,54 @@
 {
   "latest": {
-    "case_seconds": 2576.568,
-    "commit": "71d5b91",
-    "completed_at": "2026-12-16T07:02:07.287464+00:00",
+    "case_seconds": 2544.971,
+    "commit": "f8833e2c",
+    "completed_at": "2026-12-18T04:07:02.749904+00:00",
     "failed": 0,
     "pytest_exit_code": 0,
     "result": "passed",
     "selection": "not slow",
-    "test_count": 3745,
-    "wall_seconds": 674.781,
+    "test_count": 3770,
+    "wall_seconds": 666.605,
     "workers": 4
   },
   "previous-3": [
     {
-      "case_seconds": 2446.107,
-      "commit": "df0ffb5",
-      "completed_at": "2026-12-16T06:13:29.460052+00:00",
+      "case_seconds": 2239.043,
+      "commit": "27dbc9b7",
+      "completed_at": "2026-12-17T17:37:13.122159+00:00",
       "failed": 0,
       "pytest_exit_code": 0,
       "result": "passed",
       "selection": "not slow",
-      "test_count": 3735,
-      "wall_seconds": 643.55,
+      "test_count": 3685,
+      "wall_seconds": 606.292,
       "workers": 4
     },
     {
-      "case_seconds": 2575.97,
-      "commit": "f8eb395",
-      "completed_at": "2026-12-16T06:47:03.066860+00:00",
-      "failed": 2,
-      "pytest_exit_code": 1,
-      "result": "failed",
-      "selection": "not slow",
-      "test_count": 3745,
-      "wall_seconds": 664.938,
-      "workers": 4
-    },
-    {
-      "case_seconds": 2576.568,
-      "commit": "71d5b91",
-      "completed_at": "2026-12-16T07:02:07.287464+00:00",
+      "case_seconds": 2441.399,
+      "commit": "234cb9d4",
+      "completed_at": "2026-12-18T03:49:33.649226+00:00",
       "failed": 0,
       "pytest_exit_code": 0,
       "result": "passed",
       "selection": "not slow",
-      "test_count": 3745,
-      "wall_seconds": 674.781,
+      "test_count": 3759,
+      "wall_seconds": 651.877,
+      "workers": 4
+    },
+    {
+      "case_seconds": 2544.971,
+      "commit": "f8833e2c",
+      "completed_at": "2026-12-18T04:07:02.749904+00:00",
+      "failed": 0,
+      "pytest_exit_code": 0,
+      "result": "passed",
+      "selection": "not slow",
+      "test_count": 3770,
+      "wall_seconds": 666.605,
       "workers": 4
     }
   ],
   "schema_version": 2,
-  "suggested_wait_seconds": 870
+  "suggested_wait_seconds": 840
 }

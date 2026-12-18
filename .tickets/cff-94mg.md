@@ -61,6 +61,16 @@ Gaussian outputs reject direct `DATA` (`3.8`).
   `single-instance/vmap` (including a 3-member permuted mixed-outcome `Colony`
   run); `current/legacy checkpoint` is `N/A`.
 
+## PR 311 review
+
+**2026-12-17T19:03:42Z**
+
+PR 311 review. Recheck unsupported singular mixture branches and vacuous inputs, VMP decimation proof status, adaptive clamping through startup and outer kernels, observed hub rebinding and count-only raw residuals including shared goals. Keep existing domain and sparse support, exercise float32/64, host/JIT and mixed members where applicable. No checkpoint changes.
+
+**2026-12-17T19:34:50Z**
+
+All five #311 findings reproduced and fixed. Singular zero-weight regimes leave odds 5/7 and 2/7. VMP decimation checks only clean evidence for contradictions and verifies every returned tuple. Clamps survive observed-hub resets and adaptive startup, host and compiled root maps. Gauge shifts now cancel while every raw Dirichlet prior and count alias is checked. The compiled probe also uses the normalized residual. Standalone VMP status is tracked in cpr-k1ou. Passed 69 adaptive and hybrid plus 92 solver tests, 14 derivative and runtime checks after repairing the fixture, then all 3730 dashboard cases at 5953ff0c in 637.061 s. PCGym was slowest at 23.506 s. Timing follow-up cff-o339. A local check on the #323 stack including the #307 fixes passed 17 cases and three-member interval clamps in both precisions. Ready for re-review.
+
 ## Notes
 
 **2026-12-16T05:25:47Z**
@@ -74,3 +84,7 @@ Implemented all four repairs in 02ceae6..f92cd1b. Masked rSLDS excludes emission
 **2026-12-16T06:13:58Z**
 
 Combined dashboard at df0ffb5 passed all 3735 tests in 643.55s with no incomplete workers. This verifies the transformed-step fix and the revised byte assertions. The 600s target remains open. No coverage removed.
+
+**2026-12-18T03:38:23Z**
+
+Integration with #307 after #310 merged. Kept the live assignment kernel and both diagnostics in the ledger. A masked external slot reports the clamp alone. A subsequent DATA binding exposes distinct conflicting and invalid rows. The combined regression confirms invalid arithmetic still takes precedence. All 97 focused iteration, CSP, ledger and multiparent cases passed. The complete integrated gate runs at the #312 stack tip.

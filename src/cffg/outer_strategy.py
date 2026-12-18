@@ -20,6 +20,7 @@ from cffg.outer_kernels import KernelPlanProvider
 from cffg.outer_outcome import OuterOutcome
 from cffg.outer_structure import OuterStructure
 from cffg.outer_startup import run_startup
+from cffg.execution.clamps import sweep_parameters
 from cffg.execution.startup import StartupProgram
 from cffg.adaptive_runtime import certify_adaptive_proposal, try_adaptive_proposals
 from cffg.reserved_parameters import numeric_parameters
@@ -115,7 +116,7 @@ class OuterTrustRegionStrategy:
                 state.g_mask,
                 state.ef_obs,
                 state.ef_mask,
-                numeric_parameters(state.params),
+                sweep_parameters(state),
             )
             state = _replace(
                 state, messages=msgs, g_eta=g_eta, g_lam=g_lam, ef_eta=ef_eta
@@ -193,7 +194,7 @@ class OuterTrustRegionStrategy:
                 state = _replace(state, messages=projected)
             remaining = budget
             while remaining > 0:
-                params = numeric_parameters(state.params)
+                params = sweep_parameters(state)
                 phase = FailurePhase.HARD if hard_blocks else FailurePhase.SOFT
 
                 def reconstruct_with_fact(
