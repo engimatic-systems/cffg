@@ -67,7 +67,7 @@ def test_downstream_rebind_invalidates_bounded_and_unbounded_commands():
     t.factors["plant"].edges["in"] = "drive"
     t.factors["split"] = FactorSpec("split", "equality", {"a": "state", "b": "drive", "c": "limit"})
     restrict(t, arrays, "limit", "action", 1, [-.8, .8])
-    engine = Engine(compile_template(t, arrays=arrays))
+    engine = Engine(compile_template(t, arrays=arrays), schedule="flood")
     initial = engine.bind_data(engine.init_state(), {"reading": [-1., 1.]})
     result = engine.run(initial, 50, tol=1e-8)
     state = result.require_converged()
