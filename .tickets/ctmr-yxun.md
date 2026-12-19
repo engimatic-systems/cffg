@@ -35,13 +35,13 @@ decoding on max-product forests with deterministic conditional traceback.
 4. Compare with enumeration in float32/64 including exact zeros, vacuous
    leaves, empty support, rebinds and warm starts. Scale the 100-step
    Viterbi test 10×. Measure time and space at increasing factor arity.
-5. Update README, LIMITATIONS and the decode docstring. Derive the recursion
-   and tie contract in DERIVATIONS. Extend tests/test_csp.py and
-   tests/test_schedule.py, including the current tie-free schedule check.
+5. Derive the recursion and tie contract in `docs/derivations/` and update the
+   `decode` docstring. Extend `tests/test_csp.py` and `tests/test_schedule.py`,
+   including the current tie-free schedule check.
 
 ## Design & Guardrails
 
-- docs/ARCHITECTURE.md **New factor or rule family** and **Runtime numerical
+- `docs/architecture/README.md` **New factor or rule family** and **Runtime numerical
   or status invariant**. Trace through schedule.py, kernel_bindings.py,
   rules.py, csp.py and readouts/discrete.py. Recognize acyclic factor
   components including hard factors, independently of schedule.kind.

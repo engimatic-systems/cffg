@@ -22,7 +22,7 @@ advancing progress bars).
 
 ## Acceptance Criteria
 
-1. Derive (in `docs/DERIVATIONS.md`) a bounded discrete **k-step action-state
+1. Derive (in `docs/derivations/`) a bounded discrete **k-step action-state
    empowerment / controllable-support** diagnostic and prior `E(z_t) =
    max_{q(u)} I(U_{t:t+k}; Z_{t+k} | z_t)` over factored discrete blocks,
    lowering cleanly into interior-edge `P_SUBSTITUTION` latent-goal priors
@@ -43,7 +43,7 @@ advancing progress bars).
 
 - Target FGBench tickets: `fgb-bkh0`.
 - Change-path rows: **New factor or rule family** / goal-lowering helper
-  (`src/cffg/goals/`, `DERIVATIONS.md`) and **Runtime numerical or status
+  (`src/cffg/goals/`, `docs/derivations/`) and **Runtime numerical or status
   invariant** (Blahut-Arimoto convergence check).
 - Duplicated execution surfaces: verify `host/JIT` and `single-instance/vmap`
   (`Colony` candidate worlds); lowered interior-goal templates inherit

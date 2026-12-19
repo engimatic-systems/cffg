@@ -23,7 +23,7 @@ differing topologies.
 
 ## Acceptance Criteria
 
-1. Derive (in `docs/DERIVATIONS.md`) and implement an active
+1. Derive (in `docs/derivations/`) and implement an active
    model-disambiguation scorer computing the prior-weighted **Jensen-Shannon
    divergence** `I(M; O_{t+1:t+H} | u_{t:t+H}) = H[sum_m w_m P_m(O | u)] - sum_m
    w_m H[P_m(O | u)]` over shared observable output ports across multi-bucket
@@ -48,7 +48,7 @@ differing topologies.
 - Target FGBench tickets: `fgb-z107`, `fgb-cn8u`, `fgb-pq43`, `fgb-bkh0`,
   `fgb-70ii`.
 - Change-path row: **Runtime numerical or status invariant** (`colony.py`,
-  `contingent_search.py`, `eig.py`, `DERIVATIONS.md`).
+  `contingent_search.py`, `eig.py`, `docs/derivations/`).
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled` /
   `two_pass` / `mixed` across buckets, and `single-instance/vmap` (`Colony`
   bucket dispatch vs. sequential `Engine` oracle); `current/legacy checkpoint`

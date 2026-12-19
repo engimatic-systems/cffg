@@ -55,11 +55,10 @@ hindsight clairvoyance and cross-model free-energy comparison fallacies.
 4. Verify member-permutation invariance, zero post-warmup XLA retraces across
    ticks, exact-zero (`NEG`) impossible demonstrator actions/observations,
    missing observer readings and float32/float64 execution.
-5. Update `README.md`, `docs/ARCHITECTURE.md` and `docs/LIMITATIONS.md`.
 
 ## Design & Guardrails
 
-- `docs/ARCHITECTURE.md` **Runtime numerical or status invariant** and
+- `docs/architecture/README.md` **Runtime numerical or status invariant** and
   **Learnable or checkpoint feature** (`colony.py`, `contingent_search.py`,
   `agent.py`). Enforce North Star Decision 2: compare free energies only within
   one fixed generative model and evidence state; cross-agent inference goes

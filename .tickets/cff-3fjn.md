@@ -22,7 +22,7 @@ predictable counter-moves.
 
 ## Acceptance Criteria
 
-1. Derive (in `docs/DERIVATIONS.md`) and implement a simultaneous-move
+1. Derive (in `docs/derivations/`) and implement a simultaneous-move
    **Belief-Weighted Quantal Response Equilibrium (QRE) / Saddle-Point Readout**
    over joint `(u_ego, u_opp)` payoff potentials combined with `Colony`'s
    posterior weights `w_m` and predictive opponent priors `q_m(u_opp)` from
@@ -46,7 +46,7 @@ predictable counter-moves.
 - Target FGBench tickets: `fgb-za4q`, `fgb-nmln`.
 - Change-path row: **Runtime numerical or status invariant** (new
   `src/cffg/game_equilibria.py` readout/solver module, `colony.py`,
-  `DERIVATIONS.md`).
+  `docs/derivations/`).
 - Duplicated execution surfaces: verify `host/JIT` and `single-instance/vmap`
   (batched state/matchup solves); `flooding/scheduled` and `current/legacy
   checkpoint` are `N/A` for the equilibrium solver over converged cavity

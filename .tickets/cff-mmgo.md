@@ -46,7 +46,7 @@ rejuvenation persisted cleanly inside rolling and batched checkpoints.
    $L=1$, ESS threshold `0.01`, rejected first-tick moves $\implies$ `1:1`
    pre-move odds vs. `exp(2):1` under full history or an exact sufficient
    summary, checked across save/restore at eviction). Specify which normalizer
-   `log_evidence` estimates under each policy (`DERIVATIONS.md` D6d applies only
+   `log_evidence` estimates under each policy (`docs/derivations/D06d-static-parameter-particles.md` applies only
    when the full target is preserved). Separate full-history, fixed-lag-$L$ and
    `cff-czln` history-free (`move_steps=0`) checkpoint formats, failing closed
    on undeclared target switches, and benchmark tracking/ESS across shifts.
@@ -59,12 +59,10 @@ rejuvenation persisted cleanly inside rolling and batched checkpoints.
    against the declared boundary for bounded replay). Persist in `RollingAgent`
    and `Colony` across full-row masks, low-ESS resampling, float32/64 and
    $10\times$ scale.
-5. Update `README.md`, `docs/ARCHITECTURE.md`, `docs/DERIVATIONS.md` and
-   `docs/LIMITATIONS.md`.
 
 ## Design & Guardrails
 
-- `docs/ARCHITECTURE.md` **Learnable or checkpoint feature**
+- `docs/architecture/README.md` **Learnable or checkpoint feature**
   (`static_parameter_particles.py`, `gaussian_agent.py`, `colony.py`,
   `bundle.py`). Never silently convert between exact full-posterior and
   windowed-target MCMC.

@@ -32,7 +32,7 @@ dynamics, even when a complete enumeration no longer fits the budget?
    on smaller switching chains. Predeclare tolerances for action marginal,
    expected goal cost and absolute score. Include coordinated actions,
    rare transitions, cases where the best first action reverses, and the
-   `docs/DERIVATIONS.md` D3.6 three-step delayed-dependence control (uniform
+   `docs/derivations/D03-gaussian-mixtures.md` D03.6 three-step delayed-dependence control (uniform
    adjacent pairs vs. exact $P(u_1 \neq u_3) = 83.704\%$ and unavoidable
    first-order Markov gap $\log\cosh(9/11) = 0.30292$ nat) across both shared
    dynamics and a single-branch perturbation: report that endpoint-opposition
@@ -53,7 +53,7 @@ dynamics, even when a complete enumeration no longer fits the budget?
 
 ## Design & Guardrails
 
-- docs/ARCHITECTURE.md **Learnable or checkpoint feature** and **Runtime
+- `docs/architecture/README.md` **Learnable or checkpoint feature** and **Runtime
   numerical or status invariant**. Compare D3.4 and D3.6, hybrid_goal_chain.py,
   hybrid_goal_paired.py and live component MNIW updates (cehg-juww).
 - Reproduce via an equivalent frozen point model before planner admission

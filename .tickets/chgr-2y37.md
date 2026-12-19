@@ -37,13 +37,11 @@ needs to request and inspect the plan from the bundle already open in Studio.
 4. Show unsupported topology, improper parameters, budget overflow, exhausted
    solves and numerical failures without a successful action recommendation.
    Check cancellation and stale revisions. Never substitute an ordinary run.
-5. Add a runnable README example, update ARCHITECTURE and narrow Studio
-   LIMITATIONS. Keep paid-cue contingent policies explicitly separate.
 
 ## Design & Guardrails
 
-- docs/ARCHITECTURE.md **Studio model editing and experiments**. Follow
+- `docs/architecture/README.md` **Studio model editing & experiments**. Follow
   studio/server.py, worker.py, browser controls, results and persisted
-  artifacts. Extend tests/test_studio.py with worker and UI checks (cff-djod).
+  artifacts. Extend tests/test_studio.py with worker and UI checks (cff-djod). Keep paid-cue contingent policies explicitly separate.
 - Use the same host API on both schedules. JIT/vmap, legacy agent checkpoints
   and incoming message handling are N/A. No new planner or duplicate math.

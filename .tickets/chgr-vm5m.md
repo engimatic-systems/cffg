@@ -43,8 +43,8 @@ a larger graph without inventing certainty or corrupting the objective?
 
 ## Design & Guardrails
 
-- docs/ARCHITECTURE.md **New factor or rule family** and **Runtime numerical
-  or status invariant**. Start at DERIVATIONS D3, mixg.py, the Gaussian
+- `docs/architecture/README.md` **New factor or rule family** and **Runtime numerical
+  or status invariant**. Start at `docs/derivations/D03-gaussian-mixtures.md`, `mixg.py`, the Gaussian
   ledger and tests/test_mixg.py. Treat cff-ulbz as historical research.
 - A local cavity update and long-horizon action search answer different
   questions. Host reference study only. Production host/JIT parity,

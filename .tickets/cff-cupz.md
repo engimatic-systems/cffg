@@ -16,7 +16,7 @@ tags: [gamer-roadmap, nethack, csp, alldifferent, scale]
 
 Targets FGBench `fgb-siyn` (BOSS 2: NetHack 26-potion / 20-scroll / 18-wand /
 14-ring randomized item-ID bijections) and >10 CSP puzzles. `src/cffg/csp.py`
-currently hard-caps `alldifferent` at `n, K <= 10` at compile time (`S1f`) due
+currently hard-caps `alldifferent` at `n, K <= 10` at compile time due
 to `O(n 2^K)` exact bitmask-permanent DP.
 
 ## Acceptance Criteria
