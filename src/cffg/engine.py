@@ -587,7 +587,7 @@ class Engine:
                 state, n_iters=n_iters, damp=damp, harden_last=harden_last, tol=tol,
             )
         ess, log_normalizers, mu3_statuses = self._mu3_result_diagnostics(outcome.state)
-        return run_results.finalize_iteration(
+        result = run_results.finalize_iteration(
             outcome,
             factor_names=self._failure_names,
             legacy_picard=has_gfe,
@@ -595,6 +595,7 @@ class Engine:
             mu3_log_normalizers=log_normalizers,
             mu3_statuses=mu3_statuses,
         )
+        return run_results.check_mixtures(self.arena, result)
 
     def _iteration_services(self) -> IterationServices:
         return IterationServices(
@@ -672,19 +673,22 @@ class Engine:
 
     def _outer_result(self, outcome):
         ess, log_normalizers, mu3_statuses = self._mu3_result_diagnostics(outcome.state)
-        return run_results.finalize_outer(
+        result = run_results.finalize_outer(
             outcome,
             factor_names=self._failure_names,
             mu3_ess=ess,
             mu3_log_normalizers=log_normalizers,
             mu3_statuses=mu3_statuses,
         )
+        return run_results.check_mixtures(self.arena, result)
 
     def _run_exact(self, state: State, tol: float | None, *, unit=None) -> RunResult:
         outcome = ExactRunStrategy(
             self._exact_unit if unit is None else unit, self.arena.semiring, self._state_is_finite, self.objective
         ).run(state, tol)
-        return run_results.finalize_exact(outcome, factor_names=self._failure_names)
+        result = run_results.finalize_exact(outcome, factor_names=self._failure_names)
+        return run_results.check_mixtures(self.arena, result)
+
     @staticmethod
     def _state_is_finite(state: State) -> bool:
         return state_is_finite(state)

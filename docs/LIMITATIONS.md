@@ -37,7 +37,7 @@
 |---|---|---|
 | **Gaussian-only curiosity** | **Theorem ([D5](derivations/D05-hybrid-gfe-epistemics.md)):** additive-control linear-Gaussian epistemics are constant across policies. | Channel continuous exploration through discrete regime/mode selectors on `gaussian_mixture*`. |
 | **Gaussian mixtures** | `gaussian_mixture*` moment-matches continuous wires ([D3](derivations/D03-gaussian-mixtures.md)), lower-bounding mixture BFE. Direct `DATA` conditions the full output vector. | Use `None` or a fully masked row for a missing observation. |
-| **Partial-goal rank collapse** | Position-only goals on `[pos, vel]` states produce rank-1 backward messages that collapse to vacuous in `Engine.run`. | Use `Engine.plan_hybrid` (`exact` $\le 64$ paths, `paired` cliques above); 🚧 `chgr-tnds` integrates learning & rolling control. |
+| **Partial-goal rank collapse** | `Engine.run` reports `UNSUPPORTED` if a mixture drops partial information at stationarity. A constant state likelihood still preserves selector evidence. | Use `Engine.plan_hybrid` (`exact` $\le 64$ paths, `paired` cliques above); 🚧 `chgr-tnds` integrates learning & rolling control. |
 | **Recurrent regimes (`recurrence_link`)** | Combines pair categorical smoothing ([D9](derivations/D09-structured-categorical-recurrence.md)) with Pólya–Gamma / Jaakkola–Jordan bounds ([D8](derivations/D08-polya-gamma-recurrence.md)), upper-bounding transition VFE. No `P_SUBSTITUTION` or `max` mode. | `fit_rslds` skips fully masked emissions and rejects partial vector masks. |
 | **Nonlinear & neural means** | `gaussian_nonlinear` requires positive-definite noise and optimizes a local frozen-Gaussian surrogate ([D13](derivations/D13-adaptive-nonlinear-gaussian.md)). `MeanTrainer` runs full-batch Adam point updates. | Online `step_online()` Adam in 🚧 `cff-tn98`; rolling nonlinear control in 🚧 `cff-0a1g`. |
 | **Bounded Gaussian actions** | `BoundedGaussianPlan` handles up to 2 correlated action coordinates; `BoundedChainRegion` requires a CPU Taylor chain ([D15](derivations/D15-bounded-actuator-planning.md)). | [D15a](derivations/D15a-gaussian-interval-ep.md) supports coupled Gaussian sites, nonlinear charts and hybrid selectors with host solver control. Multi-site EP has no evidence bound. CPU verified. Rolling windows accept finite range pairs or missing readings. Studio evaluates one revision at a time. Neither supplies contingent policies or a bounded `plan_hybrid` path. |
@@ -66,6 +66,7 @@ Always call `result.require_converged()` or inspect `result.status` and `result.
 | `RunStatus` | Meaning | Common `FailureDiagnostic.reason` Codes |
 |---|---|---|
 | `CONVERGED` | Certificate passed (`failure=None`). | — |
+| `UNSUPPORTED` | A stationary mixture approximation cannot certify its backward message. | `dropped_information`, `unresolved_rank` |
 | `BUDGET_EXHAUSTED` | Ran out of sweeps or particle ESS before converging. | `iteration_budget`, `local_budget`, `functional_budget` |
 | `DIVERGED` | Non-finite value, improper cavity/noise, or failed startup. | `improper_cavity`, `improper_tilt`, `invalid_noise`, `nonfinite_state`, `undefined_objective`, `unrepresentable_sigma_points`, `functional_divergence` |
 | `INFEASIBLE` | Observations or hard constraints leave zero valid assignments. | `empty_support`, `interval_capacity` |

@@ -22,7 +22,7 @@ from cffg.core import (
     Template,
     VariableSpec,
 )
-from cffg.engine import Engine
+from cffg.engine import Engine, InferenceError, RunStatus
 
 from swkf_reference import collapsed_fixed_point, enumerate_exact
 from test_swkf_reference import CASE_1D_YS, CASE_2D_YS, case_1d_model, case_2d_model
@@ -96,13 +96,24 @@ def _swkf_template(model, T: int) -> tuple[Template, dict]:
     return t, arrays
 
 
-def _run_engine(model, ys, n_iters=150):
+def _run_engine(model, ys, n_iters=150, *, incompatible=False):
     t, arrays = _swkf_template(model, len(ys))
     eng = Engine(compile_template(t, arrays=arrays))
     st = eng.bind_data(
         eng.init_state(), {f"obs{i + 1}": (None if y is None else y) for i, y in enumerate(ys)}
     )
-    st, deltas = eng.run(st, n_iters, tol=1e-12).require_converged_with_trace()
+    result = eng.run(st, n_iters, tol=1e-12)
+    if incompatible:
+        # The two projected transitions constrain distinct lines. Inspect the
+        # approximation error below while keeping the result non-actionable.
+        assert np.linalg.matrix_rank((model.H @ model.A)[:, 0]) == 2
+        assert result.status is RunStatus.UNSUPPORTED
+        assert result.failure.phase == "mixture_backward" and result.failure.factor.startswith("mix")
+        with pytest.raises(InferenceError):
+            result.require_converged()
+        st, deltas = result.state, result.message_deltas
+    else:
+        st, deltas = result.require_converged_with_trace()
     assert deltas[-1] < 1e-9, "engine did not reach the collapse fixed point"
     marg = eng.marginals(st)
     gmarg = eng.gaussian_marginals(st)
@@ -128,7 +139,7 @@ def test_engine_matches_collapsed_reference(label, mk, ys, gaps):
     """Tight parity: the engine and the independent numpy implementation of
     the same D3 rules must land on the same fixed point."""
     model = mk()
-    _, _, regimes, means, covs = _run_engine(model, ys)
+    _, _, regimes, means, covs = _run_engine(model, ys, incompatible=label == "2d")
     ref = collapsed_fixed_point(model, ys, n_sweeps=300, tol=1e-13)
     assert ref.converged
     np.testing.assert_allclose(regimes, ref.regime_marginals, atol=1e-7)
@@ -145,7 +156,7 @@ def test_engine_vs_exact_enumeration_within_measured_gap(label, mk, ys, gaps):
     """Honest bound vs exact inference: the assumed-density gap, measured by
     the reference tier, asserted with ~2x headroom (LIMITATIONS S1d)."""
     model = mk()
-    _, _, regimes, means, covs = _run_engine(model, ys)
+    _, _, regimes, means, covs = _run_engine(model, ys, incompatible=label == "2d")
     ex = enumerate_exact(model, ys)
     assert np.max(np.abs(regimes - ex.regime_marginals)) < gaps["regime"]
     assert np.max(np.abs(means - ex.state_mean)) < gaps["mean"]
