@@ -481,3 +481,43 @@ def test_planning_options_distinguish_path_and_sweep_budgets():
     ):
         with pytest.raises(ValueError, match=diagnostic):
             engine.plan_hybrid(state, **options)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("sources", [(), ("dyn1", "dyn2")])
+def test_tied_learned_dynamics_are_live_and_planning_is_read_only(tmp_path, dtype, sources):
+    from cffg import conj
+    from cffg.core import LearnableSpec
+    from cffg.learn import Learnables
+
+    with jax.enable_x64(dtype is np.float64):
+        t, a, goals = planning_fixture(2, dtype)
+        t.learnables["motion"] = LearnableSpec("motion", "component_mniw",
+                                               ("A", "b", "Q"), sources)
+        a["P0"] = np.eye(2, dtype=dtype)
+        a["R"][:] = .2
+        engine = Engine(compile_template(t, arrays=a))
+        priors = [conj.MNIW(np.column_stack((.5 * x, b + [i, 0.])), np.eye(3),
+                             .5 * np.eye(2), 5.) for i, (x, b) in enumerate(zip(a["A"], a["b"]))]
+        learner = Learnables(engine, priors={"motion": priors})
+        bundle = tmp_path / "window.cffgz"
+        save_bundle(bundle, t, a, learnables=learner)
+        loaded = load_bundle(bundle)
+        current = dict(a)
+        for key, values in zip(("A", "b", "Q"), zip(*(p.rollover() for p in priors))):
+            current[key] = np.stack(values).astype(dtype)
+        for model, arrays, owner in ((t, a, learner), (loaded.template, loaded.arrays, loaded.learnables)):
+            engine = Engine(compile_template(model, arrays=arrays))
+            state = engine.bind_data(engine.init_state(), goals)
+            before = engine.plan_hybrid(state)
+            original = {k: np.array(v) for k, v in owner.state_dict().items()}
+            live = _replace(state, params=owner.write(engine, state.params))
+            planned = engine.plan_hybrid(live)
+            assert not np.allclose(before.action_probabilities["z0"], planned.action_probabilities["z0"])
+            _assert_plan(planned, _dense_reference(t, current, goals), dtype)
+            rebound = dict(g1=None, g2=np.asarray([1.4], dtype))
+            changed = engine.bind_data(live, rebound)
+            _assert_plan(engine.plan_hybrid(changed), _dense_reference(t, current, rebound), dtype)
+            _assert_plan(engine.plan_hybrid(live), _dense_reference(t, current, goals), dtype)
+            for key, value in owner.state_dict().items():
+                np.testing.assert_array_equal(value, original[key])

@@ -1,6 +1,6 @@
 ---
 id: chgr-m5hj
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-13T04:35:46Z
@@ -52,3 +52,9 @@ guard. Both models can express the same planning problem (cpgh-81gw).
   tests/test_goal_numeric_lowering.py.
 - Both engine schedules call the same host planner. JIT, vmap, incoming BP
   messages and legacy checkpoints are N/A. Retain D3.6 convergence checks.
+
+## Notes
+
+**2026-12-16T07:53:04Z**
+
+Engine.plan_hybrid now accepts source-free and tied learned point parameters. Connectivity identifies the state prior and integrates terminal affine noise into normalized Gaussian BFE goals. No learner or message writes. Nine paths, reload, masks, both precision modes and twenty-stage paired equivalence passed. 74 related tests, then 41 after cleanup. Docs, cycles and diff checks clean. Combined dashboard follows with chgr-6xdy. GFE and ambiguous priors stay outside this host planner.

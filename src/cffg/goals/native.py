@@ -64,14 +64,14 @@ def _owners(t, edge, role, objective, entries):
     supported = ({"gaussian", "gaussian_linear", "equality"} if var.dim else
                  {"interval_potential", "interval_activation", "equality"})
     mixtures = {"gaussian_mixture", "gaussian_mixture_linear"}
-    if objective == "gfe":
+    if var.dim:
         supported |= mixtures
     for f, r in ends:
         if f.type not in supported or r in f.param_edges:
             raise ValueError(f"unsupported numeric BFE endpoint {f.name!r} ({f.type})")
         if kernel_for(f.type) is not BUILTIN_KERNELS.get(f.type):
             raise ValueError(f"requires the built-in {f.type} kernel at {f.name!r}")
-        if (f.type not in mixtures
+        if ((objective != "gfe" or f.type not in mixtures)
                 and any(c.target == f.name and c.kind is not ConstraintKind.DELTA for c in t.constraints)):
             raise ValueError(f"existing constraint on {f.name!r} conflicts with numeric BFE")
     if role != "predicted_observation":

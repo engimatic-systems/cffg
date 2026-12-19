@@ -56,7 +56,7 @@ def _admit_arena(arena):
         "dirichlet_groups", "constraint_groups", "recurrence_groups",
         "recurrence_components", "prec_groups", "ef_groups", "ef_data",
         "gfe_groups", "goal_parameter_plans", "mu3_groups", "gfe_tm_groups",
-        "hybrid_gfe_groups", "gfe_x_edges", "delta_pairs", "learn_plans",
+        "hybrid_gfe_groups", "gfe_x_edges", "delta_pairs",
         "gaussian_taps", "data_slots",
     ):
         if len(getattr(arena, field)):
@@ -125,7 +125,7 @@ def _transitions(arena, state):
                  for slot in (edge.slot0, edge.slot1)}
     result = {}
     for group in arena.mix_groups:
-        if group.type != "gaussian_mixture_linear":
+        if group.type != "gaussian_mixture_linear" or group.obs_rows is not None:
             raise ValueError(f"{group.name}: expected a Gaussian mixture transition")
         dout, din = group.dims
         shape = (len(group.members), group.k_sel, dout)
@@ -161,6 +161,49 @@ def _observations(arena, state):
     return mask, starts, obs
 
 
+def _terminal_preferences(transitions, equalities, gaussians, projections, goals, remaining):
+    """Eliminate terminal sensor noise, then identify the unique upstream prior.
+
+    A Gaussian density on an output side of a transition is a preference.
+    A density on a projected sensor closes that branch. Neither is a state
+    source. Two unmarked densities upstream of the first switch are ambiguous.
+    """
+    downstream = set()
+    frontier = [slot for _, slot, _ in transitions.values()]
+    while frontier:
+        slot = frontier.pop()
+        if slot in downstream:
+            continue
+        downstream.add(slot)
+        if slot in equalities:
+            frontier.extend(equalities[slot][1])
+
+    # A terminal preference may follow several noisy linear projections.
+    parents = {output: (source, a, b, q)
+               for source, (output, a, b, q) in projections.items()}
+    roots = []
+    for slot, (name, output, mean, cov) in gaussians.items():
+        if slot not in parents and slot not in downstream:
+            roots.append((output, mean, cov))
+            continue
+        matrix = np.eye(len(mean), dtype=cov.dtype)
+        offset = np.zeros_like(mean)
+        while slot in parents:
+            slot, a, b, q = parents.pop(slot)
+            cov = cov + matrix @ q @ matrix.T
+            offset = offset + matrix @ b
+            matrix = matrix @ a
+        if slot in goals:
+            raise ValueError(f"{name}: ambiguous terminal Gaussian preference")
+        goals[slot] = (name, GaussianGoal(matrix, offset, cov, mean))
+        remaining.add(name)
+    if parents:
+        raise ValueError("an affine goal projection requires a terminal Gaussian preference")
+    if len(roots) != 1:
+        raise ValueError("hybrid planning chains require one unambiguous Gaussian root")
+    return roots[0]
+
+
 def extract_chain(arena, state) -> HybridGoalChain:
     """Extract factors from an entire supported arena and the supplied state.
 
@@ -177,19 +220,20 @@ def extract_chain(arena, state) -> HybridGoalChain:
     equalities = {}
     goals = {}
     rows = set()
-    root = None
+    gaussians, projections = {}, {}
     for group in arena.gauss_groups:
         if group.taps:
             raise ValueError(f"{group.name}: equality-leg DATA is unsupported")
         scatter, gather = np.asarray(group.scatter), np.asarray(group.gather)
         if group.type == "gaussian":
             _require_builtin(group, "gaussian")
-            if root is not None or len(group.members) != 1 or group.roles != ("out",):
-                raise ValueError("hybrid planning chains require one Gaussian root")
+            if group.roles != ("out",):
+                raise ValueError("expected an ordinary Gaussian density")
             dim, = group.dims
-            mean = _parameter(state, group, "m", (dim,))[0]
-            cov = _covariance(_parameter(state, group, "W", (dim, dim)), group.name)[0]
-            root = (int(scatter[0, 0]), mean, cov)
+            mean = _parameter(state, group, "m", (dim,))
+            cov = _covariance(_parameter(state, group, "W", (dim, dim)), group.name)
+            for i, name in enumerate(group.members):
+                gaussians[int(gather[i, 0])] = name, int(scatter[i, 0]), mean[i], cov[i]
         elif group.type == "equality":
             if group.kernel is not None or group.roles != ("a", "b", "c"):
                 raise ValueError(f"{group.name}: unsupported equality")
@@ -198,15 +242,20 @@ def extract_chain(arena, state) -> HybridGoalChain:
                     branches = tuple(int(s) for j, s in enumerate(scatter[i]) if j != leg)
                     equalities[int(slot)] = (name, branches)
                 remaining.add(name)
-        elif group.type == "gaussian_linear_obs":
+        elif group.type in ("gaussian_linear_obs", "gaussian_linear"):
             _require_builtin(group, "gaussian_linear")
-            if group.observed_role != 0 or group.roles != ("out", "in"):
+            observed = group.type == "gaussian_linear_obs"
+            if (observed and group.observed_role != 0) or group.roles != ("out", "in"):
                 raise ValueError(f"{group.name}: only an observed output can be a goal")
             dout, din = group.dims
             matrices = _parameter(state, group, "A", (dout, din))
             offsets = _parameter(state, group, "b", (dout,))
             cov = _covariance(_parameter(state, group, "W", (dout, dout)), group.name)
             for i, name in enumerate(group.members):
+                if not observed:
+                    projections[int(gather[i, 1])] = (
+                        int(scatter[i, 0]), matrices[i], offsets[i], cov[i])
+                    continue
                 row = int(group.obs_rows[i])
                 if (row in rows or not 0 <= row < len(mask)
                         or gaussian_edges[int(scatter[i, 0])].interior):
@@ -220,10 +269,12 @@ def extract_chain(arena, state) -> HybridGoalChain:
                 remaining.add(name)
         else:
             raise ValueError(f"{group.name}: unsupported Gaussian factor {group.type}")
-    if root is None or rows != set(range(arena.n_obs_rows)):
-        raise ValueError("expected one Gaussian root and complete coverage of Gaussian DATA")
+    if rows != set(range(arena.n_obs_rows)):
+        raise ValueError("expected complete coverage of Gaussian DATA")
 
-    output, initial_mean, initial_cov = root
+    output, initial_mean, initial_cov = _terminal_preferences(
+        transitions, equalities, gaussians, projections, goals, remaining,
+    )
     stages = []
     # A producer's own slot is its consumer's gather slot. Follow all equality
     # legs at this state before advancing to its unique successor.

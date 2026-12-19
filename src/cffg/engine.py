@@ -298,7 +298,10 @@ class Engine:
         max_sweeps: int | None = None,
         clique_width: int = 2,
     ) -> _hybrid_goal_planning.HybridGoalPlan | _hybrid_goal_planning.PairedHybridGoalPlan:
-        """Condition a switching affine Gaussian chain on its bound goal DATA.
+        """Condition a switching chain on DATA and normalized Gaussian BFE goals.
+
+        Read current point parameters, including Learnables.write updates.
+        Planning neither changes sufficient statistics nor advances the state.
 
         Auto enumerates up to 64 supported action sequences. Above that cutoff
         it uses paired inference when live actions share A and Q at every step.
