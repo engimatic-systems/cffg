@@ -20,7 +20,7 @@ flowchart TB
 |---|---|
 | [ir-and-compiler.md](ir-and-compiler.md) | `cffg.core` pure-Python IR, edits, proposals, `.cffgz` bundles, multi-stage compiler pipeline, `IntervalForest`, and immutable `Arena` assembly |
 | [arenas-and-hybrid.md](arenas-and-hybrid.md) | Discrete, Gaussian information-form, and scalar EF arenas; hybrid mixtures, `recurrence_link`, rSLDS coordinate fitting, and Dirichlet/goal parameter edges |
-| [factor-kernels.md](factor-kernels.md) | `FactorKernel` single-arena bindings, nonlinear `FunctionSpec` & implicit differentiation, modular execution/ledger/readout/lifecycle owners, and extension matrix |
+| [factor-kernels.md](factor-kernels.md) | `FactorKernel` single-arena bindings, nonlinear `FunctionSpec` & interval EP sites (D15a), implicit differentiation, modular execution/ledger/readout owners, and extension matrix |
 | [rules-and-learning.md](rules-and-learning.md) | Message & energy rules, blob-addressed `Learnables`, non-conjugate parameter learners, compact plates, `AgentSpec` / v2 rolling boundaries, and factored rollouts |
 | [runtime-and-agents.md](runtime-and-agents.md) | Topology-driven schedules, D7 chart & `mu3` runtime, `RollingAgent`, two-clock `Hierarchy`, `AxiomAgent`, candidate search, `Colony`, bounded actions, and `ContingentPlanner` |
 | [tooling-and-studio.md](tooling-and-studio.md) | Three-tier verification suite, `resource_analysis` estimator, CFFG Studio architecture, `cffg.viz` diagram pipeline, and dependency policy |
@@ -96,7 +96,7 @@ cyclic graphs).
 |---|---|---|---|
 | Normalization (Part I §2.1, Part II Eq. 2a) | Implicit invariant; all plans emit normalized beliefs | Exact for all registered families | `_norm_pad` & `NATURAL_FAMILIES` normalizers; `ledger.make_belief_energy`; `test_fully_observed_marginals_and_bfe`, `test_bfe_equals_negative_loglikelihood` |
 | Marginalization (Part I Eq. 9c, Part II Eq. 2b) | Implicit paired edge slots, gather/scatter maps, and interior-edge entropy corrections | Exact density consistency at fixed points (except D3 mixtures) | BP/VMP reductions + `ledger.make_belief_energy`; `tests/test_engine_hmm.py`, `tests/test_engine_tree.py` |
-| Gaussian-mixture projection ([D3](../derivations/D03-gaussian-mixtures.md)) | `gaussian_mixture(_linear)` collapses Gaussian-edge mixtures to matching mean/covariance | Assumed-density moment match; lower-bound BFE | `mixg.py`, `ledger.make_belief_energy` (collapsed Gaussian edge entropy); `tests/test_mixg.py` |
+| Gaussian-mixture projection ([D3](../derivations/D03-gaussian-mixtures.md)) | `gaussian_mixture(_linear)` collapses Gaussian-edge mixtures to matching mean/covariance | Assumed-density moment match; no general evidence bound | `mixg.py`, `ledger.make_belief_energy` (collapsed Gaussian edge entropy); `tests/test_mixg.py`, `tests/test_mixture_rank.py` |
 | Joint node factorization (Part I §5.1) | Default (`GroupPlan.mode="bp"` when no factorization bead is attached) | Exact BP on trees; Bethe approximation on loopy graphs | `BP_UPDATES`, `NODE_ENERGIES`; `tests/test_engine_tree.py`, `tests/test_engine_hmm.py` |
 | Naive mean field (Part I Eq. 26, Part II Eq. 7) | `ConstraintKind.MEAN_FIELD` on a factor selects VMP or Dirichlet-VMP | Mean-field / VMP approximation | `VMP_UPDATES`, `VMP_ENERGIES`, Dirichlet VMP rules; `test_vmp_exact_in_conjugate_case`, `test_vmp_differs_from_bp_with_two_free_edges` |
 | Structured mean field (Part I Eq. 27) | No role-partition bead (`BoundaryFactorization` is rolling-window metadata only) | Unsupported | Absent from `ConstraintKind` |

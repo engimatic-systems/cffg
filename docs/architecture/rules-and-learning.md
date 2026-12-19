@@ -105,9 +105,14 @@ flat schema-`1` JSON for older readers). Tied blobs and posteriors resolve under
 `shared_scope`, whereas private inner owners carry enclosing plate names and coordinates
 (`{index}` on flat disk paths; `{index:0}`, `{index:1}` per level inside `.cffgz` archives).
 
-A `ScopedAddress` carries an ordered tuple of plate names and integer coordinates followed by the local name. The bundle records these addresses and persistent source exclusions. For independent tied plates, one representative verifies the declaration and runtime compilation supplies every concrete reader. An exclusion persists across batches, while a missing reading suppresses only the current increment.
-
-`LoadedBundle.remap_learning` maps full copy paths through `old_to_new`. Retained copies keep their original priors and posteriors. A new device takes the common immutable prior of its peers, or an explicit prior if those differ. Conflicting destinations and split MNIW parameters fail validation.
+`ScopedAddress` identifies plated owners via an ordered tuple of `(plate_name, index)`
+coordinates plus a local name, persisted in `.cffgz` bundles alongside permanent source
+exclusions (distinct from per-tick missing readings, which suppress only the current update).
+For independent tied plates, compile-time validation checks one representative copy while
+runtime grounding wires every concrete reader. `LoadedBundle.remap_learning(old_to_new)`
+migrates retained copy priors and posteriors across plate resizes, assigning new copies the
+common immutable peer prior (or an explicit prior when peers differ) and rejecting duplicate
+destinations or split MNIW targets.
 
 ## 4. Rolling Window Contracts (`AgentSpec` and v2 Continuous/Hybrid Boundaries)
 
@@ -148,46 +153,50 @@ controller envelopes bind both window structure hashes, fixed priors/`B`, learni
 RNG, and any pending proposal/feedback before atomic restore (object-centric AXIOM episodes
 compose additional slot/reduction snapshots outside `RollingAgent`).
 
-### Rolling decision scores and restart
+### Rolling Decision Scores and Restart (`GaussianDecision`)
 
-| Selected planner | Score in `GaussianDecision.free_energy` | Budget |
+| Selected `planner` | `GaussianDecision.free_energy` semantics | Primary budget |
 |---|---|---|
-| `exact` | Negative log evidence | `max_paths`, default 4096 |
-| `paired` | Variational free energy for the action law | `n_sweeps` |
-| `bp` | Bethe free energy | `n_sweeps` |
+| `exact` | Exact negative log-evidence $-\log Z$ | `max_paths` (default `4096`) |
+| `paired` | Variational free energy of the structured action-clique law | `n_sweeps` |
+| `bp` | Ordinary message-passing Bethe free energy | `n_sweeps` |
 
-The default selector-chain planner is `auto`. Each tick installs the carried
-prior and current learned points, binds preview DATA and uses the active goal
-layout. At most 64 live paths use enumeration within the path cap. Larger
-problems use paired inference when live actions share matrices and noise.
-Otherwise they require enumeration within the cap. Learning can change the
-solver or exhaust that cap on the next tick. There is no retry with a different
-objective. A failed proposal raises or marks a configured hold with no score.
+Selector-chain windows default to `planner="auto"`, installing the carried prior and live
+learned points each tick: $\le 64$ live paths enumerate exactly, whereas wider horizons run
+`paired` inference when live actions share $(A, Q)$ or enumerate up to `max_paths` (if
+learning causes live paths to exceed `max_paths`, planning fails closed or holds without
+silently switching objectives). `GaussianDecision.planner` and `.objective` tag every
+proposal; v4 checkpoints bind planner mode, budgets, and scored solver alongside sampling,
+learning, and goal-progress state (pass `planner="bp"` to resume v2/v3 hybrid checkpoints,
+while affine and interval-EP windows always use ordinary inference).
 
-`GaussianDecision.planner` and `.objective` describe the pending score.
-Version 4 binds mode, budgets and scored solver to the checkpoint as well as
-the existing sampling, learning and goal progress state. Use `planner="bp"`
-to continue version 2 or 3 selector checkpoints. Affine and interval EP windows
-retain ordinary inference. The one-step filter always conditions on the actual
-command and only observed sources advance the learner.
+### Hidden Regimes and Nonlinear Transitions (`RegimeSpec`)
 
-### Hidden regimes and nonlinear transitions
+`RegimeSpec(prior, factorization, transition)` carries a discrete sensor-regime belief
+alongside continuous control windows (`gaussian_mixture` prior carrying $q(s)q(x \mid s)$ in
+planning; square `matrix_cat` transition feeding a switching Gaussian sensor in filtering,
+with optional `gaussian_nonlinear` Taylor/sigma-point state transforms preceding the known
+affine control input). For each supported regime pair $(i \to j)$, conditioned filter solves
+supply free energy $F_{ji}$ and posterior moments, normalizing $q_i T_{ji} \exp(-F_{ji})$ in
+log space ($O(K^2)$ filter evaluations, $O(K)$ boundary storage) and weighting centered MNIW
+updates once per observed tick. `JOINT` merges histories ending in regime $j$ via
+total-covariance IMM, whereas `MEAN_FIELD` collapses all regime conditionals to global
+moments (persisted with log weights and pending proposals in v5 checkpoints).
 
-`RegimeSpec(prior, factorization, transition)` binds a categorical prior in both continuous windows. The plan carries $q(s)q(x|s)$ through a `gaussian_mixture` prior. The filter declares a square `matrix_cat` transition into the hidden selector of a switching Gaussian sensor. The separate affine input remains the known command. A registered neural or physical mean with a Taylor or sigma-point bead can transform the state before that input.
+### Bounded Adaptive Control and Solver Dispatch
 
-For each supported transition $i$ to $j$, a conditioned engine run supplies $F_{ji}$ and posterior moments. Normalize $q_i T_{ji} \exp(-F_{ji})$ in log space. The conditional graph has unit mass on the selected transition. Its original mass enters once in this normalization. MNIW pools centered joint statistics weighted by these same probabilities, once per observed tick.
-
-`JOINT` uses an interacting multiple model (IMM) projection. Merge histories ending in $j$ using total covariance including the spread of their means. `MEAN_FIELD` further replaces all conditional moments with the global moments. Version 5 stores the projection, log weights and every conditional, including the state of a pending proposal. The transition work is quadratic in regime count with linear boundary storage.
-
-### Bounded adaptive control
-
-The [robot example](../../examples/adaptive_robot.py) uses the same learned plant at both planning steps. The future range intersects the fixed actuator box on an equality branch. A mixture of calibrated position sensors sends rank-one likelihoods through both affine factors ([D20](../derivations/D20-multiparent-gaussian-affine.md)). Conditioned mixture outputs contribute evidence and have no latent coordinate to whiten. A missing reading restores the predictive coordinate independently for each batch member.
-
-`Engine.run` accepts an explicit `fallback_solvers=("trust_region",)` for an adaptive Gaussian graph requested with `outer_solver="compiled_trust_region"` or `"picard"`. Before iteration the engine warns and selects the coupled host solver on the same state and schedule. The bound DATA, masks, support, objective and iteration budget survive the switch. A numerical failure never triggers a solver change.
-
-`RunResult.solver_dispatch`, the rolling decision and the Studio job report expose the requested solver, effective solver, approximation and reason. The rolling planner retains its boundary factorization. Version 6 verifies the dispatch and options before restoring a pending command. Without an explicit alternative, existing checkpoint versions continue to apply.
-
-In the two-step scalar regression, the unmerged and merged histories give commands −0.083456 and −0.083912 under the same Gaussian planning projection. Enumerating the final action law as well gives −0.085387. The differences isolate the cost of merging from the planner’s additional projection.
+In [examples/adaptive_robot.py](../../examples/adaptive_robot.py), two-step planning couples a
+shared learned affine plant with future range constraints, hard actuator boxes on equality
+branches, and switching position sensors sending rank-one likelihoods ([D20](../derivations/D20-multiparent-gaussian-affine.md);
+observed mixture outputs contribute evidence without latent whitening coordinates, while
+missing rows restore predictive coordinates per batch member). Passing explicit
+`fallback_solvers=("trust_region",)` to `Engine.run` permits pre-iteration fallback from
+`compiled_trust_region` or `picard` onto the coupled host solver while preserving `DATA`,
+masks, support, objective, and budget (numerical failures mid-solve never trigger solver
+switches). `RunResult.solver_dispatch`, rolling decisions, Studio reports, and v6 checkpoints
+record the requested solver, effective solver, approximation contract, and fallback reason
+(`tests/test_adaptive_robot.py` also decomposes IMM history-merging error from planning
+action-law projection error against full enumeration).
 
 ## 5. Factored Rollout Lowering (`cffg.models.factored`)
 

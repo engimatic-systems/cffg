@@ -53,18 +53,16 @@ $$
 
 With standard $+H(q_e)$ interior Forney edge entropies, `gaussian_affine` recovers $-\log Z$ exactly on linear-Gaussian trees.
 
-**Partial output evidence with proper parents.** For parent $i$, let $m,C$ be the predictive moments of the output excluding $A_i x_i$. Write the incoming output likelihood as $\exp(h^\top y-y^\top P y/2)$. Completing the square gives
+**Partial output evidence with proper parents.** When all parents are proper ($C \succ 0$ denoting the output predictive covariance excluding $A_i x_i$, with mean $m$) and the incoming output likelihood is $\exp(h^\top y - \frac{1}{2}y^\top P y)$ for arbitrary $P \succeq 0$, completing the square directly in output space avoids differentiating a dynamic nullspace basis during EP solves:
 
 $$
-g=(I+PC)^{-1}(h-Pm), \qquad W=(I+PC)^{-1}P,\qquad
-a_{\mathrm{out},i}=A_i^\top g,\qquad L_{\mathrm{out},i}=A_i^\top W A_i .
+g = (I + P C)^{-1}(h - P m), \qquad W = (I + P C)^{-1}P, \qquad
+a_{\mathrm{out},i} = A_i^\top g, \qquad L_{\mathrm{out},i} = A_i^\top W A_i.
 $$
 
-Since $I+PC$ is similar to $I+C^{1/2}PC^{1/2}$ for $C\succ0$, the solve remains regular for any $P\succeq0$, including a rank-one position likelihood or a linear tilt in a flat direction. This also avoids differentiating a null basis while solving for EP sites. With all parents included in $m,C$, $|R|\,|J|=|I+PC|\prod_i |L_i|$ by the determinant lemma, and the innovation mean and covariance are $Rg$ and $R-RWR$.
+Because $I + P C$ is similar to $I + C^{1/2} P C^{1/2} \succ 0$, the solve stays nonsingular for rank-one position likelihoods and linear tilts along flat directions; including all parents in $(m, C)$ yields $|R|\,|J| = |I + P C|\prod_i |L_i|$ with innovation moments $(R g,\; R - R W R)$.
 
-**Known parent.** With applied input $u$, condition the residual on $Bu$ and remove the input from the stochastic integration. For $D=[I,-A,-B]$ the unconditioned factor contributes $D^T Q^{-1} D$ and $D^T Q^{-1}b$. Restrict to the free coordinates and subtract $J_{\mathrm{free},u}u$ from their information vector before solving.
-
-Lift the joint posterior back to $[y,x,u,1]$ with two deterministic blocks for input and intercept. Their covariance rows and columns vanish exactly. MNIW uses the full lag covariance of $y,x$ and their mean products with the applied input. The deterministic parent contributes no entropy.
+**Deterministic applied parent (`DATA`).** Conditioning a control parent at applied input $u$ absorbs $B u$ into the mean offset and removes $u$ from stochastic integration (restricting $D^\top Q^{-1} D$ and $D^\top Q^{-1} b$ for $D = [I, -A, -B]$ to free coordinates and subtracting $J_{\mathrm{free}, u} u$ before solving, contributing zero differential entropy). Lifting the posterior back to $[y, x, u, 1]$ places exact zero covariance rows/columns on $(u, 1)$ while supplying full $(y, x)$ lag covariances and cross-products with $u$ to joint MNIW learning.
 
 ### 3. Factored Categorical Selectors (`gaussian_affine_mixture`)
 
