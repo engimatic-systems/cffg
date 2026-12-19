@@ -93,6 +93,7 @@ def test_declared_addresses_and_learning_match_existing_compiler(name):
             specialized.mixtures,
             specialized.recurrence,
             specialized.precision,
+            registered.ef,
             registered.discrete,
         )
         for draft in drafts

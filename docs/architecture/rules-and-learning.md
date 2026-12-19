@@ -75,10 +75,17 @@ and managed at runtime by `cffg.learn.Learnables` (`tests/test_learnables.py`):
 | Family & `semantic_identity` | Target factors & `READOUTS` | Sufficient statistics & inference rollover |
 |---|---|---|
 | `dirichlet` (`cffg.learning.dirichlet/1.0.0`) | `categorical` `[K]`, `matrix_cat` `[K_out, K_in]`, `transition_mixture` `[U, K', K]` (`Engine.node_beliefs`) | Accumulates posterior counts (exact on tree BP; factorized on VMP). Rollover writes mean-field-consistent $\mathbb{E}[\log \theta]$, never $\log \mathbb{E}[\theta]$. |
-| `niw` (`cffg.learning.niw/1.0.0`) & `mniw` (`cffg.learning.mniw/1.0.0`) | `gaussian`, `gaussian_linear` including conditioned outputs (`Engine.gaussian_node_stats(centered=True)`) | QR coefficient increment + squared residuals relative to prior (D4.2). Rollover writes inverse expected precision $\Psi / \nu$. Host `cffg.NIW` / `cffg.MNIW` also draw joint parameters via JAX-key-seeded NumPy PCG64. |
+| `gamma`, `beta` | Natural messages entering each prior, excluding the prior itself | Both roles share one packed row. Update the two positive hyperparameters once per source and write the corresponding natural pair. |
+| `niw` (`cffg.learning.niw/1.0.0`) & `mniw` (`cffg.learning.mniw/1.0.0`) | `gaussian`, `gaussian_affine` including applied input DATA, `gaussian_linear` including conditioned outputs (`Engine.gaussian_node_stats(centered=True)`) | QR coefficient increment + squared residuals relative to prior (D4.2). Rollover writes inverse expected precision $\Psi / \nu$. Host `cffg.NIW` / `cffg.MNIW` also draw joint parameters via JAX-key-seeded NumPy PCG64. |
 | `component_mniw` (`cffg.learning.component-mniw/1.0.0`) & `component_niw` | `gaussian_mixture_linear`, `gaussian_mixture` (`Engine.gaussian_node_stats`) | Responsibility-weighted conditional/centered moments. Float32 arrays keep float32 iff directional increment rounding error $\le \sqrt{\varepsilon_{\text{f32}}}$ and positive definiteness holds; otherwise promoted to float64. |
 | `sqrt_mniw` & `component_sqrt_mniw` | Same Gaussian linear / mixture factors | Stores equilibrated upper QR root `lam_root` (float64 centered fold; correlation-unit Gram/Cholesky check within $\sqrt{\varepsilon}$; root-based joint sampling). |
 | `pg_weights` (`cffg.recurrence.d9-structured-pair/1.0.0`) | `recurrence_link` (`Engine.recurrence_weight_stats`) | Pools additive `[R; r]` `linear` and `quadratic` Pólya–Gamma statistics into `conj.PGWeights` and rolls posterior means into point weights and offsets. |
+
+For `gaussian_affine_mixture`, the compiler retains each declared factor name through
+plate scoping. Both MNIW variants learn the central regression from the joint
+Gaussian moments after [D20](../derivations/D20-multiparent-gaussian-affine.md)
+projection. The learning plan and manifest retain the mixture type even though
+the runtime reads statistics from the central `gaussian_affine` node.
 
 ### Specialized and Non-Conjugate Parameter Learners
 
@@ -132,7 +139,21 @@ member writes:
 | Window | Continuous control (`GaussianPlanSpec` / `GaussianFilterSpec`) | Categorical switch control (`HybridPlanSpec` / `HybridFilterSpec`) |
 |---|---|---|
 | Planning | Reads ordered posterior mean indices from one Gaussian edge (e.g., control coordinates of an augmented state). | Reads normalized first-selector marginal via MAP tie-breaking or seeded categorical sampling while preserving exact zero support. |
-| Perception | Writes effective affine offset `b + B @ applied` from fixed base offset `b` and control matrix `B`. | Binds executed action index to the filter's selector `DATA` port (known executed switch, enabling component-MNIW learning; hidden persistent boundary regimes are rejected). |
+| Perception | `control_port` binds the actual affine input directly for joint MNIW learning. Fixed linear models can still use an external control matrix. | Binds executed action index to the filter's selector `DATA` port (known executed switch, enabling component-MNIW learning; hidden persistent boundary regimes are rejected). |
+
+For affine control ports, the planner defines public command order. The filter names
+commands in its local DATA order. The agent matches these names when binding the
+applied action, keeping proposals, feedback and checkpoints in public order.
+
+When the windows share learned action parameters, the physical command order
+must also agree because the planner reads those arrays directly. Apply the
+same axis permutation to both windows, including their priors and posteriors.
+
+Continuous action goals require a full command edge. The planner maps the
+public target and covariance to physical coordinates using `GaussianPlanSpec.indices`.
+For projected goals it reorders the projection columns instead. Equality copies
+and tied action axes use the same map. Executed goal scores use the supplied
+command in public order.
 
 Planning with preview at tick $t$ stages an idempotent pending proposal (either raising
 with diagnostics or holding the last *applied* command on solve failure). Committing

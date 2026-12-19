@@ -13,7 +13,7 @@ import pytest
 from cffg import conj, load_bundle, save_bundle
 from cffg.bundle import BundleError
 from cffg.compiler import compile_template
-from cffg.core import PlateSpec, PortRole, PortSpec, Template
+from cffg.core import LearnableSpec, PlateSpec, PortRole, PortSpec, Template
 from cffg.core.compose import scoped
 from cffg.core.plates import expand_plates
 from cffg.engine import Engine
@@ -25,6 +25,7 @@ from test_component_niw_learning import component_model
 from test_gaussian_learnables import _learning_template
 from test_hybrid_learnables import _mixture_template
 from test_learning_schema import _categorical
+from test_multiparent_gaussian import hybrid_case
 from test_recurrence_checkpoint import _model
 from test_square_root_mniw import rooted_fixture
 
@@ -53,7 +54,16 @@ def _same_learning(actual, expected):
 
 
 def _fixture(kind, dtype):
-    if kind == "rslds":
+    if kind in ("gamma", "beta"):
+        from cffg.core import LearnableSpec
+        from test_ef_engine import gamma_poisson, beta_bernoulli
+
+        template, arrays = (gamma_poisson if kind == "gamma" else beta_bernoulli)(1)
+        template.learnables["q"] = LearnableSpec("q", kind, ("a0", "b0"))
+        priors = {}
+        port = next(iter(template.ports))
+        first, later = {port: 1}, {port: 0}
+    elif kind == "rslds":
         template, arrays = _model(dtype)
         priors = vague_rslds_fit_priors(2, 1, 1).learning_priors()
         first = {f"y{step}": np.array([value], dtype=dtype) for step, value in enumerate((0.3, -0.25, 0.6))}
@@ -91,6 +101,8 @@ def _run(engine, data, learning=None):
 @pytest.mark.slow
 @pytest.mark.parametrize("cadence,dtype,kind", [
     pytest.param("accumulate", np.float32, "rslds", marks=pytest.mark.slow),
+    ("accumulate", np.float32, "gamma"),
+    ("replace", np.float64, "beta"),
     ("accumulate", np.float32, "gaussian"),
     pytest.param("accumulate", np.float64, "rslds", marks=pytest.mark.slow),
     ("accumulate", np.float64, "gaussian"),
@@ -138,7 +150,7 @@ def test_all_families_resume_identical_next_update(tmp_path, kind, dtype, cadenc
 def test_workflow_fixtures_cover_the_runtime_family_registry():
     template, arrays, _ = component_model()
     covered = {plan.family for plan in compile_template(template, arrays=arrays).learn_plans}
-    for kind in ("rslds", "gaussian"):
+    for kind in ("rslds", "gaussian", "beta", "gamma"):
         _, _, _, learning, _, _ = _fixture(kind, np.float64)
         covered.update(plan.family for plan in learning.plans.values())
     for component in (False, True):
@@ -169,6 +181,41 @@ def test_sparse_component_statistics_remain_exact_after_resume(tmp_path, cadence
     _same_learning(resumed, learning)
     for key, value in resumed.params["neutral_dynamics"].items():
         np.testing.assert_array_equal(value[-1], resumed.initial_params["neutral_dynamics"][key][-1])
+
+
+@pytest.mark.parametrize("family", ["mniw", "sqrt_mniw"])
+@pytest.mark.parametrize("copies", [1, 2])
+def test_affine_mixture_resumes_with_declared_factor_identity(tmp_path, family, copies):
+    fragment, arrays = hybrid_case()
+    fragment.learnables["effect"] = LearnableSpec("effect", family, ("h/matrix", "h/offset", "h/cov"))
+    template = fragment if copies == 1 else Template(
+        "replicates", plates={"trials": PlateSpec(fragment, dims=(copies,))}
+    )
+    engine = Engine(compile_template(template, arrays=arrays))
+    prior = conj.vague_mniw(1, 2)
+    if family == "sqrt_mniw":
+        prior = conj.SquareRootMNIW.from_dense(prior)
+    learning = Learnables(engine, {"effect": prior})
+    learning.accumulate(engine, _run(engine, {}))
+    assert learning.params["effect"]["nu"] == prior.nu + copies
+
+    path = tmp_path / "effects.cffgz"
+    save_bundle(path, template, arrays, learnables=learning)
+    loaded = load_bundle(path)
+    record, = loaded.manifest["learning"]["learnables"]
+    assert record["factor_type"] == "gaussian_affine_mixture"
+    assert loaded.learnables.plans["effect"].ftype == record["factor_type"]
+    _same_arrays(loaded.learnables.initial_params["effect"], learning.initial_params["effect"])
+    _same_arrays(loaded.learnables.params["effect"], learning.params["effect"])
+    restored = Engine(compile_template(loaded.template, arrays=loaded.arrays))
+    assert restored.arena.learn_plans == engine.arena.learn_plans
+    _same_arrays(loaded.learnables.write(restored, restored.init_state().params),
+                 learning.write(engine, engine.init_state().params))
+    result = _run(restored, {}, loaded.learnables)
+    loaded.learnables.accumulate(restored, result)
+    learning.accumulate(engine, result)
+    assert loaded.learnables.params["effect"]["nu"] == prior.nu + 2 * copies
+    _same_arrays(loaded.learnables.params["effect"], learning.params["effect"])
 
 
 def test_64_plate_owners_resume_pooling_and_zero_contributions(tmp_path):

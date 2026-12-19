@@ -42,6 +42,14 @@ def source_requirements(topology, registry):
 
 def member_requirements(topology, name, members, kernel, paths):
     """Keep legacy direct-write and learning layout decisions with the binding."""
+    if kernel is not None and kernel.factor_type.name in ("gamma", "beta"):
+        return tuple(
+            MemberRequirement(member, index, FrozenMap({
+                role: ParameterRuntime(paths["eta"])
+                for role in topology.factors[member].param_blobs
+            }))
+            for index, member in enumerate(members)
+        )
     if kernel is None or kernel.arena == "ef":
         return ()
     specs = kernel.binding.parameters

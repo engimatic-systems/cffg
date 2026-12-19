@@ -161,7 +161,7 @@ def _regression_record(readout, weights):
         raise ValueError("incompatible centered regression statistic shapes")
     joint = np.zeros((*shape, dy + dx, dy + dx), dtype=cov_xx.dtype)
     joint[..., dy:, dy:] = cov_xx
-    if "mask" not in readout:
+    if "cov_yy" in readout or "mask" not in readout:
         yy, yx = np.asarray(readout["cov_yy"]), np.asarray(readout["cov_yx"])
         if yy.shape != (*shape, dy, dy) or yx.shape != (*shape, dy, dx):
             raise ValueError("incompatible centered regression statistic shapes")
@@ -172,7 +172,7 @@ def _regression_record(readout, weights):
 
 
 class MNIWFamily:
-    """Matrix-normal-inverse-Wishart learning for Gaussian-linear factors."""
+    """Learn a Gaussian regression, including the central map of a factored mixture."""
 
     name = "mniw"
     precision_key = "lam"
@@ -193,14 +193,14 @@ class MNIWFamily:
         )
 
     def check(self, learnable, ftype, shapes, roles) -> None:
-        if ftype != "gaussian_linear":
+        if ftype not in ("gaussian_linear", "gaussian_affine", "gaussian_affine_mixture"):
             raise ValueError(
                 f"learnable {learnable!r}: MNIW does not support factor type "
-                f"{ftype!r}; supported pair is {self.name}/gaussian_linear"
+                f"{ftype!r}; use {self.name}/gaussian_linear, gaussian_affine or gaussian_affine_mixture"
             )
         if set(roles.values()) != {"matrix", "offset", "cov"}:
             raise ValueError(
-                f"learnable {learnable!r}: {self.name}/gaussian_linear requires matrix, "
+                f"learnable {learnable!r}: {self.name}/{ftype} requires matrix, "
                 f"offset, and cov roles, got {sorted(roles.values())}"
             )
         by_role = {role: shapes[blob] for blob, role in roles.items()}

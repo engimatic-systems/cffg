@@ -53,6 +53,10 @@ $$
 
 With standard $+H(q_e)$ interior Forney edge entropies, `gaussian_affine` recovers $-\log Z$ exactly on linear-Gaussian trees.
 
+**Known parent.** With applied input $u$, condition the residual on $Bu$ and remove the input from the stochastic integration. For $D=[I,-A,-B]$ the unconditioned factor contributes $D^T Q^{-1} D$ and $D^T Q^{-1}b$. Restrict to the free coordinates and subtract $J_{\mathrm{free},u}u$ from their information vector before solving.
+
+Lift the joint posterior back to $[y,x,u,1]$ with two deterministic blocks for input and intercept. Their covariance rows and columns vanish exactly. MNIW uses the full lag covariance of $y,x$ and their mean products with the applied input. The deterministic parent contributes no entropy.
+
 ### 3. Factored Categorical Selectors (`gaussian_affine_mixture`)
 
 `gaussian_affine_mixture` augments the multi-parent conditional with a private Gaussian effect $u_j$ for each discrete selector $s_j \in \{0, \dots, K_j - 1\}$, where $p(u_j \mid s_j = k) = \mathcal{N}(m_{jk}, V_{jk})$ and

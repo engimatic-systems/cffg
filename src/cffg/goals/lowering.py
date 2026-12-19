@@ -190,7 +190,8 @@ def lower(template, arrays, *, bindings, goals, dtype=np.float32):
     Each binding declares an edge and its role (predicted_observation, state or
     action). Optional labels map names to indices. An interior observation also
     needs its generator pair (factor name, 'out'). Numeric bindings can
-    declare units for a scalar or each coordinate of a vector.
+    declare units for a scalar or each coordinate of a vector. Gaussian action
+    bindings may specify a full permutation of physical indices in command order.
 
     The emitted row is c_i = b_i exp(sum_j u_ji) / Z, with unit base weights
     on a newly attached categorical factor. Gaussian point rules use a

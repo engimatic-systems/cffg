@@ -9,6 +9,8 @@ from types import MappingProxyType
 
 
 LEARNING_IDENTITIES = MappingProxyType({
+    "gamma": "cffg.learning.gamma/1.0.0",
+    "beta": "cffg.learning.beta/1.0.0",
     "dirichlet": "cffg.learning.dirichlet/1.0.0",
     "niw": "cffg.learning.niw/1.0.0",
     "component_niw": "cffg.learning.component-niw/1.0.0",
@@ -20,7 +22,7 @@ LEARNING_IDENTITIES = MappingProxyType({
 })
 
 LEGACY_IDENTITIES = MappingProxyType({
-    key: value for key, value in LEARNING_IDENTITIES.items() if key not in {"pg_weights", "sqrt_mniw", "component_sqrt_mniw"}
+    key: value for key, value in LEARNING_IDENTITIES.items() if key not in {"gamma", "beta", "pg_weights", "sqrt_mniw", "component_sqrt_mniw"}
 })
 
 

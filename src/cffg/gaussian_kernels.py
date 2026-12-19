@@ -302,8 +302,19 @@ def install(register, kernel, hostile):
         from cffg.multiparent_gaussian import energy
         return energy(*args)
 
+    def affine_statistics(*args):
+        from cffg.multiparent_gaussian import statistics
+        return statistics(*args)
+
+    def centered_affine_statistics(*args):
+        from cffg.multiparent_gaussian import centered_affine_statistics
+        return centered_affine_statistics(*args)
+
     register(kernel(FACTOR_TYPES["gaussian_affine"], "cffg.gaussian.gaussian_affine", "1.0.0",
                     hostile=hostile, binding=GaussianBinding(
                         ("out",), affine, tuple(spec.key for spec in affine.values()), _pack(affine),
-                        affine_messages, affine_energy, GaussianConditioning("out", validate_observation),
+                        affine_messages, affine_energy,
+                        GaussianConditioning("out", validate_observation, variadic_inputs=True),
+                        statistics=_compiled_statistics(affine_statistics),
+                        centered_statistics=_compiled_statistics(centered_affine_statistics),
                         exact_elimination_message=affine_messages)))

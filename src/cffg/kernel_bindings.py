@@ -118,7 +118,7 @@ class DiscreteBinding(ImmutableRecord):
 
 @dataclass(frozen=True)
 class GaussianConditioning(ImmutableRecord):
-    """One legal DATA role and its host validator ``(value, dimension)``.
+    """One DATA port per factor and its host validator ``(value, dimension)``.
 
     ``plan_type`` is reserved for built-in compatibility labels. External
     labels are derived from the factor type and observed role. Neither
@@ -128,6 +128,12 @@ class GaussianConditioning(ImmutableRecord):
     role: str
     validate: Callable
     plan_type: str | None = None
+    variadic_inputs: bool = False
+
+    def admits(self, role):
+        return role == self.role or (
+            self.variadic_inputs and role.startswith("x") and role[1:].isdigit()
+        )
 
 
 @dataclass(frozen=True)

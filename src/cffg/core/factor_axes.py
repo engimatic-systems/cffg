@@ -278,14 +278,26 @@ class FactorAxisMap:
                 pending.extend(adjacent[name] - seen)
         return seen
 
+    def affected_learnables(self, variable):
+        """Owners whose parameter axes move with this variable."""
+        names = self.connected(variable)
+        blobs = {blob for blob, uses in self.uses.items()
+                 if any(not names.isdisjoint(block) for use in uses for block in use)}
+        return {name for name, owner in self._flat.learnables.items()
+                if not blobs.isdisjoint(owner.blobs)}
+
     def _agent(self, names, order, arrays):
         t, agent = self._flat, self.template.agent
         if agent is None or isinstance(agent, AgentSpec):
             return agent
         if t.factors[agent.prior].edges["out"] in names:
             agent = replace(agent, coordinates=tuple(agent.coordinates[i] for i in order))
-        if isinstance(agent, GaussianFilterSpec) and t.factors[agent.transition].edges["out"] in names:
-            arrays[agent.control_matrix] = np.take(arrays[agent.control_matrix], order, axis=0)
+        if isinstance(agent, GaussianFilterSpec):
+            if agent.control_port is not None:
+                if t.ports[agent.control_port].variable in names:
+                    agent = replace(agent, commands=tuple(agent.commands[i] for i in order))
+            elif t.factors[agent.transition].edges["out"] in names:
+                arrays[agent.control_matrix] = np.take(arrays[agent.control_matrix], order, axis=0)
         if isinstance(agent, (HybridPlanSpec, HybridFilterSpec)):
             edge = agent.action if isinstance(agent, HybridPlanSpec) else t.ports[agent.selector_port].variable
             if edge in names:
