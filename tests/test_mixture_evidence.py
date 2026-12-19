@@ -287,3 +287,20 @@ def test_empty_or_invalid_selector_rejects_statistics_and_energy(linear):
     assert not stats.proper.any()
     assert np.isnan(stats.responsibility).all()
     assert np.isposinf(energy).all()
+
+
+@pytest.mark.parametrize("dtype,distance", [(jnp.float32, 1e4), (jnp.float64, 1e9)])
+def test_small_action_translation_survives_a_shared_large_displacement(dtype, distance):
+    # Each branch predicts a unit-variance transition of a unit-variance
+    # input. The unit observation noise brings the total variance to three.
+    one = jnp.ones((1, 1), dtype)
+    pair = jnp.ones((2, 1, 1), dtype)
+    offset = jnp.array([[0.], [1 / distance]], dtype)
+    result = jax.jit(linear_evidence)(
+        jnp.array([2 * distance], dtype), one, jnp.array([distance], dtype), one,
+        pair, offset, pair,
+    )
+    assert result.valid
+    expected = (1 - .5 / distance**2) / 3
+    np.testing.assert_allclose(result.score[1] - result.score[0], expected,
+                               rtol=32 * np.finfo(dtype).eps)

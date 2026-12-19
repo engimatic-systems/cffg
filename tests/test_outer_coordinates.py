@@ -1,7 +1,6 @@
 """Batched chart geometry against the independent, original block operations."""
 
 from dataclasses import replace
-from types import SimpleNamespace
 
 import jax
 import jax.numpy as jnp
@@ -15,6 +14,7 @@ from cffg.outer_chart import (
 )
 from cffg.outer_coordinates import structural_signature
 from cffg.outer_kernels import OuterKernelProvider
+from cffg.runtime_types import State
 
 
 def reference_pack(chart, arrays):
@@ -134,8 +134,14 @@ def test_reused_kernel_binds_new_metrics_and_matches_independent_derivatives():
     for index, scale in enumerate((1., 3.)):
         changed = replace(chart, vectors=tuple(replace(b, forward=b.forward * scale,
                                                       inverse=b.inverse / scale) for b in chart.vectors))
-        state = SimpleNamespace(g_obs=jnp.array([scale]), g_mask=jnp.zeros(0),
-                                ef_obs=jnp.zeros(0), ef_mask=jnp.zeros(0), params={})
+        empty = jnp.zeros(0)
+        state = State(
+            messages=changed.base.messages, params={},
+            g_eta=changed.base.g_eta, g_lam=changed.base.g_lam,
+            g_obs=jnp.array([scale]), g_mask=jnp.ones(1),
+            ef_eta=changed.base.ef_eta, ef_obs=empty, ef_mask=empty,
+            clamp_mask=jnp.zeros(0, bool), clamp_evidence=jnp.zeros(0, bool),
+        )
         plan = provider.plan(changed, state, [], iter_step=step, reconstruct=None)
         coordinates = reference_pack(changed, changed.base)
 

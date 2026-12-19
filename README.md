@@ -45,7 +45,9 @@ print(posterior, energy, engine.objective_contract)
 ```
 <!-- executable-quickstart:end -->
 
-`Engine.plan_hybrid` reads the latest `Learnables.write` points, Gaussian `DATA` and normalized BFE preferences. `Engine.run` propagates shared partial directions through switching dynamics. The [D3 comparison](docs/derivations/D03-gaussian-mixtures.md) separates action error from energy error. Check `result.require_converged()` before acting. If a linear mixture discards informative directions at stationarity, `RunStatus.UNSUPPORTED` identifies the factor and backward phase in `result.failure`.
+`Engine.plan_hybrid` reads the latest `Learnables.write` points, Gaussian `DATA` and normalized BFE preferences. `Engine.run` propagates shared partial directions through switching dynamics. The [D3 comparison](docs/derivations/D03-gaussian-mixtures.md) separates action error from energy error.
+
+Call `result.require_converged()` before acting. If a linear mixture discards information at stationarity, the result reports `RunStatus.UNSUPPORTED` and identifies the factor and backward phase in `result.failure`.
 
 Rolling selector chains plan from live parameters each tick. Inspect `decision.planner` and `decision.objective` before comparing scores. Use `planner="bp"` to open an older hybrid checkpoint.
 

@@ -167,9 +167,10 @@ def test_assignment_scoring_uses_current_parameters_and_decodes_only_at_facade(
             return assignment
 
         monkeypatch.setattr(engine, "decode", decode)
-        supplied = _replace(
-            states[1], messages=jnp.full_like(states[1].messages, jnp.nan)
-        )
+        # Only the factor's outgoing beliefs are irrelevant to tuple scoring.
+        plan, = engine.arena.constraint_groups
+        internal = engine.arena.message_indices(plan.scatter, 2)
+        supplied = _replace(states[1], messages=states[1].messages.at[internal].set(jnp.nan))
         assert engine.objective(supplied) == 0.0
         assert len(calls) == 1 and calls[0] is supplied
 
@@ -408,8 +409,10 @@ def test_forbidden_candidate_does_not_prove_empty_support(enabled, schedule):
             bad = _replace(state, params={**state.params, key: original.at[0, 0, 0].set(invalid)})
             score = engine.score_assignment(bad, forbidden)
             assert np.isnan(score.energy) and not score.rejected_factors
-        with pytest.raises(ValueError, match="x1"):
-            engine.score_assignment(state, {"x0": 0, "x1": -1})
+        for invalid in (-1, True, False, np.bool_(True), np.bool_(False)):
+            with pytest.raises(ValueError, match="x1"):
+                engine.score_assignment(state, {"x0": 0, "x1": invalid})
+        assert np.isfinite(engine.score_assignment(state, {"x0": 0, "x1": np.int32(1)}).energy)
 
 
 @pytest.mark.parametrize("enabled", (False, True))
