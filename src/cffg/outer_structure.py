@@ -20,7 +20,7 @@ class OuterStructure(ImmutableRecord):
     reservation: object = None
 
     @classmethod
-    def from_arena(cls, arena: Arena) -> "OuterStructure":
+    def from_arena(cls, arena: Arena, mask=None) -> "OuterStructure":
         # Range ports carry interval endpoints, never Gaussian latent variables.
         # Their DATA rows stay in the state but have no density to whiten.
         ranges = {
@@ -29,6 +29,14 @@ class OuterStructure(ImmutableRecord):
             and group.observed_role is not None
             for slot in group.scatter[:, group.observed_role]
         }
+        # A conditioned mixture emits no density on the observed output.
+        # Missing readings retain the predictive edge and its residual.
+        if mask is not None:
+            rows = np.asarray(mask)
+            for group in arena.mix_groups:
+                if group.obs_rows is not None:
+                    ranges.update(int(slot) for slot, row in zip(group.g_scatter[:, 0], group.obs_rows)
+                                  if rows[row])
         edges = arena.edges
         if ranges:
             edges = {name: edge for name, edge in edges.items()

@@ -53,6 +53,15 @@ $$
 
 With standard $+H(q_e)$ interior Forney edge entropies, `gaussian_affine` recovers $-\log Z$ exactly on linear-Gaussian trees.
 
+**Partial output evidence with proper parents.** For parent $i$, let $m,C$ be the predictive moments of the output excluding $A_i x_i$. Write the incoming output likelihood as $\exp(h^\top y-y^\top P y/2)$. Completing the square gives
+
+$$
+g=(I+PC)^{-1}(h-Pm), \qquad W=(I+PC)^{-1}P,\qquad
+a_{\mathrm{out},i}=A_i^\top g,\qquad L_{\mathrm{out},i}=A_i^\top W A_i .
+$$
+
+Since $I+PC$ is similar to $I+C^{1/2}PC^{1/2}$ for $C\succ0$, the solve remains regular for any $P\succeq0$, including a rank-one position likelihood or a linear tilt in a flat direction. This also avoids differentiating a null basis while solving for EP sites. With all parents included in $m,C$, $|R|\,|J|=|I+PC|\prod_i |L_i|$ by the determinant lemma, and the innovation mean and covariance are $Rg$ and $R-RWR$.
+
 **Known parent.** With applied input $u$, condition the residual on $Bu$ and remove the input from the stochastic integration. For $D=[I,-A,-B]$ the unconditioned factor contributes $D^T Q^{-1} D$ and $D^T Q^{-1}b$. Restrict to the free coordinates and subtract $J_{\mathrm{free},u}u$ from their information vector before solving.
 
 Lift the joint posterior back to $[y,x,u,1]$ with two deterministic blocks for input and intercept. Their covariance rows and columns vanish exactly. MNIW uses the full lag covariance of $y,x$ and their mean products with the applied input. The deterministic parent contributes no entropy.

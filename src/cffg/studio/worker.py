@@ -160,7 +160,11 @@ def work(folder):
 
     def evaluate(budget):
         tic = time.perf_counter()
-        res = engine.run(state, budget, tol=spec["tolerance"], harden_last=0)
+        options = {}
+        if spec.get("outer_solver", "auto") != "auto" or spec.get("fallback_solvers"):
+            options.update(outer_solver=spec["outer_solver"],
+                           fallback_solvers=tuple(spec.get("fallback_solvers", ())))
+        res = engine.run(state, budget, tol=spec["tolerance"], harden_last=0, **options)
         jax.block_until_ready(res.state)
         return res, (time.perf_counter() - tic) * 1000
 
@@ -234,6 +238,8 @@ def work(folder):
         "failure": asdict(result.failure) if getattr(result, "failure", None) else None,
     }
     detail.update(interval_summary(engine, doc.template.agent, result))
+    if getattr(result, "solver_dispatch", None) is not None:
+        detail["solver_dispatch"] = asdict(result.solver_dispatch)
     if kind == "trace":
         detail["trace_mode"] = "Independent budget replays from the same starting state"
     beliefs = {}

@@ -199,6 +199,14 @@ For each supported transition $i$ to $j$, a conditioned engine run supplies $F_{
 
 `JOINT` uses an interacting multiple model (IMM) projection. Merge histories ending in $j$ using total covariance including the spread of their means. `MEAN_FIELD` further replaces all conditional moments with the global moments. Version 5 stores the projection, log weights and every conditional, including the state of a pending proposal. The transition work is quadratic in regime count with linear boundary storage.
 
+### Bounded adaptive control
+
+The [robot example](../../examples/adaptive_robot.py) uses the same learned plant at both planning steps. The future range intersects the fixed actuator box on an equality branch. A mixture of calibrated position sensors sends rank-one likelihoods through both affine factors ([D20](../derivations/D20-multiparent-gaussian-affine.md)). Conditioned mixture outputs contribute evidence and have no latent coordinate to whiten. A missing reading restores the predictive coordinate independently for each batch member.
+
+`Engine.run` accepts an explicit `fallback_solvers=("trust_region",)` for an adaptive Gaussian graph requested with `outer_solver="compiled_trust_region"` or `"picard"`. Before iteration the engine warns and selects the coupled host solver on the same state and schedule. The bound DATA, masks, support, objective and iteration budget survive the switch. A numerical failure never triggers a solver change.
+
+`RunResult.solver_dispatch`, the rolling decision and the Studio job report expose the requested solver, effective solver, approximation and reason. The rolling planner retains its boundary factorization. Version 6 verifies the dispatch and options before restoring a pending command. Without an explicit alternative, existing checkpoint versions continue to apply.
+
 In the two-step scalar regression, the unmerged and merged histories give commands −0.083456 and −0.083912 under the same Gaussian planning projection. Enumerating the final action law as well gives −0.085387. The differences isolate the cost of merging from the planner’s additional projection.
 
 ## 5. Factored Rollout Lowering (`cffg.models.factored`)

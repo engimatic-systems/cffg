@@ -423,6 +423,10 @@ async function watchJob(id) {
     const job=await api('/v1/runs/'+id);
     if(state.job!==id || state.tab!=='job') return;
     const p=$('activity');renderTrace(p,job,async action=>{await post('/v1/runs/'+id+'/control',{action});await draw();});
+    if(job.result?.solver_dispatch) {
+      const d=job.result.solver_dispatch;
+      p.append(el('p',d.requested_mode+' → '+d.effective_mode+' · '+d.approximation+' · '+d.reason,null,'activity.details'));
+    }
     if(job.result?.approximation) {
       const r=job.result;
       p.append(el('p',r.approximation+' · '+r.status,null,'activity.details'));

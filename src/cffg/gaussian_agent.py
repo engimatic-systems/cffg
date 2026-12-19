@@ -20,6 +20,7 @@ from cffg.ef import resolved_correlation
 from cffg.engine import Engine
 from cffg.neural_artifacts import array_digest
 from cffg.params import set_params
+from cffg.solver_dispatch import SolverDispatch, fallback
 from cffg.runtime_types import FailureDiagnostic, InferenceError, RunResult, RunStatus, _replace
 
 
@@ -39,6 +40,7 @@ class GaussianDecision:
     failure: FailureDiagnostic | None = None
     planner: str = "bp"
     approximation: str | None = None
+    solver_dispatch: SolverDispatch | None = None
 
     @property
     def objective(self):
@@ -156,7 +158,7 @@ class GaussianRollingAgent:
 
     def __init__(self, plan_path, filter_path, *, n_sweeps=100, tol=1e-7, select="map",
                  seed=0, on_failure="raise", initial_command=None, bindings=None, goals=None,
-                 monitors=None, planner=None, max_paths=None):
+                 monitors=None, planner=None, max_paths=None, outer_solver="auto", fallback_solvers=()):
         if type(n_sweeps) is not int or n_sweeps < 1 or not np.isfinite(tol) or tol <= 0:
             raise ValueError("positive iteration budget and finite positive tolerance required")
         if select not in ("map", "sample"):
@@ -254,6 +256,10 @@ class GaussianRollingAgent:
         ):
             raise ValueError("max_paths requires a positive integer and auto or exact planning")
         self._planner, self._max_paths = planner, max_paths
+        self._solver = outer_solver
+        self._alternatives = tuple(fallback_solvers)
+        if (outer_solver != "auto" or self._alternatives) and planner != "bp":
+            raise ValueError("changing planner objectives is not an outer solver fallback")
         self._dim = len(self._p.coordinates)
         self._nu = len(self._p.commands)
         self._budget = n_sweeps
@@ -273,6 +279,9 @@ class GaussianRollingAgent:
             "blobs": [b.manifest["blob_sha256"] for b in (plan, filt)],
             "dtype": self._dtype.str, "x64": self._x64, "n_sweeps": n_sweeps, "tol": self._tol,
         }
+        if self._solver != "auto" or self._alternatives:
+            identity.update(outer_solver=self._solver, fallback_solvers=self._alternatives)
+            self._legacy = False
         if functions:
             identity["functions"] = functions
         if not self._legacy:
@@ -405,9 +414,15 @@ class GaussianRollingAgent:
         params = set_params(engine, self.learnables.write(engine, state.params), {**boundary, **updates})
         return engine.bind_data(_replace(state, params=params), data)
 
+    def _dispatch(self):
+        return fallback(self.plan, self._solver, self._alternatives) if self._alternatives else None
+
     def _run(self, engine, spec, data, updates):
         state = self._prepared(engine, spec, data, updates)
-        result = engine.run(state, self._budget, tol=self._tol)
+        options = {}
+        if spec is self._p and (self._solver != "auto" or self._alternatives):
+            options.update(outer_solver=self._solver, fallback_solvers=self._alternatives)
+        result = engine.run(state, self._budget, tol=self._tol, **options)
         result.require_converged()
         return result
 
@@ -474,7 +489,8 @@ class GaussianRollingAgent:
         if not valid:
             diagnostic = FailureDiagnostic("invalid_action_readout", None, "readout", result.iterations)
             raise InferenceError(replace(result, status=RunStatus.DIVERGED, failure=diagnostic))
-        return GaussianDecision(self.tick, command, float(energy), probabilities=q)
+        return GaussianDecision(self.tick, command, float(energy), probabilities=q,
+                                solver_dispatch=result.solver_dispatch)
 
     @_synchronized
     def propose(self, preview):
@@ -503,7 +519,7 @@ class GaussianRollingAgent:
                 )
                 decision = GaussianDecision(
                     self.tick, command, None, result.status, held=True, failure=diagnostic,
-                    planner=self.planner,
+                    planner=self.planner, solver_dispatch=result.solver_dispatch,
                 )
             self._pending = _Pending(key, replace(decision, approximation=self.approximation))
         if self._pending.preview != key:

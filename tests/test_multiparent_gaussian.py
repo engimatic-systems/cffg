@@ -407,3 +407,34 @@ def test_annihilated_null_direction_cannot_normalize_the_joint():
         args = (e, l, params, (2, 3, 1), 0, jnp.zeros((1, 2)), jnp.array([True]))
         np.testing.assert_allclose(messages(*args)[0][1][0], 0.5 * np.eye(2), atol=1e-12)
         assert np.isinf(energy(*args)[0])
+
+
+@pytest.mark.parametrize("x64", [True, False])
+def test_rank_one_goal_and_flat_linear_tilt_are_differentiable(x64):
+    from cffg.multiparent_gaussian import messages, energy
+
+    with jax.enable_x64(x64):
+        # Repeated targets in one direction leave the perpendicular fully flat.
+        direction = jnp.array([1., .8])
+        flat = jnp.array([-.8, 1.])
+        b = jnp.array([.45, .9])
+        params = dict(A=jnp.column_stack((jnp.eye(2), b))[None], b=jnp.zeros((1, 2)),
+                      W=5 * jnp.eye(2)[None])
+        precision = jnp.array([[np.zeros((2, 2)), np.eye(2), np.diag([2., 0.])]])
+        p = precision.at[0, 0].set(4 * jnp.outer(direction, direction))
+
+        def solve(z):
+            h = jnp.zeros((1, 3, 2)).at[0, 0].set(z * direction + .3 * flat)
+            args = (h, p, params, (2, 2, 1), None, None, None)
+            pair = messages(*args)[1]
+            return pair[0][0], pair[1][0], energy(*args)[0]
+
+        value, tangent = jax.jit(lambda z: jax.jvp(solve, (z,), (jnp.ones_like(z),)))(jnp.array(80.))
+        c = .2 * np.eye(2) + .5 * np.outer(b, b)
+        v = np.asarray(direction)
+        gain = np.eye(2) - 4 * np.outer(v, v @ c) / (1 + 4 * v @ c @ v)
+        tol = 256 * np.finfo(v.dtype).eps
+        np.testing.assert_allclose(value[0], gain @ (80 * v + .3 * flat), rtol=tol)
+        np.testing.assert_allclose(value[1], gain @ p[0, 0], rtol=tol)
+        np.testing.assert_allclose(tangent[0], gain @ v, rtol=tol)
+        assert np.isfinite(value[2]) and np.isfinite(tangent[2])

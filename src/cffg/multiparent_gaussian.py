@@ -28,6 +28,10 @@ def _image(eta, precision, design):
     image = (design / scale) @ axes
     cutoff = len(eta) * jnp.finfo(eta.dtype).eps * (roots.max() ** 2)
     active = roots**2 > cutoff
+    # The eigensolve and dot product can leave cancellation noise on a
+    # numerically flat axis even when the corresponding root is positive.
+    error = 8 * len(eta) * jnp.finfo(eta.dtype).eps * (abs(axes.T) @ abs(eta / scale))
+    natural = jnp.where(~active & (abs(natural) <= error), 0, natural)
     reciprocal = jnp.where(active, 1 / jnp.where(active, roots, 1), 0)
     finite = image * reciprocal
     # Suppress dot-product cancellation before normalizing a null direction.
@@ -181,7 +185,64 @@ def _residuals(means, covs, roots, counts):
     )
 
 
+def _predictive_inputs(eta, precision, params, dims):
+    """Independent proper parents give a Gaussian predictive in output space."""
+    design = -_design(params, dims)[:, 1:]
+    width = eta.shape[-1]
+    padding = jnp.stack([jnp.diag(jnp.arange(width) >= d) for d in dims[1:]])
+    means, covs, _, _, logdets = jax.vmap(jax.vmap(_proper_image))(
+        eta[:, 1:], precision[:, 1:] + padding, design
+    )
+    return design, means, covs, logdets, jax.vmap(gauss._pd_inverse)(params["W"])
+
+
+def _proper_parents(precision, params, dims):
+    valid = gauss._pd_ok(params["W"]) & gauss._psd_ok(precision[:, 0, :dims[0], :dims[0]])
+    for i, d in enumerate(dims[1:], 1):
+        p = precision[:, i, :d, :d]
+        valid &= gauss._symmetry_ok(p) & jax.vmap(gauss._resolved_precision)(p)
+    return valid.all()
+
+
+def _innovation(h, p, mean, cov):
+    """Integrate exp(h'y - y'Py/2) against N(y; mean, cov).
+
+    I + P cov stays nonsingular on a flat likelihood. No basis selection,
+    rank derivative or inverse of P enters the messages or their tangents.
+    """
+    p = (p + p.swapaxes(-1, -2)) * .5
+    system = jnp.eye(p.shape[-1], dtype=p.dtype) + p @ cov
+    residual = h[..., None] - p @ mean[..., None]
+    solved = jnp.linalg.solve(system, jnp.concatenate((residual, jnp.broadcast_to(p, system.shape)), -1))
+    w = solved[..., 1:]
+    return solved[..., 0], .5 * (w + w.swapaxes(-1, -2)), system
+
+
+def _predictive_messages(eta, precision, params, dims):
+    design, means, covs, _, noise = _predictive_inputs(eta, precision, params, dims)
+    d = dims[0]
+    forward = jax.vmap(gauss._pd_inverse)(noise + covs.sum(axis=1))
+    mean = params["b"] + means.sum(axis=1)
+    score, w, _ = _innovation(
+        eta[:, :1, :d], precision[:, :1, :d, :d],
+        params["b"][:, None] + sum_other_legs(means), noise[:, None] + sum_other_legs(covs),
+    )
+    a = design.swapaxes(-1, -2)
+    h = (a @ score[..., None])[..., 0]
+    j = a @ w @ design
+    return (((forward @ mean[..., None])[..., 0], forward),
+            *((h[:, i, :di], j[:, i, :di, :di]) for i, di in enumerate(dims[1:])))
+
+
 def messages(eta, precision, params, dims, observed_role, observation, mask):
+    if observed_role is None:
+        return jax.lax.cond(_proper_parents(precision, params, dims),
+                            lambda: _predictive_messages(eta, precision, params, dims),
+                            lambda: _general_messages(eta, precision, params, dims, None, None, None))
+    return _general_messages(eta, precision, params, dims, observed_role, observation, mask)
+
+
+def _general_messages(eta, precision, params, dims, observed_role, observation, mask):
     design, noise, means, covs, roots, counts, _ = _inputs(
         eta, precision, params, dims, observed_role, observation, mask
     )
@@ -205,6 +266,31 @@ def messages(eta, precision, params, dims, observed_role, observation, mask):
 
 def energy(eta, precision, params, dims, observed_role, observation, mask):
     """Gaussian node entropy and expected innovation energy in output space."""
+    if observed_role is None:
+        return jax.lax.cond(_proper_parents(precision, params, dims),
+                            lambda: _predictive_energy(eta, precision, params, dims),
+                            lambda: _general_energy(eta, precision, params, dims, None, None, None))
+    return _general_energy(eta, precision, params, dims, observed_role, observation, mask)
+
+
+def _predictive_energy(eta, precision, params, dims):
+    _, means, covs, logdets, noise = _predictive_inputs(eta, precision, params, dims)
+    d = dims[0]
+    score, w, system = _innovation(
+        eta[:, 0, :d], precision[:, 0, :d, :d],
+        params["b"] + means.sum(axis=1), noise + covs.sum(axis=1),
+    )
+    # Joint precision determinant by the determinant lemma. The process
+    # precision cancels against the conditional Gaussian normalizer.
+    sign, logdet = jnp.linalg.slogdet(system)
+    quadratic = jnp.einsum("mi,mij,mj->m", score, noise, score)
+    trace = jnp.einsum("mij,mji->m", noise, w)
+    value = .5 * (logdets.sum(axis=1) + logdet + quadratic - trace
+                  - sum(dims[1:]) * (1 + gauss._LOG2PI))
+    return jnp.where((sign > 0) & jnp.isfinite(value), value, jnp.inf)
+
+
+def _general_energy(eta, precision, params, dims, observed_role, observation, mask):
     _, noise, means, covs, roots, counts, logdets = _inputs(
         eta, precision, params, dims, observed_role, observation, mask
     )
