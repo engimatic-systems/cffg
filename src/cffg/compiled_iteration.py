@@ -183,7 +183,8 @@ class _IterationProgram(eqx.Module):
         previous = p.previous_fe
         comparison = jnp.int32(-1)
         if self.is_max:
-            stationary = normal & (delta <= tol.delta)
+            objective_ok = normal
+            stationary = objective_ok & (delta <= tol.delta)
             reason = jnp.where(stationary, Reason.MAX_STATIONARY, reason)
             residual = jnp.where(normal, delta, residual)
         else:
@@ -194,7 +195,8 @@ class _IterationProgram(eqx.Module):
             compared = defined & jnp.isfinite(previous)
             invalid = normal & ~defined & (jnp.isfinite(previous) | (not self.allow_undefined))
             difference = jnp.abs(fe - previous)
-            stationary = compared & (delta <= tol.delta) & energy_within(fe, previous, tol)
+            objective_ok = compared & energy_within(fe, previous, tol)
+            stationary = objective_ok & (delta <= tol.delta)
             reason = jnp.where(invalid, Reason.OBJECTIVE_NONFINITE,
                                jnp.where(stationary, Reason.FE_STATIONARY, reason))
             retain = normal & ~invalid & ~compared
@@ -223,10 +225,15 @@ class _IterationProgram(eqx.Module):
             failed = ~normal | ~jnp.isfinite(error)
             if not self.is_max:
                 failed |= invalid
-            certified = stationary & same_support & (error <= tol.delta)
+            # The raw step size triggers a probe. Only the gauge-invariant
+            # residual, support and objective certify the undamped update.
+            certified = objective_ok & same_support & (error <= tol.delta)
             cause = jnp.where(~jnp.isfinite(error), Reason.UPDATE_NONFINITE, reason)
             retry = jnp.where(certified, p.reason, Reason.RUNNING)
             mismatch = jnp.where(same_support, error, inf)
+            if not self.is_max:
+                mismatch = jnp.where(same_support & (error <= tol.delta) & ~objective_ok,
+                                     difference, mismatch)
             return p._replace(
                 reason=jnp.where(failed, cause, retry).astype(jnp.int32),
                 residual=jnp.where(failed, inf, jnp.where(certified, p.residual, mismatch)),

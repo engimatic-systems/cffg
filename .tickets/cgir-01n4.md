@@ -64,3 +64,9 @@ dynamics without requiring a one-pass directed-chain certificate.
 **2026-12-16T07:02:29Z**
 
 Registered interval sites now participate in nonlinear and hybrid updates. The checked command requires convergence, finite energy and agreement with current tilted marginals. CPU only. Adaptive solves remain host controlled per member, with JIT and vmap for the step. Nine coupled tests including slow passed, plus the independent quadrature rerun. The 15-D EP first mean differs from exact by 2.735e-6 and the energy by 1.016e-5 nats. Fixed core imports on cgir-zmb5 after the first combined gate. Full dashboard then passed 3745 tests in 674.781s, runtime follow-up cff-o339. Rolling and Studio next on cgir-9sok.
+
+**2026-12-18T04:45:55Z**
+
+PR #314 review 7809080451. Confirmed a stale rolling command of 0.18859860 after rebinding the forecast to a disjoint interval or a wider feasible interval. Both now return a full NaN vector. A fresh solve of the wider forecast returned 0.18609489. Commit 739ac227 checks the live ledger, exact support and tilt agreement across all interval coordinates and equality branches before releasing even a coordinate with no direct site. Replacing the cached energy alone cannot certify a stale projection.
+
+All 21 Gaussian and coupled interval cases passed including slow chains and mixed Colony members. Three rolling tests passed in a temporary merge with #315, covering both precisions, checkpoint continuation and 15 steps. The dashboard passed all 3,772 cases at 739ac227 and 0b72f68f in 685.024 and 672.184 s. Under flooding the new regression took 14.365 s versus 22.859 s on the first run, with the same model, solves and assertions. Production scheduling is unchanged. The archived PCGym window took 22.379 s. The 600 s target remains open under cff-o339. Ready for re-review.

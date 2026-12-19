@@ -190,3 +190,52 @@ def test_shared_direction_switch_compared_with_nine_paths():
         assert abs(first[2] - exact[2]) < .0003
         assert run.free_energies[-1] == pytest.approx(energy, abs=1e-7)
         assert_reference(engine, run, a, data)
+
+
+def paired_goal(dtype, tight):
+    from cffg.core import BlobRef, FactorSpec, PortRole, PortSpec, Template, VariableSpec
+
+    t = Template("two decisions and two goal channels")
+    t.variables = {v: VariableSpec(v, dim=d) for v, d in (("x0", 3), ("x1", 3), ("x2", 3), ("g", 2))}
+    t.factors["prior"] = FactorSpec("prior", "gaussian", {"out": "x0"},
+                                    param_blobs={"mean": "m", "cov": "P"})
+    arrays = dict(m=np.zeros(3), P=.025 * np.eye(3), habit=[.5, .5],
+                  A0=np.tile(np.eye(3), (2, 1, 1)), b0=[[.5, -.5, 0.], [-.5, .5, 0.]],
+                  Q0=np.tile(.025 * np.eye(3), (2, 1, 1)),
+                  A1=np.tile([[1., 1., 0.], [1., -1., 0.], [0., 0., 0.]], (2, 1, 1)), b1=np.zeros((2, 3)),
+                  Q1=np.tile(np.eye(3), (2, 1, 1)),
+                  C=np.eye(2, 3), offset=np.zeros(2), R=np.diag([1 / tight, 1.]))
+    for i in range(2):
+        s = f"s{i}"
+        t.variables[s] = VariableSpec(s, cardinality=2)
+        t.factors[s] = FactorSpec(s, "categorical", {"out": s}, param_blobs={"statistic": "habit"})
+        t.factors[f"dyn{i}"] = FactorSpec(
+            f"dyn{i}", "gaussian_mixture_linear",
+            {"in": f"x{i}", "out": f"x{i+1}", "selector": s},
+            param_blobs={"matrix": f"A{i}", "offset": f"b{i}", "cov": f"Q{i}"},
+        )
+    t.factors["goal"] = FactorSpec("goal", "gaussian_linear", {"in": "x2", "out": "g"},
+                                   param_blobs={"matrix": "C", "offset": "offset", "cov": "R"})
+    t.ports["g"] = PortSpec("g", "g", PortRole.DATA)
+    t.blobs = {k: BlobRef(k, k + ".npy") for k in arrays}
+    return t, {k: np.asarray(v, dtype) for k, v in arrays.items()}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("dtype,tight", [(np.float32, 1e12), (np.float64, 1e32)])
+@pytest.mark.parametrize("schedule", ["auto", "flood"])
+def test_tight_goal_sibling_preserves_action_reversal(dtype, tight, schedule):
+    from scipy.special import expit
+
+    with jax.enable_x64(dtype is np.float64):
+        t, arrays = paired_goal(dtype, tight)
+        engine = Engine(compile_template(t, arrays=arrays), schedule=schedule)
+        for target in (3., -3.):
+            state = engine.bind_data(engine.init_state(), {"g": [0., target]})
+            result = engine.run(state, 60, tol=1e-5)
+            probabilities = engine.marginals(result.require_converged())["s0"]
+            # The sum channel cancels. The difference has means ±1 and
+            # variance 2(.025 + .025) + 1 + 1 under either first action.
+            expected = expit(2 * target / 2.1)
+            np.testing.assert_allclose(probabilities, [expected, 1 - expected],
+                                       rtol=256 * np.finfo(dtype).eps)

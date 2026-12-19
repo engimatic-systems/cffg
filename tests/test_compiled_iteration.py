@@ -282,3 +282,40 @@ def test_invalid_damping_rejected_before_dispatch(bad):
             solve(damp=bad)
     assert colony.instances[iid].state is state
     assert not colony.last_results
+
+
+@pytest.mark.parametrize("goal", [False, True])
+def test_categorical_gauge_and_raw_dirichlet_slots_in_one_certificate(goal):
+    from test_dirichlet_param_edges import _make_template
+    from test_shared_goals import mixed_goals
+    from cffg.iteration_checks import fixed_point_error
+
+    if goal:
+        template, arrays = mixed_goals()
+    else:
+        template = _make_template("matrix_cat", (3, 2), latent_parents=True)
+        arrays = {"alpha0": np.arange(1., 7.).reshape(3, 2), "d_in": np.array([.6, .4])}
+    engine = Engine(compile_template(template, arrays=arrays), schedule="flood")
+    initial = engine.init_state()
+    if not goal:
+        initial = engine.bind_data(initial, {"out": 1})
+    state = engine.run(initial, 200, tol=1e-9, outer_solver="picard").require_converged()
+    arena = engine.arena
+    plan, = arena.goal_parameter_plans if goal else arena.dirichlet_groups
+    edge = next(e for e in arena.edges.values() if not e.param_shape and e.interior)
+    indices = arena.message_indices(edge.slot0, edge.card)
+    shifted = replace(state, messages=state.messages.at[indices].add(.5))
+    assert engine.bfe(shifted) == pytest.approx(engine.bfe(state))
+    for solve in (partial(engine.run, outer_solver="picard"), partial(host, engine)):
+        result = solve(shifted, 4, damp=1 - np.finfo(float).eps, tol=1e-7)
+        assert result.status is RunStatus.CONVERGED
+    compare = jax.jit(partial(fixed_point_error, engine.tables))
+    error, same = compare(state, shifted)
+    assert same and error < 1e-12
+    for slots in (plan.prior_scatter, plan.count_scatter):
+        for slot in slots:
+            # A shift of the entire count vector is a real change, also on an alias.
+            size = plan.cardinality if goal else plan.param_size
+            update = shifted.messages.at[arena.message_indices(slot, size)].add(.25)
+            error, same = compare(state, replace(shifted, messages=update))
+            assert same and error == pytest.approx(.25)

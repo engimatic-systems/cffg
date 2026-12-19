@@ -17,7 +17,7 @@ from cffg.execution import parameters as _parameters
 from cffg.execution.support import host_log_support
 from cffg.execution.transport import _disc_both, _disc_rows
 from cffg.kernel_runtime import discrete_energy as _disc_energy
-from cffg.kernel_runtime import discrete_potential as _disc_potential
+from cffg.kernel_runtime import discrete_assignment as _disc_assignment
 from cffg.kernel_runtime import parameters as _kernel_params
 from cffg.reserved_parameters import numeric_parameters
 from cffg.runtime_types import State
@@ -30,7 +30,8 @@ class AssignmentScore:
 
     factor_energies: Mapping[str, float]
     conflicting_data: tuple[str, ...]
-    conflicting_clamps: tuple[str, ...]
+    invalid_data: tuple[str, ...] = ()
+    conflicting_clamps: tuple[str, ...] = ()
 
     @property
     def rejected_factors(self) -> tuple[str, ...]:
@@ -39,6 +40,8 @@ class AssignmentScore:
     @property
     def energy(self) -> float:
         # Invalid arithmetic takes precedence over an impossible tuple.
+        if self.invalid_data:
+            return float("nan")
         try:
             total = fsum(cost for cost in self.factor_energies.values() if cost != np.inf)
         except OverflowError:
@@ -163,21 +166,20 @@ class ObjectiveLedger:
         slots = {}
         for name, edge in arena.edges.items():
             value = assignment[name]
-            if not isinstance(value, (int, np.integer)) or not 0 <= value < edge.card:
+            if (isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer))
+                    or not 0 <= value < edge.card):
                 raise ValueError(f"invalid label {value!r} for edge {name!r}")
             slots[edge.slot0] = slots[edge.slot1] = int(value)
 
         costs = {}
         for group in arena.groups:
-            equality = group.type == "equality"
-            if not equality:
-                logf = np.asarray(_disc_potential(group, _kernel_params(group, params)))
-            for i, name in enumerate(group.members):
-                labels = tuple(slots[int(slot)] for slot in group.scatter[i])
-                if equality:
-                    costs[name] = 0.0 if len(set(labels)) == 1 else np.inf
-                    continue
-                value = logf[(i, *labels)]
+            labels = np.array([[slots[int(s)] for s in row] for row in group.scatter], dtype=np.int32)
+            if group.type == "equality":
+                for name, row in zip(group.members, labels, strict=True):
+                    costs[name] = 0.0 if np.all(row == row[0]) else np.inf
+                continue
+            values = _disc_assignment(group, _kernel_params(group, params), labels)
+            for name, value in zip(group.members, values, strict=True):
                 if not host_log_support(value):
                     costs[name] = np.inf
                 else:
@@ -193,23 +195,31 @@ class ObjectiveLedger:
                 costs[plan.members[0]] = 0.0 if valid else np.inf
 
         conflicts = []
-        if state is not None and arena.data_slots:
-            # Only the external DATA side carries evidence. Incoming beliefs
-            # must never affect the score of a supplied assignment.
-            messages = np.asarray(state.messages)
-            for port, slot in arena.data_slots.items():
-                index = arena.message_starts[slot] + slots[slot]
-                if not state.clamp_mask[index] and not host_log_support(messages[index]):
-                    conflicts.append(port)
+        invalid_data = []
         clamps = []
         if state is not None:
             mask = np.asarray(state.clamp_mask)
             evidence = np.asarray(state.clamp_evidence)
+            if arena.data_slots:
+                messages = np.asarray(state.messages)
+                for port, slot in arena.data_slots.items():
+                    start = arena.message_starts[slot]
+                    # A clamp can occupy the external slot when DATA is missing.
+                    if mask[start]:
+                        continue
+                    row = messages[start:arena.message_starts[slot + 1]]
+                    if np.any(np.isnan(row) | np.isposinf(row)):
+                        invalid_data.append(port)
+                    if not host_log_support(row[slots[slot]]):
+                        conflicts.append(port)
             for name, edge in arena.edges.items():
                 index = arena.message_starts[edge.slot0] + slots[edge.slot0]
                 if mask[index] and not evidence[index]:
                     clamps.append(name)
-        return AssignmentScore(MappingProxyType(costs), tuple(conflicts), tuple(clamps))
+        return AssignmentScore(
+            MappingProxyType(costs), tuple(conflicts),
+            invalid_data=tuple(invalid_data), conflicting_clamps=tuple(clamps),
+        )
 
 
 def constraint_satisfied(

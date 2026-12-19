@@ -770,7 +770,7 @@
       "review": "approved"
     },
     "field.observations": {
-      "text": "Enter one JSON object keyed by all DATA port names. Use null for absent evidence and an ordered pair for a range. Leave this blank to replay a tape or draw seeded readings.",
+      "text": "Enter a JSON object with every DATA port. Use null for a missing reading. In a range [lower, upper], null opens that end. Leave this blank to replay a tape or draw seeded readings.",
       "draft": "Supply DATA readings by port.",
       "review": "approved"
     },
