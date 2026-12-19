@@ -34,7 +34,7 @@ For mixed continuous + categorical object banks outside a factor graph, `cffg.mi
 
 | Parameter Workflow | Entry Point | Best Fit |
 |---|---|---|
-| **Streaming point updates** | `initial_online_state(key=...)`, `step_online(state, readings, tick=state.tick)` | Supply each DATA port. Use the returned state even on a masked tick, which advances only time and the key. Failed steps retain the input state. Use `save_online_checkpoint` and `load_online_checkpoint` across readings. |
+| **Streaming point updates** | `initial_online_state(key=...)`, `step_online(state, readings, tick=state.tick)` | Supply every `DATA` port and carry the returned state (masked ticks advance only clock/PRNG; failed steps leave state unchanged; persist via `save_online_checkpoint` / `load_online_checkpoint`). |
 | **Differentiable physical or MLP constants** | `MeanTrainer` / `NeuralTrainer` + `TrainingConfig` | Full-batch deterministic Adam through certified adaptive roots (`step(state).require_applied()`); `GaussianAmortizer` warm-starts Gaussian messages over `PolynomialFeatures` ([D14](../derivations/D14-implicit-fixed-point-derivatives.md)). |
 | **Exact discrete parameter candidates** | `cffg.finite_hypotheses.FiniteHypotheses` | Exact posterior weights and cumulative `log_evidence` over `[K, P]` candidate parameter rows under Gaussian or custom log-likelihoods. |
 | **Continuous nonlinear static parameters** | `cffg.static_parameter_particles.StaticParameterParticles` | SMC + Metropolis rejuvenation over bounded Beta priors feeding a registered `FunctionSpec` ([D6d](../derivations/D06d-static-parameter-particles.md)). |
@@ -50,7 +50,7 @@ Runnable scripts: [examples/learning_bundle.py](../../examples/learning_bundle.p
 | **Model bundle (`.cffgz`, schema `"2"`)** | `save_bundle` / `load_bundle` | `Template`, point arrays, structure hash, complete `Learnables` immutable priors & posteriors | Mid-solve messages, agent tick/RNG, Adam moments |
 | **Rolling checkpoint (`.npz`)** | `agent.checkpoint` / `agent.restore` | Carried boundary beliefs, learning state, tick cadence, tie/sampling RNG, `mu3` particle state | External environment state; still requires source templates/bundles |
 | **Two-clock archive** | `Hierarchy.save_bundle` / `Hierarchy.load_bundle` | Parent & child templates/arrays, both clocks, joint boundary, staged child goal counts | External environment state |
-| **Live bundle learning** | `RollingAgent.from_bundles(plan, filter)`, `Colony.spawn_bundle(path)` | The filter supplies shared history. Each member owns its own posterior. Run `colony.accumulate(iid)` once after convergence and `colony.save_bundle(iid, path)` for continuation. | Pending actions and agent clocks require an agent checkpoint. |
+| **Live bundle learning** | `RollingAgent.from_bundles(plan, filter)`, `Colony.spawn_bundle(path)` | Restores shared filter history or per-member `Colony` posteriors (`colony.accumulate(iid)` after convergence, then `colony.save_bundle(iid, path)`) | Pending actions and agent clocks (use `.npz` agent checkpoints) |
 | **Optimizer / bank snapshots** | `MeanTrainer.save_checkpoint`, `FiniteHypotheses.save`, `StaticParameterParticles.save` | Parameters + Adam moments or particle/candidate weights & RNG cursor | General graph or rolling-agent state |
 
 ---

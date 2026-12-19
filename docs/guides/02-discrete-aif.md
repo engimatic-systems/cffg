@@ -86,6 +86,9 @@ agent.observe(action, {"dock": 1})
 | `.enter_and_hold(by_step=k, over=w)` | Reach target region by step $k$ and hold through window end |
 | `.count(by="entry" \| "sample").at_least(m)` | Counts false-to-true entries or occupied ticks, preserving uncertainty across missing readings |
 
+- **Coupled boundary factorization:** Carry correlated discrete state blocks in one `BoundaryFactorization.JOINT` variable, or declare explicit `MEAN_FIELD` constraints in both windows.
+- **Live changing-transition rewind:** `agent.restore(payload)` rewinds hazard-discounted transitions (`change_hazard`) to a saved tick whenever the reset-prior digest and hazard match.
+
 ---
 
 ## 4. Two-Clock Hierarchies, Contingent Trees & RGB Scenes

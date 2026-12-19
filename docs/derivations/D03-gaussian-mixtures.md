@@ -15,7 +15,7 @@ In a switching linear-Gaussian state-space model, a discrete regime or action $s
 
 1. **Exact selector evidence with zero catastrophic cancellation.** Scoring how well regime $s$ explains its continuous neighbors is an exact Gaussian integral. Evaluating it via raw canonical log-partitions subtracts huge quadratics in `float32`; anchoring all predictive components at a single shared reference point eliminates the cancellation while remaining valid even when the facing output precision is singular or indefinite.
 2. **Direction-dependent collapse weights.** Gaussian messages in CFFG are stored in scale-free information form $(\eta, \Lambda)$. In the *forward* direction ($\to \mathrm{out}$), every normalized transition integrates to $1$, so component weights equal the incoming selector probabilities. In the *backward* direction ($\to \mathrm{in}$), each regime carries a distinct likelihood scale $\tilde{c}_s Z_b(s)$ that scale-free messages discard; the backward rule must reconstruct those scales or silently misweight regimes.
-3. **Partial goals and energy.** A scalar goal carries information along one direction. Backward messages preserve the space shared by all live components. The node energy uses the exact local labelled mixture while the edge entropy uses the projected Gaussian. Their marginals may disagree.
+3. **Shared backward subspaces and non-bounding ledger.** A partial goal informs only a low-rank projection of the state. Backward collapse projects onto the common subspace shared across live regimes (failing closed with `RunStatus.UNSUPPORTED` when live ranges conflict), while local node energy evaluates the labelled mixture against collapsed Gaussian edge entropies—yielding an approximate BFE with no general bound direction.
 
 ## Formal Derivation & Update Rules
 
@@ -53,33 +53,15 @@ Moment-match $(m_s, C_s) = (\Lambda_b(s)^{-1}\eta_b(s), \Lambda_b(s)^{-1})$ with
 
 *Equilibrated subspace rank guard:* Every live component must inform the same subspace. Since $G = W_s(W_s + \Lambda_o)^{-1}\Lambda_o$ shares the nullspace of $\Lambda_o$, $\mathrm{rank}(A_s^\top G A_s) = \mathrm{rank}(U_+^\top A_s)$ where $U_+$ spans the retained positive eigenspace of $\Lambda_o$. Equilibrate $\Lambda_o = D C D$ by its positive diagonal entries and transform $A_s \mapsto D A_s$; screen $|U_+^\top (D A_s)|$ against roundoff $16 d_y \epsilon_{\mathrm{dtype}} |U_+^\top| |D A_s|$ plus an eigenspace-uncertainty allowance $\propto \mathrm{scale}(C)/\lambda_j$ per column norm, then equilibrate rows/columns and test singular values against $16 \max(d_y, d_x)\epsilon_{\mathrm{dtype}}\sigma_{\max}$. Once admitted, any non-PD computed covariance or precision emits nonfinite failure evidence rather than inventing a ridge or falling back to vacuous.
 
-For a shared rank $r>0$, take $U$ with orthonormal columns spanning that input space.
-On $v=U^\top x$, use $h_s=U^\top\eta_b(s)$ and $J_s=U^\top\Lambda_b(s)U$.
-Use the previous weight formula with $Z_r(h_s,J_s)$, including $|J_s|^{-1/2}$ and the component scale.
-If $\bar m,\bar C$ are the matched moments in this space, send
+When all live components share rank $r > 0$, let $U \in \mathbb{R}^{d_x \times r}$ have orthonormal columns spanning that shared input subspace. Projecting onto $v = U^\top x$ gives $h_s = U^\top \eta_b(s)$ and $J_s = U^\top \Lambda_b(s) U \succ 0$, weighted via the backward scale formula using $Z_r(h_s, J_s)$ (including $|J_s|^{-1/2}$ and $\tilde{c}_s$). Lifting the matched subspace moments $(\bar{m}, \bar{C})$ back to $\mathbb{R}^{d_x}$ emits:
 
-$$\eta=U\bar C^{-1}\bar m,\qquad \Lambda=U\bar C^{-1}U^\top.$$
+$$\eta = U \bar{C}^{-1}\bar{m}, \qquad \Lambda = U \bar{C}^{-1} U^\top,$$
 
-All null directions stay flat. Shared diagonal rescaling changes all masses by the same Jacobian.
-In padded JAX arrays the discarded block is an independent standard normal with the same integral for every branch.
-Zero columns in the lift remove it completely. Different ranges, including mixed zero and nonzero ranks, cannot use this construction.
+leaving orthogonal null directions flat (shared diagonal rescaling scales all branch masses by an identical Jacobian, and in padded JAX arrays the unused block acts as an independent standard normal annihilated by zero columns in the lift; incompatible live ranges or mixed zero/nonzero ranks cannot share this projection). At a stationary candidate (skipping transient startup), each live generator is re-checked against its final cavity: common rank $r = 0$ corresponds to a state-independent likelihood that still delivers exact integrated scores to `selector`, whereas dropped nonzero directions or unresolved numerical rank return `RunStatus.UNSUPPORTED` naming the responsible factor and backward phase.
 
-At a stationary candidate, test each live generator again with its final cavity.
-Rank zero across every supported component is a constant state likelihood. The
-selector still receives each component's integrated score. A discarded nonzero
-direction or unresolved numerical rank instead makes the result `UNSUPPORTED`
-with the responsible factor in the backward phase. This check skips startup.
+#### Point Observations on the Mixture Output
 
-#### Point observations on the mixture output
-
-For an observed $y$ the selector receives $\ell_s=\log\mathcal N(y;A_s m+b_s,R_s+A_s P A_s^\top)$ for a normalized input $\mathcal N(m,P)$.
-A prior mixture omits the input terms. Keep the absolute log density in `gaussian_node_stats(state)[factor]['log_evidence']` and subtract a common offset for transport.
-With a flat input and full column rank, integrate the likelihood over $x$ using its Gaussian partition, retaining the volume factor $1/|\det A_s|$ for square maps.
-
-The conditional input precision and vector are $J_s=\Lambda_i+A_s^\top W_s A_s$ and $h_s=\eta_i+A_s^\top W_s(y-b_s)$.
-The observed node contributes $-H(\rho)-\sum_s\rho_s[H(x\mid s,y)+E\log p(y\mid x,s)]$.
-There is no differential entropy for a fixed output. Weighted emission moments use the point $y$ and the conditional input moments.
-A missing row integrates out $y$ so each log likelihood and all emission counts are zero. The remaining incoming entropy terms cancel the corresponding interior edge corrections at consistency.
+When `out` is directly observed at $y$, `selector` receives $\ell_s = \log \mathcal{N}(y; A_s m + b_s, R_s + A_s P A_s^\top)$ under proper input $\mathcal{N}(m, P)$ (omitting input terms for prior mixtures; `gaussian_node_stats(state)[factor]["log_evidence"]` retains the absolute log-density while message transport subtracts a common offset, and flat full-column-rank inputs integrate over $x$ with volume factor $1/|\det A_s|$ on square maps). Conditioning on $y$ updates input parameters $J_s = \Lambda_i + A_s^\top W_s A_s$ and $h_s = \eta_i + A_s^\top W_s(y - b_s)$ with observed node energy $-H(\rho) - \sum_s \rho_s\big[H(x \mid s, y) + \mathbb{E}\log p(y \mid x, s)\big]$ (no output differential entropy) and point-$y$ emission statistics; missing rows integrate out $y$, contributing zero log-likelihood and zero emission counts while incoming entropies cancel interior edge corrections at consistency.
 
 ### D03.2 Node Free-Energy Ledger and Bound Direction
 
@@ -89,18 +71,7 @@ $$F_a = -H(\rho) - \sum_s \rho_s H\big[q(y, x \mid s)\big] - \sum_s \rho_s \math
 
 $$\mathbb{E}_{q \mid s}[\log f_s] = \frac{1}{2}\log|W_s| - \frac{d_y}{2}\log(2\pi) - \frac{1}{2}\Big(r_s^\top W_s r_s + \mathrm{tr}\big(W_s J_s \Sigma_J(s) J_s^\top\big)\Big), \qquad r_s = J_s m_J(s) - b_s,\quad J_s = [I,\; -A_s]$$
 
-$F_a$ is exact for the held labelled-mixture belief. With fixed node beliefs and matched edge moments,
-replacing a proper edge mixture $q$ by its Gaussian $G$ increases the edge correction by
-$H(G)-H(q)=D_{\mathrm{KL}}(q\parallel G)\ge 0$.
-The actual algorithm collapses an outgoing message before multiplication by the facing prior.
-Consequently the edge need not even match the moments of the tilted local marginal.
-There is no global KL identity for this ledger and no general evidence bound in either direction.
-
-For $x\sim N(z,1)$ and $y\mid x,s\sim N(x+s,1)$ with equiprobable $s=\pm1$ and $y=0$,
-the projected likelihood is $N(0,2)$ as a function of $x$.
-The ledger error is half the difference of the expected prior squared residuals under the
-projected and tilted beliefs. Quadrature gives $-0.04167$ at $z=0$ and $+0.04026$ at $z=1.5$
-(see the complementary sensor test in [test_mixture_rank.py](../../tests/test_mixture_rank.py)).
+$F_a$ is exact for the held labelled-mixture belief. Were node beliefs fixed with exact moment consistency on the edge, replacing an edge mixture $q$ by its moment-matched Gaussian $G$ would add $H(G) - H(q) = D_{\mathrm{KL}}(q \parallel G) \ge 0$ to the edge correction; however, assumed-density BP collapses the outgoing message *before* multiplying by the facing prior, so edge moments need not match the tilted local marginal and the global ledger satisfies no general upper or lower evidence bound. For instance, under $x \sim \mathcal{N}(z, 1)$ and $y \mid x, s \sim \mathcal{N}(x + s, 1)$ with equiprobable $s \in \{-1, +1\}$ at $y = 0$ (projected likelihood $\mathcal{N}(0, 2)$ on $x$), quadrature gives signed ledger errors of $-0.04167$ nats at $z = 0$ and $+0.04026$ nats at $z = 1.5$ ([test_mixture_rank.py](../../tests/test_mixture_rank.py)).
 
 ---
 
@@ -108,9 +79,7 @@ projected and tilted beliefs. Quadrature gives $-0.04167$ at $z=0$ and $+0.04026
 
 When a 2D state $x = (\text{pos}, \text{vel})^\top$ evolves under $x' \sim \mathcal{N}(A x + b_s, Q)$ ($s \in \{0, 1, 2\}$) and goals observe only scalar position $g \sim \mathcal{N}(C x' + d, R)$ with $C = (1, 0)$, integrating out $x'$ gives a rank-1 backward likelihood $\mathcal{N}(g; h x + C b_s + d, S)$ along $h = C A$ with $S = R + C Q C^\top$. Projecting on the common row $h$ preserves that likelihood for earlier decisions.
 
-The independent observation-space recursion and native BFE agree. The table compares
-the selected action probability with exact path summation, and reports energy error in nats.
-Reproduce with `uv run python tools/partial_goal_comparison.py --native`.
+Independent observation-space recursion and native `Engine.bfe` agree on the projected fixed point (`uv run python tools/partial_goal_comparison.py --native` compares first-action probabilities and total free energy against exact path enumeration):
 
 | Horizon | Final goal | First action | Local probability | Exact probability | BFE | Exact negative log evidence | Difference |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -125,16 +94,11 @@ When $(A, Q)$ are shared across actions, projecting along the scalar informative
 
 ### D03.4 Exact Backward Likelihood Pullback for Switching Affine Chains
 
-A normalized Gaussian preference on an affine forecast acts as an observation
-with the sensor and preference covariances added. Independent noise gives
+A normalized Gaussian preference $\mathcal{N}(z; y, S)$ on an affine forecast $z \sim \mathcal{N}(H x + d, R)$ integrates to an equivalent observation likelihood with summed covariances:
 
-$$\int \mathcal N(z;Hx+d,R)\mathcal N(z;y,S)\,dz=\mathcal N(y;Hx+d,R+S).$$
+$$\int \mathcal{N}(z; H x + d, R)\,\mathcal{N}(z; y, S)\,dz = \mathcal{N}(y; H x + d, R + S),$$
 
-Keep the absolute normalizer including any state-independent directions. This
-works for rectangular and rank-deficient $H$. It also covers direct state
-preferences by setting $H=I$, $d=0$ and omitting the sensor noise.
-The [lowering tests](../../tests/test_goal_numeric_lowering.py) compare both
-encodings against path enumeration and a twenty-stage paired reference.
+retaining the full normalizer across state-independent directions for arbitrary rectangular or rank-deficient $H$ (direct state preferences correspond to $H = I$, $d = 0$, $R = 0$; verified against path enumeration and a 20-stage paired reference in [test_goal_numeric_lowering.py](../../tests/test_goal_numeric_lowering.py)).
 
 To score partial goals without rank-deficiency loss over a fixed action sequence $s = (u_1, \dots, u_T)$, represent the suffix likelihood exactly in low-rank residual form $\ell(x) = \exp(c - \frac{1}{2}\|B x - v\|_2^2)$, initialized at $B \in \mathbb{R}^{0 \times d_x}$, $v \in \mathbb{R}^0$, $c = 0$:
 

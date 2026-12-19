@@ -49,8 +49,6 @@ leaving `Engine.run` a pure message-passing VM.
    `DATA` goals, incompatible backward subspaces (`RunStatus.UNSUPPORTED` never
    bypassed), improper priors/noise, `float32`/`float64`, and a $10\times$
    shared-dynamics paired chain alongside a branching hybrid graph.
-5. **Docs:** Update `README.md`, `docs/guides/03-continuous-and-hybrid.md`,
-   `docs/architecture/runtime-and-agents.md`, and `docs/LIMITATIONS.md`.
 
 ## Design & Guardrails
 

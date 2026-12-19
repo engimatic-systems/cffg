@@ -38,21 +38,21 @@ buffer plans and empirical wall-clock profiles (`tests/test_estimate.py`):
 - **Synchronized empirical timings (`estimate`)**: Times completed, device-synchronized
   warm calls while distinguishing single-pass exact executions from iterative solver loops.
 
-## Studio model workstation
+## Studio Model Workstation
 
 `cffg.studio` pairs a Git-versioned model library with an interactive browser canvas,
 experiment runner, and revision-checked command interface shared identically by browsers
 and autonomous CLI agents (`tests/test_studio.py`, `tests/test_edit_codec.py`).
 
-### Coordinate permutations
+### Coordinate Permutations (`FactorAxisMap.permute`)
 
-A same-size bijection in Studio's map policy uses `cffg.core.FactorAxisMap.permute`.
-The list gives the old index at each new position. Tied arrays, equality legs and
-rolling prior/posterior pairs use one ordering. Parent slices move independently
-inside concatenated affine, noisy-max and additive-logit parameters.
-Covariances move on both axes, and categorical DATA values use the inverse map.
-An ordinal noisy-max output has a fixed order. Unsupported factors fail before publication.
-Changing dimension or splitting states follows the separate resize path.
+Same-size bijections in Studio's map policy delegate to `cffg.core.FactorAxisMap.permute`
+(listing the old coordinate index at each new position): tied blobs, equality branches, and
+rolling prior/posterior pairs permute under one shared ordering, while parent slices reorder
+independently inside concatenated `gaussian_affine`, `noisy_max`, and `additive_logit`
+parameters (covariances permute on both axes, categorical `DATA` bindings apply the inverse
+map, ordinal `noisy_max` outputs remain fixed, unsupported factors fail closed before
+publication, and dimension changes use the dedicated resize path).
 
 ### Git-Backed Library, Sidecars, and Camera Tours (`cffg.studio.library.Library`)
 

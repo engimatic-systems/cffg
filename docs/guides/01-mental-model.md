@@ -51,6 +51,7 @@ print(engine.bfe(state), engine.objective_contract)
 - **Batch or clear observations in one call:** `engine.bind_data(state, {"y0": val, "y1": None})`. Omitted ports keep prior bindings; `None` clears evidence.
 - **Swap same-shape parameters without recompiling:** `state = set_params(engine, state, {"A": new_A})`.
 - **Pre-reserve capacity for online graph edits:** `engine = Engine.from_template(template, arrays=arrays, reserve=True)` (or pass an explicit `CapacitySpec`) buckets message/factor tables geometrically to avoid XLA retracing across small structural edits.
+- **Undamped returned-state verification:** Iterative runs (`0 <= damp < 1`) always verify an undamped sweep at the candidate state before reporting `RunStatus.CONVERGED`.
 
 ### Interpreting `bfe(state)`, `fe_breakdown(state)` & `eig(...)`
 
@@ -61,7 +62,7 @@ print(engine.bfe(state), engine.objective_contract)
 | Tree graph (sum-product) | Exact Bethe free energy $= -\log p(\text{observed data})$ |
 | Loopy graph | Bethe approximation at a belief-propagation fixed point |
 | `P_SUBSTITUTION` graph | Generalised Free Energy (preference risk + epistemic ambiguity/novelty) |
-| `gaussian_mixture*` / `recurrence_link` | Moment-collapse lower bound ([D3](../derivations/D03-gaussian-mixtures.md)) or PG/JJ upper bound ([D8](../derivations/D08-polya-gamma-recurrence.md)) |
+| `gaussian_mixture*` / `recurrence_link` | Moment-collapsed mixture BFE ([D3](../derivations/D03-gaussian-mixtures.md), no general bound) or PG/JJ upper bound ([D8](../derivations/D08-polya-gamma-recurrence.md)) |
 | Nonlinear / neural Gaussian | Local frozen-Gaussian surrogate ([D13](../derivations/D13-adaptive-nonlinear-gaussian.md)) |
 | `semiring="max"` | `bfe(state)` raises by design; read `engine.decode(state)` and `engine.objective(state)` |
 
