@@ -45,24 +45,14 @@ EXEMPT_TOP_DIRS = {
     "notes",
 }
 
-EXAMPLES = {
-    "examples/bounded_coolant.py",
-    "examples/continuous_control.py",
-    "examples/cstr_planning.py",
-    "examples/discrete_agent.py",
-    "examples/discrete_rollout.py",
-    "examples/exponential_family.py",
-    "examples/finite_hypotheses.py",
-    "examples/hard_constraint.py",
-    "examples/hybrid_control.py",
-    "examples/hybrid_rslds.py",
-    "examples/joint_gaussian_draws.py",
-    "examples/learning_bundle.py",
-    "examples/linear_gaussian.py",
-    "examples/nonlinear_gaussian.py",
-    "examples/physical_mean_training.py",
-    "examples/static_parameter_particles.py",
-}
+def discover_examples(repo: Path = REPO) -> set[str]:
+    examples_dir = repo / "examples"
+    if not examples_dir.is_dir():
+        return set()
+    return {p.relative_to(repo).as_posix() for p in sorted(examples_dir.glob("*.py"))}
+
+
+EXAMPLES = discover_examples(REPO)
 
 
 def find_repo_markdown(repo: Path = REPO) -> list[Path]:
@@ -205,7 +195,7 @@ def check_links_and_examples(repo: Path = REPO) -> list[str]:
                 if fragment not in anchors:
                     errors.append(f"{rel_doc}: missing anchor #{fragment} in {target_rel}")
 
-    missing_examples = sorted(EXAMPLES - linked_examples)
+    missing_examples = sorted(discover_examples(repo) - linked_examples)
     if missing_examples:
         errors.append(f"Runnable examples not linked from documentation: {missing_examples}")
     return errors
