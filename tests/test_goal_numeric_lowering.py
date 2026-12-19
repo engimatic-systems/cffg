@@ -164,6 +164,23 @@ def test_unqualified_numeric_lowerings_fail_at_binding():
                 goals={"read": x.near(0).prefer(sd=2)})
 
 
+def test_gaussian_action_indices_must_preserve_the_full_command_domain():
+    model, arrays = gaussian_prior(3)
+    rule = g.var("act").near([2., -1., 3.]).prefer(sd=1.)
+    for indices in ([0, 1], [1, 1, 2], [False, 1, 2], [0, 1, 3]):
+        binding = {"act": {"edge": "x", "role": "action", "indices": indices}}
+        with pytest.raises(ValueError, match="action indices"):
+            g.lower(model, arrays, bindings=binding, goals={"drive": rule})
+    binding = {"act": {"edge": "x", "role": "action", "indices": [1, 2, 0]}}
+    with jax.enable_x64(False):
+        t, a = g.lower(model, arrays, bindings=binding, goals={"drive": rule})
+        engine, state = solved(t, a, np.float32)
+        prior_variance = arrays["P"].diagonal()
+        expected = (arrays["m"] + prior_variance * [3., 2., -1.]) / (1 + prior_variance)
+        np.testing.assert_allclose(engine.gaussian_marginal(state, "x")[0], expected,
+                                   rtol=32 * np.finfo(np.float32).eps)
+
+
 def test_affine_shift_keeps_exact_integer_difference_before_storage():
     t, a = gaussian_prior(1)
     rule = (g.var("x") + 2**60).near(2**60 + 1).prefer(sd=1)

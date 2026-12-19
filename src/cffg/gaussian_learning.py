@@ -172,7 +172,7 @@ def _regression_record(readout, weights):
 
 
 class MNIWFamily:
-    """Matrix-normal-inverse-Wishart learning for Gaussian-linear factors."""
+    """Learn a Gaussian regression, including the central map of a factored mixture."""
 
     name = "mniw"
     precision_key = "lam"
@@ -193,10 +193,10 @@ class MNIWFamily:
         )
 
     def check(self, learnable, ftype, shapes, roles) -> None:
-        if ftype not in ("gaussian_linear", "gaussian_affine"):
+        if ftype not in ("gaussian_linear", "gaussian_affine", "gaussian_affine_mixture"):
             raise ValueError(
                 f"learnable {learnable!r}: MNIW does not support factor type "
-                f"{ftype!r}; supported pair is {self.name}/gaussian_linear or gaussian_affine"
+                f"{ftype!r}; use {self.name}/gaussian_linear, gaussian_affine or gaussian_affine_mixture"
             )
         if set(roles.values()) != {"matrix", "offset", "cov"}:
             raise ValueError(

@@ -11,7 +11,10 @@ import numpy as np
 
 from cffg import Engine, compile_template, inits
 from cffg.core.edits import action_from_dict
-from cffg.core.factor_axes import FactorAxisMap
+from cffg.core.factor_axes import FactorAxisMap, permute_metadata, remap_gaussian_coordinates
+from cffg.core.plate_grid import PlateGrid
+from cffg.core.plates import _prefix
+from cffg.core.scoped_address import ScopedAddress
 from cffg.core.ir import (
     BlobRef,
     EDGE_CONSTRAINTS,
@@ -160,27 +163,56 @@ def factor_init(d, c):
     )
 
 
+def _plate_scopes(template, meta, prefix=""):
+    for name, plate in template.plates.items():
+        scope = meta.get("scopes", {}).get(name)
+        if scope is not None:
+            copy = prefix + _prefix(name, (0,) * len(plate.dims)) + "/"
+            yield plate.fragment, scope, copy
+            yield from _plate_scopes(plate.fragment, scope, copy)
+
+
+def _metadata_changes(meta, observations, labels):
+    changes = {}
+    if "labels" in meta:
+        changes["labels"] = labels
+    if "observations" in meta:
+        changes["observations"] = {
+            key: np.asarray(value).tolist() for key, value in observations.items()
+        }
+    return changes
+
+
 def _permute(d, variable, mapping):
     learning = d.learning
-    edit = FactorAxisMap(d.template, d.meta.get("axes")).permute(
+    axes = FactorAxisMap(d.template, d.meta.get("axes"))
+    scopes = list(_plate_scopes(d.template, d.meta))
+    for _, scope, prefix in scopes:
+        axes.link_recipe_axes(scope.get("axes"), prefix)
+    edit = axes.permute(
         variable, mapping, d.arrays,
         priors=learning.initial_params if learning is not None else None,
         posteriors=learning.params if learning is not None else None,
         observations=d.meta.get("observations"), labels=d.meta.get("labels"),
     )
+    metadata = [(d.meta, _metadata_changes(d.meta, edit.observations, edit.labels))]
+    for fragment, scope, prefix in scopes:
+        names = {name for name in fragment.variables if prefix + name in edit.affected_variables}
+        if names:
+            data, labels = permute_metadata(
+                fragment, names, mapping, scope.get("observations"), scope.get("labels")
+            )
+            metadata.append((scope, _metadata_changes(scope, data, labels)))
     arena = compile_template(edit.template, arrays=edit.arrays)
     if learning is not None:
         learning = Learnables.from_persistent_state(Engine(arena), edit.priors, edit.posteriors)
-    d.template.agent = edit.template.agent
+    d.template = edit.template
     d.arrays, d.learning = edit.arrays, learning
-    if "labels" in d.meta:
-        d.meta["labels"] = edit.labels
-    if "observations" in d.meta:
-        d.meta["observations"] = {key: np.asarray(value).tolist() for key, value in edit.observations.items()}
+    for scope, changes in metadata:
+        scope.update(changes)
 
 
-def resize(d, c):
-    t = d.template
+def _resize_plan(t, c):
     v = t.variables[c["name"]]
     size = int(c["size"])
     if not 1 <= size <= 4096 or v.ef:
@@ -191,8 +223,6 @@ def resize(d, c):
     if policy not in ("preserve", "map", "reinitialize"):
         raise ValueError("Choose preserve, map or reinitialize")
     old_size = v.dim or v.cardinality
-    if old_size == size and policy != "map":
-        return
     mapping = c.get("mapping")
     if policy == "map":
         if (
@@ -207,12 +237,31 @@ def resize(d, c):
         indexes = [i for i in mapping if i is not None]
         if len(set(indexes)) != len(indexes):
             raise ValueError("Mapped source indices must be unique")
-        if size == old_size and len(indexes) == size:
-            return _permute(d, v.name, mapping)
+    return v, size, policy, mapping
+
+
+def _is_permutation(v, size, policy, mapping):
+    return policy == "map" and size == (v.dim or v.cardinality) and None not in mapping
+
+
+def resize(d, c):
+    t = d.template
+    v, size, policy, mapping = _resize_plan(t, c)
+    if _is_permutation(v, size, policy, mapping):
+        return _permute(d, v.name, mapping)
+    if size == (v.dim or v.cardinality) and policy != "map":
+        return
     recipe = d.meta.get("recipe", {})
     axes = d.meta.get("axes", {})
     axis = axes.get(v.name)
     names, bindings = dependencies(t, v.name, axes)
+    if v.dim:
+        for factor in t.factors.values():
+            bounds = factor.param_blobs.get("bounds")
+            if any(n in names for n, _ in bindings.get(bounds, ())):
+                raise ValueError(f"cannot resize shared interval endpoints {bounds!r}")
+        order = mapping if policy == "map" else range(size)
+        t = d.template = remap_gaussian_coordinates(t, names, order)
     for n in names:
         t.variables[n] = replace(
             t.variables[n], **{"dim" if v.dim else "cardinality": size}
@@ -324,19 +373,74 @@ def resize(d, c):
         )
 
 
+def _review(meta, command):
+    for review in meta.get("reviews", []):
+        if review["id"] == command["id"]:
+            if command["action"] != "reply" and review["status"] != "open":
+                raise ValueError("Review is already closed")
+            return review
+    raise ValueError("Unknown critique or proposal")
+
+
+def _proposal(review, command, digest):
+    if review["type"] != "propose":
+        raise ValueError("Select a proposed edit")
+    if review.get("model_digest") != digest and command.get("reviewed_digest") != digest:
+        raise ValueError(
+            "The model changed since this proposal. Preview the diff and submit the current reviewed_digest."
+        )
+    if any(c.get("action") in ("accept", "propose") for c in review["commands"]):
+        raise ValueError("Nested proposals cannot be applied")
+    return review["commands"]
+
+
 def apply_fragment(d, command, actor, base):
     """Edit one compact specification while preserving each copy's distinct point data."""
-    from cffg.core.plates import _prefix
-
     name = command["plate"]
-    plate = d.template.plates[name]
     commands = command["commands"]
+    if not 1 <= len(commands) <= 256:
+        raise ValueError("A transaction needs 1–256 commands")
     if any(c.get("action") in ("set_tour", "remove_tour") for c in commands):
         raise ValueError(
             "Author tours on the whole model; use a step’s plate field to target its fragment"
         )
     if any(c.get("action") == "edit_plate" for c in commands):
-        raise ValueError("Nested plates are unsupported by the compiler")
+        raise ValueError("Studio cannot apply an edit_plate command inside another plate edit")
+    # Stage the whole command list. A permutation has to see every consumer,
+    # including host factors and other plates, before any copy is published.
+    staged = replace(d, template=replace(d.template, plates=dict(d.template.plates)),
+                     arrays=dict(d.arrays), meta=deepcopy(d.meta))
+    pending = []
+    for c in commands:
+        if c["action"] not in ("resize_variable", "accept"):
+            pending.append(c)
+            continue
+        if pending:
+            _edit_copies(staged, name, pending, actor, base)
+            pending = []
+        if c["action"] == "accept":
+            review = _review(staged.meta.get("scopes", {}).get(name, {}), c)
+            proposed = _proposal(review, c, staged.meta.get("model_digest"))
+            review["status"] = "accepted"
+            apply_fragment(staged, {"plate": name, "commands": proposed}, actor, base)
+            continue
+        plate = staged.template.plates[name]
+        if _is_permutation(*_resize_plan(plate.fragment, c)):
+            levels = ((name, (0,) * len(plate.dims)),)
+            _permute(staged, ScopedAddress(levels, c["name"]).name, c["mapping"])
+        else:
+            pending.append(c)
+    if pending:
+        _edit_copies(staged, name, pending, actor, base)
+    d.template = staged.template
+    d.arrays, d.learning = staged.arrays, staged.learning
+    for key in ("observations", "labels", "scopes"):
+        if key in staged.meta:
+            d.meta[key] = staged.meta[key]
+
+
+def _edit_copies(d, name, commands, actor, base):
+    plate = d.template.plates[name]
     values_change = any(
         c.get("action")
         in (
@@ -344,12 +448,11 @@ def apply_fragment(d, command, actor, base):
             "initialize_factor",
             "resize_variable",
             "set_array",
-            "accept",
         )
         for c in commands
     )
     indices = (
-        np.ndindex(*plate.dims)
+        PlateGrid(plate.dims)
         if values_change and plate.per_copy_blobs
         else [(0,) * len(plate.dims)]
     )
@@ -370,9 +473,9 @@ def apply_fragment(d, command, actor, base):
         fragment.sync_anchors()
         for blob, array in fragment.arrays.items():
             key = (
-                _prefix(name, idx) + "/" + blob
+                ScopedAddress(((name, idx),), blob).name
                 if blob in plate.per_copy_blobs
-                else blob
+                else plate.shared_name(blob)
             )
             copies[key] = array
         if updated is None:
@@ -385,8 +488,8 @@ def apply_fragment(d, command, actor, base):
 def apply_commands(d, commands, actor, base):
     if not 1 <= len(commands) <= 256:
         raise ValueError("A transaction needs 1–256 commands")
-    t = d.template
     for index, c in enumerate(commands):
+        t = d.template
         try:
             op = c["action"]
             if op == "edit_plate":
@@ -488,32 +591,14 @@ def apply_commands(d, commands, actor, base):
                     "notes" if op == "annotate" else "reviews", []
                 ).append(entry)
             elif op in ("reply", "resolve", "decline", "accept"):
-                matches = [r for r in d.meta.get("reviews", []) if r["id"] == c["id"]]
-                if not matches:
-                    raise ValueError("Unknown critique or proposal")
-                r = matches[0]
+                r = _review(d.meta, c)
                 if op == "reply":
                     r["replies"].append(
                         {"text": c["text"], "author": actor, "created": time()}
                     )
                 else:
-                    if r["status"] != "open":
-                        raise ValueError("Review is already closed")
                     if op == "accept":
-                        if r["type"] != "propose":
-                            raise ValueError("Select a proposed edit")
-                        if r.get("model_digest") != d.meta.get(
-                            "model_digest"
-                        ) and c.get("reviewed_digest") != d.meta.get("model_digest"):
-                            raise ValueError(
-                                "The model changed since this proposal. Preview the diff and submit the current reviewed_digest."
-                            )
-                        if any(
-                            a.get("action") in ("accept", "propose")
-                            for a in r["commands"]
-                        ):
-                            raise ValueError("Nested proposals cannot be applied")
-                        apply_commands(d, r["commands"], actor, base)
+                        apply_commands(d, _proposal(r, c, d.meta.get("model_digest")), actor, base)
                     r["status"] = {
                         "accept": "accepted",
                         "resolve": "resolved",

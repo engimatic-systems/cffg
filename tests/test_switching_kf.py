@@ -176,11 +176,11 @@ def test_missing_observation(viz_gallery):
 
 @pytest.mark.slow
 def test_bfe_finite_and_near_evidence():
-    """The reported BFE is a *bounded* ledger (LIMITATIONS S1d), not the
-    tree identity: assert it is finite, loud-free, and lands within a
-    diagnostic distance of −log evidence (measured ≈0.02 on CASE_1D; the
-    generous bound here is a canary against silent ledger regressions, not
-    a claimed identity)."""
+    """Check the approximate BFE against exact negative log evidence.
+
+    The observed gap of about 0.02 nats is specific to CASE_1D. The
+    regression tolerance makes no claim about the sign of the error (S1d).
+    """
     model = case_1d_model()
     eng, st, *_ = _run_engine(model, CASE_1D_YS)
     bfe = eng.bfe(st)

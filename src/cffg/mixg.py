@@ -360,9 +360,9 @@ def mixlin_backward(eta_o, lam_o, log_mu_e, a, b, w):
             return component, log_c, evidence
 
         components, log_c, evidence = jax.vmap(bwd)(A, bb, W)
-        space = common_subspace(evidence)
+        space = common_subspace(evidence, support)
         h, j = space.restrict(components.eta, components.precision)
-        active = space.common & space.resolved & (evidence.rank[0] > 0)
+        active = space.common & space.resolved & (support & (evidence.rank > 0)).any()
         safe = jnp.where(active, j, jnp.eye(j.shape[-1], dtype=j.dtype))
         log_w = le + log_c + _log_z(h, safe)
         collapsed = _collapse(log_w, h, safe, support=support)

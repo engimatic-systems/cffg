@@ -8,7 +8,7 @@ import numpy as np
 
 from cffg import gauss, mixg
 from cffg.execution.transport import _gauss_rows
-from cffg.gaussian_components import backward_evidence
+from cffg.gaussian_components import _rank_evidence, backward_projection
 from cffg.mixture_subspace import common_subspace
 
 
@@ -18,28 +18,57 @@ class BackwardStatus(IntEnum):
     PRESERVED = 2
     DROPPED_INFORMATION = 3
     UNRESOLVED_RANK = 4
-    INVALID_RANK = 5
-    EMPTY_SUPPORT = 6
+    DROPPED_LINEAR_TERM = 5
+    INVALID_RANK = 6
+    EMPTY_SUPPORT = 7
 
 
-def classify(precision, selector, matrices, observed, present):
+def _with_linear_term(eta, matrix, evidence):
+    """Test the noise-adjusted term before normalizing its magnitude.
+
+    On ker(F A) the adjusted term equals the original tilt. A large
+    supported component would conceal it if normalized before integration.
+    """
+    scale = jnp.max(jnp.abs(eta))
+    eta = eta / jnp.where(scale > 0, scale, 1.)
+    term = eta @ matrix
+    # Suppress only cancellation in the dot product with each input column.
+    error = 16 * len(eta) * jnp.finfo(eta.dtype).eps * (jnp.abs(eta) @ jnp.abs(matrix))
+    finite = jnp.isfinite(term).all() & jnp.isfinite(error).all()
+    row = jnp.where(jnp.abs(term) > error, term, 0.)
+    return _rank_evidence(jnp.vstack((evidence.generator, row)), finite)
+
+
+def classify(precision, selector, matrices, observed, present, noise_precision=None, eta=None):
     """An informative output can induce a constant likelihood on the input."""
-    support, (matrices,) = mixg._active_components(selector, matrices)
     identity = jnp.eye(precision.shape[-1], dtype=precision.dtype)
+    if noise_precision is None:
+        noise_precision = jnp.broadcast_to(identity, (len(selector), *identity.shape))
+    support, (matrices, noise_precision) = mixg._active_components(selector, matrices, noise_precision)
     source = jnp.where(observed, identity, precision)
-    proper = gauss._pd_ok(source)
-    evidence = jax.vmap(backward_evidence, (None, 0, None))(source, matrices, proper)
-    space = common_subspace(evidence)
+    if eta is None:
+        eta = jnp.zeros(len(precision), dtype=precision.dtype)
+    eta = jnp.where(observed, 0., eta)
+    proper = gauss._resolved_precision(source)
+    _, linear, evidence = jax.vmap(backward_projection, (None, None, 0, 0, None))(
+        eta, source, matrices, noise_precision, proper,
+    )
+    space = common_subspace(evidence, support)
     preserved = space.common | (observed & (support.sum() == 1))
     status = jnp.where(preserved, BackwardStatus.PRESERVED, BackwardStatus.DROPPED_INFORMATION)
     status = jnp.where((evidence.rank == 0).all(), BackwardStatus.CONSTANT, status)
     status = jnp.where(space.resolved, status, BackwardStatus.UNRESOLVED_RANK)
-    status = jnp.where(evidence.valid.all(), status, BackwardStatus.INVALID_RANK)
-    status = jnp.where(jnp.where(observed, present, (source != 0).any()), status, BackwardStatus.VACUOUS)
+    augmented = jax.vmap(_with_linear_term)(linear, matrices, evidence)
+    extra = (augmented.rank > evidence.rank).any()
+    status = jnp.where(~proper & extra, BackwardStatus.DROPPED_LINEAR_TERM, status)
+    valid = evidence.valid.all() & augmented.valid.all()
+    status = jnp.where(valid, status, BackwardStatus.INVALID_RANK)
+    informative = (source != 0).any() | (eta != 0).any()
+    status = jnp.where(jnp.where(observed, present, informative), status, BackwardStatus.VACUOUS)
     return jnp.where(support.any(), status, BackwardStatus.EMPTY_SUPPORT)
 
 
-_classify_rows = jax.jit(jax.vmap(classify, (0, 0, 0, None, 0)))
+_classify_rows = jax.jit(jax.vmap(classify, (0, 0, 0, None, 0, 0, 0)))
 
 
 def backward_statuses(arena, state):
@@ -47,13 +76,14 @@ def backward_statuses(arena, state):
     for group in arena.mix_groups:
         if group.type != "gaussian_mixture_linear":
             continue
-        _, precision = _gauss_rows(arena, state.g_eta, state.g_lam, group.g_gather, group.dims)
+        eta, precision = _gauss_rows(arena, state.g_eta, state.g_lam, group.g_gather, group.dims)
         width = group.dims[0]
         observed = group.obs_rows is not None
         active = (state.g_mask[jnp.asarray(group.obs_rows)] != 0 if observed
                   else jnp.ones(len(group.members), dtype=bool))
         selector = state.messages[arena.message_indices(group.s_gather, group.k_sel)]
         codes = _classify_rows(precision[:, 0, :width, :width], selector,
-                               state.params[group.name + ":A"], observed, active)
+                               state.params[group.name + ":A"], observed, active,
+                               state.params[group.name + ":W"], eta[:, 0, :width])
         for name, code in zip(group.members, np.asarray(codes), strict=True):
             yield name, BackwardStatus(int(code))

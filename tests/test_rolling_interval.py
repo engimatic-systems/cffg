@@ -189,3 +189,183 @@ def test_long_range_stream_with_tail_and_missing_readings(tmp_path, example, x64
                 assert reading[0] <= m[0] <= reading[1]
             np.linalg.cholesky(cov)
         assert agent.learnables.params["sensor"]["nu"] == 4
+
+
+def _map_coordinates(doc, name, mapping, plate=None):
+    from cffg.studio.editing import apply_commands
+
+    command = dict(action="resize_variable", name=name, size=len(mapping),
+                   policy="map", mapping=mapping)
+    if plate is not None:
+        command = dict(action="edit_plate", plate=plate, commands=[command])
+    apply_commands(doc, [command], "tester", "")
+
+
+def test_interval_permutation_moves_all_projected_inputs_and_preserves_endpoints(example):
+    from cffg.core import FactorAxisMap
+    from cffg.studio.models import Document
+
+    t, arrays = example["window"](True)
+    readings = {"forecast": [.25, 1.]}
+    edit = FactorAxisMap(t).permute("controls", [1, 0], arrays, observations=readings)
+    assert edit.observations == readings
+    assert t.factors["bound"].interval_coordinate == 1
+    doc = Document(t, dict(arrays), meta={"observations": readings})
+    _map_coordinates(doc, "controls", [1, 0])
+    loaded = Document.load(doc.certify(), doc.meta)
+    for name, coordinate in (("bound", 0), ("forecast", 1), ("goal_box", 1)):
+        assert edit.template.factors[name].interval_coordinate == coordinate
+        assert loaded.template.factors[name].interval_coordinate == coordinate
+    assert loaded.meta["observations"] == readings
+    for name in ("target", "box"):
+        np.testing.assert_equal(loaded.arrays[name], arrays[name])
+    _map_coordinates(loaded, "controls", [1, 0])
+    for name in arrays:
+        np.testing.assert_equal(loaded.arrays[name], arrays[name])
+    _map_coordinates(loaded, "state", [1, 0])
+    plan = Document.load(loaded.certify()).template
+    assert plan.factors["limit0"].interval_coordinate == plan.agent.indices[0] == 0
+    with pytest.raises(ValueError, match="endpoint"):
+        _map_coordinates(loaded, "forecast", [1, 0])
+
+
+def test_interval_growth_keeps_the_bound_on_the_same_physical_coordinate():
+    from scipy.special import ndtr
+    from cffg.studio.models import Document
+    from test_gaussian_interval import interval_model
+
+    t, arrays = interval_model(bounds=(0., 1.))
+    arrays["b"] = np.array([2.5, .2])
+    doc = Document(t, dict(arrays))
+    _map_coordinates(doc, "controls", [1, 0, None])
+    loaded = Document.load(doc.certify())
+    assert loaded.template.factors["bound"].interval_coordinate == 0
+    np.testing.assert_equal(loaded.arrays["box"], [0., 1.])
+    np.testing.assert_equal(loaded.arrays["b"], [.2, 2.5, 0.])
+    e = Engine(compile_template(loaded.template, arrays=loaded.arrays))
+    state = e.run(e.init_state(), 30, tol=1e-7).require_converged()
+    expected = -np.log(ndtr(.8 / np.sqrt(1.25)) - ndtr(-.2 / np.sqrt(1.25)))
+    np.testing.assert_allclose(e.bfe(state), expected, atol=1e-7)
+    with pytest.raises(ValueError, match="bound"):
+        _map_coordinates(loaded, "controls", [1, 2])
+    assert loaded.template.variables["controls"].dim == 3
+    np.testing.assert_equal(loaded.arrays["b"], [.2, 2.5, 0.])
+
+
+def test_plate_permutation_moves_host_and_sibling_interval_coordinates():
+    from cffg.core import PlateSpec
+    from cffg.studio.models import Document
+    from test_gaussian_interval import interval_model
+
+    host, arrays = interval_model(bounds=(0., 1.))
+    for name in ("left", "right"):
+        fragment, _ = interval_model(bounds=(0., 1.))
+        host.plates[name] = PlateSpec(fragment, (2,))
+    doc = Document(host, dict(arrays))
+    _map_coordinates(doc, "controls", [1, 0], plate="left")
+    loaded = Document.load(doc.certify())
+    for t in (loaded.template, *(p.fragment for p in loaded.template.plates.values())):
+        assert t.factors["bound"].interval_coordinate == 0
+    np.testing.assert_equal(loaded.arrays["A"], arrays["A"][[1, 0]])
+    np.testing.assert_equal(loaded.arrays["box"], [0., 1.])
+
+
+def test_range_tape_checks_precision_and_open_endpoints(example):
+    from cffg.studio.models import json_bytes
+    from cffg.studio.observations import contract, portable_observations, validate_tape
+
+    ports = contract(example["window"](True)[0])
+    for pair in ([0, 1], [0., None], [None, 2], None):
+        tape = {"forecast": pair}
+        native = validate_tape(ports, tape)
+        assert json_bytes(portable_observations(ports, native)) == json_bytes(tape)
+    narrow = [1., 1. + 1e-10]
+    sentinel = [1., 3.4028235e38]
+    with jax.enable_x64(False):
+        for pair in (narrow, sentinel, [True, False], [np.nan, 1.], [np.inf, np.inf]):
+            with pytest.raises(ValueError, match="forecast"):
+                validate_tape(ports, {"forecast": pair})
+        for pair in ([0., np.inf], [-np.inf, 0.], [1., 1.], None):
+            validate_tape(ports, {"forecast": pair})
+    with jax.enable_x64(True):
+        for pair in (narrow, sentinel):
+            validate_tape(ports, {"forecast": pair})
+
+
+def test_range_jobs_reject_bad_endpoints_before_enqueue(tmp_path, example, monkeypatch):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from cffg.studio.models import Document
+    from cffg.studio.server import create_app
+
+    monkeypatch.setenv("JAX_ENABLE_X64", "false")
+    doc = Document(*example["window"](True))
+    app = create_app(tmp_path / "home", tmp_path / "workspace", roots=[])
+    submitted = []
+    monkeypatch.setattr(app.state.jobs.pool, "submit", lambda *args: submitted.append(args))
+    with TestClient(app) as client:
+        token = app.state.access.manage("issue", "Ranges")["token"]
+        client.headers["authorization"] = "Bearer " + token
+        model = client.post("/v1/import/bundle", content=doc.bundle()).json()
+        request = dict(model=model["id"], revision=model["revision"])
+
+        def submit(pair):
+            return client.post("/v1/runs", json=dict(request, observations={"forecast": pair}))
+
+        for pair in ([1., 1. + 1e-10], [1., 3.4028235e38], [2., 1.]):
+            response = submit(pair)
+            assert response.status_code == 422 and "forecast" in response.json()["detail"]
+        assert not submitted
+        assert client.get("/v1/runs", params={"model": model["id"]}).json() == []
+        assert submit([0., None]).status_code == 200
+        monkeypatch.setenv("JAX_ENABLE_X64", "true")
+        narrow = submit([1., 1. + 1e-10])
+        assert narrow.status_code == 200
+        from cffg.studio.jobs import write
+
+        job = narrow.json()
+        write(app.state.jobs.folder(job["id"]) / "tape.json", {"observations": job["observations"]})
+        monkeypatch.setenv("JAX_ENABLE_X64", "false")
+        replay = client.post("/v1/runs", json=dict(request, tape=job["id"]))
+        assert replay.status_code == 422 and "collapse" in replay.json()["detail"]
+        assert len(submitted) == 2
+
+
+@pytest.mark.slow
+def test_studio_open_range_worker_and_replay(tmp_path, monkeypatch):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from cffg.studio.models import Document
+    from cffg.studio.server import create_app
+    from test_gaussian_interval import interval_model
+
+    monkeypatch.setenv("JAX_ENABLE_X64", "false")
+    doc = Document(*interval_model("gaussian_range"))
+    app = create_app(tmp_path / "home", tmp_path / "workspace", roots=[])
+    with TestClient(app) as client:
+        token = app.state.access.manage("issue", "Ranges")["token"]
+        client.headers["authorization"] = "Bearer " + token
+        model = client.post("/v1/import/bundle", content=doc.bundle()).json()
+        request = dict(model=model["id"], revision=model["revision"], iterations=30)
+        data = {"reading": [0., None]}
+        payload = {"observations": data}
+        digests = []
+        for _ in range(2):
+            response = client.post("/v1/runs", json={**request, **payload})
+            assert response.status_code == 200, response.text
+            job = response.json()
+            path = "/v1/runs/" + job["id"]
+            deadline = time.monotonic() + 180
+            while job["status"] in ("queued", "running") and time.monotonic() < deadline:
+                time.sleep(.25)
+                job = client.get(path).json()
+            assert job["status"] == "finished", job["events"][-1:]
+            assert client.get(path + "/tape").json()["observations"] == data
+            result = job["result"]
+            assert result["dtype"] == "float32" and result["status"] == "converged"
+            np.testing.assert_allclose(result["free_energies"][-1], np.log(2.), atol=1e-5)
+            digests.append(result["tape_sha256"])
+            payload = {"tape": job["id"]}
+        assert digests[0] == digests[1]

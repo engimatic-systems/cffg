@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from cffg.core.edits import _attach_branches
 from cffg.core.ir import BlobRef, ConstraintKind, ConstraintSpec, PortRole
@@ -31,12 +32,19 @@ def add_blobs(t, points, prefix, parameters):
     return refs
 
 
+@dataclass(frozen=True)
+class _Target:
+    role: str
+    objective: str
+    indices: tuple[int, ...] | None
+
+
 def _binding(t, bindings, rule):
     if len(rule.names) != 1:
         raise ValueError("a native goal needs one source edge; bind a joint state for affine projections")
     logical, = rule.names
     binding = bindings.get(logical)
-    if not isinstance(binding, Mapping) or set(binding) - {"edge", "role", "generator", "units"}:
+    if not isinstance(binding, Mapping) or set(binding) - {"edge", "role", "generator", "units", "indices"}:
         raise ValueError(f"expected a numeric slice binding with edge and role for {logical!r}")
     edge, role = binding.get("edge"), binding.get("role")
     var = t.variables.get(edge) if isinstance(edge, str) else None
@@ -51,7 +59,13 @@ def _binding(t, bindings, rule):
         raise ValueError(f"numeric GFE requires a generated Gaussian mixture output on {edge!r}")
     if role != "predicted_observation" and "generator" in binding:
         raise ValueError("only a predicted observation identifies its generator")
-    return edge, role, objective, binding.get("generator")
+    indices = binding.get("indices")
+    if "indices" in binding:
+        if (role != "action" or not var.dim or not isinstance(indices, (tuple, list))
+                or any(type(i) is not int for i in indices) or sorted(indices) != list(range(var.dim))):
+            raise ValueError("action indices must permute the full Gaussian command edge")
+        indices = None if tuple(indices) == tuple(range(var.dim)) else tuple(indices)
+    return edge, _Target(role, objective, indices), binding.get("generator")
 
 
 def _owners(t, edge, role, objective, entries):
@@ -61,7 +75,7 @@ def _owners(t, edge, role, objective, entries):
         raise ValueError("a planning goal cannot consume a DATA port")
     if any(c.target == edge and c.kind is ConstraintKind.DELTA for c in t.constraints):
         raise ValueError("a numeric BFE goal needs a non-clamped target edge")
-    supported = ({"gaussian", "gaussian_linear", "equality"} if var.dim else
+    supported = ({"gaussian", "gaussian_linear", "gaussian_affine", "equality"} if var.dim else
                  {"interval_potential", "interval_activation", "equality"})
     mixtures = {"gaussian_mixture", "gaussian_mixture_linear"}
     if var.dim:
@@ -79,7 +93,7 @@ def _owners(t, edge, role, objective, entries):
 
     possible = [(f.name, r) for f, r in ends if r == "out"]
     generators = set()
-    for _, _, _, generator in entries:
+    for _, _, generator in entries:
         if generator is None:
             if len(ends) != 1 or len(possible) != 1:
                 raise ValueError("interior observations require an explicit generator (factor, 'out')")
@@ -121,10 +135,10 @@ def install_numeric(t, points, bindings, goals, dtype):
         if not isinstance(name, str) or not name:
             raise ValueError("each goal needs a nonempty string ID")
         try:
-            edge, role, objective, generator = _binding(t, bindings, rule)
+            edge, target, generator = _binding(t, bindings, rule)
         except ValueError as exc:
             raise ValueError(f"goal {name!r}: {exc}") from exc
-        grouped[edge].append((name, role, objective, generator))
+        grouped[edge].append((name, target, generator))
 
     # A fresh namespace keeps unrelated, tied or file-backed arrays intact.
     occupied = set(t.variables) | set(t.factors) | set(t.blobs) | set(t.ports) | set(points)
@@ -137,16 +151,17 @@ def install_numeric(t, points, bindings, goals, dtype):
             if not any(n.startswith(prefix + "_") for n in occupied | paths):
                 break
         try:
-            roles = {(role, objective) for _, role, objective, _ in entries}
-            if len(roles) != 1:
-                raise ValueError("inconsistent bound roles or objectives on the same edge")
-            role, objective = roles.pop()
-            peer = _owners(t, edge, role, objective, entries)
-            rules = [goals[name] for name, _, _, _ in entries]
+            targets = {target for _, target, _ in entries}
+            if len(targets) != 1:
+                raise ValueError("inconsistent bound roles, objectives or indices on the same edge")
+            target = targets.pop()
+            peer = _owners(t, edge, target.role, target.objective, entries)
+            rules = [goals[name] for name, _, _ in entries]
             if t.variables[edge].dim:
-                install_gaussian(t, points, edge, rules, peer, prefix, dtype, objective)
+                install_gaussian(t, points, edge, rules, peer, prefix, dtype,
+                                 target.objective, indices=target.indices)
             else:
                 install_interval(t, points, edge, rules, prefix, dtype)
         except (ValueError, ArithmeticError) as exc:
-            names = ", ".join(name for name, _, _, _ in entries)
+            names = ", ".join(name for name, _, _ in entries)
             raise ValueError(f"goals [{names}] on {edge!r}: {exc}") from exc
