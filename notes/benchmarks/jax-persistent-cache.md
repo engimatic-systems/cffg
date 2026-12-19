@@ -91,3 +91,23 @@ again with `tools.suite_selection.validate_junit`. Current-tree selection digest
 Local receipts live under `~/agent-share/cffg-jax-study-69de1517/`, including
 `runs.csv`, per-file worker durations in `files.csv`, the XML reports,
 focused checks and measurement scripts. Worker durations overlap.
+
+## Bounded dashboard verification at `282af4a5`
+
+The dashboard now uses the same 10 ms threshold with an indexed 2 GiB store.
+The native JAX 0.10.2 bounded file store took 541–564 ms to insert a single
+entry with 23,000 entries already present. Its eviction pass scans the whole
+directory on each insert and requires access-time files absent from the
+unbounded trial. The dashboard uses SQLite's page limit and an access-time
+index while JAX keeps its keys and executable format.
+
+| Check | Result on the same M2 Max |
+|---|---|
+| Empty store | 3,872 passed, zero skips, 686.944 s. The JAX garbage collection warning recurred after 100% with a complete report and exit zero. |
+| Warm replay | 3,872 passed, zero skips, 327.085 s. The database occupied 418.4 MiB with 23,470 entries. Integrity check passed. |
+| Capacity | Three trials each wrote 300 distinct 8 MiB payloads from four processes. Each retained 255 entries in 2,141,343,744 bytes and passed SQLite integrity checks. |
+| Opt-in checks | Three slow CSTR and float64 mask cases passed in 53.40 s with a fresh database and 17.36 s on replay. |
+
+These measurements used Apple silicon. The tests also cover Linux directory
+selection and preservation of the CUDA platform setting. No NVIDIA hardware
+was measured. Cold-start performance remains tracked in `cff-26gs`.

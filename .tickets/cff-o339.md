@@ -1,6 +1,6 @@
 ---
 id: cff-o339
-status: in_progress
+status: closed
 deps: [cgir-01n4, cff-grun, cff-0qi8]
 links: [cff-grun]
 created: 2026-12-16T07:02:22Z
@@ -55,3 +55,7 @@ Next measure full cold and warm gates with private local caching, comparing IDs,
 **2026-12-19T09:12:29Z**
 
 cff-grun qualified an opt-in 10 ms JAX disk cache on 69de1517. Median wall time was 322 s warm against 770 s uncached. Both changed-revision trials passed under 464 s. Empty caches still needed 681–702 s. All default cases remain required. Use notes/benchmarks/jax-persistent-cache.md for commands, evidence and cache trust limits. Next decide adoption and bound disk growth, then address the cold deficit. Runner defaults and validation policy are unchanged.
+
+**2026-12-19T16:01:31Z**
+
+At 282af4a5 all 3,872 default cases passed with zero skips. The 2 GiB cache meets the repeat-run goal in 327.085 s on the M2 Max. Cold start took 686.944 s and remains tracked in cff-26gs. No default coverage removed. See cff-0qi8 for concurrency and teardown details.

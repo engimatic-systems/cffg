@@ -1,6 +1,6 @@
 ---
 id: cff-0qi8
-status: in_progress
+status: closed
 deps: [cff-grun]
 links: []
 created: 2026-12-19T15:34:25Z
@@ -28,3 +28,9 @@ Enforce a 2 GiB cache with least recently used eviction shared by workers. Prese
 Why use an indexed store? High confidence from JAX 0.10.2 _src/lru_cache.py and _src/compilation_cache.py. The built-in bounded store locks and scans every file and access-time sidecar for a new key. With 23,000 entries a measured insert took 541–564 ms and a missing sidecar raised FileNotFoundError. The public API exposes directory and reset controls only. Use a pytest-only constructor adapter, retain JAX keys and verification, and disable auxiliary XLA files. No new dependency.
 
 The first stress test series exposed a race between eviction and a delayed write. Both now share a write transaction. Three runs of four processes writing 300 distinct 8 MiB payloads each retained 255 entries in 2,141,343,744 bytes and passed integrity_check. 53 serial runner, verifier and cache tests passed. The same group plus Kalman and interval checks passed all 56 on four workers with strict cache errors. Full default cold and warm results to follow.
+
+**2026-12-19T16:01:30Z**
+
+Implemented in 282af4a5. The dashboard opens a private 2 GiB SQLite LRU with a 10 ms minimum, or accepts --no-jax-cache. JAX still owns platform choice, keys and executable validation. Update the pytest-only adapter if JAX's private file cache constructor changes. No NVIDIA hardware was available. Linux path and CUDA preference checks passed.
+
+On the M2 Max, four workers passed all 3,872 tests with zero skips in 686.944 s empty and 327.085 s warm. The cold run logged the known JAX GC warning during teardown. Complete records and exit zero on both. The warm database had 23,470 entries in 418.4 MiB and passed integrity_check. The three CSTR and float64 mask slow cases passed with strict cache errors, cold and warm. No coverage moved.
