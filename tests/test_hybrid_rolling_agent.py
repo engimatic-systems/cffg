@@ -159,7 +159,8 @@ def test_zero_support_override_matches_manual_kalman_and_selected_arm_learning(t
         assert proposal.command == 0 and proposal.status is RunStatus.CONVERGED
         np.testing.assert_array_equal(proposal.probabilities, [1., 0.])
         np.testing.assert_array_equal(proposal.probabilities, agent.plan.marginals(expected_plan.state)["a0"])
-        assert proposal.free_energy == expected_plan.free_energies[-1]
+        assert proposal.free_energy == pytest.approx(expected_plan.free_energies[-1], rel=2e-6)
+        assert proposal.planner == 'exact' and proposal.objective == 'negative_log_evidence'
         assert_payload_equal(before, agent.learnables.state_dict())
 
         expected_filter = manual(agent.filter, previous, {"action": 1, "sensor": [.5]}, agent.learnables)
@@ -241,12 +242,12 @@ def test_feedback_retry_keeps_evidence_identity_and_two_agents_are_independent(t
     # collapse the two ranges, even though the preview has a finite density.
     for agent in (a, restored):
         with pytest.raises(InferenceError) as refused:
-            agent.propose(preview)
+            manual(agent.plan, agent.belief, preview, agent.learnables)
         assert refused.value.result.status is RunStatus.UNSUPPORTED
         assert refused.value.result.failure.factor == "motion0"
         assert agent._rng.bit_generator.state == rng_state
-    missing = {"goal": None}
-    assert a.propose(missing).command == restored.propose(missing).command
+    assert a.propose(preview).command == restored.propose(preview).command
+    assert a.propose(preview).planner == "exact"
     assert a._rng.bit_generator.state == restored._rng.bit_generator.state
 
 
@@ -254,7 +255,7 @@ def test_marked_hold_uses_actual_action_and_stays_pending(tmp_path, monkeypatch)
     paths, _ = pair(tmp_path, learning=False)
     with pytest.raises(ValueError, match="requires an initial command"):
         RollingAgent.from_gaussian_bundles(*paths, on_failure="hold")
-    agent = RollingAgent.from_gaussian_bundles(*paths, on_failure="hold", initial_command=0)
+    agent = RollingAgent.from_gaussian_bundles(*paths, planner="bp", on_failure="hold", initial_command=0)
     diagnostic = FailureDiagnostic("iteration_budget", None, "soft", 1)
     monkeypatch.setattr(agent.plan, "run", lambda state, *args, **kwargs: RunResult(
         state, RunStatus.BUDGET_EXHAUSTED, 1, (), (), np.inf, failure=diagnostic,
@@ -269,7 +270,7 @@ def test_marked_hold_uses_actual_action_and_stays_pending(tmp_path, monkeypatch)
     assert second.held and second.command == 1 and second.tick == 1
     path = tmp_path / "hold.npz"
     agent.checkpoint(path)
-    other = RollingAgent.from_gaussian_bundles(*paths, on_failure="hold", initial_command=0)
+    other = RollingAgent.from_gaussian_bundles(*paths, planner="bp", on_failure="hold", initial_command=0)
     other.restore(path)
     assert other.propose(preview) == second
     other.observe(1, None, tick=1)
@@ -287,17 +288,19 @@ def test_longer_plan_and_both_restart_cuts_in_fresh_process(tmp_path):
     paths, _ = pair(tmp_path, habit=(.4, .6), horizon=10)
     agent = RollingAgent.from_gaussian_bundles(*paths, n_sweeps=160, select="sample", seed=91)
     first = {"goal": [.4]}
-    second = {"goal": None}
+    second = {"goal": [-.2]}
     first_decision = agent.propose(first)
     agent.checkpoint(tmp_path / "pending.npz")
     agent.observe(1, [.5], tick=0)
     agent.checkpoint(tmp_path / "committed.npz")
     with pytest.raises(InferenceError) as incompatible:
-        agent.propose({"goal": [-.2]})
+        manual(agent.plan, agent.belief, second, agent.learnables, budget=160)
     assert incompatible.value.result.status is RunStatus.UNSUPPORTED
-    manual_plan = manual(agent.plan, agent.belief, second, agent.learnables, budget=160)
+    prepared = agent._prepared(agent.plan, agent._p, second, {})
+    manual_plan = agent.plan.plan_hybrid(prepared)
     expected = agent.propose(second)
-    assert expected.free_energy == manual_plan.free_energies[-1]
+    assert first_decision.planner == "paired" and expected.planner == "exact"
+    assert expected.free_energy == manual_plan.free_energy
     agent.observe(0, [.25], tick=1)
     agent.checkpoint(tmp_path / "golden.npz")
     script = dedent(f"""\
@@ -405,3 +408,108 @@ def test_checkpoint_rejects_other_priors_and_altered_rng_before_commit(tmp_path)
     assert first._rng.bit_generator.state == rng
     assert first.tick == different.tick == 0
     first.observe(1, [.5], tick=0)
+
+
+def enumerated_preview(agent, target, horizon):
+    from itertools import product
+    from scipy.special import logsumexp
+    from scipy.stats import norm
+
+    a, b, q = (agent.learnables.rollover("motion", key) for key in ("matrix", "offset", "cov"))
+    scores = []
+    for choices in product(range(2), repeat=horizon):
+        m, p = agent.belief
+        for u in choices:
+            m = a[u] @ m + b[u]
+            p = a[u] @ p @ a[u].T + q[u]
+        scores.append(norm.logpdf(target, m[0], np.sqrt(p[0, 0] + VARIANCE)) - horizon * np.log(2.))
+    evidence = logsumexp(scores)
+    return np.exp(np.asarray(scores) - evidence).reshape(2, -1).sum(1), -evidence
+
+
+@pytest.mark.parametrize("x64", [True, False])
+def test_live_exact_decisions_before_and_after_applied_override(tmp_path, x64):
+    with jax.enable_x64(x64):
+        for horizon in (1, 2, 3):
+            paths, _ = pair(tmp_path, habit=(.5, .5), horizon=horizon)
+            for target in (-2., 2.):
+                agent = RollingAgent.from_gaussian_bundles(*paths)
+                for tick in (0, 1):
+                    expected, fe = enumerated_preview(agent, target, horizon)
+                    proposal = agent.propose({"goal": [target]})
+                    assert proposal.planner == "exact" and proposal.command == int(expected.argmax())
+                    np.testing.assert_allclose(proposal.probabilities, expected, atol=2e-6)
+                    assert proposal.free_energy == pytest.approx(fe, rel=2e-6)
+                    if tick == 0:
+                        if horizon == 2:
+                            assert expected[0] == pytest.approx(.735322 if target > 0 else .264678, abs=1e-6)
+                        agent.observe(1 - proposal.command, [.5], tick=0)
+
+
+def test_live_thirteen_step_dispatch_exposes_path_budget_and_hold(tmp_path):
+    paths, _ = pair(tmp_path, habit=(.5, .5), horizon=13)
+    preview = {"goal": [2.]}
+    for policy in ({}, {"on_failure": "hold", "initial_command": 1}):
+        agent = RollingAgent.from_gaussian_bundles(*paths, **policy)
+        first = agent.propose(preview)
+        assert first.planner == "paired" and first.objective == "variational_free_energy"
+        agent.observe(0, [1.2], tick=0)
+        for name in ("matrix", "cov"):
+            a, b = agent.learnables.rollover("motion", name)
+            assert not np.allclose(a, b)
+        before = agent.learnables.state_dict()
+        if policy:
+            decision = agent.propose(preview)
+            assert decision.held and decision.command == 0 and decision.objective is None
+            assert decision.failure.reason == "path_budget"
+        else:
+            with pytest.raises(InferenceError) as limited:
+                agent.propose(preview)
+            assert limited.value.result.failure.reason == "path_budget"
+            assert "4096" in str(limited.value.__cause__)
+        assert agent.tick == 1
+        assert_payload_equal(before, agent.learnables.state_dict())
+
+
+def test_solver_budget_and_compatibility_checkpoint_are_explicit(tmp_path):
+    paths, _ = pair(tmp_path, habit=(.5, .5), horizon=2)
+    preview = {"goal": [2.]}
+    for options, reason in ((dict(planner="exact", max_paths=3), "path_budget"),
+                            (dict(planner="paired", n_sweeps=1), "iteration_budget")):
+        agent = RollingAgent.from_gaussian_bundles(*paths, **options)
+        with pytest.raises(InferenceError) as error:
+            agent.propose(preview)
+        assert error.value.result.status is RunStatus.BUDGET_EXHAUSTED
+        assert error.value.result.failure.reason == reason and agent.tick == 0
+    legacy = RollingAgent.from_gaussian_bundles(*paths, planner="bp")
+    decision = legacy.propose(preview)
+    legacy.checkpoint(tmp_path / "old.npz")
+    with np.load(tmp_path / "old.npz") as saved:
+        assert json.loads(str(saved["metadata"]))["version"] == 2
+    other = RollingAgent.from_gaussian_bundles(*paths, planner="bp")
+    other.restore(tmp_path / "old.npz")
+    assert other.propose(preview).command == decision.command
+    current = RollingAgent.from_gaussian_bundles(*paths)
+    with pytest.raises(ValueError, match="incompatible"):
+        current.restore(tmp_path / "old.npz")
+    current.propose(preview)
+    current.checkpoint(tmp_path / "current.npz")
+    changed = RollingAgent.from_gaussian_bundles(*paths, max_paths=4)
+    with pytest.raises(ValueError, match="incompatible"):
+        changed.restore(tmp_path / "current.npz")
+
+
+def test_numerical_plan_failure_never_consumes_a_sample(tmp_path, monkeypatch):
+    paths, _ = pair(tmp_path, habit=(.5, .5), learning=False)
+    agent = RollingAgent.from_gaussian_bundles(*paths, select="sample")
+    preview = {"goal": [1.]}
+    state = agent._prepared(agent.plan, agent._p, preview, {})
+    plan = agent.plan.plan_hybrid(state)
+    rng = agent._rng.bit_generator.state
+    for bad in (replace(plan, log_evidence=np.inf),
+                replace(plan, action_probabilities={"a0": np.array([.2, .1])})):
+        monkeypatch.setattr(agent.plan, "plan_hybrid", lambda *args, **kwargs: bad)
+        with pytest.raises(InferenceError) as invalid:
+            agent.propose(preview)
+        assert invalid.value.result.status is RunStatus.DIVERGED
+        assert agent._rng.bit_generator.state == rng and agent.tick == 0

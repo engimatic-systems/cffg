@@ -20,7 +20,7 @@ from cffg.ef import resolved_correlation
 from cffg.engine import Engine
 from cffg.neural_artifacts import array_digest
 from cffg.params import set_params
-from cffg.runtime_types import FailureDiagnostic, InferenceError, RunStatus, _replace
+from cffg.runtime_types import FailureDiagnostic, InferenceError, RunResult, RunStatus, _replace
 
 
 _NOT_GIVEN = object()
@@ -37,6 +37,15 @@ class GaussianDecision:
     probabilities: np.ndarray | None = None
     held: bool = False
     failure: FailureDiagnostic | None = None
+    planner: str = "bp"
+
+    @property
+    def objective(self):
+        """Identify the reported score, or None when a hold has no valid score."""
+        if self.held:
+            return None
+        return {"bp": "bfe", "exact": "negative_log_evidence",
+                "paired": "variational_free_energy"}[self.planner]
 
 
 @dataclass(frozen=True)
@@ -112,6 +121,10 @@ def _synchronized(method):
 class GaussianRollingAgent:
     """Carry a proper Gaussian across affine or known-selector hybrid windows.
 
+    Selector chains re-evaluate their live path count and shared dynamics
+    every tick. Exact and paired proposals carry their own score provenance.
+    Explicit planner="bp" retains ordinary inference and legacy checkpoints.
+
     Interval observations take ordered finite pairs or None. Interval plans
     return the checked first tilted mean only on convergence, without clipping.
     Named bindings connect optional filter readings to independently compiled
@@ -121,7 +134,7 @@ class GaussianRollingAgent:
 
     def __init__(self, plan_path, filter_path, *, n_sweeps=100, tol=1e-7, select="map",
                  seed=0, on_failure="raise", initial_command=None, bindings=None, goals=None,
-                 monitors=None):
+                 monitors=None, planner=None, max_paths=None):
         if type(n_sweeps) is not int or n_sweeps < 1 or not np.isfinite(tol) or tol <= 0:
             raise ValueError("positive iteration budget and finite positive tolerance required")
         if select not in ("map", "sample"):
@@ -199,6 +212,17 @@ class GaussianRollingAgent:
             self._progress = self._goal_program.initial
             self._plans = {}
             self.plan = self._planning_engine(self._progress)
+        if planner is None:
+            planner = "auto" if self._hybrid and not self.plan.has_interval_sites else "bp"
+        if planner not in ("auto", "bp", "paired", "exact"):
+            raise ValueError("planner must be 'auto', 'bp', 'paired' or 'exact'")
+        if planner != "bp" and (not self._hybrid or self.plan.has_interval_sites):
+            raise ValueError("hybrid planning requires a selector chain without interval sites")
+        if max_paths is not None and (
+            type(max_paths) is not int or max_paths < 1 or planner not in ("auto", "exact")
+        ):
+            raise ValueError("max_paths requires a positive integer and auto or exact planning")
+        self._planner, self._max_paths = planner, max_paths
         self._dim = len(self._p.coordinates)
         self._nu = len(self._p.commands)
         self._budget = n_sweeps
@@ -227,6 +251,8 @@ class GaussianRollingAgent:
         if self._bindings is not None:
             identity.update(bindings=self._bindings.identity(), goals=sorted(self._goals),
                             progress=self._progress.state_dict())
+        if self.planner != "bp":
+            identity.update(planner=self.planner, max_paths=max_paths)
         self._identity = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
         prior = plan.template.factors[self._p.prior].param_blobs
         self._initial = _moments(plan.arrays[prior["mean"]], plan.arrays[prior["cov"]],
@@ -287,6 +313,14 @@ class GaussianRollingAgent:
     def belief(self):
         return tuple(x.copy() for x in self._moments)
 
+    @property
+    def planner(self):
+        return self._planner
+
+    @property
+    def max_paths(self):
+        return self._max_paths
+
     def _command(self, value, label, *, exact=False):
         if not self._hybrid:
             return _array(value, (self._nu,), self._dtype, label, exact=exact)
@@ -310,7 +344,7 @@ class GaussianRollingAgent:
             self._plans[layout] = plan
         return self._plans[layout]
 
-    def _run(self, engine, spec, data, updates):
+    def _prepared(self, engine, spec, data, updates):
         if bool(jax.config.jax_enable_x64) != self._x64:
             raise ValueError("execution precision changed since the agent was created")
         state = engine.init_state()
@@ -318,12 +352,53 @@ class GaussianRollingAgent:
         params = set_params(engine, self.learnables.write(engine, state.params), {
             spec.prior: {"mean": mean, "cov": cov}, **updates,
         })
-        state = engine.bind_data(_replace(state, params=params), data)
+        return engine.bind_data(_replace(state, params=params), data)
+
+    def _run(self, engine, spec, data, updates):
+        state = self._prepared(engine, spec, data, updates)
         result = engine.run(state, self._budget, tol=self._tol)
         result.require_converged()
         return result
 
+    def _chain_decision(self, data):
+        state = self._prepared(self.plan, self._p, data, {})
+
+        def failure(status, reason, phase, count=0):
+            detail = FailureDiagnostic(reason, None, phase, count)
+            return InferenceError(RunResult(state, status, count, (), (), np.inf, failure=detail))
+
+        try:
+            plan = self.plan.plan_hybrid(
+                state, mode=self.planner, max_paths=self.max_paths,
+                max_sweeps=None if self.planner == "exact" else self._budget,
+            )
+        except ArithmeticError as exc:
+            raise failure(RunStatus.DIVERGED, "numerical_failure", self.planner) from exc
+        except ValueError as exc:
+            from cffg.hybrid_goal_planning import PathLimitExceeded
+
+            if isinstance(exc, PathLimitExceeded):
+                raise failure(RunStatus.BUDGET_EXHAUSTED, "path_budget", "exact") from exc
+            raise failure(RunStatus.UNSUPPORTED, "unsupported_chain", self.planner) from exc
+        sweeps = getattr(plan, "sweeps", 0)
+        if not np.isfinite(plan.free_energy):
+            raise failure(RunStatus.DIVERGED, "nonfinite_objective", plan.mode, sweeps)
+        if plan.mode == "paired" and not plan.converged:
+            raise failure(RunStatus.BUDGET_EXHAUSTED, "iteration_budget", plan.mode, sweeps)
+        q = np.asarray(plan.action_probabilities.get(self._p.action, ()), dtype=np.float64)
+        mass = q.sum()
+        # The host planner returns normalized double-precision probabilities.
+        if (q.shape != (self._nu,) or not np.all(np.isfinite(q) & (q >= 0))
+                or abs(mass - 1.) > 32 * self._nu * np.finfo(q.dtype).eps):
+            raise failure(RunStatus.DIVERGED, "invalid_action_readout", plan.mode, sweeps)
+        q = q / mass
+        command = int(np.argmax(q) if self._select == "map" else self._rng.choice(self._nu, p=q))
+        return GaussianDecision(self.tick, command, float(plan.free_energy),
+                                probabilities=q, planner=plan.mode)
+
     def _new_decision(self, data):
+        if self.planner != "bp":
+            return self._chain_decision(data)
         result = self._run(self.plan, self._p, data, {})
         energy = result.free_energies[-1] if result.free_energies else np.nan
         if not np.isfinite(energy):
@@ -377,6 +452,7 @@ class GaussianRollingAgent:
                 )
                 decision = GaussianDecision(
                     self.tick, command, None, result.status, held=True, failure=diagnostic,
+                    planner=self.planner,
                 )
             self._pending = _Pending(key, decision)
         if self._pending.preview != key:

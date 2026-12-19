@@ -1,54 +1,54 @@
 {
   "latest": {
-    "case_seconds": 2722.544,
-    "commit": "917efe5e",
-    "completed_at": "2026-12-18T18:44:18.326430+00:00",
+    "case_seconds": 2596.782,
+    "commit": "8cd3c43",
+    "completed_at": "2026-12-16T08:09:13.231213+00:00",
     "failed": 0,
     "pytest_exit_code": 0,
     "result": "passed",
     "selection": "not slow",
-    "test_count": 3799,
-    "wall_seconds": 726.418,
+    "test_count": 3765,
+    "wall_seconds": 686.1,
     "workers": 4
   },
   "previous-3": [
     {
-      "case_seconds": 2586.315,
-      "commit": "738f58df",
-      "completed_at": "2026-12-18T05:51:41.716171+00:00",
-      "failed": 0,
-      "pytest_exit_code": 0,
-      "result": "passed",
+      "case_seconds": 2611.402,
+      "commit": "0629499",
+      "completed_at": "2026-12-16T07:34:14.184817+00:00",
+      "failed": 2,
+      "pytest_exit_code": 1,
+      "result": "failed",
       "selection": "not slow",
-      "test_count": 3778,
-      "wall_seconds": 693.01,
+      "test_count": 3753,
+      "wall_seconds": 688.936,
       "workers": 4
     },
     {
-      "case_seconds": 2715.614,
-      "commit": "1e50875c",
-      "completed_at": "2026-12-18T06:44:22.519332+00:00",
+      "case_seconds": 2609.842,
+      "commit": "cb3738b",
+      "completed_at": "2026-12-16T07:48:13.867431+00:00",
       "failed": 0,
       "pytest_exit_code": 0,
       "result": "passed",
       "selection": "not slow",
-      "test_count": 3794,
-      "wall_seconds": 708.88,
+      "test_count": 3753,
+      "wall_seconds": 675.635,
       "workers": 4
     },
     {
-      "case_seconds": 2722.544,
-      "commit": "917efe5e",
-      "completed_at": "2026-12-18T18:44:18.326430+00:00",
+      "case_seconds": 2596.782,
+      "commit": "8cd3c43",
+      "completed_at": "2026-12-16T08:09:13.231213+00:00",
       "failed": 0,
       "pytest_exit_code": 0,
       "result": "passed",
       "selection": "not slow",
-      "test_count": 3799,
-      "wall_seconds": 726.418,
+      "test_count": 3765,
+      "wall_seconds": 686.1,
       "workers": 4
     }
   ],
   "schema_version": 2,
-  "suggested_wait_seconds": 930
+  "suggested_wait_seconds": 870
 }

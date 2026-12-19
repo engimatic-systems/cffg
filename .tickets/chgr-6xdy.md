@@ -1,6 +1,6 @@
 ---
 id: chgr-6xdy
-status: open
+status: closed
 deps: [chgr-m5hj]
 links: []
 created: 2026-12-13T04:35:46Z
@@ -49,3 +49,9 @@ agent currently uses ordinary inference even on supported planning chains.
   and filter BFE. Verify the same prepared state through the public planner.
   Exercise host/JIT and scheduled/flooding filter paths where supported.
   Single-agent control makes vmap N/A. No incoming message rule changes.
+
+## Notes
+
+**2026-12-16T08:09:25Z**
+
+Rolling selector chains now recheck current dynamics and budget every tick. Exact negative log evidence, paired variational FE, ordinary BP and explicit holds are identifiable. Version 4 captures provenance and settings, with planner=bp for legacy versions 2 and 3. H1–3 match independent enumeration. H10 changes paired to exact after learning, including both fresh-process restart cuts. H13 exceeds 4096 paths after an applied override and fails or holds without consuming another sample. 21 focused checks and 3765 dashboard tests passed in 686.1s. cff-o339 tracks runtime. Remaining robot integration uses cff-ic9i.
