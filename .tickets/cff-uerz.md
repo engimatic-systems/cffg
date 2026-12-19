@@ -16,7 +16,7 @@ tags: [gamer-roadmap, yomi-hustle, simulator, colony]
 
 Targets FGBench `fgb-za4q`. YOMI Hustle legally exposes its exact deterministic
 forward physics engine (the Ghost Prediction System) during turn selection,
-whereas smooth positive-noise `gaussian_nonlinear` surrogates (`S1`, `H8`) blur
+whereas smooth positive-noise `gaussian_nonlinear` surrogates (`H8`) blur
 discontinuous 1-pixel hitbox clashes and parries; binding simulator-evaluated
 candidate grids as dynamic runtime `state.params` blobs honors `H8` with zero
 XLA recompilation.

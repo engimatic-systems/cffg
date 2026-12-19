@@ -44,11 +44,9 @@ model moves from Engine to a population or to the Studio workstation.
 ## Design & Guardrails
 
 - Use **Runtime numerical or status invariant** and
-  **Studio model editing and experiments** in `docs/ARCHITECTURE.md`.
+  **Studio model editing & experiments** in `docs/architecture/README.md`.
   Share policy resolution (cff-iovq) across Engine, Colony and the Studio worker.
   Check host/JIT, single/vmap, ordinary and mixed GFE paths, flooding for
   DELTA and scheduled non-DELTA controls.
   Current/legacy checkpoints are N/A. Retain vectorized iteration.
-- Extend `tests/test_exact_colony.py` and `tests/test_studio.py`. Update
-  ARCHITECTURE §5b and Studio, README migration guidance and LIMITATIONS
-  on coupled decisions and the intentional soft Trace exception.
+- Extend `tests/test_exact_colony.py` and `tests/test_studio.py`.

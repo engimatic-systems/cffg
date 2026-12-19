@@ -41,8 +41,7 @@ Cartesian-product state and likelihood table before planning.
 4. Keep kernels pure `jax.vmap`-clean (`jnp.where` / `jax.lax.while_loop`, zero
    host syncs) and verify a 3-member permuted mixed-status `Colony` batch
    matches standalone `Engine` runs.
-5. Update `README.md`, `docs/ARCHITECTURE.md`, `docs/DERIVATIONS.md` and
-   `docs/LIMITATIONS.md`, deleting the resolved single-input GFE item in
+5. Delete the resolved single-input GFE item in
    `docs/todo-notes/engine-refinements.md` if fully superseded.
 
 ## Design & Guardrails

@@ -2,7 +2,7 @@
 id: cff-toie
 status: open
 deps: [cff-czln, cff-94mg, ct1r-ul0i]
-links: []
+links: [cdr-d5zu]
 created: 2026-12-14T21:52:30Z
 type: feature
 priority: 2
@@ -25,18 +25,20 @@ zero new goal types.
 ## Acceptance Criteria
 
 1. Derive the interior-edge `P_SUBSTITUTION` objective for `matrix_cat`,
-   `gaussian_mixture` and `gaussian_mixture_linear` in `docs/DERIVATIONS.md`
-   before changing admission, excluding downstream coupling from the node score
-   (as in `D1`) so live downstream factors and interior $+H[q(y)]$ never
-   double-count pragmatic risk. Prove exact same-approximation agreement
-   between absorbed and explicit terminal goals (including equiprobable
-   $\mathcal{N}(\pm 2, 1)$ probe vs. $\mathcal{N}(0, 1)$ idle under goal
-   $\mathcal{N}(0, 2/0.66)$, while separately reporting and documenting D5's
-   `0.80471896` collapsed-Gaussian MI and `[0.52157080, 0.69314718]` diagnostic
-   bounds against `0.63272019` exact mixture MI without changing D5's selector
-   surrogate here). Then vary a live latent goal parent connected via
-   `gaussian_linear`, checking input feedback, selector odds, edge corrections,
-   goal posterior and total FE against independent elimination.
+   `gaussian_mixture` and `gaussian_mixture_linear` in
+   `docs/derivations/D05-hybrid-gfe-epistemics.md` before changing admission,
+   excluding downstream coupling from the node score (as in `D1`) so live
+   downstream factors and interior $+H[q(y)]$ never double-count pragmatic risk.
+   Prove exact same-approximation agreement between absorbed and explicit
+   terminal goals (including equiprobable $\mathcal{N}(\pm 2, 1)$ probe vs.
+   $\mathcal{N}(0, 1)$ idle under goal $\mathcal{N}(0, 2/0.66)$, preserving
+   invariance under both `D05`'s general-$K$/unequal-covariance collapsed-Gaussian
+   MI `0.80471896` with `[0.52157080, 0.69314718]` diagnostic bounds and
+   `cdr-d5zu`'s certified two-regime shared-covariance 11-term Gaussian-softplus
+   MI `0.63272019` so the two tickets compose in either landing order). Then
+   vary a live latent goal parent connected via `gaussian_linear`, checking
+   input feedback, selector odds, edge corrections, goal posterior and total FE
+   against independent elimination.
 2. Implement pure `jax.vmap`-clean interior-edge `P_SUBSTITUTION` kernels
    (`jnp.where` / `jax.lax.while_loop`, zero host `float()` branches), solving
    stationarity against incoming cavity $\mu_{\text{down}}$ and emitting
@@ -48,8 +50,6 @@ zero new goal types.
    `A` accumulates strictly on realized filter `observe()` evidence while `C`
    preserves Fig. 5 idempotent stage-on-plan, `reset_episode` commit and pending
    checkpoints across save/restore (comparing `A`-only, `C`-only and joint runs).
-4. Update `README.md`, `docs/ARCHITECTURE.md`, `docs/DERIVATIONS.md` and
-   `docs/LIMITATIONS.md`.
 
 ## Design & Guardrails
 

@@ -29,8 +29,6 @@ minimax mixed strategies, zero-recompilation Ghost-Sandbox payoff binding
    play while achieving statistically positive exploitation gain against a
    biased-DI / predictable free-cancel opponent tracked by `Colony`
    (`cff-wgf9`), with zero XLA recompilation across turns.
-3. Update `README.md`, `docs/ARCHITECTURE.md`, `docs/DERIVATIONS.md` and
-   `docs/LIMITATIONS.md` (`H5`, `H8`, `S1`).
 
 ## Design & Guardrails
 

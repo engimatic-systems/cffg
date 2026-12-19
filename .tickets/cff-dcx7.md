@@ -1,6 +1,6 @@
 ---
 id: cff-dcx7
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-15T05:20:00Z
@@ -61,3 +61,4 @@ maintainable agent documentation hygiene.
   - **Next:** Cooper writes `docs/NORTH_STAR.md` (<=220 lines per `ROOT_BUDGETS`), re-run `uv run python tools/check_docs.py`, then close `cff-dcx7` and merge PR.
 - **2026-12-15 (clarity & de-bloating rewrite pass):**
   - Rewrote all 7 `docs/architecture/*.md` files (3,130 -> 1,052 lines), all 24 `docs/derivations/*.md` files (5,315 -> 2,169 lines in clean LaTeX + tables, fixing a historical merge splice in `D13`), `notes/benchmarks/*.md`, and polished `README.md`, `CAPABILITIES.md`, `LIMITATIONS.md`, and `docs/guides/*` to remove defensive hedging while preserving 100% of equations, symbols, and test anchors. `docs/NORTH_STAR.md` left untouched for Cooper.
+- **2026-12-18 (closing note):** Cooper authored `docs/NORTH_STAR.md` and merged PR `#306` (`84a8f90e`). Follow-up Wave 0/1 sweep and open-ticket cleanup tracked in `cff-dw1s` and `cff-tkdc`.
