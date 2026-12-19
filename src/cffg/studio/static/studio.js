@@ -454,7 +454,7 @@ function runForm(kind,tape='') {
   form(kind==='profile'?'Benchmark this revision':kind==='trace'?'Trace inference':'Run inference',[
     field('field.runSeed','seed','Observation seed','number',7),field('field.iterations','iterations','Iteration budget','number',kind==='trace'?6:12,{min:1,max:kind==='trace'?128:1024}),
     field('field.tolerance','tolerance','Convergence tolerance','number',.00001),field('field.tape','tape','Prior observation tape (optional run ID)','text',tape,{required:false}),
-    field('field.observations','readings','DATA by port (optional JSON, ranges use [lower, upper] or null)','area','',{required:false,rows:2}),
+    field('field.observations','readings','DATA by port (optional JSON, use [0, null] for a range with no upper limit)','area','',{required:false,rows:2}),
     ...(kind==='trace'?[field('field.playback','paused','Playback','select','yes',{choices:[['yes','Start paused'],['no','Play continuously']]})]:[]),
     ...(kind==='profile'?[field('field.repetitions','repetitions','Warm samples','number',5,{min:1,max:50})]:[])],
     async ({readings,...v})=>{

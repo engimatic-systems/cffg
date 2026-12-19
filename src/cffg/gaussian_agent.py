@@ -14,7 +14,7 @@ import numpy as np
 
 from cffg.bundle import load_bundle
 from cffg.compiler import compile_template
-from cffg.core import GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
+from cffg.core import FactorAxisMap, GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
 from cffg.core.ir import ConstraintKind, GAUSSIAN_INTERVAL_TYPES
 from cffg.ef import resolved_correlation
 from cffg.engine import Engine
@@ -100,7 +100,28 @@ def _prior_digest(priors):
     })
 
 
+def _control_order(plan, filt):
+    """Only an affine DATA port has its own named command axis."""
+    if plan.coordinates != filt.coordinates:
+        raise ValueError("planning and filter coordinate names and order must agree")
+    if isinstance(filt, GaussianFilterSpec) and filt.control_port is not None:
+        positions = {name: i for i, name in enumerate(plan.commands)}
+        if positions.keys() != set(filt.commands):
+            raise ValueError("planning and filter command names must agree")
+        return [positions[name] for name in filt.commands]
+    if plan.commands != filt.commands:
+        raise ValueError("planning and filter command names and order must agree")
+
+
 def _validate_learning(plan, filt):
+    p, f = plan.template.agent, filt.template.agent
+    if isinstance(f, GaussianFilterSpec) and f.control_port is not None and plan.template.learnables:
+        # Shared posterior arrays are written in physical order, even for symmetric priors.
+        physical = tuple(p.commands[i] for i in np.argsort(p.indices))
+        if physical != f.commands:
+            owners = FactorAxisMap(plan.template).affected_learnables(p.action)
+            if owners:
+                raise ValueError(f"shared learnables {sorted(owners)} require the same physical command order")
     prior = filt.learnables.initial_params
     for name, values in plan.learnables.initial_params.items():
         if name not in prior or _prior_digest({name: values}) != _prior_digest({name: prior[name]}):
@@ -154,8 +175,7 @@ class GaussianRollingAgent:
         if not ((self._hybrid and isinstance(self._f, HybridFilterSpec))
                 or (isinstance(self._p, GaussianPlanSpec) and isinstance(self._f, GaussianFilterSpec))):
             raise ValueError("expected matching Gaussian planning and filtering bundle declarations")
-        if (self._p.coordinates != self._f.coordinates or self._p.commands != self._f.commands):
-            raise ValueError("planning and filter coordinate names and order must agree")
+        self._control_order = _control_order(self._p, self._f)
         if select == "sample" and not self._hybrid:
             raise ValueError("sample selection requires a categorical command")
         hidden = any(getattr(spec, "regime", None) is not None for spec in (self._p, self._f))
@@ -216,8 +236,7 @@ class GaussianRollingAgent:
                                          for goal in self._goals.values())):
                 width = len(self._p.commands)
                 edges = self._bindings.fields[self._bindings.action]["edges"]
-                if (self._p.indices != tuple(range(width))
-                        or any(plan.template.variables[edge].dim != width for edge in edges)):
+                if any(plan.template.variables[edge].dim != width for edge in edges):
                     raise ValueError("a planned continuous action goal needs the full command edge")
             self._goal_program = RollingGoals(
                 plan.template, plan.arrays, self._bindings, self._goals, monitors,
@@ -550,7 +569,7 @@ class GaussianRollingAgent:
         if self._hybrid:
             data[self._f.selector_port] = applied
         elif self._control_port is not None:
-            data[self._control_port] = applied
+            data[self._control_port] = applied[self._control_order]
         else:
             with np.errstate(over="ignore", invalid="ignore"):
                 offset = self._offset + self._control @ applied

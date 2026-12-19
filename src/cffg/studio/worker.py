@@ -16,7 +16,7 @@ import numpy as np
 
 from cffg import Engine, compile_template
 from cffg.core.gaussian_agent import GaussianPlanSpec, HybridPlanSpec
-from .observations import contract, random_observations, validate_tape
+from .observations import contract, portable_observations, random_observations, validate_tape
 from .jobs import write
 from .models import Document, json_bytes
 
@@ -123,8 +123,9 @@ def work(folder):
         obs = spec["observations"]
     else:
         obs = random_observations(ports, spec["seed"])
-    validate_tape(ports, obs)
-    state = engine.bind_data(state, obs)
+    readings = validate_tape(ports, obs, dtype=state.g_obs.dtype)
+    state = engine.bind_data(state, readings)
+    obs = portable_observations(ports, readings)
     tape = {"observations": obs}
     if kind == "simulate":
         tape["ground_truth"] = generated.get("ground_truth")

@@ -4,6 +4,7 @@ from copy import deepcopy
 
 import numpy as np
 
+from cffg.core import FactorAxisMap, GaussianPlanSpec
 from cffg.core.ir import BlobRef, FactorSpec, PortRole, VariableSpec
 from cffg.core.validate import validate
 from cffg.goals import lower
@@ -58,12 +59,18 @@ class RollingGoals:
             for k, g in self.goals.items()
             if g.method not in ("each_step", "at_step")
         }
+        action_axes = set()
+        if (isinstance(plan.agent, GaussianPlanSpec)
+                and plan.agent.indices != tuple(range(len(plan.agent.commands)))):
+            action_axes = FactorAxisMap(plan).connected(plan.agent.action)
         for i in range(horizon):
             row = {}
             for name, field in self.bindings.items():
                 if not field.get("edges"):
                     continue
                 value = {"edge": field["edges"][i], "role": field["role"]}
+                if field["role"] == "action" and value["edge"] in action_axes:
+                    value["indices"] = plan.agent.indices
                 if "labels" in field:
                     value["labels"] = field["labels"]
                 domain = bindings.domains.get(name)

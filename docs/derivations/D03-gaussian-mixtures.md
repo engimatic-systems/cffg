@@ -37,6 +37,16 @@ $$u_s = G_s^{-1}\big(L_s^{-1}\delta_s + L_s^\top r\big), \qquad p_s = L_s u_s, \
 
 Completing the square shows $\mathrm{score}_s$ drops only the $s$-independent output potential at $a$, avoiding subtraction of large canonical constants. It remains exact when $\Lambda_o$ is singular or symmetric indefinite provided $G_s \succ 0$, and preserves linear terms $\eta_o$ in $\ker(\Lambda_o)$. When $\Lambda_i$ is improper, the full joint formula above is retained because component masses carry $s$-dependent Jacobians (e.g., $1/|A_s|$).
 
+For nearby actions under a distant goal, split the solve into
+$u_0=G_s^{-1}L_s^\top r$ and $u_\delta=G_s^{-1}L_s^{-1}\delta_s$.
+With $p_0=L_s u_0$ the same score is
+
+$$\tfrac12 r^\top p_0 + \delta_s^\top(L_s^{-\top}u_0 - \tfrac12\Lambda_o L_s u_\delta)-\tfrac12\log|G_s|.$$
+
+Center $p_0$ across regimes before the dot product. This drops a shared constant
+while allowing small shifts in action to affect log odds. Subtract the anchor
+from the larger of the linear prediction and offset before adding the smaller term.
+
 **2. Collapsed Forward Message to `out` ($y$).** Because $\iint f_s(y \mid x)\mu_i(x)\,dy\,dx = \int \mu_i(x)\,dx$ is independent of $s$, forward weights depend only on the selector: $w_s = \mathrm{softmax}(\mu_e)_s$. With per-component forward moments $(m_s, C_s) = (\Lambda_f(s)^{-1}\eta_f(s), \Lambda_f(s)^{-1})$ from `linear_forward`:
 
 $$\bar{m} = \sum_s w_s m_s, \qquad \bar{C} = \sum_s w_s\big(C_s + m_s m_s^\top\big) - \bar{m}\bar{m}^\top, \qquad \mu_{\to\mathrm{out}} = \big(\bar{C}^{-1}\bar{m},\; \bar{C}^{-1}\big)$$
@@ -51,7 +61,22 @@ $$\tilde{w}_s \propto \exp\!\big(\mu_e(s) + \log \tilde{c}_s + \log Z(\eta_b(s),
 
 Moment-match $(m_s, C_s) = (\Lambda_b(s)^{-1}\eta_b(s), \Lambda_b(s)^{-1})$ with weights $\tilde{w}_s$ as in the forward rule.
 
-*Equilibrated subspace rank guard:* Every live component must inform the same subspace. Since $G = W_s(W_s + \Lambda_o)^{-1}\Lambda_o$ shares the nullspace of $\Lambda_o$, $\mathrm{rank}(A_s^\top G A_s) = \mathrm{rank}(U_+^\top A_s)$ where $U_+$ spans the retained positive eigenspace of $\Lambda_o$. Equilibrate $\Lambda_o = D C D$ by its positive diagonal entries and transform $A_s \mapsto D A_s$; screen $|U_+^\top (D A_s)|$ against roundoff $16 d_y \epsilon_{\mathrm{dtype}} |U_+^\top| |D A_s|$ plus an eigenspace-uncertainty allowance $\propto \mathrm{scale}(C)/\lambda_j$ per column norm, then equilibrate rows/columns and test singular values against $16 \max(d_y, d_x)\epsilon_{\mathrm{dtype}}\sigma_{\max}$. Once admitted, any non-PD computed covariance or precision emits nonfinite failure evidence rather than inventing a ridge or falling back to vacuous.
+*Equilibrated subspace rank guard:* Every supported component must inform the same subspace.
+For partial output information, write $\Lambda_o = D C D = B^\top B$ using
+the square roots of the positive diagonal entries for $D$ and the resolved
+eigenchannels of $C$ for $B$. A rounded outer product can have positive
+Cholesky pivots. Check resolution in correlation units before assuming full rank.
+
+Write $W_s=L L^\top$. Factor $B L^{-\top}P=Q R$ by column-pivoted QR.
+In $U=R P^\top$ set rows beyond the source rank to zero. A second QR on
+the vertical stack of $U^\top$ and $I$ gives $H^\top H=I+U U^\top$.
+Then $F=H^{-\top}U L^\top$ and $G=F^\top F$. The row count is fixed
+before any noise adjustment, including for rotated rank-one observations.
+Test $F A_s$ before forming its Gram matrix, screening projection roundoff
+relative to each row and input column. For proper output information, test $A_s$
+directly. Equilibrate columns then rows and compare singular values with
+$16\max(d_y,d_x)\epsilon_{\mathrm{dtype}}\sigma_{\max}$.
+A failed positive-definite solve produces nonfinite evidence.
 
 For a shared rank $r>0$, take $U$ with orthonormal columns spanning that input space.
 On $v=U^\top x$, use $h_s=U^\top\eta_b(s)$ and $J_s=U^\top\Lambda_b(s)U$.
@@ -61,18 +86,37 @@ If $\bar m,\bar C$ are the matched moments in this space, send
 $$\eta=U\bar C^{-1}\bar m,\qquad \Lambda=U\bar C^{-1}U^\top.$$
 
 All null directions stay flat. Shared diagonal rescaling changes all masses by the same Jacobian.
+
+In the implementation, scale the columns of all live generators together by $D_x^{-1}$,
+then normalize the rows individually. Pivoted QR on the stacked rows chooses a
+permutation $P$ and $r$ independent columns. With $T=[I_r,\ R_{11}^{-1} R_{12}]$,
+verify that every live row in pivot order is reproduced by its first $r$ entries times $T$.
+The coordinates are $v=T P^\top D_x x$. Restrict with $E=D_x^{-1}P[:,1:r]$
+and lift with $D_x P T^\top$, since $T P^\top D_x E=I_r$.
+Keeping independent coordinates avoids rotating disparate component scales into a nearly singular precision.
 In padded JAX arrays the discarded block is an independent standard normal with the same integral for every branch.
 Zero columns in the lift remove it completely. Different ranges, including mixed zero and nonzero ranks, cannot use this construction.
 
-At a stationary candidate, test each live generator again with its final cavity.
-Rank zero across every supported component is a constant state likelihood. The
-selector still receives each component's integrated score. A discarded nonzero
+Decompose $\eta_o=B^\top t+f$ in the same correlation coordinates, retaining
+any linear term $f$ along the flat channels. Completing the square shifts
+the process mean by $W_s^{-1}f$. Before the transition offset, the adjusted
+linear term is $h=f+F^\top H^{-\top}(Q^\top t-U L^{-1}f)=S^\top\eta_o$
+where $S=(W_s+\Lambda_o)^{-1}W_s$.
+At stationarity append $h^\top A_s$ to the generator of each live branch.
+It equals $\eta_o^\top A_s$ on the kernel, and the noise adjustment keeps a
+tight channel from hiding a weaker tilt. If the rank increases, report `dropped_linear_term`. Rank zero across all
+branches is constant only when the linear terms also vanish. The selector
+still receives each component's integrated score. A discarded nonzero
 direction or unresolved numerical rank instead makes the result `UNSUPPORTED`
 with the responsible factor in the backward phase. This check skips startup.
 
 #### Point observations on the mixture output
 
 For an observed $y$ the selector receives $\ell_s=\log\mathcal N(y;A_s m+b_s,R_s+A_s P A_s^\top)$ for a normalized input $\mathcal N(m,P)$.
+With strongly scaled $A_s$, constructing the predictive covariance can lose the observation noise.
+Evaluate the same log density at the posterior mode $m_s$ in input coordinates,
+adding $\tfrac12\log(|\Lambda_i|/|J_s|)-\tfrac12(m_s-m)^\top\Lambda_i(m_s-m)$
+to the log likelihood at $m_s$ for a proper input.
 A prior mixture omits the input terms. Keep the absolute log density in `gaussian_node_stats(state)[factor]['log_evidence']` and subtract a common offset for transport.
 With a flat input and full column rank, integrate the likelihood over $x$ using its Gaussian partition, retaining the volume factor $1/|\det A_s|$ for square maps.
 
@@ -92,7 +136,7 @@ $$\mathbb{E}_{q \mid s}[\log f_s] = \frac{1}{2}\log|W_s| - \frac{d_y}{2}\log(2\p
 $F_a$ is exact for the held labelled-mixture belief. With fixed node beliefs and matched edge moments,
 replacing a proper edge mixture $q$ by its Gaussian $G$ increases the edge correction by
 $H(G)-H(q)=D_{\mathrm{KL}}(q\parallel G)\ge 0$.
-The actual algorithm collapses an outgoing message before multiplication by the facing prior.
+The actual algorithm collapses an outgoing message before multiplication by the facing message.
 Consequently the edge need not even match the moments of the tilted local marginal.
 There is no global KL identity for this ledger and no general evidence bound in either direction.
 

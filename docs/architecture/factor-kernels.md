@@ -15,9 +15,15 @@ The Gaussian producer tests rank on the generator before forming a rounded Gram
 matrix. Exact-zero selector entries cannot affect the test. A missing observation
 or an empty output cavity is neutral. An informative cavity may also be constant
 in the state when its information annihilates every live transition.
+A pivoted QR preserves the source rank through process noise. The final check
+uses the same noise-adjusted linear term as the message. A tilt outside the
+propagated precision range gives `dropped_linear_term`, even if the output
+precision is zero.
 
 For a common nonzero range, `mixture_subspace.common_subspace` constructs a
-shared coordinate system. Ordinary and observed backward updates include
+shared coordinate system. It scales columns across all live transitions,
+normalizes rows and selects independent input coordinates by pivoted QR.
+Ordinary and observed backward updates include
 component scales and the projected log partitions before lifting the matched
 moments. Incompatible ranges cannot use a single normalized projection.
 
@@ -59,9 +65,12 @@ retains the full system. The host checks the final undamped successor and FE.
 The nonlinear readout includes the effective matrix, offset and noise for checking
 the frozen Taylor or sigma-point approximation at the accepted cavity.
 
-`Engine.interval_command(result, edge, indices)` reads the certified tilted mean
-for bounded coordinates and checks its agreement with the corresponding marginal.
-It returns a full NaN vector on failure, exhaustion, or support violation.
+Before releasing any coordinate, `Engine.interval_command(result, edge, indices)`
+recomputes free energy and checks it against the solver trace. Each interval's
+tilted mean and variance must match its Gaussian marginal, including downstream
+sites and equality branches. A bounded action uses the agreed tilted mean.
+The command is a full NaN vector on failure, exhaustion, or support violation.
+After rebinding observations, rerun inference before requesting a command.
 
 The [rolling example](../../examples/rolling_interval.py) carries a joint Gaussian
 and passes the actual command to the filter. `GaussianRollingAgent` checks range
@@ -96,7 +105,7 @@ constraint modes, and optional statistics/readout hooks (`tests/test_kernels.py`
 
 | Arena binding (`kernel_bindings.py`) | Callback inputs & conditioning contract | Energy, support, and readout hooks |
 |---|---|---|
-| `DiscreteBinding` | Ordered role cardinalities + named packed parameters. BP receives padded opposite-side cavities; VMP receives normalized `(q, log_q)` from both sides (`categorical`, `matrix_cat`, `transition_mixture`, and external discrete factors). | Mode-specific node energy, optional compact local support test, and `log-potential` accessor for support checks, BP joint beliefs, and max-product assignment scoring (`tests/test_discrete_kernels.py`). |
+| `DiscreteBinding` | Ordered role cardinalities + named packed parameters. BP receives padded opposite-side cavities; VMP receives normalized `(q, log_q)` from both sides (`categorical`, `matrix_cat`, `transition_mixture`, and external discrete factors). | Mode-specific node energy, a log-potential accessor for BP joint beliefs and optional compact support and assignment callbacks (`tests/test_discrete_kernels.py`). |
 | `GaussianBinding` | Local information-form `(eta, Lambda)` blocks, named parameters, ordered dimensions, and optional `(obs_role_idx, value, mask)` declared by `GaussianConditioning` on *any* role (`gaussian_linear_obs` is an internal lowering of `gaussian_linear`). Missing observations marginalize the conditioned role. | Node energy callback, host `statistics` callback feeding `gaussian_node_stats`, and optional `readout` feeding `kernel_readouts` (`tests/test_gaussian_kernels.py`, `tests/test_gaussian_kernel_schedules.py`). |
 | `EFBinding` | Scalar `[2]` natural-parameter cavities, edge-family pins, and optional terminating observation conditioning (preserving the legacy EF constructor and lookup timing). | Conjugate natural-parameter energy and `readouts/exponential_family.py` marginals. |
 
@@ -162,7 +171,11 @@ flowchart LR
 
 `Engine.score_assignment(state, labels)` evaluates a complete discrete tuple.
 Each factor contributes once, including separate uses of shared parameters.
+Labels must be integers. Python and NumPy booleans are rejected.
 The scorer reads only DATA slots for external evidence. Vacuous ports add no cost.
+`invalid_data` names ports containing NaN or positive infinity anywhere in the external row.
+
+`DiscreteBinding.assignment(params, cards, labels)` takes one row of integer labels per member in role order and returns one log potential per row. Without it, the ledger indexes the ordinary joint potential. The [D19](../derivations/D19-multiparent-categorical.md) kernels gather the selected column of each parent. `noisy_max` folds the selected causes into the leak, and `additive_logit` sums the same Hölder terms used by the ledger. Both use space linear in parent count at fixed child cardinality.
 
 | Result | Meaning |
 |---|---|

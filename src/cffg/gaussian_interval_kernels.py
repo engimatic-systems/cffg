@@ -27,12 +27,14 @@ def _bounds(value, dtype, *, preference=False):
     return encoded
 
 
-def validate_range(value, dimension):
-    import jax.numpy as jnp
-
+def validate_range(value, dimension, *, dtype=None):
     if dimension != 2:
         raise ValueError("range readings require two endpoints")
-    return _bounds(value, jnp.asarray(0.).dtype)
+    if dtype is None:
+        import jax.numpy as jnp
+
+        dtype = jnp.asarray(0.).dtype
+    return _bounds(value, dtype)
 
 
 def _pack(template, members, resolved):

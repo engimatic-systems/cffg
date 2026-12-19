@@ -61,7 +61,7 @@ print(engine.bfe(state), engine.objective_contract)
 | Tree graph (sum-product) | Exact Bethe free energy $= -\log p(\text{observed data})$ |
 | Loopy graph | Bethe approximation at a belief-propagation fixed point |
 | `P_SUBSTITUTION` graph | Generalised Free Energy (preference risk + epistemic ambiguity/novelty) |
-| `gaussian_mixture*` / `recurrence_link` | Moment-collapse lower bound ([D3](../derivations/D03-gaussian-mixtures.md)) or PG/JJ upper bound ([D8](../derivations/D08-polya-gamma-recurrence.md)) |
+| `gaussian_mixture*` / `recurrence_link` | Moment-matched approximation with no general evidence bound ([D3](../derivations/D03-gaussian-mixtures.md)) or PG/JJ upper bound ([D8](../derivations/D08-polya-gamma-recurrence.md)) |
 | Nonlinear / neural Gaussian | Local frozen-Gaussian surrogate ([D13](../derivations/D13-adaptive-nonlinear-gaussian.md)) |
 | `semiring="max"` | `bfe(state)` raises by design; read `engine.decode(state)` and `engine.objective(state)` |
 

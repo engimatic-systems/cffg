@@ -120,8 +120,7 @@ def test_missing_range_and_replacement():
             assert np.sign(stats["tilted_mean"][1]) == (1 if limits[0] == 0 else -1)
 
 
-def test_intersect_before_projection():
-    from cffg import Engine, RunStatus, compile_template
+def _overlapping_intervals():
     from cffg.core import BlobRef, FactorSpec, MomentProjection, VariableSpec, moment_matching
 
     t, arrays = interval_model("gaussian_range")
@@ -134,6 +133,13 @@ def test_intersect_before_projection():
     t.factors["fixed"] = FactorSpec("fixed", "gaussian_interval", {"in": "b"},
                                     param_blobs={"bounds": "fixed"}, interval_coordinate=1)
     t.constraints.append(moment_matching("fixed", "in", MomentProjection.GAUSSIAN))
+    return t, arrays
+
+
+def test_intersect_before_projection():
+    from cffg import Engine, RunStatus, compile_template
+
+    t, arrays = _overlapping_intervals()
     e = Engine(compile_template(t, arrays=arrays))
     state = e.bind_data(e.init_state(), {"reading": [-2., -.25]})
     assert e.run(state, 20).status is RunStatus.INFEASIBLE
@@ -141,6 +147,48 @@ def test_intersect_before_projection():
     state = e.run(state, 30, tol=1e-7).require_converged()
     from scipy.stats import norm
     assert_allclose(e.bfe(state), -np.log(norm.cdf(1 / np.sqrt(1.25)) - .5), atol=1e-7)
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_reserved_interval_refresh_preserves_capacity_and_member_batching(x64):
+    from scipy.stats import norm
+    from cffg.colony import Colony, _batch_signature
+    from cffg.reserved_parameters import ReservedParameters, parameter_layout
+    from cffg.resource_analysis import state_storage
+
+    with jax.enable_x64(x64):
+        t, arrays = _overlapping_intervals()
+        colony = Colony(reserve=True)
+        first = colony.spawn(t, arrays)
+        sibling = colony.spawn(t, arrays, observations={"reading": [-1., 1.]})
+        engine, = colony.engines.values()
+        layout = parameter_layout(engine.arena)
+        packed = ReservedParameters.pack(engine.arena.log_params, layout)
+        expected_bytes = sum(leaf.nbytes for leaf in jax.tree.leaves(packed))
+        signature = _batch_signature(engine.init_state())
+
+        def check_layout():
+            for iid in (first, sibling):
+                state = colony.instances[iid].state
+                assert isinstance(state.params, ReservedParameters)
+                assert state.params.rows == layout
+                assert state_storage(state)["parameter_bytes"] == expected_bytes
+                assert _batch_signature(state) == signature
+
+        check_layout()
+        tol = 128 * np.finfo(colony.instances[first].state.g_eta.dtype).eps
+        for result in colony.run(30, tol=tol).values():
+            result.require_converged()
+        check_layout()
+        colony.bind(first, {"reading": [0., .5]})
+        check_layout()
+        results = colony.run(30, tol=tol)
+        for iid, upper in ((first, .5), (sibling, 1.)):
+            state = results[iid].require_converged()
+            expected = -np.log(norm.cdf(upper / np.sqrt(1.25)) - .5)
+            assert_allclose(engine.bfe(state), expected, atol=tol)
+        colony.bind(first, {"reading": None})
+        check_layout()
 
 
 def test_batched_interval_sites_and_adjoint():

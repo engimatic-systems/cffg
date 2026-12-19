@@ -56,36 +56,45 @@ def _anchor(eta, precision, means):
     return jnp.clip(mode, lower, upper)
 
 
-def predictive_evidence(eta, precision, means, covariances):
+def predictive_evidence(eta, precision, means, covariances, *, offsets=None):
     """Relative log integral of each normalized predictive times one potential.
 
-    For C=L L.T, shared anchor a and r=eta-precision*a, solve
-    G u=L^-1(m-a)+L.T r, G=I+L.T precision L, and let p=L u.
-    Stationarity gives the mode objective without subtracting quadratic
-    Gaussian normalizers. The omitted potential(a) is common to components.
-    Symmetric indefinite potentials remain admissible when G is positive.
+    For C=L L.T, separate the log mass at the anchor from its linear and
+    quadratic changes with the predictive mean. Nearby regimes can share
+    a large mass but have very different odds. Indefinite potentials remain
+    admissible when G=I+L.T precision L is positive.
     """
-    anchor = _anchor(eta, precision, means)
+    if offsets is None:
+        offsets = jnp.zeros_like(means)
+    anchor = _anchor(eta, precision, means + offsets)
     residual = eta - precision @ anchor
+    # Subtract the anchor before adding a small regime-specific displacement.
+    deltas = jnp.where(jnp.abs(means) >= jnp.abs(offsets),
+                       (means - anchor) + offsets, (offsets - anchor) + means)
 
-    def one(mean, covariance):
+    def one(delta, covariance):
         covariance_ok, safe_covariance = gauss._safe_pd(covariance)
         lower = jnp.linalg.cholesky(safe_covariance)
-        system = jnp.eye(len(mean), dtype=mean.dtype) + lower.T @ precision @ lower
-        delta = mean - anchor
+        system = jnp.eye(len(delta), dtype=delta.dtype) + lower.T @ precision @ lower
         coordinates = solve_triangular(lower, delta, lower=True)
-        solution = gauss._pd_solve(system, coordinates + lower.T @ residual)
-        posterior = lower @ solution
-        score = (.5 * residual @ posterior + .5 * residual @ delta
-                 - .5 * delta @ precision @ posterior - .5 * gauss._pd_logdet(system))
+        rhs = jnp.column_stack((lower.T @ residual, coordinates))
+        at_anchor, displacement = gauss._pd_solve(system, rhs).T
+        gradient = solve_triangular(lower.T, at_anchor, lower=False)
+        curvature = precision @ (lower @ displacement)
+        change = delta @ (gradient - .5 * curvature) - .5 * gauss._pd_logdet(system)
+        shift = lower @ at_anchor
         valid = (covariance_ok & gauss._pd_ok(system) & gauss._symmetry_ok(precision)
-                 & jnp.all(jnp.isfinite(mean)) & jnp.all(jnp.isfinite(residual))
-                 & jnp.all(jnp.isfinite(coordinates)) & jnp.all(jnp.isfinite(posterior))
-                 & jnp.isfinite(score))
-        return score, valid
+                 & jnp.all(jnp.isfinite(delta)) & jnp.all(jnp.isfinite(residual))
+                 & jnp.all(jnp.isfinite(coordinates)) & jnp.all(jnp.isfinite(shift))
+                 & jnp.isfinite(.5 * residual @ shift) & jnp.isfinite(change))
+        return shift, change, valid
 
-    scores, valid = jax.vmap(one)(means, covariances)
-    return RelativeEvidence(scores, jnp.all(valid))
+    shifts, changes, valid = jax.vmap(one)(deltas, covariances)
+    # Center before the dot product so a large common term cannot round
+    # away the contribution from a small translation of the mean.
+    center = shifts.min(axis=0) / 2 + shifts.max(axis=0) / 2
+    scores = changes + .5 * ((shifts - center) @ residual)
+    return RelativeEvidence(scores, jnp.all(valid) & jnp.isfinite(scores).all())
 
 
 def prior_evidence(eta, precision, means, noise_precision):
@@ -119,10 +128,10 @@ def linear_evidence(eta_o, precision_o, eta_i, precision_i, matrix, offset, nois
     eo, lo, ei, li, a, b, w = inputs(proper_input)
     covariance_i = gauss._pd_inverse(li)
     mean_i = gauss._pd_solve(li, ei)
-    means = jnp.einsum("kij,j->ki", a, mean_i) + b
+    means = jnp.einsum("kij,j->ki", a, mean_i)
     noise_covariance = gauss._pd_inverse(w)
     covariances = noise_covariance + a @ covariance_i @ a.swapaxes(-1, -2)
-    stable = predictive_evidence(eo, lo, means, covariances)
+    stable = predictive_evidence(eo, lo, means, covariances, offsets=b)
     stable_valid = (stable.valid & gauss._pd_ok(covariance_i)
                     & jnp.all(jnp.isfinite(mean_i)) & jnp.all(gauss._pd_ok(w))
                     & jnp.all(gauss._pd_ok(noise_covariance)))

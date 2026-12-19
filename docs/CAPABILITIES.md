@@ -13,7 +13,8 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 | **Discrete CSP & MAP (`semiring="max"`)** | ✅ | ⛔ | ⛔ | ✅ BFE / MAP | ✅ / 🚧 tree (`ctmr-wqr8`) | ✅ | Exact tree $-\log Z$, named assignment costs and persistent CSP evidence. Tied modes can disagree. |
 | **Contingent policy trees** | ✅ (`ContingentPlanner`) | 〰️ lookup / replan | ⛔ | ✅ expected loss | ⛔ | 🚧 (`cff-1710`) | Exact causal policy-tree preference loss ([D17](derivations/D17-contingent-policy-trees.md)) |
 | **Two-clock discrete `Hierarchy`** | ✅ (`Hierarchy`) | ✅ two-rate | 🚧 (`cff-03s5`) | 〰️ child goal stage | ⛔ | ⛔ | Exact two-rate joint boundary filter ([D16](derivations/D16-two-timescale-filtering.md)) |
-| **Linear-Gaussian (`gaussian`, `gaussian_linear`, `gaussian_affine`)** | ✅ | ✅ applied motor DATA | ✅ NIW / MNIW including affine | ✅ BFE (⛔ GFE: [D5](derivations/D05-hybrid-gfe-epistemics.md)) | ✅ | ✅ | Exact Kalman/RTS moments & $-\log p(y)$ on trees |
+| **Linear-Gaussian (`gaussian`, `gaussian_linear`, `gaussian_affine`)** | ✅ | ✅ named motor DATA, aligned shared parameters | ✅ NIW / MNIW including affine | ✅ BFE including permuted full command edges (⛔ GFE: [D5](derivations/D05-hybrid-gfe-epistemics.md)) | ✅ | ✅ | Exact Kalman/RTS moments & $-\log p(y)$ on trees |
+| **Affine selector effects (`gaussian_affine_mixture`)** | ✅ | ⛔ | ✅ central MNIW / square-root MNIW | 〰️ projected BFE | ✅ BP | 〰️ bundle round trip | Central regression uses [D20](derivations/D20-multiparent-gaussian-affine.md) projected moments |
 | **Scalar exponential family (`gamma`, `beta`, Poisson/Bernoulli obs)** | ✅ | ⛔ | ✅ Gamma, Beta and Gamma precision | ⛔ | ✅ | ✅ | Exact conjugate natural-parameter tree BFE ([D2](derivations/D02-exponential-family-contract.md)) |
 | **Hybrid mixtures & rSLDS (`gaussian_mixture*`, `recurrence_link`)** | ✅ (`plan_hybrid` with live points and Gaussian BFE goals, shared subspaces, direct mixture `DATA`) | ✅ live selectors, hidden IMM or mean field | ✅ comp-NIW/MNIW, PG, full-row rSLDS masks | 〰️ leaf GFE / 🚧 interior (`cff-toie`) | ✅ BP / 〰️ GFE | ✅ | Moment-matched mixtures ([D3](derivations/D03-gaussian-mixtures.md)) + PG/JJ bound ([D8](derivations/D08-polya-gamma-recurrence.md), [D9](derivations/D09-structured-categorical-recurrence.md)) |
 | **Nonlinear & neural Gaussian (`gaussian_nonlinear`)** | ✅ | ✅ Taylor and sigma points | 〰️ `MeanTrainer` full-batch and online Adam | 〰️ BFE surrogate | 〰️ serial | ✅ | Local frozen-Gaussian surrogate ([D13](derivations/D13-adaptive-nonlinear-gaussian.md), [D14](derivations/D14-implicit-fixed-point-derivatives.md)) |
@@ -52,7 +53,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 | **Exp. Family** | `bernoulli_obs` | `Ber` | `prob, obs` (`DATA` leaf) | Conjugate Beta–Bernoulli observation factor |
 | **Hybrid** | `gaussian_mixture` | `𝒩M` | `selector, out`; `means, covs` | Discrete-selected Gaussian emission/prior ([D3](derivations/D03-gaussian-mixtures.md), [D5](derivations/D05-hybrid-gfe-epistemics.md)) |
 | **Hybrid** | `gaussian_mixture_linear` | `𝒩MA` | `in, selector, out`; `matrices, offsets, covs` | Switching linear dynamics $x_t \sim \mathcal{N}(A_s x_{t-1} + b_s, Q_s)$ ([D3](derivations/D03-gaussian-mixtures.md)) |
-| **Hybrid** | `gaussian_affine_mixture` | `𝒩MΣ` | `out, x0.., s0..`; transforms & component moments | Multi-parent affine Gaussian with discrete selector offsets ([D20](derivations/D20-multiparent-gaussian-affine.md)) |
+| **Hybrid** | `gaussian_affine_mixture` | `𝒩MΣ` | `out, x0.., s0..`; transforms & component moments | Multi-parent affine Gaussian with discrete selector offsets. MNIW owns the central `matrix`, `offset` and `cov` ([D20](derivations/D20-multiparent-gaussian-affine.md)) |
 | **Hybrid** | `recurrence_link` | `Rσ` | `in, drive, out`; `weights, offsets` (+ `RecurrenceTree`) | Stick-breaking logistic regime transition driven by Gaussian state ([D8](derivations/D08-polya-gamma-recurrence.md), [D9](derivations/D09-structured-categorical-recurrence.md)) |
 | **Hybrid** | `gaussian_prec` | `𝒩τ` | `out, prec`; `mean` | Univariate Gaussian with Gamma precision VMP edge ([D4](derivations/D04-gaussian-conjugate-learning.md)) |
 | **Interval** | `interval_potential` | `φ` | `out`; `lower, upper, log_height, count, tails` | Piecewise-constant disjoint cell potential ([D13a](derivations/D13a-exact-interval-activations.md)) |
@@ -97,7 +98,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 </details>
 
 <details>
-<summary><code>cffg.core</code> — graph IR, plates, edits, and lint (41)</summary>
+<summary><code>cffg.core</code> — graph IR, plates, edits, and lint (42)</summary>
 
 <!-- facade-core:start -->
 `FACTOR_TYPES`, `AgentSpec`, `BeliefBinding`, `BlobRef`, `BoundaryFactorization`, `Broadcast`, `Chain`, `ConstraintKind`, `ConstraintSpec`, `Expose`, `FactorAxisMap`, `FactorSpec`, `FactorType`, `FanOut`, `ObserveInterior`, `FunctionSpec`, `GaussianFilterSpec`, `GaussianPlanSpec`, `GoalSpec`, `HybridFilterSpec`, `HybridPlanSpec`, `LearnableSpec`, `LintFinding`, `ModelError`, `MomentMatchingEndpoint`, `MomentProjection`, `PlateSpec`, `RegimeSpec`, `ScopedAddress`, `PortRole`, `PortSpec`, `Template`, `VariableSpec`, `expand_plates`, `fan_out`, `lint`, `observe_interior`, `plate_observations`, `migrate_moment_matching`, `moment_matching`, `moment_matching_endpoint`, `register_factor_type`, `validate`

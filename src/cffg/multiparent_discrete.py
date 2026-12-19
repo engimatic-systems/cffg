@@ -59,6 +59,10 @@ def _reverse_max(likelihood, other):
     return _add_logs(likelihood + _cdf(other), above)
 
 
+def _extend_max(previous, cause):
+    return _maximum(previous, cause), previous
+
+
 def _noisy(inputs, params, cards):
     import jax
     import jax.numpy as jnp
@@ -67,10 +71,7 @@ def _noisy(inputs, params, cards):
     parent = jnp.stack([_sum_logs(t + incoming[:, None, :], axis=-1)
                         for t, incoming in zip(contributions, inputs[1:], strict=True)])
 
-    def extend(previous, cause):
-        return _maximum(previous, cause), previous
-
-    child, history = jax.lax.scan(extend, _logs(params["leak"]), parent)
+    child, history = jax.lax.scan(_extend_max, _logs(params["leak"]), parent)
 
     def condition(likelihood, pair):
         previous, cause = pair
@@ -81,14 +82,17 @@ def _noisy(inputs, params, cards):
                      for i, table in enumerate(contributions))]
 
 
-def _components(params, cards):
+def _log_component(weights, bias, count):
     import jax
 
-    count = len(cards) - 1
+    centered = weights - weights.max(axis=1, keepdims=True)
+    logits = count * centered + bias[:, :, None]
+    return jax.nn.log_softmax(logits, axis=1) / count
+
+
+def _components(params, cards):
     for weights in _split(params["weights"], cards):
-        centered = weights - weights.max(axis=1, keepdims=True)
-        logits = count * centered + params["bias"][:, :, None]
-        yield jax.nn.log_softmax(logits, axis=1) / count
+        yield _log_component(weights, params["bias"], len(cards) - 1)
 
 
 def _additive(inputs, params, cards):
@@ -161,6 +165,33 @@ def _additive_supported(incoming, params, cards):
     return jnp.stack([jnp.any(m, axis=-1) for m in incoming]).all(axis=0)
 
 
+def _selected_columns(table, cards, labels):
+    """One packed column per parent and member, with all child levels."""
+    import jax.numpy as jnp
+
+    offsets = np.cumsum((0, *cards[1:-1]), dtype=np.int32)
+    columns = offsets + labels[:, 1:]
+    return jnp.take_along_axis(table, columns[:, None, :], axis=2)
+
+
+def _noisy_assignment(params, cards, labels):
+    import jax
+    import jax.numpy as jnp
+
+    selected = _selected_columns(params["causes"], cards, labels)
+    causes = jnp.moveaxis(_logs(selected), -1, 0)
+    child, _ = jax.lax.scan(_extend_max, _logs(params["leak"]), causes)
+    return child[jnp.arange(len(labels)), labels[:, 0]]
+
+
+def _additive_assignment(params, cards, labels):
+    import jax.numpy as jnp
+
+    weights = _selected_columns(params["weights"], cards, labels)
+    components = _log_component(weights, params["bias"], len(cards) - 1)
+    return components[jnp.arange(len(labels)), labels[:, 0]].sum(axis=-1)
+
+
 def _dense_noisy(params, cards):
     """An explicitly requested joint readout necessarily has Cartesian size."""
     import jax.numpy as jnp
@@ -197,9 +228,10 @@ def install(register, kernel, hostile):
     def stacked(sizes):
         return sizes["out"], sum(size for role, size in sizes.items() if role != "out")
 
-    for name, names, rule, potential, supported in (
-        ("noisy_max", ("leak", "causes"), _noisy, _dense_noisy, _noisy_supported),
-        ("additive_logit", ("bias", "weights"), _additive, _dense_additive, _additive_supported),
+    for name, names, rule, potential, supported, assignment in (
+        ("noisy_max", ("leak", "causes"), _noisy, _dense_noisy, _noisy_supported, _noisy_assignment),
+        ("additive_logit", ("bias", "weights"), _additive, _dense_additive, _additive_supported,
+         _additive_assignment),
     ):
         specs = {role: ParameterSpec(shape, role,
                                      "probability_to_log" if name == "noisy_max" else "identity",
@@ -225,4 +257,4 @@ def install(register, kernel, hostile):
         register(kernel(FACTOR_TYPES[name], f"cffg.discrete.{name}", "1.0.0", hostile=hostile,
                         binding=DiscreteBinding(("out",), specs, names, pack, potential,
                                                 bp, semirings=frozenset({"sum"}), supported=supported,
-                                                fixed_support_bound=bound)))
+                                                fixed_support_bound=bound, assignment=assignment)))

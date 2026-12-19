@@ -3,6 +3,8 @@
 from dataclasses import replace
 
 from cffg.core.ir import ConstraintKind, FactorSpec, VariableSpec
+from cffg.core.plate_grid import PlateGrid
+from cffg.core.plates import _prefix, _scoped
 
 
 def has_affine_mixtures(t):
@@ -29,11 +31,13 @@ def _available(base, used):
 
 
 def lower_affine_mixtures(t):
-    """Retain blob sources, public variables, ports, plates and source ownership."""
+    """Return executable factors and the scoped names of the original mixtures."""
     factors, variables = dict(t.factors), dict(t.variables)
+    centers = set()
     for f in t.factors.values():
         if f.type != "gaussian_affine_mixture":
             continue
+        centers.add(f.name)
         if any(
             c.target == f.name
             and c.kind
@@ -66,10 +70,13 @@ def lower_affine_mixtures(t):
             edges,
             param_blobs={r: f.param_blobs[r] for r in ("matrix", "offset", "cov")},
         )
-    plates = {
-        name: replace(p, fragment=lower_affine_mixtures(p.fragment))
-        if has_affine_mixtures(p.fragment)
-        else p
-        for name, p in t.plates.items()
-    }
-    return replace(t, variables=variables, factors=factors, plates=plates)
+    plates = dict(t.plates)
+    for name, plate in t.plates.items():
+        if not has_affine_mixtures(plate.fragment):
+            continue
+        fragment, local = lower_affine_mixtures(plate.fragment)
+        plates[name] = replace(plate, fragment=fragment)
+        for index in PlateGrid(plate.dims):
+            prefix = _prefix(name, index)
+            centers.update(_scoped(prefix, factor) for factor in local)
+    return replace(t, variables=variables, factors=factors, plates=plates), frozenset(centers)

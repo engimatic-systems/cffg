@@ -50,6 +50,7 @@ def resolve_compile_data(
     reuse: ResolvedCompileData | None = None,
     capture_sources: dict[str, np.ndarray] | None = None,
     reserved_shapes: bool = False,
+    lowered_mixtures: frozenset[str] = frozenset(),
 ) -> ResolvedCompileData:
     """Resolve once; publish no numeric output before the last validation gate."""
     resolved = sources.resolve_arrays(
@@ -197,7 +198,8 @@ def resolve_compile_data(
     if reuse is not None:
         # All earlier family checks still ran on live numeric sources. The prior
         # assembly certified the shared structural ownership and addresses.
-        learn_plans = resolve_learnables(template, resolved, addresses) if addresses is not None else ()
+        learn_plans = (resolve_learnables(template, resolved, addresses, lowered_mixtures)
+                       if addresses is not None else ())
         return replace(reuse, log_params=parameters, learn_plans=learn_plans)
 
     gauss_groups, tap_edges = resolve_taps(topology, gauss_groups, observations)
@@ -213,7 +215,7 @@ def resolve_compile_data(
     g_eta_starts = prefix_offsets(topology.g_eta_lengths)
     g_lam_starts = prefix_offsets(topology.g_lam_lengths)
     g_obs_starts = prefix_offsets(obs_lengths)
-    learn_plans = resolve_learnables(template, resolved, addresses)
+    learn_plans = resolve_learnables(template, resolved, addresses, lowered_mixtures)
     return ResolvedCompileData(
         template_name=template.name,
         log_params=parameters,

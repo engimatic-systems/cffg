@@ -82,8 +82,9 @@ class DiscreteBinding(ImmutableRecord):
     """Finite discrete factors using local padded log-message blocks.
 
     ``potential(params, cards)`` returns [M,*cards] log potentials in role
-    order. It owns support, joint BP beliefs and assignment scoring; the
-    runtime never assumes a particular packed parameter key. Exact zeros use
+    order. Compact factors can supply ``assignment(params, cards, labels)``
+    for [M, roles] integer labels. It returns the same [M] log entries as
+    indexing the joint potential, without building that table. Exact zeros use
     the arena's NEG sentinel (literal -inf is also accepted as input support).
     Discrete DATA ports retain structural edge clamping, not node absorption.
     """
@@ -103,6 +104,7 @@ class DiscreteBinding(ImmutableRecord):
     fixed_support_bound: FixedSupportBound | None = None
     # Packed log potential whose axes follow the structural roles.
     dense_log_parameter: str | None = None
+    assignment: Callable | None = None
     arena: str = field(default="discrete", init=False)
 
     @property

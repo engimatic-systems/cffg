@@ -110,7 +110,7 @@ def _pool(terms, dtype):
     return target, _stored(cov, dtype, "covariance")
 
 
-def install_gaussian(t, points, edge, rules, peer, prefix, dtype, objective):
+def install_gaussian(t, points, edge, rules, peer, prefix, dtype, objective, *, indices=None):
     dim = t.variables[edge].dim
     matrix, offset, center, cov = _point(rules[0], dim, dtype)
     terms = [(center, cov)]
@@ -139,6 +139,13 @@ def install_gaussian(t, points, edge, rules, peer, prefix, dtype, objective):
             raise ValueError(f"goal lowering requires the built-in {kind} kernel")
 
     mean, cov = _pool(terms, dtype)
+    if indices is not None:
+        # The authored likelihood reads public commands u[indices] from physical u.
+        order = np.argsort(indices)
+        if direct:
+            mean, cov = mean[order], cov[np.ix_(order, order)]
+        else:
+            matrix = matrix[:, order]
     if peer is None:
         branch = goal_branch(t, edge, prefix)
     if not direct:
