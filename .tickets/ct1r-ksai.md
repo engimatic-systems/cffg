@@ -38,13 +38,11 @@ starter. An empty replacement correctly fails (cff-7piw, cff-x6c0).
 
 ## Design & Guardrails
 
-- **Studio model editing and experiments** and
-  **Learnable or checkpoint feature** in `docs/ARCHITECTURE.md`. Check browser and command API through
+- **Studio model editing & experiments** and
+  **Learnable or checkpoint feature** in `docs/architecture/README.md`. Check browser and command API through
   `studio/editing.py:resize`, compiler ownership, `Learnables.from_persistent_state`
   and CFFGZ reconstruction. Keep explicit bundle requirements for unsupported
   families and learned plate fragments.
 - Host/JIT, flooding/scheduled, single/vmap and current/legacy checkpoint
   decoding are N/A for edit admission. No change to updates or archive formats.
-- Extend `tests/test_studio.py`. Explain complete replacement and reset in
-  README and ARCHITECTURE. Update Studio's LIMITATIONS to identify the cases
-  that still require a replacement bundle.
+- Extend `tests/test_studio.py`.

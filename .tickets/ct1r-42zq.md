@@ -36,13 +36,11 @@ All four specs raise `AttributeError` because `rename_refs` reads categorical
 
 ## Design & Guardrails
 
-- **Studio model editing and experiments** and **New IR field** for existing
-  bindings in `docs/ARCHITECTURE.md`. Follow cff-7piw, cff-3nr4 and cff-wdhj.
+- **Studio model editing & experiments** and **New IR field** for existing
+  bindings in `docs/architecture/README.md`. Follow cff-7piw, cff-3nr4 and cff-wdhj.
   Check `studio/editing.py` against `core/gaussian_agent.py` and `AgentSpec`,
   browser/API admission, template JSON, compiler validation and native bundles.
 - Host/JIT, flooding/scheduled, single/vmap and current/legacy checkpoints
   are N/A for a host reference edit. Exercise float32/64 and a 10× wider state
   vector. Preserve array values and exact-zero selector support. No rule change.
-- Extend `tests/test_studio.py`. Document supported window edits in README
-  and ARCHITECTURE. Keep Studio and rolling LIMITATIONS explicit about
-  remaining restrictions on changing a window's interface.
+- Extend `tests/test_studio.py`.

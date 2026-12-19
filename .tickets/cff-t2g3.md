@@ -22,13 +22,13 @@ Cooper's VERSES-era hand-tuned baseline achieved **67% Time in Range (TIR) with 
 2. Enforces **strictly basal-only insulin delivery (`bolus == 0`)** and safe basal bounds via a hard post-inference action mask that assigns exact zero probability to forbidden actions—including under sparse/exact-zero factor support—rather than relying on soft goal preferences alone.
 3. Clears **> 67% combined TIR and 0 critical episodes** on the preregistered 20-patient (10 adult + 10 adolescent) 8-hour unannounced-meal evaluation set from `cff-cr8s`, separating continual-learning episodes from scored evaluation episodes and reporting per-patient, per-cohort, and aggregate metrics.
 4. Survives full 8-hour execution in `float32` and `float64` with truthful runtime status reporting (never scoring non-finite, missing-sensor, `BUDGET_EXHAUSTED`, `DIVERGED`, or `INFEASIBLE` runs as successful episodes), deterministic replay under explicit JAX PRNG keys and `.cffgz` per-patient checkpoint round-trips, and numerical parity between single-patient `Engine`/`RollingAgent` execution and cohort-batched `Colony` execution.
-5. Deletes `docs/todo-notes/glucose-cffg-agent.md` in the landing commit and documents the runnable controller workflow in `README.md` and `docs/ARCHITECTURE.md`.
+5. Deletes `docs/todo-notes/glucose-cffg-agent.md` in the landing commit.
 
 ## Design & Guardrails
 
 - **Model family is open:** the physiological model may use discrete factored, hybrid switching, or continuous/nonlinear CFFG factor families as long as insulin-response and meal-response dynamics remain modular, white-box, and continually learned through CFFG inference. If a missing core engine rule is needed, split it into a prerequisite engine ticket rather than special-casing benchmark code.
 - Mark multi-episode cohort evaluations `@pytest.mark.slow` while keeping fast deterministic protocol, safety-mask, `float32`, and checkpoint-resume tests in the default suite (`tests/test_glucose.py`).
-- Architecture change-path row: consumer integration over **Learnable or checkpoint feature** and **Runtime numerical or status invariant** (`src/cffg/benchmarks/glucose.py`, controller templates/bundles, `tests/test_glucose.py`, `README.md`, `docs/ARCHITECTURE.md`).
+- Architecture change-path row: consumer integration over **Learnable or checkpoint feature** and **Runtime numerical or status invariant** (`src/cffg/benchmarks/glucose.py`, controller templates/bundles, `tests/test_glucose.py`).
 - Duplicated execution surfaces: `single-instance/vmap` (single-patient vs `Colony` cohort parity required) and `current/legacy checkpoint` (`.cffgz` per-patient learning resume required); `host/JIT` and `flooding/scheduled` are `N/A` unless a new core rule is introduced.
 
 ## Notes

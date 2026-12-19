@@ -14,15 +14,15 @@ tags: [gamer-roadmap, nethack, hierarchy, options]
 
 ## Why / Capability
 
-Targets FGBench `fgb-siyn`, `fgb-lukq` and `fgb-4jg7`. `Hierarchy` (`S3`,
-`cff-03s5`, D16) requires a fixed integer tick ratio (`thickness = M`) per slow
+Targets FGBench `fgb-siyn`, `fgb-lukq` and `fgb-4jg7`. `Hierarchy`
+(`cff-03s5`, D16) requires a fixed integer tick ratio (`thickness = M`) per slow
 transition, whereas game options ('walk to upstairs', 'fight ogre until dead or
 HP < 25%') take variable state-triggered durations, causing fixed-clock slow
 regimes to phase-drift.
 
 ## Acceptance Criteria
 
-1. Extend `docs/DERIVATIONS.md` D16 and `Hierarchy` (`cff-03s5`) with an
+1. Extend `docs/derivations/D16-two-timescale-filtering.md` and `Hierarchy` (`cff-03s5`) with an
    explicit binary termination gate `b_t in {0, 1}` emitted by a declared
    fast-level port or deterministic/probabilistic child predicate
    (`probabilistic-options-termination`, Daniel et al. 2016): while `b_t == 0`,
@@ -45,7 +45,7 @@ regimes to phase-drift.
 - Target FGBench tickets: `fgb-siyn`, `fgb-lukq`, `fgb-4jg7`.
 - Change-path rows: **Runtime numerical or status invariant** and **Learnable or
   checkpoint feature** (`hierarchy.py`, `hierarchy_kernel.py`,
-  `hierarchy_io.py`, `DERIVATIONS.md`).
+  `hierarchy_io.py`, `docs/derivations/D16-two-timescale-filtering.md`).
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`
   (against unrolled product-graph oracle), and `current/legacy checkpoint`
   (`Hierarchy` archive schema bump/rejection); `single-instance/vmap` is `N/A`

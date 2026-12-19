@@ -28,6 +28,26 @@ def test_open_ticket_badges_are_not_closed():
     assert not errors, "Stale 🚧 ticket badges in docs:\n  - " + "\n  - ".join(errors)
 
 
+def test_open_tickets_do_not_reference_deleted_docs(tmp_path: Path):
+    errors = check_docs.check_open_ticket_doc_paths(REPO)
+    assert not errors, "Open tickets reference deleted monolithic docs:\n  - " + "\n  - ".join(errors)
+
+    tickets_dir = tmp_path / ".tickets"
+    tickets_dir.mkdir()
+    (tickets_dir / "cff-bad1.md").write_text(
+        "---\nid: cff-bad1\nstatus: open\n---\n# Bad\n\nUpdate `docs/ARCHITECTURE.md` and `DERIVATIONS.md`.\n"
+    )
+    (tickets_dir / "cff-old1.md").write_text(
+        "---\nid: cff-old1\nstatus: closed\n---\n# Closed\n\nHistorical `docs/ARCHITECTURE.md` note.\n"
+    )
+    (tickets_dir / "cff-good.md").write_text(
+        "---\nid: cff-good\nstatus: in_progress\n---\n# Good\n\nSee `docs/architecture/README.md` and `docs/derivations/`.\n"
+    )
+    synthetic_errors = check_docs.check_open_ticket_doc_paths(tmp_path)
+    assert len(synthetic_errors) == 2
+    assert all("cff-bad1.md" in err for err in synthetic_errors)
+
+
 def test_svg_diagrams_are_fresh():
     errors = check_docs.check_svg_assets(REPO)
     assert not errors, "\n  - ".join(errors)

@@ -2,7 +2,7 @@
 id: cgir-a7rb
 status: open
 deps: [cgir-01n4, cgir-9sok]
-links: []
+links: [cdr-k4ny]
 created: 2026-12-12T20:46:05Z
 type: epic
 priority: 1
@@ -36,19 +36,20 @@ so revised beliefs can affect earlier actions and nonlinear approximations.
    $-0.1967518405$ and $5.1624455570$) under coordinate permutation and
    two-tier EP-fixed-point vs. quadrature tolerances. Then qualify a connected
    H15 CSTR window with all fifteen bounds active. Compare the frozen case with
-   independent estimates from `tools/cstr_box_oracle.py` (D15.6). Report
-   uncertainty, mean and energy errors against the agreed tolerances.
-   Separately demonstrate adaptive feedback and a feasible command.
+   independent estimates from `tools/cstr_box_oracle.py` and `cdr-k4ny`'s
+   centered single-pass Cholesky + scrambled-Sobol conditioned covariance,
+   lifted state uncertainty (`D15.2`), and truncated entropy $H_B$ (with
+   narrowest-first interval ordering and an explicit QMC error-budget gate,
+   never treating raw scramble variation as a hard enclosure or substituting
+   Gaussian entropy for $H_B$). Report uncertainty, mean and energy errors
+   against the agreed tolerances. Separately demonstrate adaptive feedback and a
+   feasible command.
 3. Replay the archived seed 1, tick 20 case from cff-wt1c in float32 and
    float64. Require a converged bounded decision in both. Report the applied
    action, status, residuals and objective alongside the unconstrained solve
    and clipping baseline. Neither clipping nor a refusal satisfies this gate.
 4. Exercise connected 50- and 500-coordinate models. Report accuracy checks,
    iterations, wall time and storage separately from local site cost.
-5. Reduce `docs/LIMITATIONS.md` S1 and the exact-interval discussion to the
-   remaining restrictions. Reconcile README examples and support tables,
-   ARCHITECTURE, DERIVATIONS and public docstrings with executable evidence.
-   Keep approximation errors, unsupported compositions and D15 scope explicit.
 
 ## Design & Guardrails
 
