@@ -305,6 +305,30 @@ def check_open_ticket_badges(repo: Path = REPO) -> list[str]:
     return errors
 
 
+DELETED_DOC_RE = re.compile(r"\b(?:docs/)?(?:ARCHITECTURE|DERIVATIONS)\.md\b")
+
+
+def check_open_ticket_doc_paths(repo: Path = REPO) -> list[str]:
+    errors: list[str] = []
+    tickets_dir = repo / ".tickets"
+    if not tickets_dir.is_dir():
+        return errors
+
+    for ticket_file in sorted(tickets_dir.glob("*.md")):
+        text = ticket_file.read_text()
+        m = re.search(r"^status:\s*(\S+)", text, re.MULTILINE)
+        if not m or m.group(1) not in {"open", "in_progress"}:
+            continue
+        active_body = re.split(r"^##\s+(?:Notes|Handoff)\b", text, maxsplit=1, flags=re.MULTILINE)[0]
+        for lineno, line in enumerate(active_body.splitlines(), start=1):
+            for hit in DELETED_DOC_RE.findall(line):
+                errors.append(
+                    f".tickets/{ticket_file.name}:{lineno}: active ticket references deleted {hit!r} "
+                    "(use docs/architecture/README.md or docs/derivations/)"
+                )
+    return errors
+
+
 def check_svg_assets(repo: Path = REPO) -> list[str]:
     from render_doc_diagrams import render_all
 
@@ -329,6 +353,7 @@ def run_all_checks(repo: Path = REPO) -> list[str]:
     if (repo / "README.md").is_file() and (repo / "docs" / "CAPABILITIES.md").is_file():
         errors.extend(check_quickstart_and_vocabularies(repo))
     errors.extend(check_open_ticket_badges(repo))
+    errors.extend(check_open_ticket_doc_paths(repo))
     errors.extend(check_svg_assets(repo))
     return errors
 
