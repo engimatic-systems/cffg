@@ -1,7 +1,7 @@
 ---
 id: cff-m3xj
 status: open
-deps: [cff-czln, cff-zndo]
+deps: [cff-czln, cff-zndo, cff-mlah]
 links: []
 created: 2026-12-14T21:52:30Z
 type: feature
@@ -35,14 +35,20 @@ reject or discard active `Learnables` counts (`0.2`), cannot promote online
    evaluate candidates on isolated snapshots so rejection rolls back live graph,
    counts and PRNG keys atomically.
 3. `0.6`: Add causal sequential prequential evaluation to `structure_scoring.py`:
-   from a shared training cutoff, score each held-out reading once using frozen
-   pre-reading priors before committing boundary (and optional adapting-mode
-   learner) updates, keeping frozen-parameter and adapting modes separate and
-   never double-charging historical parameter KL. Require a common scoring
-   question (matching target objective, conditioned `DATA` ports/domains and
-   normalization) with zero solver whitelist so exact tree, loopy Bethe and EP
-   candidates compete directly. Verify against exact HMM/Kalman sequence
-   $-\log p(y_{1:T})$, future-reading invariance, episode reset and shuffling.
+   from a shared cutoff, score each held-out reading once via its
+   pre-observation **normalized one-step predictive log-likelihood**
+   $-\log q_t(y_t \mid y_{<t})$ (closed-form `logsumexp` predictive mixture
+   $\sum_s w_{t,s}\mathcal{N}(y_t; \bar{y}_{t,s}, S_{t,s})$ for
+   `gaussian_mixture*`; never summing raw inconsistent-marginal `Engine.bfe`)
+   before committing boundary/adapting updates, keeping frozen and adapting
+   modes separate without double-charging parameter KL. Allow a compiled
+   exact-tree batch `two_pass` fast path when frozen exact $-\log p(y_{1:T})$
+   equals $-\sum_t \log p(y_t \mid y_{<t})$ identically. Require a common
+   scoring question with zero solver whitelist so exact tree,
+   `gaussian_mixture*`, loopy Bethe and EP compete directly. Verify exact
+   HMM/Kalman $-\log p(y_{1:T})$, future-reading invariance, reset/shuffling,
+   and an add-and-prune gate where 1-regime `gaussian_linear` beats a spurious
+   2-regime mixture while true switching data selects the mixture.
 4. Exercise sparse support, float32/64 and $10\times$ trace/state scale. Update
    `README.md`, `docs/ARCHITECTURE.md` and `docs/LIMITATIONS.md`.
 

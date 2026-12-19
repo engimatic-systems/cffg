@@ -1,7 +1,7 @@
 ---
 id: chgr-tnds
 status: open
-deps: [chgr-6xdy, chgr-2y37, chgr-g6k8]
+deps: [chgr-6xdy, chgr-2y37, chgr-g6k8, cff-mlah, cff-nnzx]
 links: []
 created: 2026-12-13T04:35:46Z
 type: epic
