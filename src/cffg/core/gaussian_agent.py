@@ -8,7 +8,16 @@ from itertools import pairwise
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from cffg.core.ir import Template
+    from cffg.core.ir import BoundaryFactorization, Template
+
+
+@dataclass(frozen=True)
+class RegimeSpec:
+    """Name the hidden categorical prior and, in perception, the Markov transition."""
+
+    prior: str
+    factorization: BoundaryFactorization
+    transition: str | None = None
 
 
 @dataclass(frozen=True)
@@ -21,6 +30,7 @@ class GaussianPlanSpec:
     action: str
     indices: tuple[int, ...]
     preview_ports: tuple[str, ...]
+    regime: RegimeSpec | None = None
 
 
 @dataclass(frozen=True)
@@ -39,6 +49,7 @@ class GaussianFilterSpec:
     control_matrix: str | None
     observation_port: str
     control_port: str | None = None
+    regime: RegimeSpec | None = None
 
 
 @dataclass(frozen=True)
@@ -84,7 +95,10 @@ def to_document(spec):
     record = {"version": 2, "window": kind}
     for field in fields(spec):
         value = getattr(spec, field.name)
-        if value is None and field.name in ("control_matrix", "control_port"):
+        if field.name == "regime" and value is not None:
+            value = dict(prior=value.prior, transition=value.transition,
+                         factorization=value.factorization.value)
+        if value is None and field.name in ("control_matrix", "control_port", "regime"):
             continue
         record[field.name] = list(value) if isinstance(value, tuple) else value
     return record
@@ -94,6 +108,8 @@ def from_document(record):
     if type(record["version"]) is not int or record["version"] != 2:
         raise ValueError("unsupported agent version")
     cls = _WINDOW_TYPES.get(record.get("window"))
+    if cls in (GaussianPlanSpec, GaussianFilterSpec):
+        record = {"regime": None, **record}
     if cls is GaussianFilterSpec:
         controls = {"control_matrix", "control_port"}
         if len(controls.intersection(record)) != 1:
@@ -108,6 +124,13 @@ def from_document(record):
             if not isinstance(value, (list, tuple)):
                 raise ValueError(f"Gaussian agent {field.name} must be a sequence")
             value = tuple(value)
+        elif field.name == "regime":
+            from cffg.core.ir import BoundaryFactorization
+            if value is not None:
+                if not isinstance(value, dict) or set(value) != {"prior", "transition", "factorization"}:
+                    raise ValueError("invalid regime declaration")
+                value = RegimeSpec(value["prior"], BoundaryFactorization(value["factorization"]),
+                                   value["transition"])
         elif field.name in ("control_matrix", "control_port") and value is None:
             pass
         elif not isinstance(value, str):
@@ -117,6 +140,12 @@ def from_document(record):
 
 
 def scoped(spec, name):
+    regime = getattr(spec, "regime", None)
+    if regime is not None:
+        spec = replace(spec, regime=replace(
+            regime, prior=name(regime.prior),
+            transition=None if regime.transition is None else name(regime.transition),
+        ))
     if isinstance(spec, PLAN_SPECS):
         return replace(spec, prior=name(spec.prior), action=name(spec.action),
                        preview_ports=tuple(map(name, spec.preview_ports)))
@@ -158,6 +187,50 @@ def range_ports(t: Template) -> frozenset[str]:
     return frozenset(name for name, port in t.ports.items() if port.variable in outputs)
 
 
+def _state_path(t, prior, parent):
+    """Allow a chain of registered means before the applied affine input."""
+    seen = set()
+    while parent not in seen:
+        if _same_equality_class(t, prior, parent):
+            return True
+        seen.add(parent)
+        upstream = [f.edges.get("in") for f in t.factors.values()
+                    if f.type in ("gaussian_nonlinear", "gaussian_linear")
+                    and _same_equality_class(t, f.edges.get("out"), parent)]
+        if len(upstream) != 1:
+            break
+        parent = upstream[0]
+    return False
+
+
+def _regime_parameters(t, spec, prior):
+    from cffg.core.ir import BoundaryFactorization
+
+    r = spec.regime
+    if (not isinstance(r, RegimeSpec) or not isinstance(r.factorization, BoundaryFactorization)
+            or not isinstance(r.prior, str)):
+        raise ValueError("a hidden regime requires an explicit boundary factorization")
+    categorical = t.factors.get(r.prior)
+    if categorical is None or categorical.type != "categorical":
+        raise ValueError("hidden regime requires a categorical prior")
+    edge = categorical.edges.get("out")
+    dynamic = list(categorical.param_blobs.values())
+    if isinstance(spec, GaussianPlanSpec):
+        if r.transition is not None or prior.edges.get("selector") != edge:
+            raise ValueError("hidden regime prior must select the planning boundary mixture")
+    else:
+        tr = t.factors.get(r.transition) if isinstance(r.transition, str) else None
+        if (tr is None or tr.type != "matrix_cat" or tr.edges.get("in") != edge
+                or t.variables.get(edge) is None or t.variables.get(tr.edges.get("out")) is None
+                or t.variables[edge].cardinality != t.variables[tr.edges["out"]].cardinality
+                or not any(f.type == "gaussian_mixture_linear"
+                           and f.edges.get("selector") == tr.edges["out"]
+                           for f in t.factors.values())):
+            raise ValueError("hidden regime needs a square matrix_cat driving a mixture selector")
+        dynamic.extend(tr.param_blobs.values())
+    return dynamic
+
+
 def validate_window(t: Template, spec) -> list[str]:
     from cffg.core.ir import PortRole
 
@@ -173,18 +246,25 @@ def validate_window(t: Template, spec) -> list[str]:
     if isinstance(spec, GaussianFilterSpec) and (spec.control_matrix is None) == (spec.control_port is None):
         return ["Gaussian filter requires one control matrix or control port"]
     bindings = [getattr(spec, field.name) for field in fields(spec)
-                if field.name not in ("coordinates", "commands", "indices", "preview_ports")
+                if field.name not in ("coordinates", "commands", "indices", "preview_ports", "regime")
                 and not (field.name in ("control_matrix", "control_port") and getattr(spec, field.name) is None)]
     if any(not isinstance(value, str) or not value for value in bindings):
         return ["Gaussian agent bindings must be nonempty model-local names"]
     dim = len(spec.coordinates)
     prior = t.factors.get(spec.prior)
-    if (prior is None or prior.type != "gaussian"
+    regime = getattr(spec, "regime", None)
+    prior_type = "gaussian_mixture" if regime and isinstance(spec, GaussianPlanSpec) else "gaussian"
+    if (prior is None or prior.type != prior_type
             or set(prior.param_blobs) != {"mean", "cov"}
             or getattr(t.variables.get(prior.edges.get("out")), "dim", None) != dim):
         return ["Gaussian agent prior requires one vector Gaussian matching its coordinates"]
 
     dynamic = list(prior.param_blobs.values())
+    if regime is not None:
+        try:
+            dynamic.extend(_regime_parameters(t, spec, prior))
+        except ValueError as error:
+            errors.append(str(error))
     planning = isinstance(spec, PLAN_SPECS)
     categorical_ports = set()
     if planning:
@@ -219,7 +299,7 @@ def validate_window(t: Template, spec) -> list[str]:
                         or set(transition.edges) != {"out", "x0", "x1"}
                         or transition.edges["x1"] != control.variable
                         or getattr(t.variables.get(control.variable), "dim", None) != len(spec.commands)
-                        or not _same_equality_class(t, prior.edges["out"], transition.edges["x0"])):
+                        or not _state_path(t, prior.edges["out"], transition.edges["x0"])):
                     errors.append("controlled affine transition requires state x0 and applied DATA x1")
             elif (transition is None or transition.type != "gaussian_linear"
                     or "offset" not in transition.param_blobs or spec.control_matrix not in t.blobs):

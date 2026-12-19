@@ -38,6 +38,7 @@ class GaussianDecision:
     held: bool = False
     failure: FailureDiagnostic | None = None
     planner: str = "bp"
+    approximation: str | None = None
 
     @property
     def objective(self):
@@ -175,19 +176,29 @@ class GaussianRollingAgent:
         self._control_order = _control_order(self._p, self._f)
         if select == "sample" and not self._hybrid:
             raise ValueError("sample selection requires a categorical command")
+        hidden = any(getattr(spec, "regime", None) is not None for spec in (self._p, self._f))
+        functions = {}
         for bundle in (plan, filt):
-            factors = {"gaussian", "gaussian_linear", "gaussian_affine", "equality"} | GAUSSIAN_INTERVAL_TYPES
+            factors = {"gaussian", "gaussian_linear", "gaussian_affine", "equality",
+                       "gaussian_nonlinear"} | GAUSSIAN_INTERVAL_TYPES
+            if hidden:
+                factors |= {"categorical", "matrix_cat", "gaussian_mixture", "gaussian_mixture_linear"}
+            for factor in bundle.template.factors.values():
+                if factor.function is not None:
+                    from cffg.mean_functions import resolve_mean_function
+                    fn = resolve_mean_function(factor.function)
+                    functions[fn.impl_id] = fn.version
             if self._hybrid:
                 factors |= {"categorical", "gaussian_mixture_linear"}
             invalid_constraint = any(
                 c.kind != ConstraintKind.MOMENT_MATCHING
-                or bundle.template.factors[c.target].type not in GAUSSIAN_INTERVAL_TYPES
+                or bundle.template.factors[c.target].type not in GAUSSIAN_INTERVAL_TYPES | {"gaussian_nonlinear"}
                 for c in bundle.template.constraints
             )
             if bundle.template.plates or invalid_constraint or any(
                 factor.type not in factors for factor in bundle.template.factors.values()
             ):
-                raise ValueError("Gaussian control requires flat affine or known-selector Gaussian windows")
+                raise ValueError("Gaussian control requires flat affine, nonlinear or declared selector windows")
         from cffg.core.gaussian_agent import range_ports
 
         self._preview_ranges = range_ports(plan.template)
@@ -255,13 +266,15 @@ class GaussianRollingAgent:
         )
         self._legacy = (
             self._bindings is None and not self._hybrid and not self.learnables.plans
-            and on_failure == "raise"
+            and on_failure == "raise" and not hidden and not functions
         )
         identity = {
             "structures": [b.manifest["structure_hash"] for b in (plan, filt)],
             "blobs": [b.manifest["blob_sha256"] for b in (plan, filt)],
             "dtype": self._dtype.str, "x64": self._x64, "n_sweeps": n_sweeps, "tol": self._tol,
         }
+        if functions:
+            identity["functions"] = functions
         if not self._legacy:
             identity.update(
                 mode="hybrid" if self._hybrid else "continuous",
@@ -275,8 +288,15 @@ class GaussianRollingAgent:
             identity.update(planner=self.planner, max_paths=max_paths)
         self._identity = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
         prior = plan.template.factors[self._p.prior].param_blobs
-        self._initial = _moments(plan.arrays[prior["mean"]], plan.arrays[prior["cov"]],
-                                 self._dim, self._dtype)
+        self._regime = None
+        if hidden:
+            from cffg.regime_filter import RegimeFilter
+            self._regime = RegimeFilter(self, plan, filt)
+            self._initial = self._regime.initial.moments()
+        else:
+            self._initial = _moments(plan.arrays[prior["mean"]], plan.arrays[prior["cov"]],
+                                     self._dim, self._dtype)
+        self.filter_energy = None
         if not self._hybrid and self._control_port is None:
             offset_name = filt.template.factors[self._f.transition].param_blobs["offset"]
             self._offset = np.asarray(filt.arrays[offset_name], dtype=self._dtype)
@@ -300,6 +320,9 @@ class GaussianRollingAgent:
         elif baseline is not None:
             raise ValueError("a reset baseline requires named bindings")
         self._moments = self._initial
+        if self._regime is not None:
+            self._regime.current = self._regime.initial
+        self.filter_energy = None
         self._applied = None
         self.episode_tick = 0
         return self.belief
@@ -332,6 +355,14 @@ class GaussianRollingAgent:
     @_synchronized
     def belief(self):
         return tuple(x.copy() for x in self._moments)
+
+    @property
+    def regime_belief(self):
+        return None if self._regime is None else self._regime.current.copy()
+
+    @property
+    def approximation(self):
+        return None if self._regime is None else self._regime.approximation
 
     @property
     def planner(self):
@@ -369,9 +400,9 @@ class GaussianRollingAgent:
             raise ValueError("execution precision changed since the agent was created")
         state = engine.init_state()
         mean, cov = self._moments
-        params = set_params(engine, self.learnables.write(engine, state.params), {
-            spec.prior: {"mean": mean, "cov": cov}, **updates,
-        })
+        boundary = (self._regime.plan_updates(spec) if self._regime is not None and spec is self._p
+                    else {spec.prior: {"mean": mean, "cov": cov}})
+        params = set_params(engine, self.learnables.write(engine, state.params), {**boundary, **updates})
         return engine.bind_data(_replace(state, params=params), data)
 
     def _run(self, engine, spec, data, updates):
@@ -474,7 +505,7 @@ class GaussianRollingAgent:
                     self.tick, command, None, result.status, held=True, failure=diagnostic,
                     planner=self.planner,
                 )
-            self._pending = _Pending(key, decision)
+            self._pending = _Pending(key, replace(decision, approximation=self.approximation))
         if self._pending.preview != key:
             raise ValueError("preview changed for the outstanding decision")
         decision = self._pending.decision
@@ -530,15 +561,22 @@ class GaussianRollingAgent:
                 raise ValueError("applied action produces a nonfinite transition offset")
             updates[self._f.transition] = {"offset": offset}
         self._pending = replace(self._pending, feedback=feedback)
-        result = self._run(self.filter, self._f, data, updates)
-        moments = _moments(*self.filter.gaussian_marginal(result.state, self._f.posterior),
-                           self._dim, self._dtype)
-        if observed and self.learnables.plans:
+        if self._regime is not None:
+            belief, learner, energy = self._regime.filter(self, data, updates, observed, missing_sources)
+            moments = belief.moments()
+            self._regime.current, self.learnables = belief, learner
+        else:
+            result = self._run(self.filter, self._f, data, updates)
+            energy = float(result.free_energies[-1])
+            moments = _moments(*self.filter.gaussian_marginal(result.state, self._f.posterior),
+                               self._dim, self._dtype)
+        if self._regime is None and observed and self.learnables.plans:
             # The learner commits all posterior owners together after validation.
             if missing_sources:
                 self.learnables.accumulate(self.filter, result, exclude_sources=missing_sources)
             else:
                 self.learnables.accumulate(self.filter, result)
+        self.filter_energy = energy
         self._moments, self._applied, self._pending = moments, applied, None
         self._progress = progress
         self.tick += 1

@@ -33,3 +33,7 @@ At 1e50875c, four workers passed all 3,794 default tests in 708.88 s. The archiv
 **2026-12-18T18:44:40Z**
 
 Second #316/#317 review at 917efe5e. Four workers completed 3,799 default tests in 726.418 s. PCGym archived window took 22.740 s, registration 20.849 s and the float32 masked chain 19.772 s. The five new rotated-rank and tilt cases totaled 6.403 worker seconds with overlapping execution. Retain the accuracy and coverage checks.
+
+**2026-12-16T08:52:11Z**
+
+Measured 694.543 s at #321 with all 3792 tests complete. Slowest case was the new online streaming resume (27.326 s) with fresh JAX charts across trainers. Investigate reusable dynamic chart coordinates while preserving cross-data restart parity. Existing PCGym 23.522 s and physical training registration 23.120 s.
