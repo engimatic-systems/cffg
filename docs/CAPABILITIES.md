@@ -20,7 +20,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 | **Nonlinear & neural Gaussian (`gaussian_nonlinear`)** | ✅ | 🚧 (`cff-0a1g`) | 〰️ `MeanTrainer` full-batch and online Adam | 〰️ BFE surrogate | 〰️ serial | ✅ | Local frozen-Gaussian surrogate ([D13](derivations/D13-adaptive-nonlinear-gaussian.md), [D14](derivations/D14-implicit-fixed-point-derivatives.md)) |
 | **Bounded Gaussian actions** | ✅ interval EP / 〰️ 2D / CPU chain | ✅ checked mean or selector | 〰️ companion sensors | ✅ BFE | 〰️ serial controller | ✅ Run, Trace, Profile | Truncated-Gaussian moments ([D15](derivations/D15-bounded-actuator-planning.md)), [interval EP](derivations/D15a-gaussian-interval-ep.md) |
 | **Exact interval activations (`interval_*`)** | ✅ | ⛔ | ⛔ | ✅ piecewise | ✅ | 🚧 (`cmw34-mxyy`) | Exact sum-product on interval forests ([D13a](derivations/D13a-exact-interval-activations.md)) |
-| **Compact plates & `.cffgz` bundles** | ✅ | 🚧 learner ingest (`cff-zndo`) | 🚧 resize/O(1) (`cff-zndo`) | 〰️ expand first | 🚧 (`cff-zndo`) | 🚧 nested (`cff-1710`) | Preserves graph structure + schema-2 priors & posteriors |
+| **Compact plates & `.cffgz` bundles** | ✅ | ✅ bundle learners | ✅ private remap / compact tied | 〰️ expand first | ✅ per member | 🚧 nested (`cff-1710`) | Preserves graph structure + schema-2 priors & posteriors |
 | **Structure operators & held-out search** | ✅ | ⛔ | 🚧 count carry (`cff-m3xj`) | ⛔ | ✅ grouped | ✅ preview/apply | Held-out Bethe ranking (🚧 sequential carry `cff-m3xj`) |
 
 ---

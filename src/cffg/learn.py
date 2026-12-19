@@ -397,6 +397,7 @@ class Learnables:
         priors: dict[str, object] | None = None,
         *,
         only: tuple[str, ...] | None = None,
+        exclude_sources: Iterable[str] = (),
     ):
         self._lock = RLock()
         engine_plans = {p.name: p for p in engine.arena.learn_plans}
@@ -411,6 +412,11 @@ class Learnables:
             names = tuple(dict.fromkeys(only))
         self.plans = {name: engine_plans[name] for name in names}
         self._restricted = only is not None
+        self.exclude_sources = frozenset(exclude_sources)
+        if self.exclude_sources:
+            eligible = {s for plan in self.plans.values() for s in plan.sources}
+            if self.exclude_sources - eligible:
+                raise ValueError("unknown persistent statistic exclusion")
         self.params: dict[str, dict[str, np.ndarray]] = {}
         initial_params: dict[str, MappingProxyType] = {}
         priors = priors or {}
@@ -515,7 +521,7 @@ class Learnables:
             if name not in self.params:
                 raise KeyError(f"engine declares {name!r}, which this Learnables lacks")
             family = FAMILIES[plan.family]
-            sources = tuple(s for s in plan.sources if s not in exclude_sources)
+            sources = tuple(s for s in plan.sources if s not in exclude_sources and s not in self.exclude_sources)
             if not sources and (plan.sources or plan.change_hazard is not None):
                 continue
             base = self.initial_params[name] if replace else self.params[name]
@@ -766,6 +772,42 @@ class Learnables:
         every family finishes before the new learner becomes available.
         """
         plans = {plan.name: plan for plan in engine.arena.learn_plans}
+        return cls._from_plans(plans, priors, posteriors)
+
+    @_committed
+    def copy(self):
+        """An independent learner sharing only immutable compiled plans."""
+        result = self._from_plans(dict(self.plans), self.initial_params, self.params)
+        result.exclude_sources = self.exclude_sources
+        result._restricted = self._restricted
+        return result
+
+    @classmethod
+    def for_windows(cls, plan, perception, planning_state, filtering_state):
+        """Union window owners. Shared mutable history belongs to perception."""
+        planning_state._selected_plans(plan, None)
+        filtering_state._selected_plans(perception, None)
+        plans = {p.name: p for p in (*perception.arena.learn_plans, *plan.arena.learn_plans)}
+        priors, posterior = {}, {}
+        for source in (planning_state, filtering_state):
+            for name, values in source.initial_params.items():
+                if name in priors:
+                    if set(values) != set(priors[name]) or any(
+                        not np.array_equal(v, priors[name][k]) for k, v in values.items()
+                    ):
+                        raise ValueError(f"conflicting window priors for {name!r}")
+                    if any(not np.array_equal(v, posterior[name][k]) for k, v in values.items()) and any(
+                        not np.array_equal(v, posterior[name][k]) for k, v in source.params[name].items()
+                    ):
+                        raise ValueError(f"conflicting window posteriors for {name!r}")
+                priors[name], posterior[name] = values, source.params[name]
+        result = cls._from_plans(plans, priors, posterior)
+        result.exclude_sources = filtering_state.exclude_sources
+        result._selected_plans(perception, None)
+        return result
+
+    @classmethod
+    def _from_plans(cls, plans, priors, posteriors):
         if set(priors) != set(plans) or set(posteriors) != set(plans):
             raise ValueError("persistent priors and posteriors must name every learnable")
         priors = {name: {key: np.asarray(value).copy() for key, value in values.items()}
@@ -778,6 +820,7 @@ class Learnables:
         result._lock = RLock()
         result.plans = plans
         result._restricted = False
+        result.exclude_sources = frozenset()
         for values in priors.values():
             for value in values.values():
                 value.setflags(write=False)
