@@ -50,8 +50,6 @@ zero new goal types.
    `A` accumulates strictly on realized filter `observe()` evidence while `C`
    preserves Fig. 5 idempotent stage-on-plan, `reset_episode` commit and pending
    checkpoints across save/restore (comparing `A`-only, `C`-only and joint runs).
-4. Update `README.md`, `docs/ARCHITECTURE.md`, `docs/DERIVATIONS.md` and
-   `docs/LIMITATIONS.md`.
 
 ## Design & Guardrails
 

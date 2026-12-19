@@ -47,11 +47,10 @@ host-dispatch overhead.
    members, requiring zero new compilations after bucket warmup.
 4. Exercise exact-zero (`NEG`) sparse support, vacuous messages, masked
    observations and float32/float64 precision across mixed-status batches.
-5. Update `README.md`, `docs/ARCHITECTURE.md` and `docs/LIMITATIONS.md`.
 
 ## Design & Guardrails
 
-- `docs/ARCHITECTURE.md` **Runtime numerical or status invariant** (`colony.py`,
+- `docs/architecture/README.md` **Runtime numerical or status invariant** (`colony.py`,
   `compiled_iteration.py`, `exact_strategy.py`, `gfe_trust_region.py`,
   `mu3.py`). Freeze converged or failed members in-place via array masks
   (`jnp.where` / `jax.lax.while_loop`) while active neighbors continue, honoring

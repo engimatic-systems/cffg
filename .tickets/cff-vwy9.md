@@ -17,7 +17,7 @@ tags: [gamer-roadmap, arc-agi-3, plates, csp, stencils]
 Targets FGBench `fgb-pq43` and `fgb-bkh0`. Grid video games (64x64 ARC-AGI-3
 cellular, push, ray and symmetry rules) couple `cell[i, j]` to `cell[i+di,
 j+dj]` and use discrete counters/multiplexers; today compact `Plate`s require
-`expand_plates` for relative neighbor bonds (`S7`) and discrete arithmetic
+`expand_plates` for relative neighbor bonds and discrete arithmetic
 requires exponential `K^n` tables (`H4`).
 
 ## Acceptance Criteria

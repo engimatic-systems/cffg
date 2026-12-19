@@ -30,9 +30,6 @@ priors.
    from symbolic clauses, identify the true rule and latent win predicate in <=
    6 environment actions via action-conditioned predictive EIG, and transfer the
    `.cffgz` posterior law to a remixed Level 2 in <= 2 probes.
-3. Reconcile `README.md`, `docs/ARCHITECTURE.md`, `docs/DERIVATIONS.md` and
-   `docs/LIMITATIONS.md` (`H3`, `H4`, `H5`, `S1f`, `S6`, `S7`) with executable
-   claims.
 
 ## Design & Guardrails
 

@@ -17,7 +17,7 @@ tags: [gamer-roadmap, yomi-hustle, hybrid, interval, control]
 Targets FGBench `fgb-za4q` and advanced contact-regime variants of `fgb-ad2h`.
 Epic `cff-ic9i` explicitly excludes bilinear switching (`A_s x + B_s u` where
 discrete move/contact regime `s` changes continuous control/DI authority `B_s`),
-and `S1i` `recurrence_link` cannot plan across spatial box-threshold discrete
+and `recurrence_link` cannot plan across spatial box-threshold discrete
 triggers (`x in [lo, hi] -> hit/wall-splat`).
 
 ## Acceptance Criteria
@@ -27,7 +27,7 @@ triggers (`x in [lo, hi] -> hit/wall-splat`).
    to full regime-specific `[A_s, B_s, b_s, Q_s]` transitions under applied and
    planned controls `u_t`, propagating shared-subspace backward goal messages
    (`chgr-g6k8`) and `cgir-a7rb` action interval bounds.
-2. Derive (in `docs/DERIVATIONS.md`) and register a moment-matched spatial
+2. Derive (in `docs/derivations/`) and register a moment-matched spatial
    box-indicator gate coupling a Gaussian coordinate slice `x_t[idx]` to a
    binary/categorical event edge (`in_box` vs. `out_of_box`) via `cgir-d7lm`
    truncated-Gaussian cavity masses and moments, with explicit EP energy
@@ -45,7 +45,7 @@ triggers (`x in [lo, hi] -> hit/wall-splat`).
 - Target FGBench tickets: `fgb-za4q`, `fgb-ad2h`.
 - Change-path rows: **New factor or rule family**, **Learnable or checkpoint
   feature**, and **Runtime numerical or status invariant**
-  (`multiparent_gaussian.py`, `gaussian_learning.py`, `DERIVATIONS.md`).
+  (`multiparent_gaussian.py`, `gaussian_learning.py`, `docs/derivations/`).
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`,
   `single-instance/vmap` (`Colony`), and `current/legacy checkpoint` `.cffgz`
   bundles.

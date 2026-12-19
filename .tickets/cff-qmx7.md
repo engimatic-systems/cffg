@@ -17,8 +17,8 @@ tags: [gamer-roadmap, symbiont, axiom, plates, structure-learning]
 Targets FGBench `fgb-fjq4` (`fgb-a6rq`), `fgb-z107`, `fgb-bkh0` and `fgb-siyn`.
 AXIOM's gradient-free object-interaction learner
 (`src/cffg/experiments/axiom_*.py`, `car-zieb`) learns arcade mechanics in 10k
-frames but operates on standalone `MixedBank` arrays outside `Template` IR
-(`S6`); binding dormant-masked `ComponentBank` slots directly to plated
+frames but operates on standalone `MixedBank` arrays outside `Template` IR;
+binding dormant-masked `ComponentBank` slots directly to plated
 `Template` factors unifies fast object discovery with `Engine` planning.
 
 ## Acceptance Criteria

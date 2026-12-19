@@ -50,10 +50,6 @@ so revised beliefs can affect earlier actions and nonlinear approximations.
    and clipping baseline. Neither clipping nor a refusal satisfies this gate.
 4. Exercise connected 50- and 500-coordinate models. Report accuracy checks,
    iterations, wall time and storage separately from local site cost.
-5. Reduce `docs/LIMITATIONS.md` S1 and the exact-interval discussion to the
-   remaining restrictions. Reconcile README examples and support tables,
-   ARCHITECTURE, DERIVATIONS and public docstrings with executable evidence.
-   Keep approximation errors, unsupported compositions and D15 scope explicit.
 
 ## Design & Guardrails
 

@@ -43,11 +43,10 @@ controllers from safely reusing amortized or previous-tick message proposals.
    vacuous priors, float32/64 and $10\times$ state horizons—claiming
    stationarity rather than basin identity or global-optimum superiority on
    multi-basin nonlinear landscapes.
-5. Update `README.md`, `docs/ARCHITECTURE.md` and `docs/LIMITATIONS.md`.
 
 ## Design & Guardrails
 
-- `docs/ARCHITECTURE.md` **Runtime numerical or status invariant** and
+- `docs/architecture/README.md` **Runtime numerical or status invariant** and
   **Learnable or checkpoint feature** (`amortization.py`, `engine.py`,
   `gaussian_agent.py`, `run_results.py`). Never bypass stationarity checks or
   conceal a failed hint inside an unlabeled fallback.

@@ -16,7 +16,7 @@ tags: [gamer-roadmap, nethack, navigation, sparse, plates]
 
 Targets FGBench `fgb-siyn`, `fgb-lukq` and >300-room `fgb-nxwa` maps. A single
 21x79 NetHack floor has `K = 1,659` cells (`|U| * K^2 ~= 44M` floats per dense
-transition factor `H4`/`S7`), even though grid movement reaches at most `deg <=
+transition factor `H4`), even though grid movement reaches at most `deg <=
 10` neighbors (8 directions + stay + stairs) and monsters occupy a small active
 entity bank.
 
