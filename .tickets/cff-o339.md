@@ -1,8 +1,8 @@
 ---
 id: cff-o339
 status: in_progress
-deps: [cgir-01n4]
-links: []
+deps: [cgir-01n4, cff-grun]
+links: [cff-grun]
 created: 2026-12-16T07:02:22Z
 type: task
 priority: 2
@@ -51,3 +51,7 @@ What is already qualified? cia12-ibdi measured 431.397 s for 2,838 cases with fo
 Focused pilot at 69de1517 on M2 Max, Python 3.12.13, JAX 0.10.2. Ran gaussian_interval, mixture_rank, physical_mean_training and hybrid_engine with four loadfile workers. Identical 75 IDs passed each time. Wall seconds with JAX disk cache off / empty / warm were 115.466 / 101.544 / 71.827 at a 0.1 s threshold. All three partial reports were correctly rejected by validate_junit. One sample each, no suite estimate. Local data in ~/agent-share/cffg-suite-audit-69de1517/.
 
 Next measure full cold and warm gates with private local caching, comparing IDs, skips, dtype and mask ordering, memory and disk cost. Keep the 600 s target open. No cases moved. No test execution changes in this audit.
+
+**2026-12-19T09:12:29Z**
+
+cff-grun qualified an opt-in 10 ms JAX disk cache on 69de1517. Median wall time was 322 s warm against 770 s uncached. Both changed-revision trials passed under 464 s. Empty caches still needed 681–702 s. All default cases remain required. Use notes/benchmarks/jax-persistent-cache.md for commands, evidence and cache trust limits. Next decide adoption and bound disk growth, then address the cold deficit. Runner defaults and validation policy are unchanged.
