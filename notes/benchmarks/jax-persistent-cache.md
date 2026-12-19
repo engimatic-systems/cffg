@@ -5,9 +5,10 @@
 **Use a stable, private cache with a 10 ms threshold for repeated local tests.**
 Median dashboard time fell from 770 to 322 seconds. The same cache directory
 worked across worktrees and substantive edits. A first run with an empty
-cache still exceeded the 600-second goal. Runner defaults are unchanged.
+cache still exceeded the 600-second goal. These measurements predate the
+[bounded dashboard cache](../../docs/architecture/tooling-and-studio.md#dashboard-compilation-cache).
 
-## Opt in for one run
+## Reproduce the original experiment at `69de1517`
 
 Use the usual project environment with Studio installed for zero-skip parity.
 The ticket dashboard test also imports the live `~/agent-share/ticket_dashboard.py`.
@@ -27,8 +28,8 @@ stores compiled programs. It confers no validation credit on a later revision.
 Keep the location owner-only. Never share it with untrusted code or jobs.
 Use a fresh directory or disable caching when diagnosing compilation behavior.
 Disk use can grow across edits. The pinned environment lacks `filelock`,
-which JAX 0.10.2 requires for its optional size-based eviction. No dependency
-was added. A future default should address retention and trust boundaries.
+which JAX 0.10.2 requires for its optional size-based eviction. The later
+dashboard implementation uses a bounded SQLite database instead.
 
 ## Measurements
 

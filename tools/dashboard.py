@@ -16,6 +16,8 @@ After an existing default run:
   uv run python tools/dashboard.py --junitxml /tmp/cffg-tests.xml
 Standalone short run + refresh:
   uv run python tools/dashboard.py --run-suite
+Fresh compilation without reading or writing the persistent cache:
+  uv run python tools/dashboard.py --run-suite --no-jax-cache
 When a new test file appears, add it to EPIC_FILES.
 """
 
@@ -152,6 +154,7 @@ EPIC_FILES = {
         "test_bundle_resume.py",
         "test_dashboard.py",
         "test_suite_selection.py",
+        "test_suite_cache.py",
         "test_estimate.py",
         "test_studio.py",
         "test_plate_permutations.py",
@@ -276,7 +279,7 @@ def default_worker_count() -> int:
     return 4 if memory >= 64 * 1024**3 else 1
 
 
-def run_suite(workers: int | None = None) -> tuple[Path, int, float]:
+def run_suite(workers: int | None = None, *, cache: bool = True) -> tuple[Path, int, float]:
     """Run the default short suite; return its report, status, and wall time."""
     if workers is None:
         workers = default_worker_count()
@@ -285,11 +288,17 @@ def run_suite(workers: int | None = None) -> tuple[Path, int, float]:
     command = ["uv", "run", "pytest", "-q", "-m", SUITE_SELECTION]
     if workers > 1:
         command.extend(["-n", str(workers), "--dist", "loadfile", "--max-worker-restart", "0"])
+    env = os.environ.copy()
+    if cache:
+        env["CFFG_SUITE_CACHE"] = "1"
+    else:
+        env.pop("CFFG_SUITE_CACHE", None)
+        env["JAX_ENABLE_COMPILATION_CACHE"] = "false"
     with tempfile.NamedTemporaryFile(suffix=".xml", delete=False) as tmp:
         xml_path = Path(tmp.name)
     started = time.monotonic()
     result = subprocess.run(
-        [*command, f"--junitxml={xml_path}"], cwd=REPO
+        [*command, f"--junitxml={xml_path}"], cwd=REPO, env=env
     )
     return xml_path, result.returncode, time.monotonic() - started
 
@@ -690,7 +699,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="run the default short suite once, then render its report",
     )
     parser.add_argument("--workers", type=int, help="pytest workers for --run-suite (1 for serial)")
+    parser.add_argument(
+        "--no-jax-cache", action="store_true",
+        help="disable persistent JAX compilation caching for this suite run",
+    )
     args = parser.parse_args(argv)
+    if args.no_jax_cache and not args.run_suite:
+        parser.error("--no-jax-cache requires --run-suite")
     if args.workers is not None and (not args.run_suite or args.workers < 1):
         parser.error("--workers requires --run-suite and a positive count")
     return args
@@ -732,7 +747,7 @@ def main(argv: list[str] | None = None) -> None:
     wall_seconds = None
     if args.run_suite:
         workers = args.workers if args.workers is not None else default_worker_count()
-        generated_report, pytest_code, wall_seconds = run_suite(workers)
+        generated_report, pytest_code, wall_seconds = run_suite(workers, cache=not args.no_jax_cache)
         xml_path = generated_report
     else:
         xml_path = args.junitxml

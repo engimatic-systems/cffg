@@ -101,6 +101,10 @@ This project will span many context windows. The rule that makes that survivable
   size is unknown. Add `--workers 1` for the serial reference.
   Both modes require successful process exit and complete results for every
   selected test. A failed worker or incomplete collection fails the gate.
+- **Local JAX cache.** Dashboard runs share a private 2 GiB compilation cache
+  across trusted worktrees. Every selected test still executes. Use
+  `--no-jax-cache` for untrusted checkouts or to diagnose compilation issues.
+  See [cache settings](docs/architecture/tooling-and-studio.md#dashboard-compilation-cache).
 - **Wait for the suite process to exit.** Before launch, read only
   `latest.wall_seconds` and `suggested_wait_seconds` in
   `tools/test-suite-runtimes.json`. Announce the launch and wait budget once,

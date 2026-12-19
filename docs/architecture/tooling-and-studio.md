@@ -23,6 +23,33 @@ Property invariants apply across all tiers: interior edge entropies are never
 double-counted, log-space messages remain normalized, tree BP is exact, and tree VMP
 decreases BFE monotonically.
 
+## Dashboard compilation cache
+
+`uv run python tools/dashboard.py --run-suite` caches compiled JAX programs
+that take at least 10 ms to compile. All tests still run on each invocation.
+Direct pytest runs, imported JUnit reports and library consumers keep their
+existing settings. The runner leaves device selection and worker counts alone.
+
+| Setting | Behavior |
+|---|---|
+| macOS | Workers share `~/Library/Caches/cffg/jax-tests`. |
+| Linux, including NVIDIA hosts | Use `$XDG_CACHE_HOME/cffg/jax-tests` with an absolute cache root, otherwise `~/.cache/cffg/jax-tests`. |
+| Override | Set `JAX_COMPILATION_CACHE_DIR` to a private absolute local path. Keep it stable across worktrees. An unsafe or inaccessible location warns and disables persistence. |
+| Uncached | Pass `--no-jax-cache` or set `JAX_ENABLE_COMPILATION_CACHE=false`. Use a trusted runner and isolated environment for untrusted changes. |
+
+[JAX treats cache writers as trusted](https://docs.jax.dev/en/latest/persistent_compilation_cache.html).
+Only share a directory across trusted runs. Each process uses the same
+`executables.sqlite3` file, capped at 2 GiB including indexes and free pages.
+SQLite uses temporary rollback journals during writes. Independent XLA
+autotuning and kernel files are disabled for the managed cache.
+
+The test-only adapter in `tools/suite_cache.py` replaces the pinned JAX
+file store during pytest. JAX retains executable keys, verification and
+serialization. An indexed access time enables least-recently-used eviction
+without scanning all entries for each insert. Check the fresh-process reuse
+and invalidation test when upgrading JAX, which has no public store hook.
+See the [timing study](../../notes/benchmarks/jax-persistent-cache.md).
+
 ## Resource Estimator (`cffg.resource_analysis`)
 
 `resource_analysis` separates exact persistent `State` byte accounting from XLA compiler

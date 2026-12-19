@@ -199,9 +199,12 @@ def test_default_workers_respect_host_limits(
 @pytest.mark.parametrize("workers,expected", [(None, 4), (1, 1), (3, 3)])
 def test_runner_starts_one_default_selection(dashboard, monkeypatch, workers, expected):
     monkeypatch.setattr(dashboard, "default_worker_count", lambda: 4)
+    monkeypatch.setenv("JAX_PLATFORMS", "cuda,cpu")
     launches = []
 
     def run(command, *, cwd, **kwargs):
+        assert kwargs["env"]["CFFG_SUITE_CACHE"] == "1"
+        assert kwargs["env"]["JAX_PLATFORMS"] == "cuda,cpu"
         launches.append((command, cwd))
         return subprocess.CompletedProcess(command, 1)
 
@@ -221,14 +224,30 @@ def test_runner_starts_one_default_selection(dashboard, monkeypatch, workers, ex
     ["--run-suite", "--workers", "0"],
     ["--run-suite", "--workers", "-1"],
     ["--junitxml", "saved.xml", "--workers", "1"],
+    ["--junitxml", "saved.xml", "--no-jax-cache"],
 ])
-def test_cli_rejects_invalid_worker_options(dashboard, args):
+def test_cli_rejects_invalid_run_options(dashboard, args):
     with pytest.raises(SystemExit) as rejected:
         dashboard.parse_args(args)
     assert rejected.value.code == 2
 
 
-@pytest.mark.parametrize("worker_args,workers", [([], 4), (["--workers", "3"], 3)])
+def test_uncached_run_overrides_inherited_settings_for_the_child_only(dashboard, monkeypatch):
+    monkeypatch.setenv("CFFG_SUITE_CACHE", "1")
+    monkeypatch.setenv("JAX_ENABLE_COMPILATION_CACHE", "true")
+
+    def run(command, *, cwd, env):
+        assert "CFFG_SUITE_CACHE" not in env
+        assert env["JAX_ENABLE_COMPILATION_CACHE"] == "false"
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(dashboard.subprocess, "run", run)
+    report, _, _ = dashboard.run_suite(1, cache=False)
+    report.unlink()
+    assert os.environ["JAX_ENABLE_COMPILATION_CACHE"] == "true"
+
+
+@pytest.mark.parametrize("worker_args,workers", [([], 4), (["--workers", "3", "--no-jax-cache"], 3)])
 def test_run_suite_mode_runs_once_and_removes_its_temporary_report(
     dashboard, monkeypatch, tmp_path, worker_args, workers
 ):
@@ -237,7 +256,8 @@ def test_run_suite_mode_runs_once_and_removes_its_temporary_report(
     configure_publish(dashboard, monkeypatch, tmp_path, expected)
     calls = []
 
-    def run_once(workers):
+    def run_once(workers, *, cache):
+        assert cache == ("--no-jax-cache" not in worker_args)
         calls.append(workers)
         return report, 0, 123.25
 
@@ -367,7 +387,7 @@ def test_complete_failing_suite_renders_red_and_exits_nonzero(
     configure_publish(dashboard, monkeypatch, tmp_path, {"test_alpha.py"})
     args = ["--junitxml", str(report)]
     if run_suite:
-        monkeypatch.setattr(dashboard, "run_suite", lambda workers: (report, 1, 4.0))
+        monkeypatch.setattr(dashboard, "run_suite", lambda workers, **kw: (report, 1, 4.0))
         args = ["--run-suite", "--workers", "1"]
     with pytest.raises(SystemExit, match="1 failing test"):
         dashboard.main(args)
@@ -389,7 +409,7 @@ def test_runner_rejects_a_report_inconsistent_with_the_launch(
     report = valid_report(tmp_path, workers=recorded_workers)
     configure_publish(dashboard, monkeypatch, tmp_path, {"test_alpha.py", "test_beta.py"})
     dashboard.OUT.write_text("previous dashboard")
-    monkeypatch.setattr(dashboard, "run_suite", lambda workers: (report, code, 12.0))
+    monkeypatch.setattr(dashboard, "run_suite", lambda workers, **kw: (report, code, 12.0))
     with pytest.raises(SystemExit):
         dashboard.main(["--run-suite", "--workers", "4"])
     assert dashboard.OUT.read_text() == "previous dashboard"
