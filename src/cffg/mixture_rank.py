@@ -9,6 +9,7 @@ import numpy as np
 from cffg import gauss, mixg
 from cffg.execution.transport import _gauss_rows
 from cffg.gaussian_components import _rank_evidence, backward_projection
+from cffg.mixture_subspace import common_subspace
 
 
 class BackwardStatus(IntEnum):
@@ -40,7 +41,6 @@ def _with_linear_term(eta, matrix, evidence):
 
 def classify(precision, selector, matrices, observed, present, noise_precision=None, eta=None):
     """An informative output can induce a constant likelihood on the input."""
-    width = matrices.shape[-1]
     identity = jnp.eye(precision.shape[-1], dtype=precision.dtype)
     if noise_precision is None:
         noise_precision = jnp.broadcast_to(identity, (len(selector), *identity.shape))
@@ -53,10 +53,11 @@ def classify(precision, selector, matrices, observed, present, noise_precision=N
     _, linear, evidence = jax.vmap(backward_projection, (None, None, 0, 0, None))(
         eta, source, matrices, noise_precision, proper,
     )
-    preserved = (evidence.rank == width).all() | (observed & (support.sum() == 1))
+    space = common_subspace(evidence, support)
+    preserved = space.common | (observed & (support.sum() == 1))
     status = jnp.where(preserved, BackwardStatus.PRESERVED, BackwardStatus.DROPPED_INFORMATION)
     status = jnp.where((evidence.rank == 0).all(), BackwardStatus.CONSTANT, status)
-    status = jnp.where(evidence.resolved.all(), status, BackwardStatus.UNRESOLVED_RANK)
+    status = jnp.where(space.resolved, status, BackwardStatus.UNRESOLVED_RANK)
     augmented = jax.vmap(_with_linear_term)(linear, matrices, evidence)
     extra = (augmented.rank > evidence.rank).any()
     status = jnp.where(~proper & extra, BackwardStatus.DROPPED_LINEAR_TERM, status)

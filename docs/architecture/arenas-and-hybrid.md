@@ -74,8 +74,10 @@ discrete selector slot. Direct `DATA` outputs use point observations and absolut
 densities. Missing rows integrate to one, preserve the forward predictive and supply zero
 emission counts. Outgoing Gaussian messages collapse mixtures via moment matching with
 direction-dependent weights (rebuilding per-component scales on backward collapse), while
-selector messages and held-belief node energies are exact, yielding a lower-bound BFE
-(`tests/test_mixg.py`).
+selector messages and held-belief node energies are exact. At fixed moments the Gaussian
+increases the edge entropy correction by the KL divergence from the mixture. The total
+BFE can fall on either side of negative log evidence
+(`tests/test_mixg.py`, `tests/test_mixture_rank.py`).
 
 - **Collapse & rank guards**: `mixg._collapse` (`CollapseResult`) masks exact-zero
   components before moment arithmetic, limits vacuous fallback to non-normalizable initial

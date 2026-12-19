@@ -1,9 +1,4 @@
-"""Plain numeric PCGym seed-1 model and an independent declared-rule oracle.
-
-The scalar goals leave backward mixture components improper. Their documented
-vacuous fallback makes this fixture a forward collapsed filter, not an exact
-long-horizon smoother. The oracle below intentionally exposes that limitation.
-"""
+"""PCGym seed-1 model and an independent observation-space ledger oracle."""
 
 from typing import NamedTuple
 
@@ -93,54 +88,88 @@ def _expected_nll(mean, covariance, target, noise):
                  + np.trace(np.linalg.solve(noise, covariance)))
 
 
+def _suffixes(arrays, observations):
+    """Represent future evidence by noisy observations in its row space.
+
+    Shared invertible dynamics make the projected mass identical for each
+    translated component. Only the habit weights enter the backward moments.
+    """
+    from scipy.linalg import block_diag
+
+    a, q, b, w = (arrays[k] for k in ("A", "Q", "b", "habit"))
+    assert np.all(a == a[0]) and np.all(q == q[0]) and np.linalg.det(a[0]) != 0
+    row, y, noise = np.empty((0, 2)), np.empty(0), np.empty((0, 0))
+    suffix = []
+    for i in range(len(observations), 0, -1):
+        row = np.vstack((arrays["C"], row))
+        y = np.concatenate((observations[f"g{i}"], y))
+        noise = block_diag(arrays["R"], noise)
+        suffix.append((row, y, noise))
+        projected = row @ a[0]
+        innovation = noise + row @ q[0] @ row.T
+        # The final reading has one row. Earlier pairs span both coordinates.
+        basis = np.linalg.qr(projected.T, mode="reduced")[0]
+        design = projected @ basis
+        cross = np.linalg.solve(innovation, design).T
+        cov = np.linalg.inv(cross @ design)
+        centers = (y - b @ row.T) @ cross.T @ cov.T
+        y = w @ centers
+        noise = cov + (centers - y).T @ (w[:, None] * (centers - y))
+        row = basis.T
+    return suffix[::-1], (row, y, noise)
+
+
+def _condition(mean, covariance, row, target, noise):
+    innovation = noise + row @ covariance @ row.T
+    gain = np.linalg.solve(innovation, row @ covariance).T
+    return mean + gain @ (target - row @ mean), covariance - gain @ row @ covariance
+
+
 def declared_rule_reference(arrays, observations):
-    """NumPy moments and local Bethe terms; no production inference/math calls."""
+    """Independent Gaussian conditioning and explicit node and edge entropies."""
     arrays = {name: np.asarray(value, np.float64) for name, value in arrays.items()}
-    mean, covariance = arrays["m0"].copy(), arrays["P0"].copy()
-    means, covariances, regimes = [mean], [covariance], []
+    mean, covariance = arrays["m0"], arrays["P0"]
+    means, covariances, regimes = [], [], []
     weights, c, r = arrays["habit"], arrays["C"], arrays["R"]
+    weights = weights / weights.sum()
+    arrays["habit"] = weights
     support = weights > 0
     log_weights = np.full(3, -np.inf)
     log_weights[support] = np.log(weights[support])
-    # Prior's -H term cancels its degree-two variable entropy correction.
-    energy = _expected_nll(mean, covariance, arrays["m0"], arrays["P0"])
-    for index in range(1, len(observations) + 1):
-        target = np.asarray(observations[f"g{index}"], np.float64)
-        component_mean, component_cov, scores, node_terms = [], [], [], []
-        for matrix, offset, noise in zip(arrays["A"], arrays["b"], arrays["Q"]):
-            predicted_mean = matrix @ mean + offset
-            predicted_cov = noise + matrix @ covariance @ matrix.T
-            component_mean.append(predicted_mean)
-            component_cov.append(predicted_cov)
-            innovation = r + c @ predicted_cov @ c.T
-            scores.append(-_expected_nll(c @ predicted_mean, np.zeros_like(r), target, innovation))
-            joint_mean = np.concatenate((mean, predicted_mean))
-            joint_cov = np.block([[covariance, covariance @ matrix.T],
-                                  [matrix @ covariance, predicted_cov]])
-            h = np.concatenate((np.zeros_like(c), c), axis=1)
-            gain = np.linalg.solve(innovation, h @ joint_cov).T
-            joint_mean = joint_mean + gain @ (target - h @ joint_mean)
-            joint_cov = joint_cov - gain @ h @ joint_cov
-            residual = np.concatenate((-matrix, np.eye(2)), axis=1)
-            node_terms.append(_expected_nll(residual @ joint_mean,
-                                            residual @ joint_cov @ residual.T, offset, noise)
-                              - _entropy(joint_cov))
-        log_rho = log_weights + scores
-        log_rho -= logsumexp(log_rho)
-        rho = np.exp(log_rho)
+    suffixes, prior_evidence = _suffixes(arrays, observations)
+    m0, p0 = _condition(mean, covariance, *prior_evidence)
+    means.append(m0)
+    covariances.append(p0)
+    # The prior node and initial edge entropy cancel at the same belief.
+    energy = _expected_nll(m0, p0, mean, covariance)
+    for i, (row, y, noise) in enumerate(suffixes, 1):
+        components, scores, node_terms = [], [], []
+        for a, b, q in zip(arrays["A"], arrays["b"], arrays["Q"]):
+            mu, cov = a @ mean + b, q + a @ covariance @ a.T
+            components.append((mu, cov))
+            innovation = noise + row @ cov @ row.T
+            scores.append(-_expected_nll(row @ mu, np.zeros_like(noise), y, innovation))
+            joint = np.block([[covariance, covariance @ a.T], [a @ covariance, cov]])
+            h = np.hstack((np.zeros_like(row), row))
+            m, p = _condition(np.r_[mean, mu], joint, h, y, noise)
+            residual = np.hstack((-a, np.eye(2)))
+            node_terms.append(_expected_nll(residual @ m, residual @ p @ residual.T, b, q)
+                              - _entropy(p))
+        logs = log_weights + scores
+        logs -= logsumexp(logs)
+        rho = np.exp(logs)
         regimes.append(rho)
-        energy += rho @ node_terms + rho[support] @ (log_rho[support] - log_weights[support])
-        predicted_mean = weights @ np.asarray(component_mean)
-        predicted_cov = sum(weight * (cov + np.outer(mu - predicted_mean, mu - predicted_mean))
-                            for weight, mu, cov in zip(weights, component_mean, component_cov))
-        gain = np.linalg.solve(r + c @ predicted_cov @ c.T, c @ predicted_cov).T
-        mean = predicted_mean + gain @ (target - c @ predicted_mean)
-        covariance = predicted_cov - gain @ c @ predicted_cov
-        means.append(mean)
-        covariances.append(covariance)
-        energy += _expected_nll(c @ mean, c @ covariance @ c.T, target, r)
-        if index < len(observations):
-            # Degree-three state: two entropy corrections minus emission H.
-            energy += _entropy(covariance)
+        energy += rho @ node_terms + rho[support] @ (logs[support] - log_weights[support])
+        pred = sum(w * m for w, (m, _) in zip(weights, components))
+        spread = sum(w * (p + np.outer(m - pred, m - pred))
+                     for w, (m, p) in zip(weights, components))
+        m, p = _condition(pred, spread, row, y, noise)
+        means.append(m)
+        covariances.append(p)
+        target = observations[f"g{i}"]
+        mean, covariance = _condition(pred, spread, c, target, r)
+        energy += _expected_nll(c @ m, c @ p @ c.T, target, r)
+        if i < len(observations):
+            energy += _entropy(p)
     return PlanningReference(np.asarray(regimes), np.asarray(means), np.asarray(covariances),
                              float(energy))

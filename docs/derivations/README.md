@@ -18,7 +18,7 @@ These derivations specify the message rules, free-energy terms, outer solvers, i
 |---|---|---|---|---|
 | **D1 / D1a** | Dynamics curiosity & changing transitions | `transition_mixture` (`P_SUBSTITUTION`), reset hazard | Exact next-step Dirichlet KL; optimistic latent-state bound | [D01-dynamics-curiosity.md](D01-dynamics-curiosity.md) |
 | **D2** | Exponential-family natural-parameter contract | `gamma`, `beta`, `poisson_obs`, `bernoulli_obs` | Exact conjugate tree messages & Bethe free energy | [D02-exponential-family-contract.md](D02-exponential-family-contract.md) |
-| **D3** | Gaussian mixtures, collapse rules & partial-goal chains | `gaussian_mixture(_linear)`, `Engine.plan_hybrid` | Assumed-density moment match (lower-bounds mixture BFE) | [D03-gaussian-mixtures.md](D03-gaussian-mixtures.md) |
+| **D3** | Gaussian mixtures, collapse rules & partial-goal chains | `gaussian_mixture(_linear)`, `Engine.plan_hybrid` | Assumed-density moment match with no general evidence bound | [D03-gaussian-mixtures.md](D03-gaussian-mixtures.md) |
 | **D4** | Gaussian conjugate learning & precision VMP | `NIW`, `MNIW`, `SquareRootMNIW`, `gaussian_prec` | Exact mean-field VFE (`gaussian_prec`); between-trial EM rollover | [D04-gaussian-conjugate-learning.md](D04-gaussian-conjugate-learning.md) |
 | **D5** | Hybrid GFE epistemics & LGSSM policy-independence | Hybrid `P_SUBSTITUTION`, discrete regime channel | Theorem (LGSSM constant) + bounded regime-channel GFE | [D05-hybrid-gfe-epistemics.md](D05-hybrid-gfe-epistemics.md) |
 | **D6a** | In-graph VMP Dirichlet parameter edges & ledger | `dirichlet` + `MEAN_FIELD` likelihood | Exact naive mean-field VFE | [D06a-vmp-dirichlet-edges.md](D06a-vmp-dirichlet-edges.md) |

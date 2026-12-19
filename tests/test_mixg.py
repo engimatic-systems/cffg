@@ -1,6 +1,6 @@
 """Hybrid mixture rules (cffg.mixg) vs DERIVATIONS.md D3: K=1 degeneracy to
 the plain Gaussian rules, 1-D quadrature oracles for every message and the
-node energy, the backward weight trap, the ledger bound direction, f32."""
+node energy, the backward weight trap, the edge entropy correction, f32."""
 
 import jax.numpy as jnp
 import numpy as np
@@ -191,9 +191,11 @@ def test_node_energy_matches_quadrature():
 
 
 def test_collapsed_entropy_upper_bounds_mixture_entropy():
-    """The ledger's one approximation (D3.1.3): the Gaussian matched to the
-    mixture's moments has entropy >= the mixture's — so interior-edge +H
-    terms are over-estimates and the reported BFE is a lower bound."""
+    """At fixed moments, the Gaussian maximizes the interior-edge +H term.
+
+    The total ledger has no general evidence bound because the projected
+    edge can differ from the marginal of the local mixture belief (D3.2).
+    """
     e_f, l_f = (np.asarray(v)[0] for v in mixg.mixlin_forward(ETA_I, LAM_I, MU_E, A2, B2, W2))
     var = 1.0 / l_f[0, 0]
     h_gauss = 0.5 * (1.0 + np.log(2 * np.pi * var))

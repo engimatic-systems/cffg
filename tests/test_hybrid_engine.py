@@ -546,3 +546,103 @@ def test_hybrid_glyphs_and_diagram(viz_gallery):
     d = derive(t)
     assert d.nodes["mix"].glyph == "𝒩MA"
     viz_gallery(t, tag="gaussian_mixture_linear switching node")
+
+
+def scaled_sensor(scale):
+    t, arrays = mixlin_template(di=3, do=2)
+    t.ports["yout"] = PortSpec("yout", "y", PortRole.DATA)
+    arrays.update(mx=np.zeros(3), Vx=np.eye(3), b=np.zeros((2, 2)), V=np.tile(np.eye(2), (2, 1, 1)),
+                  A=np.array([np.eye(2, 3), [[scale, 1., 0.], [scale, 0., 0.]]]))
+    return t, arrays
+
+
+@pytest.mark.parametrize("x64,scale", [(False, 1e6), (True, 1e16)])
+def test_scaled_sensor_retains_predictive_noise(x64, scale):
+    # In output coordinates the scaled covariance is s² 11ᵀ + diag(2,1).
+    # Expand the determinant and quadratic before rounding those two sums.
+    det = 3 * scale**2 + 2
+    log_mass = -np.log(2 * np.pi) - .5 * np.array([
+        np.log(4.) + 2.5, np.log(det) + (scale**2 + 9) / det,
+    ])
+    expected = np.exp(log_mass - np.logaddexp.reduce(log_mass))
+    with jax.enable_x64(x64):
+        t, arrays = scaled_sensor(scale)
+        previous = None
+        for order in ([0, 1], [1, 0]):
+            model = dict(arrays, A=arrays["A"][order])
+            engine = Engine(compile_template(t, arrays=model))
+            initial = engine.bind_data(engine.init_state(), {"yout": [1., 2.]})
+            state = engine.run(initial, 40, tol=1e-5).require_converged()
+            stats = engine.gaussian_node_stats(state)["mix"]
+            tol = 128 * np.finfo(state.g_eta.dtype).eps
+            np.testing.assert_allclose(stats["log_evidence"], log_mass[order], atol=tol, rtol=tol)
+            np.testing.assert_allclose(stats["responsibility"], expected[order], rtol=tol)
+            np.testing.assert_allclose(engine.marginals(state)["s"], expected[order], rtol=tol)
+            current = (*engine.gaussian_marginal(state, "x"), engine.bfe(state))
+            if previous is not None:
+                for actual, reference in zip(current, previous, strict=True):
+                    np.testing.assert_allclose(actual, reference, rtol=tol, atol=tol)
+            previous = current
+
+
+@pytest.mark.slow
+def test_scaled_sensor_permutations_in_one_flooding_batch():
+    from cffg.colony import Colony
+
+    with jax.enable_x64(False):
+        t, arrays = scaled_sensor(1e6)
+        colony = Colony(schedule="flood")
+        observations = {"yout": [1., 2.]}
+        first = colony.spawn(t, arrays, observations=observations)
+        second = colony.spawn(t, dict(arrays, A=arrays["A"][::-1]), observations=observations)
+        results = colony.run(40, tol=1e-5)
+        engine, = colony.engines.values()
+        for member, scaled_index in ((first, 1), (second, 0)):
+            state = results[member].require_converged()
+            mean, _ = engine.gaussian_marginal(state, "x")
+            np.testing.assert_allclose(mean, [.5, 1., 0.], atol=128 * np.finfo(np.float32).eps)
+            np.testing.assert_allclose(engine.marginals(state)["s"][scaled_index],
+                                       3.41157605e-6, rtol=128 * np.finfo(np.float32).eps)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("x64,scale", [(False, 1e3), (True, 1e8)])
+@pytest.mark.parametrize("schedule", ["auto", "flood"])
+def test_rotated_range_preserves_the_shared_likelihood_only(x64, scale, schedule):
+    from cffg import RunStatus
+
+    t, arrays = mixlin_template(di=2, do=2)
+    t.variables["reading"] = VariableSpec("reading", dim=1)
+    t.ports = {"reading": PortSpec("reading", "reading", PortRole.DATA)}
+    t.factors["sensor"] = FactorSpec(
+        "sensor", "gaussian_linear", {"in": "y", "out": "reading"},
+        param_blobs={"matrix": "C", "offset": "zero", "cov": "R"},
+    )
+    t.blobs.update(_blobs("C", "zero", "R"))
+    u = np.array([scale, 1.])
+    arrays.update(mx=np.zeros(2), Vx=np.eye(2), A=np.tile(np.eye(2), (2, 1, 1)),
+                  b=np.zeros((2, 2)), V=np.tile(np.eye(2), (2, 1, 1)),
+                  C=u[None], zero=np.zeros(1), R=np.ones((1, 1)))
+
+    def run():
+        engine = Engine(compile_template(t, arrays=arrays), schedule=schedule)
+        state = engine.bind_data(engine.init_state(), {"reading": [1.]})
+        return engine, engine.run(state, 40, tol=1e-5)
+
+    with jax.enable_x64(x64):
+        engine, result = run()
+        mean, covariance = engine.gaussian_marginal(result.require_converged(), "x")
+        # Identical transitions reduce to one Gaussian with observation
+        # variance from the prior, independent process noise and sensor.
+        variance = 1 + 2 * (u @ u)
+        tol = 128 * np.finfo(result.state.g_eta.dtype).eps
+        np.testing.assert_allclose(mean, u / variance, rtol=tol)
+        np.testing.assert_allclose(covariance, np.eye(2) - np.outer(u, u) / variance, rtol=tol)
+        expected = .5 * (np.log(2 * np.pi * variance) + 1 / variance)
+        np.testing.assert_allclose(result.free_energies[-1], expected, atol=tol, rtol=tol)
+
+        arrays["A"][1, 1, 1] = 2.
+        _, incompatible = run()
+        assert incompatible.status is RunStatus.UNSUPPORTED
+        assert incompatible.failure.factor == "mix"
+        assert incompatible.failure.reason == "dropped_information"

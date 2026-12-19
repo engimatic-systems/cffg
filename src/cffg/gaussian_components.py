@@ -187,6 +187,10 @@ def _partial_backward_jvp(primals, tangents):
 
 def backward_component(eta_o, precision_o, matrix, offset, noise_precision):
     """Check the generating factor's input rank, not its rounded Gram matrix."""
+    return backward_with_evidence(eta_o, precision_o, matrix, offset, noise_precision)[0]
+
+
+def backward_with_evidence(eta_o, precision_o, matrix, offset, noise_precision):
     # A rounded outer product can admit a Cholesky factor despite a flat axis.
     proper_output = gauss._resolved_precision(precision_o)
     system = noise_precision + precision_o
@@ -217,7 +221,7 @@ def backward_component(eta_o, precision_o, matrix, offset, noise_precision):
         & (~proper_output | covariance_valid)
         & jnp.where(normalizable, gauss._pd_ok(precision), True)
     )
-    return GaussianComponent(eta, precision, normalizable, valid)
+    return GaussianComponent(eta, precision, normalizable, valid), evidence
 
 
 def _distinct_diagonal(matrix):
