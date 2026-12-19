@@ -16,8 +16,8 @@ tags: [gamer-roadmap, nethack, symbiont, hierarchy, csp]
 Gamer-roadmap frontier epic targeting FGBench `fgb-lukq` / `fgb-ip9y`
 (`fgb-mzz5`) and `fgb-siyn` (BOSS 2: full 50-floor NetHack NLE ascension).
 Removes the three engine walls blocking 30,000-turn roguelikes (`alldifferent`
-`n, K <= 10` cap `S1f`, fixed-clock `Hierarchy` `S3`, and dense `O(K^2)` floor
-transitions `H4`/`S7`) alongside an async surprise-gated Symbiont loop.
+`n, K <= 10` cap, fixed-clock `Hierarchy`, and dense `O(K^2)` floor
+transitions `H4`) alongside an async surprise-gated Symbiont loop.
 
 ## Acceptance Criteria
 
@@ -30,8 +30,6 @@ transitions `H4`/`S7`) alongside an async surprise-gated Symbiont loop.
    mock/LLM planner on <2% of turns, retain calibrated 26-potion bipartite
    posteriors across 10 floor `.cffgz` transitions, and verify
    checkpoint/restart parity.
-3. Update `README.md`, `docs/ARCHITECTURE.md`, `docs/DERIVATIONS.md` and
-   `docs/LIMITATIONS.md` (`S1f`, `S3`, `S7`).
 
 ## Design & Guardrails
 

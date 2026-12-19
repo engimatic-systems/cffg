@@ -40,7 +40,6 @@ reference inside one bidirectional `Template`.
 4. Prove finite-horizon hybrid multi-rate active inference (one slow context
    driving $K$ fast continuous/hybrid steps and variable-driven preferences via
    `cff-toie` and `cff-0a1g`) inside a single bidirectional `Template`.
-5. Update `README.md`, `docs/ARCHITECTURE.md` and `docs/LIMITATIONS.md`.
 
 ## Design & Guardrails
 

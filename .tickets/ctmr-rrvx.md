@@ -41,13 +41,13 @@ that the returned joint assignment attains the tree optimum (cff-wbhu).
    and contradictory evidence, independent batched members, restored models
    and the reduced max tree in ContingentPlanner. Check tied commitments
    against joint policy enumeration, retaining sum-mode branch probabilities.
-5. Separate fixed-point status from optimality in public results, metadata,
-   README, ARCHITECTURE, DERIVATIONS and LIMITATIONS. Loops and heuristic
-   DELTA hardening earn no global certificate from stationarity alone.
+5. Separate fixed-point status from optimality in public results and metadata.
+   Loops and heuristic DELTA hardening earn no global certificate from
+   stationarity alone.
 
 ## Design & Guardrails
 
-- docs/ARCHITECTURE.md **Runtime numerical or status invariant**. Check
+- `docs/architecture/README.md` **Runtime numerical or status invariant**. Check
   exact_strategy.py, iteration.py, compiled_iteration.py, run_results.py,
   Engine and ledger.py. Cover conditioned forests, two_pass, mixed, flood,
   host/JIT and single/vmap. Validate current inputs after every rebind.

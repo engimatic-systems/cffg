@@ -40,15 +40,12 @@ chain planner and general graph inference serve different workflows.
 4. Qualify exact and paired planning within their published domains. Surface
    eligibility changes after learning, including the 13-step case in
    chgr-jy7r. Keep planner scores distinct from ordinary inference BFE.
-5. Narrow docs/LIMITATIONS.md S1d and Studio scope to the remaining limits.
-   Align README examples, docs/ARCHITECTURE.md, docs/DERIVATIONS.md and
-   public docstrings with measured errors and executable tests.
 
 ## Design & Guardrails
 
 - Five implementation children gate delivery. Research chgr-jy7r and
   chgr-vm5m can proceed independently. Neither requires shipping a new solver.
   Contingent policy search and interval factors remain separate work.
-- Follow the child change paths in docs/ARCHITECTURE.md for rule, runtime,
+- Follow the child change paths in `docs/architecture/README.md` for rule, runtime,
   learning, checkpoint and Studio changes. Compare applicable host/JIT,
   flooding/scheduled, single/batched and restored execution in both dtypes.

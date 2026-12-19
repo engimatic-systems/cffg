@@ -40,11 +40,9 @@ of 0.354145. Unknown `parameter_uncertainty` on obs1 silently selects fixed A.
 ## Design & Guardrails
 
 - Follow **New IR field** for existing declaration semantics in
-  `docs/ARCHITECTURE.md`. Check `core/validate.py`, JSON/hash and scoping,
+  `docs/architecture/README.md`. Check `core/validate.py`, JSON/hash and scoping,
   `specialized/discovery.py` before consumption and packing/assembly
   (cff-edoz). Preserve serializer scope. No new transition estimator.
 - Host admission precedes JIT, flood/scheduled and single/vmap execution.
   Runtime kernels, incoming messages and current/legacy checkpoints are N/A.
-- Extend `tests/test_constraint_details.py` and `tests/test_mu3.py`. Document
-  legal combinations in README and the ARCHITECTURE constraint inventory.
-  Clarify observation-only mu3 and transition limits in LIMITATIONS S1c and S2.
+- Extend `tests/test_constraint_details.py` and `tests/test_mu3.py`.
