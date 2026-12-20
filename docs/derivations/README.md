@@ -8,7 +8,7 @@ Every derivation document follows a uniform three-part structure:
 3. **Scope & Executable Anchors** — exact validity boundaries and test oracles verifying the mathematics in float32 and float64.
 
 > [!NOTE]
-> Identifier `D10` was retired during early recurrence exploration (a whole-model trajectory candidate superseded by local region analysis); `D1` through `D20` below form the complete derivation set.
+> Identifier `D10` was retired during early recurrence exploration (a whole-model trajectory candidate superseded by local region analysis); `D1` through `D21` below form the complete derivation set.
 
 ## Shipped Engine Rules & Planners
 
@@ -36,6 +36,7 @@ These derivations specify the message rules, free-energy terms, outer solvers, i
 | **D17** | Contingent categorical policy trees & causal search | `ContingentPlanner`, `ContingentSearch` | Exact causal policy-tree expected preference loss | [D17-contingent-policy-trees.md](D17-contingent-policy-trees.md) |
 | **D19** | Multi-parent categorical conditionals | `noisy_max`, `additive_logit` | `noisy_max` exact on trees; `additive_logit` Hölder upper bound | [D19-multiparent-categorical.md](D19-multiparent-categorical.md) |
 | **D20** | Multi-parent affine Gaussian conditionals & mixtures | `gaussian_affine`, `gaussian_affine_mixture` | `gaussian_affine` exact on trees; mixture uses D3 moment projection | [D20-multiparent-gaussian-affine.md](D20-multiparent-gaussian-affine.md) |
+| **D21** | Conditional tree MAP traceback | `Engine.decode` | Exact minimization of stored log factors on forests | [D21-tree-map.md](D21-tree-map.md) |
 
 ## Research & Boundary Analyses
 

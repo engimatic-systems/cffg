@@ -1,6 +1,6 @@
 ---
 id: ctmr-yxun
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-13T05:01:32Z
@@ -52,3 +52,13 @@ decoding on max-product forests with deterministic conditional traceback.
 - Exercise two_pass, mixed and forced flood, host/JIT and single/vmap.
   Keep per-state choices isolated across members and parameter updates.
   Rebuild from current bundles. Legacy checkpoint fields are N/A.
+
+## Notes
+
+**2026-12-20T04:38:49Z**
+
+Research question — can the current arena support independent traceback? Yes. Group and constraint scatter slots give incidence. Live registered potentials support dense rows, while subset/count reductions and table rows keep hard constraints compact. Preserve native support before exact addition and condition equality components on hard DATA. Sources include kernel_runtime.py, ledger.py and observed_hubs.py. High confidence from code inspection.
+
+**2026-12-20T04:41:11Z**
+
+Conditional traceback uses exact sums of stored log values, live support, subset and count DP. 15 focused checks passed plus the opt-in 1000-step Viterbi case. Warm host all-different arities 3/6/9 took 0.48/2.94/44.52 ms with 7209/31628/228985 peak traced Python bytes. Next comes independent certification.

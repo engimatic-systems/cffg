@@ -432,10 +432,11 @@ def test_f32_smoke_alldifferent():
         jax.config.update("jax_enable_x64", was)
 
 
-def test_100_variable_chain_vs_viterbi_dp():
+@pytest.mark.parametrize("n", [100, pytest.param(1000, marks=pytest.mark.slow)])
+def test_100_variable_chain_vs_viterbi_dp(n):
     """A length-100 categorical/matrix_cat chain at max mode decodes to the same
     path as a plain numpy Viterbi DP (scale case, tree, exact)."""
-    n, K = 100, 4
+    K = 4
     rng = np.random.default_rng(3)
     d0 = rng.dirichlet(np.ones(K))
     Ts = [rng.uniform(0.1, 1.0, (K, K)) for _ in range(n - 1)]
@@ -456,7 +457,8 @@ def test_100_variable_chain_vs_viterbi_dp():
     result = eng.run(eng.init_state(), 2 * n, tol=1e-12, harden_last=0)
     assert result.status is RunStatus.CONVERGED
     st = result.state
-    dec = [eng.decode(st)[f"z{i}"] for i in range(n)]
+    assignment = eng.decode(st)
+    dec = [assignment[f"z{i}"] for i in range(n)]
 
     # numpy Viterbi in log space
     logd = np.log(d0)
@@ -607,3 +609,48 @@ def test_mean_field_is_not_an_infeasibility_proof(schedule):
         state = csp.clamp_edge(engine, state, edges["factor", "left", role], 0)
     impossible = csp.decimate(engine, state, backtrack=True, max_nodes=1)
     assert impossible.status is csp.DecimationStatus.INFEASIBLE_PROVEN
+
+
+@pytest.mark.parametrize("kind", ["alldifferent", "exactly_k", "at_most_k", "table"])
+@pytest.mark.parametrize("schedule", ["auto", "flood"])
+def test_tied_constraint_traceback(kind, schedule):
+    k = 3 if kind == "alldifferent" else 2
+    params = {} if k == 3 else ({"table": "v"} if kind == "table" else {"k": "v"})
+    node = FactorSpec("c", kind, {f"x{i}": f"x{i}" for i in range(3)}, param_blobs=params)
+    t, arrays = priors_plus_constraints(3, k, np.full((3, k), 1/k), node,
+                                        {"v": BlobRef("v", "v")} if params else None)
+    if params:
+        arrays["v"] = np.array([[1, 0, 0], [0, 1, 0]]) if kind == "table" else np.array(1)
+    engine = Engine(compile_template(t, arrays=arrays, semiring="max"), schedule=schedule)
+    result = engine.run(engine.init_state(), 20, tol=1e-6)
+    labels = engine.decode(result.require_converged())
+    assert engine.objective(result.state) == pytest.approx(3 * np.log(k))
+    if kind == "alldifferent":
+        assert sorted(labels.values()) == [0, 1, 2]
+    elif kind != "at_most_k":
+        assert sum(labels.values()) == 1
+    else:
+        assert sum(labels.values()) <= 1
+
+
+def opposing_tree(diagonal=.1, *, near=False, schedule="auto"):
+    t = Template("opposing", variables={key: VariableSpec(key, 2) for key in "xy"})
+    t.factors = {"a": _cat("a", "x", "prior"), "b": _cat("b", "y", "prior"),
+                 "m": FactorSpec("m", "matrix_cat", {"in": "x", "out": "y"}, param_blobs={"matrix": "m"})}
+    t.blobs = {name: BlobRef(name, name) for name in ("m", "prior")}
+    w = np.float32(.9) if near else 1 - diagonal
+    z = np.nextafter(w, np.float32(1)) if near else w
+    arrays = {"m": np.array([[1-z, w], [z, 1-w]]), "prior": np.full(2, .5)}
+    return Engine(compile_template(t, arrays=arrays, semiring="max"), schedule=schedule)
+
+
+@pytest.mark.parametrize("diagonal,near", [(.1, False), (0., False), (.1, True)])
+def test_opposing_conditional_traceback(diagonal, near):
+    import jax
+    with jax.enable_x64(not near):
+        engine = opposing_tree(diagonal, near=near)
+        state = engine.run(engine.init_state(), 10, tol=1e-6).require_converged()
+        assert engine.decode(state) == {"x": 0, "y": 1}
+        assert engine.objective(state) == pytest.approx(-np.log(.25 * (1-diagonal)))
+        for q in engine.marginals(state).values():
+            np.testing.assert_allclose(q, [.5, .5], atol=1e-6)

@@ -203,9 +203,7 @@ def test_max_semiring_two_pass_matches_flooding_decode():
     exact = hmm_engine("auto", semiring="max")
     flood = hmm_engine("flood", semiring="max")
     assert exact.schedule.kind == "two_pass"
-    # A tie-free observation sequence: exact MAP ties make the per-edge
-    # argmax decode inconsistent (objective +inf) under EITHER schedule,
-    # which is the documented max-product limitation, not a scheduling one.
+    # Keep the original tie-free schedule control alongside tied traceback cases.
     obs = [int(v) for v in np.random.default_rng(0).integers(0, M, size=T)]
     ports = {f"chain/t{t}/sense": obs[t] for t in range(T)}
     res = exact.run(exact.bind_data(exact.init_state(), ports), 1, tol=1e-12)
