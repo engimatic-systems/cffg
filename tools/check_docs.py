@@ -256,12 +256,12 @@ def check_quickstart_and_vocabularies(repo: Path = REPO) -> list[str]:
             errors.append(f"docs/CAPABILITIES.md missing ConstraintKind `{constraint.value}`")
 
     expected_facades = {
-        "facade-cffg": cffg.__all__,
-        "facade-core": cffg.core.__all__,
-        "facade-models": cffg.models.__all__,
-        "facade-viz": cffg.viz.__all__,
+        "facade-cffg": ("cffg", cffg.__all__),
+        "facade-core": ("cffg.core", cffg.core.__all__),
+        "facade-models": ("cffg.models", cffg.models.__all__),
+        "facade-viz": ("cffg.viz", cffg.viz.__all__),
     }
-    for marker, runtime_exports in expected_facades.items():
+    for marker, (mod_label, runtime_exports) in expected_facades.items():
         try:
             documented = _symbols(cap_text, marker)
             if documented != list(runtime_exports):
@@ -270,7 +270,68 @@ def check_quickstart_and_vocabularies(repo: Path = REPO) -> list[str]:
                 )
         except ValueError as exc:
             errors.append(f"docs/CAPABILITIES.md: {exc}")
+        summary_match = re.search(
+            rf"<summary><code>{re.escape(mod_label)}</code>[^<]*\((\d+)\)</summary>",
+            cap_text,
+        )
+        if not summary_match:
+            errors.append(f"docs/CAPABILITIES.md missing <summary> export count for `{mod_label}`")
+        elif int(summary_match.group(1)) != len(runtime_exports):
+            errors.append(
+                f"docs/CAPABILITIES.md `{mod_label}` <summary> count ({summary_match.group(1)}) "
+                f"!= runtime export count ({len(runtime_exports)})"
+            )
 
+    return errors
+
+
+def check_derivation_headers(repo: Path = REPO) -> list[str]:
+    errors: list[str] = []
+    deriv_dir = repo / "docs" / "derivations"
+    if not deriv_dir.is_dir():
+        return errors
+
+    for path in sorted(deriv_dir.glob("D*.md")):
+        rel = path.relative_to(repo).as_posix()
+        text = path.read_text()
+        preamble = re.split(r"^##\s+", text, maxsplit=1, flags=re.MULTILINE)[0]
+        if "[← Back to Derivations Index](README.md)" not in preamble:
+            errors.append(f"{rel}: missing '[← Back to Derivations Index](README.md)' header link")
+        if "| Field | Summary |" not in preamble:
+            errors.append(f"{rel}: missing '| Field | Summary |' metadata summary table above first ## section")
+    return errors
+
+
+def check_architecture_headings(repo: Path = REPO) -> list[str]:
+    errors: list[str] = []
+    arch_dir = repo / "docs" / "architecture"
+    if not arch_dir.is_dir():
+        return errors
+
+    terminal_h2 = {"## Dependency and Interchange Policy"}
+    for path in sorted(arch_dir.glob("*.md")):
+        rel = path.relative_to(repo).as_posix()
+        seen_h2 = False
+        current_h2 = ""
+        in_fence = False
+        for lineno, line in enumerate(path.read_text().splitlines(), start=1):
+            if line.lstrip().startswith(("```", "~~~")):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            if line.startswith("## "):
+                seen_h2 = True
+                current_h2 = line.strip()
+            elif re.match(r"^#{3,6}\s+", line):
+                if not seen_h2:
+                    errors.append(
+                        f"{rel}:{lineno}: orphan subsection {line.strip()!r} appears before the first ## section"
+                    )
+                elif current_h2 in terminal_h2:
+                    errors.append(
+                        f"{rel}:{lineno}: subsection {line.strip()!r} appended under terminal section {current_h2!r}"
+                    )
     return errors
 
 
@@ -352,6 +413,8 @@ def run_all_checks(repo: Path = REPO) -> list[str]:
     errors.extend(check_links_and_examples(repo))
     if (repo / "README.md").is_file() and (repo / "docs" / "CAPABILITIES.md").is_file():
         errors.extend(check_quickstart_and_vocabularies(repo))
+    errors.extend(check_derivation_headers(repo))
+    errors.extend(check_architecture_headings(repo))
     errors.extend(check_open_ticket_badges(repo))
     errors.extend(check_open_ticket_doc_paths(repo))
     errors.extend(check_svg_assets(repo))
