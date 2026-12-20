@@ -1,13 +1,13 @@
 """The dashboard stores compiled programs only. Every test still runs."""
 
-from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+import multiprocessing
 import os
 from pathlib import Path
 import sqlite3
 import subprocess
 import sys
 from textwrap import dedent
-from threading import Barrier
 
 import pytest
 
@@ -65,25 +65,47 @@ def test_size_limit_and_recency_survive_reopening(tmp_path):
     assert sum(p.stat().st_size for p in tmp_path.iterdir()) <= limit
 
 
+def test_hit_survives_a_recency_index_split_at_capacity(tmp_path):
+    # Fill several index leaves, then reopen with no room for another page.
+    database = tmp_path / "executables.sqlite3"
+    with closing(ExecutableCache(tmp_path, max_size=2**21)) as cache:
+        for i in range(1000):
+            cache.put(str(i), i.to_bytes(1024))
+    limit = database.stat().st_size
+    with closing(sqlite3.connect(database)) as db:
+        assert db.execute("PRAGMA freelist_count").fetchone() == (0,)
+    with closing(ExecutableCache(tmp_path, max_size=limit)) as cache:
+        for i in range(1000):
+            assert cache.get(str(i)) == i.to_bytes(1024)
+    assert database.stat().st_size <= limit
+
+
+def _write_cache_entries(path, limit, ready, worker):
+    with closing(ExecutableCache(path, max_size=limit)) as cache:
+        for step in range(30):
+            ready.wait()
+            key = f"{worker}-{step}"
+            data = key.encode() * 1000
+            cache.put(key, data)
+            # Four new entries fit. No worker can start the next batch yet.
+            assert cache.get(key) == data
+
+
 def test_workers_share_one_storage_limit(tmp_path):
     limit = 128 * 1024
-    ready = Barrier(4, timeout=15)
-
-    def write(worker):
-        cache = ExecutableCache(tmp_path, max_size=limit)
-        try:
-            for step in range(30):
-                ready.wait()
-                key = f"{worker}-{step}"
-                data = key.encode() * 1000
-                cache.put(key, data)
-                # Four new entries fit. No worker can start the next batch yet.
-                assert cache.get(key) == data
-        finally:
-            cache.close()
-
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(write, range(4)))
+    context = multiprocessing.get_context("spawn")
+    ready = context.Barrier(4, timeout=15)
+    workers = [
+        context.Process(target=_write_cache_entries, args=(tmp_path, limit, ready, i))
+        for i in range(4)
+    ]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join()
+    assert all(worker.exitcode == 0 for worker in workers)
+    with closing(sqlite3.connect(tmp_path / "executables.sqlite3")) as db:
+        assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     assert 0 < sum(p.stat().st_size for p in tmp_path.iterdir()) <= limit
 
 

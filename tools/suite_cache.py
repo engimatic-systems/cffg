@@ -63,11 +63,18 @@ class ExecutableCache:
         db.execute("CREATE INDEX IF NOT EXISTS recent ON entries(used)")
 
     def get(self, key: str) -> bytes | None:
-        with self._lock, self._db as db:
-            row = db.execute("SELECT data FROM entries WHERE key = ?", (key,)).fetchone()
+        with self._lock:
+            row = self._db.execute("SELECT data FROM entries WHERE key = ?", (key,)).fetchone()
             if row is None:
                 return None
-            db.execute("UPDATE entries SET used = ? WHERE key = ?", (time.time_ns(), key))
+            try:
+                with self._db as db:
+                    db.execute("UPDATE entries SET used = ? WHERE key = ?", (time.time_ns(), key))
+            except sqlite3.OperationalError as error:
+                # Splitting the recency index can need another page. Keep the hit
+                # with its old timestamp if the database is already full.
+                if error.sqlite_errorcode != sqlite3.SQLITE_FULL:
+                    raise
             return row[0]
 
     def put(self, key: str, value: bytes) -> None:
