@@ -75,3 +75,7 @@ Where are the qualification inputs? Archived 50 matched H15 windows under ~/agen
 **2026-12-20T04:54:13Z**
 
 The asymmetric two-order control, connected 50/500 tests, QMC lift/withholding tests and archived H2 replay passed. H15 frozen failed at 100 cold but converged at 137 of 256, or 57 total with staged limits. Cold adaptive converged in 91. See notes/benchmarks/interval-ep.md for the full moment, evidence and entropy comparisons. The distinct 50-window study and D15 cap decision remain cdr-k4ny.
+
+**2026-12-20T05:08:55Z**
+
+The final Wave 0 dashboard at b516d25f passed all 3,915 short tests in 328.464 seconds with four workers. The previous run exposed a missing batched MAP certificate. The Colony fix is included in the preceding tree MAP change. The archived H15 comparison covers one window. See cdr-k4ny for broader validation.
