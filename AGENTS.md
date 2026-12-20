@@ -46,14 +46,7 @@ git pull --ff-only origin "$BASE_BRANCH"
    `engimatic-systems/cffg` on both reads and writes, including PR lookup and
    creation. When a skill requires connector-first access, make that call once;
    after this known repository-specific 404, do not retry it or infer that the
-   repository is absent. Fall back immediately to `gh`. `gh auth status` reports
-   not-logged-in on this machine, but a PAT (user coopwilliams) lives in
-   `~/.git-credentials`. Prefix `gh` commands with, in the same shell call
-   (exports don't persist between calls):
-
-   ```sh
-   export GH_TOKEN=$(printf "protocol=https\nhost=github.com\n" | git credential fill | sed -n 's/^password=//p')
-   ```
+   repository is absent. Fall back immediately to `gh`.
 
 6. **Side research goes to sub-agents.** Delegate background reading under
    **Sub-agent research protocol** below. Do not read whole papers into the
