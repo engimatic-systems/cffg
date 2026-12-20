@@ -570,10 +570,7 @@ class Engine:
                 f"hardening for {len(self.arena.delta_pairs)} DELTA-constrained edge(s).",
                 UserWarning, stacklevel=2,
             )
-        if n_iters and self.arena.semiring == "max" and self._has_zero_support(state):
-            from cffg.tree_map import refresh_support
-
-            state = refresh_support(self, state)
+        state = self._prepare_message_support(state, n_iters)
         if self._can_run_exact(n_iters, damp, harden_last):
             return self._run_exact(state, tol)
         if n_iters and damp == 0 and not harden_last:
@@ -635,13 +632,20 @@ class Engine:
             mu3_log_normalizers=log_normalizers,
             mu3_statuses=mu3_statuses,
         )
-        return self._finalize_messages(result)
+        return self._finalize_messages(result, zero_budget=n_iters == 0)
 
-    def _finalize_messages(self, result):
+    def _prepare_message_support(self, state, n_iters):
+        if n_iters and self.arena.semiring == "max" and self._has_zero_support(state):
+            from cffg.tree_map import refresh_support
+
+            return refresh_support(self, state)
+        return state
+
+    def _finalize_messages(self, result, *, zero_budget=False):
         if self.arena.semiring == "max":
             from cffg.tree_map import certify_result
 
-            return certify_result(self, result)
+            return certify_result(self, result, zero_budget=zero_budget)
         return run_results.check_mixtures(self.arena, result)
 
     def _checked_objective(self, state):

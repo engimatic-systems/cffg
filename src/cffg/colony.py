@@ -336,13 +336,14 @@ class Colony:
                         state, n_iters, tol=tol, damp=damp, harden_last=hard
                     )
                 continue
+            states = [engine._prepare_message_support(state, n_iters) for state in states]
             outcomes = controller_for(engine).run_batch(
                 states, n_iters=n_iters, damp=damp, tol=tol,
                 harden_last=hard,
             )
             for iid, outcome in zip(iids, outcomes, strict=True):
                 result = run_results.finalize_iteration(outcome, factor_names=engine._failure_names)
-                staged[iid] = engine._finalize_messages(result)
+                staged[iid] = engine._finalize_messages(result, zero_budget=n_iters == 0)
 
         ordered = {iid: staged[iid] for iid in self.instances}
         for iid, result in ordered.items():

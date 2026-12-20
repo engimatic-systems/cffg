@@ -1,6 +1,6 @@
 ---
 id: ctmr-rrvx
-status: closed
+status: in_progress
 deps: [ctmr-tlet, ctmr-yxun]
 links: []
 created: 2026-12-13T05:01:32Z
@@ -66,3 +66,11 @@ Can incoming normalization erase a gap? The D21 unnormalized reduction avoids of
 **2026-12-20T05:03:02Z**
 
 The integrated dashboard caught a missing MAP certificate on a divergent vmapped Colony member. Route batched iteration results through the same Engine finalizer as scalar and exact runs. All four terminal failure checks passed in both precisions, followed by 29 Colony checks.
+
+**2026-12-20T16:48:45Z**
+
+PR #340 review asks for shared scalar and batched recovery of stale inferred support after rebinding, truthful zero-sweep status and tied policy enumeration. Check a feasible flip alongside an unchanged member and truly empty support in float32 and float64. A zero budget must leave messages untouched and reject require_converged even with an optimal witness. No new numerical rule or factor expansion.
+
+**2026-12-20T16:51:59Z**
+
+Reproduced both failures in float32 and float64. Scalar and vmapped runs now share per-member support preparation. With no sweeps a feasible rebound retains its state and reports iteration_budget. A later collapse of message support reports empty_message_support without discrediting an optimal assignment. Truly contradictory evidence stays infeasible.
