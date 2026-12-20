@@ -92,6 +92,16 @@ def energy_within(fe, previous, controls):
     return jnp.isfinite(fe) & jnp.isfinite(previous) & (inside | unbounded)
 
 
+def resolve_hardening(n_iters: int, harden_last: int | None, has_delta: bool) -> int:
+    """Validate requested sweep counts even when the model has no DELTA edges."""
+    if harden_last is None:
+        return n_iters // 2 if has_delta else 0
+    if (not isinstance(harden_last, (int, np.integer)) or isinstance(harden_last, bool)
+            or not 0 <= harden_last <= n_iters):
+        raise ValueError("harden_last must be between 0 and n_iters (integer)")
+    return int(harden_last) if has_delta else 0
+
+
 def validate_damping(damp):
     """Reject frozen or extrapolating sweeps before any solver prepares state."""
     if not 0 <= damp < 1:

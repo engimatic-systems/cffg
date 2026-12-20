@@ -161,7 +161,7 @@ def test_exact_colony_preserves_failed_input_and_solves_healthy_peer(failure):
     assert actual[healthy].iterations == 1
 
 
-def test_real_delta_phases_and_colony_full_hardening_remain_distinct(monkeypatch):
+def test_real_delta_phases_and_explicit_colony_full_hardening(monkeypatch):
     template = unit_categorical([ConstraintSpec(ConstraintKind.DELTA, "x")])
     arrays = {"p": np.array([0.2, 0.3, 0.5])}
     engine = Engine(compile_template(template, arrays=arrays))
@@ -187,7 +187,42 @@ def test_real_delta_phases_and_colony_full_hardening_remain_distinct(monkeypatch
     for size in (1, 2):
         colony = Colony()
         ids = [colony.spawn(template, arrays) for _ in range(size)]
-        for result in colony.run(6).values():
+        for result in colony.run(6, harden_last=6).values():
             assert_result_equal(result, engine.run(state, 6, harden_last=6))
         for iid in ids:
             np.testing.assert_array_equal(colony.marginals(iid)["x"], [0.0, 0.0, 1.0])
+
+
+@pytest.mark.parametrize("x64, diagonal", [(True, 1.), (False, .95)])
+def test_coupled_delta_members_follow_engine(x64, diagonal):
+    template = Template("coupled")
+    arrays = {"p": np.array([.6, .4]), "q": np.array([.3, .7]),
+              "m": np.array([[diagonal, 1-diagonal], [1-diagonal, diagonal]])}
+    template.blobs = {k: BlobRef(k, k + ".npy") for k in arrays}
+    for name, prior in zip("xy", "pq"):
+        template.variables[name] = VariableSpec(name, 2)
+        template.factors[prior] = FactorSpec(prior, "categorical", {"out": name}, param_blobs={"statistic": prior})
+        template.constraints.append(ConstraintSpec(ConstraintKind.DELTA, name))
+    template.factors["m"] = FactorSpec("m", "matrix_cat", {"in": "x", "out": "y"}, param_blobs={"matrix": "m"})
+    with jax.enable_x64(x64):
+        colony = Colony()
+        ids = [colony.spawn(template, arrays) for _ in range(20)]
+        engine = next(iter(colony.engines.values()))
+        initial = engine.init_state()
+        for invalid in (-1, 21, .5):
+            with pytest.raises(ValueError, match="harden_last"):
+                colony.run(20, harden_last=invalid)
+        for budget, hard in [(20, None), (1, None), (6, 0), (6, 3), (6, 6)]:
+            for iid in ids:
+                colony.instances[iid].state = initial
+            reference = engine.run(initial, budget, tol=1e-6, harden_last=hard)
+            results = colony.run(budget, tol=1e-6, harden_last=hard)
+            for result in results.values():
+                assert result.status is reference.status
+                assert result.iterations == reference.iterations
+                np.testing.assert_allclose(result.free_energies, reference.free_energies, rtol=1e-5)
+                np.testing.assert_allclose(result.state.messages, reference.state.messages, atol=1e-6)
+            if budget == 20:
+                assert reference.status is RunStatus.CONVERGED
+                for belief in colony.marginals(ids[0]).values():
+                    np.testing.assert_array_equal(belief, [0., 1.])

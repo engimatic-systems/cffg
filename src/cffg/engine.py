@@ -67,7 +67,7 @@ from cffg.execution.transport import _disc_rows as _disc_rows  # noqa: PLC0414
 from cffg.execution.transport import _gauss_rows as _gauss_rows  # noqa: PLC0414
 from cffg.execution.transport import _obs_rows as _obs_rows  # noqa: PLC0414
 from cffg.compiled_iteration import controller_for
-from cffg.iteration_tolerance import validate_damping
+from cffg.iteration_tolerance import resolve_hardening, validate_damping
 from cffg.iteration import (
     IterationPolicy, IterationServices, allows_initial_undefined_energy, run_iterations,
 )
@@ -544,10 +544,7 @@ class Engine:
                 "outer_solver must be 'auto', 'trust_region', 'compiled_trust_region', or 'picard'"
             )
         self._require_mu3_ready(state)
-        if harden_last is None:
-            harden_last = n_iters // 2 if len(self.arena.delta_pairs) else 0
-        if not 0 <= harden_last <= n_iters:
-            raise ValueError("harden_last must be between 0 and n_iters")
+        harden_last = resolve_hardening(n_iters, harden_last, len(self.arena.delta_pairs) > 0)
         if lint and harden_last == 0 and len(self.arena.delta_pairs):
             import warnings
 
@@ -556,8 +553,6 @@ class Engine:
                 f"hardening for {len(self.arena.delta_pairs)} DELTA-constrained edge(s).",
                 UserWarning, stacklevel=2,
             )
-        if not len(self.arena.delta_pairs):
-            harden_last = 0
         if self._can_run_exact(n_iters, damp, harden_last):
             return self._run_exact(state, tol)
         if n_iters and damp == 0 and not harden_last:

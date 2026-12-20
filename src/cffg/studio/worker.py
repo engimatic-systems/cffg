@@ -15,6 +15,7 @@ import jax
 import numpy as np
 
 from cffg import Engine, compile_template
+from cffg.iteration_tolerance import resolve_hardening
 from cffg.core.gaussian_agent import GaussianPlanSpec, HybridPlanSpec
 from .observations import contract, portable_observations, random_observations, validate_tape
 from .jobs import write
@@ -155,8 +156,11 @@ def work(folder):
             }
         )
         return
-    emit("phase", message="Observations bound", **provenance)
     n = spec["iterations"]
+    delta_edges = len(engine.arena.delta_pairs)
+    hard = resolve_hardening(n, 0 if kind == "trace" else None, delta_edges > 0)
+    provenance.update(harden_last=hard, delta_edges=delta_edges)
+    emit("phase", message="Observations bound", **provenance)
 
     def evaluate(budget):
         tic = time.perf_counter()
@@ -164,7 +168,7 @@ def work(folder):
         if spec.get("outer_solver", "auto") != "auto" or spec.get("fallback_solvers"):
             options.update(outer_solver=spec["outer_solver"],
                            fallback_solvers=tuple(spec.get("fallback_solvers", ())))
-        res = engine.run(state, budget, tol=spec["tolerance"], harden_last=0, **options)
+        res = engine.run(state, budget, tol=spec["tolerance"], harden_last=hard, **options)
         jax.block_until_ready(res.state)
         return res, (time.perf_counter() - tic) * 1000
 

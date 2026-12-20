@@ -216,7 +216,7 @@ def compare_candidates(candidates: Sequence[Candidate], fit: Partition, heldout:
                 singles[iid] = engine.run(state, n_iters, tol=tol, harden_last=n_iters)
             else:
                 colony.instances[iid].state = state
-        results = singles if colony is None else colony.run(n_iters, tol=tol)
+        results = singles if colony is None else colony.run(n_iters, tol=tol, harden_last=n_iters)
         for iid, result in results.items():
             row = ready[iid][0]
             row.evaluation_events.append(_record(artifact, index, result))

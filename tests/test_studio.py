@@ -599,3 +599,38 @@ def test_discrete_agent_axis_mapping_and_unknown_factor_are_atomic():
     with pytest.raises(ValueError, match="unmapped factor"):
         _cycle(copy, "z0")
     np.testing.assert_array_equal(copy.arrays["A"], doc.arrays["A"])
+
+
+def run_worker(folder, doc, kind, **options):
+    import json
+    from cffg.studio.jobs import write
+    from cffg.studio.worker import work
+
+    folder.mkdir()
+    (folder / "model.cffgz").write_bytes(doc.bundle())
+    write(folder / "request.json", dict(kind=kind, seed=1, iterations=20, repetitions=1,
+                                        tolerance=1e-5, **options))
+    write(folder / "control.json", dict(mode="run", steps=0))
+    work(folder)
+    return json.loads((folder / "result.json").read_text())
+
+
+def test_worker_delta_policy_and_soft_trace(tmp_path):
+    from test_agent_spec import _two_block_builder
+    from cffg import Engine, compile_template
+    from cffg.core import ConstraintKind, ConstraintSpec
+
+    t, a = _two_block_builder(past=0, steps=1, cards=(2, 2))
+    a["habit"] = np.array([.6, .4])
+    t.constraints.append(ConstraintSpec(ConstraintKind.DELTA, "choice"))
+    doc = Document(t, a)
+    engine = Engine(compile_template(t, arrays=a))
+    for kind in ("run", "profile", "trace"):
+        result = run_worker(tmp_path / kind, doc, kind)
+        hard = 0 if kind == "trace" else 10
+        reference = engine.run(engine.init_state(), 20, tol=1e-5, harden_last=hard)
+        assert result["harden_last"] == hard and result["delta_edges"] == 1
+        assert result["status"] == reference.status.value
+        assert result["iterations"] == reference.iterations
+        np.testing.assert_allclose(result["free_energies"], reference.free_energies)
+        np.testing.assert_allclose(result["beliefs"]["choice"], engine.marginals(reference.state)["choice"])
