@@ -51,6 +51,7 @@ print(engine.bfe(state), engine.objective_contract)
 - **Batch or clear observations in one call:** `engine.bind_data(state, {"y0": val, "y1": None})`. Omitted ports keep prior bindings; `None` clears evidence.
 - **Swap same-shape parameters without recompiling:** `state = set_params(engine, state, {"A": new_A})`.
 - **Pre-reserve capacity for online graph edits:** `engine = Engine.from_template(template, arrays=arrays, reserve=True)` (or pass an explicit `CapacitySpec`) buckets message/factor tables geometrically to avoid XLA retracing across small structural edits.
+- **Undamped returned-state verification:** Iterative runs (`0 <= damp < 1`) always verify an undamped sweep at the candidate state before reporting `RunStatus.CONVERGED`.
 
 ### Interpreting `bfe(state)`, `fe_breakdown(state)` & `eig(...)`
 

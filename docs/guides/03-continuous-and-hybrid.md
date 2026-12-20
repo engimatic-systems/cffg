@@ -45,15 +45,15 @@ Hybrid graphs combine `gaussian_mixture(_linear)` moment collapse ([D3](../deriv
 | Workflow | Entry Point | Notes |
 |---|---|---|
 | **Build & infer an rSLDS** | `cffg.models.rslds(...)` | Supports `RecurrenceTree.decision_list(K)`, `.balanced(K)`, or custom `Gate` trees + `RecurrenceOwners` tying |
-| **Fit rSLDS from observations** | `cffg.models.fit_rslds(...)` | Fully masked `np.ma` rows advance the dynamics without emission evidence. Partial vector masks raise. Check inner and outer status separately. |
-| **Select a planner** | `engine.plan(state, action_edges=["a0"])` | Read `action_marginals`, `free_energy`, `status`, `solver_dispatch` and `evidence_bound`. Exact enumeration gives negative log evidence. Paired inference gives a variational upper bound. |
-| **Plan toward partial Gaussian goals** | `engine.plan_hybrid(state, mode="auto")` | Ordinary BP supports shared rank-1 likelihoods. The planner enumerates exact paths ($\le 64$) or solves width-$2..4$ action cliques (`clique_width=3`) |
-| **Closed-loop rolling control** | `RollingAgent.from_gaussian_bundles(plan_path, filter_path)` | Pairs `GaussianPlanSpec`/`GaussianFilterSpec` or `HybridPlanSpec`/`HybridFilterSpec` via `propose(goals)` → plant → `observe(applied, reading, tick=decision.tick)` |
+| **Fit rSLDS from observations** | `cffg.models.fit_rslds(...)` | Fully masked `np.ma` rows advance dynamics without emission evidence (partial vector masks raise); check inner and outer run statuses separately. |
+| **Unified planning dispatch** | `engine.plan(state, action_edges=["a0"])` | Routes eligible switching chains to `plan_hybrid` (`evidence_bound="exact"` or `"upper"`) and other graphs to `Engine.run` (`evidence_bound=None`), returning `PlanResult` with `action_marginals`, `free_energy`, `status`, and `solver_dispatch`. |
+| **Plan toward partial Gaussian goals** | `engine.plan_hybrid(state, mode="auto")` | Consumes live `Learnables.write` points, Gaussian `DATA`, and normalized BFE preferences (`<= 64` paths enumerate; wider shared-dynamics chains solve width-$2..4$ cliques). `Engine.run` propagates shared backward subspaces and returns `RunStatus.UNSUPPORTED` if a stationary mixture drops informative directions. |
+| **Closed-loop rolling control** | `RollingAgent.from_gaussian_bundles(plan_path, filter_path)` | Pairs `GaussianPlanSpec`/`GaussianFilterSpec` or `HybridPlanSpec`/`HybridFilterSpec` (plus optional hidden-sensor `RegimeSpec`). Selector chains default to `planner="auto"`, tagging `decision.planner` and `decision.objective` (pass `planner="bp"` for v2/v3 hybrid checkpoints). |
 
 > [!IMPORTANT]
 > Additive-control linear-Gaussian models have policy-independent epistemic terms ([D5](../derivations/D05-hybrid-gfe-epistemics.md)). Express curiosity in continuous systems through discrete regime or mode selectors on `gaussian_mixture*` nodes.
 
-Runnable scripts: [examples/hybrid_rslds.py](../../examples/hybrid_rslds.py) · [examples/hybrid_control.py](../../examples/hybrid_control.py).
+Runnable scripts: [examples/hybrid_rslds.py](../../examples/hybrid_rslds.py) · [examples/hybrid_control.py](../../examples/hybrid_control.py) · [examples/adaptive_robot.py](../../examples/adaptive_robot.py).
 
 ---
 
@@ -68,8 +68,8 @@ from cffg import MeanImplementation, register_mean_function
 |---|---|---|
 | **Nonlinear Gaussian (`gaussian_nonlinear`)** | `FunctionSpec`, `register_mean_function`, `moment_matching(factor, role, MomentProjection.GAUSSIAN)` | Positive-definite noise; Taylor or sigma-point adaptive root ([D13](../derivations/D13-adaptive-nonlinear-gaussian.md)). CPU Taylor chains auto-accelerate via `directed_chain_certified`. |
 | **Dense neural MLP means** | `neural_mean`, `initialize_neural_parameters`, `FixedPointDifferentiator` | Portable MLP `FunctionSpec`; implicit differentiation through certified adaptive roots ([D14](../derivations/D14-implicit-fixed-point-derivatives.md)). |
-| **Rolling interval EP** | [Two-window example](../../examples/rolling_interval.py) with `RollingAgent.from_gaussian_bundles` | Send finite ordered pairs or `None` per range port. A successful proposal reads the tilted mean. Filter the applied command, including any external adjustment. |
-| **Hard Gaussian actuator bounds** | `BoundedChainRegion` (CPU Taylor chain) or `BoundedGaussianPlan` (frozen joint) | Truncated-Gaussian moment & box-FE evaluation for 1–2 correlated action coordinates ([D15](../derivations/D15-bounded-actuator-planning.md); multi-step in-graph EP in Wave 0 `cgir-*`). |
+| **In-graph Gaussian interval EP** | `gaussian_interval`, `gaussian_box`, `gaussian_range`, `Engine.interval_command(result, edge, indices)` | Coupled scalar EP bounds, uniform box goals, and `[low, high]` / `None` range ports ([D15a](../derivations/D15a-gaussian-interval-ep.md)); `interval_command` verifies tilted-mean consistency and Studio accepts JSON range bindings like `{"forecast": [0.4, 1.0]}`. |
+| **Frozen-block actuator bounds** | `BoundedChainRegion` (CPU Taylor chain) or `BoundedGaussianPlan` (frozen joint) | Exact truncated-Gaussian moments & box FE for 1–2 correlated action coordinates on a closed Gaussian block ([D15](../derivations/D15-bounded-actuator-planning.md)). |
 | **Exact zero-noise piecewise activations** | `VariableSpec(..., interval_dim=d, interval_capacity=C)`, `interval_potential`, `interval_activation` | Exact sum-product on interval-only forests (`IntervalMessage`, `interval_marginals`, `interval_ledger`; [D13a](../derivations/D13a-exact-interval-activations.md)). |
 
-Runnable scripts: [examples/nonlinear_gaussian.py](../../examples/nonlinear_gaussian.py) · [examples/cstr_planning.py](../../examples/cstr_planning.py) · [examples/bounded_coolant.py](../../examples/bounded_coolant.py) · [examples/physical_mean_training.py](../../examples/physical_mean_training.py).
+Runnable scripts: [examples/nonlinear_gaussian.py](../../examples/nonlinear_gaussian.py) · [examples/cstr_planning.py](../../examples/cstr_planning.py) · [examples/bounded_coolant.py](../../examples/bounded_coolant.py) · [examples/gaussian_interval.py](../../examples/gaussian_interval.py) · [examples/rolling_interval.py](../../examples/rolling_interval.py) · [examples/physical_mean_training.py](../../examples/physical_mean_training.py).

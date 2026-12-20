@@ -16,7 +16,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 | **Linear-Gaussian (`gaussian`, `gaussian_linear`, `gaussian_affine`)** | ✅ | ✅ named motor DATA, aligned shared parameters | ✅ NIW / MNIW including affine | ✅ BFE including permuted full command edges (⛔ GFE: [D5](derivations/D05-hybrid-gfe-epistemics.md)) | ✅ | ✅ | Exact Kalman/RTS moments & $-\log p(y)$ on trees |
 | **Affine selector effects (`gaussian_affine_mixture`)** | ✅ | ⛔ | ✅ central MNIW / square-root MNIW | 〰️ projected BFE | ✅ BP | 〰️ bundle round trip | Central regression uses [D20](derivations/D20-multiparent-gaussian-affine.md) projected moments |
 | **Scalar exponential family (`gamma`, `beta`, Poisson/Bernoulli obs)** | ✅ | ⛔ | ✅ Gamma, Beta and Gamma precision | ⛔ | ✅ | ✅ | Exact conjugate natural-parameter tree BFE ([D2](derivations/D02-exponential-family-contract.md)) |
-| **Hybrid mixtures & rSLDS (`gaussian_mixture*`, `recurrence_link`)** | ✅ (`plan` dispatch and `plan_hybrid` with live points and Gaussian BFE goals, shared subspaces, direct mixture `DATA`) | ✅ live selectors, hidden IMM or mean field | ✅ comp-NIW/MNIW, PG, full-row rSLDS masks | 〰️ leaf GFE / 🚧 interior (`cff-toie`) | ✅ BP / 〰️ GFE | ✅ explicit chain planning | Moment-matched mixtures without an evidence bound ([D3](derivations/D03-gaussian-mixtures.md)) + PG/JJ bound ([D8](derivations/D08-polya-gamma-recurrence.md), [D9](derivations/D09-structured-categorical-recurrence.md)) |
+| **Hybrid mixtures & rSLDS (`gaussian_mixture*`, `recurrence_link`)** | ✅ (`plan`, `plan_hybrid`, shared subspaces, mixture `DATA`) | ✅ live selectors, hidden IMM or mean field | ✅ comp-NIW/MNIW, PG, full-row rSLDS masks | 〰️ leaf GFE / 🚧 interior (`cff-toie`) | ✅ BP / 〰️ GFE | ✅ explicit chain planning | Moment-matched mixtures without an evidence bound ([D3](derivations/D03-gaussian-mixtures.md)) + PG/JJ bound ([D8](derivations/D08-polya-gamma-recurrence.md), [D9](derivations/D09-structured-categorical-recurrence.md)) |
 | **Nonlinear & neural Gaussian (`gaussian_nonlinear`)** | ✅ | ✅ Taylor and sigma points | 〰️ `MeanTrainer` full-batch and online Adam | 〰️ BFE surrogate | 〰️ serial | ✅ | Local frozen-Gaussian surrogate ([D13](derivations/D13-adaptive-nonlinear-gaussian.md), [D14](derivations/D14-implicit-fixed-point-derivatives.md)) |
 | **Bounded Gaussian actions** | ✅ [H15 interval EP](../notes/benchmarks/interval-ep.md) / 〰️ 2D / CPU chain | ✅ checked mean or selector, switching sensor | 〰️ sensors and affine motor | ✅ BFE | 〰️ serial controller | ✅ Run, Trace, Profile and solver dispatch | Truncated-Gaussian moments ([D15](derivations/D15-bounded-actuator-planning.md)), [interval EP](derivations/D15a-gaussian-interval-ep.md) |
 | **Exact interval activations (`interval_*`)** | ✅ | ⛔ | ⛔ | ✅ piecewise | ✅ | 🚧 (`cmw34-mxyy`) | Exact sum-product on interval forests ([D13a](derivations/D13a-exact-interval-activations.md)) |
@@ -77,10 +77,10 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 | Domain | `Engine` Readouts | Runnable Scripts |
 |---|---|---|
 | **Discrete & LAIF** | `marginals`, `node_beliefs`, `eig`, `fe_breakdown`, `dirichlet_marginals`, `goal_marginals`, `goal_prior_updates` | [discrete_agent.py](../examples/discrete_agent.py), [discrete_rollout.py](../examples/discrete_rollout.py) |
-| **CSP & MAP** | `marginals`, `bfe` (sum); `decode`, `objective` (max) | [hard_constraint.py](../examples/hard_constraint.py) |
-| **Linear & Controlled Gaussian** | `gaussian_marginals`, `gaussian_marginal`, `gaussian_node_stats` | [linear_gaussian.py](../examples/linear_gaussian.py), [continuous_control.py](../examples/continuous_control.py), [bounded_coolant.py](../examples/bounded_coolant.py) |
+| **CSP & MAP** | `marginals`, `bfe` (sum); `decode`, `objective`, `score_assignment`, `RunResult.map_certificate` (max) | [hard_constraint.py](../examples/hard_constraint.py) |
+| **Linear & Controlled Gaussian** | `gaussian_marginals`, `gaussian_marginal`, `gaussian_node_stats`, `interval_command` | [linear_gaussian.py](../examples/linear_gaussian.py), [continuous_control.py](../examples/continuous_control.py), [bounded_coolant.py](../examples/bounded_coolant.py), [gaussian_interval.py](../examples/gaussian_interval.py), [rolling_interval.py](../examples/rolling_interval.py) |
 | **Exponential Family** | `ef_marginals` (check `.proper`), `bfe` | [exponential_family.py](../examples/exponential_family.py) |
-| **Hybrid & rSLDS** | `marginals`, `gaussian_marginals`, `plan_hybrid`, `gaussian_mixture_predictives`, `recurrence_pair_beliefs`, `recurrence_weight_stats`, `hybrid_gfe_diagnostics` | [hybrid_rslds.py](../examples/hybrid_rslds.py), [hybrid_control.py](../examples/hybrid_control.py) |
+| **Hybrid & rSLDS** | `marginals`, `gaussian_marginals`, `plan`, `plan_hybrid`, `gaussian_mixture_predictives`, `recurrence_pair_beliefs`, `recurrence_weight_stats`, `hybrid_gfe_diagnostics` | [hybrid_rslds.py](../examples/hybrid_rslds.py), [hybrid_control.py](../examples/hybrid_control.py), [adaptive_robot.py](../examples/adaptive_robot.py) |
 | **Nonlinear & Neural** | `gaussian_marginals`, `objective_contract`, `objective_metadata` | [nonlinear_gaussian.py](../examples/nonlinear_gaussian.py), [cstr_planning.py](../examples/cstr_planning.py), [physical_mean_training.py](../examples/physical_mean_training.py) |
 | **Learning & Parameter Banks** | `Learnables`, `NIW`/`MNIW.sample`, `FiniteHypotheses`, `StaticParameterParticles` | [learning_bundle.py](../examples/learning_bundle.py), [joint_gaussian_draws.py](../examples/joint_gaussian_draws.py), [finite_hypotheses.py](../examples/finite_hypotheses.py), [static_parameter_particles.py](../examples/static_parameter_particles.py) |
 
@@ -98,7 +98,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 </details>
 
 <details>
-<summary><code>cffg.core</code> — graph IR, plates, edits, and lint (42)</summary>
+<summary><code>cffg.core</code> — graph IR, plates, edits, and lint (43)</summary>
 
 <!-- facade-core:start -->
 `FACTOR_TYPES`, `AgentSpec`, `BeliefBinding`, `BlobRef`, `BoundaryFactorization`, `Broadcast`, `Chain`, `ConstraintKind`, `ConstraintSpec`, `Expose`, `FactorAxisMap`, `FactorSpec`, `FactorType`, `FanOut`, `ObserveInterior`, `FunctionSpec`, `GaussianFilterSpec`, `GaussianPlanSpec`, `GoalSpec`, `HybridFilterSpec`, `HybridPlanSpec`, `LearnableSpec`, `LintFinding`, `ModelError`, `MomentMatchingEndpoint`, `MomentProjection`, `PlateSpec`, `RegimeSpec`, `ScopedAddress`, `PortRole`, `PortSpec`, `Template`, `VariableSpec`, `expand_plates`, `fan_out`, `lint`, `observe_interior`, `plate_observations`, `migrate_moment_matching`, `moment_matching`, `moment_matching_endpoint`, `register_factor_type`, `validate`
@@ -116,7 +116,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 </details>
 
 <details>
-<summary><code>cffg.viz</code> — diagram scene and SVG/PNG renderer (27)</summary>
+<summary><code>cffg.viz</code> — diagram scene and SVG/PNG renderer (26)</summary>
 
 <!-- facade-viz:start -->
 `BeadGroup`, `BeadShape`, `CompositeView`, `Diagram`, `FULL_COMPRESSION`, `LayoutStyle`, `MessageArrow`, `MessageEvent`, `NodeEnd`, `NodeView`, `Presentation`, `Scene`, `ScheduleOverlay`, `SvgStyle`, `TerminalEnd`, `TerminalKind`, `WireView`, `build_scene`, `derive`, `derive_schedule_overlay`, `layout`, `present`, `render_svg`, `save_png`, `save_svg`, `to_svg`

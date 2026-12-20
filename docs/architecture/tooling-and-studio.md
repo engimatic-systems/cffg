@@ -71,35 +71,29 @@ buffer plans and empirical wall-clock profiles (`tests/test_estimate.py`):
 - **Synchronized empirical timings (`estimate`)**: Times completed, device-synchronized
   warm calls while distinguishing single-pass exact executions from iterative solver loops.
 
-## Studio model workstation
+## Studio Model Workstation
 
 `cffg.studio` pairs a Git-versioned model library with an interactive browser canvas,
 experiment runner, and revision-checked command interface shared identically by browsers
 and autonomous CLI agents (`tests/test_studio.py`, `tests/test_edit_codec.py`).
 
-### Coordinate permutations
+### Coordinate Permutations (`FactorAxisMap.permute`)
 
-A same-size bijection in Studio's map policy uses `cffg.core.FactorAxisMap.permute`.
-The list gives the old index at each new position. Tied arrays, equality legs and
-rolling prior/posterior pairs use one ordering. Parent slices move independently
-inside concatenated affine, noisy-max and additive-logit parameters.
-Covariances move on both axes, and categorical DATA values use the inverse map.
-An ordinal noisy-max output has a fixed order. Unsupported factors fail before publication.
-Changing dimension or splitting states follows the separate resize path.
+Same-size bijections in Studio's map policy delegate to `cffg.core.FactorAxisMap.permute`
+(listing the old coordinate index at each new position): tied blobs, equality branches, and
+rolling prior/posterior pairs permute under one shared ordering, while parent slices reorder
+independently inside concatenated `gaussian_affine`, `noisy_max`, and `additive_logit`
+parameters (covariances permute on both axes, categorical `DATA` bindings apply the inverse
+map, ordinal `noisy_max` outputs remain fixed, unsupported factors fail closed before
+publication, and dimension changes use the dedicated resize path).
 
-A Gaussian coordinate map moves each interval restriction and planned action
-index with its input component, including when the vector grows. Remove or
-retarget a restriction before dropping its component. A bounds array and a
-range DATA port always keep their lower and upper endpoints in that order.
-
-For compact plates, the editor uses the expanded wiring to find every consumer
-and returns the original compact structure. A scoped variable selects the same
-coordinate order in every copy. The edit moves each shared parameter once,
-reorders each private array independently, and carries the order through host
-and sibling factors tied to those parameters. Bound observations use the
-concrete port name (for example, `pix/0/read`). Labels may name the variable
-or its port. Studio stages these changes together with priors and posteriors
-before publishing a plate edit or accepting a proposal.
+Gaussian coordinate maps carry each interval restriction and planned action index along with
+its input component (including across vector growth; restrictions must be removed or
+retargeted before dropping a component, and bounds/range `DATA` endpoints always stay ordered
+`[low, high]`). For compact plates, Studio traces expanded wiring to locate every consumer
+while returning the compact `Template`: scoped variables apply a uniform coordinate order
+across copies, shared parameters permute once, private arrays permute per copy, concrete port
+names (e.g., `pix/0/read`) and priors/posteriors stage atomically before publication.
 
 ### Git-Backed Library, Sidecars, and Camera Tours (`cffg.studio.library.Library`)
 
@@ -132,15 +126,11 @@ before publishing a plate edit or accepting a proposal.
   times, exact schedule status, planned buffers vs. peak process RSS, warm timing samples,
   and multi-budget replay traces. Generated simulators execute in network-free, read-only,
   resource-limited OCI containers validated against declared `DATA` ports.
-
-### Studio hybrid planning
-
-A `plan_hybrid` experiment pins the selected revision, bundle digest, live learner
-points and observation tape. It calls the chain solver directly.
-
-Exact plans report path count and log evidence. Paired plans retain their
-variational energy trace and clique width. An incomplete solve withholds the
-command.
+- **Pinned hybrid chain planning (`plan_hybrid`)**: Studio `plan_hybrid` jobs pin the
+  selected model revision, bundle digest, live learner points, and observation tape,
+  invoking the hybrid chain solver directly (reporting path count and exact $-\log Z$ for
+  `exact` plans, variational energy traces and clique width for `paired` plans, and
+  withholding action recommendations on incomplete solves).
 
 ## Diagram Rendering Pipeline (`cffg.viz`)
 
