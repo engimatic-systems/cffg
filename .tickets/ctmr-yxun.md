@@ -70,3 +70,7 @@ PR #339 review found a repeated variable in two roles of one factor. An active s
 **2026-12-20T16:39:03Z**
 
 Fixed #339 by rejecting duplicate active wires before constructing forest adjacency. Singleton clamps still admit exact traceback and score the diagonal entry. A column-normalized self-loop with damp=0.5 decoded the wrong label before the fix in float32 and float64. Both regressions and 57 selected CSP and schedule tests now pass. D21, documentation checks and dependency checks are current. The integrated gate runs at the stack tip.
+
+**2026-12-20T20:37:53Z**
+
+Docs review #339 aligned D21 with D20, including the index link, four summary fields and code and test anchors. Checked the table fields and ran the docs, six hygiene and README tests, dependency and diff checks successfully.

@@ -1,4 +1,13 @@
-# D21 Conditional MAP traceback
+[← Back to Derivations Index](README.md)
+
+# D21 — Conditional MAP Traceback
+
+| Field | Summary |
+|---|---|
+| **Status** | **Shipped Runtime** |
+| **Target Factor / Surface** | `Engine.decode` on discrete max-product forests, including hard constraints |
+| **Objective / Bound Contract** | Minimize the sum of stored negative log factors over feasible joint assignments. Active cycles and `DELTA` use per-edge modes without a global optimality guarantee. |
+| **Code & Test Anchors** | `src/cffg/tree_map.py`, `src/cffg/engine.py`, `tests/test_csp.py`, `tests/test_schedule.py` |
 
 ## Plain-English Intuition
 
