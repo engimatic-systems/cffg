@@ -1,6 +1,6 @@
 ---
 id: ct1r-ksai
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-12T21:12:49Z
@@ -46,3 +46,9 @@ starter. An empty replacement correctly fails (cff-7piw, cff-x6c0).
 - Host/JIT, flooding/scheduled, single/vmap and current/legacy checkpoint
   decoding are N/A for edit admission. No change to updates or archive formats.
 - Extend `tests/test_studio.py`.
+
+## Notes
+
+**2026-12-20T04:32:57Z**
+
+Staged resize now requires every affected owner, validates all state with compiled plans and preserves untouched owners. Explicit recipe resets remain available. Eight resize/permutation tests passed including invalid covariance, omitted owners and a 20-dimensional replacement.
