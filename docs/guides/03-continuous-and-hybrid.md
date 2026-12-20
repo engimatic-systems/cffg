@@ -46,6 +46,7 @@ Hybrid graphs combine `gaussian_mixture(_linear)` moment collapse ([D3](../deriv
 |---|---|---|
 | **Build & infer an rSLDS** | `cffg.models.rslds(...)` | Supports `RecurrenceTree.decision_list(K)`, `.balanced(K)`, or custom `Gate` trees + `RecurrenceOwners` tying |
 | **Fit rSLDS from observations** | `cffg.models.fit_rslds(...)` | Fully masked `np.ma` rows advance the dynamics without emission evidence. Partial vector masks raise. Check inner and outer status separately. |
+| **Select a planner** | `engine.plan(state, action_edges=["a0"])` | Read `action_marginals`, `free_energy`, `status`, `solver_dispatch` and `evidence_bound`. Exact enumeration gives negative log evidence. Paired inference gives a variational upper bound. |
 | **Plan toward partial Gaussian goals** | `engine.plan_hybrid(state, mode="auto")` | Ordinary BP supports shared rank-1 likelihoods. The planner enumerates exact paths ($\le 64$) or solves width-$2..4$ action cliques (`clique_width=3`) |
 | **Closed-loop rolling control** | `RollingAgent.from_gaussian_bundles(plan_path, filter_path)` | Pairs `GaussianPlanSpec`/`GaussianFilterSpec` or `HybridPlanSpec`/`HybridFilterSpec` via `propose(goals)` → plant → `observe(applied, reading, tick=decision.tick)` |
 

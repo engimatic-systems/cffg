@@ -513,3 +513,75 @@ def test_numerical_plan_failure_never_consumes_a_sample(tmp_path, monkeypatch):
             agent.propose(preview)
         assert invalid.value.result.status is RunStatus.DIVERGED
         assert agent._rng.bit_generator.state == rng and agent.tick == 0
+
+
+def test_automatic_plan_provenance_and_explicit_budget_fallback(tmp_path):
+    from cffg.hybrid_goal_planning import PathLimitExceeded
+
+    paths, _ = pair(tmp_path, habit=(.5, .5), horizon=2)
+    agent = RollingAgent.from_gaussian_bundles(*paths)
+    preview = {"goal": [2.]}
+    state = agent._prepared(agent.plan, agent._p, preview, {})
+    exact = agent.plan.plan(state, action_edges=["a0"])
+    assert exact.mode == "exact" and exact.evidence_bound == "exact"
+    decision = agent.propose(preview)
+    np.testing.assert_allclose(exact.action_marginals["a0"], decision.probabilities, rtol=1e-14)
+    assert decision.solver_dispatch == exact.solver_dispatch
+    agent.checkpoint(tmp_path / "pending.npz")
+    other = RollingAgent.from_gaussian_bundles(*paths)
+    other.restore(tmp_path / "pending.npz")
+    assert other.propose(preview).solver_dispatch == decision.solver_dispatch
+    agent.observe(0, [1.2], tick=0)
+    state = agent._prepared(agent.plan, agent._p, preview, {})
+    with pytest.raises(PathLimitExceeded):
+        agent.plan.plan(state, action_edges=["a0"], max_paths=3)
+    fallback = agent.plan.plan(state, action_edges=["a0"], max_paths=3, allow_budget_fallback=True)
+    assert fallback.mode == "bp" and fallback.evidence_bound is None
+    assert "path budget" in fallback.solver_dispatch.reason
+    direct = agent.plan.run(state, 100, tol=1e-7)
+    assert fallback.status is direct.status
+    if direct.status is RunStatus.CONVERGED:
+        np.testing.assert_allclose(fallback.action_marginals["a0"], agent.plan.marginals(direct.state)["a0"])
+
+
+def test_automatic_plan_routes_non_chain_models():
+    from test_gaussian_agent import window as continuous
+    from test_agent_spec import _two_block_builder
+
+    for (template, arrays), name in [(continuous(True), "x"),
+                                    (_two_block_builder(past=0, steps=1), "choice")]:
+        engine = Engine(compile_template(template, arrays=arrays))
+        result = engine.plan(engine.init_state(), action_edges=[name])
+        assert result.mode == "bp" and "topology" in result.solver_dispatch.reason
+        assert result.status is RunStatus.CONVERGED and name in result.action_marginals
+
+
+def test_branching_hybrid_uses_message_passing_and_retains_dispatch(tmp_path):
+    paths, _ = pair(tmp_path, habit=(.5, .5), learning=False)
+    model, arrays = window(True, habit=(.5, .5), learning=False)
+    for name in ("left", "right", "other"):
+        model.variables[name] = VariableSpec(name, dim=2)
+    model.variables["second"] = VariableSpec("second", cardinality=2)
+    model.variables["sensor2"] = VariableSpec("sensor2", dim=1)
+    model.factors["split"] = FactorSpec("split", "equality", {"a": "x0", "b": "left", "c": "right"})
+    model.factors["motion0"].edges["in"] = "left"
+    model.factors["motion1"] = replace(model.factors["motion0"], name="motion1",
+                                       edges={"in": "right", "out": "other", "selector": "second"})
+    model.factors["habit1"] = replace(model.factors["habit0"], name="habit1", edges={"out": "second"})
+    model.factors["sensor2"] = replace(model.factors["readout"], name="sensor2",
+                                       edges={"in": "other", "out": "sensor2"})
+    model.ports["extra"] = PortSpec("extra", "sensor2", PortRole.DATA)
+    model.agent = replace(model.agent, preview_ports=("goal", "extra"))
+    save_bundle(paths[0], model, arrays)
+    agent = RollingAgent.from_gaussian_bundles(*paths)
+    data = {"goal": [1.], "extra": None}
+    expected = agent.plan.run(agent._prepared(agent.plan, agent._p, data, {}), 100, tol=1e-7)
+    decision = agent.propose(data)
+    assert decision.planner == "bp" and decision.evidence_bound is None
+    assert "branching" in decision.solver_dispatch.reason
+    np.testing.assert_allclose(decision.probabilities, agent.plan.marginals(expected.require_converged())["a0"])
+    checkpoint = tmp_path / "branch.npz"
+    agent.checkpoint(checkpoint)
+    other = RollingAgent.from_gaussian_bundles(*paths, planner="auto")
+    other.restore(checkpoint)
+    assert other.propose(data).solver_dispatch == decision.solver_dispatch

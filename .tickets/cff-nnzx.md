@@ -1,6 +1,6 @@
 ---
 id: cff-nnzx
-status: open
+status: closed
 deps: [cff-mlah, chgr-6xdy]
 links: []
 created: 2026-12-17T04:31:24Z
@@ -66,3 +66,9 @@ leaving `Engine.run` a pure message-passing VM.
   `Engine.run` or equate unbounded collapsed BFE with a `plan_hybrid` bound.
 
 
+
+## Notes
+
+**2026-12-20T04:37:01Z**
+
+Only typed topology rejection routes auto mode to run. Live path overflow is explicit opt-in, and failed ordinary inference retains status. v7 pending decisions persist dispatch and old modes still load. Focused automatic planning, budget, learning, checkpoint and public API cases passed after using dtype tolerance for one-ulp normalization.

@@ -89,6 +89,7 @@ class RollingAgent:
         goals=None,
         monitors=None,
         planner=None,
+        allow_budget_fallback=False,
         max_paths=None,
         outer_solver="auto",
         fallback_solvers=(),
@@ -104,6 +105,7 @@ class RollingAgent:
             plan_path, filter_path, n_sweeps=n_sweeps, tol=tol, select=select,
             seed=seed, on_failure=on_failure, initial_command=initial_command,
             bindings=bindings, goals=goals, monitors=monitors, planner=planner, max_paths=max_paths,
+            allow_budget_fallback=allow_budget_fallback,
             outer_solver=outer_solver, fallback_solvers=fallback_solvers,
         )
 

@@ -43,6 +43,12 @@ class GaussianDecision:
     solver_dispatch: SolverDispatch | None = None
 
     @property
+    def evidence_bound(self):
+        if self.held:
+            return None
+        return {"exact": "exact", "paired": "upper"}.get(self.planner)
+
+    @property
     def objective(self):
         """Identify the reported score, or None when a hold has no valid score."""
         if self.held:
@@ -158,7 +164,8 @@ class GaussianRollingAgent:
 
     def __init__(self, plan_path, filter_path, *, n_sweeps=100, tol=1e-7, select="map",
                  seed=0, on_failure="raise", initial_command=None, bindings=None, goals=None,
-                 monitors=None, planner=None, max_paths=None, outer_solver="auto", fallback_solvers=()):
+                 monitors=None, planner=None, max_paths=None, allow_budget_fallback=False,
+                 outer_solver="auto", fallback_solvers=()):
         if type(n_sweeps) is not int or n_sweeps < 1 or not np.isfinite(tol) or tol <= 0:
             raise ValueError("positive iteration budget and finite positive tolerance required")
         if select not in ("map", "sample"):
@@ -245,6 +252,8 @@ class GaussianRollingAgent:
             self._progress = self._goal_program.initial
             self._plans = {}
             self.plan = self._planning_engine(self._progress)
+        if planner == "auto" and (not self._hybrid or self.plan.has_interval_sites):
+            planner = "bp"
         if planner is None:
             planner = "auto" if self._hybrid and not self.plan.has_interval_sites else "bp"
         if planner not in ("auto", "bp", "paired", "exact"):
@@ -255,6 +264,9 @@ class GaussianRollingAgent:
             type(max_paths) is not int or max_paths < 1 or planner not in ("auto", "exact")
         ):
             raise ValueError("max_paths requires a positive integer and auto or exact planning")
+        if type(allow_budget_fallback) is not bool or (allow_budget_fallback and planner != "auto"):
+            raise ValueError("allow_budget_fallback requires automatic hybrid planning")
+        self._allow_budget_fallback = allow_budget_fallback
         self._planner, self._max_paths = planner, max_paths
         self._solver = outer_solver
         self._alternatives = tuple(fallback_solvers)
@@ -295,6 +307,8 @@ class GaussianRollingAgent:
                             progress=self._progress.state_dict())
         if self.planner != "bp":
             identity.update(planner=self.planner, max_paths=max_paths)
+            if allow_budget_fallback:
+                identity.update(allow_budget_fallback=True)
         self._identity = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
         prior = plan.template.factors[self._p.prior].param_blobs
         self._regime = None
@@ -434,8 +448,9 @@ class GaussianRollingAgent:
             return InferenceError(RunResult(state, status, count, (), (), np.inf, failure=detail))
 
         try:
-            plan = self.plan.plan_hybrid(
-                state, mode=self.planner, max_paths=self.max_paths,
+            plan = self.plan.plan(
+                state, action_edges=[self._p.action], mode=self.planner, max_paths=self.max_paths,
+                allow_budget_fallback=self._allow_budget_fallback, n_iters=self._budget, tol=self._tol,
                 max_sweeps=None if self.planner == "exact" else self._budget,
             )
         except ArithmeticError as exc:
@@ -446,12 +461,14 @@ class GaussianRollingAgent:
             if isinstance(exc, PathLimitExceeded):
                 raise failure(RunStatus.BUDGET_EXHAUSTED, "path_budget", "exact") from exc
             raise failure(RunStatus.UNSUPPORTED, "unsupported_chain", self.planner) from exc
-        sweeps = getattr(plan, "sweeps", 0)
+        if plan.mode == "bp":
+            plan.result.require_converged()
+        sweeps = getattr(plan.result, "sweeps", 0)
         if not np.isfinite(plan.free_energy):
             raise failure(RunStatus.DIVERGED, "nonfinite_objective", plan.mode, sweeps)
-        if plan.mode == "paired" and not plan.converged:
+        if plan.mode == "paired" and plan.status != RunStatus.CONVERGED:
             raise failure(RunStatus.BUDGET_EXHAUSTED, "iteration_budget", plan.mode, sweeps)
-        q = np.asarray(plan.action_probabilities.get(self._p.action, ()), dtype=np.float64)
+        q = np.asarray(plan.action_marginals.get(self._p.action, ()), dtype=np.float64)
         mass = q.sum()
         # The host planner returns normalized double-precision probabilities.
         if (q.shape != (self._nu,) or not np.all(np.isfinite(q) & (q >= 0))
@@ -460,7 +477,7 @@ class GaussianRollingAgent:
         q = q / mass
         command = int(np.argmax(q) if self._select == "map" else self._rng.choice(self._nu, p=q))
         return GaussianDecision(self.tick, command, float(plan.free_energy),
-                                probabilities=q, planner=plan.mode)
+                                probabilities=q, planner=plan.mode, solver_dispatch=plan.solver_dispatch)
 
     def _new_decision(self, data):
         if self.planner != "bp":
