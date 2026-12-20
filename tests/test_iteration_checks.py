@@ -244,3 +244,51 @@ def test_candidate_rejection_and_contradictory_data_match_mapped_support(kind, p
     check = jax.jit(jax.vmap(make_iteration_support(engine.arena)))
     np.testing.assert_array_equal(check(batch), [False, True, False])
     assert engine.run(contradictory, 3).status is RunStatus.INFEASIBLE
+
+
+@pytest.mark.parametrize("schedule", ["auto", "flood"])
+@pytest.mark.parametrize("diagonal", [.1, 0.])
+def test_tree_certificate_rejects_injected_assignment(monkeypatch, schedule, diagonal):
+    from test_csp import opposing_tree
+    from cffg.runtime_types import InferenceError
+
+    engine = opposing_tree(diagonal, schedule=schedule)
+    reference = engine.run(engine.init_state(), 20, tol=1e-7)
+    state = reference.require_converged()
+    proof = reference.map_certificate
+    assert proof.optimal and proof.gap == 0 and proof.assignment == engine.decode(state)
+    assert proof.assignment_energy == engine.objective(state)
+    monkeypatch.setattr(engine, "decode", lambda state: {"x": 0, "y": 0})
+    rejected = engine.run(state, 20, tol=1e-7)
+    assert rejected.status is RunStatus.DIVERGED
+    assert not rejected.map_certificate.empty_support
+    assert rejected.map_certificate.gap == pytest.approx(np.log(9.) if diagonal else np.inf)
+    with pytest.raises(InferenceError):
+        rejected.require_converged()
+
+
+def test_stationarity_is_separate_from_tree_optimality():
+    from test_csp import opposing_tree
+    engine = opposing_tree(schedule="flood")
+    with pytest.raises(ValueError, match="damp"):
+        engine.run(engine.init_state(), 10, tol=1e-5, damp=1.)
+    initial = engine.init_state()
+    indices = engine.arena.message_indices(engine.arena.edges["x"].slot0, 2)
+    stale = _replace(initial, messages=initial.messages.at[indices].set(jnp.log(jnp.array([.9, .1]))))
+    result = engine.run(stale, 2, tol=1e-5, damp=.999999)
+    assert result.map_certificate.optimal
+    assert result.status is RunStatus.BUDGET_EXHAUSTED
+    assert result.residual > 1e-5
+
+
+def test_tree_certificate_rechecks_rebound_data_and_distinguishes_empty_support():
+    from test_constraint_data import constraint_model
+    t, arrays = constraint_model("table", [(0, 1), (1, 0)])
+    engine = Engine(compile_template(t, arrays=arrays, semiring="max"))
+    first = engine.run(engine.bind_data(engine.init_state(), {"a": 0}), 12, tol=1e-6)
+    rebound = engine.bind_data(first.require_converged(), {"a": 1})
+    updated = engine.run(rebound, 12, tol=1e-6)
+    assert engine.decode(updated.require_converged()) == {"a": 1, "b": 0}
+    impossible = engine.run(engine.bind_data(updated.state, {"b": 1}), 12, tol=1e-6)
+    assert impossible.status is RunStatus.INFEASIBLE
+    assert impossible.map_certificate.empty_support and not impossible.map_certificate.optimal

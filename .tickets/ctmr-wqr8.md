@@ -1,6 +1,6 @@
 ---
 id: ctmr-wqr8
-status: open
+status: closed
 deps: [ctmr-rrvx]
 links: []
 created: 2026-12-13T05:01:32Z
@@ -48,3 +48,9 @@ should be able to run, check the result, decode once and trust the score.
   **New factor or rule family** for factor reductions. Compare host/JIT,
   scheduled/flooding, single/batched and restored execution in both dtypes.
   Derive traceback data from the current graph and inputs. No new model state.
+
+## Notes
+
+**2026-12-20T04:43:34Z**
+
+Both children landed. Joint traceback and independent rescoring distinguish feasibility, optimality and message stationarity. Viterbi, ties, injected runner-up, impossible support, stale damping and contingent policy checks passed. Loops and DELTA remain uncertified.

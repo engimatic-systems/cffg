@@ -97,7 +97,7 @@ def assert_result_equal(actual, expected):
             assert_state_equal(left, right)
         elif isinstance(left, Enum):
             assert left is right, field.name
-        elif field.name in ("failure", "solver_dispatch"):
+        elif field.name in ("failure", "solver_dispatch", "map_certificate"):
             assert left == right
         else:
             np.testing.assert_allclose(

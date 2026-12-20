@@ -71,7 +71,7 @@ class ContingentPlanner:
         removed only in expected_loss; both BFE fields are literal Engine scores.
         """
         max_state = self._map.run(self._map_base, 1).require_converged()
-        max_marginals = self._map.marginals(max_state, edges=["prefix/" + g for g in self.groups])
+        commitment = self._map.decode(max_state)
         chosen = {}
         branches = {}
         first_energy = None
@@ -87,10 +87,9 @@ class ContingentPlanner:
             for h, (response, group) in layer:
                 parent = self.histories[h[:-1]][1] if h else None
                 start = chosen[parent] * self.groups[group] if h else 0
-                values = max_marginals["prefix/" + group][start:start + self.groups[group]]
-                if not np.any(values > 0):
-                    raise FloatingPointError(f"Unresolved MAP prefix at observation history {h}")
-                action = int(np.argmax(values))
+                action = commitment["prefix/" + group] - start
+                if not 0 <= action < self.groups[group]:
+                    raise FloatingPointError(f"Inconsistent MAP prefix at observation history {h}")
                 chosen[group] = start + action
                 clamps["commit/" + group] = start + action
                 probs = np.asarray(marginals[response][:-1], dtype=np.float64)

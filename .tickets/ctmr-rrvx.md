@@ -1,6 +1,6 @@
 ---
 id: ctmr-rrvx
-status: open
+status: closed
 deps: [ctmr-tlet, ctmr-yxun]
 links: []
 created: 2026-12-13T05:01:32Z
@@ -56,3 +56,13 @@ that the returned joint assignment attains the tree optimum (cff-wbhu).
   Check Colony.spawn and Studio worker sum-product defaults for regressions.
   Preserve the distinction wherever a MAP claim is exposed. New execution
   modes, legacy checkpoint decoding and GFE outer solvers are N/A.
+
+## Notes
+
+**2026-12-20T04:43:34Z**
+
+Can incoming normalization erase a gap? The D21 unnormalized reduction avoids offsets. Independent ledger entries are summed as dyadic rationals and checked against the inward optimum. Sources tree_map.py, ledger.py and D17 for contingent conditioning. High confidence. Thirty focused cases passed plus six checks after stale-message and rebind coverage. Colony keeps its sum-product contract.
+
+**2026-12-20T05:03:02Z**
+
+The integrated dashboard caught a missing MAP certificate on a divergent vmapped Colony member. Route batched iteration results through the same Engine finalizer as scalar and exact runs. All four terminal failure checks passed in both precisions, followed by 29 Colony checks.

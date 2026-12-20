@@ -88,6 +88,18 @@ class FailureDiagnostic:
 
 
 @dataclass(frozen=True)
+class MapCertificate:
+    """Joint optimality for the stored log factors, independent of iteration status."""
+
+    assignment: dict[str, int]
+    optimum_energy: float
+    assignment_energy: float
+    gap: float
+    optimal: bool
+    empty_support: bool = False
+
+
+@dataclass(frozen=True)
 class RunResult:
     """Status-bearing result of an inference run.
 
@@ -124,6 +136,7 @@ class RunResult:
     failure: FailureDiagnostic | None = None
     directed_attempts: int = 0
     solver_dispatch: SolverDispatch | None = None
+    map_certificate: MapCertificate | None = None
 
     @property
     def delta_trace(self) -> tuple[float, ...]:
@@ -135,7 +148,9 @@ class RunResult:
 
     def require_converged(self) -> State:
         """Return the state only when the run proved convergence."""
-        if self.status is not RunStatus.CONVERGED:
+        if self.status is not RunStatus.CONVERGED or (
+            self.map_certificate is not None and not self.map_certificate.optimal
+        ):
             raise InferenceError(self)
         return self.state
 

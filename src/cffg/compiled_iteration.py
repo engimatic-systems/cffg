@@ -319,7 +319,7 @@ class CompiledIteration:
         self.hooks = hooks
         step, prime, energy, override_energy, _ = hooks
         self.is_max = engine.arena.semiring == "max"
-        self.objective = engine.objective if self.is_max else None
+        self.objective = engine._checked_objective if self.is_max else None
         self.allow_undefined = allows_initial_undefined_energy(engine.arena)
         self._index_engine = engine if allow_indexed else None
         self._indexed = None

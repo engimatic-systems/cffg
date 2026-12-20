@@ -48,3 +48,14 @@ hardening retains heuristic decoding. Sum-product retains marginal decoding.
 See `tree_map.py`, `tests/test_csp.py` for uniform exclusions, a one-ulp
 conditional and the 1,000-step Viterbi oracle, and `tests/test_schedule.py`
 for exact and flooding agreement.
+
+### Independent certification
+
+The ledger gathers the selected tuple independently from every current factor,
+checks DATA and clamp masks, then subtracts the inward optimum from the exact
+sum of selected costs before rounding the gap. The comparison tolerance is
+zero for the represented dyadic values, independent of solver tolerance.
+An inferior or forbidden tuple fails certification. Only empty root support
+proves infeasibility. A correct witness cannot turn an exhausted message
+iteration into convergence. See `tests/test_iteration_checks.py` and the
+reduced policy tree in `tests/test_contingent_policy.py`.

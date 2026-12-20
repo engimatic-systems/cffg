@@ -342,7 +342,7 @@ class Colony:
             )
             for iid, outcome in zip(iids, outcomes, strict=True):
                 result = run_results.finalize_iteration(outcome, factor_names=engine._failure_names)
-                staged[iid] = run_results.check_mixtures(engine.arena, result)
+                staged[iid] = engine._finalize_messages(result)
 
         ordered = {iid: staged[iid] for iid in self.instances}
         for iid, result in ordered.items():
