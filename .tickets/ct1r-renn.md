@@ -1,6 +1,6 @@
 ---
 id: ct1r-renn
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-12T21:12:49Z
@@ -50,3 +50,9 @@ model moves from Engine to a population or to the Studio workstation.
   DELTA and scheduled non-DELTA controls.
   Current/legacy checkpoints are N/A. Retain vectorized iteration.
 - Extend `tests/test_exact_colony.py` and `tests/test_studio.py`.
+
+## Notes
+
+**2026-12-20T04:31:14Z**
+
+Engine and Colony use one budget resolver. Studio saves the requested hardening budget and Trace labels soft decisions. Batch structure scoring explicitly retains its previous full hardening policy. Five focused delta/hardening tests passed across both precisions, including worker replays. Final dashboard gate at the stack tip.

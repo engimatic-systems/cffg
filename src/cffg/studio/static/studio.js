@@ -431,7 +431,11 @@ async function watchJob(id) {
       const r=job.result;
       p.append(el('p',r.approximation+' · '+r.status,null,'activity.details'));
       if('action' in r) p.append(el('p',r.action===null?'Action withheld':'Action '+JSON.stringify(r.action),null,'activity.details'));
-      if(r.trace_mode) p.append(el('p',r.trace_mode,null,'activity.details'));
+    }
+    if(job.kind==='trace') {
+      p.append(el('p','Soft decisions · DELTA hardening disabled during replay',null,'activity.details'));
+    } else if(job.result?.delta_edges) {
+      p.append(el('p','DELTA hardening budget · '+job.result.harden_last+' sweeps',null,'activity.details'));
     }
     if(job.result?.source) p.append(button('Inspect and run generated source',()=>simCode(job.result.source),'activity.inspectSource'));
     if(job.kind==='simulate' && job.result) p.append(button('Run this observation tape',()=>runForm('run',id),'activity.tape'));

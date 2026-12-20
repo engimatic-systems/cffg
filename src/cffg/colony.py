@@ -26,7 +26,7 @@ from cffg.core.ir import Template
 from cffg.core.plates import expanded_blob_refs
 from cffg.core.serialize import structure_hash
 from cffg.engine import Engine, RunResult, State
-from cffg.iteration_tolerance import validate_damping
+from cffg.iteration_tolerance import resolve_hardening, validate_damping
 from cffg.compiled_iteration import controller_for
 from cffg.interval_plan import IntervalForest
 from cffg.readouts.selection import EdgeSelection
@@ -263,6 +263,7 @@ class Colony:
 
     def run(
         self, n_iters: int, *, damp: float = 0.0, tol: float | None = None,
+        harden_last: int | None = None,
         outer_solver: str = "auto", compute_root_gradient: bool = False,
     ) -> dict[int, RunResult]:
         """Run each structure batch and return one truthful result per instance.
@@ -271,6 +272,8 @@ class Colony:
         A returned numerical failure belongs to its member. An exception
         rejects the request for the entire population.
 
+        DELTA edges harden for the final n_iters // 2 sweeps by default.
+        Set harden_last=n_iters for immediate hardening or zero for soft decisions.
         Ordinary iterative rule evaluation remains vmapped. Exact schedules
         reuse Engine's per-instance propagation and certification. Termination
         is tracked independently for each member. Mixed GFE uses the host trust
@@ -282,6 +285,7 @@ class Colony:
             raise ValueError("n_iters must be non-negative")
         if outer_solver not in ("auto", "trust_region", "compiled_trust_region"):
             raise ValueError("Colony outer_solver must be 'auto', 'trust_region', or 'compiled_trust_region'")
+        resolve_hardening(n_iters, harden_last, False)
         by_key: dict[tuple, list[int]] = {}
         for iid, inst in self.instances.items():
             if outer_solver == "compiled_trust_region" and self.engines[inst.key].arena.mu3_groups:
@@ -299,6 +303,7 @@ class Colony:
                 results = engine.run_batch(states, n_iters, tol=tol, damp=damp, outer_solver=outer_solver)
                 staged.update(zip(iids, results, strict=True))
                 continue
+            hard = resolve_hardening(n_iters, harden_last, len(engine.arena.delta_pairs) > 0)
             if (engine.arena.gfe_groups or engine.arena.gfe_tm_groups
                     or engine.arena.hybrid_gfe_groups or engine.has_adaptive_gaussian):
                 if damp != 0.0:
@@ -309,31 +314,31 @@ class Colony:
                 batch_trust = (
                     outer_solver == "compiled_trust_region"
                     and not (engine.has_adaptive_gaussian or engine.arena.mu3_groups)
-                    and not engine._can_run_exact(n_iters, damp, n_iters)
+                    and not engine._can_run_exact(n_iters, damp, hard)
                 )
                 if batch_trust:
                     results = engine._run_outer_batch(
                         states, n_iters, tol=tol, compute_root_gradient=compute_root_gradient,
-                        harden_last=n_iters if len(engine.arena.delta_pairs) else 0,
+                        harden_last=hard,
                     )
                 else:
                     results = [
-                        engine.run(state, n_iters, tol=tol, harden_last=n_iters,
+                        engine.run(state, n_iters, tol=tol, harden_last=hard,
                                    outer_solver=outer_solver, compute_root_gradient=compute_root_gradient)
                         for state in states
                     ]
                 staged.update(zip(iids, results, strict=True))
                 continue
-            if (len(states) == 1 or engine._can_run_exact(n_iters, damp, n_iters)
+            if (len(states) == 1 or engine._can_run_exact(n_iters, damp, hard)
                     or (mask and engine._observed_hubs.for_mask(mask) is not None)):
                 for iid, state in zip(iids, states, strict=True):
                     staged[iid] = engine.run(
-                        state, n_iters, tol=tol, damp=damp, harden_last=n_iters
+                        state, n_iters, tol=tol, damp=damp, harden_last=hard
                     )
                 continue
             outcomes = controller_for(engine).run_batch(
                 states, n_iters=n_iters, damp=damp, tol=tol,
-                harden_last=n_iters if len(engine.arena.delta_pairs) else 0,
+                harden_last=hard,
             )
             for iid, outcome in zip(iids, outcomes, strict=True):
                 result = run_results.finalize_iteration(outcome, factor_names=engine._failure_names)
