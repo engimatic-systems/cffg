@@ -85,9 +85,11 @@ def _support(arena, state, slots, nodes):
 def _forest(nodes, allowed):
     neighbors = defaultdict(list)
     for node in nodes:
-        for name in node.edges:
-            if allowed[name].sum() > 1:
-                neighbors[name].append(node)
+        active = [name for name in node.edges if allowed[name].sum() > 1]
+        if len(set(active)) != len(active):
+            return None  # Two roles of this factor form a self-loop.
+        for name in active:
+            neighbors[name].append(node)
     parent = {}
     order = []
     for root in nodes:

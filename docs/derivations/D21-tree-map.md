@@ -10,6 +10,8 @@ Use a parent choice to select the rest of each incident factor's tuple.
 
 Apply live clamps and DATA support, propagating known labels across equality.
 Cut singleton edges while retaining their allowed label at both endpoints.
+A wire with multiple allowed labels joining two roles of the same factor
+forms a cycle. The two roles cannot choose their labels independently.
 Root each remaining tree at its first compiled factor. Write $C_f=-\log f$
 and take disallowed entries to have infinite cost. For parent wire $p$ compute
 
