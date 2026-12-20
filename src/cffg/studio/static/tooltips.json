@@ -188,6 +188,10 @@
       "text": "This element is a command to choose data observations and solver settings, then start running inference on this exact revision.",
       "review": "approved"
     },
+    "command.planHybrid": {"draft": "Plan actions on a switching chain using this revision and its learned parameters.", "text": "Plan actions on a switching chain using this revision and its learned parameters.", "review": "approved"},
+    "field.hybridMode": {"draft": "Automatic chooses between exact and paired planning. Unsupported graphs receive no recommendation.", "text": "Automatic chooses between exact and paired planning. Unsupported graphs receive no recommendation.", "review": "approved"},
+    "field.hybridPaths": {"draft": "Maximum number of live paths for exact enumeration.", "text": "Maximum number of live paths for exact enumeration.", "review": "approved"},
+    "field.hybridWidth": {"draft": "Number of consecutive actions coupled by each variational clique.", "text": "Number of consecutive actions coupled by each variational clique.", "review": "approved"},
     "command.trace": {
       "draft": "Configure a trace that replays inference from the same initial state with increasing iteration budgets. Playback can be paused or advanced a step at a time.",
       "text": "This element is a command for setting up a trace that replays inference from the same starting state using increasing iteration limits. You can pause playback or advance it one step at a time.",

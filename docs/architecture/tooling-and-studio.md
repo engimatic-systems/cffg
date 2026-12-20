@@ -182,3 +182,10 @@ Three long-term structural positions anchor the stack:
 - **Native Bethe ledger**: Third-party probabilistic libraries (Distrax, TFP, PGMax, pymdp)
   serve only as conceptual or test-oracle references because none expose the node/edge
   free-energy decomposition that defines the CFFG convergence and policy-scoring contract.
+
+### Studio hybrid planning
+
+A `plan_hybrid` experiment pins the selected revision, bundle digest, live learner
+points and observation tape. It calls the chain solver directly. Exact plans
+report path count and log evidence. Paired plans retain their variational energy
+trace and clique width. An incomplete solve withholds the command.

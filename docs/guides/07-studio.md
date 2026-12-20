@@ -15,6 +15,7 @@ CFFG Studio is a browser and CLI workstation for inspecting, editing, profiling,
 | **Inspect & edit plates** | **Open selected plate** | Enters a `PlateSpec` fragment; edits apply to all copies and preserve annotations |
 | **Rename / resize variables** | `F2` / `Shift+R` | Renaming follows agent action and posterior wires while preserving port IDs and command labels. Resize previews affected arrays, shapes, and `Learnables` owners before **Commit change**. Supply both prior and posterior for every affected owner or explicitly reset from a supported recipe |
 | **Contextual explanations** | Hold `Option` (`Alt`) + hover, or **Hover help** | Explains metrics (e.g. **Persistent state** vs. peak RSS in **Profile**) |
+| **Plan hybrid actions** | **Runs** → **Plan hybrid actions** | Inspect named action probabilities and support. Choose automatic, exact or paired chain planning. Missing readings stay unobserved. |
 | **Import & export** | **Open** / **Export** | Imports/exports portable `.cffgz` bundles or `.cffgstudio` projects (layout, notes, tours) |
 | **Run, step & simulate** | **Run** / **Step through inference** / **Simulator** | Binds seeded or saved observation tapes, steps solver budgets, or generates isolated NumPy tapes |
 
@@ -59,6 +60,7 @@ uv run --extra studio cffg-studio preview MODEL_ID --base REVISION --commands ed
 uv run --extra studio cffg-studio apply MODEL_ID --base REVISION --commands edits.json
 uv run --extra studio cffg-studio critique MODEL_ID --base REVISION --ref var:x1 --text "Check process noise."
 uv run --extra studio cffg-studio events MODEL_ID
+uv run --extra studio cffg-studio run MODEL_ID --revision REVISION --kind plan_hybrid --mode auto --observations '{"goal":[2.0]}'
 ```
 
 Concurrent edits against a stale `--base REVISION` return HTTP `409`; pass `--request-id` for idempotent retries or `propose` to stage commands for human review.

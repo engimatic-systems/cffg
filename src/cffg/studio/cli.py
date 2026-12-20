@@ -56,11 +56,16 @@ def main():
     c.add_argument("--revision", required=True)
     c.add_argument(
         "--kind",
-        choices=("run", "profile", "trace", "simulate", "generate"),
+        choices=("run", "profile", "trace", "simulate", "generate", "plan_hybrid"),
         default="run",
     )
     c.add_argument("--seed", type=int, default=7)
     c.add_argument("--iterations", type=int, default=12)
+    c.add_argument("--mode", choices=("auto", "exact", "paired"), default="auto")
+    c.add_argument("--max-paths", type=int)
+    c.add_argument("--max-sweeps", type=int)
+    c.add_argument("--clique-width", type=int, choices=(2, 3, 4), default=2)
+    c.add_argument("--observations", type=json.loads)
     c.add_argument("--tape")
     c.add_argument("--prompt", default="")
     c.add_argument("--source", type=Path)
@@ -179,6 +184,9 @@ def main():
                     "kind": args.kind,
                     "seed": args.seed,
                     "iterations": args.iterations,
+                    "mode": args.mode, "max_paths": args.max_paths,
+                    "max_sweeps": args.max_sweeps, "clique_width": args.clique_width,
+                    "observations": args.observations,
                     "tape": args.tape,
                     "prompt": args.prompt,
                     "source": args.source.read_text() if args.source else "",
