@@ -222,7 +222,8 @@ def refresh_support(engine, state):
         for slot in (edge.slot0, edge.slot1) if edge.interior else (edge.slot0,):
             start = engine.arena.message_starts[slot]
             reset[start:start + edge.card] = True
-    messages = jnp.where(reset & ~mask, engine._uniform_messages(), state.messages)
+    uniform = engine._uniform_messages().astype(state.messages.dtype)
+    messages = jnp.where(reset & ~mask, uniform, state.messages)
     return _replace(state, messages=messages)
 
 
@@ -255,7 +256,7 @@ def checked_objective(engine, state):
         return np.nan
 
 
-def certify_result(engine, result):
+def certify_result(engine, result, *, zero_budget):
     """Stationarity and optimality are independent, including on exhaustion."""
     try:
         proof = certificate(engine, result.state)
@@ -264,11 +265,19 @@ def certify_result(engine, result):
     if proof is None:
         return result
     result = replace(result, map_certificate=proof)
-    if proof.empty_support and result.status is not RunStatus.DIVERGED:
+    if proof.empty_support:
+        if result.status is RunStatus.DIVERGED:
+            return result
         failure = FailureDiagnostic("empty_tree_support", None, "traceback", result.iterations)
         return replace(result, status=RunStatus.INFEASIBLE, failure=failure)
-    if (result.status is RunStatus.INFEASIBLE or
-            (not proof.optimal and not proof.empty_support and result.status is not RunStatus.BUDGET_EXHAUSTED)):
+    if result.status is RunStatus.INFEASIBLE and proof.optimal:
+        # Inferred zeros can outlive a DATA rebind. Only the messages lack support.
+        if zero_budget:
+            failure = FailureDiagnostic("iteration_budget", None, "soft", 0)
+            return replace(result, status=RunStatus.BUDGET_EXHAUSTED, failure=failure, free_energies=())
+        failure = replace(result.failure, reason="empty_message_support")
+        return replace(result, status=RunStatus.DIVERGED, failure=failure, residual=np.inf)
+    if not proof.optimal and result.status is not RunStatus.BUDGET_EXHAUSTED:
         failure = FailureDiagnostic("invalid_map_assignment", None, "traceback", result.iterations)
         return replace(result, status=RunStatus.DIVERGED, failure=failure, residual=np.inf)
     return result

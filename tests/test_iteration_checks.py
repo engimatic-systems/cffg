@@ -292,3 +292,82 @@ def test_tree_certificate_rechecks_rebound_data_and_distinguishes_empty_support(
     impossible = engine.run(engine.bind_data(updated.state, {"b": 1}), 12, tol=1e-6)
     assert impossible.status is RunStatus.INFEASIBLE
     assert impossible.map_certificate.empty_support and not impossible.map_certificate.optimal
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_rebound_tree_zero_budget_preserves_messages_and_certificate(x64):
+    from test_constraint_data import constraint_model
+    from test_engine_contracts import assert_state_equal
+    from cffg.runtime_types import InferenceError
+
+    with jax.enable_x64(x64):
+        template, arrays = constraint_model("table", [(0, 1), (1, 0)])
+        engine = Engine(compile_template(template, arrays=arrays, semiring="max"))
+        initial = engine.bind_data(engine.init_state(), {"a": 0, "b": 1})
+        warm = engine.run(initial, 12, tol=1e-6).require_converged()
+        flipped = {"a": 1, "b": 0}
+        rebound = engine.bind_data(warm, flipped)
+        result = engine.run(rebound, 0, tol=1e-6)
+        assert result.status is RunStatus.BUDGET_EXHAUSTED
+        assert result.failure == engine.run(initial, 0, tol=1e-6).failure
+        assert result.iterations == 0 and result.free_energies == result.message_deltas == ()
+        assert_state_equal(result.state, rebound)
+        assert result.map_certificate.optimal and result.map_certificate.assignment == flipped
+        with pytest.raises(InferenceError):
+            result.require_converged()
+        impossible = engine.run(engine.bind_data(rebound, {"b": 1}), 0, tol=1e-6)
+        assert impossible.status is RunStatus.INFEASIBLE and impossible.map_certificate.empty_support
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_batched_max_tree_rebind_matches_scalar_per_member(x64, monkeypatch):
+    from test_constraint_data import constraint_model
+    from test_engine_contracts import assert_result_equal, record_compiled_batches
+    from cffg.colony import Colony
+
+    with jax.enable_x64(x64):
+        template, arrays = constraint_model("table", [(0, 1), (1, 0)])
+        colony = Colony()
+        initial = {"a": 0, "b": 1}
+        changed, unchanged, impossible = [
+            colony.spawn(template, arrays, observations=initial) for _ in range(3)
+        ]
+        engine = Engine(compile_template(template, arrays=arrays, semiring="max"))
+        colony.engines[colony.instances[changed].key] = engine
+        for result in colony.run(12, tol=1e-6).values():
+            result.require_converged()
+        colony.bind(changed, {"a": 1, "b": 0})
+        colony.bind(impossible, {"a": 1})
+        batches = record_compiled_batches(monkeypatch)
+        for budget in (0, 12):
+            expected = {
+                iid: engine.run(colony.instances[iid].state, budget, tol=1e-6)
+                for iid in (changed, unchanged)
+            }
+            actual = colony.run(budget, tol=1e-6)
+            for iid, reference in expected.items():
+                assert_result_equal(actual[iid], reference)
+            assert actual[impossible].status is RunStatus.INFEASIBLE
+            assert actual[impossible].map_certificate.empty_support
+        assert [(len(states), n) for states, n in batches] == [(3, 0), (3, 12)]
+        assert actual[changed].status is actual[unchanged].status is RunStatus.CONVERGED
+        assert actual[changed].map_certificate.assignment == {"a": 1, "b": 0}
+        assert actual[unchanged].map_certificate.assignment == initial
+
+
+def test_empty_messages_after_a_sweep_do_not_invalidate_an_optimal_assignment(monkeypatch):
+    from test_csp import opposing_tree
+
+    engine = opposing_tree(schedule="flood")
+    step = engine._iter_step
+
+    def collapse(*args):
+        messages, *rest = step(*args)
+        return jnp.full_like(messages, NEG), *rest
+
+    monkeypatch.setattr(engine, "_iter_step", collapse)
+    result = engine.run(engine.init_state(), 3, tol=1e-6)
+    assert result.status is RunStatus.DIVERGED and result.iterations == 1
+    assert result.failure.reason == "empty_message_support"
+    assert result.failure.iteration == 1 and result.failure.phase == "soft"
+    assert result.map_certificate.optimal and result.map_certificate.gap == 0
