@@ -654,3 +654,30 @@ def test_opposing_conditional_traceback(diagonal, near):
         assert engine.objective(state) == pytest.approx(-np.log(.25 * (1-diagonal)))
         for q in engine.marginals(state).values():
             np.testing.assert_allclose(q, [.5, .5], atol=1e-6)
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_self_loop_traceback_requires_fixed_label(x64):
+    import jax
+
+    from cffg.tree_map import traceback
+
+    template = Template("self_loop", variables={"x": VariableSpec("x", 2)})
+    template.blobs["m"] = BlobRef("m", "m.npy")
+    template.factors["m"] = FactorSpec(
+        "m", "matrix_cat", {"in": "x", "out": "x"}, param_blobs={"matrix": "m"}
+    )
+    # The best off-diagonal tuples assign two different labels to the same wire.
+    with jax.enable_x64(x64):
+        matrix = np.array([[0.2, 0.95], [0.8, 0.05]])
+        engine = Engine(compile_template(template, arrays={"m": matrix}, semiring="max"))
+        assert engine.schedule.kind == "colored"
+        state = engine.run(engine.init_state(), 20, damp=0.5, tol=1e-6).require_converged()
+        assert engine.decode(state) == {"x": 0}
+        assert traceback(engine.arena, state) is None
+
+        fixed = csp.clamp_edge(engine, state, "x", 1)
+        trace = traceback(engine.arena, fixed)
+        assert trace is not None and trace.assignment == {"x": 1}
+        assert float(trace.energy) == pytest.approx(-np.log(matrix[1, 1]))
+        assert engine.decode(fixed) == {"x": 1}
