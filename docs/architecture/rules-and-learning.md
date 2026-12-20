@@ -178,18 +178,22 @@ compose additional slot/reduction snapshots outside `RollingAgent`).
 
 The default selector-chain planner is `auto`. Each tick installs the carried
 prior and current learned points, binds preview DATA and uses the active goal
-layout. At most 64 live paths use enumeration within the path cap. Larger
-problems use paired inference when live actions share matrices and noise.
-Otherwise they require enumeration within the cap. Learning can change the
-solver or exhaust that cap on the next tick. There is no retry with a different
-objective. A failed proposal raises or marks a configured hold with no score.
+layout. Learning can change the [solver selection](arenas-and-hybrid.md#hybrid-chain-goal-planning)
+or exhaust the path budget on the next tick.
 
-`GaussianDecision.planner` and `.objective` describe the pending score.
-Version 4 binds mode, budgets and scored solver to the checkpoint as well as
-the existing sampling, learning and goal progress state. Use `planner="bp"`
-to continue version 2 or 3 selector checkpoints. Affine and interval EP windows
-retain ordinary inference. The one-step filter always conditions on the actual
-command and only observed sources advance the learner.
+Set `allow_budget_fallback=True` in automatic mode to permit BP after path
+overflow. Otherwise a failed proposal raises or triggers a configured hold
+with no score. Check `GaussianDecision.planner` and `.objective` before
+comparing scores.
+
+Selector-chain checkpoint v7 stores the planning mode, path budget and
+pending decision's `solver_dispatch` alongside the sampling, learning and
+goal progress state. Restore also accepts v4 and reconstructs the dispatch
+from the saved solver. Use `planner="bp"` to resume v2 or v3 checkpoints.
+
+Affine and interval EP windows retain ordinary inference. The one-step
+filter conditions on the actual command and only observed sources advance
+the learner.
 
 ### Hidden regimes and nonlinear transitions
 
