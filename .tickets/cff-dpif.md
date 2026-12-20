@@ -1,6 +1,6 @@
 ---
 id: cff-dpif
-status: in_progress
+status: closed
 deps: [cff-0qi8]
 links: []
 created: 2026-12-20T03:07:30Z
@@ -27,3 +27,7 @@ Fill a multi-page recency index with hundreds of entries and no free pages. Hits
 **2026-12-20T03:08:46Z**
 
 Reproduced SQLITE_FULL during UPDATE with 1,000 entries and zero free pages. A full recency index now leaves the old timestamp in place and returns the bytes. A query-only connection still raised SQLITE_READONLY. All nine tests in uv run pytest -q tests/test_suite_cache.py passed, including four spawned processes writing against one cap and a final integrity check. Full dashboard validation follows the related settings change.
+
+**2026-12-20T03:24:12Z**
+
+Fixed in 58183a73. The capacity and four-process tests also passed three repeat runs. At 6e524a47 the complete four-worker dashboard recorded 3,877 passes in 331.692 s. A second run with an explicit directory override and strict cache errors exited zero with 3,877 passes in 335.089 s. At capacity a hit may retain its previous timestamp until space is available. Ready for review on PR #330.
