@@ -289,10 +289,16 @@ def run_suite(workers: int | None = None, *, cache: bool = True) -> tuple[Path, 
     if workers > 1:
         command.extend(["-n", str(workers), "--dist", "loadfile", "--max-worker-restart", "0"])
     env = os.environ.copy()
+    # Only pytest installs the bounded store. Other JAX processes must not
+    # open the same directory with the native file cache.
+    directory = env.pop("JAX_COMPILATION_CACHE_DIR", None)
     if cache:
         env["CFFG_SUITE_CACHE"] = "1"
+        if directory:
+            env["CFFG_SUITE_CACHE_DIR"] = directory
     else:
         env.pop("CFFG_SUITE_CACHE", None)
+        env.pop("CFFG_SUITE_CACHE_DIR", None)
         env["JAX_ENABLE_COMPILATION_CACHE"] = "false"
     with tempfile.NamedTemporaryFile(suffix=".xml", delete=False) as tmp:
         xml_path = Path(tmp.name)

@@ -38,16 +38,22 @@ existing settings. The runner leaves device selection and worker counts alone.
 | Uncached | Pass `--no-jax-cache` or set `JAX_ENABLE_COMPILATION_CACHE=false`. Use a trusted runner and isolated environment for untrusted changes. |
 
 [JAX treats cache writers as trusted](https://docs.jax.dev/en/latest/persistent_compilation_cache.html).
-Only share a directory across trusted runs. Each process uses the same
-`executables.sqlite3` file, capped at 2 GiB including indexes and free pages.
+Only share a directory across trusted runs. The dashboard passes the override
+to pytest and its workers through `CFFG_SUITE_CACHE_DIR` so JAX in ordinary
+child processes does not automatically use that directory.
+
+Workers share one `executables.sqlite3` file, capped at 2 GiB including
+indexes and free pages.
 SQLite uses temporary rollback journals during writes. Independent XLA
 autotuning and kernel files are disabled for the managed cache.
 
 The test-only adapter in `tools/suite_cache.py` replaces the pinned JAX
 file store during pytest. JAX retains executable keys, verification and
 serialization. An indexed access time enables least-recently-used eviction
-without scanning all entries for each insert. Check the fresh-process reuse
-and invalidation test when upgrading JAX, which has no public store hook.
+without scanning all entries for each insert. If a timestamp update needs
+an extra page at capacity, the hit keeps its previous timestamp.
+Check the fresh-process reuse and invalidation test when upgrading JAX,
+which has no public store hook.
 See the [timing study](../../notes/benchmarks/jax-persistent-cache.md).
 
 ## Resource Estimator (`cffg.resource_analysis`)

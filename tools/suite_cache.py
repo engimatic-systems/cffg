@@ -121,11 +121,21 @@ class ExecutableCache:
 def configure_cache(config) -> None:
     """Install the local store only for this pytest process, before any JAX dispatch."""
     import jax
+    import pytest
+
+    # Direct opt-in pytest runs also need to pass the override to xdist
+    # workers without enabling the native file cache in other children.
+    environment = pytest.MonkeyPatch()
+    config.add_cleanup(environment.undo)
+    if directory := os.environ.get("JAX_COMPILATION_CACHE_DIR"):
+        environment.setenv("CFFG_SUITE_CACHE_DIR", directory)
+    environment.delenv("JAX_COMPILATION_CACHE_DIR", raising=False)
 
     if not jax.config.jax_enable_compilation_cache:
         return
 
     def disable():
+        environment.setenv("JAX_ENABLE_COMPILATION_CACHE", "false")
         jax.config.update("jax_enable_compilation_cache", False)
         config.add_cleanup(lambda: jax.config.update("jax_enable_compilation_cache", True))
 
@@ -134,7 +144,11 @@ def configure_cache(config) -> None:
         disable()
         return
     limit = min(MAX_BYTES, limit) if limit > 0 else MAX_BYTES
-    path = Path(jax.config.jax_compilation_cache_dir or default_directory())
+    path = Path(
+        jax.config.jax_compilation_cache_dir
+        or os.environ.get("CFFG_SUITE_CACHE_DIR")
+        or default_directory()
+    )
     try:
         # JAX has no public storage hook. Keep its key generation, serialization
         # and verification intact, substituting just the local cache constructor.
@@ -157,7 +171,6 @@ def configure_cache(config) -> None:
 
     settings = {
         "jax_compilation_cache_dir": str(path),
-        "jax_compilation_cache_max_size": limit,
         # Auxiliary CUDA caches would write outside the database budget.
         "jax_persistent_cache_enable_xla_caches": "none",
     }

@@ -200,10 +200,13 @@ def test_default_workers_respect_host_limits(
 def test_runner_starts_one_default_selection(dashboard, monkeypatch, workers, expected):
     monkeypatch.setattr(dashboard, "default_worker_count", lambda: 4)
     monkeypatch.setenv("JAX_PLATFORMS", "cuda,cpu")
+    monkeypatch.setenv("JAX_COMPILATION_CACHE_DIR", "/custom/cache")
     launches = []
 
     def run(command, *, cwd, **kwargs):
         assert kwargs["env"]["CFFG_SUITE_CACHE"] == "1"
+        assert kwargs["env"]["CFFG_SUITE_CACHE_DIR"] == "/custom/cache"
+        assert "JAX_COMPILATION_CACHE_DIR" not in kwargs["env"]
         assert kwargs["env"]["JAX_PLATFORMS"] == "cuda,cpu"
         launches.append((command, cwd))
         return subprocess.CompletedProcess(command, 1)
@@ -211,6 +214,7 @@ def test_runner_starts_one_default_selection(dashboard, monkeypatch, workers, ex
     monkeypatch.setattr(dashboard.subprocess, "run", run)
     report, code, elapsed = dashboard.run_suite(workers)
     try:
+        assert os.environ["JAX_COMPILATION_CACHE_DIR"] == "/custom/cache"
         command = ["uv", "run", "pytest", "-q", "-m", "not slow"]
         if expected > 1:
             command.extend(["-n", str(expected), "--dist", "loadfile", "--max-worker-restart", "0"])
@@ -234,10 +238,14 @@ def test_cli_rejects_invalid_run_options(dashboard, args):
 
 def test_uncached_run_overrides_inherited_settings_for_the_child_only(dashboard, monkeypatch):
     monkeypatch.setenv("CFFG_SUITE_CACHE", "1")
+    monkeypatch.setenv("CFFG_SUITE_CACHE_DIR", "/inherited")
+    monkeypatch.setenv("JAX_COMPILATION_CACHE_DIR", "/custom/cache")
     monkeypatch.setenv("JAX_ENABLE_COMPILATION_CACHE", "true")
 
     def run(command, *, cwd, env):
         assert "CFFG_SUITE_CACHE" not in env
+        assert "CFFG_SUITE_CACHE_DIR" not in env
+        assert "JAX_COMPILATION_CACHE_DIR" not in env
         assert env["JAX_ENABLE_COMPILATION_CACHE"] == "false"
         return subprocess.CompletedProcess(command, 0)
 

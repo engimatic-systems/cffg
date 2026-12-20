@@ -1,6 +1,6 @@
 """The dashboard stores compiled programs only. Every test still runs."""
 
-from contextlib import closing
+from contextlib import ExitStack, closing
 import multiprocessing
 import os
 from pathlib import Path
@@ -8,10 +8,17 @@ import sqlite3
 import subprocess
 import sys
 from textwrap import dedent
+from types import SimpleNamespace
 
 import pytest
 
-from suite_cache import ExecutableCache, MAX_BYTES, default_directory, private_directory
+from suite_cache import (
+    MAX_BYTES,
+    ExecutableCache,
+    configure_cache,
+    default_directory,
+    private_directory,
+)
 
 
 @pytest.mark.parametrize(
@@ -109,27 +116,81 @@ def test_workers_share_one_storage_limit(tmp_path):
     assert 0 < sum(p.stat().st_size for p in tmp_path.iterdir()) <= limit
 
 
+@pytest.mark.parametrize("location,limit,warning", [
+    ("shared", -1, "owner-only"),
+    ("relative", -1, "absolute"),
+    ("private", 4096, "smaller"),
+    ("private", 0, None),
+])
+def test_disabled_cache_protects_children_and_restores_settings(
+    tmp_path, monkeypatch, recwarn, location, limit, warning
+):
+    import jax
+
+    path = Path(location) if location == "relative" else tmp_path / location
+    if location == "shared":
+        path.mkdir()
+        path.chmod(0o777)
+    monkeypatch.setenv("JAX_ENABLE_COMPILATION_CACHE", "1")
+    monkeypatch.setenv("JAX_COMPILATION_CACHE_DIR", str(path))
+    monkeypatch.delenv("CFFG_SUITE_CACHE_DIR", raising=False)
+    settings = {
+        "jax_enable_compilation_cache": True,
+        "jax_compilation_cache_dir": str(path),
+        "jax_compilation_cache_max_size": limit,
+    }
+    with ExitStack() as restore:
+        for key, value in settings.items():
+            restore.callback(jax.config.update, key, getattr(jax.config, key))
+            jax.config.update(key, value)
+        with ExitStack() as cleanup:
+            configure_cache(SimpleNamespace(add_cleanup=cleanup.callback))
+            if warning:
+                assert warning in str(recwarn.pop(UserWarning).message)
+            assert not recwarn
+            assert not jax.config.jax_enable_compilation_cache
+            subprocess.run([sys.executable, "-c", dedent("""
+                import os
+                assert 'JAX_COMPILATION_CACHE_DIR' not in os.environ
+                assert os.environ['JAX_ENABLE_COMPILATION_CACHE'] == 'false'
+            """)], check=True)
+        assert jax.config.jax_enable_compilation_cache
+        assert os.environ["JAX_ENABLE_COMPILATION_CACHE"] == "1"
+        assert os.environ["JAX_COMPILATION_CACHE_DIR"] == str(path)
+        assert "CFFG_SUITE_CACHE_DIR" not in os.environ
+    assert not any(p.stat().st_size for p in tmp_path.rglob("executables.sqlite3"))
+
+
 def test_jax_reuses_programs_and_detects_an_edit_in_a_fresh_process(tmp_path):
     directory = tmp_path / "cache"
     env = dict(
-        os.environ, JAX_COMPILATION_CACHE_DIR=str(directory), JAX_PLATFORMS="cpu",
+        os.environ, JAX_PLATFORMS="cpu",
         JAX_ENABLE_COMPILATION_CACHE="true", JAX_PERSISTENT_CACHE_MIN_COMPILE_TIME_SECS="0",
         JAX_RAISE_PERSISTENT_CACHE_ERRORS="true",
         PYTHONPATH=str(Path(__file__).resolve().parents[1] / "tools"),
     )
     env.pop("JAX_COMPILATION_CACHE_MAX_SIZE", None)
+    env.pop("CFFG_SUITE_CACHE_DIR", None)
+    env.pop("JAX_COMPILATION_CACHE_DIR", None)
     script = dedent("""
         from contextlib import ExitStack
         from types import SimpleNamespace
+        import os
+        import subprocess
         import sys
         import jax
         from jax import monitoring
+        from jax._src import compilation_cache
         import numpy as np
         from suite_cache import configure_cache
 
+        directory = os.environ.get('JAX_COMPILATION_CACHE_DIR')
         with ExitStack() as stack:
             configure_cache(SimpleNamespace(add_cleanup=stack.callback))
-            assert jax.config.jax_compilation_cache_max_size == 2**31
+            assert jax.config.jax_compilation_cache_dir == sys.argv[2]
+            assert os.environ['CFFG_SUITE_CACHE_DIR'] == sys.argv[2]
+            subprocess.run([sys.executable, '-c',
+                "import os; assert 'JAX_COMPILATION_CACHE_DIR' not in os.environ"], check=True)
             assert jax.config.jax_persistent_cache_enable_xla_caches == 'none'
             events = []
             monitoring.register_event_listener(lambda name, **kw: events.append(name))
@@ -138,14 +199,20 @@ def test_jax_reuses_programs_and_detects_an_edit_in_a_fresh_process(tmp_path):
             x = np.arange(16, dtype=np.float32)
             np.testing.assert_array_equal(fn(x), x + shift)
             print(events.count('/jax/compilation_cache/cache_hits'))
+            assert jax.config.jax_compilation_cache_max_size == -1
+            native, _ = compilation_cache.get_file_cache(sys.argv[2] + '-other')
+            native.put('test', b'native')
+            assert native.get('test') == b'native'
+        assert os.environ.get('JAX_COMPILATION_CACHE_DIR') == directory
     """)
 
-    def hits(shift):
+    def hits(shift, variable="CFFG_SUITE_CACHE_DIR"):
         return int(subprocess.check_output(
-            [sys.executable, "-c", script, str(shift)], text=True, env=env
+            [sys.executable, "-c", script, str(shift), str(directory)],
+            text=True, env={**env, variable: str(directory)},
         ))
 
-    assert hits(1) == 0
+    assert hits(1, "JAX_COMPILATION_CACHE_DIR") == 0
     assert hits(1) > 0
     assert hits(2) == 0
     db = sqlite3.connect(directory / "executables.sqlite3")
