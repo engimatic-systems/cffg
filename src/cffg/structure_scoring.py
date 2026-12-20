@@ -181,6 +181,11 @@ def compare_candidates(candidates: Sequence[Candidate], fit: Partition, heldout:
                 iid = colony.spawn(candidate.template, candidate.arrays)
                 instance = colony.instances[iid]
                 engine, base = colony.engines[instance.key], instance.state
+            if engine.arena.mix_groups:
+                raise ValueError(
+                    "Moment-collapsed Gaussian mixtures have no evidence bound. "
+                    "Use causal prequential predictive scoring instead of batch BFE."
+                )
             if (engine.has_adaptive_gaussian or engine.arena.gfe_groups
                     or engine.arena.gfe_tm_groups or engine.arena.hybrid_gfe_groups):
                 raise ValueError("adaptive surrogate and generalized energies are ineligible for Bethe evidence")

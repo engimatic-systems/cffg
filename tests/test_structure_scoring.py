@@ -191,3 +191,31 @@ def test_one_measurement_cannot_change_domain_between_ranked_models():
     with pytest.raises(ValueError, match="incomparable observation domains"):
         compare_candidates([categorical("two", [.5, .5]), categorical("three", [.4, .4, .2])],
                            EMPTY, partition(0))
+
+
+@pytest.mark.parametrize("grouped,x64,length", [(False, False, 1), (True, True, 10)])
+def test_collapsed_switching_candidates_cannot_win_on_raw_bfe(grouped, x64, length):
+    from test_hybrid_rolling_agent import window
+
+    t, a = window(True, habit=(.5, .5), horizon=length, learning=False)
+    t.agent = None
+    t.ports["goal"] = PortSpec("goal", "y", PortRole.DATA)
+    from test_gaussian_agent import window as gaussian_window
+
+    truth, values = gaussian_window(True)
+    truth.agent = None
+    truth.ports = t.ports.copy()
+    with jax.enable_x64(x64):
+        engine = Engine(compile_template(t, arrays=a))
+        assert engine.objective_contract["approximate"] is True
+        assert engine.objective_contract["evidence_bound"] is None
+        for i in range(length):
+            record = engine.objective_metadata[f"motion{i}"]
+            assert record["approximate"] is True and record["evidence_bound"] is None
+        rows = compare_candidates(
+            [Candidate("switch", t, a), Candidate("truth", truth, values)],
+            EMPTY, Partition("held", {"test": [{"goal": [0.]}, {"goal": None}]}), grouped=grouped,
+        )
+        assert rows["truth"].rank == 1
+        assert rows["switch"].rank is None and rows["switch"].total_bfe is None
+        assert "prequential" in rows["switch"].error
