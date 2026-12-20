@@ -72,3 +72,7 @@ leaving `Engine.run` a pure message-passing VM.
 **2026-12-20T04:37:01Z**
 
 Only typed topology rejection routes auto mode to run. Live path overflow is explicit opt-in, and failed ordinary inference retains status. v7 pending decisions persist dispatch and old modes still load. Focused automatic planning, budget, learning, checkpoint and public API cases passed after using dtype tolerance for one-ulp normalization.
+
+**2026-12-20T20:37:23Z**
+
+Docs review #337 moved planning to the switching overview and hybrid architecture, documented v7 and older checkpoint restore beside rolling decisions, and condensed the rank remedy. Verified the 44 exports directly against cffg.__all__. Documentation, six hygiene and README tests, dependency and diff checks passed.
