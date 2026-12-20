@@ -79,3 +79,7 @@ The asymmetric two-order control, connected 50/500 tests, QMC lift/withholding t
 **2026-12-20T05:08:55Z**
 
 The final Wave 0 dashboard at b516d25f passed all 3,915 short tests in 328.464 seconds with four workers. The previous run exposed a missing batched MAP certificate. The Colony fix is included in the preceding tree MAP change. The archived H15 comparison covers one window. See cdr-k4ny for broader validation.
+
+**2026-12-20T20:38:05Z**
+
+Docs review #341 marked Wave 0 and Wave 1 complete in the overview, retaining links to interval qualification and the adaptive robot example. Verified the roadmap rows. The docs, six hygiene and README tests, dependency and diff checks passed.
