@@ -15,7 +15,9 @@ from cffg.core.factor_axes import FactorAxisMap, permute_metadata, remap_gaussia
 from cffg.core.plate_grid import PlateGrid
 from cffg.core.plates import _prefix
 from cffg.core.scoped_address import ScopedAddress
+from cffg.core.gaussian_agent import GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
 from cffg.core.ir import (
+    AgentSpec,
     BlobRef,
     EDGE_CONSTRAINTS,
     FactorSpec,
@@ -57,7 +59,13 @@ def rename_refs(t, old, name):
         replace(c, target=name) if c.kind in EDGE_CONSTRAINTS and c.target == old else c
         for c in t.constraints
     ]
-    if t.agent:
+    if isinstance(t.agent, (GaussianPlanSpec, HybridPlanSpec)):
+        if t.agent.action == old:
+            t.agent = replace(t.agent, action=name)
+    elif isinstance(t.agent, (GaussianFilterSpec, HybridFilterSpec)):
+        if t.agent.posterior == old:
+            t.agent = replace(t.agent, posterior=name)
+    elif isinstance(t.agent, AgentSpec):
         bindings = tuple(
             replace(b, posterior=name) if b.posterior == old else b
             for b in t.agent.beliefs
@@ -506,9 +514,10 @@ def apply_commands(d, commands, actor, base):
                 anchors = d.meta.get("anchors", {})
                 if "var:" + old in anchors:
                     anchors["var:" + name] = anchors.pop("var:" + old)
-                axes = d.meta.get("axes", {})
-                if old in axes:
-                    axes[name] = axes.pop(old)
+                for key in ("axes", "labels"):
+                    metadata = d.meta.get(key, {})
+                    if old in metadata:
+                        metadata[name] = metadata.pop(old)
             elif op == "resize_variable":
                 resize(d, c)
             elif op == "initialize_factor":
@@ -525,6 +534,13 @@ def apply_commands(d, commands, actor, base):
                     raise ValueError(
                         "Choose two distinct boundary ports with matching domains"
                     )
+                if t.agent:
+                    required = set(getattr(t.agent, "preview_ports", ()))
+                    for field in ("observation_port", "action_port", "control_port", "selector_port"):
+                        required.add(getattr(t.agent, field, None))
+                    for port in (left, right):
+                        if port.name in required:
+                            raise ValueError(f"Agent requires boundary port {port.name!r}")
                 del t.ports[left.name], t.ports[right.name]
                 rename_refs(t, right.variable, left.variable)
                 del t.variables[right.variable]

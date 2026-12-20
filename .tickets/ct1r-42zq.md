@@ -1,6 +1,6 @@
 ---
 id: ct1r-42zq
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-12T21:12:49Z
@@ -44,3 +44,9 @@ All four specs raise `AttributeError` because `rename_refs` reads categorical
   are N/A for a host reference edit. Exercise float32/64 and a 10× wider state
   vector. Preserve array values and exact-zero selector support. No rule change.
 - Extend `tests/test_studio.py`.
+
+## Notes
+
+**2026-12-20T04:32:12Z**
+
+Rewrites wire fields by agent type and guards required boundary ports. Five rename tests passed including export, rolling feedback, exact-zero selector support and categorical multi-belief declarations. References to ports, blobs and labels remain stable.
