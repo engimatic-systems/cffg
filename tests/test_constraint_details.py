@@ -219,3 +219,35 @@ def test_loaded_bundle_rejects_conflicting_structure(tmp_path, matching_hash):
     message = "conflicting.*substituted_role" if matching_hash else "structure hash mismatch"
     with pytest.raises(ValueError, match=message):
         load_bundle(path)
+
+
+@pytest.mark.parametrize("target,key,value", [
+    ("tm1", "parameter_message", "mu3_is_v1"),
+    ("tm1", "parameter_message", "unknown"),
+    ("tm1", "parameter_uncertainty", "unknown"),
+    ("obs1", "parameter_uncertainty", "unknown"),
+])
+def test_planning_options_checked_before_consuming_composites(tmp_path, target, key, value):
+    import numpy as np
+    from cffg.colony import Colony
+    from cffg.models.rollout import build_rollout
+
+    template, arrays = build_rollout(
+        "case", steps=10, epistemic_b=True, d=np.array([.4, .6]),
+        A=np.array([[.8, .1], [.2, .9]]), c=np.array([.7, .3]),
+        e=np.full(2, .5), Bs=np.stack([np.eye(2), np.eye(2)[::-1]]),
+    )
+    colony = Colony()
+    colony.spawn(template, arrays)
+    template.constraints = [
+        replace(c, detail=tuple({**c.detail_dict(), key: value}.items())) if c.target == target else c
+        for c in template.constraints
+    ]
+    restored = from_json(to_json(template))
+    pattern = f"{target}.*{key}.*{value}"
+    for action in (lambda: compile_template(restored, arrays=arrays),
+                   lambda: colony.spawn(restored, arrays),
+                   lambda: save_bundle(tmp_path / "bad.cffgz", restored, arrays)):
+        with pytest.raises(ValueError, match=pattern):
+            action()
+    assert len(colony.instances) == 1 and not (tmp_path / "bad.cffgz").exists()

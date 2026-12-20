@@ -20,7 +20,7 @@ flowchart LR
 
 | Track | Scope | Open Tickets (`tk`) | Status |
 |---|---|---|---|
-| **Tier-1 Contract & Studio Parity** | `DELTA` hardening parity, Studio wire rename & partial-resize learner safety, planning option admission | `ct1r-ul0i` | 🚧 Ready |
+| **Tier-1 Contract & Studio Parity** | `DELTA` hardening parity, Studio wire rename & partial-resize learner safety, planning option admission | — | ✅ Complete |
 | **Certified Tree MAP** | Exact log-zero assignment scoring, constrained-tree Viterbi traceback, solver-independent optimality check | `ctmr-yxun`, `ctmr-rrvx`, `ctmr-wqr8` | 🚧 Ready |
 | **In-Graph Gaussian Interval EP** | Serializable scalar interval factor, damping-safe EP moments, nonlinear/hybrid/Colony composition, rolling & Studio support | `cgir-a7rb` | 🚧 Rolling and Studio supported, epic qualification pending |
 | **Hybrid Partial-Goal Planning** | Rank-loss diagnostics, shared-subspace backward Gaussian mixtures, mixture ledger contract & batch-BFE guard, unified automatic planning dispatch, rolling learned-dynamics planning, Studio objective view | `cff-mlah`, `cff-nnzx`, `chgr-2y37`, `chgr-tnds` | 🚧 Learned rolling plans implemented; ledger guard, auto-dispatch & Studio pending |
