@@ -89,7 +89,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 ## 5. Package Facade Exports
 
 <details>
-<summary><code>cffg</code> — top-level runtime and extension exports (43)</summary>
+<summary><code>cffg</code> — top-level runtime and extension exports (44)</summary>
 
 <!-- facade-cffg:start -->
 `CapacitySpec`, `CorridorEnv`, `DiscreteBinding`, `DiscreteMode`, `EFBinding`, `Engine`, `FactorKernel`, `FailureDiagnostic`, `FixedPointDifferentiator`, `FixedPointGradient`, `FunctionSpec`, `GaussianAmortizer`, `GaussianBinding`, `GaussianConditioning`, `GradientStatus`, `HostileInputs`, `LoadedBundle`, `MNIW`, `SquareRootMNIW`, `MeanImplementation`, `MeanTrainer`, `NIW`, `NeuralTrainer`, `ParameterSpec`, `PersistentArray`, `PersistentParameter`, `PersistentStateDescriptor`, `PersistentTarget`, `PlanResult`, `PolynomialFeatures`, `RollingAgent`, `RunStatus`, `TrainingConfig`, `build_gridworld`, `compile_template`, `fixed_point_gradient`, `initialize_neural_parameters`, `load_bundle`, `neural_mean`, `save_bundle`, `register_kernel`, `register_mean_function`, `resolve_persistent_state`, `set_params`

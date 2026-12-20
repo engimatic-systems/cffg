@@ -190,12 +190,6 @@ Pre-priming checks classify non-finite (`diverged`, $\infty$ residual) and empty
 
 ## 4. Bounded Gaussian Actuators and Contingent Planning
 
-`Engine.plan` and rolling selector windows use the same live chain extraction. Only
-a topology rejection selects ordinary inference automatically. A path overflow
-after learning requires explicit `allow_budget_fallback=True` to switch objectives.
-Checkpoint v7 keeps pending dispatch details and reads earlier v4 chain decisions.
-Ordinary v2 and v3 windows retain their existing checkpoint formats.
-
 - **Closed Gaussian actuator bounds (`cffg.bounded_actions`, D15)**: `BoundedGaussianPlan`
   represents hard box indicators over ordered action vectors (`solve_joint` conditions
   densely against action covariance; `solve` consumes independent action block widths and
