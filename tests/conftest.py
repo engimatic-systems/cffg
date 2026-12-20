@@ -11,6 +11,7 @@ slices; the data port awaits an observation clamp.
 """
 
 import json
+import os
 import re
 import shutil
 import sys
@@ -41,6 +42,10 @@ def pytest_configure(config):
     from suite_selection import register
 
     register(config, REPOSITORY)
+    if os.environ.get("CFFG_SUITE_CACHE") == "1":
+        from suite_cache import configure_cache
+
+        configure_cache(config)
 
 
 @pytest.hookimpl(tryfirst=True)
