@@ -225,6 +225,10 @@ Sanctioned documentation layout (enforced by `tools/check_docs.py` and `tests/te
      clear closed `🚧` ticket badges in the commit that delivers the capability.
   4. Regenerate `docs/assets/*.svg` via `uv run python tools/render_doc_diagrams.py`
      if a canonical diagram template changes.
+  5. **No changelog barnacles in README:** Never use `README.md` (especially
+     Quickstart) as a per-ticket changelog; edge-case statuses and feature flags
+     belong in `LIMITATIONS.md`, `CAPABILITIES.md`, `docs/guides/`, or
+     `docs/architecture/`.
 
 ## Technical invariants
 
