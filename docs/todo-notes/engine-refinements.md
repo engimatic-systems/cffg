@@ -1,6 +1,6 @@
 # Engine refinements: known rough edges, none urgent
 
-**Ticket:** cff-dft8, cff-16sy (bullets 1 & 3); open one per remaining item when picked up · **Status:** catalogued
+**Ticket:** cff-dft8, cff-16sy (bullets 1 & 3); cff-2hf1 tracks ticketing the remaining 3 bullets · **Status:** catalogued
 
 - **GFE composite generality (`cff-dft8`).** Current composite = one z edge + fixed/
   Dirichlet A + categorical goal. Part II's general result allows multiple
