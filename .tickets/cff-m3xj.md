@@ -49,8 +49,7 @@ reject or discard active `Learnables` counts (`0.2`), cannot promote online
    HMM/Kalman $-\log p(y_{1:T})$, future-reading invariance, reset/shuffling,
    and an add-and-prune gate where 1-regime `gaussian_linear` beats a spurious
    2-regime mixture while true switching data selects the mixture.
-4. Exercise sparse support, float32/64 and $10\times$ trace/state scale. Update
-   `README.md`, `docs/ARCHITECTURE.md` and `docs/LIMITATIONS.md`.
+4. Exercise sparse support, float32/64 and $10\times$ trace/state scale.
 
 ## Design & Guardrails
 

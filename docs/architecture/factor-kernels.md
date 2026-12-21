@@ -9,80 +9,6 @@ conditioning rules, and readouts without adding factor-type branches to the comp
 fixed-point solving and implicit differentiation, scheduled/synchronous message transport,
 failure provenance, the Bethe/GFE objective ledger, and typed state readouts.
 
-### Backward information in linear mixtures
-
-The Gaussian producer tests rank on the generator before forming a rounded Gram
-matrix. Exact-zero selector entries cannot affect the test. A missing observation
-or an empty output cavity is neutral. An informative cavity may also be constant
-in the state when its information annihilates every live transition.
-A pivoted QR preserves the source rank through process noise. The final check
-uses the same noise-adjusted linear term as the message. A tilt outside the
-propagated precision range gives `dropped_linear_term`, even if the output
-precision is zero.
-
-For a common nonzero range, `mixture_subspace.common_subspace` constructs a
-shared coordinate system. It scales columns across all live transitions,
-normalizes rows and selects independent input coordinates by pivoted QR.
-Ordinary and observed backward updates include
-component scales and the projected log partitions before lifting the matched
-moments. Incompatible ranges cannot use a single normalized projection.
-
-At stationarity `run_results.check_mixtures` reads the final opposing slots of
-each member. Unresolved rank or loss of informative directions blocks action
-with `UNSUPPORTED` and a `mixture_backward` diagnostic. This preserves the
-solver trace, selector evidence and FE for inspection. Transient startup, exhausted
-budgets and numerical failures retain their own outcomes.
-
-### Coordinate bounds and range readings
-
-The [runnable affine example](../../examples/gaussian_interval.py) saves and reloads
-a two-control box model. Each scalar site specifies an `interval_coordinate` on the
-Gaussian `in` edge and requires `moment_matching(name, "in", MomentProjection.GAUSSIAN)`.
-Use equality branches to attach independent sites to the same vector.
-
-| Factor | Data | Contribution |
-|---|---|---|
-| `gaussian_interval` | `bounds` blob containing two ordered endpoints | Unit-height feasible set, optionally one-sided |
-| `gaussian_box` | Finite `bounds` with positive width | Uniform preference including its log-width term |
-| `gaussian_range` | Two-endpoint `out` DATA vector or `None` | Likelihood for the reported sensor bin or a neutral observation |
-
-The [D15a](../derivations/D15a-gaussian-interval-ep.md) rule uses the incoming
-Gaussian cavity and returns a replacement rank-one site. The opposite slot excludes
-the prior site. The ledger adds the negative tilted entropy, including the unchanged
-conditional entropy of other coordinates, and the usual Gaussian edge correction.
-Equality-linked restrictions on one coordinate are intersected before projecting.
-Each preference retains its normalization. A singleton gives zero continuous mass.
-
-`Engine.gaussian_node_stats` reports tilted moments, site parameters, log mass,
-energy and `IntervalStatus`. A finite box under a flat cavity has uniform local
-moments but no normalized cavity probability. Startup defers unready sites.
-The solver requires proper cavities and projected beliefs at convergence.
-
-Coupled EP sites use the adaptive startup and globalized residual solver. The
-scheduled path eliminates affine subtrees between iterative updates. Flooding
-retains the full system. The host checks the final undamped successor and FE.
-`Colony` runs the adaptive controller per member. JAX can batch the local updates.
-The nonlinear readout includes the effective matrix, offset and noise for checking
-the frozen Taylor or sigma-point approximation at the accepted cavity.
-
-Before releasing any coordinate, `Engine.interval_command(result, edge, indices)`
-recomputes free energy and checks it against the solver trace. Each interval's
-tilted mean and variance must match its Gaussian marginal, including downstream
-sites and equality branches. A bounded action uses the agreed tilted mean.
-The command is a full NaN vector on failure, exhaustion, or support violation.
-After rebinding observations, rerun inference before requesting a command.
-
-The [rolling example](../../examples/rolling_interval.py) carries a joint Gaussian
-and passes the actual command to the filter. `GaussianRollingAgent` checks range
-width at the execution dtype before staging a preview or accepting feedback.
-A failed plan raises or reports a separately marked hold under an explicit hold policy.
-
-Studio Run, Profile and Trace evaluate the stored revision at its saved prior and
-learning state. They publish the interval approximation and the checked action
-(or MAP selector for a hybrid plan). Trace restarts from the same initial state for
-each budget, so intermediate residuals can differ from a single uninterrupted run.
-Exact interval forests retain their own worker restrictions.
-
 ## 1. `FactorKernel` Registration and Arena Bindings (`cffg.kernels`)
 
 A `FactorKernel` encapsulates a structural `FactorType`, per-role edge-family pins,
@@ -109,7 +35,7 @@ constraint modes, and optional statistics/readout hooks (`tests/test_kernels.py`
 | `GaussianBinding` | Local information-form `(eta, Lambda)` blocks, named parameters, ordered dimensions, and optional `(obs_role_idx, value, mask)` declared by `GaussianConditioning` on *any* role (`gaussian_linear_obs` is an internal lowering of `gaussian_linear`). Missing observations marginalize the conditioned role. | Node energy callback, host `statistics` callback feeding `gaussian_node_stats`, and optional `readout` feeding `kernel_readouts` (`tests/test_gaussian_kernels.py`, `tests/test_gaussian_kernel_schedules.py`). |
 | `EFBinding` | Scalar `[2]` natural-parameter cavities, edge-family pins, and optional terminating observation conditioning (preserving the legacy EF constructor and lookup timing). | Conjugate natural-parameter energy and `readouts/exponential_family.py` marginals. |
 
-## 2. Nonlinear Gaussian Factors, Implicit Differentiation, and Amortization
+## 2. Nonlinear Gaussian Factors, Interval EP Sites, Implicit Differentiation, and Amortization
 
 `FactorSpec.function` attaches an immutable, JAX-free `FunctionSpec` (`mean_functions.py` /
 `MeanImplementation`): a namespaced mean ID, semver requirement, JSON configuration, and
@@ -165,27 +91,40 @@ flowchart LR
   recognition maps from polynomial observation features into fixed-chart Gaussian proposals
   certified by `Engine.run`.
 
+### In-Graph Gaussian Interval EP Sites ([D15a](../derivations/D15a-gaussian-interval-ep.md))
+
+Each scalar interval site selects an `interval_coordinate` on a Gaussian `in` wire and
+requires `moment_matching(name, "in", MomentProjection.GAUSSIAN)` (attach multiple sites to
+one vector via `equality` branches; see [gaussian_interval.py](../../examples/gaussian_interval.py)
+and [rolling_interval.py](../../examples/rolling_interval.py)):
+
+| Factor | Parameter / `DATA` input | Local potential & normalization |
+|---|---|---|
+| `gaussian_interval` | `bounds` blob `[low, high]` (finite or one-sided) | Unit-height feasibility indicator $\mathbf{1}_{[l, h]}(u)$ |
+| `gaussian_box` | Finite `bounds` blob with $l < h$ | Normalized box preference $\mathbf{1}_{[l, h]}(u)/(h - l)$, charging $+\log(h - l)$ |
+| `gaussian_range` | Two-endpoint `out` `DATA` vector or `None` | Interval sensor likelihood on one coordinate (neutral when `None`) |
+
+- **Rank-one replacement sites & ledger**: Consumes the incoming exclusive Gaussian cavity
+  and emits a replacement rank-one site $(\eta', \tau')$. Equality-linked restrictions on the
+  same coordinate intersect before projection while preserving preference normalizers (a
+  singleton carries zero continuous mass). The ledger charges negative tilted entropy
+  (retaining unchanged transverse conditional entropy) alongside standard Gaussian edge
+  corrections; `Engine.gaussian_node_stats` exposes tilted moments, site parameters, log
+  mass, energy, and `IntervalStatus`.
+- **Coupled solve & command certification**: Coupled EP sites share adaptive startup
+  (deferring unready flat cavities until proper) and the globalized outer residual solver
+  (`mixed` schedules eliminate affine subtrees between outer steps; `Colony` runs the outer
+  controller per member while batching local updates; `nonlinear` readouts expose effective
+  $(A, b, Q)$ at the accepted cavity). Before releasing any command,
+  `Engine.interval_command(result, edge, indices)` recomputes live free energy against the
+  solver trace and verifies that every coupled interval's tilted mean and variance match its
+  Gaussian marginal across downstream sites and equality branches, returning an all-`NaN`
+  vector on failure, budget exhaustion, stale rebinds, or support violation
+  (`GaussianRollingAgent` checks range widths in the execution dtype, and Studio
+  `Run`/`Profile`/`Trace` publish the interval contract and certified action at the stored
+  revision).
+
 ## 3. Modular Runtime, Schedule, Lifecycle, Ledger, and Readout Owners
-
-### Discrete assignment ledger
-
-`Engine.score_assignment(state, labels)` evaluates a complete discrete tuple.
-Each factor contributes once, including separate uses of shared parameters.
-Labels must be integers. Python and NumPy booleans are rejected.
-The scorer reads only DATA slots for external evidence. Vacuous ports add no cost.
-`invalid_data` names ports containing NaN or positive infinity anywhere in the external row.
-
-`DiscreteBinding.assignment(params, cards, labels)` takes one row of integer labels per member in role order and returns one log potential per row. Without it, the ledger indexes the ordinary joint potential. The [D19](../derivations/D19-multiparent-categorical.md) kernels gather the selected column of each parent. `noisy_max` folds the selected causes into the leak, and `additive_logit` sums the same Hölder terms used by the ledger. Both use space linear in parent count at fixed child cardinality.
-
-| Result | Meaning |
-|---|---|
-| Finite `energy` | Sum of negative live log potentials in nats. No magnitude threshold applies. |
-| Positive infinity | `rejected_factors` names failed indicators and exact zeros. `conflicting_data` names violated observations and `conflicting_clamps` names violated decimation choices. A different tuple can still be feasible. |
-| NaN | Invalid arithmetic takes precedence over rejection. `factor_energies` retains the individual contributions. |
-
-`Engine.objective(state)` scores the decoded labels through the same contract.
-Max-product has no public Bethe free energy. The solver checks empty support
-separately from the candidate objective.
 
 `Engine` is a pure wiring facade over leaf value types (`runtime_types.py` owning `State`,
 `RunResult`, and `OuterTerminationReason`; `iteration_types.py` owning `IterationOutcome`,
@@ -199,6 +138,26 @@ separately from the candidate objective.
 | Schedule programs & scans | `schedule.py`, `schedule_program.py`, `schedule_contracts.py`, `ArenaTables`, `execution/transport.py`, `scans.py`, `hmm_scan.py` | Builds `ScheduleProgram` (`ScheduledExecutors`) over device `ArenaTables`: supports domain-bucket capacity reservation ($\le 16$ states with masked discard rows and last-real-state GFE gauge pinning), `stage_unroll_limit` folding, dynamic equality-hub forest splitting on hard categorical `DATA` bindings, registerized scans, and 1-carry/7-write square `hmm_scan` (`tests/test_schedule_program.py`, `tests/test_schedule.py`). |
 | State & `mu3` lifecycles | `lifecycle.py:StateLifecycle`, `mu3_lifecycle.py:Mu3Lifecycle` | `StateLifecycle` handles active-precision `State` init, precomputed-slice atomic `bind_data`, and `with_goal_priors`. `Mu3Lifecycle` owns functional particle defaults, preparation, ESS checks, moment installation, and epoch scoring (`tests/test_lifecycle.py`). |
 | Objective ledger | `ledger.py:ObjectiveLedger`, `make_belief_energy`, `ledger_terms.py` | Separates `free_energy` (sum-product BFE/GFE with empty-support $+\infty$ short-circuit; aliased by `engine._make_bfe`) from max-product `assignment_energy`, and traces per-member nats in `Engine.fe_breakdown`. |
+
+### Discrete Assignment Ledger (`Engine.score_assignment`, `Engine.objective`)
+
+`Engine.score_assignment(state, labels)` scores any complete integer assignment (rejecting
+Python/NumPy booleans), summing each factor once across distinct uses of tied blobs and
+reading external evidence exclusively from `DATA` slots (vacuous ports add zero cost;
+`invalid_data` flags `DATA` rows containing `NaN` or $+\infty$). Factors implementing
+`DiscreteBinding.assignment(params, cards, labels)` evaluate selected rows directly without
+materializing dense joint tables ([D19](../derivations/D19-multiparent-categorical.md)
+`noisy_max` and `additive_logit` score selected parent columns in $O(\text{parents})$ space):
+
+| `energy` value | Diagnostic fields & contract |
+|---|---|
+| Finite float | Exact sum of negative live log-potentials in nats (no magnitude cutoff). |
+| $+\infty$ | Tuple is excluded: `rejected_factors` lists violated indicators or exact-zero entries, `conflicting_data` lists mismatched observations, and `conflicting_clamps` lists violated decimation clamps (other tuples may still be feasible). |
+| `NaN` | Invalid arithmetic (takes precedence over $+\infty$, with per-factor terms preserved in `factor_energies`). |
+
+`Engine.objective(state)` scores `decode(state)` through the same contract (using conditional
+forest traceback [D21](../derivations/D21-tree-map.md) and exact dyadic rescoring in
+`RunResult.map_certificate`, while checking global empty support separately).
 
 ### Typed Posterior and Diagnostic Readouts (`src/cffg/readouts/`)
 

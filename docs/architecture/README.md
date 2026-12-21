@@ -20,7 +20,7 @@ flowchart TB
 |---|---|
 | [ir-and-compiler.md](ir-and-compiler.md) | `cffg.core` pure-Python IR, edits, proposals, `.cffgz` bundles, multi-stage compiler pipeline, `IntervalForest`, and immutable `Arena` assembly |
 | [arenas-and-hybrid.md](arenas-and-hybrid.md) | Discrete, Gaussian information-form, and scalar EF arenas; hybrid mixtures, `recurrence_link`, rSLDS coordinate fitting, and Dirichlet/goal parameter edges |
-| [factor-kernels.md](factor-kernels.md) | `FactorKernel` single-arena bindings, nonlinear `FunctionSpec` & implicit differentiation, modular execution/ledger/readout/lifecycle owners, and extension matrix |
+| [factor-kernels.md](factor-kernels.md) | `FactorKernel` single-arena bindings, nonlinear `FunctionSpec` & interval EP sites (D15a), implicit differentiation, modular execution/ledger/readout owners, and extension matrix |
 | [rules-and-learning.md](rules-and-learning.md) | Message & energy rules, blob-addressed `Learnables`, non-conjugate parameter learners, compact plates, `AgentSpec` / v2 rolling boundaries, and factored rollouts |
 | [runtime-and-agents.md](runtime-and-agents.md) | Topology-driven schedules, D7 chart & `mu3` runtime, `RollingAgent`, two-clock `Hierarchy`, `AxiomAgent`, candidate search, `Colony`, bounded actions, and `ContingentPlanner` |
 | [tooling-and-studio.md](tooling-and-studio.md) | Three-tier verification suite, `resource_analysis` estimator, CFFG Studio architecture, `cffg.viz` diagram pipeline, and dependency policy |

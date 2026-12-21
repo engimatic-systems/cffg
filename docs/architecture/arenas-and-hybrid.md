@@ -70,21 +70,32 @@ flowchart LR
 ### Assumed-Density Gaussian Mixtures (`MixGroupPlan`, `mixg.py`, [D3](../derivations/D03-gaussian-mixtures.md))
 
 `gaussian_mixture` and `gaussian_mixture_linear` straddle Gaussian `out`/`in` slots and a
-discrete selector slot. Direct `DATA` outputs use point observations and absolute branch
-densities. Missing rows integrate to one, preserve the forward predictive and supply zero
-emission counts. Outgoing Gaussian messages collapse mixtures via moment matching with
-direction-dependent weights (rebuilding per-component scales on backward collapse), while
-selector messages and held-belief node energies are exact. At fixed moments the Gaussian
-increases the edge entropy correction by the KL divergence from the mixture. The total
-BFE can fall on either side of negative log evidence
-(`tests/test_mixg.py`, `tests/test_mixture_rank.py`).
+discrete selector slot. Direct `DATA` outputs evaluate point observations with absolute
+branch densities, while missing rows integrate to one, preserve the forward predictive, and
+contribute zero emission counts. Outgoing Gaussian messages collapse mixtures via moment
+matching with direction-dependent weights (rebuilding per-component scales on backward
+collapse), while selector messages and held-belief node energies are exact; collapsing
+outgoing messages before multiplying facing beliefs yields an approximate BFE that can fall
+on either side of $-\log p(y)$ (`tests/test_mixg.py`, `tests/test_mixture_rank.py`).
 
-- **Collapse & rank guards**: `mixg._collapse` (`CollapseResult`) masks exact-zero
+- **Collapse & generator rank guards**: `mixg._collapse` (`CollapseResult`) masks exact-zero
   components before moment arithmetic, limits vacuous fallback to non-normalizable initial
   components, and emits non-finite messages on post-admission failure
-  (`tests/test_mixture_collapse.py`). `gaussian_components.py` certifies forward
-  Schur-eigenvalue rank and cancellation-aware backward generating-factor rank before Gram
-  reconstruction (`tests/test_mixture_rank.py`).
+  (`tests/test_mixture_collapse.py`). `gaussian_components.py` and `mixture_rank.py` test
+  forward Schur-eigenvalue rank and cancellation-aware backward generator rank before
+  forming a rounded Gram matrix, using pivoted QR to preserve source rank through process
+  noise (missing observations, empty output cavities, and state-independent likelihoods
+  remain neutral; `tests/test_mixture_rank.py`).
+- **Shared backward subspaces & stationary `UNSUPPORTED` check**: When all live regimes
+  inform a common nonzero backward range, `mixture_subspace.common_subspace` scales columns
+  across live transitions, normalizes rows, and selects independent input coordinates via
+  pivoted QR, weighting components by their scales and projected log-partitions before
+  lifting matched moments back (incompatible live ranges cannot share one normalized
+  projection). At stationarity, `run_results.check_mixtures` checks final opposing cavities
+  using the same noise-adjusted linear term (`dropped_linear_term` when a tilt lies outside
+  propagated precision), blocking action with `RunStatus.UNSUPPORTED` (`mixture_backward`
+  diagnostic) on unresolved rank or dropped informative directions while preserving the
+  trace, selector evidence, and FE.
 - **Shared relative evidence**: `mixture_evidence.py` computes selector scores for message
   updates, node-energy responsibilities, and learning statistics (centered predictive
   integration for proper inputs; integrable-joint with component Jacobians for improper
@@ -95,25 +106,19 @@ BFE can fall on either side of negative log evidence
   `Engine.gaussian_mixture_predictives` reads the factor-to-`out` cavity; both return
   `proper=False` with shape-preserving `NaN`s when unnormalized.
 
-### Hybrid Chain Goal Planning
+### Hybrid Chain Goal Planning (`Engine.plan`, `Engine.plan_hybrid`, [D3](../derivations/D03-gaussian-mixtures.md))
 
-`Engine.plan` and rolling selector windows use the same live chain extraction.
-In `auto` mode, a graph outside the switching-chain topology uses ordinary
-inference. If the chain exceeds the path budget, switching to ordinary
-inference requires `allow_budget_fallback=True`.
-
-Check `PlanResult.solver_dispatch` for the selected solver and its reason.
-The `objective` and `evidence_bound` fields describe how to interpret the score.
-
-`Engine.plan_hybrid(state)` performs detached host planning over the supplied live parameters.
-`Learnables.write` can install a tied or source-free dynamics mirror. Every call
-checks live support and dynamics afresh without reading or changing counts.
-
-`hybrid_goal_chain` follows transition outputs through equality trees to distinguish
-a unique state prior from terminal preferences. Each serial projection integrates
-its noise into the preference in observation coordinates. Bound Gaussian `DATA`
-can coexist with these goals. A missing reading contributes unit likelihood.
-Ambiguous priors, disconnected factors and P-substitution are rejected.
+`Engine.plan(state, action_edges=...)` and `RollingAgent` selector windows share live
+switching-chain extraction over `Engine.plan_hybrid(state)` (`Learnables.write` dynamics
+mirrors included), checking live selector support and dynamics afresh on every call without
+reading or mutating learner counts. Only topological ineligibility routes `Engine.plan`
+automatically to ordinary `Engine.run` (`evidence_bound=None`), whereas post-learning path
+budget overflows fail closed unless `allow_budget_fallback=True` explicitly opts into
+unbounded BP under the same observations. `hybrid_goal_chain` traces transition outputs
+through equality trees to separate a unique state prior from terminal preferences,
+integrating serial projection noise into observation-coordinate preferences alongside bound
+Gaussian `DATA` (missing readings contribute unit likelihood; ambiguous priors, disconnected
+factors, and `P_SUBSTITUTION` are rejected).
 
 - **Automatic path-count dispatch**: Counts live supported selector paths up to the
   enumeration cap. Chains with $\le 64$ paths enumerate exactly; larger chains dispatch to
@@ -121,7 +126,7 @@ Ambiguous priors, disconnected factors and P-substitution are rejected.
   stage, or exact enumeration up to the path budget (default 4,096) for switching $(A, Q)$.
 - **Paired vs. exact solvers**: `hybrid_goal_innovations` + `hybrid_goal_paired` (or
   `hybrid_goal_cliques` for clique widths 3–4, sharing separator marginals in $O(T)$ work
-  per sweep) minimize the [D3](../derivations/D03-gaussian-mixtures.md) Markov action objective. `hybrid_goal_likelihood` +
+  per sweep) minimize the D3 Markov action objective. `hybrid_goal_likelihood` +
   `hybrid_goal_planning` propagate square-root residuals and log scales for exact marginals
   and log evidence.
 
@@ -166,7 +171,7 @@ at the output of `PCAARHMMInitializer`.
 | Responsibility | Module owner | Contract |
 |---|---|---|
 | Topology & tied statistic sources | `cffg.models.rslds` | Declares recurrence, mixture dynamics, shared emissions, and `DATA` ports; learning binds via explicit `sources`/blobs independent of factor naming. |
-| Observation-derived initialization | `cffg.models.rslds_init` | `PCAARHMMInitializer` computes PCA and emission variance from observed rows only. Latent seeds interpolate gaps and extend the closest observed endpoint for initial dynamics estimation. The graph retains every tick, with `g_mask=0` and no emission count for a missing row. Partial vector masks raise before initialization. |
+| Observation-derived initialization | `cffg.models.rslds_init` | `PCAARHMMInitializer` fits PCA and emission variance on observed rows only, interpolating gaps and extending nearest endpoints to seed initial dynamics while keeping every tick in the graph (`g_mask=0` and zero emission counts on missing rows; partial vector masks fail before initialization). |
 | Atomic posterior updates & rollover | `cffg.learn.Learnables` | `RSLDSLearning` provides multi-trial online `accumulate` compatibility (fixed emission); `fit_rslds` runs single-sequence `Learnables.replace` from immutable priors. |
 | Coordinate residual & certification | `cffg.models.coordinate_fit`, `rslds_coordinate` | Measures scale-normalized runtime-map residuals (plus diagnostic posterior and latent transition-probe views); requires two consecutive maps $\le \text{tol}$ to certify the evaluated coordinate without installing its unchecked proposal. |
 | Retry loop, terminal solve & evidence | `cffg.models.rslds_fit` | Doubles convex damping on finite `budget_exhausted` restarts from fresh state, runs a terminal hidden-state solve on exhaustion, rejects stochastic `mu3` engines, and records per-attempt provenance in `RSLDSFitResult.phases`. |

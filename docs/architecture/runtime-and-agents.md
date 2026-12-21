@@ -42,18 +42,16 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
   `tests/test_engine_contracts.py`, `tests/test_run_strategies.py`). Mixed-GFE results
   expose outer residual/merit, merit-gradient norm, trust radius, step/Krylov/compile
   counts, and `OuterTerminationReason` (merit guides step acceptance only and never enters
-  `ledger.make_belief_energy` or policy scoring). Max-product checks the decoded tuple against live potentials and bound
-  DATA. Independent marginal ties can select an impossible tuple even on a tree.
-  A nonfinite candidate objective fails certification. Only a separate proof of
-  empty support warrants `INFEASIBLE`.
-- **Returned-state verification**. Ordinary host and compiled iterations use
-  the step size and FE change only to trigger an undamped sweep on the candidate.
-  The categorical support must agree exactly. Normalized categorical log messages,
-  other natural parameters and the FE change must pass the dtype-scaled tolerance.
-  Dirichlet priors and counts share message storage with categorical slots.
-  Compare their raw values, including every alias of a learned goal.
-  Max-product checks the decoded cost in place of FE. Verification leaves the
-  candidate and sweep counts unchanged. The accepted damping range is `0 <= damp < 1`.
+  `ledger.make_belief_energy` or policy scoring). Max-product validates decoded labels
+  against live potentials, bound `DATA`, and exact forest optima (`RunResult.map_certificate`,
+  [D21](../derivations/D21-tree-map.md); non-finite or suboptimal decoded cost fails
+  certification while `INFEASIBLE` requires an independent empty-support proof).
+- **Returned-state undamped verification**: Ordinary host and compiled loops use damped step
+  deltas and FE changes solely to trigger an undamped verification sweep at the candidate
+  state (`0 <= damp < 1`). Categorical support must match exactly, raw Dirichlet priors/counts
+  (including every learned-goal alias) are compared unnormalized, and normalized log messages,
+  continuous natural parameters, and FE (or max-product decoded cost) deltas must satisfy
+  dtype-scaled tolerances without mutating the returned candidate or sweep count.
 - **Gaussian/EF propagation warmup & NaN preservation**: Sum-mode continuous graphs may
   start with an undefined ledger while proper information propagates, converging after two
   finite energies and a small message delta (ending without finite FE reports
@@ -64,17 +62,15 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
   is tested by intersecting binary masks against the exact `NEG` sentinel in log
   space—never by `exp()` (which underflows near $-745$) or magnitude thresholds. Dirichlet
   rollover nudges accidental float-cast collisions with `NEG` by 1 ULP toward zero.
-- **Discrete decimation**. Two Boolean arrays aligned to `State.messages`
-  retain commitments across scheduled writes, scans and batched retries.
-  Rebinding an observed equality hub clears stale inferences and reapplies the
-  commitments. Adaptive hybrid solvers also project them at startup, during
-  reconstruction and in every host or compiled update.
-  `SATISFIED` requires finite assignment energy under the original DATA.
-  `INFEASIBLE_PROVEN` requires a support contradiction or exhaustive exclusion.
-  Mean-field beliefs only rank branches. Each child starts from the original
-  evidence and its commitments so a variational zero cannot prune a valid tuple.
-  A greedy dead end or an exhausted depth or node cap gives `SEARCH_FAILED`
-  and returns the original state for retry.
+- **Discrete decimation**: Two Boolean commitment masks aligned to `State.messages` persist
+  across scheduled writes, `lax.scan` chains, and batched retries (rebinding an observed
+  equality hub clears stale inferences and reapplies commitments, and adaptive hybrid
+  solvers project them at startup, reconstruction, and every outer update). Mean-field
+  beliefs only rank branches (children start from original evidence + commitments so
+  variational zeros never prune valid tuples); `SATISFIED` requires finite assignment energy
+  under original `DATA`, `INFEASIBLE_PROVEN` requires a support contradiction or exhaustive
+  exclusion, and dead ends or depth/node caps return `SEARCH_FAILED` with the original state
+  intact.
 - **D7 fixed-support chart & sequential `DELTA` hardening**: Packs supported categorical
   messages as log ratios, Gaussians in fixed initial whitening, and minimal EF messages in
   fixed Fisher metrics (exact zeros omitted; dtype-derived scale frozen per solve).
@@ -112,23 +108,20 @@ Python sensor/actuator callbacks to run unbounded episodes in constant memory
   cache across repeated `act()` calls, invalidate on observation/reset or `base_alpha`
   mismatch, keep ESS exhaustion distinct from budget exhaustion, and support `trial` vs.
   context-preserving `posterior` particle refresh modes.
-- **Validated `.npz` checkpoints**: Binds both window structure hashes, static parameter
-  hashes, horizon/solver/damping/action/precision settings, named beliefs, cadence, NumPy
-  action RNG, `Learnables`, and prepared `mu3` state (`_constraint_checkpoint.py` migrates
-  older functional caches saved before constraint values moved into `State`).
-  A live rewind validates changing-transition identity against the original reset
-  prior digest and hazard before installing any saved posterior, clock or RNG state.
-  Legacy payloads without that identity cannot restore changing transitions.
-
-A connected set of discrete rolling bindings requires either a single joint
-categorical carrier or explicit mean-field markers at every separate posterior.
-Disconnected components may carry independent joint beliefs. Learned categorical
-goal priors follow their compiled blob owners through planning, pending checkpoints
-and episode reset.
-
-Static parameter particle banks with `move_steps=0` retain no reading history.
-Legacy histories are validated before being discarded. Banks with rejuvenation
-enabled require the complete sequence of applied inputs and readings.
+- **Validated `.npz` checkpoints & live rewind**: Binds both window structure hashes, static
+  parameter hashes, horizon/solver/damping/action/precision settings, named beliefs, cadence,
+  NumPy action RNG, `Learnables`, and prepared `mu3` state (`_constraint_checkpoint.py`
+  migrates older functional caches saved before constraint values moved into `State`). Live
+  rewinds validate changing-transition identity against the original reset-prior digest and
+  hazard before restoring posteriors, clocks, or RNG state (legacy payloads lacking that
+  identity cannot rewind changing transitions).
+- **Coupled boundaries, goal owners & zero-move particles**: Connected discrete rolling
+  blocks require one `JOINT` carrier or explicit `MEAN_FIELD` markers on every separate
+  posterior (disconnected components may carry independent joints), while learned categorical
+  goal priors track their compiled blob owners across planning, checkpoints, and
+  `reset_episode`. `StaticParameterParticles` banks with `move_steps=0` omit reading history
+  (validating and dropping legacy histories on load), whereas rejuvenating banks require the
+  full applied-input and observation tape.
 
 ### Two-Clock Categorical Filtering (`cffg.hierarchy.Hierarchy`, D16)
 
@@ -139,12 +132,11 @@ predicts and updates the fast state per regime, returning the normalized
 boundary, the slow transition acts directly on that correlated joint before committing
 statistics and clocks.
 
-The child transports cost differences relative to the most likely predecessor.
-This keeps reverse-probability roundoff from multiplying the accumulated history.
-Checkpoint v2 preserves the rounding remainders of both cost and cavity sums.
-Version 1 restores with zero remainders. Restore checks each supported endpoint
-against its independently accumulated log mass at the same dtype-scaled tolerance
-as the joint ledger, including immediately before a slow transition.
+Child slices transport cost differences relative to the modal predecessor so reverse-pass
+roundoff never compounds across long histories. Version-2 checkpoints persist compensated
+rounding remainders for both cost and cavity sums (v1 restores with zero remainders), and
+`restore` verifies every supported endpoint against its independently accumulated log mass at
+the joint ledger's dtype-scaled tolerance, including immediately prior to a slow transition.
 
 ### AXIOM Agent and Checkpoint Boundary (`cffg.axiom_agent`, `cffg.axiom_checkpoint`)
 
@@ -178,10 +170,10 @@ changes spawn distinct cached engines; `tests/test_colony*.py`):
 | Exact `two_pass` | Dispatches per-instance `Engine.run` propagation and certification while isolating failed members (`tests/test_exact_colony.py`). |
 | Mixed GFE & stochastic `mu3` | Shares compiled trust kernels across instances (`compiled_trust_region` batches deterministic fixed-chart phases; host controllers manage per-instance trust radii, active supports, and explicit `mu3` PRNG cursors). |
 
-A `Colony.run` request stages every group's results before publishing any member.
-A rejected request leaves all bindings, states, cached results, fixed particles and
-PRNG cursors intact, so the caller can correct the option and retry. A completed
-request publishes each member's own outcome, including infeasibility or exhaustion.
+`Colony.run` stages all group results atomically before mutating any member: a rejected
+option leaves every member's bindings, `State`, cached results, fixed particles, and PRNG
+cursors untouched for retry, whereas a valid run publishes each member's individual status
+(including `infeasible` or `budget_exhausted`).
 
 Pre-priming checks classify non-finite (`diverged`, $\infty$ residual) and empty-support
 (`infeasible`) inputs at iteration 0 without disrupting healthy `vmap` neighbors
