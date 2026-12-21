@@ -49,8 +49,9 @@ compatibility floor (`cff-1xig`) keeps `src/cffg/` faithful to `NORTH_STAR.md`.
    harnesses/simulators from re-entering `src/cffg/`.
 4. Verify relocated checkpoint compatibility across both legacy `v1` evaluation
    archives and current `v2` `"cffg.axiom.agent"` exact/compact archives by
-   running `uv run pytest tests/test_axiom_checkpoint.py` and the slow
-   fresh-process restart suite
+   running both the default selection
+   `uv run pytest tests/test_axiom_evaluation_checkpoint.py` and the slow
+   fresh-process restart selection
    `uv run pytest tests/test_axiom_evaluation_checkpoint.py -m slow` (skipped by
    the default short gate), plus `uv run python tools/check_docs.py` and
    `uv run python tools/dashboard.py --run-suite`.
@@ -67,6 +68,6 @@ compatibility floor (`cff-1xig`) keeps `src/cffg/` faithful to `NORTH_STAR.md`.
 - Duplicated execution surfaces: `current/legacy checkpoint` — `restore` in
   `src/cffg/axiom_checkpoint.py:203-219` (and `tools/axiom/evaluation_checkpoint.py`)
   decodes both legacy `v1` evaluation files and current `v2` `"cffg.axiom.agent"`
-  exact/compact files (`tests/test_axiom_checkpoint.py`,
-  `tests/test_axiom_evaluation_checkpoint.py`); `host/JIT`, `flooding/scheduled`,
-  and `single-instance/vmap` are `N/A` for core inference kernels.
+  exact/compact files (`tests/test_axiom_evaluation_checkpoint.py` default and
+  `-m slow` cases); `host/JIT`, `flooding/scheduled`, and `single-instance/vmap`
+  are `N/A` for core inference kernels.
