@@ -272,3 +272,50 @@ def test_switching_dynamics_receive_box_evidence():
     assert engine.marginals(state)["s"][1] > .5
     assert .1 <= engine.gaussian_marginal(state, "y")[0][0] <= 1.
     assert_allclose(engine.fe_breakdown(state).total, engine.bfe(state), atol=1e-7)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("n", [50, 500])
+def test_long_connected_chain_against_markov_integration(n):
+    from time import perf_counter
+    from cffg.resource_analysis import state_storage
+    from test_gaussian_interval_derivation import integrate_chain
+
+    reference = integrate_chain(n, .6, 32)
+    start = perf_counter()
+    template, arrays = chain(n, .6)
+    engine = Engine(compile_template(template, arrays=arrays))
+    result = engine.run(engine.init_state(), 100, tol=1e-7)
+    elapsed = perf_counter() - start
+    state = result.require_converged()
+    moments = engine.gaussian_marginals(state, [f"u{i}" for i in range(n)])
+    means = np.asarray([moments[f"u{i}"][0][0] for i in range(n)])
+    variances = np.asarray([moments[f"u{i}"][1][0, 0] for i in range(n)])
+    energy_error = abs(result.free_energies[-1] - reference.cost)
+    print(dict(sites=n, seconds=elapsed, iterations=result.iterations,
+               state_bytes=state_storage(state)["state_bytes"],
+               mean_error=float(np.max(np.abs(means - reference.mean))),
+               variance_error=float(np.max(np.abs(variances - np.diag(reference.covariance)))),
+               energy_error=energy_error), flush=True)
+    assert_allclose(means, reference.mean, atol=.005)
+    assert_allclose(variances, np.diag(reference.covariance), atol=.0025)
+    assert energy_error < .01 * n
+
+
+def test_box_reference_lifts_truncated_moments_and_withholds_unresolved_commands(monkeypatch):
+    from pathlib import Path
+    from scipy.stats import truncnorm
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "tools"))
+    from cstr_box_moments import reference
+
+    mean, cov = np.zeros(2), np.array([[1., .5], [.5, 1.]])
+    result = reference(mean, cov, np.array([0]), [[0., 1.]], 3., seed=12, exponent=10, repeats=4)
+    oracle = truncnorm(0., 1.)
+    assert result["status"] == "converged"
+    assert_allclose(result["mean"], [oracle.mean(), .5 * oracle.mean()], atol=1e-5)
+    assert_allclose(result["covariance"][1, 1], .75 + .25 * oracle.var(), atol=1e-5)
+    assert_allclose(result["entropy"], oracle.entropy(), atol=1e-5)
+    assert result["energy"] == 3. - result["log_mass"]
+    for box, status in [([[1., 1.]], "infeasible"), ([[0., 1.]], "budget_exhausted")]:
+        failure = reference(mean, cov, np.array([0]), box, 0., seed=12, exponent=1, repeats=3)
+        assert failure["status"] == status and failure["command"] is None

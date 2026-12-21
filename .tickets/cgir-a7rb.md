@@ -1,6 +1,6 @@
 ---
 id: cgir-a7rb
-status: open
+status: closed
 deps: [cgir-01n4, cgir-9sok]
 links: [cdr-k4ny]
 created: 2026-12-12T20:46:05Z
@@ -67,3 +67,19 @@ so revised beliefs can affect earlier actions and nonlinear approximations.
 **2026-12-12T20:47:37Z**
 
 Roadmap handoff at 9af4050. Can D15 serve as the open site? D15.2–3 require a new projected objective, and gaussian_agent.py:131–138 rejects the new window today. High confidence from source and audit probes. Start with cgir-d7lm. Leave the epic open through H15 qualification.
+
+**2026-12-20T04:43:34Z**
+
+Where are the qualification inputs? Archived 50 matched H15 windows under ~/agent-share/cffg-reactor-paired/run include seed 1 tick 20. The earlier refusal used just e0..e6 at H2. Frozen charts are per-transition from pred + obs, distinct from a shared tangent. High confidence from cstr_box_oracle.py, pcgym_followup.py and tests/test_pcgym_followup.py. The asymmetric two-order quadrature and EP gate passed before reactor work. Use the D15a well-scaled tolerances as a comparison and report empirical QMC diagnostics separately.
+
+**2026-12-20T04:54:13Z**
+
+The asymmetric two-order control, connected 50/500 tests, QMC lift/withholding tests and archived H2 replay passed. H15 frozen failed at 100 cold but converged at 137 of 256, or 57 total with staged limits. Cold adaptive converged in 91. See notes/benchmarks/interval-ep.md for the full moment, evidence and entropy comparisons. The distinct 50-window study and D15 cap decision remain cdr-k4ny.
+
+**2026-12-20T05:08:55Z**
+
+The final Wave 0 dashboard at b516d25f passed all 3,915 short tests in 328.464 seconds with four workers. The previous run exposed a missing batched MAP certificate. The Colony fix is included in the preceding tree MAP change. The archived H15 comparison covers one window. See cdr-k4ny for broader validation.
+
+**2026-12-20T20:38:05Z**
+
+Docs review #341 marked Wave 0 and Wave 1 complete in the overview, retaining links to interval qualification and the adaptive robot example. Verified the roadmap rows. The docs, six hygiene and README tests, dependency and diff checks passed.

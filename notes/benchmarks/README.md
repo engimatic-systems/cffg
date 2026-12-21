@@ -5,6 +5,7 @@ Historical empirical studies, preregistered readiness tables, and hardware-speci
 | Study Note | Scope | Key Reproducers / Artifacts |
 |---|---|---|
 | [changing-corridor.md](changing-corridor.md) | Preregistered changing-transition warmup readiness & exact reset-history replay | `tools/changing_corridor_exact_replay.py`, `notes/changing-corridor-readiness/` |
+| [interval-ep.md](interval-ep.md) | Fifteen coupled coolant bounds, tick 20 replay and connected 500-site EP | `tools/qualify_interval_ep.py`, `tools/cstr_box_moments.py` |
 | [cstr-runtime.md](cstr-runtime.md) | CSTR nonlinear RK4 envelope, bounded coolant fixture, and directed-chain M2 Max speedups | `tools/cstr_runtime_fixture.py`, `tools/benchmark_adaptive_runtime.py` |
 | [gaussian-and-hybrid-studies.md](gaussian-and-hybrid-studies.md) | Float32 equality-cavity certification, partial-goal hybrid cliques, SquareRootMNIW & two-word checkpoints | `tests/test_first_order_precision.py`, `tests/test_square_root_mniw.py` |
 | [schedules-and-colony.md](schedules-and-colony.md) | `H=5..25` corridor sweep depth, 32-member Colony throughput, and fused `T=256` HMM scan | `tools/benchmark_ordinary_iteration.py`, `tools/benchmark_hmm_scan.py` |

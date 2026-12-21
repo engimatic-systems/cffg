@@ -13,7 +13,7 @@ from scipy.special import log_ndtr, logsumexp, ndtri_exp
 from scipy.stats import qmc
 
 
-def action_covariance(arrays, candidate):
+def joint_covariance(arrays, candidate):
     """Assemble the full precision and check its marginals before extracting the action block."""
     sites = candidate["messages"]
     dimension = len(arrays["m0"])
@@ -39,6 +39,11 @@ def action_covariance(arrays, candidate):
         stage = slice(dimension*k, dimension*(k+1))
         np.testing.assert_allclose(covariance[stage, stage], saved, rtol=2e-9, atol=2e-10)
     action = dimension * np.arange(chain.PAST, chain.PAST + chain.HORIZON) + (dimension - 1)
+    return covariance, action
+
+
+def action_covariance(arrays, candidate):
+    covariance, action = joint_covariance(arrays, candidate)
     return covariance[np.ix_(action, action)]
 
 
