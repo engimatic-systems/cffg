@@ -1,6 +1,6 @@
 ---
 id: ct1r-ul0i
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-12T21:12:49Z
@@ -46,3 +46,9 @@ of 0.354145. Unknown `parameter_uncertainty` on obs1 silently selects fixed A.
 - Host admission precedes JIT, flood/scheduled and single/vmap execution.
   Runtime kernels, incoming messages and current/legacy checkpoints are N/A.
 - Extend `tests/test_constraint_details.py` and `tests/test_mu3.py`.
+
+## Notes
+
+**2026-12-20T04:33:57Z**
+
+Discovery checks P-substitution options before consuming transitions. Retained validation of duplicate details and opaque metadata, including serializer scope. 34 focused constraint and mu3 tests passed with three opt-in slow tests deselected.

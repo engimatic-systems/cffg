@@ -220,7 +220,24 @@ def _composites(t, psub, parameters):
     hybrid_gfe_buckets: dict[tuple, list[tuple[str, str]]] = {}
     for fname, detail in sorted(psub.items()):
         f = t.factors[fname]
+        if f.type in ("transition_mixture", "matrix_cat"):
+            uncertainty = detail.get("parameter_uncertainty")
+            if uncertainty not in (None, "fixed", "dirichlet"):
+                problems.append(
+                    f"p_substitution on {fname!r}: unknown parameter_uncertainty "
+                    f"{uncertainty!r} (known: 'fixed', 'dirichlet')"
+                )
+                continue
         if f.type == "transition_mixture" and detail.get("substituted_role") == "out":
+            unsupported = [key for key in ("parameter_message", "goal_uncertainty")
+                           if detail.get(key) is not None]
+            if unsupported:
+                for key in unsupported:
+                    problems.append(
+                        f"p_substitution on {fname!r}: unsupported {key} "
+                        f"{detail[key]!r} on transition_mixture"
+                    )
+                continue
             cards3 = tuple(
                 t.variables[f.edges[r]].cardinality for r in ("out", "in", "selector")
             )
