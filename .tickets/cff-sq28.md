@@ -36,10 +36,12 @@ outer sweeps, local Newton stationarity, or `mu3` particle ESS failed.
    while rejecting malformed `"failure"` payloads (wrong keys, bad types,
    negative/boolean `iteration`, or `failure` attached to `CONVERGED`) atomically.
 3. Update `tests/test_agent_mu3.py` (`assert_restored_result` at lines 124–127
-   and restart tests) to verify exact `FailureDiagnostic` round-trips across
-   particle weight collapse (`functional_divergence`), low effective sample size
-   (`functional_budget`), and outer sweep exhaustion (`iteration_budget`),
-   preserving keys, epoch, particles, and the next decision alongside a legacy
+   and restart tests) to verify exact equality with the complete pre-checkpoint
+   `FailureDiagnostic` (`restored.failure == expected.failure`) across particle
+   weight collapse (`functional_divergence`), low effective sample size
+   (`functional_budget`), and outer sweep exhaustion (`outer_iteration_budget`,
+   from `outer_diagnostic` in `src/cffg/failure_diagnostics.py:77`), preserving
+   keys, epoch, particles, and the next decision alongside a legacy
    missing-`"failure"` archive test and existing hybrid hold tests.
 4. Narrow the two overbroad statements claiming checkpoints never persist failure
    diagnostics in `src/cffg/runtime_types.py:80` and
