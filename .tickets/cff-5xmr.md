@@ -9,23 +9,24 @@ priority: 1
 assignee: coopwilliams
 tags: [numerics, robustness, ledger, derivations]
 ---
-# Remove literal 1e-12 categorical ledger cutoff and dtype-guard 1e-8 AXIOM spatial ridge
+# Remove literal 1e-12 categorical ledger cutoff and verify dual-dtype AXIOM spatial coupling
 
 ## Why / Capability
 
-Two legacy numeric literals violate the `AGENTS.md` Numerical Robustness Contract
-(*"No absolute numeric literals as floors, ridges, or clamps... Derive guards
-from `jnp.finfo(dtype)`"*):
-1. `src/cffg/efrules.py:141` defines `_CATEGORICAL_TERM_CUTOFF = 1e-12` (also
-   imported in `src/cffg/execution/indexed_transition.py:124`), silently dropping
-   legitimate `float64` positive-probability contributions in $(0, 10^{-12}]$ in
-   `JCategoricalFamily.energy` and `negative_entropy_from_moments` (forcing
-   `src/cffg/rules.py:298` to pass `cutoff=0.0` so node and edge entropies do not
-   disagree on sparse `D06a` beliefs).
-2. `src/cffg/experiments/axiom_spatial.py:66` and
-   `docs/derivations/D04-gaussian-conjugate-learning.md:63` add a literal
-   `1e-8` rank-1 precision ridge (`jnp.asarray(1e-8, prior.mean.dtype)`), which
-   sits $12\times$ below `float32` machine epsilon ($\approx 1.19 \times 10^{-7}$).
+`src/cffg/efrules.py:141` defines `_CATEGORICAL_TERM_CUTOFF = 1e-12` (also
+imported in `src/cffg/execution/indexed_transition.py:124`), violating the
+`AGENTS.md` Numerical Robustness Contract by silently dropping legitimate
+`float64` positive-probability contributions in $(0, 10^{-12}]$ inside
+`JCategoricalFamily.energy` and `negative_entropy_from_moments` (which forced
+`src/cffg/rules.py:298` to pass `cutoff=0.0` so node and interior-edge entropies
+would not disagree on sparse `D06a` beliefs). Meanwhile, the `1e-8` scalar added
+to every position-precision entry and centered gradient in
+`src/cffg/experiments/axiom_spatial.py:66` (`docs/derivations/D04-gaussian-conjugate-learning.md:63`)
+is **not** a numerical ridge: it is an explicit rank-one cross-axis model
+coupling ($10^{-8}\mathbf{1}\mathbf{1}^\top$) from the released AXIOM position
+model (`cov[0, 1] ≈ -2.5e-9` in both `float32` and `float64`) that must be
+preserved and verified across both precisions rather than replaced with a
+dtype-dependent epsilon guard.
 
 ## Acceptance Criteria
 
@@ -37,19 +38,23 @@ from `jnp.finfo(dtype)`"*):
 2. Verify exact tree `BFE == -log Z` in `float64` when valid supported branches
    carry tail probabilities in $[10^{-20}, 10^{-12}]$, while preserving `0 log 0 = 0`
    on exact `NEG` structural zeros in both `float32` and `float64`.
-3. In `src/cffg/experiments/axiom_spatial.py` and
-   `docs/derivations/D04-gaussian-conjugate-learning.md` (§D04.3), replace the
-   bare `1e-8` precision literal with a `jnp.finfo(dtype)`-derived guard (or an
-   explicitly opted-in `float64`-only `VersesTech/axiom` reference-parity parameter
-   that refuses silent `float32` underflow) and document the protected invariant.
-4. Hostile inputs: test exact `NEG` zeros, vacuous cavities, `float32` vs.
-   `float64` deep-tail probabilities, and $100\times$ cardinality / batch scale;
-   pass `uv run python tools/dashboard.py --run-suite`.
+3. Preserve the released `1e-8` rank-one cross-axis coupling term in
+   `src/cffg/experiments/axiom_spatial.py:63-68` and document it explicitly as a
+   model coefficient (not a numerical conditioning ridge) in `axiom_spatial.py`
+   and `docs/derivations/D04-gaussian-conjugate-learning.md` (§D04.3). Extend
+   `tests/test_axiom_spatial.py:test_released_scalar_precision_couples_two_position_axes`
+   to verify the coupled two-axis posterior mean and off-diagonal covariance in
+   both `float32` and `float64`.
+4. Any numerical guard introduced or retained must have its own demonstrated
+   failure mechanism and documented invariant derived from `jnp.finfo(dtype)`.
+   Exercise exact `NEG` zeros, vacuous cavities, `float32` vs. `float64`
+   deep-tail probabilities, and $100\times$ cardinality / batch scale; pass
+   `uv run python tools/dashboard.py --run-suite`.
 
 ## Design & Guardrails
 
-- Never introduce replacement literal floors; derive any arithmetic threshold from
-  `jnp.finfo(dtype)` and comment which invariant it protects.
+- Never alter physical model coefficients with `finfo(dtype)` heuristics, and
+  never introduce replacement literal probability floors.
 - Change-path row: **Runtime numerical or status invariant**
   (`docs/architecture/README.md`, `src/cffg/efrules.py`, `src/cffg/rules.py`,
   `src/cffg/execution/indexed_transition.py`, `src/cffg/experiments/axiom_spatial.py`).
