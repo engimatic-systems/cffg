@@ -684,3 +684,42 @@ def test_categorical_rename_retains_boundary_port_ids():
     assert {b.posterior for b in agent.beliefs} == {"position_next_new", "mode_next_new"}
     with pytest.raises(ValueError, match="Command 1.*requires boundary port"):
         apply_commands(doc, [dict(action="connect_ports", source="execute", target="measure")], "editor", "")
+
+
+@pytest.mark.parametrize("dtype,size", [(np.float32, 3), (np.float64, 20)])
+def test_resize_rejects_partial_learners_and_preserves_untouched_owners(dtype, size):
+    from copy import deepcopy
+
+    original = starter("rslds", "Learned", latent=2)
+    original.learning.params["dynamics"]["nu"][:] = 15
+    original.learning.params["recurrence"]["eta"][0, 0, 0] = .1
+    doc = Document.exchange(original.certify())
+    new = starter("rslds", "Learned", latent=size).learning
+    owners = {"emission", "dynamics", "recurrence"}
+    replacement = {
+        name: {role: {k: v.astype(dtype) for k, v in values[name].items()}
+               for role, values in [("prior", new.initial_params), ("posterior", new.params)]}
+        for name in owners
+    }
+    replacement["dynamics"]["posterior"]["nu"][:] += 10
+    replacement["recurrence"]["posterior"]["eta"][0, 0, 0] = .25
+    command = dict(action="resize_variable", name="x0", size=size, policy="preserve")
+    before = doc.describe()
+    bad = deepcopy(replacement)
+    bad["dynamics"]["posterior"]["psi"][0, 0, 0] = -1
+    for subset, problem in [
+        ({}, "dynamics.*emission.*recurrence"),
+        ({"emission": replacement["emission"]}, "Missing owners.*dynamics.*recurrence"),
+        (dict(replacement, dynamics={}), "dynamics"),
+        (dict(replacement, extra={}), "extra"),
+        (bad, "dynamics"),
+    ]:
+        with pytest.raises(ValueError, match=problem):
+            apply_commands(doc, [dict(command, learning=subset)], "editor", "")
+        assert doc.describe() == before
+    apply_commands(doc, [dict(command, learning=replacement)], "editor", "")
+    saved = Document.load(doc.certify())
+    for owner, values in replacement.items():
+        for key, value in values["posterior"].items():
+            np.testing.assert_array_equal(saved.learning.params[owner][key], value)
+    assert saved.describe()["learning"]["initial_regime"] == before["learning"]["initial_regime"]

@@ -253,8 +253,17 @@ def _is_permutation(v, size, policy, mapping):
 
 
 def resize(d, c):
+    staged = replace(d, template=deepcopy(d.template), arrays=d.arrays.copy(), meta=deepcopy(d.meta))
+    _resize(staged, c)
+    d.template, d.arrays, d.learning, d.meta = staged.template, staged.arrays, staged.learning, staged.meta
+
+
+def _resize(d, c):
     t = d.template
     v, size, policy, mapping = _resize_plan(t, c)
+    if c.get("learning") and (size == (v.dim or v.cardinality) and
+                              (policy != "map" or _is_permutation(v, size, policy, mapping))):
+        raise ValueError("Learning replacements require a resize that changes owner dimensions")
     if _is_permutation(v, size, policy, mapping):
         return _permute(d, v.name, mapping)
     if size == (v.dim or v.cardinality) and policy != "map":
@@ -351,34 +360,45 @@ def resize(d, c):
                 out = out / totals
         d.arrays[blob] = out
     owners = {name for name, l in t.learnables.items() if changed.intersection(l.blobs)}
-    if owners:
-        if not (
-            (policy == "reinitialize" or c.get("reset_learning"))
-            and baseline
-            and baseline.learning
-        ) and not c.get("learning"):
-            raise ValueError(
-                "Resize affects learned priors and posteriors: "
-                + ", ".join(sorted(owners))
-                + ". Choose explicit reinitialization for a supported recipe or supply a complete replacement bundle."
-            )
-        priors = dict(d.learning.initial_params)
-        posts = dict(d.learning.params)
-        for name in owners:
-            replacement = c.get("learning", {}).get(name)
-            if replacement:
-                priors[name] = {
-                    k: np.asarray(x) for k, x in replacement["prior"].items()
-                }
-                posts[name] = {
-                    k: np.asarray(x) for k, x in replacement["posterior"].items()
-                }
-            else:
-                priors[name] = baseline.learning.initial_params[name]
-                posts[name] = baseline.learning.params[name]
-        d.learning = Learnables.from_persistent_state(
-            Engine(compile_template(t, arrays=d.arrays)), priors, posts
+    replacements = c.get("learning", {})
+    if not isinstance(replacements, dict):
+        raise ValueError("Supply a learning object keyed by affected owner")
+    unknown = replacements.keys() - owners
+    if unknown:
+        raise ValueError(f"Unexpected resize learning owners {sorted(unknown)}")
+    if not owners:
+        return
+    can_reset = (policy == "reinitialize" or c.get("reset_learning") is True)
+    defaults = baseline.learning if can_reset and baseline else None
+    missing = owners - replacements.keys()
+    if defaults:
+        missing -= defaults.params.keys()
+    if missing or d.learning is None:
+        raise ValueError(
+            f"Resize affects learned priors and posteriors {sorted(owners)}. "
+            f"Missing owners {sorted(missing or owners)}. Supply complete replacements "
+            "or choose explicit reinitialization for a supported recipe."
         )
+    priors = dict(d.learning.initial_params)
+    posts = dict(d.learning.params)
+    for name in sorted(owners):
+        if name not in replacements:
+            priors[name] = defaults.initial_params[name]
+            posts[name] = defaults.params[name]
+            continue
+        values = replacements[name]
+        if not isinstance(values, dict) or set(values) != {"prior", "posterior"}:
+            raise ValueError(f"Learnable {name!r} requires both prior and posterior")
+        for key, destination in (("prior", priors), ("posterior", posts)):
+            if not isinstance(values[key], dict):
+                raise ValueError(f"Learnable {name!r} requires an object for {key}")
+            try:
+                destination[name] = {k: np.asarray(v) for k, v in values[key].items()}
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f"Learnable {name!r} invalid {key} array") from exc
+    d.learning = Learnables.from_persistent_state(
+        Engine(compile_template(t, arrays=d.arrays)), priors, posts
+    )
 
 
 def _review(meta, command):
