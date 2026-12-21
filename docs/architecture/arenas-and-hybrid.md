@@ -95,7 +95,15 @@ BFE can fall on either side of negative log evidence
   `Engine.gaussian_mixture_predictives` reads the factor-to-`out` cavity; both return
   `proper=False` with shape-preserving `NaN`s when unnormalized.
 
-### Hybrid Chain Goal Planning (`Engine.plan_hybrid`, [D3](../derivations/D03-gaussian-mixtures.md))
+### Hybrid Chain Goal Planning
+
+`Engine.plan` and rolling selector windows use the same live chain extraction.
+In `auto` mode, a graph outside the switching-chain topology uses ordinary
+inference. If the chain exceeds the path budget, switching to ordinary
+inference requires `allow_budget_fallback=True`.
+
+Check `PlanResult.solver_dispatch` for the selected solver and its reason.
+The `objective` and `evidence_bound` fields describe how to interpret the score.
 
 `Engine.plan_hybrid(state)` performs detached host planning over the supplied live parameters.
 `Learnables.write` can install a tied or source-free dynamics mirror. Every call
@@ -113,7 +121,7 @@ Ambiguous priors, disconnected factors and P-substitution are rejected.
   stage, or exact enumeration up to the path budget (default 4,096) for switching $(A, Q)$.
 - **Paired vs. exact solvers**: `hybrid_goal_innovations` + `hybrid_goal_paired` (or
   `hybrid_goal_cliques` for clique widths 3–4, sharing separator marginals in $O(T)$ work
-  per sweep) minimize the D3 Markov action objective. `hybrid_goal_likelihood` +
+  per sweep) minimize the [D3](../derivations/D03-gaussian-mixtures.md) Markov action objective. `hybrid_goal_likelihood` +
   `hybrid_goal_planning` propagate square-root residuals and log scales for exact marginals
   and log evidence.
 

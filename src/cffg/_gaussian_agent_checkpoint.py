@@ -8,6 +8,7 @@ import numpy as np
 from cffg.gaussian_agent import GaussianDecision, _Pending, _array, _moments
 from cffg.neural_artifacts import array_digest, write_artifact
 from cffg.runtime_types import FailureDiagnostic, RunStatus
+from cffg.solver_dispatch import SolverDispatch
 
 
 _BASE_ARRAYS = {"mean", "cov", "applied", "proposal"}
@@ -45,7 +46,8 @@ def save(agent, path):
             rng=agent._rng.bit_generator.state,
         )
     if agent.planner != "bp":
-        meta.update(version=4, planner=agent.planner, max_paths=agent.max_paths,
+        meta.update(version=7, planner=agent.planner, max_paths=agent.max_paths,
+                    planning_dispatch=asdict(decision.solver_dispatch) if decision and decision.solver_dispatch else None,
                     sweeps=agent._budget, selected=decision.planner if decision else None)
     if agent._regime is not None:
         meta.update(version=5, approximation=agent.approximation, filter_energy=agent.filter_energy)
@@ -106,6 +108,8 @@ def _stage_pending(agent, meta, arrays, *, legacy):
     probability_array = arrays.get("probabilities", np.empty(0, np.float64))
     dtype = np.dtype(np.int64) if agent._hybrid else agent._dtype
     if preview is None:
+        if meta.get("planning_dispatch") is not None:
+            raise ValueError("unexpected pending planning dispatch")
         if meta.get("selected") is not None:
             raise ValueError("unexpected pending hybrid solver")
         if energy is not None or status is not None or held is not False or failure is not None or feedback is not None:
@@ -141,10 +145,23 @@ def _stage_pending(agent, meta, arrays, *, legacy):
         q = _empty(probability_array, np.float64, "action probabilities")
     selected = meta.get("selected", "bp")
     allowed = ("exact", "paired") if agent.planner == "auto" and not held else (agent.planner,)
+    dispatch = agent._dispatch()
+    if meta.get("version") == 4 and not held:
+        dispatch = SolverDispatch(agent.planner, selected, "exact" if selected == "exact" else "variational",
+                                  "restored v4 switching-chain decision")
+    if meta.get("version") == 7 and not held:
+        fields = meta["planning_dispatch"]
+        if (not isinstance(fields, dict) or set(fields) != set(SolverDispatch.__annotations__)
+                or not all(isinstance(value, str) for value in fields.values())
+                or fields["requested_mode"] != agent.planner or fields["effective_mode"] != selected):
+            raise ValueError("invalid planning dispatch")
+        dispatch = SolverDispatch(**fields)
+        if agent.planner == "auto":
+            allowed = (*allowed, "bp")
     if selected not in allowed:
         raise ValueError("invalid pending solver for the configured planner")
     decision = GaussianDecision(meta["tick"], command, energy, status, q, held, failure, selected, agent.approximation,
-                                agent._dispatch())
+                                dispatch)
     return _Pending(preview, decision, feedback)
 
 
@@ -164,6 +181,8 @@ def restore(agent, path):
         version = 5
     if agent._alternatives:
         version = 6
+    if version == 4 and isinstance(meta, dict) and meta.get("version") == 7:
+        version = 7
     if (not isinstance(meta, dict) or type(meta.get("version")) is not int
             or meta["version"] != version or meta.get("identity") != agent._identity):
         raise ValueError("incompatible Gaussian agent checkpoint")
@@ -174,7 +193,9 @@ def restore(agent, path):
         dispatch = agent._dispatch()
         if meta.get("solver_dispatch") != (asdict(dispatch) if dispatch else None):
             raise ValueError("incompatible solver dispatch")
-    if version == 4:
+    if version == 7:
+        metadata.add("planning_dispatch")
+    if version in (4, 7):
         metadata.update({"planner", "max_paths", "sweeps", "selected"})
         if (meta.get("planner") != agent.planner or meta.get("max_paths") != agent.max_paths
                 or meta.get("sweeps") != agent._budget):

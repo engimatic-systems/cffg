@@ -33,6 +33,7 @@ _EXPORTS = {
     "PersistentParameter": "learning_schema",
     "PersistentStateDescriptor": "learning_schema",
     "PersistentTarget": "learning_schema",
+    "PlanResult": "planning",
     "PolynomialFeatures": "amortization",
     "RollingAgent": "agent",
     "RunStatus": "engine",

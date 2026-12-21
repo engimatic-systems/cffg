@@ -184,6 +184,7 @@ def test_top_level_facade_reexports_only_canonical_owners():
         "PersistentParameter": cffg.learning_schema.PersistentParameter,
         "PersistentStateDescriptor": cffg.learning_schema.PersistentStateDescriptor,
         "PersistentTarget": cffg.learning_schema.PersistentTarget,
+        "PlanResult": cffg.PlanResult,
         "PolynomialFeatures": cffg.PolynomialFeatures,
         "RollingAgent": CanonicalRollingAgent,
         "RunStatus": CanonicalRunStatus,

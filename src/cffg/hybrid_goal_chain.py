@@ -10,6 +10,10 @@ from cffg.compiled import NEG, Arena
 from cffg.readouts.gaussian import _moments
 
 
+class ChainTopologyError(ValueError):
+    """The complete graph is outside the switching-chain solver's domain."""
+
+
 class GaussianGoal(NamedTuple):
     matrix: np.ndarray
     offset: np.ndarray
@@ -47,11 +51,11 @@ def shared_dynamics(chain: HybridGoalChain) -> bool:
 
 def _admit_arena(arena):
     if not isinstance(arena, Arena):
-        raise ValueError("hybrid planning requires an ordinary Gaussian and discrete arena")
+        raise ChainTopologyError("hybrid planning requires an ordinary Gaussian and discrete arena")
     if arena.has_declared_constraints:
-        raise ValueError("hybrid planning chains require unconstrained sum-product factors")
+        raise ChainTopologyError("hybrid planning chains require unconstrained sum-product factors")
     if arena.semiring != "sum":
-        raise ValueError("hybrid planning chains require sum-product")
+        raise ChainTopologyError("hybrid planning chains require sum-product")
     for field in (
         "dirichlet_groups", "constraint_groups", "recurrence_groups",
         "recurrence_components", "prec_groups", "ef_groups", "ef_data",
@@ -60,16 +64,16 @@ def _admit_arena(arena):
         "gaussian_taps", "data_slots",
     ):
         if len(getattr(arena, field)):
-            raise ValueError(f"hybrid planning chains do not support {field}")
+            raise ChainTopologyError(f"hybrid planning chains do not support {field}")
     if not arena.mix_groups:
-        raise ValueError("hybrid planning chains require a mixture transition")
+        raise ChainTopologyError("hybrid planning chains require a mixture transition")
 
 
 def _require_builtin(group, name):
     from cffg.kernels import BUILTIN_KERNELS
 
     if group.kernel is not BUILTIN_KERNELS[name]:
-        raise ValueError(f"{group.name}: expected the built-in {name} implementation")
+        raise ChainTopologyError(f"{group.name}: expected the built-in {name} implementation")
 
 
 def _array(value, shape, label, *, allow_log_zero=False):
@@ -106,7 +110,7 @@ def _priors(arena, state):
     by_slot = {}
     for group in arena.groups:
         if (group.type, group.roles, group.mode) != ("categorical", ("out",), "bp"):
-            raise ValueError(f"{group.name}: expected an independent categorical prior")
+            raise ChainTopologyError(f"{group.name}: expected an independent categorical prior")
         _require_builtin(group, "categorical")
         logs = _parameter(state, group, "logf", group.cards)
         logs[logs == np.asarray(NEG, dtype=logs.dtype)] = -np.inf
@@ -126,7 +130,7 @@ def _transitions(arena, state):
     result = {}
     for group in arena.mix_groups:
         if group.type != "gaussian_mixture_linear" or group.obs_rows is not None:
-            raise ValueError(f"{group.name}: expected a Gaussian mixture transition")
+            raise ChainTopologyError(f"{group.name}: expected a Gaussian mixture transition")
         dout, din = group.dims
         shape = (len(group.members), group.k_sel, dout)
         params = {}
@@ -141,12 +145,12 @@ def _transitions(arena, state):
             edge = selectors[selector_slot]
             log_prior = priors.pop(selector_slot, None)
             if log_prior is None or not edge.interior or edge.card != group.k_sel:
-                raise ValueError(f"{name}: selector needs its own categorical prior")
+                raise ChainTopologyError(f"{name}: selector needs its own categorical prior")
             stage = HybridGoalStage(edge.name, log_prior, params["A"][i],
                                     params["b"][i], cov[i], ())
             result[int(group.g_gather[i, 1])] = (name, int(group.g_scatter[i, 0]), stage)
     if priors:
-        raise ValueError("unconnected categorical prior outside the mixture chain")
+        raise ChainTopologyError("unconnected categorical prior outside the mixture chain")
     return result
 
 
@@ -194,13 +198,13 @@ def _terminal_preferences(transitions, equalities, gaussians, projections, goals
             offset = offset + matrix @ b
             matrix = matrix @ a
         if slot in goals:
-            raise ValueError(f"{name}: ambiguous terminal Gaussian preference")
+            raise ChainTopologyError(f"{name}: ambiguous terminal Gaussian preference")
         goals[slot] = (name, GaussianGoal(matrix, offset, cov, mean))
         remaining.add(name)
     if parents:
-        raise ValueError("an affine goal projection requires a terminal Gaussian preference")
+        raise ChainTopologyError("an affine goal projection requires a terminal Gaussian preference")
     if len(roots) != 1:
-        raise ValueError("hybrid planning chains require one unambiguous Gaussian root")
+        raise ChainTopologyError("hybrid planning chains require one unambiguous Gaussian root")
     return roots[0]
 
 
@@ -223,12 +227,12 @@ def extract_chain(arena, state) -> HybridGoalChain:
     gaussians, projections = {}, {}
     for group in arena.gauss_groups:
         if group.taps:
-            raise ValueError(f"{group.name}: equality-leg DATA is unsupported")
+            raise ChainTopologyError(f"{group.name}: equality-leg DATA is unsupported")
         scatter, gather = np.asarray(group.scatter), np.asarray(group.gather)
         if group.type == "gaussian":
             _require_builtin(group, "gaussian")
             if group.roles != ("out",):
-                raise ValueError("expected an ordinary Gaussian density")
+                raise ChainTopologyError("expected an ordinary Gaussian density")
             dim, = group.dims
             mean = _parameter(state, group, "m", (dim,))
             cov = _covariance(_parameter(state, group, "W", (dim, dim)), group.name)
@@ -236,7 +240,7 @@ def extract_chain(arena, state) -> HybridGoalChain:
                 gaussians[int(gather[i, 0])] = name, int(scatter[i, 0]), mean[i], cov[i]
         elif group.type == "equality":
             if group.kernel is not None or group.roles != ("a", "b", "c"):
-                raise ValueError(f"{group.name}: unsupported equality")
+                raise ChainTopologyError(f"{group.name}: unsupported equality")
             for i, name in enumerate(group.members):
                 for leg, slot in enumerate(gather[i]):
                     branches = tuple(int(s) for j, s in enumerate(scatter[i]) if j != leg)
@@ -246,7 +250,7 @@ def extract_chain(arena, state) -> HybridGoalChain:
             _require_builtin(group, "gaussian_linear")
             observed = group.type == "gaussian_linear_obs"
             if (observed and group.observed_role != 0) or group.roles != ("out", "in"):
-                raise ValueError(f"{group.name}: only an observed output can be a goal")
+                raise ChainTopologyError(f"{group.name}: only an observed output can be a goal")
             dout, din = group.dims
             matrices = _parameter(state, group, "A", (dout, din))
             offsets = _parameter(state, group, "b", (dout,))
@@ -259,7 +263,7 @@ def extract_chain(arena, state) -> HybridGoalChain:
                 row = int(group.obs_rows[i])
                 if (row in rows or not 0 <= row < len(mask)
                         or gaussian_edges[int(scatter[i, 0])].interior):
-                    raise ValueError(f"{name}: expected a distinct terminal Gaussian DATA row")
+                    raise ChainTopologyError(f"{name}: expected a distinct terminal Gaussian DATA row")
                 rows.add(row)
                 goal = None
                 if mask[row]:
@@ -268,9 +272,9 @@ def extract_chain(arena, state) -> HybridGoalChain:
                 goals[int(gather[i, 1])] = (name, goal)
                 remaining.add(name)
         else:
-            raise ValueError(f"{group.name}: unsupported Gaussian factor {group.type}")
+            raise ChainTopologyError(f"{group.name}: unsupported Gaussian factor {group.type}")
     if rows != set(range(arena.n_obs_rows)):
-        raise ValueError("expected complete coverage of Gaussian DATA")
+        raise ChainTopologyError("expected complete coverage of Gaussian DATA")
 
     output, initial_mean, initial_cov = _terminal_preferences(
         transitions, equalities, gaussians, projections, goals, remaining,
@@ -293,14 +297,14 @@ def extract_chain(arena, state) -> HybridGoalChain:
                     state_goals.append(goal)
             elif slot in transitions:
                 if successor is not None:
-                    raise ValueError("branching mixture transitions do not form one chain")
+                    raise ChainTopologyError("branching mixture transitions do not form one chain")
                 name, output, successor = transitions[slot]
             elif not gaussian_edges[slot].interior:
                 continue  # A free terminal state is integrated over its whole space.
             else:
-                raise ValueError(f"{gaussian_edges[slot].name}: unexpected factor orientation")
+                raise ChainTopologyError(f"{gaussian_edges[slot].name}: unexpected factor orientation")
             if name not in remaining:
-                raise ValueError(f"{name}: repeated factor in Gaussian chain")
+                raise ChainTopologyError(f"{name}: repeated factor in Gaussian chain")
             remaining.remove(name)
         if stages:
             stages[-1] = stages[-1]._replace(goals=tuple(state_goals))
@@ -310,5 +314,5 @@ def extract_chain(arena, state) -> HybridGoalChain:
             break
         stages.append(successor)
     if remaining:
-        raise ValueError(f"disconnected factors outside chain: {sorted(remaining)}")
+        raise ChainTopologyError(f"disconnected factors outside chain: {sorted(remaining)}")
     return HybridGoalChain(initial_mean, initial_cov, tuple(stages), root_goals)
