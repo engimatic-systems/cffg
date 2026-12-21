@@ -226,6 +226,17 @@ Sanctioned documentation layout (enforced by `tools/check_docs.py` and `tests/te
   4. Regenerate `docs/assets/*.svg` via `uv run python tools/render_doc_diagrams.py`
      if a canonical diagram template changes.
 
+## HTML reports
+
+If and only if the user requests a report, save it as an HTML document in a
+subfolder of `~/agent-share/`, such as `~/agent-share/<report-name>/index.html`.
+
+- Give each report a unique colored favicon so its browser tab is easy to spot.
+- Make each finding, ticket candidate, paper lead, or other substantive item a
+  separate record with consistent field names so scripts can parse and query
+  entries directly. For example, embed a JSON array of objects in a
+  `<script type="application/json">` element.
+
 ## Technical invariants
 
 - **True Bethe/Generalised free energy.** No shortcuts in the objective: free-energy
