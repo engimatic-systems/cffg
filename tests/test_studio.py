@@ -634,3 +634,53 @@ def test_worker_delta_policy_and_soft_trace(tmp_path):
         assert result["iterations"] == reference.iterations
         np.testing.assert_allclose(result["free_energies"], reference.free_energies)
         np.testing.assert_allclose(result["beliefs"]["choice"], engine.marginals(reference.state)["choice"])
+
+
+@pytest.mark.parametrize("hybrid,x64", [(False, False), (True, True)])
+def test_rolling_wire_renames_replay_exported_windows(tmp_path, hybrid, x64):
+    import jax
+    from cffg import RollingAgent
+    from test_gaussian_agent import bundles
+    from test_hybrid_rolling_agent import pair
+
+    with jax.enable_x64(x64):
+        paths = pair(tmp_path)[0] if hybrid else bundles(tmp_path)
+        original = RollingAgent.from_gaussian_bundles(*paths)
+        for plan, path in zip((True, False), paths):
+            doc = Document.load(path.read_bytes())
+            doc.sync_anchors()
+            anchor = doc.meta["anchors"]["var:y"]
+            spec = doc.template.agent
+            edge = spec.action if plan else spec.posterior
+            commands = [dict(action="rename_variable", name="y", to="signal"),
+                        dict(action="rename_variable", name=edge, to="decision")]
+            apply_commands(doc, commands, "editor", "")
+            path.write_bytes(doc.certify())
+            assert doc.meta["anchors"]["var:signal"] == anchor
+            saved = Document.load(path.read_bytes())
+            fields = {"action" if plan else "posterior": "decision"}
+            assert saved.template.agent == replace(spec, **fields)
+            assert "signal" in {p.variable for p in saved.template.ports.values()}
+            with pytest.raises(ValueError, match="Command 1.*already exists"):
+                apply_commands(doc, [dict(action="rename_variable", name="signal", to="decision")], "editor", "")
+        renamed = RollingAgent.from_gaussian_bundles(*paths)
+        target = {"goal" if hybrid else "target": [1.]}
+        a, b = original.propose(target), renamed.propose(target)
+        assert a.status is b.status and a.free_energy == pytest.approx(b.free_energy)
+        np.testing.assert_allclose(a.command, b.command)
+        applied = 1 if hybrid else [-.5]
+        for x, y in zip(original.observe(applied, [.5], tick=0), renamed.observe(applied, [.5], tick=0)):
+            np.testing.assert_allclose(x, y)
+
+
+def test_categorical_rename_retains_boundary_port_ids():
+    from test_agent_spec import _two_block_builder
+
+    doc = Document(*_two_block_builder(past=1, steps=1, cards=(2, 2)))
+    wires = ["choice", "position_next", "mode_next"]
+    apply_commands(doc, [dict(action="rename_variable", name=w, to=w + "_new") for w in wires], "editor", "")
+    agent = Document.load(doc.bundle()).template.agent
+    assert agent.action_port == "execute" and agent.action == "choice_new"
+    assert {b.posterior for b in agent.beliefs} == {"position_next_new", "mode_next_new"}
+    with pytest.raises(ValueError, match="Command 1.*requires boundary port"):
+        apply_commands(doc, [dict(action="connect_ports", source="execute", target="measure")], "editor", "")

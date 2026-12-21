@@ -13,7 +13,7 @@ CFFG Studio is a browser and CLI workstation for inspecting, editing, profiling,
 | **Command palette & panel focus** | `⌘K` (`Ctrl+K`) / `F6` | Search any command; cycle across canvas, outline, and inspector panels |
 | **Highlight variable wires** | Hover any wire | Highlights all occurrences of that variable across `=` equality branches |
 | **Inspect & edit plates** | **Open selected plate** | Enters a `PlateSpec` fragment; edits apply to all copies and preserve annotations |
-| **Rename / resize variables** | `F2` / `Shift+R` | Previews affected arrays, shapes, and `Learnables` owners before **Commit change** |
+| **Rename / resize variables** | `F2` / `Shift+R` | Renaming follows agent action and posterior wires while preserving port IDs and command labels. Resize previews affected arrays, shapes, and `Learnables` owners before **Commit change** |
 | **Contextual explanations** | Hold `Option` (`Alt`) + hover, or **Hover help** | Explains metrics (e.g. **Persistent state** vs. peak RSS in **Profile**) |
 | **Import & export** | **Open** / **Export** | Imports/exports portable `.cffgz` bundles or `.cffgstudio` projects (layout, notes, tours) |
 | **Run, step & simulate** | **Run** / **Step through inference** / **Simulator** | Binds seeded or saved observation tapes, steps solver budgets, or generates isolated NumPy tapes |
