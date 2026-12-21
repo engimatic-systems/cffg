@@ -974,7 +974,17 @@ class Engine:
         return _energy_readout.unpack(total, blocks)
 
     def decode(self, state: State) -> dict[str, int]:
-        """Per-edge argmax. Tied maxima need not form a valid joint assignment."""
+        """Return one joint MAP tuple on a max-product forest (D21).
+
+        Conditional ties prefer lexicographically first labels in compiled
+        factor role order. Sum-product, loops and DELTA use per-edge modes.
+        """
+        if self.arena.semiring == "max":
+            from cffg.tree_map import traceback
+
+            trace = traceback(self.arena, state)
+            if trace is not None and trace.energy is not None:
+                return trace.assignment
         return _discrete_readouts.decode(state, marginals=self.marginals)
 
     def score_assignment(self, state: State, assignment: Mapping[str, int]) -> AssignmentScore:
