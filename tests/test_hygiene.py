@@ -53,6 +53,32 @@ def test_svg_diagrams_are_fresh():
     assert not errors, "\n  - ".join(errors)
 
 
+def test_derivation_headers_and_architecture_heading_hierarchy(tmp_path: Path):
+    assert not check_docs.check_derivation_headers(REPO)
+    assert not check_docs.check_architecture_headings(REPO)
+    assert not check_docs.check_quickstart_and_vocabularies(REPO)
+
+    deriv_dir = tmp_path / "docs" / "derivations"
+    deriv_dir.mkdir(parents=True)
+    (deriv_dir / "D99-bad.md").write_text("# D99 — Missing Backlink and Summary Table\n\n## Formal\n")
+    (deriv_dir / "D98-good.md").write_text(
+        "[← Back to Derivations Index](README.md)\n\n# D98 — Good\n\n| Field | Summary |\n|---|---|\n| **Status** | Shipped |\n\n## Plain-English Intuition\n"
+    )
+    deriv_errors = check_docs.check_derivation_headers(tmp_path)
+    assert len(deriv_errors) == 2
+    assert all("D99-bad.md" in err for err in deriv_errors)
+
+    arch_dir = tmp_path / "docs" / "architecture"
+    arch_dir.mkdir(parents=True)
+    (arch_dir / "bad-arch.md").write_text(
+        "# Title\n\n### Orphan Top Section\n\n## 1. Main\n\n### Valid Child\n\n## Dependency and Interchange Policy\n\n### Appended At Bottom\n"
+    )
+    arch_errors = check_docs.check_architecture_headings(tmp_path)
+    assert len(arch_errors) == 2
+    assert "before the first ## section" in arch_errors[0]
+    assert "terminal section" in arch_errors[1]
+
+
 def test_todo_notes_name_their_ticket():
     """Every note in docs/todo-notes must reference a tk ticket id (or state none yet)."""
     tickets = {ticket.stem for ticket in (REPO / ".tickets").glob("*.md")}

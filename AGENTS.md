@@ -229,6 +229,11 @@ Sanctioned documentation layout (enforced by `tools/check_docs.py` and `tests/te
      Quickstart) as a per-ticket changelog; edge-case statuses and feature flags
      belong in `LIMITATIONS.md`, `CAPABILITIES.md`, `docs/guides/`, or
      `docs/architecture/`.
+  6. **Section hierarchy in architecture & derivations:** Place
+     `docs/architecture/*.md` subsections under their owning `##` subsystem
+     heading (never above `## 1.` or appended after terminal policy sections),
+     and start every `docs/derivations/D*.md` file with
+     `[← Back to Derivations Index](README.md)` and a `| Field | Summary |` table.
 
 ## Technical invariants
 
