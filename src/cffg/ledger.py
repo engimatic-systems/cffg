@@ -72,6 +72,7 @@ class ObjectiveLedger:
                 "approximate": False,
                 "evidence_bound": None,
                 "stationarity": "max-product message fixed point",
+                "optimality": "see run.map_certificate for discrete forests",
             }
         objectives = {g.kernel.binding.objective for g in self.arena.gauss_groups
                       if g.kernel is not None and g.kernel.binding.iterative}

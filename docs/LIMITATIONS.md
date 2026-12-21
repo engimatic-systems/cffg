@@ -28,7 +28,7 @@
 |---|---|---|
 | **Float32 precision** | JAX defaults to `float32`; extreme variance ratios or large coordinate offsets lose precision. | Set `JAX_ENABLE_X64=1` before import for tight parity, or use `SquareRootMNIW` on collinear predictors. |
 | **Continuous point clamps** | `ConstraintKind.DELTA` is discrete-only (Dirac spikes diverge differential entropy). | Condition continuous values via `PortRole.DATA` or `observe_interior` on affine latents. |
-| **Tree MAP & decimation** | Independent maxima can violate a factor even on trees. A $+\infty$ assignment score rejects the tuple alone. Greedy decimation can fail despite a solution. | Enable backtracking and check the search status. Tree traceback is tracked in 🚧 `ctmr-wqr8`. |
+| **Tree MAP & decimation** | Max-product forests use joint traceback. Loops and DELTA can retain incompatible local modes. Greedy decimation can fail despite a solution. | Check `result.map_certificate` for global optimality and enable backtracking on loopy constraints. |
 | **Long horizons ($H > 20$)** | Messages move ~1 slice per flooding sweep, so fixed 120-sweep budgets stall on deep rollouts. | Scale `n_iters` with horizon depth and always check `result.require_converged()`. |
 
 ### Continuous, Hybrid, Nonlinear & Interval Factors

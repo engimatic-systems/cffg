@@ -1,10 +1,13 @@
 """Conditional max-sum traceback on discrete Forney forests (D21)."""
 
 from collections import defaultdict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
+import jax.numpy as jnp
 import numpy as np
+
+from cffg.runtime_types import FailureDiagnostic, MapCertificate, RunStatus, _replace
 
 from cffg.execution.parameters import constraint_parameters
 from cffg.execution.support import host_log_support
@@ -201,3 +204,80 @@ def traceback(arena, state) -> Trace | None:
         _, labels = choices[node.name][None if edge is None else assignment[edge]]
         assignment.update(zip(node.edges, labels, strict=True))
     return Trace(assignment, optimum)
+
+
+def refresh_support(engine, state):
+    """Discard stale inferred zeros only when current inputs prove feasibility."""
+    if not engine._state_is_finite(state):
+        return state
+    try:
+        live = traceback(engine.arena, state)
+    except ArithmeticError:
+        return state
+    if live is None or live.energy is None:
+        return state
+    mask = np.asarray(state.clamp_mask)
+    reset = np.zeros(mask.shape, bool)
+    for edge in engine.arena.edges.values():
+        for slot in (edge.slot0, edge.slot1) if edge.interior else (edge.slot0,):
+            start = engine.arena.message_starts[slot]
+            reset[start:start + edge.card] = True
+    uniform = engine._uniform_messages().astype(state.messages.dtype)
+    messages = jnp.where(reset & ~mask, uniform, state.messages)
+    return _replace(state, messages=messages)
+
+
+def certificate(engine, state):
+    """Rescore the public decode through the ledger, including all live clamps."""
+    trace = traceback(engine.arena, state)
+    if trace is None:
+        return None
+    if trace.energy is None:
+        return MapCertificate({}, np.inf, np.inf, np.nan, False, empty_support=True)
+    labels = engine.decode(state)
+    score = engine.score_assignment(state, labels)
+    energy = score.energy
+    if not np.isfinite(energy):
+        return MapCertificate(labels, float(trace.energy), energy, energy, False)
+    actual = sum(Fraction.from_float(value) for value in score.factor_energies.values())
+    gap = actual - trace.energy
+    return MapCertificate(labels, float(trace.energy), energy, float(gap), gap == 0)
+
+
+def checked_objective(engine, state):
+    try:
+        proof = certificate(engine, state)
+        if proof is None:
+            return engine.objective(state)
+        if not proof.optimal or engine.objective(state) != proof.assignment_energy:
+            return np.inf
+        return proof.assignment_energy
+    except (ArithmeticError, ValueError, KeyError):
+        return np.nan
+
+
+def certify_result(engine, result, *, zero_budget):
+    """Stationarity and optimality are independent, including on exhaustion."""
+    try:
+        proof = certificate(engine, result.state)
+    except (ArithmeticError, ValueError, KeyError):
+        proof = MapCertificate({}, np.nan, np.nan, np.nan, False)
+    if proof is None:
+        return result
+    result = replace(result, map_certificate=proof)
+    if proof.empty_support:
+        if result.status is RunStatus.DIVERGED:
+            return result
+        failure = FailureDiagnostic("empty_tree_support", None, "traceback", result.iterations)
+        return replace(result, status=RunStatus.INFEASIBLE, failure=failure)
+    if result.status is RunStatus.INFEASIBLE and proof.optimal:
+        # Inferred zeros can outlive a DATA rebind. Only the messages lack support.
+        if zero_budget:
+            failure = FailureDiagnostic("iteration_budget", None, "soft", 0)
+            return replace(result, status=RunStatus.BUDGET_EXHAUSTED, failure=failure, free_energies=())
+        failure = replace(result.failure, reason="empty_message_support")
+        return replace(result, status=RunStatus.DIVERGED, failure=failure, residual=np.inf)
+    if not proof.optimal and result.status is not RunStatus.BUDGET_EXHAUSTED:
+        failure = FailureDiagnostic("invalid_map_assignment", None, "traceback", result.iterations)
+        return replace(result, status=RunStatus.DIVERGED, failure=failure, residual=np.inf)
+    return result

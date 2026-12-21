@@ -61,24 +61,50 @@ def test_native_policy_matches_full_enumeration(depth, dtype):
     with jax.enable_x64(dtype == np.float64):
         pref, obs = source(depth, dtype)
         plan = ContingentPlanner(*build_contingent("tree", observations=obs, preferences=pref, dtype=dtype))
-        result = plan.solve()
+        assert_matches_policy_enumeration(plan, enumerate_policies(obs, pref), dtype)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_tied_commitments_keep_conditional_sum_probabilities(dtype):
+    with jax.enable_x64(dtype == np.float64):
+        obs = [np.full((2, 2), 0.5, dtype=dtype)]
+        # Both root actions admit a perfect policy, with opposite responses.
+        # Root 1 has more probability mass across the remaining policies.
+        pref = [
+            np.ones(2, dtype=dtype),
+            np.array([[[0.0625, 1], [1, 0.25]], [[1, 0.0625], [0.25, 1]]], dtype=dtype),
+        ]
         records = enumerate_policies(obs, pref)
-        best, actions, reach = min(records, key=lambda row: row[0])
-        weights = np.exp(-np.array([x[0] for x in records]))
-        tolerance = 256 * np.finfo(dtype).eps * len(actions)
-        assert plan._base.messages.dtype == dtype
-        assert np.isclose(result.expected_loss, best, rtol=0, atol=tolerance)
-        assert np.isclose(result.free_energy, -log(weights.mean()), rtol=0, atol=tolerance)
-        assert np.isclose(result.committed_free_energy, best + log(len(records)), rtol=0, atol=tolerance)
-        for h, branch in result.branches.items():
-            assert branch.action == actions[h]
-            assert np.isclose(branch.reach, reach[h], rtol=0, atol=tolerance)
-            conditional = np.zeros(2)
-            for (_, rule, visits), weight in zip(records, weights):
-                if all(rule[h[:t]] == actions[h[:t]] for t in range(len(h))):
-                    conditional[rule[h]] += weight * visits[h]
-            np.testing.assert_allclose(branch.probabilities, conditional / conditional.sum(),
-                                       rtol=0, atol=tolerance)
+        assert [policy for loss, policy, _ in records if loss == 0] == [
+            {(): 0, (0,): 1, (1,): 0},
+            {(): 1, (0,): 0, (1,): 1},
+        ]
+        plan = ContingentPlanner(*build_contingent("tie", observations=obs, preferences=pref, dtype=dtype))
+        result = assert_matches_policy_enumeration(plan, records, dtype)
+        assert result.action() == 0
+        assert result.branches[()].probabilities[1] > 0.5
+
+
+def assert_matches_policy_enumeration(plan, records, dtype):
+    result = plan.solve()
+    best, actions, reach = min(records, key=lambda row: row[0])
+    weights = np.exp(-np.array([x[0] for x in records]))
+    tolerance = 256 * np.finfo(dtype).eps * len(actions)
+    assert plan._base.messages.dtype == dtype
+    assert np.isclose(result.expected_loss, best, rtol=0, atol=tolerance)
+    assert np.isclose(result.free_energy, -log(weights.mean()), rtol=0, atol=tolerance)
+    assert np.isclose(result.committed_free_energy, best + log(len(records)), rtol=0, atol=tolerance)
+    assert set(result.branches) == {h for h, mass in reach.items() if mass > 0}
+    for h, branch in result.branches.items():
+        assert branch.action == actions[h]
+        assert np.isclose(branch.reach, reach[h], rtol=0, atol=tolerance)
+        conditional = np.zeros(2)
+        for (_, rule, visits), weight in zip(records, weights):
+            if all(rule[h[:t]] == actions[h[:t]] for t in range(len(h))):
+                conditional[rule[h]] += weight * visits[h]
+        np.testing.assert_allclose(branch.probabilities, conditional / conditional.sum(),
+                                   rtol=0, atol=tolerance)
+    return result
 
 
 def test_json_bundle_resume_and_causal_branch_lookup(tmp_path, monkeypatch):

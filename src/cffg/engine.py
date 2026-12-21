@@ -474,7 +474,8 @@ class Engine:
         requiring normalized messages, exact support and free energy to
         remain stationary. The verification sweep leaves the candidate and
         its traces unchanged. Max-product checks the decoded objective
-        instead of free energy. Damping must satisfy ``0 <= damp < 1``.
+        instead of free energy. On forests, map_certificate also compares
+        the returned labels with the independent inward optimum. Damping must satisfy ``0 <= damp < 1``.
 
         With ``tol=None`` the requested fixed sweep budget is always consumed
         and the status is ``budget_exhausted`` unless the run fails earlier.
@@ -569,6 +570,7 @@ class Engine:
                 f"hardening for {len(self.arena.delta_pairs)} DELTA-constrained edge(s).",
                 UserWarning, stacklevel=2,
             )
+        state = self._prepare_message_support(state, n_iters)
         if self._can_run_exact(n_iters, damp, harden_last):
             return self._run_exact(state, tol)
         if n_iters and damp == 0 and not harden_last:
@@ -630,14 +632,34 @@ class Engine:
             mu3_log_normalizers=log_normalizers,
             mu3_statuses=mu3_statuses,
         )
+        return self._finalize_messages(result, zero_budget=n_iters == 0)
+
+    def _prepare_message_support(self, state, n_iters):
+        if n_iters and self.arena.semiring == "max" and self._has_zero_support(state):
+            from cffg.tree_map import refresh_support
+
+            return refresh_support(self, state)
+        return state
+
+    def _finalize_messages(self, result, *, zero_budget=False):
+        if self.arena.semiring == "max":
+            from cffg.tree_map import certify_result
+
+            return certify_result(self, result, zero_budget=zero_budget)
         return run_results.check_mixtures(self.arena, result)
+
+    def _checked_objective(self, state):
+        """Reject an inferior or inconsistent assignment at a stationary point."""
+        from cffg.tree_map import checked_objective
+
+        return checked_objective(self, state)
 
     def _iteration_services(self) -> IterationServices:
         return IterationServices(
             self._state_is_finite,
             self._has_zero_support,
             self.bfe,
-            self.objective,
+            self._checked_objective,
             self._update_mu3,
             self.tables,
         )
@@ -725,10 +747,10 @@ class Engine:
 
     def _run_exact(self, state: State, tol: float | None, *, unit=None) -> RunResult:
         outcome = ExactRunStrategy(
-            self._exact_unit if unit is None else unit, self.arena.semiring, self._state_is_finite, self.objective
+            self._exact_unit if unit is None else unit, self.arena.semiring, self._state_is_finite, self._checked_objective
         ).run(state, tol)
         result = run_results.finalize_exact(outcome, factor_names=self._failure_names)
-        return run_results.check_mixtures(self.arena, result)
+        return self._finalize_messages(result)
 
     @staticmethod
     def _state_is_finite(state: State) -> bool:

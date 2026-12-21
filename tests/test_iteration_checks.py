@@ -244,3 +244,130 @@ def test_candidate_rejection_and_contradictory_data_match_mapped_support(kind, p
     check = jax.jit(jax.vmap(make_iteration_support(engine.arena)))
     np.testing.assert_array_equal(check(batch), [False, True, False])
     assert engine.run(contradictory, 3).status is RunStatus.INFEASIBLE
+
+
+@pytest.mark.parametrize("schedule", ["auto", "flood"])
+@pytest.mark.parametrize("diagonal", [.1, 0.])
+def test_tree_certificate_rejects_injected_assignment(monkeypatch, schedule, diagonal):
+    from test_csp import opposing_tree
+    from cffg.runtime_types import InferenceError
+
+    engine = opposing_tree(diagonal, schedule=schedule)
+    reference = engine.run(engine.init_state(), 20, tol=1e-7)
+    state = reference.require_converged()
+    proof = reference.map_certificate
+    assert proof.optimal and proof.gap == 0 and proof.assignment == engine.decode(state)
+    assert proof.assignment_energy == engine.objective(state)
+    monkeypatch.setattr(engine, "decode", lambda state: {"x": 0, "y": 0})
+    rejected = engine.run(state, 20, tol=1e-7)
+    assert rejected.status is RunStatus.DIVERGED
+    assert not rejected.map_certificate.empty_support
+    assert rejected.map_certificate.gap == pytest.approx(np.log(9.) if diagonal else np.inf)
+    with pytest.raises(InferenceError):
+        rejected.require_converged()
+
+
+def test_stationarity_is_separate_from_tree_optimality():
+    from test_csp import opposing_tree
+    engine = opposing_tree(schedule="flood")
+    with pytest.raises(ValueError, match="damp"):
+        engine.run(engine.init_state(), 10, tol=1e-5, damp=1.)
+    initial = engine.init_state()
+    indices = engine.arena.message_indices(engine.arena.edges["x"].slot0, 2)
+    stale = _replace(initial, messages=initial.messages.at[indices].set(jnp.log(jnp.array([.9, .1]))))
+    result = engine.run(stale, 2, tol=1e-5, damp=.999999)
+    assert result.map_certificate.optimal
+    assert result.status is RunStatus.BUDGET_EXHAUSTED
+    assert result.residual > 1e-5
+
+
+def test_tree_certificate_rechecks_rebound_data_and_distinguishes_empty_support():
+    from test_constraint_data import constraint_model
+    t, arrays = constraint_model("table", [(0, 1), (1, 0)])
+    engine = Engine(compile_template(t, arrays=arrays, semiring="max"))
+    first = engine.run(engine.bind_data(engine.init_state(), {"a": 0}), 12, tol=1e-6)
+    rebound = engine.bind_data(first.require_converged(), {"a": 1})
+    updated = engine.run(rebound, 12, tol=1e-6)
+    assert engine.decode(updated.require_converged()) == {"a": 1, "b": 0}
+    impossible = engine.run(engine.bind_data(updated.state, {"b": 1}), 12, tol=1e-6)
+    assert impossible.status is RunStatus.INFEASIBLE
+    assert impossible.map_certificate.empty_support and not impossible.map_certificate.optimal
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_rebound_tree_zero_budget_preserves_messages_and_certificate(x64):
+    from test_constraint_data import constraint_model
+    from test_engine_contracts import assert_state_equal
+    from cffg.runtime_types import InferenceError
+
+    with jax.enable_x64(x64):
+        template, arrays = constraint_model("table", [(0, 1), (1, 0)])
+        engine = Engine(compile_template(template, arrays=arrays, semiring="max"))
+        initial = engine.bind_data(engine.init_state(), {"a": 0, "b": 1})
+        warm = engine.run(initial, 12, tol=1e-6).require_converged()
+        flipped = {"a": 1, "b": 0}
+        rebound = engine.bind_data(warm, flipped)
+        result = engine.run(rebound, 0, tol=1e-6)
+        assert result.status is RunStatus.BUDGET_EXHAUSTED
+        assert result.failure == engine.run(initial, 0, tol=1e-6).failure
+        assert result.iterations == 0 and result.free_energies == result.message_deltas == ()
+        assert_state_equal(result.state, rebound)
+        assert result.map_certificate.optimal and result.map_certificate.assignment == flipped
+        with pytest.raises(InferenceError):
+            result.require_converged()
+        impossible = engine.run(engine.bind_data(rebound, {"b": 1}), 0, tol=1e-6)
+        assert impossible.status is RunStatus.INFEASIBLE and impossible.map_certificate.empty_support
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_batched_max_tree_rebind_matches_scalar_per_member(x64, monkeypatch):
+    from test_constraint_data import constraint_model
+    from test_engine_contracts import assert_result_equal, record_compiled_batches
+    from cffg.colony import Colony
+
+    with jax.enable_x64(x64):
+        template, arrays = constraint_model("table", [(0, 1), (1, 0)])
+        colony = Colony()
+        initial = {"a": 0, "b": 1}
+        changed, unchanged, impossible = [
+            colony.spawn(template, arrays, observations=initial) for _ in range(3)
+        ]
+        engine = Engine(compile_template(template, arrays=arrays, semiring="max"))
+        colony.engines[colony.instances[changed].key] = engine
+        for result in colony.run(12, tol=1e-6).values():
+            result.require_converged()
+        colony.bind(changed, {"a": 1, "b": 0})
+        colony.bind(impossible, {"a": 1})
+        batches = record_compiled_batches(monkeypatch)
+        for budget in (0, 12):
+            expected = {
+                iid: engine.run(colony.instances[iid].state, budget, tol=1e-6)
+                for iid in (changed, unchanged)
+            }
+            actual = colony.run(budget, tol=1e-6)
+            for iid, reference in expected.items():
+                assert_result_equal(actual[iid], reference)
+            assert actual[impossible].status is RunStatus.INFEASIBLE
+            assert actual[impossible].map_certificate.empty_support
+        assert [(len(states), n) for states, n in batches] == [(3, 0), (3, 12)]
+        assert actual[changed].status is actual[unchanged].status is RunStatus.CONVERGED
+        assert actual[changed].map_certificate.assignment == {"a": 1, "b": 0}
+        assert actual[unchanged].map_certificate.assignment == initial
+
+
+def test_empty_messages_after_a_sweep_do_not_invalidate_an_optimal_assignment(monkeypatch):
+    from test_csp import opposing_tree
+
+    engine = opposing_tree(schedule="flood")
+    step = engine._iter_step
+
+    def collapse(*args):
+        messages, *rest = step(*args)
+        return jnp.full_like(messages, NEG), *rest
+
+    monkeypatch.setattr(engine, "_iter_step", collapse)
+    result = engine.run(engine.init_state(), 3, tol=1e-6)
+    assert result.status is RunStatus.DIVERGED and result.iterations == 1
+    assert result.failure.reason == "empty_message_support"
+    assert result.failure.iteration == 1 and result.failure.phase == "soft"
+    assert result.map_certificate.optimal and result.map_certificate.gap == 0

@@ -1,6 +1,6 @@
 ---
 id: ctmr-rrvx
-status: open
+status: closed
 deps: [ctmr-tlet, ctmr-yxun]
 links: []
 created: 2026-12-13T05:01:32Z
@@ -56,3 +56,25 @@ that the returned joint assignment attains the tree optimum (cff-wbhu).
   Check Colony.spawn and Studio worker sum-product defaults for regressions.
   Preserve the distinction wherever a MAP claim is exposed. New execution
   modes, legacy checkpoint decoding and GFE outer solvers are N/A.
+
+## Notes
+
+**2026-12-20T04:43:34Z**
+
+Can incoming normalization erase a gap? The D21 unnormalized reduction avoids offsets. Independent ledger entries are summed as dyadic rationals and checked against the inward optimum. Sources tree_map.py, ledger.py and D17 for contingent conditioning. High confidence. Thirty focused cases passed plus six checks after stale-message and rebind coverage. Colony keeps its sum-product contract.
+
+**2026-12-20T05:03:02Z**
+
+The integrated dashboard caught a missing MAP certificate on a divergent vmapped Colony member. Route batched iteration results through the same Engine finalizer as scalar and exact runs. All four terminal failure checks passed in both precisions, followed by 29 Colony checks.
+
+**2026-12-20T16:48:45Z**
+
+PR #340 review asks for shared scalar and batched recovery of stale inferred support after rebinding, truthful zero-sweep status and tied policy enumeration. Check a feasible flip alongside an unchanged member and truly empty support in float32 and float64. A zero budget must leave messages untouched and reject require_converged even with an optimal witness. No new numerical rule or factor expansion.
+
+**2026-12-20T16:51:59Z**
+
+Reproduced both failures in float32 and float64. Scalar and vmapped runs now share per-member support preparation. With no sweeps a feasible rebound retains its state and reports iteration_budget. A later collapse of message support reports empty_message_support without discrediting an optimal assignment. Truly contradictory evidence stays infeasible.
+
+**2026-12-20T16:51:59Z**
+
+Enumerated eight policies with two tied optima and a different most probable root action. Float32 and float64 checks cover the chosen policy, both energies, reach and conditional response distributions. All 92 selected iteration, policy, Colony, failure and constraint cases plus six hygiene and README tests passed. The dashboard gate runs on the dependent stack tip.
