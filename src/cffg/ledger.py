@@ -75,26 +75,37 @@ class ObjectiveLedger:
             }
         objectives = {g.kernel.binding.objective for g in self.arena.gauss_groups
                       if g.kernel is not None and g.kernel.binding.iterative}
+        mixture = bool(self.arena.mix_groups)
+        suffix = " with moment-collapsed Gaussian mixtures" if mixture else ""
         if "interval EP" in objectives:
             return {
                 "objective": "interval_moment_constrained_bethe_energy",
                 "approximate": True,
                 "evidence_bound": None,
                 "stationarity": ("matched interval moments and frozen Gaussian coefficients"
-                                 if len(objectives) > 1 else "matched interval moments"),
+                                 if len(objectives) > 1 else "matched interval moments") + suffix,
             }
         adaptive = bool(objectives)
         return {
             "objective": "energy_with_adaptive_gaussian_surrogates" if adaptive else "declared_bethe_or_generalised_energy",
-            "approximate": True if adaptive else None,
+            "approximate": True if adaptive or mixture else None,
             "evidence_bound": None,
-            "stationarity": "frozen Gaussian coefficients only" if adaptive else "declared factor contract",
+            "stationarity": ("frozen Gaussian coefficients only" if adaptive else "declared factor contract") + suffix,
         }
 
     @property
     def metadata(self) -> dict[str, dict[str, str | bool | None]]:
         """Gaussian node objective meaning; no bound is inferred for a surrogate."""
-        result = {}
+        result = {
+            name: {
+                "objective": "moment-collapsed Gaussian mixture",
+                "approximate": True,
+                "normalization": "normalized mixture components",
+                "stationarity": "matched Gaussian edge moments",
+                "evidence_bound": None,
+            }
+            for group in self.arena.mix_groups for name in group.members
+        }
         for group in self.arena.gauss_groups:
             binding = group.kernel.binding if group.kernel is not None else None
             adaptive = binding is not None and binding.iterative

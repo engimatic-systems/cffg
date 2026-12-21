@@ -1,6 +1,6 @@
 ---
 id: cff-mlah
-status: open
+status: closed
 deps: [chgr-g6k8]
 links: []
 created: 2026-12-17T04:31:24Z
@@ -64,3 +64,9 @@ model to beat an exact linear-Gaussian model via negative collapse bias.
   batch BFE ranking.
 
 
+
+## Notes
+
+**2026-12-20T04:34:50Z**
+
+Graph contract and per-node metadata identify moment collapse with no evidence bound. Both candidate paths exclude mixtures before fitting. Three focused objective and ranking tests passed including a ten-step switch. Audited D3 docs and numerical tests already distinguish the local projection from global bounds.
