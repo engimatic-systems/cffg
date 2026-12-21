@@ -1,6 +1,6 @@
 ---
 id: chgr-2y37
-status: open
+status: closed
 deps: [chgr-m5hj]
 links: []
 created: 2026-12-13T04:35:46Z
@@ -45,3 +45,13 @@ needs to request and inspect the plan from the bundle already open in Studio.
   artifacts. Extend tests/test_studio.py with worker and UI checks (cff-djod). Keep paid-cue contingent policies explicitly separate.
 - Use the same host API on both schedules. JIT/vmap, legacy agent checkpoints
   and incoming message handling are N/A. No new planner or duplicate math.
+
+## Notes
+
+**2026-12-20T04:38:49Z**
+
+Added explicit chain planning in the job API, CLI and browser. Worker persists inputs, support and exact or variational diagnostics, withholding failed choices. Three focused worker tests passed for both D3.3 directions, exhausted budgets and a prepared learned snapshot. Node module syntax passed.
+
+**2026-12-20T20:37:36Z**
+
+Docs review #338 moved Studio hybrid planning beside sandboxed experiments in the model workstation section. Verified heading order and ran the docs, six hygiene and README tests, dependency and diff checks successfully.

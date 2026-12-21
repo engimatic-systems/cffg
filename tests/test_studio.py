@@ -723,3 +723,53 @@ def test_resize_rejects_partial_learners_and_preserves_untouched_owners(dtype, s
         for key, value in values["posterior"].items():
             np.testing.assert_array_equal(saved.learning.params[owner][key], value)
     assert saved.describe()["learning"]["initial_regime"] == before["learning"]["initial_regime"]
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_studio_hybrid_goal_replay_and_budget(tmp_path, dtype):
+    import jax
+    from cffg import Engine, compile_template
+    from hybrid_planning_fixture import planning_fixture
+
+    with jax.enable_x64(dtype is np.float64):
+        t, arrays, goals = planning_fixture(horizon=2, dtype=dtype)
+        doc = Document(t, arrays)
+        engine = Engine(compile_template(t, arrays=arrays))
+        for name, target, choice in [("left", goals, 0), ("right", dict(goals, g2=np.array([2.])), 2)]:
+            direct = engine.plan_hybrid(engine.bind_data(engine.init_state(), target))
+            result = run_worker(tmp_path / name, doc, "plan_hybrid", revision=name,
+                                observations={k: v.tolist() for k, v in target.items()})
+            assert result["revision"] == name and result["action"] == choice
+            assert result["path_count"] == 9 and result["mode"] == "exact"
+            assert result["score"] == pytest.approx(-direct.log_evidence)
+            for edge, marginal in direct.action_probabilities.items():
+                np.testing.assert_allclose(result["action_probabilities"][edge], marginal)
+        data = {k: v.tolist() for k, v in goals.items()}
+        for mode, limits in [("exact", {"max_paths": 1}), ("paired", {"max_sweeps": 0})]:
+            result = run_worker(tmp_path / mode, doc, "plan_hybrid", mode=mode, observations=data, **limits)
+            assert result["status"] == "budget_exhausted" and result["action"] is None
+            assert "log_evidence" not in result
+
+
+def test_studio_hybrid_snapshot_after_applied_override(tmp_path):
+    from cffg import RollingAgent
+    from test_hybrid_rolling_agent import pair
+
+    paths, _ = pair(tmp_path, habit=(.5, .5), horizon=2)
+    agent = RollingAgent.from_gaussian_bundles(*paths)
+    preview = {"goal": [2.]}
+    proposed = agent.propose(preview)
+    agent.observe(1 - proposed.command, [.5], tick=0)
+    snapshot = Document.load(paths[0].read_bytes())
+    snapshot.arrays["m"], snapshot.arrays["P"] = agent.belief
+    snapshot.learning.params["motion"] = agent.learnables.params["motion"]
+    for index, value in enumerate((2., -2.)):
+        data = {"goal": [value]}
+        direct = agent.plan.plan_hybrid(agent._prepared(agent.plan, agent._p, data, {}))
+        result = run_worker(tmp_path / str(index), snapshot, "plan_hybrid", observations=data)
+        np.testing.assert_allclose(result["action_probabilities"]["a0"], direct.action_probabilities["a0"])
+        assert result["score"] == pytest.approx(direct.free_energy)
+        if index == 0:
+            decision = agent.propose(data)
+            assert result["action"] == decision.command
+            assert result["score"] == pytest.approx(decision.free_energy)

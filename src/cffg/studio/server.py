@@ -59,8 +59,12 @@ class Transaction(BaseModel):
 class Run(BaseModel):
     model: str
     revision: str
-    kind: Literal["run", "trace", "profile", "generate", "simulate"] = "run"
+    kind: Literal["run", "trace", "profile", "generate", "simulate", "plan_hybrid"] = "run"
     seed: int = Field(default=7, ge=0, le=2**32 - 1)
+    mode: Literal["auto", "exact", "paired"] = "auto"
+    max_paths: int | None = Field(default=None, ge=1)
+    max_sweeps: int | None = Field(default=None, ge=0)
+    clique_width: Literal[2, 3, 4] = 2
     iterations: int = Field(default=12, ge=1, le=1024)
     tolerance: float = Field(default=1.0e-5, gt=0, allow_inf_nan=False)
     repetitions: int = Field(default=5, ge=1, le=50)
@@ -563,6 +567,13 @@ def create_app(home=None, repository=None, roots=None):
             raise ValueError("Supply simulator source")
         if body.kind == "trace" and body.iterations > 128:
             raise ValueError("Interactive traces support up to 128 budget samples")
+        if body.kind == "plan_hybrid":
+            if body.outer_solver != "auto" or body.fallback_solvers:
+                raise ValueError("Hybrid planning has no outer solver fallback")
+            if body.mode == "exact" and (body.max_sweeps is not None or body.clique_width != 2):
+                raise ValueError("Sweeps and clique width require paired or auto mode")
+            if body.mode == "paired" and body.max_paths is not None:
+                raise ValueError("Path limits require exact or auto mode")
         return jobs.start(body.model_dump())
 
     @app.get("/v1/runs")

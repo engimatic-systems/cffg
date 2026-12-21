@@ -92,6 +92,8 @@ class Jobs:
             revision = self.library.revision(spec["model"], spec["revision"])
             if spec["revision"] != revision:
                 raise ValueError("Select the model's own revision")
+            if spec["kind"] == "plan_hybrid" and self.library.revision(spec["model"]) != revision:
+                raise ValueError("Stale planning revision. Refresh the model before planning.")
             bundle = self.library.bundle(spec["model"], revision)
             with ZipFile(BytesIO(bundle)) as archive:
                 template = from_json(archive.read("model.json"))
@@ -261,6 +263,9 @@ class Jobs:
             and json.loads((folder / "control.json").read_text())["mode"] == "pause"
         ):
             info["status"] = "paused"
+        if info["status"] == "cancelled" and spec["kind"] == "plan_hybrid":
+            result = None
+            record = [event for event in record if event["type"] != "finish"]
         return {**spec, **info, "events": record, "result": result}
 
     def list(self, model):

@@ -1,6 +1,6 @@
 ---
 id: chgr-tnds
-status: open
+status: closed
 deps: [chgr-6xdy, chgr-2y37, chgr-g6k8, cff-mlah, cff-nnzx]
 links: []
 created: 2026-12-13T04:35:46Z
@@ -49,3 +49,9 @@ chain planner and general graph inference serve different workflows.
 - Follow the child change paths in `docs/architecture/README.md` for rule, runtime,
   learning, checkpoint and Studio changes. Compare applicable host/JIT,
   flooding/scheduled, single/batched and restored execution in both dtypes.
+
+## Notes
+
+**2026-12-20T04:38:49Z**
+
+All five children are implemented. Tested live point updates with an applied override and both goal directions through Studio, and the thirteen-step budget refusal in rolling. Planner scores and ordinary BP remain distinct. Longer-horizon research stays separate.

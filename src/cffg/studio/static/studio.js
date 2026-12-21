@@ -387,7 +387,7 @@ async function activity() {
   } else if(state.tab==='runs') {
     const rows=await api('/v1/runs?model='+state.model.id);
     if(state.tab!=='runs') return;
-    p.append(button('Run model',()=>runForm('run'),'command.run'),button('Step through inference',()=>runForm('trace'),'command.trace'),button('Benchmark',()=>runForm('profile'),'command.bench'));
+    p.append(button('Run model',()=>runForm('run'),'command.run'),button('Plan hybrid actions',hybridPlanForm,'command.planHybrid'),button('Step through inference',()=>runForm('trace'),'command.trace'),button('Benchmark',()=>runForm('profile'),'command.bench'));
     for(const row of rows) p.append(button(row.kind+' · '+row.status+' · '+short(row.revision)+' · '+new Date(row.created*1000).toLocaleTimeString(),()=>watchJob(row.id),'activity.job'));
   } else if(state.tab==='simulator') {
     p.append(button('Generate simulator',generateSimulator,'activity.generate'),button('Run simulator code',()=>simCode(),'activity.simulate'),button('Saved simulators and runs',()=>setTab('runs'),'command.runs'));
@@ -423,6 +423,20 @@ async function watchJob(id) {
     const job=await api('/v1/runs/'+id);
     if(state.job!==id || state.tab!=='job') return;
     const p=$('activity');renderTrace(p,job,async action=>{await post('/v1/runs/'+id+'/control',{action});await draw();});
+    if(job.kind==='plan_hybrid' && job.result) {
+      const r=job.result;
+      p.append(el('p',r.mode+' · '+r.status+' · revision '+short(r.revision),null,'activity.details'));
+      if(r.reason) p.append(el('p',r.reason,null,'activity.details'));
+      if(r.objective) {
+        const label=r.mode==='exact'?'Negative log evidence':'Variational free energy';
+        p.append(el('p',label+' '+r.score+' nats · '+(r.mode==='exact'?r.path_count+' paths':r.iterations+' sweeps'),null,'activity.details'));
+        for(const [edge,law] of Object.entries(r.action_probabilities)) {
+          const values=law.map((q,i)=>r.support[edge][i]?(100*q).toFixed(3)+'%':'excluded');
+          p.append(el('p',edge+' · '+values.join(' / '),null,'activity.details'));
+        }
+      }
+      p.append(el('p',r.action===null?'Action withheld':'First choice · '+r.first_edge+' = '+r.action,null,'activity.details'));
+    }
     if(job.result?.solver_dispatch) {
       const d=job.result.solver_dispatch;
       p.append(el('p',d.requested_mode+' → '+d.effective_mode+' · '+d.approximation+' · '+d.reason,null,'activity.details'));
@@ -452,6 +466,23 @@ async function watchJob(id) {
   let timer;
   sub.onmessage=()=>{clearTimeout(timer);timer=setTimeout(()=>draw().catch(fail),80);};
   sub.addEventListener('complete',()=>{sub.close();draw().catch(fail);});
+}
+function hybridPlanForm() {
+  const m=state.model;
+  form('Plan hybrid actions',[
+    field('field.hybridMode','mode','Solver','select','auto',{choices:[['auto','Automatic'],['exact','Exact'],['paired','Paired']]}),
+    field('field.hybridPaths','max_paths','Exact path budget','number',4096,{min:1}),
+    field('field.iterations','max_sweeps','Paired sweep budget','number',128,{min:0}),
+    field('field.hybridWidth','clique_width','Paired clique width','number',2,{min:2,max:4}),
+    field('field.tape','tape','Saved tape (run ID)','text','',{required:false}),
+    field('field.observations','readings','Gaussian DATA by port (JSON)','area','',{required:false,rows:3})
+  ],async ({readings,tape,mode,max_paths,max_sweeps,clique_width})=>{
+    const request={model:m.id,revision:m.revision,kind:'plan_hybrid',mode,tape:tape||null};
+    if(readings.trim()) request.observations=JSON.parse(readings);
+    if(mode!=='exact') Object.assign(request,{max_sweeps,clique_width:Number(clique_width)});
+    if(mode!=='paired') request.max_paths=max_paths;
+    await watchJob((await post('/v1/runs',request)).id);
+  },'Plan','Without a tape or readings, DATA ports are treated as missing. Gaussian preferences remain active.','form.start');
 }
 function runForm(kind,tape='') {
   const m=state.model;

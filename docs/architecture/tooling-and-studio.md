@@ -133,6 +133,15 @@ before publishing a plate edit or accepting a proposal.
   and multi-budget replay traces. Generated simulators execute in network-free, read-only,
   resource-limited OCI containers validated against declared `DATA` ports.
 
+### Studio hybrid planning
+
+A `plan_hybrid` experiment pins the selected revision, bundle digest, live learner
+points and observation tape. It calls the chain solver directly.
+
+Exact plans report path count and log evidence. Paired plans retain their
+variational energy trace and clique width. An incomplete solve withholds the
+command.
+
 ## Diagram Rendering Pipeline (`cffg.viz`)
 
 ```mermaid

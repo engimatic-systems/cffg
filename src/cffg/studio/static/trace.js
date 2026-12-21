@@ -236,9 +236,10 @@ export function renderTrace(container, job, controlCallback) {
   badge.dataset.state = group;
   badge.tabIndex = -1;
   header.append(title, badge);
-  if (job.kind === "trace" && typeof controlCallback === "function" && !terminal) {
+  if (["trace", "plan_hybrid"].includes(job.kind) && typeof controlCallback === "function" && !terminal) {
     const controls = el("div", "trace-controls");
     for (const action of controlActions(rawStatus)) {
+      if (job.kind === "plan_hybrid" && action !== "cancel") continue;
       const button = el("button", "", action[0].toUpperCase() + action.slice(1), "trace." + action);
       button.type = "button";
       button.dataset.traceAction = action;

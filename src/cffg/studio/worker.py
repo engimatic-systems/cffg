@@ -43,6 +43,45 @@ def interval_summary(engine, spec, result):
     return summary
 
 
+def hybrid_plan(engine, state, spec):
+    """Run the explicit chain solver. Failed solves have no recommendation."""
+    from cffg.hybrid_goal_planning import PathLimitExceeded
+
+    mode = spec.get("mode", "auto")
+    try:
+        plan = engine.plan_hybrid(
+            state, mode=mode, max_paths=spec.get("max_paths"),
+            max_sweeps=spec.get("max_sweeps"), clique_width=spec.get("clique_width", 2),
+        )
+    except (ValueError, ArithmeticError) as exc:
+        status = ("budget_exhausted" if isinstance(exc, PathLimitExceeded) else
+                  "diverged" if isinstance(exc, ArithmeticError) else "unsupported")
+        return {"status": status, "mode": mode, "reason": str(exc), "action": None}
+    exact = plan.mode == "exact"
+    trace = [finite(x) for x in getattr(plan, "trace", ())]
+    status = "converged" if exact else plan.status.value
+    laws = plan.action_probabilities
+    if (not np.isfinite(plan.free_energy) or None in trace or not laws or any(
+            not np.isfinite(q).all() or np.any(q < 0) or not np.isclose(q.sum(), 1.)
+            for q in laws.values())):
+        return {"status": "diverged", "mode": plan.mode, "action": None,
+                "reason": "Invalid planner objective or action law"}
+    first = next(iter(laws))
+    detail = {
+        "status": status, "mode": plan.mode, "first_edge": first,
+        "objective": "negative_log_evidence" if exact else "variational_free_energy",
+        "score": float(plan.free_energy), "evidence_bound": "exact" if exact else "upper",
+        "action_probabilities": {k: v.tolist() for k, v in laws.items()},
+        "support": {k: np.isfinite(v).tolist() for k, v in plan.action_log_probabilities.items()},
+        "action": int(laws[first].argmax()) if status == "converged" else None,
+    }
+    if exact:
+        detail.update(path_count=plan.path_count, log_evidence=float(plan.log_evidence))
+    else:
+        detail.update(iterations=plan.sweeps, clique_width=plan.clique_width, free_energies=trace)
+    return detail
+
+
 def work(folder):
     spec = json.loads((folder / "request.json").read_text())
 
@@ -102,7 +141,7 @@ def work(folder):
         return
     engine = Engine(compile_template(doc.template, arrays=doc.arrays))
     state = engine.init_state()
-    if engine.has_interval_sites and doc.learning is not None:
+    if (engine.has_interval_sites or kind == "plan_hybrid") and doc.learning is not None:
         from cffg.runtime_types import _replace
 
         state = _replace(state, params=doc.learning.write(engine, state.params))
@@ -122,6 +161,8 @@ def work(folder):
         obs = json.loads(tape_file.read_text())["observations"]
     elif spec.get("observations") is not None:
         obs = spec["observations"]
+    elif kind == "plan_hybrid":
+        obs = dict.fromkeys(ports)
     else:
         obs = random_observations(ports, spec["seed"])
     readings = validate_tape(ports, obs, dtype=state.g_obs.dtype)
@@ -155,6 +196,14 @@ def work(folder):
                 "source_sha256": sha256(spec["source"].encode()).hexdigest(),
             }
         )
+        return
+    if kind == "plan_hybrid":
+        emit("phase", message="Planning with the current Gaussian goals")
+        finish({
+            **provenance, **hybrid_plan(engine, state, spec),
+            "revision": spec.get("revision"), "observations": obs,
+            "bundle_sha256": sha256((folder / "model.cffgz").read_bytes()).hexdigest(),
+        })
         return
     n = spec["iterations"]
     delta_edges = len(engine.arena.delta_pairs)
