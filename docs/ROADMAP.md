@@ -127,6 +127,8 @@ Downstream LLM+CFFG symbiont substrates and open-world game qualification gates 
 | `cmw34-mxyy` | Studio support for exact interval observations (`interval_*`) and resource profiling views | 🚧 Ready |
 | `cff-26gs` | Bring cold-cache first-run `tools/dashboard.py --run-suite` wall time under 600 seconds | 🚧 Ready |
 | `chgr-jy7r`, `chgr-vm5m` | Research: long-horizon planning with action-dependent learned dynamics (`chgr-jy7r`) and cavity-tilted distinct-subspace mixtures (`chgr-vm5m`) | 🚧 Ready |
+| `cff-ycpt`, `cff-ljbz`, `cff-o3uo` | Facade & entry-point hygiene: qualified `README.md` symbols (`cff-ycpt`), `cffg.goals` inventory + `cffg.viz` lazy subpackage (`cff-ljbz`), `ir-and-compiler.md` facade sync (`cff-o3uo`) | 🚧 Ready (`P3`) |
+| `cff-bq1r`, `cff-13a3`, `cff-4n9s`, `cff-wnp0`, `cff-2hf1` | Doc & gate hygiene: `DELETED_DOC_RE` repo sweep (`cff-bq1r`), Guide 04 `MeanTrainer.step_online` carry (`cff-13a3`), `studio` extra & Part II Figs. 8–9 citations (`cff-4n9s`), `D05` Prop. 6 scope label (`cff-wnp0`), `engine-refinements.md` ticketing & `Ticket: none` gate closure (`cff-2hf1`) | 🚧 Ready (`P3`) |
 
 ---
 
