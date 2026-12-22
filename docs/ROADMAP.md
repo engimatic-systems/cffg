@@ -10,8 +10,9 @@ flowchart LR
     W1["Wave 1 · Core Honesty &<br/>'Adaptive Robot' Milestone<br/>Undamped Residuals · Mask Honesty<br/>Hidden-Regime/Nonlinear Rolling<br/>Port Affine Motor Learning<br/>Portable Scoped Learnables"]
     W2["Wave 2 · Compositional Depth<br/>Interior P-Substitution (0 New Goal Types)<br/>Multi-Parent Discrete GFE<br/>Two-Clock Hierarchy Learning<br/>Incident-Star Structure Operators<br/>ScopedAddress Studio & Contingent UI"]
     W3["Wave 3 · Cognitive Substrate<br/>Vectorized vmap Colony<br/>Belief-Aware SMC Particles<br/>Context Warm-Start Amortization<br/>Sophisticated AIF & Theory of Mind"]
+    W4["Post-Wave-3 · Symbiont &<br/>Boss Qualifications<br/>Async SymbiontRunner · Symbolic Rules<br/>Spatial Stencils · Plated BMR<br/>NetHack · ARC-AGI-3 · YOMI Hustle"]
 
-    W0 --> W1 --> W2 --> W3
+    W0 --> W1 --> W2 --> W3 --> W4
 ```
 
 ---
@@ -36,9 +37,25 @@ Wave 1 unifies solver truthfulness, online dynamics adaptation, and learner port
 | `cff-czln` | **Fast-Track Contract Repairs** | Explicit `JOINT` vs. `MEAN_FIELD` rolling boundary guard, schema-driven goal rollover lookup, $O(1)$ `move_steps=0` particle checkpoints, stabilized $4,096+$ tick `Hierarchy` recurrence, lossless `FactorAxisMap.permute` | ✅ Implemented |
 | `cff-94mg` | **Solver Residuals, Clamps & Masks** | Pre-damping fixed-point residual gate (`0 <= damp < 1`), persistent fixed-shape `EngineState` decimation clamps (`INFEASIBLE_PROVEN` vs. `SEARCH_FAILED`), mask-honest `rslds_fit`, direct `DATA` on `gaussian_mixture*` | ✅ Implemented |
 | `cff-0a1g` | **Hidden-Regime & Nonlinear Rolling** | Hidden-regime IMM mixture and explicit mean-field carry, nonlinear and neural transitions with bundle restore | ✅ Implemented |
-| `cff-tn98` | **Port Motor Learning & Online Adam** | Input-port `DATA` conditioning + MNIW `[A, B, b, Q]` ownership on `gaussian_affine`, `Gamma`/`Beta`/precision `Learnables` adapters, streaming `MeanTrainer.step_online()` | ✅ Implemented |
+| `cff-tn98` | **Port Motor Learning & Online Adam** | Input-port `DATA` conditioning + MNIW `[A, B, b, Q]` ownership on `gaussian_affine`, `Gamma`/`Beta`/`precision `Learnables` adapters, streaming `MeanTrainer.step_online()` | ✅ Implemented |
 | `cff-zndo` | **Portable Plate-Scoped `Learnables`** | Automatic `Bundle.learnables` ingestion in `RollingAgent` & `Colony`, `ScopedAddress` $O(1)$ tied plate manifests, explicit `old_to_new` private sensor resize maps | ✅ Implemented |
 | `cff-ic9i` | **End-to-End "Adaptive Robot" Gate** | Coupled hidden regime + online `gaussian_affine` motor learning + EP actuator bounds + partial goals + intermittent sensor dropouts + checkpoint intervention replay | ✅ [Robot example](../examples/adaptive_robot.py) |
+
+---
+
+## Contract Honesty, Notation & Scope Firewall (`P1` Pre-Wave-2 / Cross-Wave)
+
+High-priority solver, compiler-parity, notation, and package-boundary tickets surfaced during Wave 1 and the CFFG/LAIF paper review:
+
+| Ticket | Surface | Defect / Contract Unlock | Status |
+|---|---|---|---|
+| `cpr-k1ou` | **VMP Support vs. Infeasibility** | Separates variational `MEAN_FIELD` log-zero trajectory collapse from proven impossible evidence in `Engine.run` | 🚧 Ready |
+| `cff-5xmr` | **Categorical Tail Ledger & AXIOM Coupling** | Removes literal `1e-12` categorical energy/entropy cutoff and verifies dual-dtype `1e-8` AXIOM spatial coupling | 🚧 Ready |
+| `cff-va5z` | **In-Graph Dirichlet `equality` Tying (`D06a`)** | Compiles one `dirichlet` prior wired through `equality` trees across $N$ `MEAN_FIELD` likelihoods | 🚧 Blocked on `cff-5xmr` |
+| `cff-r864` | **`NORTH_STAR` Scope Firewall Extraction** | Relocates AXIOM RGB tracking, `structure_fragments` motifs, `benchmarks/`, and `CorridorEnv` out of `src/cffg/` | 🚧 Blocked on `cff-5xmr` |
+| `cff-31nw` | **Dirac Delta `δ` Bead Glyph** | Replaces partial-derivative `∂` (`U+2202`) with `δ` (`U+03B4`) in `cffg.viz`, canonical SVGs, and docs | 🚧 Ready |
+| `cff-2eif` | **`P_SUBSTITUTION` Expectation Semantics** | Clarifies expectation-only $p(x \mid \text{rest})$ substitution (retaining $\log q(x)$ in numerator) in `CAPABILITIES.md` & Guide 01 | 🚧 Ready |
+| `cff-p233` | **Closed-Form `A`-Novelty vs. `mu3(A)` Tilt** | Clarifies closed-form `A`-novelty (`mu3=False`) vs. multi-slice functional `mu3(A)` IS tilt (`mu3=True`) in Guide 02 | 🚧 Ready |
 
 ---
 
@@ -46,11 +63,12 @@ Wave 1 unifies solver truthfulness, online dynamics adaptation, and learner port
 
 | Ticket | Cohesive Track | Unlocks | Status |
 |---|---|---|---|
-| `cff-toie` | **Interior-Edge GFE & Learned-Sensor Goals** | Pure `jax.vmap`-clean interior-edge `P_SUBSTITUTION` on `matrix_cat` and `gaussian_mixture*` (**zero new goal types**), joint filter-`A` + episode-`C` goal lowering | 🚧 Wave 2 |
-| `cff-dft8` | **Compact Multi-Parent Discrete GFE** | Factored multi-parent observation `P_SUBSTITUTION` on `noisy_max` and `additive_logit` (paired with `cpi-l6nv` parent coupling) without $\prod K_i$ table blowup | 🚧 Wave 2 |
-| `cff-m3xj` | **Incident-Star Structure & Prequential Score** | Neighborhood-complete `SplitState`/`MergeStates`/`PruneGaussianInput` via `FactorAxisMap`, natural-coordinate `posterior - prior` count migration, strictly proper prequential $-\sum_t \log q_t(y_t \mid y_{<t})$ scoring (exact-tree fast path, mixture add/prune safe) | 🚧 Wave 2 |
-| `cff-03s5` | **Two-Clock `Hierarchy` Learning & Planning** | Active `Learnables` commits at fast/slow rollover cadences and extrinsic-cavity parent-to-child planning proven against an explicitly unrolled two-rate CFFG | 🚧 Wave 2 |
-| `cff-1710` | **`ScopedAddress` Studio, Sizing & Policy UI** | Lazy `ScopedAddress` host/Studio plate resolution, recursive nested-plate Studio import, `reserve` active/padding byte profiles, Studio `ContingentPlanner` branch-tree view | 🚧 Wave 2 |
+| `cff-toie` | **Interior-Edge GFE & Learned-Sensor Goals** | Pure `jax.vmap`-clean interior-edge `P_SUBSTITUTION` on `matrix_cat` and `gaussian_mixture*` (**zero new goal types**), joint filter-`A` + episode-`C` goal lowering | 🚧 Ready (Wave 2) |
+| `cpi-l6nv` | **Coupled `additive_logit` Parents (`D19`)** | Belief-dependent local variational bound restoring inter-parent explaining away on observed `additive_logit` factors | 🚧 Ready (Wave 2) |
+| `cff-dft8` | **Compact Multi-Parent Discrete GFE** | Factored multi-parent observation `P_SUBSTITUTION` on `noisy_max` and `additive_logit` without $\prod K_i$ table blowup | 🚧 Blocked on `cff-toie`, `cpi-l6nv` |
+| `cff-m3xj` | **Incident-Star Structure & Prequential Score** | Neighborhood-complete `SplitState`/`MergeStates`/`PruneGaussianInput` via `FactorAxisMap`, natural-coordinate `posterior - prior` count migration, strictly proper prequential $-\sum_t \log q_t(y_t \mid y_{<t})$ scoring | 🚧 Ready (Wave 2) |
+| `cff-03s5` | **Two-Clock `Hierarchy` Learning & Planning** | Active `Learnables` commits at fast/slow rollover cadences and extrinsic-cavity parent-to-child planning proven against an explicitly unrolled two-rate CFFG | 🚧 Blocked on `cff-toie` |
+| `cff-1710` | **`ScopedAddress` Studio, Sizing & Policy UI** | Lazy `ScopedAddress` host/Studio plate resolution, recursive nested-plate Studio import, `reserve` active/padding byte profiles, Studio `ContingentPlanner` branch-tree view | 🚧 Ready (Wave 2) |
 
 ---
 
@@ -58,10 +76,11 @@ Wave 1 unifies solver truthfulness, online dynamics adaptation, and learner port
 
 | Ticket | Cohesive Track | Unlocks | Status |
 |---|---|---|---|
-| `cff-6lri` | **Vectorized `Colony` Execution** | Batched `jax.vmap` execution across exact trees, mixed-GFE trust phases, adaptive Gaussian charts, and member-keyed `mu3` | 🚧 Wave 3 |
-| `cff-mmgo` | **Marginal-Likelihood SMC Particles** | Belief-aware predictive weighting and bounded fixed-lag `move_steps > 0` rejuvenation | 🚧 Wave 3 |
-| `cff-ozgl` | **Context-Conditioned Warm-Start Hints** | Observation- and prior-conditioned `GaussianAmortizer` proposals with cold-fallback certification | 🚧 Wave 3 |
-| `cff-wgf9` | **Sophisticated AIF & Inverse Theory of Mind** | Recursive belief-tree rollouts and parallel latent-goal/mental-model hypothesis banks on vectorized `Colony` (with `cpi-wew1` factored contingent search) | 🚧 Wave 3 |
+| `cpi-wew1` | **Factored `Template` Contingent Search** | Reachability-pruned observation-contingent policy-tree search directly over multi-parent factored `Template`s without flat joint tables | 🚧 Ready (Wave 3) |
+| `cff-6lri` | **Vectorized `Colony` Execution** | Batched `jax.vmap` execution across exact trees, mixed-GFE trust phases, adaptive Gaussian charts, and member-keyed `mu3` | 🚧 Blocked on `cff-toie`, `cff-dft8` |
+| `cff-mmgo` | **Marginal-Likelihood SMC Particles** | Belief-aware predictive weighting and bounded fixed-lag `move_steps > 0` rejuvenation | 🚧 Ready (Wave 3) |
+| `cff-ozgl` | **Context-Conditioned Warm-Start Hints** | Observation- and prior-conditioned `GaussianAmortizer` proposals with cold-fallback certification | 🚧 Ready (Wave 3) |
+| `cff-wgf9` | **Sophisticated AIF & Inverse Theory of Mind** | Recursive belief-tree rollouts and parallel latent-goal/mental-model hypothesis banks on vectorized `Colony` | 🚧 Blocked on `cff-6lri`, `cff-mmgo`, `cff-ozgl`, `cff-toie`, `cpi-wew1` |
 
 ---
 
@@ -78,6 +97,34 @@ Targeted capability and certificate extensions grounded in the December 2026 mat
 | `cdr-filg` | **Loopy Pairwise-Exclusion Odds Bracket (`H1`)** | BP-free Lee–Seo independence-polynomial + clique-cover probability certificates (`arXiv:2602.02450v2`) for loopy binary conflict scheduling | 🚧 Ready |
 | `cdr-or4y` | **Non-Bipartite Matching Entropy & Count (`H1`)** | Blossom feasibility check, Family 113 Bethe matching-entropy error bracket (`lean/docs/113.md`), and general-graph pairing count diagnostic | 🚧 Ready |
 | `cdr-x1ei` | **Exact Narrow-Frontier `alldifferent` DP** | Exact $O(n K 2^w)$ cofactor-minor DP (including zero-incoming cavities) and Hopcroft–Karp support checks for $24\times 24+$ gated track assignments | 🚧 Ready |
+
+---
+
+## Post-Wave-3 Symbiont & Game Qualification Track
+
+Downstream LLM+CFFG symbiont substrates and open-world game qualification gates scheduled after Waves 2–3:
+
+| Ticket(s) | Capability / Qualification Gate | Prerequisites | Status |
+|---|---|---|---|
+| `cff-831g` | **Bilinear Regime Control & Hitbox Switches** ($A_s x + B_s u$ + interval-threshold discrete selectors) | — | 🚧 Ready |
+| `cff-vwy9`, `cff-wu6k` | **Spatial Plate Stencils, Implicit-DP Algebra & `cffg.symbolic` Rule Lowering** | `cff-1710` (+ `cff-dft8` for `cff-wu6k`) | 🚧 Blocked |
+| `cff-qmx7`, `cff-16sy` | **Plated `ComponentBank` Birth/BMR Merge & Sparse Spatial/Entity-Slot Transitions** | `cff-1710`, `cff-m3xj` (`cff-16sy` <- `cff-qmx7`) | 🚧 Blocked |
+| `cff-cupz` | **Bethe Permanent & Max-Product BP `alldifferent` / Matching Past $n, K \le 10$** | `cdr-x1ei` | 🚧 Blocked |
+| `cff-464o`, `cff-7i74` | **Async `SymbiontRunner` Dual-Clock Loops & Event-Triggered `Hierarchy` Option Termination** | `cff-03s5` | 🚧 Blocked |
+| `cff-y8xx`, `cff-ur3s`, `cff-yzap` | **Batched `Colony.what_if` Arbitration, Model-Disambiguating EIG & Empowerment Priors** | `cff-wgf9`, `cff-6lri`, `cff-m3xj`, `cff-ozgl`, `cff-toie`, `cpi-wew1` | 🚧 Blocked |
+| `cff-3fjn`, `cff-uerz` | **Quantal Response / Minimax Mixed Equilibria & Dynamic Bimatrix Payoff Binding** | `cff-wgf9`, `cff-6lri` (`cff-uerz` <- `cff-3fjn`) | 🚧 Blocked |
+| `cff-4ya5`, `cff-gftu`, `cff-ons0` | **Qualification Gates:** NetHack (`cff-4ya5`), ARC-AGI-3 (`cff-gftu`), and YOMI Hustle (`cff-ons0`) | Respective substrate tracks above | 🚧 Blocked |
+
+---
+
+## Release, Studio, Performance & Research Backlog
+
+| Ticket | Scope | Status |
+|---|---|---|
+| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 Ready |
+| `cmw34-mxyy` | Studio support for exact interval observations (`interval_*`) and resource profiling views | 🚧 Ready |
+| `cff-26gs` | Bring cold-cache first-run `tools/dashboard.py --run-suite` wall time under 600 seconds | 🚧 Ready |
+| `chgr-jy7r`, `chgr-vm5m` | Research: long-horizon planning with action-dependent learned dynamics (`chgr-jy7r`) and cavity-tilted distinct-subspace mixtures (`chgr-vm5m`) | 🚧 Ready |
 
 ---
 
@@ -105,4 +152,4 @@ Targeted capability and certificate extensions grounded in the December 2026 mat
 | **3+ clock / event-driven runtime** | Prove two-clock learning and extrinsic-cavity coupling in `cff-03s5` first. |
 | **Analytic BMR pre-screen & auto-proposals** | Un-shortcut incident-star structure operators and causal prequential scoring (`cff-m3xj`) before measuring rescoring bottlenecks. |
 | **Subexponential signed `#SAT` / weighted 3-CNF** | Impractical constants and exact-arithmetic signed cancellation requirements (`arXiv:2611.00517`); use small-separator elimination for discrete boundary checks. |
-| **Simglucose continual controller (`cff-cr8s`, `cff-t2g3`)** | Parked application benchmark (`docs/todo-notes/glucose-cffg-agent.md`); start only when unparked by Cooper. |
+| **Simglucose continual controller (`cff-21ta`, `cff-cr8s`, `cff-t2g3`)** | Parked application benchmark (`docs/todo-notes/glucose-cffg-agent.md`); start only when unparked by Cooper. |

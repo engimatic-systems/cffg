@@ -11,7 +11,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 | **Discrete tabular & factored** | ✅ | ✅ explicit coupled boundaries | ✅ Dirichlet, including live reset-prior rewind | ✅ BFE + Fig. 5 GFE | ✅ BP / 〰️ GFE, atomic retry | ✅ Run and Profile share DELTA policy, Trace stays soft | Exact $-\log p(y)$ on trees; Bethe / GFE on loops |
 | **Multi-parent discrete (`noisy_max`, `additive_logit`)** | ✅ | ✅ | 🚧 fixed blobs | ✅ BFE / 🚧 GFE (`cff-dft8`) | ✅ | ✅ | `noisy_max` exact on trees; `additive_logit` Hölder upper bound ([D19](derivations/D19-multiparent-categorical.md)) |
 | **Discrete CSP & MAP (`semiring="max"`)** | ✅ | ⛔ | ⛔ | ✅ BFE / MAP | ✅ sum-product | ✅ sum-product | Exact tree $-\log Z$, certified joint max-product forest assignments in Engine, persistent CSP evidence. |
-| **Contingent policy trees** | ✅ (`ContingentPlanner`) | 〰️ lookup / replan | ⛔ | ✅ expected loss | ⛔ | 🚧 (`cff-1710`) | Exact causal policy-tree preference loss ([D17](derivations/D17-contingent-policy-trees.md)) |
+| **Contingent policy trees** | ✅ (`ContingentPlanner`; 🚧 factored `cpi-wew1`) | 〰️ lookup / replan | ⛔ | ✅ expected loss | ⛔ | 🚧 (`cff-1710`) | Exact causal policy-tree preference loss ([D17](derivations/D17-contingent-policy-trees.md)) |
 | **Two-clock discrete `Hierarchy`** | ✅ (`Hierarchy`) | ✅ two-rate | 🚧 (`cff-03s5`) | 〰️ child goal stage | ⛔ | ⛔ | Exact two-rate joint boundary filter ([D16](derivations/D16-two-timescale-filtering.md)) |
 | **Linear-Gaussian (`gaussian`, `gaussian_linear`, `gaussian_affine`)** | ✅ | ✅ named motor DATA, aligned shared parameters | ✅ NIW / MNIW including affine | ✅ BFE including permuted full command edges (⛔ GFE: [D5](derivations/D05-hybrid-gfe-epistemics.md)) | ✅ | ✅ | Exact Kalman/RTS moments & $-\log p(y)$ on trees |
 | **Affine selector effects (`gaussian_affine_mixture`)** | ✅ | ⛔ | ✅ central MNIW / square-root MNIW | 〰️ projected BFE | ✅ BP | 〰️ bundle round trip | Central regression uses [D20](derivations/D20-multiparent-gaussian-affine.md) projected moments |
@@ -34,9 +34,9 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 | **Discrete** | `transition_mixture` | `TM` | `in, ctrl, out`; `matrices` | Action-selected state transition; supports `epistemic_b` ([D1](derivations/D01-dynamics-curiosity.md)) |
 | **Discrete** | `noisy_max` | `Max` | `out, x0..xn`; `leak, causes` | Independent ordinal causes / Noisy-OR; exact on trees ([D19](derivations/D19-multiparent-categorical.md)) |
 | **Discrete** | `additive_logit` | `Σℓ` | `out, x0..xn`; `bias, weights` | Multi-parent softmax via Hölder lower bound ([D19](derivations/D19-multiparent-categorical.md)) |
-| **Discrete** | `dirichlet` | `Dir` | `out`; `alpha` | Conjugate prior edge for `matrix_cat` and learned goals ([D6a](derivations/D06a-vmp-dirichlet-edges.md), [D6c](derivations/D06c-learned-goal-mu1.md)) |
+| **Discrete** | `dirichlet` | `Dir` | `out`; `alpha` | Conjugate prior edge for `matrix_cat` (🚧 $N$-factor equality tying `cff-va5z`) and learned goals ([D6a](derivations/D06a-vmp-dirichlet-edges.md), [D6c](derivations/D06c-learned-goal-mu1.md)) |
 | **Any** | `equality` | `=` | `x0, x1, x2` | Copies a discrete, Gaussian, or interval variable across branches |
-| **Constraint** | `alldifferent` | `!=` | `x0..xn` ($n, K \le 10$) | Exact bitmask-permanent DP indicator messages & energy |
+| **Constraint** | `alldifferent` | `!=` | `x0..xn` ($n, K \le 10$) | Exact bitmask-permanent DP indicator messages & energy (🚧 narrow-frontier DP `cdr-x1ei`, permanent BP `cff-cupz`) |
 | **Constraint** | `exactly_k` | `Σk` | `x0..xn`; `k` | Exact cardinality indicator ($k$ active inputs) |
 | **Constraint** | `at_most_k` | `≤k` | `x0..xn`; `k` | Exact upper-bound count indicator ($\le k$ active inputs) |
 | **Constraint** | `table` | `tab` | `x0..xn`; `tuples` | Allowed-tuple indicator (also masks `gaussian_mixture*` selectors) |

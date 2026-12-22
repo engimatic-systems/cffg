@@ -1,8 +1,8 @@
 # Engine refinements: known rough edges, none urgent
 
-**Ticket:** none yet — open one per item when picked up · **Status:** catalogued
+**Ticket:** cff-dft8, cff-16sy (bullets 1 & 3); open one per remaining item when picked up · **Status:** catalogued
 
-- **GFE composite generality.** Current composite = one z edge + fixed/
+- **GFE composite generality (`cff-dft8`).** Current composite = one z edge + fixed/
   Dirichlet A + categorical goal. Part II's general result allows multiple
   state/parameter edges on each side (their θ, w, φ sets). Needed for e.g.
   observation models with two parents. Mechanical extension of
@@ -12,7 +12,7 @@
   and message-delta traces expose limit cycles (including period-2
   oscillation), so `run()` could auto-engage damping on detection instead of
   requiring the caller to know the folklore. Cheap and kind.
-- **Sparse/structured parameters.** T-maze B's are 0/1-sparse; arenas store
+- **Sparse/structured parameters (`cff-16sy`).** T-maze B's are 0/1-sparse; arenas store
   them dense. Fine at 8×8; the glucose factored state will want factored
   transitions (kron-structured `transition_mixture` variant) before dense
   K² bites. Pair with the resource estimator to know when.
