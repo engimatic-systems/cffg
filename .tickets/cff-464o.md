@@ -1,7 +1,7 @@
 ---
 id: cff-464o
 status: open
-deps: [cff-03s5, cff-zndo, cff-94mg]
+deps: [cff-03s5, cff-zndo, cff-94mg, cap-ttwq]
 links: []
 created: 2026-12-15T06:04:11Z
 type: feature
@@ -10,7 +10,7 @@ assignee: coopwilliams
 parent: cff-4ya5
 tags: [gamer-roadmap, symbiont, agent, hierarchy, async]
 ---
-# Run surprise-gated asynchronous dual-clock RollingAgent and Hierarchy loops (SymbiontRunner)
+# Expose resumable interrupt boundaries for rolling and two-clock agents
 
 ## Why / Capability
 
@@ -22,9 +22,11 @@ on mathematical surprise or infeasibility predicates.
 
 ## Acceptance Criteria
 
-1. Implement `SymbiontRunner` wrapping `RollingAgent`, `GaussianRollingAgent`
-   and two-clock `Hierarchy` (`cff-03s5`) with configurable, dtype-guarded
-   interrupt triggers: VFE surprise spike (`bfe_t - baseline > tau`),
+1. Expose deterministic interrupt facts and safe resume points for
+   `RollingAgent`, `GaussianRollingAgent` and `Hierarchy` (cap-ttwq).
+   A downstream SymbiontRunner must be able to apply dtype-aware policies
+   to a VFE surprise spike against a comparable evidence baseline
+   (`bfe_t - baseline > tau`),
    `RunStatus.INFEASIBLE` / `BUDGET_EXHAUSTED`, `SlotStatus.FULL`, top-action
    marginal entropy tie, and subgoal horizon expiry.
 2. Emit a compact, deterministic `InterruptDigest` (originating
@@ -40,8 +42,15 @@ on mathematical surprise or infeasibility predicates.
 4. Verify interrupted-and-resumed runs match an explicit checkpoint-save,
    template-edit, and reload oracle bit-for-bit across deterministic PRNG
    streams.
+5. Reproduce late, duplicated and stale advice with a deterministic test
+   harness. A revision mismatch cannot overwrite later observations or
+   reapply a learning commit. Emit a reason without altering live state.
 
 ## Design & Guardrails
+
+- Aelfrice ael-wn37 owns the asynchronous loop, thresholds, LLM callback
+  and external timing. Supply a versioned conformance fixture. No sleeping
+  or network service inside CFFG. cff-4ya5 retains the integration gate.
 
 - Target FGBench tickets: `fgb-lukq`, `fgb-ip9y`, `fgb-mzz5`, `fgb-siyn`.
 - Change-path rows: **Runtime numerical or status invariant** and **Learnable or

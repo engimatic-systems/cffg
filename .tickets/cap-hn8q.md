@@ -1,0 +1,46 @@
+---
+id: cap-hn8q
+status: open
+deps: []
+links: [cdr-d5zu, chgr-jy7r]
+created: 2026-12-23T20:09:47Z
+type: task
+priority: 1
+assignee: coopwilliams
+parent: cap-wy3h
+tags: [hybrid, wave15, research]
+---
+# Measure when multiple histories justify their cost in a rolling model
+
+## Why / Capability
+
+Before promoting K histories into a rolling agent, distinguish “more slots
+reduce a numerical discrepancy” from “memory changes a consequential choice”.
+Start from D12 and the separate Noumenal trial branch, revision 5c381da3.
+
+## Acceptance Criteria
+
+- Reproduce the D23 forced reversals for total K=2 through 16 (including odd
+  K) and the late-fix decision. If the branch is unavailable use its archived
+  measurements and rederive the analytic reference. Keep an independent
+  exhaustive small switching tree with at least one correlated vector state.
+- Predeclare a second delayed-evidence task, paired seeds, test split,
+  primary loss, acceptable latency, storage and meaningful effect before
+  evaluation. Compare one-per-mode, larger and exact under matched budgets.
+  Include a case where a rare, high-cost history is cheap to merge.
+- Report calibration, predictive log loss, actual decisions, tail misses,
+  wall time, compilation and retained bytes. Separate objective choice from
+  compression. Include ties, costs and adverse cases in the recommendation.
+- Check mass, mode ownership, exact log zeros, missing fixes, vacuity,
+  improper covariance and roundoff asymmetry at f32/f64 and 10–100× scale.
+  Prove local KL direction and both signs of later evidence error.
+- Recommend promotion only with a replicated useful effect at the declared
+  budget and a portable representation. Record an explicit go or no-go.
+
+## Design & Guardrails
+
+- Keep experiments outside the wheel. No mandatory dependency on Aelfrice
+  or an unmerged branch in engine tests. Use the existing D12 counterexample.
+- Architecture row Derived component coordinate for comparison. Host/JIT
+  and single/vmap prototype parity required. Flooding/scheduled and archive
+  changes N/A for this research-only stage.

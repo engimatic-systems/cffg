@@ -2,7 +2,7 @@
 id: cdr-d5zu
 status: open
 deps: []
-links: [cff-toie]
+links: [cff-toie, cap-hn8q]
 created: 2026-12-17T19:57:30Z
 type: feature
 priority: 1

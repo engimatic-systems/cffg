@@ -5,7 +5,7 @@ deps: [cff-czln, cff-94mg, ct1r-ul0i]
 links: [cdr-d5zu]
 created: 2026-12-14T21:52:30Z
 type: feature
-priority: 2
+priority: 1
 assignee: coopwilliams
 tags: [reduce-limitations, gfe, goals, hybrid]
 ---
@@ -21,6 +21,9 @@ blocks simultaneous sensor and preference learning (`1.7`). Generalizing
 `P_SUBSTITUTION` onto interior edges lets flexible, projected, hierarchical and
 inferable goals be ordinary variables wired via existing factor families—with
 zero new goal types.
+
+Wave 1.5 pulls this forward because cff-03s5 uses variable-driven child
+preferences. The evidence-only learner cap-fffn can proceed independently.
 
 ## Acceptance Criteria
 

@@ -1,0 +1,43 @@
+---
+id: cap-uqt0
+status: open
+deps: [cap-sflr]
+links: [cff-6lri, cff-1710]
+created: 2026-12-23T20:09:47Z
+type: task
+priority: 2
+assignee: coopwilliams
+tags: [compiler, wave2]
+---
+# Make compiled reuse and invalidation observable across Engine and Colony
+
+## Why / Capability
+
+A modeler changing a measurement or learned parameter between ticks should
+know what changed, which executable remains usable and why a rebuild occurs.
+Separate structural identity from data-dependent inference eligibility.
+
+## Acceptance Criteria
+
+- Instrument one Engine and mixed Colony with fresh builds, repeated binds,
+  tied parameter changes, supported reserve resizing and topology edits.
+  Compare each result to an independent rebuild from the serialized model.
+- Report what survives each edit and what invalidates it. Measure host
+  setup, JAX retraces, resident memory and latency over 1×, 16× and 100×
+  runs. Separate process-local reuse from a persistent compilation cache.
+- Preserve owner keys, compiler permissions and failure isolation. No stale
+  masked evidence, leaked parameter update or cross-member state reuse.
+  Include float32/64, exact zeros, impossible and missing readings.
+- Decide from measurements whether incremental recompilation would remove
+  meaningful work. Prototype the smallest safe invalidation boundary only
+  if justified. A clean rebuild must remain available as an oracle.
+- Reuse one eligibility explanation from cap-sflr. Consolidate competing
+  cache decisions or document why their invalidation semantics differ.
+
+## Design & Guardrails
+
+- Architecture rows Runtime numerical or status invariant and New IR field
+  for the identity audit. No new IR field is implied. Exercise host/JIT,
+  flooding/scheduled and single/vmap. Current/legacy restores must rebuild
+  without saved executable state. cff-1710 owns addressing and reserved
+  capacity measurement. cff-6lri owns expanded batching coverage.

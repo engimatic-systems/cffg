@@ -1,8 +1,8 @@
 ---
 id: cff-y8xx
 status: open
-deps: [cff-6lri, cff-m3xj, cff-ozgl, cff-wgf9]
-links: []
+deps: [cff-6lri, cff-m3xj, cff-wgf9]
+links: [cff-ozgl]
 created: 2026-12-15T06:04:11Z
 type: feature
 priority: 1
@@ -16,7 +16,7 @@ tags: [gamer-roadmap, symbiont, colony, counterfactual, scoring]
 
 Targets FGBench `fgb-z107`, `fgb-pq43`, `fgb-70ii`, `fgb-bkh0` and `fgb-za4q`.
 Forking a live belief state, clamping hypothetical action/event branches without
-leaking stale `g_mask` bits (`cff-ozgl`), and scoring competing LLM hunches via
+leaking stale `g_mask` bits, and scoring competing hypotheses via
 causal prequential evidence (`cff-m3xj`) currently requires fragile
 per-experiment host glue.
 
@@ -37,6 +37,11 @@ per-experiment host glue.
    `vmap` batch), mask flips from observed to missing, float32/float64
    precision, and 128-branch counterfactual bursts with zero post-warmup XLA
    retraces.
+
+4. Check observed → missing → changed masks from cold starts. cff-ozgl
+   is optional acceleration. If used, require cold parity on supported
+   reference cases and keep rejected hints isolated. Aelfrice supplies
+   hypotheses and decides when to request arbitration.
 
 ## Design & Guardrails
 

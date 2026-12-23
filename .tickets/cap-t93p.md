@@ -1,0 +1,44 @@
+---
+id: cap-t93p
+status: open
+deps: [cap-ttwq]
+links: []
+created: 2026-12-23T20:09:47Z
+type: feature
+priority: 1
+assignee: coopwilliams
+parent: cap-d9ci
+tags: [time, wave15]
+---
+# Derive action-dependent hold lengths and resume a command in progress
+
+## Why / Capability
+
+Choosing a short probe or a long maneuver changes when the next decision
+is due. A longer commitment must still allow new evidence and fast control.
+
+## Acceptance Criteria
+
+- Derive the semantics of a positive integer duration attached to a named
+  action. Resolve an override using the applied action. Define whether the
+  first tick counts and which decision is due at expiration.
+- For durations 1, 3 and 17 prove no extra transition at either endpoint.
+  Compare mixed duration sequences with an explicitly unrolled reference.
+  A one-tick duration reproduces the legacy trace. Reject zero, negative,
+  nonintegral or overflowing values without mutating the state.
+- Measure belief updates during holds and one commit per completed option.
+  Check that planning a longer option does not gain free elapsed time.
+  Compare at a common physical horizon, stating any truncation convention.
+- Restart immediately before and after expiration, retry a failed last tick
+  and inject a changed command. Check phase, keys, joint belief, statistics,
+  FE terms and next decision. Include impossible and missing observations,
+  f32/f64, sparse support and 100× holds without growing retained history.
+
+## Design & Guardrails
+
+- Use the same time declaration and runtime state as cap-ttwq. Keep
+  stochastic or observed early endings in cff-7i74. Domain behavior remains
+  in Aelfrice. No duplicate option runner.
+- Architecture rows New IR field and Learnable or checkpoint feature.
+  Exercise host/JIT and current/legacy archives, flooding/scheduled on
+  unrolled references and mixed-phase isolation in supported vmap paths.

@@ -60,8 +60,10 @@ compatibility floor (`cff-1xig`) keeps `src/cffg/` faithful to `NORTH_STAR.md`.
 
 - Do not delete AXIOM or structure-fragment test coverage; re-home those suites
   against the extracted package/harness boundary while keeping `src/cffg/`
-  imports domain-free. Consult Cooper on target package/directory layout if
-  splitting a standalone repository vs. in-repo workspace package.
+  imports domain-free. Aelfrice owns reusable agent patterns and adapters
+  (ael-9l16). Require a pinned external replay before retiring an old path.
+  Keep independent mathematical oracles local. No reverse dependency or
+  silent archive conversion. Leave parked application work parked.
 - Change-path rows: **Learnable or checkpoint feature** and public package
   facades (`docs/architecture/README.md`, `src/cffg/__init__.py`,
   `src/cffg/models/__init__.py`, `pyproject.toml`, `docs/CAPABILITIES.md`).

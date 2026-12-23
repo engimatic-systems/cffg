@@ -1,8 +1,8 @@
 ---
 id: cff-wgf9
 status: open
-deps: [cff-6lri, cff-mmgo, cff-ozgl, cff-toie, cpi-wew1]
-links: []
+deps: [cff-6lri, cff-mmgo, cff-toie, cpi-wew1]
+links: [cff-ozgl]
 created: 2026-12-15T03:04:29Z
 type: epic
 priority: 3
@@ -16,8 +16,7 @@ tags: [reduce-limitations, cognitive, aif, tom, colony]
 Group R8 cognitive milestone. With interior-edge `P_SUBSTITUTION` (`cff-toie`),
 per-member `Colony` `Learnables` persistence (`cff-zndo`), factored contingent
 search (`cpi-wew1`), and Wave 3's vectorized `Colony`, marginal-likelihood
-particles and context-conditioned warm starts (`cff-6lri`, `cff-mmgo`,
-`cff-ozgl`), CFFG can execute deep multi-step belief-tree rollouts
+particles (`cff-6lri`, `cff-mmgo`), CFFG can execute deep multi-step belief-tree rollouts
 (**Sophisticated Active Inference**) and parallel mental-model inference
 (**inverse Theory of Mind**) on one batched graph substrate—provided both avoid
 hindsight clairvoyance and cross-model free-energy comparison fallacies.
@@ -55,6 +54,10 @@ hindsight clairvoyance and cross-model free-energy comparison fallacies.
 4. Verify member-permutation invariance, zero post-warmup XLA retraces across
    ticks, exact-zero (`NEG`) impossible demonstrator actions/observations,
    missing observer readings and float32/float64 execution.
+
+5. Prove correctness from cold starts without cff-ozgl. Re-run parity with
+   context hints if enabled. Hypothesis construction and agent policy belong
+   to Aelfrice. CFFG owns causal inference and calibrated predictive readouts.
 
 ## Design & Guardrails
 

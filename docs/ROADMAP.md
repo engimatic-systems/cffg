@@ -8,11 +8,12 @@ Active execution plan aligned to [NORTH_STAR.md](NORTH_STAR.md). Individual tick
 flowchart LR
     W0["Wave 0 · Foundation Repairs<br/>Tree MAP · Tier-1 Parity<br/>1D Gaussian Interval EP<br/>Hybrid Partial-Goal Chains"]
     W1["Wave 1 · Core Honesty &<br/>'Adaptive Robot' Milestone<br/>Undamped Residuals · Mask Honesty<br/>Hidden-Regime/Nonlinear Rolling<br/>Port Affine Motor Learning<br/>Portable Scoped Learnables"]
-    W2["Wave 2 · Compositional Depth<br/>Interior P-Substitution (0 New Goal Types)<br/>Multi-Parent Discrete GFE<br/>Two-Clock Hierarchy Learning<br/>Incident-Star Structure Operators<br/>ScopedAddress Studio & Contingent UI"]
-    W3["Wave 3 · Cognitive Substrate<br/>Vectorized vmap Colony<br/>Belief-Aware SMC Particles<br/>Context Warm-Start Amortization<br/>Sophisticated AIF & Theory of Mind"]
-    W4["Post-Wave-3 · Symbiont &<br/>Boss Qualifications<br/>Async SymbiontRunner · Symbolic Rules<br/>Spatial Stencils · Plated BMR<br/>NetHack · ARC-AGI-3 · YOMI Hustle"]
+    W15["Wave 1.5 · Time and memory<br/>Logical ticks · Goal coupling<br/>Two-rate learning · Duration gates<br/>Bounded history decision"]
+    W2["Wave 2 · Compositional depth<br/>Multi-parent GFE · Structural edits<br/>Studio · Model explanations<br/>Compiled reuse · Wider clocks"]
+    W3["Wave 3 · Cognitive substrate<br/>Colony batching · SMC particles<br/>Contingent and inverse inference"]
+    W4["Later qualifications<br/>Spatial and symbolic primitives<br/>Downstream agent and game trials"]
 
-    W0 --> W1 --> W2 --> W3 --> W4
+    W0 --> W1 --> W15 --> W2 --> W3 --> W4
 ```
 
 ---
@@ -60,15 +61,55 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 
 ---
 
-## Wave 2 — Compositional Depth (Hierarchy, Bidirectional Goals, Structure, Studio)
+## Wave 1.5 — Time and memory (proposed P1)
+
+A controller should learn from each wheel movement while its navigator learns
+from a journey. Keeping a destination fixed must not freeze perception.
+A different problem arises if a delayed observation can distinguish histories
+that were merged earlier. Test time and memory independently.
+
+This is sequencing guidance. The hard prerequisites are in `tk`. Existing P1
+correctness work remains active. Start the tick contract, interior goals and
+history evidence in parallel. Pull two Wave 2 tasks forward because the
+coupled planner needs goals inside the model. Earlier learning can still
+proceed while that mathematics is being settled.
+
+| Track | Ticket | Gate | Immediate open requirements |
+|---|---|---|---|
+| Time | `cap-toqt` | One logical tick, applied input, phase, evidence identity and retry | Ready |
+| Goals | `cff-toie` | Interior P-substitution, learned sensors, joint A/C, no new goal types | Ready |
+| Learning | `cap-fffn` | Fast commits and one slow commit at rollover with pending state restored | `cap-toqt` |
+| Coupling | `cff-03s5` | Update the child plan from slow context, compare joint beliefs and FE with unrolling | `cap-fffn` and `cff-toie` |
+| Scheduling | `cap-ttwq` | Independently choose which declared components observe, infer, act and learn across two rates | `cff-03s5` |
+| Durations | `cap-t93p` | Action selects a length on the shared grid, held decisions survive restart | `cap-ttwq` |
+| Termination | `cff-7i74` | Early exit or timeout, including simultaneous events and soft gates | `cap-t93p` and `cff-03s5` |
+| Time acceptance | `cap-d9ci` | Single-rate compatibility and two-rate interruption proof | `cff-7i74` |
+| History evidence | `cap-hn8q` | Equal-budget late-evidence decision and numerical controls | Ready |
+| Rolling carry | `cap-zgem` | Opt-in K total histories, exact support, conditional moments and replay | Positive `cap-hn8q` decision |
+| Consumers | `cap-a5vd` | Keep the joint weights through forecasts and realized learning | `cap-zgem` |
+| History decision | `cap-wy3h` | Qualify promotion or record a no-go and dispose of conditional work | `cap-a5vd` |
+
+**Why gate the bank?** In 2,000 downstream simulations four histories reduced
+mean miss by 12.1 cm against two. The capture difference was inconclusive.
+The prior comparative experiment is at `5c381da3` on the separate Noumenal
+stack. Its evidence supports a fair test here. Local compression cost carries
+no global free-energy guarantee. Model birth (`cff-qmx7`), selector information
+(`cdr-d5zu`) and action-history planning (`chgr-jy7r`) answer different questions.
+
+**Exit.** Demonstrate an override, lost observation and mid-option restart
+against an unrolled graph and decide the history case. Then prioritize Wave 2.
+Independent mathematical tests may proceed throughout.
+
+## Wave 2 — Compositional depth, modeling and execution
 
 | Ticket | Cohesive Track | Unlocks | Status |
 |---|---|---|---|
-| `cff-toie` | **Interior-Edge GFE & Learned-Sensor Goals** | Pure `jax.vmap`-clean interior-edge `P_SUBSTITUTION` on `matrix_cat` and `gaussian_mixture*` (**zero new goal types**), joint filter-`A` + episode-`C` goal lowering | 🚧 Ready (Wave 2) |
+| `cap-sflr` | **Model explanations** | Trace a public declaration through lowering, automatic selection, rejected alternatives, support and FE | 🚧 Ready (Wave 2) |
+| `cap-uqt0` | **Execution reuse** | Measure safe invalidation before adding incremental compilation. Preserve rebuild equivalence and member isolation. | 🚧 Blocked on `cap-sflr` |
 | `cpi-l6nv` | **Coupled `additive_logit` Parents (`D19`)** | Belief-dependent local variational bound restoring inter-parent explaining away on observed `additive_logit` factors | 🚧 Ready (Wave 2) |
 | `cff-dft8` | **Compact Multi-Parent Discrete GFE** | Factored multi-parent observation `P_SUBSTITUTION` on `noisy_max` and `additive_logit` without $\prod K_i$ table blowup | 🚧 Blocked on `cff-toie`, `cpi-l6nv` |
 | `cff-m3xj` | **Incident-Star Structure & Prequential Score** | Neighborhood-complete `SplitState`/`MergeStates`/`PruneGaussianInput` via `FactorAxisMap`, natural-coordinate `posterior - prior` count migration, strictly proper prequential $-\sum_t \log q_t(y_t \mid y_{<t})$ scoring | 🚧 Ready (Wave 2) |
-| `cff-03s5` | **Two-Clock `Hierarchy` Learning & Planning** | Active `Learnables` commits at fast/slow rollover cadences and extrinsic-cavity parent-to-child planning proven against an explicitly unrolled two-rate CFFG | 🚧 Blocked on `cff-toie` |
+| `cap-a2pw` | **Wider clocks** | Qualify 3+ distinct periods and deterministic event ordering, separate from wall-clock processes | 🚧 Blocked on `cff-7i74` |
 | `cff-1710` | **`ScopedAddress` Studio, Sizing & Policy UI** | Lazy `ScopedAddress` host/Studio plate resolution, recursive nested-plate Studio import, `reserve` active/padding byte profiles, Studio `ContingentPlanner` branch-tree view | 🚧 Ready (Wave 2) |
 | `cff-6hy0` | **Linear-Gaussian Tree `Engine.eig`** | Exact conditional mutual information $I(X_q; Y_p \mid \mathcal{D}_{\text{obs}})$ ranking unobserved continuous `DATA` ports on linear-Gaussian trees | 🚧 Ready (Wave 2) |
 
@@ -81,8 +122,8 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 | `cpi-wew1` | **Factored `Template` Contingent Search** | Reachability-pruned observation-contingent policy-tree search directly over multi-parent factored `Template`s without flat joint tables | 🚧 Ready (Wave 3) |
 | `cff-6lri` | **Vectorized `Colony` Execution** | Batched `jax.vmap` execution across exact trees, mixed-GFE trust phases, adaptive Gaussian charts, and member-keyed `mu3` | 🚧 Blocked on `cff-toie`, `cff-dft8` |
 | `cff-mmgo` | **Marginal-Likelihood SMC Particles** | Belief-aware predictive weighting and bounded fixed-lag `move_steps > 0` rejuvenation | 🚧 Ready (Wave 3) |
-| `cff-ozgl` | **Context-Conditioned Warm-Start Hints** | Observation- and prior-conditioned `GaussianAmortizer` proposals with cold-fallback certification | 🚧 Ready (Wave 3) |
-| `cff-wgf9` | **Sophisticated AIF & Inverse Theory of Mind** | Recursive belief-tree rollouts and parallel latent-goal/mental-model hypothesis banks on vectorized `Colony` | 🚧 Blocked on `cff-6lri`, `cff-mmgo`, `cff-ozgl`, `cff-toie`, `cpi-wew1` |
+| `cff-ozgl` | **Optional warm starts (P3)** | Observation- and prior-conditioned hints with cold retry. Cold mask correctness stays mandatory for all paths. | 🚧 Ready, deferred by priority |
+| `cff-wgf9` | **Sophisticated AIF & inverse Theory of Mind** | Non-anticipating rollout and normalized predictive action likelihoods on batched graphs | 🚧 Blocked on `cff-6lri`, `cff-mmgo`, `cff-toie`, `cpi-wew1` |
 
 ---
 
@@ -102,9 +143,36 @@ Targeted capability and certificate extensions grounded in the December 2026 mat
 
 ---
 
-## Post-Wave-3 Symbiont & Game Qualification Track
+## Scope Firewall and the downstream Aelfrice program
 
-Downstream LLM+CFFG symbiont substrates and open-world game qualification gates scheduled after Waves 2–3:
+Aelfrice is a separately versioned, experimental consumer of public CFFG.
+Its first mission tests whether designs discovered in a specialized model
+can be reused by another agent. Its research phases and these engineering
+waves are independent. Keep both repos usable without coordinated releases.
+
+| CFFG owns | Aelfrice owns |
+|---|---|
+| Sparse transitions, generic structural edits and belief semantics | Place discovery, maps, localization strategies and option policies |
+| Compiled execution, batching, invalidation and model rebuilds | Resource budgets and choice of experiments |
+| Readable declarative models, validation and explainable inference selection | Pattern assembly, convenient vocabulary and sensor adapters |
+| Clock rules, evidence and parameter ownership, causal interfaces and checkpoints | Environments, agent identities, message meaning, actual rates and interrupt thresholds |
+
+Hold CFFG to a standalone test. A modeler with the declared inputs and
+implementations can reconstruct a model and explain a decision without
+Aelfrice. Consolidate duplicate eligibility checks before adding another
+facade. A downstream pattern earns upstream consideration with a failing
+general model, a reference result, measurements and a clear owner for the fix.
+
+Use a pinned external replay for any migration under `cff-r864`. Keep
+independent mathematical regression tests local. No reverse dependency on
+the consumer. Existing game tickets retain their integration criteria.
+Aelfrice run identifiers are evidence references, never cross-repo `tk` edges.
+
+## Post-Wave-3 Symbiont and game qualification
+
+CFFG qualifies the general operations below. Aelfrice owns agent policies
+and domain integrations. The interrupt contract can be developed earlier
+once the two-rate schedule exists.
 
 | Ticket(s) | Capability / Qualification Gate | Prerequisites | Status |
 |---|---|---|---|
@@ -112,8 +180,8 @@ Downstream LLM+CFFG symbiont substrates and open-world game qualification gates 
 | `cff-vwy9`, `cff-wu6k` | **Spatial Plate Stencils, Implicit-DP Algebra & `cffg.symbolic` Rule Lowering** | `cff-1710` (+ `cff-dft8` for `cff-wu6k`) | 🚧 Blocked |
 | `cff-qmx7`, `cff-16sy` | **Plated `ComponentBank` Birth/BMR Merge & Sparse Spatial/Entity-Slot Transitions** | `cff-1710`, `cff-m3xj` (`cff-16sy` <- `cff-qmx7`) | 🚧 Blocked |
 | `cff-cupz` | **Bethe Permanent & Max-Product BP `alldifferent` / Matching Past $n, K \le 10$** | `cdr-x1ei` | 🚧 Blocked |
-| `cff-464o`, `cff-7i74` | **Async `SymbiontRunner` Dual-Clock Loops & Event-Triggered `Hierarchy` Option Termination** | `cff-03s5` | 🚧 Blocked |
-| `cff-y8xx`, `cff-ur3s`, `cff-yzap` | **Batched `Colony.what_if` Arbitration, Model-Disambiguating EIG & Empowerment Priors** | `cff-wgf9`, `cff-6lri`, `cff-m3xj`, `cff-ozgl`, `cff-toie`, `cpi-wew1` | 🚧 Blocked |
+| `cff-464o` | **Interrupt facts and atomic resume** for the downstream asynchronous runner | `cff-03s5`, `cap-ttwq` | 🚧 Blocked |
+| `cff-y8xx`, `cff-ur3s`, `cff-yzap` | **Batched counterfactuals, model-disambiguating EIG and empowerment** | `cff-wgf9`, `cff-6lri`, `cff-m3xj`, `cff-toie`, `cpi-wew1` and intra-track gates | 🚧 Blocked |
 | `cff-3fjn`, `cff-uerz` | **Quantal Response / Minimax Mixed Equilibria & Dynamic Bimatrix Payoff Binding** | `cff-wgf9`, `cff-6lri` (`cff-uerz` <- `cff-3fjn`) | 🚧 Blocked |
 | `cff-4ya5`, `cff-gftu`, `cff-ons0` | **Qualification Gates:** NetHack (`cff-4ya5`), ARC-AGI-3 (`cff-gftu`), and YOMI Hustle (`cff-ons0`) | Respective substrate tracks above | 🚧 Blocked |
 
@@ -153,7 +221,7 @@ Downstream LLM+CFFG symbiont substrates and open-world game qualification gates 
 | **Overlapping discrete boundary cliques** | Explicit `JOINT` vs. `MEAN_FIELD` guard ships in Wave 1; revisit junction-tree boundary carry when flat joint size blocks a real task. |
 | **Cross-window ambiguous deadline carry** | Keep named refusal and recovery guide; revisit when an agent must act across window boundaries under ambiguous count progress. |
 | **Live interactive Studio episode stepping** | Keep safe structural edits, resource sizing, and one-shot planners; revisit if checkpoint diagnosis needs interactive tick stepping. |
-| **3+ clock / event-driven runtime** | Prove two-clock learning and extrinsic-cavity coupling in `cff-03s5` first. |
+| **Unrestricted asynchronous callbacks** | Aelfrice may coordinate external workers. CFFG qualifies logical time and deterministic replay through `cap-d9ci` and `cap-a2pw`. |
 | **Analytic BMR pre-screen & auto-proposals** | Un-shortcut incident-star structure operators and causal prequential scoring (`cff-m3xj`) before measuring rescoring bottlenecks. |
 | **Subexponential signed `#SAT` / weighted 3-CNF** | Impractical constants and exact-arithmetic signed cancellation requirements (`arXiv:2611.00517`); use small-separator elimination for discrete boundary checks. |
 | **Simglucose continual controller (`cff-21ta`, `cff-cr8s`, `cff-t2g3`)** | Parked application benchmark (`docs/todo-notes/glucose-cffg-agent.md`); start only when unparked by Cooper. |

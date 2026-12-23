@@ -1,7 +1,7 @@
 ---
 id: cff-7i74
 status: open
-deps: [cff-03s5]
+deps: [cff-03s5, cap-t93p]
 links: []
 created: 2026-12-15T06:04:11Z
 type: feature
@@ -15,8 +15,8 @@ tags: [gamer-roadmap, nethack, hierarchy, options]
 ## Why / Capability
 
 Targets FGBench `fgb-siyn`, `fgb-lukq` and `fgb-4jg7`. `Hierarchy`
-(`cff-03s5`, D16) requires a fixed integer tick ratio (`thickness = M`) per slow
-transition, whereas game options ('walk to upstairs', 'fight ogre until dead or
+(`cff-03s5`, D16) starts with a fixed period. cap-t93p adds action-dependent
+holds. Both need a single rule for early termination, since game options ('walk to upstairs', 'fight ogre until dead or
 HP < 25%') take variable state-triggered durations, causing fixed-clock slow
 regimes to phase-drift.
 
@@ -39,6 +39,11 @@ regimes to phase-drift.
    transitions, all-missing sensor ticks during a 50-tick option hold,
    float32/float64 precision, and mid-option `Hierarchy.save_bundle` /
    `load_bundle` parity.
+
+4. Cover an event on the planned expiry tick and a failed final commit.
+   One option ending produces one disposition, even after restart. Distinguish
+   interruption from completion in the declared model. Aelfrice supplies
+   domain predicates and actions. Preserve the soft gate when unobserved.
 
 ## Design & Guardrails
 

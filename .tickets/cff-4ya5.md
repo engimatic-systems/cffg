@@ -21,7 +21,7 @@ transitions `H4`) alongside an async surprise-gated Symbiont loop.
 
 ## Acceptance Criteria
 
-1. Close `cff-464o` (`SymbiontRunner`), `cff-wu6k` (`cffg.symbolic`), `cff-cupz`
+1. Close `cff-464o` (interrupt/resume), `cff-wu6k` (`cffg.symbolic`), `cff-cupz`
    (permanent-BP `bipartite_matching` up to `K=64`), `cff-7i74` (event-triggered
    `Hierarchy` termination gates `b_t`), and `cff-16sy` (degree-bounded sparse
    spatial transitions + masked entity slots).
@@ -30,6 +30,10 @@ transitions `H4`) alongside an async surprise-gated Symbiont loop.
    mock/LLM planner on <2% of turns, retain calibrated 26-potion bipartite
    posteriors across 10 floor `.cffgz` transitions, and verify
    checkpoint/restart parity.
+
+3. Require the Aelfrice runner receipt (ael-wn37) against the same pinned
+   CFFG revision as the qualification. Host the game and LLM loop downstream.
+   Closing local prerequisites alone cannot establish a successful game run.
 
 ## Design & Guardrails
 

@@ -1,11 +1,11 @@
 ---
 id: cff-03s5
 status: open
-deps: [cff-czln, cff-0a1g, cff-toie]
+deps: [cff-czln, cff-0a1g, cff-toie, cap-fffn]
 links: []
 created: 2026-12-14T21:52:30Z
 type: feature
-priority: 2
+priority: 1
 assignee: coopwilliams
 tags: [reduce-limitations, hierarchy, learning, goals]
 ---
@@ -21,8 +21,8 @@ reference inside one bidirectional `Template`.
 
 ## Acceptance Criteria
 
-1. `4.3`: Admit declared `Learnables` updates on fast and slow factors in
-   `Hierarchy`, committing fast and slow sufficient statistics at their
+1. Verify the cap-fffn learner on fast and slow factors in
+   `Hierarchy` within coupled planning. Commit sufficient statistics at their
    respective tick and period cadences (e.g., 3 fast and 1 slow commit across 3
    events at thickness 2), preserving regime–state correlation and surviving
    mid-period checkpoint and restore.
@@ -45,8 +45,9 @@ reference inside one bidirectional `Template`.
 
 - Change-path rows: **Learnable or checkpoint feature** and **Runtime numerical
   or status invariant** (`hierarchy.py`, `hierarchy_model.py`,
-  `hierarchy_goals.py`, `hierarchy_io.py`). Keep the general $N$-clock /
-  event-triggered imperative runtime wrapper (`4.2`) deferred.
+  `hierarchy_goals.py`, `hierarchy_io.py`). Reuse cap-toqt time and cap-fffn
+  statistics. Leave selectable components to cap-ttwq and duration gates to
+  cap-t93p and cff-7i74. Do not add a second imperative coordinator.
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled` (on the
   unrolled single-graph reference) and `current/legacy checkpoint` archives;
   `single-instance/vmap` is `N/A` for the two-clock host coordinator.

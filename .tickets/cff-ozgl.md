@@ -2,7 +2,7 @@
 id: cff-ozgl
 status: open
 deps: [cff-94mg]
-links: []
+links: [cff-wgf9, cff-y8xx]
 created: 2026-12-15T03:04:30Z
 type: feature
 priority: 3
