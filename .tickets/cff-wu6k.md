@@ -2,7 +2,7 @@
 id: cff-wu6k
 status: open
 deps: [ctmr-wqr8, cwp-zxso]
-links: [cff-dft8]
+links: [cff-dft8, cff-4ya5]
 created: 2026-12-15T06:04:11Z
 type: feature
 priority: 2

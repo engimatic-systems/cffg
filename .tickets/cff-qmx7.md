@@ -2,7 +2,7 @@
 id: cff-qmx7
 status: open
 deps: [cff-m3xj, cwp-zxso]
-links: []
+links: [cwp-amj9]
 created: 2026-12-15T06:04:11Z
 type: feature
 priority: 2

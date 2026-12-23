@@ -11,7 +11,7 @@ flowchart LR
     W15["Wave 1.5 · Time and memory<br/>Logical ticks · Goal coupling<br/>Two-rate learning · Duration gates<br/>Bounded history decision"]
     W2["Wave 2 · Compositional depth<br/>Multi-parent GFE · Structural edits<br/>Studio · Model explanations<br/>Compiled reuse · Wider clocks"]
     W3["Wave 3 · Cognitive substrate<br/>Colony batching · SMC particles<br/>Contingent and inverse inference"]
-    W4["Later qualifications<br/>Spatial and symbolic primitives<br/>Downstream agent and game trials"]
+    W4["Wave 4 · Independent model proofs<br/>Persistent control first<br/>Discovery · Interaction · Transfer"]
 
     W0 --> W1 --> W15 --> W2 --> W3 --> W4
 ```
@@ -164,22 +164,32 @@ general model, a reference result, measurements and a clear owner for the fix.
 
 Use a pinned external replay for any migration under `cff-r864`. Keep
 independent mathematical regression tests local. No reverse dependency on
-the consumer. Existing game tickets retain their integration criteria.
+the consumer. Game results stay in the downstream project.
 Aelfrice run identifiers are evidence references, never cross-repo `tk` edges.
 
-## Post-Wave-3 Symbiont and game qualification
+## Wave 4 — Model proofs for long-running tasks
 
-CFFG qualifies the general operations below. Aelfrice owns agent policies
-and domain integrations. The interrupt contract can be developed earlier
-once the two-rate schedule exists.
+**First target after the rover.** In `cff-4ya5`, change regions during
+30,000 steps, retain an uncertain assignment across ten changes, and test
+a revealing observation after returning. Track speed, memory, calibration,
+action regret and recovery under both topologies. This is the CFFG proof
+behind a separate NetHack survival trial. Neither requires the other to pass.
 
-| Ticket(s) | Capability / Qualification Gate | Prerequisites | Status |
+| Ready work | Next step | Evidence needed by `cff-4ya5` |
+|---|---|---|
+| Sparse transitions `cff-16sy` | `cwp-t43s` with `cff-7i74` and `cff-03s5` | Controlled fast steps and slow credit with no dense transition table |
+| Scoped plates `cwp-zxso` | Active slots `cwp-amj9` | Hide, remove and reuse an entity without stale evidence |
+| Exact matching `cdr-x1ei` | Wide matching `cff-cupz` → `cwp-rvvz` | Choose a costly measurement under a joint identity belief |
+| Diagnostics `cff-sq28`, `cpr-k1ou` and time `cap-toqt` | `cap-ttwq` + diagnostics → `cff-464o` | Interrupt without losing evidence or consuming it twice |
+| Edits `cff-m3xj` and `cwp-zxso` | Add `cff-464o` → `cwp-mm2t` | Replace a local graph while retaining global correlations |
+
+`cwp-ploz` supplies the paired topology test. General spatial rules,
+learned slot birth and Studio are independent. A modeler can start sparse
+transitions and exact assignment today.
+
+| Other proofs | General operation | Prerequisites | Status |
 |---|---|---|---|
-| `cff-831g` | **Bilinear Regime Control & Hitbox Switches** ($A_s x + B_s u$ + interval-threshold discrete selectors) | — | 🚧 Ready |
-| `cff-vwy9`, `cff-wu6k` | **Spatial Plate Stencils, Implicit-DP Algebra & `cffg.symbolic` Rule Lowering** | `cwp-zxso` | 🚧 Blocked |
-| `cff-qmx7`, `cff-16sy` | **Plated `ComponentBank` Birth/BMR Merge & Sparse Spatial/Entity-Slot Transitions** | `cwp-zxso`, `cff-m3xj` (`cff-16sy` <- `cff-qmx7`) | 🚧 Blocked |
-| `cff-cupz` | **Bethe Permanent & Max-Product BP `alldifferent` / Matching Past $n, K \le 10$** | `cdr-x1ei` | 🚧 Blocked |
-| `cff-464o` | **Interrupt facts and atomic resume** for the downstream asynchronous runner | `cff-03s5`, `cap-ttwq` | 🚧 Blocked |
+| `cff-vwy9`, `cff-wu6k`, `cff-qmx7` | Stencils, algebra, rule lowering and component birth | `cwp-zxso` and edits for birth | Blocked |
 | `cff-y8xx`, `cff-ur3s`, `cff-yzap` | **Batched counterfactuals, model-disambiguating EIG and empowerment** | `cff-wgf9`, `cff-6lri`, `cff-m3xj`, `cff-toie`, `cpi-wew1` and intra-track gates | 🚧 Blocked |
 | `cff-3fjn`, `cff-uerz` | **Quantal Response / Minimax Mixed Equilibria & Dynamic Bimatrix Payoff Binding** | `cff-wgf9`, `cff-6lri` (`cff-uerz` <- `cff-3fjn`) | 🚧 Blocked |
 | `cff-4ya5`, `cff-gftu`, `cff-ons0` | **Qualification Gates:** NetHack (`cff-4ya5`), ARC-AGI-3 (`cff-gftu`), and YOMI Hustle (`cff-ons0`) | Respective substrate tracks above | 🚧 Blocked |

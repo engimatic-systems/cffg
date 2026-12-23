@@ -30,6 +30,10 @@ learner owner.
 - Verify zero transition support, all missing, vacuity, invalid owners,
   f32/f64 and 100× ticks. Interrupt between phases and reload. Match counts,
   action, objective, status and rollback after a failed sibling.
+- Check a constant context with eight uncertain motor observations then
+  one precise cue. Compare immediately committed MNIW statistics against
+  pending context-conditioned moments and unrolled smoothing. Verify real
+  float32 log weights on the device as well as float64 references.
 
 ## Design & Guardrails
 

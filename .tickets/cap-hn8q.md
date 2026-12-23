@@ -47,6 +47,8 @@ Start from D12 and the separate Noumenal trial branch, revision 5c381da3.
   and Y=10, P(X>8) changes from .997661 to .00001356. Test the reversal
   between paying 1 and risking loss 1000 on X>8 despite a local forward
   KL upper bound of only .004975 nats.
+- Express high consequences with declared preference factors. Measure
+  task utility independently. No ad hoc callback may modify the ledger.
 
 ## Design & Guardrails
 

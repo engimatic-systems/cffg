@@ -40,6 +40,10 @@ when a forecast spans multiple base ticks.
   Prove rollback with a failing sibling and a successful retry.
 - Test all-missing, impossible and sparse observations in both precisions,
   long gaps and 100× longer traces. No unbounded event log in live carry.
+- Audit RollingAgent, GaussianRollingAgent and Hierarchy with the same
+  event trace. Use one cursor and validation contract. Keep payloads
+  specific to each agent. Remove duplicate advancement where equivalent
+  and document any remaining ordering differences.
 
 ## Design & Guardrails
 

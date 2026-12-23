@@ -25,9 +25,12 @@ As a multi-target perception engineer associating 24+ sensor detections to 24+ s
 2. Derive (in `docs/derivations/`) and implement exact log-space frontier-occupancy DP in `src/cffg/csp.py` for square and rectangular (`n <= K`) `alldifferent` across both sum-product (`logsumexp`) and `semiring='max'`, computing exact Bethe node energy $\sum_i \mathbb{E}_{q_i}[\log A_i] - \log Z$ and every $(i, j)$ cofactor minor by deleting row $i$ and column $j$—explicitly including positions with incoming weight $A_{ij} = \text{NEG}$ (never dividing posterior marginals by zero).
 3. Admit `n, K > 10` in `specialized/constraints.py` whenever structurally guaranteed `NEG` support yields frontier width $w \le w_{\max}$ (or dynamically re-verify support width if accelerated from cavity zeros, failing closed with a clear diagnostic pointing to `cff-cupz` `approx='bethe_permanent'` when dense support exceeds $w_{\max}$).
 4. Qualify on the $24 \times 24$ tridiagonal assignment ($Z = 75{,}025$, all 576 minors $F_{\min(i,j)}F_{25-\max(i,j)}$ including $(1, 24) \mapsto 1$ at incoming `0`), 30 sparse square and rectangular ($K > n$) matrices against exact permutation enumeration, Hall-infeasible gated tracks (`INFEASIBLE` with factor attribution), vacuous cavities, `float32`/`float64` guards, and $n = 48$ banded tracking.
+5. Recheck the support-width certificate after mask removal, slot reuse and
+   restore. Bound workspace and total work for all minors separately from
+   one partition pass. Local node energy implies exact global evidence
+   only in the exact regime.
 
 ## Design & Guardrails
 
 - Change-path rows: **New factor or rule family** and **Runtime numerical or status invariant** (`src/cffg/csp.py`, `src/cffg/specialized/constraints.py`, `src/cffg/runtime_checks.py`, `src/cffg/ledger.py`, `docs/derivations/`, `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`).
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`, `single-instance/vmap` (`Colony`), and `current/legacy checkpoint` `.cffgz` bundle reload.
-
