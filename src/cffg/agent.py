@@ -234,10 +234,6 @@ class RollingAgent:
             priors.setdefault("B", initial_b_counts)
         if epistemic_b and not learn:
             raise ValueError("epistemic_b needs a transition learnable to score novelty")
-        if learn_goal and "A" in learn:
-            raise ValueError(
-                "learn_goal and learned A are separate composite coordinates for now"
-            )
         self.learn = learn
         self.learn_goal = learn_goal
 

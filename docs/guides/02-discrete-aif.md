@@ -36,6 +36,16 @@ Runnable scripts: [examples/discrete_rollout.py](../../examples/discrete_rollout
 
 ## 2. Authoring Goals in Nats (`cffg.goals`)
 
+A P-substituted `matrix_cat` or Gaussian mixture can face an ordinary downstream factor.
+The downstream message influences the input and selector updates. Its risk is counted
+by the downstream ledger. To keep a fixed leaf explicit, set `goal_mode` to `explicit`
+in the P-substitution detail.
+
+`goals.lower` accepts Dirichlet-owned observation matrices. Use probabilities for BFE
+and positive concentrations for GFE, then apply the current `Learnables` posterior.
+With `learn_a=True, learn_goal=True`, observations update the sensor and planning
+stages a single preference posterior until `reset_episode()`.
+
 Express preferences in **nats** (a utility gap of $\Delta u$ gives preference odds $e^{\Delta u} : 1$) and lower them onto ordinary graph factors:
 
 ```python

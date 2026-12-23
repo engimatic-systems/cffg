@@ -61,11 +61,10 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 
 | Ticket | Cohesive Track | Unlocks | Status |
 |---|---|---|---|
-| `cff-toie` | **Interior-Edge GFE & Learned-Sensor Goals** | Pure `jax.vmap`-clean interior-edge `P_SUBSTITUTION` on `matrix_cat` and `gaussian_mixture*` (**zero new goal types**), joint filter-`A` + episode-`C` goal lowering | 🚧 Ready (Wave 2) |
 | `cpi-l6nv` | **Coupled `additive_logit` Parents (`D19`)** | Belief-dependent local variational bound restoring inter-parent explaining away on observed `additive_logit` factors | 🚧 Ready (Wave 2) |
-| `cff-dft8` | **Compact Multi-Parent Discrete GFE** | Factored multi-parent observation `P_SUBSTITUTION` on `noisy_max` and `additive_logit` without $\prod K_i$ table blowup | 🚧 Blocked on `cff-toie`, `cpi-l6nv` |
+| `cff-dft8` | **Compact Multi-Parent Discrete GFE** | Factored multi-parent observation `P_SUBSTITUTION` on `noisy_max` and `additive_logit` without $\prod K_i$ table blowup | 🚧 Blocked on `cpi-l6nv` |
 | `cff-m3xj` | **Incident-Star Structure & Prequential Score** | Neighborhood-complete `SplitState`/`MergeStates`/`PruneGaussianInput` via `FactorAxisMap`, natural-coordinate `posterior - prior` count migration, strictly proper prequential $-\sum_t \log q_t(y_t \mid y_{<t})$ scoring | 🚧 Ready (Wave 2) |
-| `cff-03s5` | **Two-Clock `Hierarchy` Learning & Planning** | Active `Learnables` commits at fast/slow rollover cadences and extrinsic-cavity parent-to-child planning proven against an explicitly unrolled two-rate CFFG | 🚧 Blocked on `cff-toie` |
+| `cff-03s5` | **Two-Clock `Hierarchy` Learning & Planning** | Active `Learnables` commits at fast/slow rollover cadences and extrinsic-cavity parent-to-child planning proven against an explicitly unrolled two-rate CFFG | 🚧 Ready |
 | `cff-1710` | **`ScopedAddress` Studio, Sizing & Policy UI** | Lazy `ScopedAddress` host/Studio plate resolution, recursive nested-plate Studio import, `reserve` active/padding byte profiles, Studio `ContingentPlanner` branch-tree view | 🚧 Ready (Wave 2) |
 | `cff-6hy0` | **Linear-Gaussian Tree `Engine.eig`** | Exact conditional mutual information $I(X_q; Y_p \mid \mathcal{D}_{\text{obs}})$ ranking unobserved continuous `DATA` ports on linear-Gaussian trees | 🚧 Ready (Wave 2) |
 
@@ -76,10 +75,10 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 | Ticket | Cohesive Track | Unlocks | Status |
 |---|---|---|---|
 | `cpi-wew1` | **Factored `Template` Contingent Search** | Reachability-pruned observation-contingent policy-tree search directly over multi-parent factored `Template`s without flat joint tables | 🚧 Ready (Wave 3) |
-| `cff-6lri` | **Vectorized `Colony` Execution** | Batched `jax.vmap` execution across exact trees, mixed-GFE trust phases, adaptive Gaussian charts, and member-keyed `mu3` | 🚧 Blocked on `cff-toie`, `cff-dft8` |
+| `cff-6lri` | **Vectorized `Colony` Execution** | Batched `jax.vmap` execution across exact trees, mixed-GFE trust phases, adaptive Gaussian charts, and member-keyed `mu3` | 🚧 Blocked on `cff-dft8` |
 | `cff-mmgo` | **Marginal-Likelihood SMC Particles** | Belief-aware predictive weighting and bounded fixed-lag `move_steps > 0` rejuvenation | 🚧 Ready (Wave 3) |
 | `cff-ozgl` | **Context-Conditioned Warm-Start Hints** | Observation- and prior-conditioned `GaussianAmortizer` proposals with cold-fallback certification | 🚧 Ready (Wave 3) |
-| `cff-wgf9` | **Sophisticated AIF & Inverse Theory of Mind** | Recursive belief-tree rollouts and parallel latent-goal/mental-model hypothesis banks on vectorized `Colony` | 🚧 Blocked on `cff-6lri`, `cff-mmgo`, `cff-ozgl`, `cff-toie`, `cpi-wew1` |
+| `cff-wgf9` | **Sophisticated AIF & Inverse Theory of Mind** | Recursive belief-tree rollouts and parallel latent-goal/mental-model hypothesis banks on vectorized `Colony` | 🚧 Blocked on `cff-6lri`, `cff-mmgo`, `cff-ozgl`, `cpi-wew1` |
 
 ---
 
@@ -109,7 +108,7 @@ Downstream LLM+CFFG symbiont substrates and open-world game qualification gates 
 | `cff-qmx7`, `cff-16sy` | **Plated `ComponentBank` Birth/BMR Merge & Sparse Spatial/Entity-Slot Transitions** | `cff-1710`, `cff-m3xj` (`cff-16sy` <- `cff-qmx7`) | 🚧 Blocked |
 | `cff-cupz` | **Bethe Permanent & Max-Product BP `alldifferent` / Matching Past $n, K \le 10$** | `cdr-x1ei` | 🚧 Blocked |
 | `cff-464o`, `cff-7i74` | **Async `SymbiontRunner` Dual-Clock Loops & Event-Triggered `Hierarchy` Option Termination** | `cff-03s5` | 🚧 Blocked |
-| `cff-y8xx`, `cff-ur3s`, `cff-yzap` | **Batched `Colony.what_if` Arbitration, Model-Disambiguating EIG & Empowerment Priors** | `cff-wgf9`, `cff-6lri`, `cff-m3xj`, `cff-ozgl`, `cff-toie`, `cpi-wew1` | 🚧 Blocked |
+| `cff-y8xx`, `cff-ur3s`, `cff-yzap` | **Batched `Colony.what_if` Arbitration, Model-Disambiguating EIG & Empowerment Priors** | `cff-wgf9`, `cff-6lri`, `cff-m3xj`, `cff-ozgl`, `cpi-wew1` | 🚧 Blocked |
 | `cff-3fjn`, `cff-uerz` | **Quantal Response / Minimax Mixed Equilibria & Dynamic Bimatrix Payoff Binding** | `cff-wgf9`, `cff-6lri` (`cff-uerz` <- `cff-3fjn`) | 🚧 Blocked |
 | `cff-4ya5`, `cff-gftu`, `cff-ons0` | **Qualification Gates:** NetHack (`cff-4ya5`), ARC-AGI-3 (`cff-gftu`), and YOMI Hustle (`cff-ons0`) | Respective substrate tracks above | 🚧 Blocked |
 

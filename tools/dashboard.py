@@ -237,6 +237,7 @@ EPIC_FILES = {
         "test_hybrid_epistemics.py",
         "test_hybrid_gfe.py",
         "test_gaussian_softplus.py",
+        "test_interior_gfe.py",
         "test_recurrence_learning_numerics.py",
         "test_recurrence_checkpoint.py",
         "test_recurrence_link.py",

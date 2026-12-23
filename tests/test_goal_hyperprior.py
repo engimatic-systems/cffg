@@ -336,3 +336,36 @@ def test_rolling_agent_rolls_once_at_episode_boundary_and_checkpoints_pending(tm
     assert not np.array_equal(after, before)
     agent.reset_episode()
     np.testing.assert_array_equal(agent.goal_counts, after)
+
+
+def test_joint_sensor_and_preference_cadence(tmp_path):
+    from functools import partial
+    from cffg import RollingAgent, build_gridworld
+
+    def make(a, c):
+        return RollingAgent(
+            partial(build_gridworld, k=3), horizon=2, learn_a=a, learn_goal=c,
+            initial_counts=np.ones((3, 3)), initial_goal_counts=np.array([1., 2., 4.]),
+            n_sweeps=100, seed=9,
+        )
+
+    joint, sensor, goal = make(True, True), make(True, False), make(False, True)
+    for agent in joint, sensor, goal:
+        agent.act()
+        agent.act()
+    np.testing.assert_array_equal(joint.counts, sensor.counts)
+    np.testing.assert_array_equal(joint.goal_counts, goal.goal_counts)
+    path = tmp_path / "pending.npz"
+    joint.checkpoint(path)
+    resumed = make(True, True)
+    resumed.restore(path)
+    for agent in (joint, resumed, sensor, goal):
+        agent.observe(1, 0)
+        agent.reset_episode()
+        agent.reset_episode()
+    np.testing.assert_array_equal(resumed.counts, joint.counts)
+    np.testing.assert_array_equal(resumed.goal_counts, joint.goal_counts)
+    np.testing.assert_allclose(joint.counts, sensor.counts)
+    np.testing.assert_allclose(joint.counts.sum(), 10)
+    for agent in joint, goal:
+        np.testing.assert_allclose(agent.goal_counts.sum(), 9)

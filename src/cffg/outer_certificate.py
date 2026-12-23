@@ -46,7 +46,7 @@ class CategoricalRootCertificate:
                 or arena.hybrid_gfe_groups or arena.dirichlet_groups or arena.constraint_groups
                 or arena.mix_groups or arena.recurrence_groups
                 or arena.prec_groups or arena.ef_groups or arena.mu3_groups
-                or any(g.learned or g.goal_learned for g in arena.gfe_groups)):
+                or any(g.learned or g.goal_learned or g.gather_x is not None for g in arena.gfe_groups)):
             return None
         gain = 1.
         for group in arena.groups:

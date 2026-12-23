@@ -341,8 +341,11 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
             )
             widths = getattr(arena, "gfe_latent_widths", ())
             width = widths[group_index] if widths else None
+            parameters = _parameters.gfe_parameters(g, params)
+            if g.gather_x is not None:
+                parameters = parameters._replace(log_goal=messages[arena.message_indices(g.gather_x, ko)])
             delta = _composites.execute_gfe(
-                g, incoming, _parameters.gfe_parameters(g, params), goal_counts, widths=width
+                g, incoming, parameters, goal_counts, widths=width
             )
             failure = simultaneous_failure(failure, failures.delta(g, delta, "disc", discrete_dtype=messages.dtype))
             latent = delta.outgoing.latent

@@ -174,6 +174,8 @@ def _arena_signature(arena: Arena) -> str:
             f"{g.goal_param_edges}|"
             f"{g.goal_prior_blobs}|{g.goal_tie_groups}".encode()
         )
+        if g.gather_x is not None:
+            h.update(np.ascontiguousarray(g.gather_x).tobytes())
         for rows in (
             g.gather_z,
             g.scatter_z,

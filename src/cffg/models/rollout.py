@@ -68,10 +68,6 @@ def build_rollout(
         raise ValueError("build_rollout: mu3 requires gfe=True and learned_a=True")
     if learned_c and not gfe:
         raise ValueError("build_rollout: learned_c requires gfe=True")
-    if learned_c and learned_a:
-        raise ValueError(
-            "build_rollout: simultaneous learned_c and learned_a is not yet supported"
-        )
     assert Bs.shape == (n_ctrl, n_state, n_state), f"Bs shape {Bs.shape}"
     assert A.shape == (n_obs, n_state) and c.shape == (n_obs,)
 

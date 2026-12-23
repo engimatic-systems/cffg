@@ -73,7 +73,7 @@ $$\frac{\partial \hat{H}}{\partial \rho_s} = \frac{1}{2}\mathrm{tr}\!\Big(\bar{P
 
 - **Outgoing selector message:** $\mu_{\to\mathrm{sel}}(s) = r_s(\bar{\rho})$ (dropping own incoming $\mu_e$).
 - **Node GFE ledger:** $\hat{G}(\bar{\rho})$ evaluated directly from Proposition 1 with $\hat{H}$ (never the stationary Lagrangian value, which includes $-\bar{\rho}^\top \mu_e$).
-- **Exterior vs. interior $x$-edge:** In the exterior absorbed-goal composite, $x$ terminates at $\tilde{p}(x)$; an interior variant facing downstream $\mu_{\mathrm{down}}$ would send the collapsed Gaussian cavity $\mathrm{collapse}(q_w) \oslash \mu_{\mathrm{down}}$ in information form.
+- **Exterior vs. interior $x$-edge:** In the exterior absorbed-goal composite, $x$ terminates at $\tilde{p}(x)$; an interior variant facing downstream $\mu_{\mathrm{down}}$ sends the collapsed Gaussian cavity $\mathrm{collapse}(q_w) \oslash \mu_{\mathrm{down}}$ in information form.
 
 #### Binary shared-covariance information
 
@@ -120,6 +120,43 @@ The outgoing odds subtract incoming odds. The ledger uses $-I$ without
 the incoming odds. Compare cost against both information endpoints, leaving
 overlap unresolved. At $d=4$ and equal weights $I=0.63272019$ nats, so the
 0.66-nat probe loses by 0.02728 nats.
+
+#### Live downstream factors and edge entropy
+
+Write $y$ for the substituted output, $z$ for its input and $m$ for the
+downstream message. The substituted node owns only
+
+$$G_a=-H_*(q_y)+E_q H[f(y|z,s)]-H(q_{z,s}).$$
+
+Stationarity varies $G_a-E\log m-E\log\mu_{in}-E\log\mu_e$.
+Consequently the output sends $q_y/m$ on common support, or the difference
+of Gaussian natural parameters after projection. The edge uses the entropy
+of the belief actually represented on the wire. A terminal factor $c$
+contributes $-H(q_y)-E\log c$, so its first term cancels the edge correction
+$+H(q_y)$. The remaining cost is exactly the absorbed risk, including the
+Gaussian normalizer. This cancellation works for either choice of $H_*$.
+For unit component variance and means $\pm2$ versus zero, a goal variance
+$2/0.66$ adds 0.66 nats. Collapse subtracts 0.80471896 nats with diagnostic
+bounds [0.52157080, 0.69314718]. The shared rule subtracts 0.63272019 nats.
+The two representations therefore agree on each approximation's decision.
+
+For a categorical channel $A$, $q_y=\bar A q_z$ and the backward log message
+is $\bar A^T(\log m-\log q_y)-h$. A positive column entry at an excluded
+outcome excludes the whole state. Solve on the remaining face. With identity
+channel, parent prior $a$, conditional $C$ and input prior $d$, the optimum is
+$q_z=q_y=\sqrt{d\odot Ca}/Z$. The parent marginal is
+$a\odot C^T(q_y/(Ca))$ and total energy is $-2\log Z$.
+
+For a Gaussian mixture, write $\log m=k+e^Ty-y^TDy/2$. Proposition 4 uses
+$c_s=D:(P_s+m_s m_s^T)/2-e^Tm_s$ and never requires $D^{-1}$.
+Keep the D05 held continuous input coordinate and send the selector update
+extrinsically. If the downstream model is $g\sim N(g_0,U)$,
+$y|g\sim N(Bg+c,R)$, put $v=Bg_0+c$, $C=R+BUB^T$, $K=UB^TC^{-1}$.
+Conditioning then averaging over projected $q_y=N(b,P)$ gives
+$q_g=N(g_0+K(b-v),U-KCK^T+KPK^T)$. The joint conditional entropy cancels,
+leaving exactly $-E\log N(y;v,C)$. The backward linear integral needs
+$R^{-1}+P^{-1}-C^{-1}\succ0$ even when $P^{-1}-C^{-1}$ is signed.
+For $B=U=R=1$ and $P=5$, outgoing precision is $-0.3$ and parent variance 1.75.
 
 ### D05.3 LGSSM Policy Independence and Parameter Novelty
 

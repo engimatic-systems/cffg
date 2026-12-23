@@ -220,3 +220,26 @@ def test_incompatible_bindings_refuse_without_editing_inputs(case, reason):
     assert arrays.keys() == old_arrays.keys()
     for k in arrays:
         np.testing.assert_array_equal(arrays[k], old_arrays[k])
+
+
+@pytest.mark.parametrize("objective", ["bfe", "gfe"])
+def test_dirichlet_sensor_uses_declared_posterior(objective):
+    from cffg.learn import Learnables
+
+    t, arrays = chain(prewired=False)
+    arrays["A"] = np.array([[.8, .3], [.2, .7]])
+    t.learnables["sensor"] = LearnableSpec("sensor", "dirichlet", ("A",))
+    y = g.var("outcome")
+    lower, points = g.lower(t, arrays, bindings=binding(False),
+                            goals={"win": y.one_of(["lose"]).penalize(nats=1, objective=objective)})
+    engine = Engine(compile_template(lower, arrays=points))
+    learning = Learnables(engine, {"sensor": 10*arrays["A"]})
+    state = engine.init_state()
+    from cffg.runtime_types import _replace
+    state = _replace(state, params=learning.write(engine, state.params))
+    result = engine.run(state, 100, tol=1e-8)
+    assert np.isfinite(engine.bfe(result.require_converged()))
+    if objective == "gfe":
+        group, = engine.arena.gfe_groups
+        assert group.learned
+        np.testing.assert_allclose(state.params[group.name + ":counts"][0], 10*arrays["A"])

@@ -8,6 +8,7 @@ import jax
 import jax.numpy as jnp
 
 from cffg.execution.parameters import recurrence_parameters
+from cffg import interior_gfe
 from cffg import csp, efrules, gauss, hybrid_gfe, kernels, mixg, observed_mixture, recurrence
 from cffg.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.compiled import Arena
@@ -120,11 +121,10 @@ def hybrid_gfe_energy(arena, messages, g_eta, g_lam, params, report=None):
     for group in arena.hybrid_gfe_groups:
         incoming = messages[arena.message_indices(group.s_gather, group.k_sel)]
         inc_eta, inc_lam = _gauss_rows(arena, g_eta, g_lam, group.g_gather, group.dims)
-        common = (
-            params[group.name + ":W"],
-            params[group.name + ":goal_m"],
-            params[group.name + ":goal_W"],
-        )
+        d = group.dims[0]
+        goal = ((inc_eta[:, 0, :d], inc_lam[:, 0, :d, :d]) if group.interior else
+                (params[group.name + ":goal_m"], params[group.name + ":goal_W"]))
+        common = (params[group.name + ":W"], *goal)
         if group.type == "gaussian_mixture_linear":
             _, di = group.dims
             values = hybrid_gfe.linear_energy(
@@ -133,13 +133,13 @@ def hybrid_gfe_energy(arena, messages, g_eta, g_lam, params, report=None):
                 inc_lam[:, 1, :di, :di],
                 params[group.name + ":A"],
                 params[group.name + ":b"],
-                *common,
+                *common, interior=group.interior,
             )
         else:
             values = hybrid_gfe.prior_energy(
                 incoming,
                 params[group.name + ":m"],
-                *common,
+                *common, interior=group.interior,
             )
         total = total + sum_nodes(group, values, report, kind="hybrid_gfe",
                                   direction="see_hybrid_gfe_diagnostics")
@@ -244,12 +244,28 @@ def add_gfe_terms(
         log_d = messages[arena.message_indices(g.gather_z, ki)]
         a_key = g.name + (":counts" if g.learned else ":A")
         epistemic_label = "parameter_aware_epistemic" if g.learned or g.mu3 else "epistemic"
-        if g.goal_learned:
+        if g.gather_x is not None:
+            downstream = messages[arena.message_indices(g.gather_x, ko)]
+            if g.mu3:
+                abar, hbar = params[g.name + ":Abar"], params[g.name + ":hbar"]
+            else:
+                abar, hbar = gfe_parameter_stats(params[a_key], learned=g.learned)
+            result = interior_gfe.evaluate(log_d, abar, hbar, downstream)
+            if report is not None:
+                report.add("observation_gfe", g.members, result.structural, components={
+                    epistemic_label: result.epistemic,
+                    "state_negative_entropy": result.state_negative_entropy,
+                })
+            total = total + node_total(g, result.structural)
+        elif g.goal_learned:
             alpha0 = params[g.name + ":c_alpha0"]
             current_counts = messages[arena.message_indices(g.goal_count_scatter, ko)]
             alpha = efrules.DIRICHLET.posterior(alpha0, current_counts)
             expected_log_c = dirichlet_expected_log(alpha)
-            abar, hbar = gfe_parameter_stats(params[a_key], learned=g.learned)
+            if g.mu3:
+                abar, hbar = params[g.name + ":Abar"], params[g.name + ":hbar"]
+            else:
+                abar, hbar = gfe_parameter_stats(params[a_key], learned=g.learned)
             result = gfe_goal_structural_stats(
                 log_d, abar, hbar, expected_log_c, components=report is not None
             )

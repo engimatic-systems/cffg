@@ -26,11 +26,10 @@ def hybrid_gfe_diagnostics(
             group.g_gather,
             group.dims,
         )
-        common = (
-            state.params[group.name + ":W"],
-            state.params[group.name + ":goal_m"],
-            state.params[group.name + ":goal_W"],
-        )
+        d = group.dims[0]
+        goal = ((inc_eta[:, 0, :d], inc_lam[:, 0, :d, :d]) if group.interior else
+                (state.params[group.name + ":goal_m"], state.params[group.name + ":goal_W"]))
+        common = (state.params[group.name + ":W"], *goal)
         if group.type == "gaussian_mixture_linear":
             _, di = group.dims
             diagnostics = hybrid_gfe.linear_diagnostics(
@@ -39,13 +38,13 @@ def hybrid_gfe_diagnostics(
                 inc_lam[:, 1, :di, :di],
                 state.params[group.name + ":A"],
                 state.params[group.name + ":b"],
-                *common,
+                *common, interior=group.interior,
             )
         else:
             diagnostics = hybrid_gfe.prior_diagnostics(
                 incoming,
                 state.params[group.name + ":m"],
-                *common,
+                *common, interior=group.interior,
             )
         for row, member in enumerate(group.members):
             code = int(np.asarray(diagnostics.status[row]))
@@ -54,7 +53,7 @@ def hybrid_gfe_diagnostics(
             total = float(diagnostics.total[row])
             lower, upper = float(diagnostics.mi_lower[row]), float(diagnostics.mi_upper[row])
             output[member] = {
-                "goal_factor": group.goal_members[row],
+                "goal_factor": None if group.interior else group.goal_members[row],
                 "rho": np.asarray(diagnostics.rho[row]),
                 "gfe": total,
                 "gfe_lower_bound": total + (mi - upper),
