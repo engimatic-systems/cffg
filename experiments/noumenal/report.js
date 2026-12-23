@@ -170,13 +170,15 @@ rescue();sensors();banks();boat();rover();robot();
 
 function currents(){
  const a=d.banks;
- $('banksExtra').insertAdjacentHTML('beforeend',`<figure><h3>What did the current do?</h3>${controls('tide','Forced tide replay',15)}<div id="tides"></div>${caption('The top stripe shows the hidden direction during each movement. The filter sees only fixes and actions. Beneath the position traces is the full model’s eastward probability for the next movement. The dark blocks are anchor, drift and run commands. The final command has no subsequent reading.')}</figure>`);
+ $('banksExtra').insertAdjacentHTML('beforeend',`<figure><h3>What did the current do?</h3>${controls('tide','Forced tide replay',15)}<div id="tides"></div>${caption('The stripe changes at the first fix after each group of four moves. It shows the hidden tide for the outgoing move. The filter sees only fixes and actions. Beneath the position traces is the full model’s eastward probability for the next movement. The dark blocks are anchor, drift and run commands. The final command has no subsequent reading.')}</figure>`);
  scrub('tide',i=>'Seed '+(i+20),i=>{
   const all=[a.y[i],a.truth[i],a.exact[i].map(r=>r[1])],X=j=>24+j*28,
     bot=Math.min(...all.flat()), high=Math.max(...all.flat()), Y=x=>145-(x-bot)/(high-bot)*88;
   let g=text(0,17,'Fix',rust,'start')+text(178,17,'Actual position',ink)+text(360,17,'Estimate',teal,'end');
   for(let n=0;n<3;n++){
-    g+=rect(10+112*n,28,110,22,n===1?'#efe1d0':'#dbe9f1')+text(65+112*n,44,n===1?'West':'East')
+    const start=X(4*n),end=n===2?349:X(4*n+4);
+    g+=rect(start,28,end-start,22,n===1?'#efe1d0':'#dbe9f1',0)+text((start+end)/2,44,n===1?'West':'East');
+    if(n>0)g+=line(start,50,start,150,muted,1,'3 4');
   }
   g+=line(12,Y(0),344,Y(0),'#cedbe2')+text(1,Y(0)+5,0,muted,'start',12);
   for(const j of [1,2,0]){
