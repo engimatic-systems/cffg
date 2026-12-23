@@ -7,10 +7,10 @@ import pytest
 
 from cffg import component_bank_device as device
 from cffg.component_bank import ComponentBank, SlotStatus
-from cffg.experiments.axiom_interaction import (
+from cffg_domains.experiments.axiom_interaction import (
     InteractionConfig, interaction_batch, learn_interactions, score_context,
 )
-from cffg.experiments.axiom_mixture import AssignmentStatus as S, learn_frame, learn_observation
+from cffg_domains.experiments.axiom_mixture import AssignmentStatus as S, learn_frame, learn_observation
 from cffg.mixed_learning import MixedBank, MixedBatch, score
 
 

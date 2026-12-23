@@ -71,5 +71,5 @@ print(round_result.selected_id, round_result.reason)
 ```
 
 - **Built-in operators (`cffg.structure_operators`):** `MergeStates`, `SplitState`, `PruneState`, `AddRegime`, `PruneGaussianInput` (replayable via `cffg.structure_proposals.replay_proposal`).
-- **Typed fragments (`cffg.structure_fragments`):** `object_persistence()`, `contact_causality()`, and `agency()` with label-checked `GLUE` ports.
+- **Workspace-only typed fragments (`cffg_domains.structure_fragments`):** `object_persistence()`, `contact_causality()`, and `agency()` with label-checked `GLUE` ports.
 - **Surprise tripwire:** `ProposalTrigger(threshold=3.0, consecutive=2)` fires after repeated high-BFE monitoring windows.

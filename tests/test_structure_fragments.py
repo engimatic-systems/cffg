@@ -12,7 +12,7 @@ import pytest
 from cffg import Engine, compile_template
 from cffg.core import BlobRef, FactorSpec, PortRole, PortSpec, Template, VariableSpec
 from cffg.core.serialize import to_json
-from cffg.structure_fragments import (
+from cffg_domains.structure_fragments import (
     agency,
     contact_causality,
     load_fragment,
@@ -62,7 +62,7 @@ def test_all_archives_compose_in_a_fresh_process(tmp_path):
     code = """
 import json, sys
 from cffg.core import validate
-from cffg.structure_fragments import load_fragment
+from cffg_domains.structure_fragments import load_fragment
 from test_structure_fragments import attached, initial
 for path, key, ports in json.loads(sys.argv[1]):
     f = load_fragment(path, expected_id=key)

@@ -28,7 +28,7 @@ Cooper's VERSES-era hand-tuned baseline achieved **67% Time in Range (TIR) with 
 
 - **Model family is open:** the physiological model may use discrete factored, hybrid switching, or continuous/nonlinear CFFG factor families as long as insulin-response and meal-response dynamics remain modular, white-box, and continually learned through CFFG inference. If a missing core engine rule is needed, split it into a prerequisite engine ticket rather than special-casing benchmark code.
 - Mark multi-episode cohort evaluations `@pytest.mark.slow` while keeping fast deterministic protocol, safety-mask, `float32`, and checkpoint-resume tests in the default suite (`tests/test_glucose.py`).
-- Architecture change-path row: consumer integration over **Learnable or checkpoint feature** and **Runtime numerical or status invariant** (`src/cffg/benchmarks/glucose.py`, controller templates/bundles, `tests/test_glucose.py`).
+- Architecture change-path row: consumer integration over **Learnable or checkpoint feature** and **Runtime numerical or status invariant** (`domains/src/cffg_domains/benchmarks/glucose.py`, controller templates/bundles, `tests/test_glucose.py`).
 - Duplicated execution surfaces: `single-instance/vmap` (single-patient vs `Colony` cohort parity required) and `current/legacy checkpoint` (`.cffgz` per-patient learning resume required); `host/JIT` and `flooding/scheduled` are `N/A` unless a new core rule is introduced.
 
 ## Notes

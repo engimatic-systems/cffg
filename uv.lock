@@ -13,6 +13,12 @@ resolution-markers = [
     "python_full_version < '3.13' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
+[manifest]
+members = [
+    "cffg",
+    "cffg-domains",
+]
+
 [[package]]
 name = "absl-py"
 version = "2.5.0"
@@ -214,6 +220,7 @@ bench = [
     { name = "dynamax" },
 ]
 dev = [
+    { name = "cffg-domains" },
     { name = "pytest" },
     { name = "pytest-xdist" },
     { name = "pyyaml" },
@@ -239,6 +246,7 @@ provides-extras = ["viz", "studio"]
 [package.metadata.requires-dev]
 bench = [{ name = "dynamax", specifier = ">=1.0.2" }]
 dev = [
+    { name = "cffg-domains", editable = "domains" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
     { name = "pyyaml", specifier = ">=6.0.3" },
@@ -246,6 +254,17 @@ dev = [
     { name = "setuptools", specifier = "<81" },
     { name = "simglucose", git = "https://github.com/jxx123/simglucose" },
 ]
+
+[[package]]
+name = "cffg-domains"
+version = "0.1.0"
+source = { editable = "domains" }
+dependencies = [
+    { name = "cffg" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "cffg", editable = "." }]
 
 [[package]]
 name = "cffi"

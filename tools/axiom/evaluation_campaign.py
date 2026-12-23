@@ -63,6 +63,7 @@ def exclusive(path, *, wait=False):
 def fingerprint():
     files = [REPO / f for f in ("uv.lock", "pyproject.toml")]
     files += list((REPO / "src/cffg").rglob("*.py"))
+    files += list((REPO / "domains/src/cffg_domains").rglob("*.py"))
     files += [HERE / f for f in (
         "reference_protocol.json", "reference_cases.json", "reference_protocol.py",
         "reference_intermediates.py", "gameworld_replay.py", "gameworld_replay_check.py", "acted_smoke.py",

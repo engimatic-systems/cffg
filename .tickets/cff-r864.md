@@ -1,6 +1,6 @@
 ---
 id: cff-r864
-status: open
+status: closed
 deps: [cff-5xmr]
 links: []
 created: 2026-12-21T19:03:37Z
@@ -71,3 +71,9 @@ compatibility floor (`cff-1xig`) keeps `src/cffg/` faithful to `NORTH_STAR.md`.
   exact/compact files (`tests/test_axiom_evaluation_checkpoint.py` default and
   `-m slow` cases); `host/JIT`, `flooding/scheduled`, and `single-instance/vmap`
   are `N/A` for core inference kernels.
+
+## Notes
+
+**2026-12-23T06:53:09Z**
+
+The development workspace now installs cffg_domains. Core import and simulator hygiene is enforced, and a uv-built cffg wheel passed inspection. Checkpoint tests passed in both selections (3 default and 3 slow, including exact and compact restarts). The standalone example uses its own first observation. Docs checks and the dashboard passed with 3929 passed and 3 skipped. Parked glucose tickets use the new paths.

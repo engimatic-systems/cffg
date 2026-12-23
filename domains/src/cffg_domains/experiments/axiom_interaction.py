@@ -165,7 +165,7 @@ def interaction_batch(scene, identities, tracked, action, absent_distance, *, co
 
 def score_context(bank, evidence):
     """Score a prediction query from a mixed posterior. Reject revealed outcomes."""
-    from cffg.experiments.axiom_evidence import release_view
+    from cffg_domains.experiments.axiom_evidence import release_view
     from cffg.mixed_learning import score
 
     scores, q, proper = score(release_view(bank), evidence.records)
@@ -176,7 +176,7 @@ def score_context(bank, evidence):
 
 def learn_interactions(bank, evidence, tracked, *, threshold=-10.):
     """Apply observed scene records to a DeviceBank in tracked-slot order."""
-    from cffg.experiments.axiom_mixture import learn_frame
+    from cffg_domains.experiments.axiom_mixture import learn_frame
 
     fields = evidence.records.categories
     observed = evidence.valid & (fields[-1] >= 0).all()

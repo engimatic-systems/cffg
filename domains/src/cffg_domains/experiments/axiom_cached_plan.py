@@ -13,9 +13,9 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.experiments.axiom_interaction import interaction_batch
-from cffg.experiments.axiom_planning import _candidates, refit
-from cffg.experiments.axiom_rollout import _context_scores
+from cffg_domains.experiments.axiom_interaction import interaction_batch
+from cffg_domains.experiments.axiom_planning import _candidates, refit
+from cffg_domains.experiments.axiom_rollout import _context_scores
 from cffg.mixed_learning import MixedBatch
 from cffg.rollout_planning import trajectory_key
 

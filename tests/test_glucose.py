@@ -18,7 +18,7 @@ accounting — a harder-cohort benchmark variant is part of the later stage.
 import numpy as np
 import pytest
 
-from cffg.benchmarks.glucose import ADULTS, run_cohort, run_patient
+from cffg_domains.benchmarks.glucose import ADULTS, run_cohort, run_patient
 
 FDA_TIR_BOUND = 0.70
 

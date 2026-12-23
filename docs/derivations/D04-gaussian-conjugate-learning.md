@@ -53,6 +53,10 @@ Missing fields contribute $0$. Softmaxing $L_G + \sum_h L_{\mathrm{cat},h}$ (plu
 
 ### D04.3 Frame-Local Appearance Regression and Spatial Inference
 
+This downstream application lives in the development workspace under
+`cffg_domains.frame_regression` and `cffg_domains.experiments.axiom_spatial`.
+The installed `cffg` wheel provides the general conjugate updates above.
+
 When pixels partly assigned to a slot share an uncertain spatial input $(x, C)$ with $S = C + x x^\top$ and each output channel models coefficients $w \sim \mathcal{N}(m, P^{-1}/\tau)$ with noise precision $\tau \sim \mathrm{Gamma}(a, b)$:
 
 - **Expected pixel log-likelihood (per channel):**

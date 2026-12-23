@@ -17,11 +17,11 @@ import jax
 import numpy as np
 
 from cffg.component_bank_device import to_host
-from cffg.frame_regression import _valid_model
+from cffg_domains.frame_regression import _valid_model
 from cffg.mixed_scoring import _matrix_valid
 from cffg.neural_artifacts import write_artifact
-from cffg.experiments.axiom_planning import SearchSettings
-from cffg.experiments.axiom_reduction_schedule import PERIOD, SAMPLE_COUNT, PAIR_COUNT
+from cffg_domains.experiments.axiom_planning import SearchSettings
+from cffg_domains.experiments.axiom_reduction_schedule import PERIOD, SAMPLE_COUNT, PAIR_COUNT
 
 
 FORMAT = "cffg.axiom.evaluation"

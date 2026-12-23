@@ -88,3 +88,32 @@ def test_todo_notes_name_their_ticket():
         assert tickets.intersection(references) or re.search(r"Ticket:\*?\*? *none", text), (
             f"{note.name}: no ticket reference — file one or state 'Ticket: none yet'"
         )
+
+
+def test_domain_harnesses_stay_outside_the_wheel():
+    import ast
+
+    core = REPO / "src" / "cffg"
+    motifs = {"object_persistence", "contact_causality", "agency"}
+    violations = set()
+    for path in core.rglob("*.py"):
+        relative = path.relative_to(core)
+        if ("benchmarks" in relative.parts or path.stem.lstrip("_").startswith("axiom_")
+                or path.stem in {"frame_regression", "structure_fragments"}):
+            violations.add(relative)
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                modules = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                modules = [node.module or ""]
+            elif isinstance(node, ast.ClassDef) and node.name.endswith(("Env", "Simulator")):
+                violations.add(relative)
+                continue
+            elif isinstance(node, ast.FunctionDef) and node.name in motifs:
+                violations.add(relative)
+                continue
+            else:
+                continue
+            if any(name.split(".")[0] in {"cffg_domains", "simglucose"} for name in modules):
+                violations.add(relative)
+    assert not violations, sorted(violations)

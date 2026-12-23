@@ -15,7 +15,7 @@ from time import perf_counter
 import jax
 import numpy as np
 
-from cffg.axiom_agent import AxiomAgent
+from cffg_domains.axiom_agent import AxiomAgent
 
 
 def sha(data):
@@ -176,8 +176,8 @@ def main():
         else:
             checkout = Path(__file__).resolve().parents[2]
             old_paths = [f"tools/axiom/evaluation_{name}.py" for name in ("actor","checkpoint","planning","reduction")]
-            new_paths = ["src/cffg/axiom_agent.py", "src/cffg/axiom_checkpoint.py", "tools/axiom/checkpoint_cost.py",
-                         "src/cffg/experiments/axiom_cached_plan.py", "src/cffg/experiments/axiom_reduction_schedule.py"]
+            new_paths = ["domains/src/cffg_domains/axiom_agent.py", "domains/src/cffg_domains/axiom_checkpoint.py", "tools/axiom/checkpoint_cost.py",
+                         "domains/src/cffg_domains/experiments/axiom_cached_plan.py", "domains/src/cffg_domains/experiments/axiom_reduction_schedule.py"]
             result = dict(passed=True, platform=platform.platform(), python=sys.version, jax=jax.__version__,
                           numpy=np.__version__, device=str(jax.devices("cpu")[0]), clock="perf_counter",
                           scope="Six balanced warmed orders. Wall includes codec validation and disk I/O. "

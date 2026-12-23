@@ -8,7 +8,7 @@ import jax.numpy as jnp
 
 from cffg.component_bank import ComponentBank
 from cffg.component_bank_device import from_host
-from cffg.experiments.axiom_evidence import release_view
+from cffg_domains.experiments.axiom_evidence import release_view
 from cffg.mixed_learning import MixedBank, MixedBatch, score
 
 

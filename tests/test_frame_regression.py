@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy.special import digamma
 
-from cffg.frame_regression import Frame, Regression, fit_frame, score_pixels
+from cffg_domains.frame_regression import Frame, Regression, fit_frame, score_pixels
 
 
 def example(dtype):

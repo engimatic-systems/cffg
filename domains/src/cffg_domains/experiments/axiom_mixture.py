@@ -17,7 +17,7 @@ import jax.numpy as jnp
 
 from cffg import _compensated, component_bank_device as lifecycle
 from cffg.component_bank import ComponentBank, SlotStatus
-from cffg.experiments.axiom_evidence import release_view
+from cffg_domains.experiments.axiom_evidence import release_view
 from cffg.mixed_learning import MixedBank, MixedBatch, score
 from cffg.mixed_scoring import validate_bank
 from cffg.mixed_state import MixedCarry

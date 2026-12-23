@@ -12,13 +12,13 @@ import pytest
 
 from cffg import component_bank_device
 from cffg.component_bank import ComponentBank
-from cffg.experiments.axiom_interaction import (
+from cffg_domains.experiments.axiom_interaction import (
     InteractionConfig, interaction_batch, learn_interactions, score_context,
 )
-from cffg.experiments.axiom_motion import acquire_motion, initial_motion, observed_state
-from cffg.experiments.axiom_planning import SearchSettings, initial_proposal, plan
-from cffg.experiments.axiom_prediction import ObjectDynamics, predict_objects
-from cffg.experiments.axiom_rollout import (
+from cffg_domains.experiments.axiom_motion import acquire_motion, initial_motion, observed_state
+from cffg_domains.experiments.axiom_planning import SearchSettings, initial_proposal, plan
+from cffg_domains.experiments.axiom_prediction import ObjectDynamics, predict_objects
+from cffg_domains.experiments.axiom_rollout import (
     WorldStatus, _context_scores, freeze_world, predict_scene, rollout_step,
 )
 from cffg.mixed_state import MixedBank

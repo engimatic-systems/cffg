@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from cffg.contingent_search import BranchLookupError, BranchStatus, ContingentSearch, SearchStatus
-from cffg.experiments import behavioral_epistemics as cue
+from cffg_domains.experiments import behavioral_epistemics as cue
 
 
 def enumerate_policies(depth, prior, sensor, transitions, preference):

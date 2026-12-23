@@ -12,15 +12,15 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.experiments.axiom_banks import identity_labels, identity_records, seeded_dormant
-from cffg.experiments.axiom_evidence import initialized_view
-from cffg.experiments.axiom_observation import SceneSettings, initialize_scene, observe_scene, scene_keys
-from cffg.experiments.axiom_planning import SearchSettings, initial_proposal, plan
-from cffg.experiments.axiom_rollout import WorldStatus, freeze_world, rollout_step
+from cffg_domains.experiments.axiom_banks import identity_labels, identity_records, seeded_dormant
+from cffg_domains.experiments.axiom_evidence import initialized_view
+from cffg_domains.experiments.axiom_observation import SceneSettings, initialize_scene, observe_scene, scene_keys
+from cffg_domains.experiments.axiom_planning import SearchSettings, initial_proposal, plan
+from cffg_domains.experiments.axiom_rollout import WorldStatus, freeze_world, rollout_step
 
-from cffg import axiom_checkpoint
-from cffg.experiments import axiom_reduction_schedule as reduction_schedule
-from cffg.experiments.axiom_cached_plan import cached_plan
+from cffg_domains import axiom_checkpoint
+from cffg_domains.experiments import axiom_reduction_schedule as reduction_schedule
+from cffg_domains.experiments.axiom_cached_plan import cached_plan
 
 
 @partial(jax.jit, static_argnames=("color_only",))

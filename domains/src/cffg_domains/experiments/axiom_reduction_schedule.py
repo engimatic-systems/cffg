@@ -10,7 +10,7 @@ from collections import Counter
 import numpy as np
 
 from cffg.component_bank_device import from_host, to_host
-from cffg.experiments.axiom_reduction import ReductionState, reduce_interactions
+from cffg_domains.experiments.axiom_reduction import ReductionState, reduce_interactions
 
 
 PERIOD = 500

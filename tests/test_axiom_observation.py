@@ -7,14 +7,14 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.experiments.axiom_banks import (
+from cffg_domains.experiments.axiom_banks import (
     BankSettings,
     identity_labels,
     identity_records,
     initial_banks,
     seeded_dormant,
 )
-from cffg.experiments.axiom_observation import SceneSettings, initialize_scene, observe_scene
+from cffg_domains.experiments.axiom_observation import SceneSettings, initialize_scene, observe_scene
 
 
 def same(a, b):

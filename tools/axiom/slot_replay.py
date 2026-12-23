@@ -9,7 +9,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.experiments.axiom_slots import (
+from cffg_domains.experiments.axiom_slots import (
     FrameStatus,
     frame_tokens,
     initial_model,
