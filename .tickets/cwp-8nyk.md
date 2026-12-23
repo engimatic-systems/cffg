@@ -1,7 +1,7 @@
 ---
 id: cwp-8nyk
 status: open
-deps: [cwp-zxso, cff-m3xj, cwp-wdcz, cap-uqt0, cwp-ploz]
+deps: [cwp-zxso, cff-m3xj, cwp-wdcz, cap-uqt0, cwp-ploz, cwp-a33l]
 links: [cff-wgf9, cff-4ya5]
 created: 2026-12-23T20:55:21Z
 type: epic
@@ -19,8 +19,8 @@ test.
 
 ## Acceptance Criteria
 
-- Use cwp-ploz to vary a shared sensor and one local one. Trigger a supported
-  contradiction or persistent held-out surprise. Locate the declaration,
+- Use cwp-ploz to vary a shared sensor and one local one. Use cwp-a33l on a
+  contradiction and replay a held-out surprise. Locate the declaration,
   chosen method, affected terms and exact guarantee. Supply an explicit
   candidate edit, including a deliberately wrong edit.
 - Resize a reserved plate, migrate counts and compare candidates from a common

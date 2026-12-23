@@ -25,7 +25,8 @@ and its score without knowing how an arena stores that factor.
   private test builders or opaque closures. Round-trip the ordinary template.
 - On a shared sensor change the observed label from 0 to missing to 1
   on one compiled structure. Explain the switch from two-pass to grouped
-  updates and back. Include an impossible sibling with independent status.
+  updates and back. Check an impossible independent member and distinguish
+  its status from an invalid joint. cwp-a33l owns exact localization.
 - Explain a method lost after a motor update, exact path counts and
   fallback consent. Disallow silent loss of guarantees. Report any available
   approximation, score meaning, and which assumption invalidated a shortcut.

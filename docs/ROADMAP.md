@@ -102,6 +102,7 @@ additional consumer of the same public data.
 | Work | Start or dependency | Proof |
 |---|---|---|
 | Explain `cap-sflr` (P1) then measure reuse `cap-uqt0` | Start with current models | Change a mask or learner, explain eligibility, compare with a cold rebuild |
+| Diagnose `cwp-a33l` | Ready on exact trees and forests | Distinguish one impossible observation from two incompatible readings and trace the implicated ports |
 | Address and size `cwp-zxso` then Studio `cff-1710` | Host work ready | Nested names, reserve costs, CLI and browser agree on policy status |
 | Edit `cff-m3xj` and predict `cwp-wdcz` | Independent roots | Preserve learned statistics, compare normalized predictions before updates, reject a bad edit atomically |
 | Switched control `cff-831g` and `cwp-029k` (P1) | Independent roots | Change control authority by regime. Check a shared context by conditioning, even if a projected solver converges. |
@@ -183,13 +184,14 @@ behind a separate NetHack survival trial. Neither requires the other to pass.
 |---|---|---|
 | Sparse transitions `cff-16sy` | `cwp-t43s` with `cff-7i74` and `cff-03s5` | Controlled fast steps and slow credit with no dense transition table |
 | Scoped plates `cwp-zxso` | Active slots `cwp-amj9` | Hide, remove and reuse an entity without stale evidence |
-| Exact matching `cdr-x1ei` | Wide matching `cff-cupz` → `cwp-rvvz` | Choose a costly measurement under a joint identity belief |
+| Matching `cdr-x1ei` and preferences `cwp-tw3w` | Wide matching `cff-cupz` + preferences → `cwp-rvvz` | Choose a costly measurement under a joint identity belief |
 | Diagnostics `cff-sq28`, `cpr-k1ou` and time `cap-toqt` | `cap-ttwq` + diagnostics → `cff-464o` | Interrupt without losing evidence or consuming it twice |
 | Edits `cff-m3xj` and `cwp-zxso` | Add `cff-464o` → `cwp-mm2t` | Replace a local graph while retaining global correlations |
 
-Measure local updates on both topologies (`cwp-c3cs`). Add a third arm
-that passes only new evidence across declared ports (`cwp-d5o8`). These
-components communicate. Label them separately from the independent arm.
+After `cap-uqt0` and `cwp-ploz`, measure local updates on both topologies
+(`cwp-c3cs`). After `cwp-184a`, add a third arm that passes only new
+evidence across declared ports (`cwp-d5o8`). These components communicate.
+Label them separately from the independent arm.
 
 ### Parallel Wave 4 paths
 

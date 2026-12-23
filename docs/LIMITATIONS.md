@@ -74,3 +74,7 @@ Always call `result.require_converged()` or inspect `result.status` and `result.
 | `BUDGET_EXHAUSTED` | Ran out of sweeps or particle ESS before converging. | `iteration_budget`, `local_budget`, `functional_budget` |
 | `DIVERGED` | Non-finite value, improper cavity/noise, or failed startup. | `improper_cavity`, `improper_tilt`, `invalid_noise`, `nonfinite_state`, `undefined_objective`, `unrepresentable_sigma_points`, `functional_divergence` |
 | `INFEASIBLE` | Observations or hard constraints leave zero valid assignments. | `empty_support`, `interval_capacity` |
+
+An exact tree can reject contradictory observations with `empty_support` and
+`factor=None`. A disconnected Template still has one joint result. Independent
+calls can succeed separately. See `cwp-a33l` for locating the conflict.

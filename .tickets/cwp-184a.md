@@ -2,7 +2,7 @@
 id: cwp-184a
 status: open
 deps: []
-links: [cap-d9ci, cap-sflr]
+links: [cap-d9ci, cap-sflr, cwp-a33l]
 created: 2026-12-23T20:50:50Z
 type: task
 priority: 1
@@ -31,10 +31,10 @@ their evidence into one model without writing inference code.
   the root, a positive branch observation gives root .82, another branch .756
   and total log 2 nats. Clearing evidence restores .5. Vary link strength and
   cardinality beyond this example.
-- Inject one impossible component. Require source attribution and a truthful
-  global status. A zero joint partition has no normalized posterior. Verify
-  unaffected independent runs and rollback. Include exact zeros, vacuity,
-  f32/f64, memory and compile scaling.
+- Inject one impossible component. Record available attribution and require
+  truthful global status. cwp-a33l owns exact localization. Verify
+  independent runs and rollback. No posterior for an impossible joint.
+  Include exact zeros, vacuity, f32/f64, memory and compile scaling.
 
 ## Design & Guardrails
 
