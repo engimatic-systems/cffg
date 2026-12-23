@@ -304,7 +304,7 @@ def _state_negative_entropy(qs):
     total = jnp.zeros(qs[0][0].shape[0], dtype=qs[0][0].dtype)
     for q, lq in qs:
         total = total + efrules.CATEGORICAL.negative_entropy_from_moments(
-            q, lq, cutoff=0.0
+            q, lq
         )
     return total
 
@@ -979,7 +979,7 @@ def _tm_fixed_stats(log_b):
     # Only exact zeros are omitted from 0*log(0); a fixed numeric threshold
     # would silently erase valid small probabilities in a dtype-dependent way.
     h = -efrules.CATEGORICAL.negative_entropy_from_moments(
-        b, log_b, axis=1, cutoff=0.0
+        b, log_b, axis=1
     )
     return b, h
 

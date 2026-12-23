@@ -132,7 +132,7 @@ def test_dense_or_low_sparsity_stays_in_the_stock_controller(density):
 
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_indexed_floor_and_cutoff_boundary(dtype):
+def test_indexed_floor_and_positive_tail(dtype):
     with jax.enable_x64(dtype is np.float64):
         cards = (8, 8, 3)
         dense = np.full((1, *cards), NEG, dtype=dtype)
@@ -148,8 +148,9 @@ def test_indexed_floor_and_cutoff_boundary(dtype):
         actual = jax.jit(plan.energy)(rows)
         expected = jax.jit(lambda x: energy_transition_mixture(x, dense, cards))(rows)
         np.testing.assert_array_equal(actual, expected)
-        # A rounded probability at the existing atom cutoff must be replayed
-        # before a regrouped normalization could change cutoff membership.
-        probability = 1e-12
-        rows = rows.at[0, 1, 1].set(np.log(probability) - np.log1p(-probability) + 2)
-        assert np.isnan(plan.energy(rows)).all()
+        for probability in (1e-12, 1e-20):
+            rows = rows.at[0, 1, 1].set(np.log(probability) - np.log1p(-probability) + 2)
+            actual = plan.energy(rows)
+            assert actual.item() < 0
+            np.testing.assert_allclose(actual, energy_transition_mixture(rows, dense, cards),
+                                       rtol=16 * np.finfo(dtype).eps, atol=0)

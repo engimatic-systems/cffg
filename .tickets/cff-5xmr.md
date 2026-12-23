@@ -1,6 +1,6 @@
 ---
 id: cff-5xmr
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-21T19:03:37Z
@@ -61,3 +61,9 @@ dtype-dependent epsilon guard.
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`
   (including `Colony` sparse `indexed_transition`), and `single-instance/vmap`;
   `current/legacy checkpoint` is `N/A`.
+
+## Notes
+
+**2026-12-23T06:37:36Z**
+
+The categorical ledger now ignores zero mass and structural zeros only. The sparse transition path shares the same rule. The released AXIOM coupling is unchanged and covered in both precisions. Focused runs passed on ledger, indexed transition and spatial tests. The dashboard suite passed with 3928 passed and 3 skipped. Extraction can proceed.

@@ -6,7 +6,6 @@ import numpy as np
 
 from cffg.compiled import NEG, ConstraintPlan, GroupPlan
 from cffg.execution.parameters import ConstraintParameters
-from cffg.kernel_runtime import discrete_potential
 
 
 def host_log_support(values: np.ndarray) -> np.ndarray:
@@ -40,6 +39,8 @@ def discrete_zero_support(
         return empty(plan.kernel.binding.supported(incoming, params, plan.cards))
     n = len(plan.members)
     # Registered potentials also admit literal log zero.
+    from cffg.kernel_runtime import discrete_potential
+
     potential = discrete_potential(plan, params)
     support = log_support(potential) & ~jnp.isneginf(potential)
     for role, card in enumerate(plan.cards):

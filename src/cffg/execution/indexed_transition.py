@@ -117,14 +117,6 @@ class _IndexedTransition:
         joint = jnp.where(self.joint.present, factor + out + source + selector, -jnp.inf)
         peak = joint.max(axis=-1)
         valid = jnp.all(incoming <= 0) & jnp.all(peak > NEG / 2)
-        # The omitted probabilities underflow. Preserve the ledger's atom
-        # cutoff even if the different reduction lengths round differently.
-        log_partition = logsumexp(joint, axis=-1)
-        log_probability = joint - log_partition[:, None]
-        cutoff = jnp.log(jnp.asarray(efrules._CATEGORICAL_TERM_CUTOFF, joint.dtype))
-        eps = jnp.finfo(joint.dtype).eps
-        error = 8 * eps * (joint.shape[-1] + 1 + jnp.abs(log_partition))
-        valid &= ~jnp.any(jnp.abs(log_probability - cutoff) <= error[:, None])
         return jnp.where(valid, efrules.CATEGORICAL.energy(joint, factor), jnp.nan)
 
     def zero_support(self, incoming):

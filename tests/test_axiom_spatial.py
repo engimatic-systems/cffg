@@ -115,31 +115,34 @@ def test_empty_support_and_undefined_pixel_fail_explicitly():
         np.testing.assert_array_equal(out.positions.mean, pos.mean)
 
 
-def test_released_scalar_precision_couples_two_position_axes():
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_released_scalar_precision_couples_two_position_axes(dtype):
     from cffg.frame_regression import Regression
 
-    eye = jnp.tile(jnp.eye(2), (2, 1, 1))
+    eye = jnp.tile(jnp.eye(2, dtype=dtype), (2, 1, 1))
     model = Regression(
         jnp.pad(eye, ((0, 0), (0, 0), (0, 1))),
-        jnp.tile(1e16 * jnp.eye(3), (2, 1, 1)),
-        jnp.ones((2, 2)),
-        jnp.ones((2, 2)),
+        jnp.tile(1e16 * jnp.eye(3, dtype=dtype), (2, 1, 1)),
+        jnp.ones((2, 2), dtype),
+        jnp.ones((2, 2), dtype),
     )
-    pixels = jnp.array([[0.0, 0.0], [2.0, 0.0]])
+    pixels = jnp.array([[0.0, 0.0], [2.0, 0.0]], dtype)
     prior = Positions(pixels, eye)
     output = infer_slots(
         model,
         pixels,
         prior,
-        Positions(jnp.ones((2, 2)), eye),
-        jnp.ones(2),
+        Positions(jnp.ones((2, 2), dtype), eye),
+        jnp.ones(2, dtype),
         jnp.ones(2, bool),
         sweeps=1,
     )
     assert output.valid
     np.testing.assert_array_equal(output.assignment, 0.5)
     P = 2 * np.eye(2) + 1e-8 * np.ones((2, 2))
-    np.testing.assert_allclose(output.positions.cov[0], np.linalg.inv(P), atol=3e-16)
+    assert output.positions.mean.dtype == output.positions.cov.dtype == dtype
+    tol = 8 * np.finfo(dtype).eps
+    np.testing.assert_allclose(output.positions.cov[0], np.linalg.inv(P), rtol=tol, atol=0)
     np.testing.assert_allclose(
-        output.positions.mean, np.linalg.solve(P, [[1, 3], [0, 0]]).T, rtol=0, atol=5e-16
+        output.positions.mean, np.linalg.solve(P, [[1, 3], [0, 0]]).T, rtol=tol, atol=0
     )
