@@ -1,6 +1,6 @@
 ---
 id: cff-toie
-status: open
+status: in_progress
 deps: [cff-czln, cff-94mg, ct1r-ul0i]
 links: [cdr-d5zu]
 created: 2026-12-14T21:52:30Z
@@ -59,3 +59,9 @@ zero new goal types.
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`,
   `single-instance/vmap` (3-member permuted `Colony` test) and `current/legacy
   checkpoint` compatibility for joint `A` + `C` rolling agents.
+
+## Notes
+
+**2026-12-23T07:00:02Z**
+
+How does a live parent affect the ledger? D01 Prop. 4, Part II (11)–(22), D05 Prop. 4 give the output quotient and node-only entropy terms. Gaussian elimination leaves one risk. With unit parent and noise the probe gives signed precision -0.3 and parent variance 1.75. High confidence for held state coordinates. A fully optimized conditional would require a different D05 input approximation.
