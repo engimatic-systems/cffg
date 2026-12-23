@@ -48,7 +48,9 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
   certification while `INFEASIBLE` requires an independent empty-support proof).
 - **Mean-field support**. After an empty-support stop, each member independently
   propagates Boolean domains from bound data, clamps and live factor potentials.
-  A contradiction proves infeasibility. Otherwise the diagnostic is
+  Hard constraints and compact bindings test each label against the other live
+  domains on every pass. An empty domain or an empty interval intersection
+  proves infeasibility. Otherwise the diagnostic is
   `empty_variational_support`, including when revisiting a collapsed state.
   Surviving domains alone cannot prove feasibility in a loop.
 - **Returned-state undamped verification**: Ordinary host and compiled loops use damped step
