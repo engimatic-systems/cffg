@@ -252,3 +252,21 @@ def test_plate_range_ports_and_invalid_widths():
     t, arrays = interval_model(kind="gaussian_box", bounds=(0., 0.))
     with pytest.raises(ValueError, match="positive width"):
         compile_template(t, arrays=arrays)
+
+
+def test_empty_interval_with_mean_field():
+    from cffg import Engine, RunStatus, compile_template
+    from cffg.core import BlobRef, ConstraintKind, ConstraintSpec, FactorSpec, PortRole, PortSpec, VariableSpec
+
+    template, arrays = _overlapping_intervals()
+    for edge in ("x", "y"):
+        template.variables[edge] = VariableSpec(edge, 2)
+        template.ports[edge] = PortSpec(edge, edge, PortRole.DATA)
+    template.blobs["matrix"] = BlobRef("matrix", "matrix.npy")
+    arrays["matrix"] = np.full((2, 2), .5)
+    template.factors["channel"] = FactorSpec("channel", "matrix_cat", {"in": "x", "out": "y"},
+                                              param_blobs={"matrix": "matrix"})
+    template.constraints.append(ConstraintSpec(ConstraintKind.MEAN_FIELD, "channel"))
+    engine = Engine(compile_template(template, arrays=arrays))
+    state = engine.bind_data(engine.init_state(), {"reading": [-2., -.25], "x": 1, "y": 1})
+    assert engine.run(state, 20).status is RunStatus.INFEASIBLE

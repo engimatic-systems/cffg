@@ -26,3 +26,7 @@ Use the satisfiable graph in tests/test_csp.py and a true contradiction under bo
 **2026-12-23T06:55:42Z**
 
 A failed member now checks committed domains and live model support independently before reporting infeasibility. Otherwise the variational_failure status preserves attribution and allows decimation to continue. The runtime, CSP, registered kernel, iteration, Colony and ownership selection passed (157 tests). Host parity and fresh versus resumed collapse passed in both schedules. Full dashboard validation follows at the stack head.
+
+**2026-12-23T07:45:57Z**
+
+PR #357 review found that locally feasible constraints and compact bindings could hide multi-hop contradictions, and interval intersections lost their proof. Reproduced all six cases, then extended domain propagation through the shared predicates and preserved empty intervals in both result paths. Filtered runs on this branch passed 174 tests including a float32 registered binding in Colony that forbids dense materialization. A surviving fixed point remains inconclusive on loops. Integrated dashboard validation is recorded on the stack tip.
