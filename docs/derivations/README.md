@@ -50,3 +50,4 @@ These derivations evaluate alternative variational parameterizations and documen
 | **D18** | Destination-softmax recurrence & shifted Jensen bound | Research comparison vs. `D8`/`D9` stick-breaking | Global quadratic bound blows up as $K/4$ under label splitting; shifted Jensen distorts strong drives $>200\times$ | [D18-destination-softmax-recurrence.md](D18-destination-softmax-recurrence.md) |
 | **D22** | Prior-corrected recognition | Downstream sensor sites | Bayes update with explicit observation constant | [D22-recognition-sites.md](D22-recognition-sites.md) |
 | **D23** | Mode-preserving Gaussian banks | Downstream JAX filter | Local compression inequality and evidence sign counterexample | [D23-mode-banks.md](D23-mode-banks.md) |
+| **D24** | Mixed route and command search | Downstream Template and Colony | Conditional Gaussian evidence plus application objectives | [D24-mixed-search.md](D24-mixed-search.md) |
