@@ -101,11 +101,20 @@ def _observation_owner(template, endpoints, generator, objective):
     owner = template.factors[candidates[0][0]]
     if owner.param_edges or "matrix" not in owner.param_blobs:
         raise ValueError("requires a fixed observation matrix")
-    if any(owner.param_blobs["matrix"] in s.blobs for s in template.learnables.values()):
-        raise ValueError("a learnable observation matrix requires its own lowering")
-    bead = ConstraintSpec(ConstraintKind.P_SUBSTITUTION, owner.name, (("substituted_role", "out"),))
+    learners = [s for s in template.learnables.values() if owner.param_blobs["matrix"] in s.blobs]
+    if any(s.family != "dirichlet" for s in learners):
+        raise ValueError("a learned categorical sensor requires a Dirichlet owner")
+    detail = (("substituted_role", "out"),)
+    if learners:
+        detail = (("parameter_uncertainty", "dirichlet"), *detail)
+    bead = ConstraintSpec(ConstraintKind.P_SUBSTITUTION, owner.name, detail)
     constraints = [c for c in template.constraints if c.target == owner.name
                    and c.kind is not ConstraintKind.DELTA]
+    if learners and objective == "gfe" and len(constraints) == 1:
+        previous = constraints[0]
+        if previous.kind is ConstraintKind.P_SUBSTITUTION and previous.detail_dict() == {"substituted_role": "out"}:
+            template.constraints[template.constraints.index(previous)] = bead
+            constraints = [bead]
     if constraints and (objective != "gfe" or any(c != bead for c in constraints)):
         raise ValueError(f"existing constraint on {owner.name!r} conflicts with fixed {objective}")
     if objective == "gfe" and not constraints:

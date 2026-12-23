@@ -185,6 +185,11 @@ class Engine:
                         )
                         for plan in arena.mu3_groups
                     },
+                    goal_indices={
+                        plan.name: arena.message_indices(group.goal_count_scatter[plan.rows], plan.cards[0])
+                        for plan in arena.mu3_groups
+                        if (group := groups[plan.gfe_name]).goal_learned
+                    },
                 )
             )
         self.tables = ArenaTables.from_arena(arena)

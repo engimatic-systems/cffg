@@ -249,7 +249,10 @@ def add_gfe_terms(
             current_counts = messages[arena.message_indices(g.goal_count_scatter, ko)]
             alpha = efrules.DIRICHLET.posterior(alpha0, current_counts)
             expected_log_c = dirichlet_expected_log(alpha)
-            abar, hbar = gfe_parameter_stats(params[a_key], learned=g.learned)
+            if g.mu3:
+                abar, hbar = params[g.name + ":Abar"], params[g.name + ":hbar"]
+            else:
+                abar, hbar = gfe_parameter_stats(params[a_key], learned=g.learned)
             result = gfe_goal_structural_stats(
                 log_d, abar, hbar, expected_log_c, components=report is not None
             )

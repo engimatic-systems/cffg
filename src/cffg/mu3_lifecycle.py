@@ -28,6 +28,7 @@ class Mu3PlanView(ImmutableRecord):
     plans: tuple[Mu3Plan, ...]
     moment_groups: tuple[str, ...]
     latent_indices: FrozenMap[str, FrozenArray]
+    goal_indices: FrozenMap[str, FrozenArray]
 
 
 class Mu3StateView(NamedTuple):
@@ -200,7 +201,13 @@ class Mu3Lifecycle:
             log_d = state.messages[np.asarray(self.view.latent_indices[plan.name])]
             old_abar = params[group_name + ":Abar"][rows]
             old_hbar = params[group_name + ":hbar"][rows]
-            logc = params[group_name + ":c"][rows]
+            if plan.name in self.view.goal_indices:
+                message = state.messages[np.asarray(self.view.goal_indices[plan.name])]
+                prior = params.get(group_name + ":c_alpha0")
+                logc = (message if prior is None else
+                        efrules.DIRICHLET.mean_stats_from_concentration(prior[rows] + message, axis=-1))
+            else:
+                logc = params[group_name + ":c"][rows]
             stationary = _functional.execute_functional_stationary(
                 plan, log_d, old_abar, old_hbar, logc
             )

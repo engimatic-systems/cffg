@@ -353,12 +353,6 @@ def _composites(t, psub, parameters):
                 "parameter_uncertainty='dirichlet' and a proper count-array proposal"
             )
             continue
-        if goal_learned and learned:
-            problems.append(
-                f"p_substitution on {fname!r}: simultaneous learned A and learned "
-                "goal c is not yet a registered composite; land each coordinate separately"
-            )
-            continue
         gfe_buckets.setdefault((ko, ki, learned, mu3, goal_learned), []).append(
             (fname, goal.name)
         )
