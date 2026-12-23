@@ -286,6 +286,7 @@ def gaussian_mixture_predictives(
                 state.params[g.name + ":m"],
                 w,
             )
+        entropy = np.asarray(mixg.predictive_entropy(mu_e, predictive))
         for i, name in enumerate(g.members):
             out[name] = {
                 "weight": np.asarray(predictive.weight[i]),
@@ -294,5 +295,7 @@ def gaussian_mixture_predictives(
                 "mean": np.asarray(predictive.mean[i]),
                 "covariance": np.asarray(predictive.covariance[i]),
                 "proper": np.asarray(predictive.proper[i]),
+                **(dict(zip(("entropy", "entropy_lower", "entropy_upper"), entropy[i], strict=True))
+                   if np.isfinite(entropy[i]).all() else {}),
             }
     return out

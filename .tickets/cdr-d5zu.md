@@ -1,6 +1,6 @@
 ---
 id: cdr-d5zu
-status: open
+status: closed
 deps: []
 links: [cff-toie]
 created: 2026-12-17T19:57:30Z
@@ -31,3 +31,13 @@ As a robotics or active-sensing engineer configuring a controller with a disrupt
 - Change-path rows: **New factor or rule family** and **Runtime numerical or status invariant** (`src/cffg/hybrid_gfe.py`, `src/cffg/mixg.py`, `src/cffg/ledger_terms.py`, `docs/derivations/D05-hybrid-gfe-epistemics.md`, `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`).
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`, and `single-instance/vmap` (`Colony`); `current/legacy checkpoint` is `N/A` (template/blob schema unchanged).
 
+
+## Notes
+
+**2026-12-23T06:55:54Z**
+
+Which coefficients and error model apply? Li arXiv:2611.32270v3 §§3.1, 3.4 and Theorem E.1, LogisNormIntegral v0.3.3 inst/certs/minimax_k11.csv. At 22 bracketed extrema the Arb check of float64 coefficients gives max error 1.258440302e-11. CPU JAX 0.10.2 float32 evaluation over 260,046,849 inputs gave max absolute error 0.86 eps for phi(z) - z Phi(-z). High confidence for checked CPU math. Device libm portability needs separate verification.
+
+**2026-12-23T06:59:17Z**
+
+D05 now uses the Li 11-term softplus rule on one or two supported equal-covariance modes. D03 exposes entropy intervals for retained predictive components. General mixtures keep the documented collapse. Quadrature and a real Colony probe confirm the cost decision and p=0.3494165353. The 75 related tests and 9 dedicated tests passed. The rounding allowance assumes the checked CPU math library. The final dashboard follows at stack head.
