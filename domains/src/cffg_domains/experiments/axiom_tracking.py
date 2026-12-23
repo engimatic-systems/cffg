@@ -7,7 +7,7 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from cffg.experiments.axiom_motion import MotionSettings, observed_state
+from cffg_domains.experiments.axiom_motion import MotionSettings, observed_state
 from cffg.mixed_scoring import _array, _matrix_valid
 
 

@@ -5,7 +5,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.benchmarks.scheduling import hmm_chain
+from cffg_domains.benchmarks.scheduling import hmm_chain
 from cffg.colony import Colony
 from cffg.compiled import NEG
 from cffg.compiler import compile_template

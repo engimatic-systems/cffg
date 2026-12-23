@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy.special import digamma, softmax
 
-from cffg.experiments.axiom_slots import (
+from cffg_domains.experiments.axiom_slots import (
     FrameStatus,
     _fit,
     frame_tokens,
@@ -15,9 +15,9 @@ from cffg.experiments.axiom_slots import (
     observe_frame,
     slot_descriptors,
 )
-from cffg.experiments.axiom_spatial import Positions
-from cffg.experiments.axiom_tracking import DecodedSlots
-from cffg.frame_regression import Regression
+from cffg_domains.experiments.axiom_spatial import Positions
+from cffg_domains.experiments.axiom_tracking import DecodedSlots
+from cffg_domains.frame_regression import Regression
 
 
 def same(a, b):

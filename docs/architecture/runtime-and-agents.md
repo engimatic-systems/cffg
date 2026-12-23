@@ -138,7 +138,7 @@ rounding remainders for both cost and cavity sums (v1 restores with zero remaind
 `restore` verifies every supported endpoint against its independently accumulated log mass at
 the joint ledger's dtype-scaled tolerance, including immediately prior to a slow transition.
 
-### AXIOM Agent and Checkpoint Boundary (`cffg.axiom_agent`, `cffg.axiom_checkpoint`)
+### AXIOM Agent and Checkpoint Boundary (`cffg_domains.axiom_agent`, `cffg_domains.axiom_checkpoint`)
 
 `AxiomAgent` manages observed object-slot scenes, tick/key-token-validated pending actions,
 and scheduled model-reduction histories (backing the installed Gameworld tools).

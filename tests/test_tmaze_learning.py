@@ -14,7 +14,7 @@ are not implemented, so q(A) updates come from perception only.
 import numpy as np
 import pytest
 
-from cffg.experiments.tmaze_learning import (
+from cffg_domains.experiments.tmaze_learning import (
     TMazeEnv,
     elog_a,
     initial_counts,

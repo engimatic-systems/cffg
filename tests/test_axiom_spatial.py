@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy.special import digamma, softmax
 
-from cffg.experiments.axiom_spatial import Positions, infer_slots
+from cffg_domains.experiments.axiom_spatial import Positions, infer_slots
 from test_frame_regression import example
 
 
@@ -117,7 +117,7 @@ def test_empty_support_and_undefined_pixel_fail_explicitly():
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_released_scalar_precision_couples_two_position_axes(dtype):
-    from cffg.frame_regression import Regression
+    from cffg_domains.frame_regression import Regression
 
     eye = jnp.tile(jnp.eye(2, dtype=dtype), (2, 1, 1))
     model = Regression(

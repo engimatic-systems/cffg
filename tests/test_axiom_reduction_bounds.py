@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from cffg.experiments._axiom_reduction_scores import Competition, Records, Tables, _fixed_bounds
+from cffg_domains.experiments._axiom_reduction_scores import Competition, Records, Tables, _fixed_bounds
 
 
 def tables(means, constants, dim=1):

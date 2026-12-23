@@ -16,7 +16,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.benchmarks.scheduling import _median_ms, _reference_hmm, hmm_chain
+from cffg_domains.benchmarks.scheduling import _median_ms, _reference_hmm, hmm_chain
 from cffg.compiler import compile_template
 from cffg.engine import Engine, RunStatus
 from cffg.schedule_program import make_propagate

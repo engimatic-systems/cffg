@@ -9,7 +9,7 @@ import jax
 import numpy as np
 from scipy.special import digamma, gammaln
 
-from cffg.experiments.axiom_evidence import release_view
+from cffg_domains.experiments.axiom_evidence import release_view
 
 
 _likelihood_view = jax.jit(release_view)

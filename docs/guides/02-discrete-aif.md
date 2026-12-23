@@ -16,7 +16,7 @@ All builders return `(template, arrays)` with no hidden global state:
 |---|---|---|
 | `build_rollout` | Generic finite-horizon discrete POMDP (`past` data slices + future planning slices) | `gfe`, `map_policy`, `learned_a`, `learned_c`, `mu3`, `epistemic_b`, `learn` |
 | `build_tmaze` | Canonical Part I/II T-maze epistemic cue benchmark | Fixed or learned `A` across trials, `DELTA` policy variant |
-| `build_gridworld` | Corridor navigation with tunable sensor accuracy (`CorridorEnv` companion) | `past`, `steps`, `k`, `acc`, `utility` |
+| `build_gridworld` | Corridor navigation with tunable sensor accuracy (workspace simulator `cffg_domains.corridor.CorridorEnv`) | `past`, `steps`, `k`, `acc`, `utility` |
 | `build_factored_rollout` | Multi-block hidden states (`StateBlockSpec`, `CouplingSpec`, `ObservationSpec`) | Avoids dense $\prod K_i$ transition tables; supports per-block `transition_learnable` & `transition_hazards` |
 
 Runnable scripts: [examples/discrete_rollout.py](../../examples/discrete_rollout.py) · [examples/discrete_agent.py](../../examples/discrete_agent.py).
@@ -98,4 +98,4 @@ agent.observe(action, {"dock": 1})
 | **Two-timescale filtering** | `cffg.hierarchy.Hierarchy.from_tables(..., thickness=K)` | A slow discrete regime governs `K` fast state transitions (`step(reading)`, `preview(reading)`, `save_bundle` / `load_bundle`; [D16](../derivations/D16-two-timescale-filtering.md)). |
 | **Branching policy trees (1–2 readings)** | `cffg.contingent.ContingentPlanner` + `build_contingent_rollout` | Precommit conditional actions (*"buy cue, then go left if cue says left"*) on an exact native tree ([D17](../derivations/D17-contingent-policy-trees.md)). |
 | **Deep causal policy search (up to 6 readings)** | `cffg.contingent_search.ContingentSearch` | Pruned host branch-and-bound (`prune_prob_tol`, `max_nodes`, `replan_from` on unexpanded branches). |
-| **Sampled sequences & RGB object tracking** | `cffg.rollout_planning.sample_action_sequences` / `cffg.axiom_agent.AxiomAgent` | Object-centric slot tracking and sampled rollout search (`propose()`, `observe_applied()`, exact vs. compact checkpoints). |
+| **Sampled sequences & RGB object tracking** | `cffg.rollout_planning.sample_action_sequences` / `cffg_domains.axiom_agent.AxiomAgent` | Object-centric slot tracking and sampled rollout search (`propose()`, `observe_applied()`, exact vs. compact checkpoints). |

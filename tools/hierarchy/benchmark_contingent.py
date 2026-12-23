@@ -17,7 +17,7 @@ from cffg.bundle import save_bundle
 from cffg.contingent import ContingentPlanner
 from cffg.core.serialize import structure_hash
 from cffg.engine import Engine
-from cffg.experiments import behavioral_epistemics as cue
+from cffg_domains.experiments import behavioral_epistemics as cue
 from cffg.models.contingent import build_contingent_rollout
 
 

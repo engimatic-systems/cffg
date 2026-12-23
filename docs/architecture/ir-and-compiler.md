@@ -11,7 +11,7 @@ blueprints (or `IntervalForest` plans for interval-only graphs).
 ## 1. JAX-Free Core IR (`src/cffg/core/`)
 
 Importing `cffg.core` never imports JAX or Equinox. The top-level `cffg` facade resolves
-its public surface—`CorridorEnv`, `Engine`, `RollingAgent`, `RunStatus`,
+its public surface—`Engine`, `RollingAgent`, `RunStatus`,
 `build_gridworld`, `compile_template`, `load_bundle`, `save_bundle`, and `set_params`—lazily
 on first attribute access so template validation and editing stay dependency-light.
 
@@ -25,7 +25,7 @@ on first attribute access so template validation and editing stay dependency-lig
 | Recurrence destination trees (`FactorSpec.recurrence_tree`, `recurrence_owners`) | Schema `1.3` serializes gate IDs, ordered children, destination leaf labels, and a source-by-preorder-gate owner index map (migrating `1.2` trees and earlier decision lists after hash verification). Preorder log-score accumulation and reverse subtree-mass passes use $O(K^2)$ scratch and two `int32` child indices per gate with zero extra message slots or Bethe edge entropies. Parameter banks deduplicate shared named blobs (never by numeric equality) and pool float64 gate statistics by owner. |
 | Goal utilities & model lint (`core/goals.py`, `core/model_lint.py`) | `core/goals.py` translates outcome utilities into fixed categorical parameter blobs without JAX. `core/model_lint.py` audits factor roles, parameter edges, `DATA` ports, and fixed categorical preference scale/support on P-substituted channels (`Engine.run` emits the disabled-`DELTA`-hardening warning once sweep count is resolved). |
 | Atomic graph edits (`core/edits.py`) | `check_edits` validates and `apply_edits` atomically commits typed action sequences (`AddVariable`, `AddFactor`, `RemoveFactor`, `RemoveVariable`, `ReplaceFactor`, `AddConstraint`, `RemoveConstraint`, `DeclarePort`, `RemovePort`, `AddBlob`, `RebindBlobPath`, `SetPlateDims`), serialized via `bundle_to_json` / `bundle_from_json` alongside template-level `compose`. |
-| Structure proposals & fragments (`cffg.structure_proposals`, `structure_operators.py`, `cffg.structure_fragments`) | Replays ordered edit bundles and typed-port compositions with scoped factor arrays. Candidate IDs hash the full recipe; relocatable blob digests cover named shapes, dtypes, and exact C-order bytes (requiring explicit values for added/rebound blobs). Operators resize hidden selectors alongside paired categorical/Gaussian emissions and retire orphaned priors/blobs. Fragment `.npz` archives bundle a `Template`, observation meanings, re-verified ports, sorted numbered blobs, and exogenous contact/agency metadata. |
+| Structure proposals & fragments (`cffg.structure_proposals`, `structure_operators.py`, `cffg_domains.structure_fragments`) | Replays ordered edit bundles and typed-port compositions with scoped factor arrays. Candidate IDs hash the full recipe; relocatable blob digests cover named shapes, dtypes, and exact C-order bytes (requiring explicit values for added/rebound blobs). Operators resize hidden selectors alongside paired categorical/Gaussian emissions and retire orphaned priors/blobs. Fragment `.npz` archives bundle a `Template`, observation meanings, re-verified ports, sorted numbered blobs, and exogenous contact/agency metadata. |
 
 ## 2. Serialization, Initializers, and Portable Bundles
 

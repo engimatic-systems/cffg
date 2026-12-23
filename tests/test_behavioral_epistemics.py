@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from cffg.engine import RunStatus
-from cffg.experiments.behavioral_epistemics import (
+from cffg_domains.experiments.behavioral_epistemics import (
     CHECK_CUE,
     CHECK_DISTRACTOR,
     CUE,

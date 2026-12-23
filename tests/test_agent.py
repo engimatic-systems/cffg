@@ -4,11 +4,14 @@ import functools
 
 import jax
 import numpy as np
+
 import pytest
+
+from cffg_domains.corridor import CorridorEnv
 
 from cffg.agent import RollingAgent
 from cffg.compiler import NEG, _log_of
-from cffg.models.gridworld import RIGHT, STAY, CorridorEnv, build_gridworld
+from cffg.models.gridworld import RIGHT, STAY, build_gridworld
 
 K = 6
 builder = functools.partial(build_gridworld, k=K)

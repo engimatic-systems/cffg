@@ -11,8 +11,8 @@ import jax.numpy as jnp
 import numpy as np
 from scipy.special import digamma
 
-from cffg.experiments.axiom_spatial import Positions, infer_slots
-from cffg.frame_regression import Frame, Regression, fit_frame, score_pixels
+from cffg_domains.experiments.axiom_spatial import Positions, infer_slots
+from cffg_domains.frame_regression import Frame, Regression, fit_frame, score_pixels
 
 
 def run(archive):

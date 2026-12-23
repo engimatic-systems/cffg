@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy.special import digamma
 
-from cffg.experiments.axiom_evidence import initialized_view, release_minima, release_view, sampling_view
+from cffg_domains.experiments.axiom_evidence import initialized_view, release_minima, release_view, sampling_view
 from cffg.mixed_learning import MixedBank, MixedBatch, score
 
 

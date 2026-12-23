@@ -7,7 +7,7 @@ import pytest
 
 from cffg import RollingAgent, RunStatus
 from cffg.action_selection import choose_map_action
-from cffg.experiments import behavioral_epistemics as behavior
+from cffg_domains.experiments import behavioral_epistemics as behavior
 from cffg.models.rollout import build_rollout
 
 

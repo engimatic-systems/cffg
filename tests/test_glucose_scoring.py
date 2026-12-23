@@ -2,7 +2,7 @@
 
 import pytest
 
-from cffg.benchmarks.glucose_scoring import (
+from cffg_domains.benchmarks.glucose_scoring import (
     GlucoseCounts, Interval, RecordedEpisode, TerminalStop, score_recorded_episodes,
 )
 

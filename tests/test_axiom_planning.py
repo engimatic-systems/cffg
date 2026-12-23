@@ -8,8 +8,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.experiments.axiom_planning import SearchSettings, initial_proposal, plan, refit
-from cffg.experiments.axiom_prediction import ObjectDynamics, predict_objects
+from cffg_domains.experiments.axiom_planning import SearchSettings, initial_proposal, plan, refit
+from cffg_domains.experiments.axiom_prediction import ObjectDynamics, predict_objects
 
 
 def dynamics(dtype):

@@ -1,7 +1,7 @@
 """Compatibility entry point for the frozen Gameworld evaluation factory."""
 
-from cffg.axiom_agent import AxiomAgent, _chunk, _context, _labels, _plan
-from cffg.experiments.axiom_observation import SceneSettings
+from cffg_domains.axiom_agent import AxiomAgent, _chunk, _context, _labels, _plan
+from cffg_domains.experiments.axiom_observation import SceneSettings
 import numpy as np
 
 

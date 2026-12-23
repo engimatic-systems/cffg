@@ -7,21 +7,21 @@ import jax
 import jax.numpy as jnp
 
 from cffg.component_bank_device import DeviceBank
-from cffg.experiments.axiom_banks import (
+from cffg_domains.experiments.axiom_banks import (
     BankSettings,
     identity_labels,
     identity_probabilities,
     identity_records,
     initial_banks,
 )
-from cffg.experiments.axiom_interaction import (
+from cffg_domains.experiments.axiom_interaction import (
     InteractionConfig,
     interaction_batch,
     learn_interactions,
 )
-from cffg.experiments.axiom_mixture import learn_frame
-from cffg.experiments.axiom_motion import MotionBank, acquire_motion, initial_motion
-from cffg.experiments.axiom_slots import (
+from cffg_domains.experiments.axiom_mixture import learn_frame
+from cffg_domains.experiments.axiom_motion import MotionBank, acquire_motion, initial_motion
+from cffg_domains.experiments.axiom_slots import (
     SpatialModel,
     frame_tokens,
     initial_model,
@@ -29,8 +29,8 @@ from cffg.experiments.axiom_slots import (
     observe_frame,
     slot_descriptors,
 )
-from cffg.experiments.axiom_spatial import Positions
-from cffg.experiments.axiom_tracking import (
+from cffg_domains.experiments.axiom_spatial import Positions
+from cffg_domains.experiments.axiom_tracking import (
     DecodedSlots,
     TrackCarry,
     TrackingSettings,

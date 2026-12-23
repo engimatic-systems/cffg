@@ -37,6 +37,7 @@ bench = [
     "dynamax>=1.0.2",
 ]
 dev = [
+    "cffg-domains",
     "pytest>=9.1.1",
     "pytest-xdist>=3.8.0",
     "pyyaml>=6.0.3",
@@ -47,6 +48,7 @@ dev = [
 
 [tool.uv.sources]
 simglucose = { git = "https://github.com/jxx123/simglucose" }
+cffg-domains = { workspace = true }
 
 [tool.pytest.ini_options]
 addopts = "-m 'not slow'"
@@ -57,3 +59,6 @@ filterwarnings = [
 markers = [
     "slow: long-running behavioral, multi-trial, or globalization regression",
 ]
+
+[tool.uv.workspace]
+members = ["domains"]

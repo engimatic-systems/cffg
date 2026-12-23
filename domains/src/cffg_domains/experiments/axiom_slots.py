@@ -6,7 +6,7 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from cffg.experiments.axiom_spatial import (
+from cffg_domains.experiments.axiom_spatial import (
     Positions,
     SpatialReadout,
     _infer_positions,
@@ -14,7 +14,7 @@ from cffg.experiments.axiom_spatial import (
     appearance_frame,
     infer_slots,
 )
-from cffg.frame_regression import Regression, _valid_model, fit_frame
+from cffg_domains.frame_regression import Regression, _valid_model, fit_frame
 
 
 class SpatialModel(NamedTuple):

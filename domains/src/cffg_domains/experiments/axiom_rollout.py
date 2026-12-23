@@ -13,9 +13,9 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg import mixed_scoring
-from cffg.experiments.axiom_evidence import release_view
-from cffg.experiments.axiom_interaction import interaction_batch
-from cffg.experiments.axiom_prediction import ObjectDynamics, ObjectPrediction, predict_objects
+from cffg_domains.experiments.axiom_evidence import release_view
+from cffg_domains.experiments.axiom_interaction import interaction_batch
+from cffg_domains.experiments.axiom_prediction import ObjectDynamics, ObjectPrediction, predict_objects
 from cffg.mixed_state import MixedBank
 
 

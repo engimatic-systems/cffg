@@ -11,12 +11,12 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.experiments import axiom_reduction_schedule as boundary
+from cffg_domains.experiments import axiom_reduction_schedule as boundary
 from cffg.component_bank_device import from_host, to_host
-from cffg.experiments import _axiom_reduction_scores as scoring
-from cffg.experiments.axiom_banks import BankSettings, initial_banks, seeded_dormant
-from cffg.experiments.axiom_mixture import learn_frame
-from cffg.experiments.axiom_reduction import ReductionState, reduce_interactions
+from cffg_domains.experiments import _axiom_reduction_scores as scoring
+from cffg_domains.experiments.axiom_banks import BankSettings, initial_banks, seeded_dormant
+from cffg_domains.experiments.axiom_mixture import learn_frame
+from cffg_domains.experiments.axiom_reduction import ReductionState, reduce_interactions
 from cffg.mixed_learning import MixedBatch
 
 

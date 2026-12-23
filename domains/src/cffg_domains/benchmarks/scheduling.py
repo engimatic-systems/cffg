@@ -22,7 +22,7 @@ timing protocol (median of warm repetitions, block_until_ready), per the
 optional dependency (`uv sync --group bench`); without it the reference
 column reads n/a.
 
-Run:  uv run python -m cffg.benchmarks.scheduling [--reps 20]
+Run:  uv run python -m cffg_domains.benchmarks.scheduling [--reps 20]
 """
 
 from __future__ import annotations

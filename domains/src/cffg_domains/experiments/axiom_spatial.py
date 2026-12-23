@@ -6,7 +6,7 @@ import jax
 import jax.numpy as jnp
 from jax.scipy.linalg import cho_solve
 
-from cffg.frame_regression import Frame, Regression, _dot, _root, score_pixels
+from cffg_domains.frame_regression import Frame, Regression, _dot, _root, score_pixels
 from cffg.mixed_scoring import _array, _dirichlet_log, _matrix_valid
 
 

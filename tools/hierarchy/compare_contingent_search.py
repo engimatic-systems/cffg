@@ -11,7 +11,7 @@ import numpy as np
 
 from cffg.agent import RollingAgent
 from cffg.contingent_search import ContingentSearch
-from cffg.experiments import behavioral_epistemics as cue
+from cffg_domains.experiments import behavioral_epistemics as cue
 
 
 def compare(cue_cost):

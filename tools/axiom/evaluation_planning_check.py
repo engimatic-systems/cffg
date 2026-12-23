@@ -12,9 +12,9 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.experiments.axiom_observation import observe_scene
-from cffg.experiments.axiom_planning import SearchSettings, _candidates, refit
-from cffg.experiments.axiom_rollout import freeze_world, predict_scene
+from cffg_domains.experiments.axiom_observation import observe_scene
+from cffg_domains.experiments.axiom_planning import SearchSettings, _candidates, refit
+from cffg_domains.experiments.axiom_rollout import freeze_world, predict_scene
 from cffg.rollout_planning import sample_action_sequences
 from evaluation_actor import Actor, _chunk, _context, _labels, _plan
 from evaluation_planning import cached_plan
@@ -135,8 +135,8 @@ def acted(reference, output):
             if tick == 5:
                 path = Path(directory) / "checkpoint.npz"
                 sources = hashlib.sha256()
-                from cffg import axiom_agent
-                from cffg.experiments import axiom_cached_plan
+                from cffg_domains import axiom_agent
+                from cffg_domains.experiments import axiom_cached_plan
                 for module in (axiom_agent, axiom_cached_plan):
                     sources.update(Path(module.__file__).read_bytes())
                 metadata = dict(source_sha256=sources.hexdigest(), stage="development",

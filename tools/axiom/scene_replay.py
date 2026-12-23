@@ -14,7 +14,7 @@ import jax.numpy as jnp
 import numpy as np
 import cffg
 
-from cffg.experiments.axiom_observation import SceneSettings, initialize_scene, observe_scene
+from cffg_domains.experiments.axiom_observation import SceneSettings, initialize_scene, observe_scene
 
 
 def reload_tree(state):

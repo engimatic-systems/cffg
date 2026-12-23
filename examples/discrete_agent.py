@@ -11,7 +11,6 @@ from pathlib import Path
 import numpy as np
 
 from cffg import (
-    CorridorEnv,
     Engine,
     RollingAgent,
     build_gridworld,
@@ -59,9 +58,12 @@ def main() -> np.dtype:
             seed=7,
         )
 
-    environment = CorridorEnv(k=2, acc=1.0, seed=11)
+    def first_observation(action):
+        # Start at cell zero. Only a right move reaches cell one.
+        return int(action == 2)
+
     agent = make_agent()
-    first_action = agent.step(environment.step)
+    first_action = agent.step(first_observation)
     checkpoint_path = output_dir / "agent.npz"
     agent.checkpoint(checkpoint_path)
 
