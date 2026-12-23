@@ -24,6 +24,7 @@ from cffg.experiments.hybrid_epistemics import (
     ProbeWorld,
     collapse,
     gfe_hat,
+    gfe_exact_quadrature,
     predictive,
 )
 
@@ -276,7 +277,11 @@ def test_engine_matches_d5_oracle_and_reports_bounds():
         world.g1,
         world.gamma1,
     )
-    np.testing.assert_allclose(diagnostic["gfe_lower_bound"], oracle.total, atol=1e-9)
+    exact = gfe_exact_quadrature(
+        rho, state_means, state_covariances, matrix, offset, noise, world.g1, world.gamma1
+    )
+    assert diagnostic["gfe_lower_bound"] <= exact <= diagnostic["gfe_upper_bound"]
+    np.testing.assert_allclose(diagnostic["gfe"], exact, atol=1e-9, rtol=0)
     np.testing.assert_allclose(
         diagnostic["mi_regime_surrogate"], oracle.mi_regime_hat, atol=1e-9
     )
@@ -285,7 +290,7 @@ def test_engine_matches_d5_oracle_and_reports_bounds():
         oracle.mi_regime_exact_bounds,
         atol=1e-9,
     )
-    assert diagnostic["bound_direction"] == "reported_gfe_lower_bounds_exact"
+    assert diagnostic["bound_direction"] == "two_sided"
     assert diagnostic["status"] == RunStatus.CONVERGED.value
     assert np.isfinite(engine.bfe(result.state))
 

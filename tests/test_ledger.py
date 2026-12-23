@@ -332,7 +332,7 @@ def test_detailed_ledger_includes_specialized_owners(name, kind):
     owners = [e for e in report.entries if e.owner_kind == kind]
     assert owners
     if name == "hybrid_gfe":
-        assert all(e.bound_direction == "reported_gfe_lower_bounds_exact" for e in owners)
+        assert all(e.bound_direction == "see_hybrid_gfe_diagnostics" for e in owners)
 
 
 def test_transition_diagnostic_excludes_downstream_message_energy():

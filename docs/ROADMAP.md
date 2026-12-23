@@ -89,8 +89,7 @@ Targeted capability and certificate extensions grounded in the December 2026 mat
 
 | Ticket | Derivation & Surface | Practical Decision / Modeling Unlock | Status |
 |---|---|---|---|
-| `cdr-d5zu` | **11-Term Gaussian-Softplus Hybrid GFE (`D05`/`D03`)** | Encloses two-regime shared-covariance mixture MI (`arXiv:2611.32270v3`) and local selector solves so costly probes aren't chosen on collapsed-Gaussian optimism | 🚧 Ready |
-| `cdr-9z9j` | **Two-Slope Destination-Softmax VMP (`D18`)** | Eliminates $>200\times$ strong-drive regime erasure across $K$-label, two-slope switching models with nonlinear Price-precision Gaussian updates | 🚧 Blocked on `cdr-d5zu` |
+| `cdr-9z9j` | **Two-Slope Destination-Softmax VMP (`D18`)** | Eliminates $>200\times$ strong-drive regime erasure across $K$-label, two-slope switching models with nonlinear Price-precision Gaussian updates | 🚧 Ready |
 | `cdr-091t` | **Gaussian Propeller Multi-Slope Bound (`D18`)** | Linear-growth convex upper bound (`lean/docs/096.md`, `arXiv:2610.32158`) certifying $\ge 3$-slope switching source decisions where shifted Jensen stalls | 🚧 Ready |
 | `cdr-k4ny` | **Cholesky + QMC Box Moments & Entropy (`D15`)** | Error-budgeted single-pass conditioned covariance & truncated entropy (`10.1007/s00180-026-01794-8`) qualified across 15-command CSTR reactor windows | 🚧 Ready |
 | `cdr-filg` | **Loopy Pairwise-Exclusion Odds Bracket (`H1`)** | BP-free Lee–Seo independence-polynomial + clique-cover probability certificates (`arXiv:2602.02450v2`) for loopy binary conflict scheduling | 🚧 Ready |

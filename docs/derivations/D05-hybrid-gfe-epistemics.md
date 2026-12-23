@@ -5,8 +5,8 @@
 | Field | Summary |
 | :--- | :--- |
 | **Target Factor / Solver** | Hybrid P-substituted observation composite (`src/cffg/hybrid_gfe.py`): $f(x \mid z, s) = \mathcal{N}(x; A_s z + b_s, V_s)$ facing an absorbed Gaussian goal $\tilde{p}(x) = \mathcal{N}(g, \Gamma)$. |
-| **Approximation / Exactness** | Exact per-regime state information $I(x; z \mid s)$ and exact quadratic goal cross-entropy $C(q_w, \tilde{p})$; moment-matched collapse surrogate $\hat{H} = \mathcal{N}H(\bar{P})$ for predictive mixture entropy $H[q_w]$. |
-| **Bound Direction** | Reported GFE is an **optimistic lower bound** ($\hat{G} \le G$) because $\hat{H} \ge H[q_w]$ overstates regime mutual information ($0 \le I(x; s) \le \hat{I}(x; s)$, tight iff components coincide; exact channel satisfies $I(x; s) \le H(\rho) \le \log K$). |
+| **Approximation / Exactness** | Exact conditional state information and quadratic risk. Shared-covariance binary information uses the softplus enclosure below. Other mixtures use Gaussian collapse. |
+| **Bound Direction** | Two-sided at fixed components for the binary rule. The general collapse gives an optimistic lower bound on local GFE. |
 | **Code & Test Anchors** | `src/cffg/hybrid_gfe.py`, `src/cffg/experiments/hybrid_epistemics.py`, `tests/test_hybrid_epistemics.py` |
 
 ## Plain-English Intuition
@@ -19,7 +19,7 @@ Continuous active exploration emerges as soon as uncertainty or control enters *
 2. **Conditional state epistemics $\sum_s \rho_s I(x; z \mid s)$:** Exact closed-form log-determinant ratios pricing continuous sensor precision within each regime (reducing to a policy-independent constant in the $K = 1$ additive-LGSSM limit).
 3. **Pragmatic goal cross-entropy $C(q_w, \tilde{p})$:** Exact closed-form quadratic risk plus variance penalty against the Gaussian goal $\mathcal{N}(g, \Gamma)$.
 
-Unlike transition curiosity ([D01](D01-dynamics-curiosity.md)), $x$ is the observed variable itself, so there is **no data-processing gap**. The sole approximation is scoring the non-elementary differential entropy $H[q_w]$ of the Gaussian predictive mixture via the moment-matched collapsed Gaussian $\mathcal{N}(\bar{\bar{x}}, \bar{P})$. Because a Gaussian maximizes entropy for given second moments, $\hat{I}(x; s) \ge I(x; s)$ and $\hat{G} \le G$ (optimistic lower bound), becoming exact ($0 = 0$) whenever regime predictions coincide.
+Unlike transition curiosity ([D01](D01-dynamics-curiosity.md)), $x$ is the observed variable itself, so there is **no data-processing gap**. The general fallback is scoring the non-elementary differential entropy $H[q_w]$ of the Gaussian predictive mixture via the moment-matched collapsed Gaussian $\mathcal{N}(\bar{\bar{x}}, \bar{P})$. Because a Gaussian maximizes entropy for given second moments, $\hat{I}(x; s) \ge I(x; s)$ and $\hat{G} \le G$ (optimistic lower bound), becoming exact ($0 = 0$) whenever regime predictions coincide.
 
 ## Formal Derivation & Update Rules
 
@@ -74,6 +74,52 @@ $$\frac{\partial \hat{H}}{\partial \rho_s} = \frac{1}{2}\mathrm{tr}\!\Big(\bar{P
 - **Outgoing selector message:** $\mu_{\to\mathrm{sel}}(s) = r_s(\bar{\rho})$ (dropping own incoming $\mu_e$).
 - **Node GFE ledger:** $\hat{G}(\bar{\rho})$ evaluated directly from Proposition 1 with $\hat{H}$ (never the stationary Lagrangian value, which includes $-\bar{\rho}^\top \mu_e$).
 - **Exterior vs. interior $x$-edge:** In the exterior absorbed-goal composite, $x$ terminates at $\tilde{p}(x)$; an interior variant facing downstream $\mu_{\mathrm{down}}$ would send the collapsed Gaussian cavity $\mathrm{collapse}(q_w) \oslash \mu_{\mathrm{down}}$ in information form.
+
+#### Binary shared-covariance information
+
+For two supported components let $d^2=(m_1-m_2)^T P^{-1}(m_1-m_2)$
+and $l=\log(\rho_1/\rho_2)$. Whitening reduces the competitor log ratio
+under each component to a Gaussian with mean $\mp l-d^2/2$ and variance
+$d^2$. Thus $D_i=\mathrm{KL}(f_i\Vert q_w)=-\log\rho_i-B_i$,
+$I=\sum_i\rho_i D_i$, and $H(q_w)=H(N(0,P))+I$.
+A single live component has zero information. The implementation checks
+$\|L^{-1}(P_2-P_1)L^{-T}\|_\infty\le8\epsilon$ with $LL^T=P_1$.
+The enclosure concerns the resulting common-covariance model at fixed moments.
+
+[Li §3](https://arxiv.org/pdf/2611.32270v3) gives the positive mixture
+$\sum_i w_i\Phi(s_i t)$ with uniform sigmoid error $\delta=1.26\,10^{-11}$
+([coefficients](https://github.com/li-ruijie/LogisNormIntegral/tree/v0.3.3/inst/certs)).
+Integrate from zero, anchor at $\log 2$, then average over $T\sim N(\mu,v)$.
+With $r_i=\sqrt{v+s_i^{-2}}$, $z_i=|\mu|/r_i$ this yields
+
+$$B=\mu_++\log2-\phi(0)\sum_i w_i/s_i+
+\sum_i w_i r_i[\phi(z_i)-z_i\Phi(-z_i)].$$
+
+The error is at most $\delta E|T|\le\delta\sqrt{\mu^2+v}$.
+Differentiating gives $B_\mu=\sum_i w_i\Phi(\mu/r_i)$ and
+$B_{\mu\mu}=2B_v=\sum_i w_i\phi(\mu/r_i)/r_i$. At zero variance use
+ordinary softplus and its derivatives directly.
+
+For $F(z)=\phi(z)-z\Phi(-z)$, $|zF'|\le\phi(0)$ and
+$\partial_r(rF)=\phi(z)$. A CPU check against SciPy over float32 values
+from $2^{-27}$ through 16 gave maximum absolute error below $0.86\epsilon$
+in $F$. Smaller arguments have negligible variation and larger tails are
+below float32 range. Allowing $2\epsilon$ absolute error in $F$,
+$4\epsilon$ relative error in $r$, the rounded coefficients, products and
+eleven summands with $\sum w_i r_i\le\sqrt v+1.738$ gives the conservative
+allowance $16\epsilon(2+\sqrt v+\mu_+)$. This assumes CPU special-function
+accuracy, without a guarantee for other device libraries.
+
+Include the recipient's prior odds only in the stationarity equation.
+For effective cost difference $\Delta c$ (including negative incoming odds),
+$R=2l+\Delta c+B_1-B_2$. Its derivative in $l$ lies in $[1,2]$ by
+monotonicity and reflection. Newton steps stay between $-\Delta c$ and
+$-\Delta c/2$ with bisection fallback. Since $d l/dp\ge4$, the absolute
+residual plus both error radii divided by four bounds probability error.
+The outgoing odds subtract incoming odds. The ledger uses $-I$ without
+the incoming odds. Compare cost against both information endpoints, leaving
+overlap unresolved. At $d=4$ and equal weights $I=0.63272019$ nats, so the
+0.66-nat probe loses by 0.02728 nats.
 
 ### D05.3 LGSSM Policy Independence and Parameter Novelty
 

@@ -142,7 +142,7 @@ def hybrid_gfe_energy(arena, messages, g_eta, g_lam, params, report=None):
                 *common,
             )
         total = total + sum_nodes(group, values, report, kind="hybrid_gfe",
-                                  direction="reported_gfe_lower_bounds_exact")
+                                  direction="see_hybrid_gfe_diagnostics")
     return total
 
 

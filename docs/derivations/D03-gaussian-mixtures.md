@@ -137,6 +137,13 @@ $F_a$ is exact for the held labelled-mixture belief. Were node beliefs fixed wit
 
 ---
 
+For the retained predictive components, `gaussian_mixture_predictives`
+exposes `entropy`, `entropy_lower` and `entropy_upper` on the shared-covariance
+binary face. Conditioning on the label gives $H(Y)=\sum_s \rho_s H(Y|s)+I(Y;s)$,
+using the Gaussian log-ratio integral in [D05](D05-hybrid-gfe-epistemics.md).
+The ordinary Gaussian edge still corrects the entropy of its projected
+belief. The readout cannot recover earlier discarded mixture histories.
+
 ### D03.3 Partial-Goal Rank Deficiency
 
 When a 2D state $x = (\text{pos}, \text{vel})^\top$ evolves under $x' \sim \mathcal{N}(A x + b_s, Q)$ ($s \in \{0, 1, 2\}$) and goals observe only scalar position $g \sim \mathcal{N}(C x' + d, R)$ with $C = (1, 0)$, integrating out $x'$ gives a rank-1 backward likelihood $\mathcal{N}(g; h x + C b_s + d, S)$ along $h = C A$ with $S = R + C Q C^\top$. Projecting on the common row $h$ preserves that likelihood for earlier decisions.

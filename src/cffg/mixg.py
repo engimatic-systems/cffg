@@ -94,6 +94,23 @@ class MixturePredictive(NamedTuple):
     proper: jax.Array
 
 
+@jax.jit
+@jax.vmap
+def predictive_entropy(log_weights, predictive):
+    """D03 entropy interval for retained components, before Gaussian projection."""
+    from cffg.gaussian_softplus import information, shared_pair
+
+    pair = shared_pair(_selector_support(log_weights), predictive.component_mean,
+                       predictive.component_covariance)
+    i, j = pair.indices
+    info = information(log_weights[i] - log_weights[j], pair.distance2)
+    covariance = predictive.component_covariance
+    h = 0.5 * (gauss._pd_logdet(covariance) + covariance.shape[-1] * (1 + jnp.log(2 * jnp.pi)))
+    base = predictive.weight @ h
+    valid = pair.eligible & predictive.proper
+    return jnp.where(valid, base + jnp.where(pair.single, 0., jnp.asarray(info)), jnp.nan)
+
+
 class CollapseResult(NamedTuple):
     """Checked moment projection; invalid outputs are nonfinite, never a ridge."""
 

@@ -222,12 +222,16 @@ def test_mixture_output_default_absorbs_one_normalized_goal(tmp_path, linear):
     assert group.members == (owner,) and len(group.goal_members) == 1
     diagnostic = engine.hybrid_gfe_diagnostics(state)[owner]
     risk = (log(2 * pi * target_var) + predictive_var / target_var) / 2
-    lower_bound = risk - .5 * log(predictive_var / .4)
+    from cffg.experiments.hybrid_epistemics import Predictive, entropy_quadrature
+
+    prediction = Predictive(np.full(2, .5), np.array([[-1.], [1.]]),
+                            np.full((2, 1, 1), predictive_var - 1))
+    expected = risk - entropy_quadrature(prediction) + .5 * (1 + log(2 * pi * .4))
     np.testing.assert_allclose(diagnostic["rho"], [.5, .5], atol=1e-10)
     np.testing.assert_allclose(diagnostic["goal_risk"], risk, atol=1e-10)
     input_entropy = log(2) + ((1 + log(pi)) / 2 if linear else 0)
-    np.testing.assert_allclose(diagnostic["gfe_lower_bound"], lower_bound - input_entropy, atol=1e-10)
-    np.testing.assert_allclose(engine.bfe(state), lower_bound, atol=1e-10)
+    np.testing.assert_allclose(diagnostic["gfe"], expected - input_entropy, atol=1e-9, rtol=0)
+    np.testing.assert_allclose(engine.bfe(state), expected, atol=1e-9, rtol=0)
 
 
 def test_pooling_exactly_resolves_a_weak_distant_target_and_opposing_targets():

@@ -3,9 +3,8 @@
 The composite implements DERIVATIONS.md D5. A discrete selector carries the
 epistemic coordinate, Gaussian state messages retain the D3 assumed-density
 rules, and the substituted output is represented by its moment-matched
-Gaussian. The only approximation is the collapsed-mixture entropy: it upper
-bounds the true mixture entropy, so the reported node-local GFE lower-bounds
-the exact substituted objective.
+Gaussian. Up to two live components of common covariance use the D05
+softplus enclosure. Other mixtures use the optimistic entropy collapse.
 """
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ import jax
 import jax.numpy as jnp
 from jax.scipy.special import logsumexp
 
-from cffg import gauss
+from cffg import gauss, gaussian_softplus as binary, mixg
 from cffg.compiled import NEG
 from cffg.rules import (
     GfeSolveResult,
@@ -40,6 +39,11 @@ class HybridGfeDiagnostics(NamedTuple):
     h_regime: jax.Array
     h_state: jax.Array
     goal_risk: jax.Array
+    enclosed: jax.Array
+    mi_regime: jax.Array
+    mi_lower: jax.Array
+    mi_upper: jax.Array
+    probability_error: jax.Array
     residual: jax.Array
     status: jax.Array
 
@@ -447,30 +451,30 @@ def _evaluate(
     *,
     include_bounds=False,
 ):
-    costs = _goal_costs(
-        component_means,
-        component_covariances,
-        goal_mean,
-        goal_precision,
+    live, active = mixg._active_components(
+        log_incoming, component_means, component_covariances, emission_entropies, state_entropies
     )
-    solved = _solve(
-        component_means,
-        component_covariances,
-        emission_entropies,
-        state_entropies,
-        costs,
-        log_incoming,
+    component_means, component_covariances, emission_entropies, state_entropies = active
+    proper &= jnp.any(live) & jnp.all(~live | jnp.isfinite(log_incoming))
+    costs = _goal_costs(component_means, component_covariances, goal_mean, goal_precision)
+    pair = binary.shared_pair(live, component_means, component_covariances)
+
+    def binary_solution(_):
+        predictive_h = jax.vmap(_entropy_covariance)(component_covariances)
+        adjusted = costs + emission_entropies - state_entropies - predictive_h
+        return binary.solve_pair(pair, log_incoming, adjusted)
+
+    def general_solution(_):
+        incoming = jnp.where(live, log_incoming, NEG)
+        solved = _solve(*active, costs, incoming)
+        selector = jax.nn.log_softmax(_log_potential(solved.solution, *active, costs))
+        zero = jnp.zeros_like(solved.residual)
+        return (solved.solution, selector, solved.residual, solved.status,
+                binary.Information(zero, zero, zero), zero)
+
+    rho, selector, residual, status, info, error = jax.lax.cond(
+        pair.eligible, binary_solution, general_solution, operand=None
     )
-    rho = solved.solution
-    potential = _log_potential(
-        rho,
-        component_means,
-        component_covariances,
-        emission_entropies,
-        state_entropies,
-        costs,
-    )
-    selector = jax.nn.log_softmax(potential)
     out_mean, out_covariance = _collapse(
         rho, component_means, component_covariances
     )
@@ -486,6 +490,11 @@ def _evaluate(
         goal_precision,
         include_bounds=include_bounds,
     )
+    total, surrogate, lower, upper, *_ = terms
+    mi = jnp.where(pair.eligible, info.value, surrogate)
+    terms = (total + (surrogate - mi), *terms[1:], pair.eligible, mi,
+             jnp.where(pair.eligible, info.lower, lower),
+             jnp.where(pair.eligible, info.upper, upper), error)
     finite = (
         proper
         & gauss._pd_ok(goal_precision)
@@ -495,8 +504,8 @@ def _evaluate(
         & jnp.all(jnp.isfinite(out_precision))
         & jnp.all(jnp.isfinite(jnp.asarray(terms)))
     )
-    status = jnp.where(finite, solved.status, 2)
-    residual = jnp.where(finite, solved.residual, jnp.inf)
+    status = jnp.where(finite, status, 2)
+    residual = jnp.where(finite, residual, jnp.inf)
     terms = (
         jnp.where(finite, terms[0], jnp.inf),
         *terms[1:],

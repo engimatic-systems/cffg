@@ -49,10 +49,20 @@ def hybrid_gfe_diagnostics(
             )
         for row, member in enumerate(group.members):
             code = int(np.asarray(diagnostics.status[row]))
+            enclosed = bool(diagnostics.enclosed[row])
+            mi = float(diagnostics.mi_regime[row])
+            total = float(diagnostics.total[row])
+            lower, upper = float(diagnostics.mi_lower[row]), float(diagnostics.mi_upper[row])
             output[member] = {
                 "goal_factor": group.goal_members[row],
                 "rho": np.asarray(diagnostics.rho[row]),
-                "gfe_lower_bound": float(diagnostics.total[row]),
+                "gfe": total,
+                "gfe_lower_bound": total + (mi - upper),
+                "gfe_upper_bound": total + (mi - lower),
+                "mi_regime": mi,
+                "mi_regime_lower": lower,
+                "mi_regime_upper": upper,
+                "selector_probability_error": float(diagnostics.probability_error[row]) if enclosed else None,
                 "mi_regime_surrogate": float(diagnostics.mi_regime_surrogate[row]),
                 "mi_regime_exact_lower": float(diagnostics.mi_regime_lower[row]),
                 "mi_regime_exact_upper": float(diagnostics.mi_regime_upper[row]),
@@ -68,6 +78,6 @@ def hybrid_gfe_diagnostics(
                     if code == 1
                     else RunStatus.DIVERGED.value
                 ),
-                "bound_direction": "reported_gfe_lower_bounds_exact",
+                "bound_direction": "two_sided" if enclosed else "reported_gfe_lower_bounds_exact",
             }
     return output
