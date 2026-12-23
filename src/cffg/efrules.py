@@ -37,6 +37,7 @@ import jax.numpy as jnp
 from jax.scipy.special import digamma, gammaln
 
 from cffg._cavities import sum_other_legs
+from cffg.execution.support import log_support
 
 
 @dataclass(frozen=True)
@@ -138,7 +139,6 @@ BETA = JEFFamily(
 JFAMILIES = {f.name: f for f in (GAMMA, BETA)}
 
 _INF = jnp.inf
-_CATEGORICAL_TERM_CUTOFF = 1e-12
 LOG2PI = 1.8378770664093453
 
 
@@ -175,15 +175,9 @@ class JCategoricalFamily(JNaturalParameterFamily):
         probability,
         log_probability,
         axis=-1,
-        cutoff=_CATEGORICAL_TERM_CUTOFF,
     ):
-        # Preserve the legacy ledger's insignificant-term cutoff exactly. It
-        # is not a probability floor and does not create support.
-        return jnp.where(
-            probability > cutoff,
-            probability * log_probability,
-            0.0,
-        ).sum(axis=axis)
+        live = (probability > 0) & log_support(log_probability)
+        return (probability * jnp.where(live, log_probability, 0)).sum(axis=axis)
 
     def negative_entropy(self, eta, axis=-1):
         probability, log_probability = self.moments(eta, axis=axis)
@@ -207,13 +201,12 @@ class JCategoricalFamily(JNaturalParameterFamily):
         members = log_belief_un.shape[0]
         log_belief = log_belief_un.reshape(members, -1)
         log_factor = log_factor.reshape(members, -1)
-        log_belief = self.normalize(log_belief)
+        supported = log_support(log_belief) & ~jnp.isneginf(log_belief)
+        log_belief = self.normalize(jnp.where(supported, log_belief, -jnp.inf))
         probability = jnp.exp(log_belief)
-        return jnp.where(
-            probability > _CATEGORICAL_TERM_CUTOFF,
-            probability * (log_belief - log_factor),
-            0.0,
-        ).sum(axis=-1)
+        live = supported & (probability > 0)
+        difference = jnp.where(live, log_belief, 0) - jnp.where(live, log_factor, 0)
+        return jnp.where(supported.any(axis=-1), (probability * difference).sum(axis=-1), jnp.inf)
 
     def is_proper(self, eta, axis=-1):
         return jnp.isfinite(self.log_partition(eta, axis=axis))

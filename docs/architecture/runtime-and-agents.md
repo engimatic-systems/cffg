@@ -166,7 +166,7 @@ changes spawn distinct cached engines; `tests/test_colony*.py`):
 
 | Instance class | `Colony` execution path |
 |---|---|
-| Ordinary iterative (flood / colored / non-GFE mixed) | Grouped by `(plan, State pytree, array shapes, dtypes)` and vectorized via `jax.vmap` with per-member convergence freeze latches and host trace truncation (`tools/benchmark_ordinary_iteration.py`). On CPU fixed-sweep flooding with $\ge 8$ members sharing a large built-in transition table, indexes supported atoms directly with underflow range guards and dense replay fallback near the per-atom cutoff (`tools/probe_sparse_transition.py`). |
+| Ordinary iterative (flood / colored / non-GFE mixed) | Grouped by `(plan, State pytree, array shapes, dtypes)` and vectorized via `jax.vmap` with per-member convergence freeze latches and host trace truncation (`tools/benchmark_ordinary_iteration.py`). On CPU fixed-sweep flooding with $\ge 8$ members sharing a large built-in transition table, indexes supported atoms directly with underflow range guards and dense replay outside the validated range (`tools/probe_sparse_transition.py`). |
 | Exact `two_pass` | Dispatches per-instance `Engine.run` propagation and certification while isolating failed members (`tests/test_exact_colony.py`). |
 | Mixed GFE & stochastic `mu3` | Shares compiled trust kernels across instances (`compiled_trust_region` batches deterministic fixed-chart phases; host controllers manage per-instance trust radii, active supports, and explicit `mu3` PRNG cursors). |
 

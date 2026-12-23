@@ -461,3 +461,36 @@ def test_transition_selector_and_equality_attribution():
     state = engine.init_state()
     assert engine.score_assignment(state, dict(x=0, y=1, u=0)).rejected_factors == ("tm",)
     assert engine.score_assignment(state, dict(x=0, y=1, u=1)).energy == 0
+
+
+@pytest.mark.parametrize("schedule", ["auto", "flood"])
+def test_tree_partition_keeps_positive_tail(schedule):
+    tail = np.geomspace(1e-20, 1e-12, 198)
+    p = np.r_[1 - tail.sum(), tail, 0.]
+    q = np.r_[.5, np.full(198, .5 / 198), 0.]
+    model = Template(
+        "sparse_tree", variables={"x": VariableSpec("x", len(p))},
+        factors={k: FactorSpec(k, "categorical", {"out": "x"}, param_blobs={"statistic": k})
+                 for k in ("p", "q")},
+        blobs={k: BlobRef(k, k + ".npy") for k in ("p", "q")},
+    )
+    engine = Engine(compile_template(model, arrays={"p": p, "q": q}), schedule=schedule)
+    state = engine.run(engine.init_state(), 10, tol=1e-10).require_converged()
+    np.testing.assert_allclose(engine.bfe(state), -np.log(p @ q), rtol=32 * np.finfo(float).eps)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_categorical_entropy_vacuous_and_sparse(dtype):
+    from cffg.compiled import NEG
+    from cffg.efrules import CATEGORICAL
+
+    tail = np.geomspace(1e-20, 1e-12, 197).astype(dtype)
+    logs = jnp.array([0, *np.log(tail), NEG, -np.inf], dtype)
+    eta = jnp.stack([logs, jnp.zeros_like(logs)] * 100)
+    tol = 16 * np.finfo(dtype).eps
+    for entropy in (CATEGORICAL.entropy, jax.jit(jax.vmap(CATEGORICAL.entropy))):
+        result = entropy(eta)
+        np.testing.assert_allclose(result[1::2], np.log(200), rtol=tol)
+        p, lp = CATEGORICAL.moments(logs)
+        reference = -(np.asarray(p[:-2], float) @ np.asarray(lp[:-2], float))
+        np.testing.assert_allclose(result[::2], reference, rtol=tol, atol=4 * np.finfo(float).eps)
