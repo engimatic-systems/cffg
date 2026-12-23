@@ -743,3 +743,44 @@ def test_registered_assignment_support_uses_live_potential(registered):
     score = engine.score_assignment(state, {"spin": 1, "color": 2})
     assert score.energy == np.inf and score.rejected_factors == ("interaction",)
     assert np.isfinite(engine.score_assignment(state, {"spin": 0, "color": 2}).energy)
+
+
+@pytest.mark.parametrize("schedule", ["auto", "flood"])
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_variational_failure_is_member_local(registered, schedule, dtype):
+    from cffg.colony import Colony
+    from cffg import csp
+
+    if schedule == "auto":
+        def literal(params, cards):
+            return exact_log(potential(params, cards))
+
+        kernels.unregister_kernel(CUSTOM)
+        kernels.register_kernel(replace(registered, binding=replace(registered.binding, potential=literal)))
+
+    with jax.enable_x64(dtype is np.float64):
+        t, arrays = model((32, 32), mean_field=True)
+        arrays["support"] = np.eye(32)[::-1]
+        arrays["spin_prior"][0] = 1e-18
+        arrays["spin_prior"] /= arrays["spin_prior"].sum()
+        colony = Colony(schedule=schedule)
+        keys = [colony.spawn(t, arrays) for _ in range(3)]
+        engine = next(iter(colony.engines.values()))
+        for iid, status in zip(keys, (RunStatus.VARIATIONAL_FAILURE, RunStatus.INFEASIBLE,
+                                      RunStatus.DIVERGED), strict=True):
+            member = colony.instances[iid]
+            state = member.state
+            if status is RunStatus.INFEASIBLE:
+                for role in ROLES:
+                    state = csp.clamp_edge(engine, state, role, 0)
+            elif status is RunStatus.DIVERGED:
+                state = _replace(state, messages=state.messages.at[0].set(jnp.nan))
+            member.state = state
+            assert engine.run(state, 6).status is status
+        colony.instances = {k: colony.instances[k] for k in reversed(keys)}
+        results = colony.run(6)
+        assert [results[k].status for k in keys] == [
+            RunStatus.VARIATIONAL_FAILURE, RunStatus.INFEASIBLE, RunStatus.DIVERGED
+        ]
+        assert results[keys[0]].failure.reason == "empty_variational_support"
+        assert results[keys[1]].failure.reason == "empty_support"

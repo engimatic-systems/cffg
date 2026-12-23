@@ -38,7 +38,7 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
 ### Convergence, Exact Support, D7 Chart, and Stochastic `mu3`
 
 - **Falsifiable `RunResult` statuses**: Distinguishes `converged`, `budget_exhausted`,
-  `diverged`, and `infeasible` (`tests/test_runtime_status.py`,
+  `diverged`, `variational_failure`, and `infeasible` (`tests/test_runtime_status.py`,
   `tests/test_engine_contracts.py`, `tests/test_run_strategies.py`). Mixed-GFE results
   expose outer residual/merit, merit-gradient norm, trust radius, step/Krylov/compile
   counts, and `OuterTerminationReason` (merit guides step acceptance only and never enters
@@ -46,6 +46,11 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
   against live potentials, bound `DATA`, and exact forest optima (`RunResult.map_certificate`,
   [D21](../derivations/D21-tree-map.md); non-finite or suboptimal decoded cost fails
   certification while `INFEASIBLE` requires an independent empty-support proof).
+- **Mean-field support**. After an empty-support stop, each member independently
+  propagates Boolean domains from bound data, clamps and live factor potentials.
+  A contradiction proves infeasibility. Otherwise the diagnostic is
+  `empty_variational_support`, including when revisiting a collapsed state.
+  Surviving domains alone cannot prove feasibility in a loop.
 - **Returned-state undamped verification**: Ordinary host and compiled loops use damped step
   deltas and FE changes solely to trigger an undamped verification sweep at the candidate
   state (`0 <= damp < 1`). Categorical support must match exactly, raw Dirichlet priors/counts

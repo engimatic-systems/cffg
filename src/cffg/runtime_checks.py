@@ -130,3 +130,61 @@ class StateChecks:
             if not feasible:
                 return True
         return False
+
+
+def evidence_contradiction(arena, state):
+    """Prove emptiness by domain reduction, independent of variational messages.
+
+    Every deletion lacks a supporting tuple even in a superset of feasible
+    assignments. Each strict pass removes a label. A fixed point with live
+    domains is inconclusive on loops. Compact factors keep their local check.
+    """
+    from cffg.compiled import NEG
+    from cffg.runtime_types import _replace
+
+    mask = np.asarray(state.clamp_mask)
+    live = ~mask | np.asarray(state.clamp_evidence)
+    messages = np.asarray(state.messages)
+    for port, slot in arena.data_slots.items():
+        edge = arena.edges[arena.ports[port].variable]
+        if not edge.dim and not edge.ef and not edge.param_shape:
+            indices = arena.message_indices(slot, edge.card)
+            live[indices] &= _np_log_support(messages[indices])
+
+    pairs = [arena.message_indices(slots, card) for card, slots in arena.support_slot_groups]
+    factors = []
+    for group in arena.groups:
+        roles = [arena.message_indices(group.gather[:, r], k) for r, k in enumerate(group.cards)]
+        if group.type == "equality":
+            factors.append((roles, None))
+        elif group.kernel.binding.supported is None:
+            value = _disc_potential(group, _kernel_params(group, state.params))
+            if np.any(np.isnan(value) | np.isposinf(value)):
+                raise ArithmeticError("nonfinite model potential")
+            factors.append((roles, _np_log_support(value)))
+
+    while True:
+        before = live.sum()
+        for indices in pairs:
+            common = live[indices].all(axis=1)
+            if not common.any(axis=-1).all():
+                return True
+            live[indices] = common[:, None, :]
+        for roles, potential in factors:
+            if potential is None:
+                common = np.logical_and.reduce([live[idx] for idx in roles])
+                for idx in roles:
+                    np.logical_and.at(live, idx, common)
+                continue
+            possible = potential.copy()
+            for r, idx in enumerate(roles):
+                shape = [len(idx)] + [1] * len(roles)
+                shape[r + 1] = idx.shape[-1]
+                possible &= live[idx].reshape(shape)
+            for r, idx in enumerate(roles):
+                axes = tuple(i + 1 for i in range(len(roles)) if i != r)
+                np.logical_and.at(live, idx, possible.any(axis=axes))
+        if live.sum() == before:
+            break
+    proof = _replace(state, messages=np.where(live, 0, NEG).astype(messages.dtype))
+    return StateChecks(arena).has_zero_support(proof)

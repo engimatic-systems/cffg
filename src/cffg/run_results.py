@@ -226,3 +226,20 @@ def check_mixtures(arena, result):
               BackwardStatus.EMPTY_SUPPORT: RunStatus.INFEASIBLE}.get(code, RunStatus.UNSUPPORTED)
     failure = FailureDiagnostic(code.name.lower(), name, "mixture_backward", result.iterations)
     return replace(result, status=status, failure=failure)
+
+
+def classify_support(arena, result):
+    """Classify once per failed member, after host or compiled propagation."""
+    from dataclasses import replace
+    from cffg.runtime_checks import evidence_contradiction
+
+    if result.status is not RunStatus.INFEASIBLE or not any(g.mode == "vmp" for g in arena.groups):
+        return result
+    try:
+        if evidence_contradiction(arena, result.state):
+            return result
+    except ArithmeticError:
+        return replace(result, status=RunStatus.DIVERGED,
+                       failure=replace(result.failure, reason="nonfinite_potential"))
+    return replace(result, status=RunStatus.VARIATIONAL_FAILURE,
+                   failure=replace(result.failure, reason="empty_variational_support"))

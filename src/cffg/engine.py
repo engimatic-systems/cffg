@@ -646,6 +646,7 @@ class Engine:
             from cffg.tree_map import certify_result
 
             return certify_result(self, result, zero_budget=zero_budget)
+        result = run_results.classify_support(self.arena, result)
         return run_results.check_mixtures(self.arena, result)
 
     def _checked_objective(self, state):
@@ -743,6 +744,7 @@ class Engine:
             mu3_log_normalizers=log_normalizers,
             mu3_statuses=mu3_statuses,
         )
+        result = run_results.classify_support(self.arena, result)
         return run_results.check_mixtures(self.arena, result)
 
     def _run_exact(self, state: State, tol: float | None, *, unit=None) -> RunResult:

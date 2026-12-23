@@ -1,6 +1,6 @@
 ---
 id: cpr-k1ou
-status: open
+status: closed
 deps: [cff-94mg]
 links: []
 created: 2026-12-17T19:10:01Z
@@ -20,3 +20,9 @@ Follow Runtime numerical or status invariant and New factor or rule family. Comp
 ## Acceptance Criteria
 
 Use the satisfiable graph in tests/test_csp.py and a true contradiction under bound evidence. Distinguish a failed variational family or trajectory from exact empty support. Preserve literal and sentinel log zeros, vacuous messages, sparse positive mass and nonfinite failure precedence. Exercise both precisions, larger domains and isolated members in a permuted Colony. Include registered discrete potentials.
+
+## Notes
+
+**2026-12-23T06:55:42Z**
+
+A failed member now checks committed domains and live model support independently before reporting infeasibility. Otherwise the variational_failure status preserves attribution and allows decimation to continue. The runtime, CSP, registered kernel, iteration, Colony and ownership selection passed (157 tests). Host parity and fresh versus resumed collapse passed in both schedules. Full dashboard validation follows at the stack head.

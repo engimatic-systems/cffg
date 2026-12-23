@@ -29,7 +29,6 @@
 | **Float32 precision** | JAX defaults to `float32`; extreme variance ratios or large coordinate offsets lose precision. | Set `JAX_ENABLE_X64=1` before import for tight parity, or use `SquareRootMNIW` on collinear predictors. |
 | **Continuous point clamps** | `ConstraintKind.DELTA` is discrete-only (Dirac spikes diverge differential entropy). | Condition continuous values via `PortRole.DATA` or `observe_interior` on affine latents. |
 | **Tree MAP & decimation** | Max-product forests use joint traceback. Loops and DELTA can retain incompatible local modes. Greedy decimation can fail despite a solution. | Check `result.map_certificate` for global optimality and enable backtracking on loopy constraints. |
-| **Mean-field (`VMP`) support** | Fractional log-zero averages in `MEAN_FIELD` can empty all categories on a satisfiable graph (`Engine.run` reports `INFEASIBLE`). | 🚧 `cpr-k1ou` distinguishes variational trajectory collapse from impossible evidence. |
 | **Combinatorial `alldifferent` scale** | Exact bitmask-permanent DP caps at $n, K \le 10$; loopy binary-exclusion and general matching graphs lack BP-free error brackets. | 🚧 `cdr-x1ei` adds narrow-frontier minor DP; 🚧 `cff-cupz` adds Bethe permanent / max-product BP; 🚧 `cdr-filg` & `cdr-or4y` add exclusion/matching brackets. |
 | **Long horizons ($H > 20$)** | Messages move ~1 slice per flooding sweep, so fixed 120-sweep budgets stall on deep rollouts. | Scale `n_iters` with horizon depth and always check `result.require_converged()`. |
 
@@ -72,4 +71,5 @@ Always call `result.require_converged()` or inspect `result.status` and `result.
 | `UNSUPPORTED` | A stationary mixture approximation cannot certify its backward message. | `dropped_information`, `unresolved_rank` |
 | `BUDGET_EXHAUSTED` | Ran out of sweeps or particle ESS before converging. | `iteration_budget`, `local_budget`, `functional_budget` |
 | `DIVERGED` | Non-finite value, improper cavity/noise, or failed startup. | `improper_cavity`, `improper_tilt`, `invalid_noise`, `nonfinite_state`, `undefined_objective`, `unrepresentable_sigma_points`, `functional_divergence` |
+| `VARIATIONAL_FAILURE` | Mean-field messages lost all support. The evidence may still be feasible. | `empty_variational_support` |
 | `INFEASIBLE` | Observations or hard constraints leave zero valid assignments. | `empty_support`, `interval_capacity` |
