@@ -49,7 +49,6 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 
 | Ticket | Surface | Defect / Contract Unlock | Status |
 |---|---|---|---|
-| `cpr-k1ou` | **VMP Support vs. Infeasibility** | Separates variational `MEAN_FIELD` log-zero trajectory collapse from proven impossible evidence in `Engine.run` | 🚧 Ready |
 | `cff-sq28` | **Functional `mu3` Checkpoint Diagnostics** | Persists and validates optional `FailureDiagnostic` across `RollingAgent` functional-`mu3` checkpoint restarts | 🚧 Ready |
 | `cff-va5z` | **In-Graph Dirichlet `equality` Tying (`D06a`)** | Compiles one `dirichlet` prior wired through `equality` trees across $N$ `MEAN_FIELD` likelihoods | 🚧 Ready |
 | `cff-31nw` | **Dirac Delta `δ` Bead Glyph** | Replaces partial-derivative `∂` (`U+2202`) with `δ` (`U+03B4`) in `cffg.viz`, canonical SVGs, and docs | 🚧 Ready |

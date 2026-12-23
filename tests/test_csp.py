@@ -598,6 +598,15 @@ def test_mean_field_is_not_an_infeasibility_proof(schedule):
     state = engine.init_state()
     witness = {name: int(name.startswith("y")) for name in template.variables}
     assert engine.score_assignment(state, witness).energy == pytest.approx(-np.log(.09))
+    failed = engine.run(state, 8)
+    from test_compiled_iteration import host
+
+    reference = engine._finalize_messages(host(engine, state, 8))
+    assert failed.status is reference.status is RunStatus.VARIATIONAL_FAILURE
+    assert failed.failure == reference.failure
+    assert np.isposinf(failed.free_energies[-1])
+    assert failed.failure.reason == "empty_variational_support"
+    assert engine.run(failed.state, 8).status is RunStatus.VARIATIONAL_FAILURE
     limited = csp.decimate(engine, state, backtrack=True, max_nodes=1)
     assert limited.status is csp.DecimationStatus.SEARCH_FAILED and limited.state is state
     result = csp.decimate(engine, state, backtrack=True)
@@ -607,6 +616,7 @@ def test_mean_field_is_not_an_infeasibility_proof(schedule):
     # A direct contradiction in the committed evidence is still a proof.
     for role in ("in", "out"):
         state = csp.clamp_edge(engine, state, edges["factor", "left", role], 0)
+    assert engine.run(state, 8).status is RunStatus.INFEASIBLE
     impossible = csp.decimate(engine, state, backtrack=True, max_nodes=1)
     assert impossible.status is csp.DecimationStatus.INFEASIBLE_PROVEN
 

@@ -367,7 +367,8 @@ def decimate(engine, state, *, max_rounds=None, max_nodes=None, backtrack=False,
         if len(choices) - len(initial) >= depth:
             incomplete = "depth limit"
             continue
-        ranked = current if outcome.status is RunStatus.INFEASIBLE else outcome.state
+        collapsed = outcome.status in (RunStatus.INFEASIBLE, RunStatus.VARIATIONAL_FAILURE)
+        ranked = current if collapsed else outcome.state
         marginals = engine.marginals(ranked)
         free = [name for name in edges if name not in choices]
         name = min(free, key=lambda k: _entropy(marginals[k]))

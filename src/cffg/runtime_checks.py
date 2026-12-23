@@ -1,15 +1,18 @@
 """Host runtime finiteness and exact-support checks over current State data."""
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 import jax
+import jax.numpy as jnp
 import numpy as np
 
 from cffg._immutable import FrozenArray
 from cffg.compiled import Arena
-from cffg.execution.support import host_log_support as _np_log_support
+from cffg.execution.support import constraint_supported, host_log_support as _np_log_support
 from cffg.execution import parameters as _parameters
 from cffg.kernel_runtime import (
+    KernelIdentity,
     discrete_potential as _disc_potential,
 )
 from cffg.kernel_runtime import (
@@ -74,7 +77,9 @@ class StateChecks:
                     return True
                 continue
             if group.kernel.binding.supported is not None:
-                live = group.kernel.binding.supported(supports, _kernel_params(group, state.params), group.cards)
+                live = group.kernel.binding.supported(
+                    tuple(map(jnp.asarray, supports)), _kernel_params(group, state.params), group.cards
+                )
                 if not np.all(live):
                     return True
                 continue
@@ -130,3 +135,100 @@ class StateChecks:
             if not feasible:
                 return True
         return False
+
+
+@lru_cache(maxsize=128)
+def _domain_projector(cards, *, kernel=None, constraint=None):
+    """Pin one role at a time, retaining labels with a supporting tuple.
+
+    The last axis packs role domains end to end. A compact binding tests
+    all group members together. The scan avoids a Cartesian potential or
+    even a square array of all candidate masks.
+    """
+    offsets = np.cumsum(cards)[:-1].tolist()
+    role = np.repeat(np.arange(len(cards)), cards)
+
+    @jax.jit
+    def project(domains, params):
+        roles = jnp.asarray(role)
+        positions = jnp.arange(sum(cards))
+
+        def probe(i):
+            pinned = domains & ((roles != roles[i]) | (positions == i))
+            incoming = tuple(jnp.split(pinned, offsets, axis=-1))
+            if kernel is not None:
+                return kernel.binding.supported(incoming, params, cards)
+            return constraint_supported(constraint, cards, incoming, params)
+
+        return jax.lax.map(probe, positions).T
+
+    return project
+
+
+def evidence_contradiction(arena, state):
+    """Prove emptiness by domain reduction, independent of variational messages.
+
+    Every deletion lacks a supporting tuple even in a superset of feasible
+    assignments. Each strict pass removes a label. A fixed point with live
+    domains is inconclusive on loops.
+    """
+    from cffg.compiled import NEG
+    from cffg.runtime_types import _replace
+
+    mask = np.asarray(state.clamp_mask)
+    live = ~mask | np.asarray(state.clamp_evidence)
+    messages = np.asarray(state.messages)
+    for port, slot in arena.data_slots.items():
+        edge = arena.edges[arena.ports[port].variable]
+        if not edge.dim and not edge.ef and not edge.param_shape:
+            indices = arena.message_indices(slot, edge.card)
+            live[indices] &= _np_log_support(messages[indices])
+
+    pairs = [arena.message_indices(slots, card) for card, slots in arena.support_slot_groups]
+    factors = []
+    probes = []
+    for group in arena.groups:
+        roles = [arena.message_indices(group.gather[:, r], k) for r, k in enumerate(group.cards)]
+        if group.type == "equality":
+            factors.append((roles, None))
+        elif group.kernel.binding.supported is not None:
+            project = _domain_projector(group.cards, kernel=KernelIdentity(group.kernel))
+            probes.append((np.concatenate(roles, axis=-1), project, _kernel_params(group, state.params)))
+        else:
+            value = _disc_potential(group, _kernel_params(group, state.params))
+            if np.any(np.isnan(value) | np.isposinf(value)):
+                raise ArithmeticError("nonfinite model potential")
+            factors.append((roles, _np_log_support(value)))
+
+    for plan in arena.constraint_groups:
+        roles = [arena.message_indices(slot, k) for slot, k in zip(plan.gather, plan.cards, strict=True)]
+        project = _domain_projector(plan.cards, constraint=plan.type)
+        probes.append((np.concatenate(roles), project, _parameters.constraint_parameters(plan, state.params)))
+
+    while True:
+        before = live.sum()
+        for indices in pairs:
+            common = live[indices].all(axis=1)
+            if not common.any(axis=-1).all():
+                return True
+            live[indices] = common[:, None, :]
+        for roles, potential in factors:
+            if potential is None:
+                common = np.logical_and.reduce([live[idx] for idx in roles])
+                for idx in roles:
+                    np.logical_and.at(live, idx, common)
+                continue
+            possible = potential.copy()
+            for r, idx in enumerate(roles):
+                shape = [len(idx)] + [1] * len(roles)
+                shape[r + 1] = idx.shape[-1]
+                possible &= live[idx].reshape(shape)
+            for r, idx in enumerate(roles):
+                axes = tuple(i + 1 for i in range(len(roles)) if i != r)
+                np.logical_and.at(live, idx, possible.any(axis=axes))
+        for indices, project, params in probes:
+            np.logical_and.at(live, indices, np.asarray(project(live[indices], params)))
+        if live.sum() == before:
+            break
+    proof = _replace(state, messages=np.where(live, 0, NEG).astype(messages.dtype))
+    return StateChecks(arena).has_zero_support(proof)

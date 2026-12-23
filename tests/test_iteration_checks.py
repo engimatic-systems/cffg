@@ -371,3 +371,43 @@ def test_empty_messages_after_a_sweep_do_not_invalidate_an_optimal_assignment(mo
     assert result.failure.reason == "empty_message_support"
     assert result.failure.iteration == 1 and result.failure.phase == "soft"
     assert result.map_certificate.optimal and result.map_certificate.gap == 0
+
+
+@pytest.mark.parametrize("kind", ["table", "alldifferent", "exactly_k", "at_most_k", "noisy_max"])
+def test_support_across_mean_field(kind):
+    """Two locally feasible relations force opposite ends of a VMP identity."""
+    from cffg.models.factored import _Graph
+    from test_compiled_iteration import host
+
+    graph = _Graph("support chain")
+    graph.port("px", "x", 2, PortRole.DATA)
+    graph.port("py", "y", 2, PortRole.DATA)
+    graph.factor("identity", "matrix_cat", {"in": ("u", 2), "out": ("v", 2)},
+                 param_blobs={"matrix": graph.blob("matrix", np.eye(2))})
+    for name, src, dst in (("left", "x", "u"), ("right", "v", "y")):
+        relation = "table" if kind == "at_most_k" and name == "right" else kind
+        roles = {"x0": (src, 2), "x1": (dst, 2)}
+        params = {}
+        if relation == "table":
+            params["table"] = graph.blob("equal", [[0, 0], [1, 1]])
+        elif relation in ("exactly_k", "at_most_k"):
+            params["k"] = graph.blob("limit", 1)
+        elif relation == "noisy_max":
+            roles = {"out": (dst, 2), "x0": (src, 2), "x1": (name, 2)}
+            graph.factor(name + "_off", "categorical", {"out": (name, 2)},
+                         param_blobs={"statistic": graph.blob("off", [1., 0.])})
+            params = {"leak": "off", "causes": graph.blob("causes", np.tile(np.eye(2), 2))}
+        graph.factor(name, relation, roles, param_blobs=params)
+
+    template, _ = graph.materialize()
+    template.constraints.append(ConstraintSpec(ConstraintKind.MEAN_FIELD, "identity"))
+    engine = Engine(compile_template(template, arrays=graph.arrays))
+    # Two negations preserve x. The at-most-one case forces u=0 when x=1.
+    impossible_y = int(kind == "at_most_k")
+    state = engine.bind_data(engine.init_state(), {"px": 1, "py": impossible_y})
+    result = engine.run(state, 8)
+    reference = engine._finalize_messages(host(engine, state, 8))
+    assert result.status is reference.status is RunStatus.INFEASIBLE
+    assert result.failure.reason == "empty_support"
+    feasible = engine.bind_data(engine.init_state(), {"px": 1, "py": 1 - impossible_y})
+    assert engine.run(feasible, 8, tol=1e-5).status is RunStatus.CONVERGED

@@ -56,25 +56,30 @@ def constraint_zero_support(
     params: ConstraintParameters,
 ) -> jax.Array:
     """Whether no legal tuple has an exactly supported value on every port."""
-    if plan.type in ("exactly_k", "at_most_k"):
+    return ~constraint_supported(plan.type, plan.cards, incoming, params)
+
+
+def constraint_supported(kind, cards, incoming, params):
+    """Local feasibility under live domains, shared with the host evidence proof."""
+    if kind in ("exactly_k", "at_most_k"):
         # Binary choices give a contiguous interval of feasible counts.
         rows = jnp.stack(incoming)
         lower = jnp.sum(~rows[:, 0])
         enough = lower <= params.threshold
-        if plan.type == "exactly_k":
+        if kind == "exactly_k":
             enough &= params.threshold <= jnp.sum(rows[:, 1])
-        return ~enough | ~jnp.any(rows, axis=1).all()
+        return enough & jnp.any(rows, axis=1).all()
 
-    if plan.type == "table":
+    if kind == "table":
         allowed = jnp.ones(params.table.shape[0], dtype=bool)
         for role, support in enumerate(incoming):
             values = params.table[:, role]
-            allowed &= (values >= 0) & (values < plan.cards[role]) & support[values]
-        return ~allowed.any()
+            allowed &= (values >= 0) & (values < cards[role]) & support[values]
+        return allowed.any()
 
     # Compiler admission bounds the shared cardinality to ten. Reachability
     # tracks precisely which subsets can be assigned to successive ports.
-    card = plan.cards[0]
+    card = cards[0]
     subsets = jnp.arange(1 << card, dtype=jnp.int32)
     bits = 1 << jnp.arange(card, dtype=jnp.int32)
     contains = (bits[:, None] & subsets) != 0
@@ -86,7 +91,7 @@ def constraint_zero_support(
 
     empty = subsets == 0
     reachable, _ = jax.lax.scan(include, empty, jnp.stack(incoming))
-    return ~reachable.any()
+    return reachable.any()
 
 
 def damp_messages(old, proposal, damp):
