@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One throw in the fog · CFFG field trials</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%23554acd' width='40' height='40' rx='10'/%3E%3Cpath d='M8 26L31 13 22 33 18 22Z' fill='%23dfff8e'/%3E%3C/svg%3E">
+<style>[[STYLE]]</style></head><body id="top">
+<header><div class="wrap">
+<div class="brand">CFFG &nbsp; / &nbsp; FIELD TRIALS &nbsp; 03 <span>DEC 2026</span></div>
+<div class="cover"><div><h1>One throw<br>in the fog</h1>
+<p>A camera, two gates and one chance to catch a drifting target. Which decisions improve when the controller remembers more?</p></div>
+<svg viewBox="0 0 350 230" role="img" aria-label="Launch facing two illuminated gates in fog with two possible approach paths">
+<defs><pattern id="wave" width="47" height="18" patternUnits="userSpaceOnUse"><path d="M0 10 Q12 2 24 10 T48 10" fill="none" stroke="#5f93af" opacity=".28"/></pattern></defs>
+<rect y="62" width="350" height="165" fill="url(#wave)"/>
+<g fill="none" stroke="#a9cadd" stroke-width="3" stroke-linecap="round"><path d="M16 58H331 M72 44H197 M126 31H262" opacity=".4"/><path d="M47 91V61H78V91M273 91V61H304V91"/></g>
+<g fill="#ebfda3"><circle cx="62" cy="59" r="5"/><circle cx="288" cy="59" r="5"/></g>
+<g fill="none" stroke="#dfff9a" stroke-dasharray="6 6" stroke-width="2"><path d="M170 184Q165 102 61 89"/><path d="M181 184Q209 122 288 89"/></g>
+<path d="M154 190L175 149L196 190L175 207Z" fill="#f5f8ff"/><path d="M164 182L175 162L186 182Z" fill="#5356c3"/>
+<g font-size="12" fill="#f8ffff" text-anchor="middle"><text x="62" y="21">WEST</text><text x="288" y="21">EAST</text></g>
+</svg></div></div></header>
+<nav><div class="wrap"><a href="#top">FIELD TRIALS</a><select aria-label="Jump to a task" id="jump"><option value="">Jump to a task</option></select></div></nav>
+<main class="wrap">
+<section class="intro"><div class="eyebrow">Verdict</div>
+<h2>Keep the alternatives alive. Check what the score rewards.</h2>
+<p>In the fog simulation, remembering two gate histories for each current cut average miss by 12 cm. The evidence for more catches was weaker. In a separate follow-up, changing the decision rule helped catches while making the average miss worse.</p>
+<p>The experiments used public CFFG interfaces and an external JAX filter. The installed library stayed unchanged. These are simulations. The three original demos and their added controls are reported separately.</p>
+<div class="overview" id="overview"></div>
+<details open><summary>Who does what?</summary>
+<p><b>CFFG</b> conditions the camera and position graphs, learns the robot’s motor and returns signed free-energy terms for Gaussian predictions. Four Colony members probe each Gaussian curve. For fixed variance, a quadratic reproduces it exactly at arbitrary command offsets.</p>
+<p><b>The downstream application</b> trains the sensors, keeps the mixture bank, simulates possible futures, combines the native curves with information and effort terms, then searches over commands. The interval rule in the follow-up uses a Gaussian CDF directly. These complete policy scores are application decisions.</p>
+<p><b>The evaluator</b> generates hidden states and future noise, replays other controllers on matched draws and checks small cases by direct calculation. The displays reveal hidden states after the decision.</p></details></section>
+<div id="stories"></div>
+<section id="boundary"><div class="eyebrow">Engineering decision</div><h2>What belongs in the library?</h2>
+<article><h3>Mathematics</h3><p>Subtracting a training prior preserves the right odds under the stated sensor assumptions. A classifier alone leaves an unknown constant in image evidence. A local merge bound cannot certify a later policy score.</p></article>
+<article><h3>Engine</h3><p>Investigate a bounded rolling belief that preserves several histories per regime. Require consistent weights for filtering, learning and checkpoint restart. Keep the current default. The decision evidence supports further work, with uncertain capture gains and a substantial cost at high K.</p>
+<a href="promotion.txt">Read the 40-line draft ticket ↗</a></article>
+<article><h3>Public interface</h3><p>A helper could assemble auditable observation sites and report their scale corrections. Today a categorical frame needs a new likelihood matrix. Rebinding its event alone is insufficient. The planning prototype exposes conditional evidence through existing ledgers.</p></article>
+<article><h3>Application</h3><p>Keep camera training, domain simulators, route proposals and the catch radius downstream. A general mixed-action planner still needs a way to handle future observations, changing covariances and long horizons without enumerating every route.</p></article>
+</section>
+<section id="data"><div class="eyebrow">Methods and records</div><h2>Reproduce the evidence</h2>
+<p>Apple M2 Max CPU. Python 3.12. CFFG base <code>bc4868af</code> with JAX 0.10.2. Noumenal <a href="https://github.com/noumenal-labs/hybrid-aif/tree/1ec05fb890b0b1f2cba1d930908d88d4cc9e22e7/examples">hybrid-aif 1ec05fb</a> with JAX 0.12.2. The reference export runs separately. Simulation analyses use float64, with focused float32 tests.</p>
+<p>See the derivations for <a href="https://github.com/engimatic-systems/cffg/blob/5c381da361343f6af9ee353d9716f6d1aaa23c27/docs/derivations/D22-recognition-sites.md">recognition</a>, <a href="https://github.com/engimatic-systems/cffg/blob/5c381da361343f6af9ee353d9716f6d1aaa23c27/docs/derivations/D23-mode-banks.md">mixture compression</a> and <a href="https://github.com/engimatic-systems/cffg/blob/5c381da361343f6af9ee353d9716f6d1aaa23c27/docs/derivations/D24-mixed-search.md">mixed planning</a>.</p><p>Source and derivations are in the <a href="https://github.com/engimatic-systems/cffg/tree/5c381da361343f6af9ee353d9716f6d1aaa23c27/experiments/noumenal">reviewed research snapshot</a>. The archive includes both rescue samples, every benchmark output, the frozen model export, sensor weights and the promotion draft.</p>
+<div class="links"><a href="measurements.zip" download>Raw measurements ↓</a><a href="evidence.json" download>Report JSON ↓</a></div>
+<details><summary>Local commands and interpretation</summary>
+<pre>cd ~/experiments/cffg-noumenal
+sh experiments/noumenal/reproduce.sh \
+  /tmp/harbor \
+  ~/experiments/hybrid-comparison/hybrid-aif
+uv run --frozen python -m experiments.noumenal.report \
+  /tmp/harbor /tmp/harbor-report</pre>
+<p>The upstream checkout must be clean and pinned. The renderer also accepts an extracted measurements archive. Graph solves must converge before the signed owner totals are read. The template and arrays for each curve are reconstructed from experiment inputs. The optimizer returns the best sampled command under its fixed budget.</p></details>
+<p><a href="../hybrid-comparison/index.html">Original comparison</a> &nbsp; · &nbsp; <a href="../cffg-design-guide/index.html">Concept guide</a></p></section>
+</main><footer><div class="wrap"><a href="#top">Return to the launch ↑</a></div></footer>
+<script type="application/json" id="evidence">[[DATA]]</script><script>[[SCRIPT]]</script></body></html>

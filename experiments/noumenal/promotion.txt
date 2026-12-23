@@ -1,0 +1,40 @@
+Title: Retain bounded Gaussian histories in rolling regime beliefs
+Type: research
+Parent evidence: cn-p78z, cn-j6l5, D12 and D23
+
+Why
+A later measurement can distinguish routes to the same regime.
+Moment matching before that measurement can erase the useful distinction.
+Show that a general rolling boundary can keep it at a known cost.
+The rescue trial supports testing this, without a universal catch-rate claim.
+
+Acceptance criteria
+- Preserve the existing default, checkpoint format and one-per-mode behavior.
+- Opt in with a serialized total capacity K, including odd K.
+- Expose normalized log weights, mode IDs, means and full covariances.
+- Preserve every live mode or reject insufficient capacity before committing.
+- Compare K=2..16 with exact enumeration on the 16 D23 reversal tapes.
+- Match unmerged enumeration when live histories fit the budget.
+- Repeat the delayed-fix action test at equal search and compute budgets.
+- Report paired distance, gate errors, capture, wall time and peak bytes.
+- Preserve the sign-changing evidence counterexample in D23.
+- Keep compression costs separate from BFE and policy evidence.
+- Test exact log zeros, missing readings, vacuous and improper inputs.
+- Test f32/f64, correlated states, roundoff asymmetry and 10–100x scale.
+- Reject nonfinite moments and indefinite covariance without silent repair.
+- Certify every inner solve or report exhaustion, divergence or infeasibility.
+- Check deterministic ties, batched parity and checkpoint restart mid-route.
+- Verify consistent weights in prediction, observation and learning.
+- Verify missing data and failed proposals cannot double-count an update.
+
+Design and guardrails
+Architecture rows: Derived component coordinate, Learnable or checkpoint feature,
+and Runtime numerical or status invariant. Review IR, validation, compiler,
+state migration, readouts, single and Colony, host and JIT, and diagnostics.
+Keep mode ownership explicit. No saved arena is authoritative.
+Use centered updates. Check symmetry at dtype scale before symmetrizing.
+Account for every projection. Never promise a global evidence bound.
+Keep application sensors and route search outside the installed library.
+Do not add general backward graph rules without a separate derivation.
+Update capability tables and supported consumers in the landing commit.
+Promotion requires a measured benefit with failure provenance intact.
