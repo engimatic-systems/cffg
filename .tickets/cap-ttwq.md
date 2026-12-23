@@ -21,9 +21,9 @@ or selecting an inference kernel.
 ## Acceptance Criteria
 
 - Bind named Template components to phases through Engine. Allow distinct
-  sensing, inference,
-  command renewal and learning cadences. Specify which inputs are retained,
-  consumed or absent. Keep one-rate defaults and fixed-ratio Hierarchy valid.
+  sensing, inference, command renewal and learning cadences.
+  Specify which inputs are retained, consumed or absent. Keep one-rate
+  defaults and fixed-ratio Hierarchy valid.
 - Prove two rates and more than two components. Use a fast sensor and
   controller plus two independent slow consumers. Hold one output while
   evidence still changes beliefs. Change declaration order without changing

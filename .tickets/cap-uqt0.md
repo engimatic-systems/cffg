@@ -43,7 +43,7 @@ Separate structural identity from data-dependent inference eligibility.
 - Architecture rows Runtime numerical or status invariant and New IR field
   for the identity audit. No new IR field is implied. Exercise host/JIT,
   flooding/scheduled and single/vmap. Current/legacy restores must rebuild
-  without saved executable state. cff-1710 owns addressing and reserved
+  without saved executable state. cwp-zxso owns addressing and reserved
   capacity measurement. cff-6lri owns expanded batching coverage.
 
 ## Notes

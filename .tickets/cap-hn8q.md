@@ -14,9 +14,8 @@ tags: [hybrid, wave15, research]
 
 ## Why / Capability
 
-Before promoting K histories into a rolling agent, distinguish “more slots
-reduce a numerical discrepancy” from “memory changes a consequential choice”.
-Start from D12 and the separate Noumenal trial branch, revision 5c381da3.
+Does retaining K histories change a consequential choice at matched cost?
+Start from D12 and the separate Noumenal trial branch at 5c381da3.
 
 ## Acceptance Criteria
 
@@ -24,13 +23,11 @@ Start from D12 and the separate Noumenal trial branch, revision 5c381da3.
   K) and the late-fix decision. If the branch is unavailable use its archived
   measurements and rederive the analytic reference. Keep an independent
   exhaustive small switching tree with at least one correlated vector state.
-- Predeclare a second delayed-evidence task, paired seeds, test split,
-  primary loss, acceptable latency, storage and meaningful effect before
-  evaluation. Choose K on validation only. Compare one-per-mode, larger
-  banks and a public independent-member baseline where expressible at the
-  same peak memory and latency. No external weight manager in the agent.
-  Price exhaustive enumeration separately. Compare local KL selection
-  with a risk-sensitive control on the same observations.
+- Predeclare a second delayed-evidence task, paired seeds, split, loss,
+  budgets and minimum gain. Choose K on validation only. Match peak memory
+  and latency across one-per-mode, larger banks and public independent
+  members where expressible. No external weight manager. Price enumeration
+  separately. Compare local KL and risk-sensitive selection on the same data.
 - Report calibration, predictive log loss, actual decisions, tail misses,
   time, compilation and peak and retained bytes. Separate objective
   choice from compression. Include ties and adverse cases.
@@ -46,8 +43,7 @@ Start from D12 and the separate Noumenal trial branch, revision 5c381da3.
   and Y=10, P(X>8) changes from .997661 to .00001356. Test the reversal
   between paying 1 and risking loss 1000 on X>8 despite a local forward
   KL upper bound of only .004975 nats.
-- Express high consequences with declared preference factors. Measure
-  task outcomes independently of the ledger.
+- Declare stakes in preferences. Measure outcomes independently of the ledger.
 
 ## Design & Guardrails
 

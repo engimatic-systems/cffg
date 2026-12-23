@@ -21,11 +21,11 @@ when a forecast spans multiple base ticks.
 ## Acceptance Criteria
 
 - Specify model time, effective action interval, observation identity,
-  capture and delivery ticks, phase and tie handling. Distinguish
-  missing data, no event, stale data
-  and a repeated delivery. Key by source, episode and sequence with a bounded
-  replay window or watermark. Reject conflicting duplicates and expired or
-  out-of-order packets atomically until supported. Persist this boundary.
+  capture and delivery ticks, phase and tie handling. Distinguish missing
+  data, no event, stale data and a repeated delivery.
+  Key by source, episode and sequence. Persist a bounded replay window or
+  watermark. Reject conflicting duplicates and expired or out-of-order
+  packets atomically until supported.
 - Distinguish requested and applied options from each applied primitive.
   Unknown execution needs a declared latent model or a loud failure.
   Serialize causal rules and allowed schedules with the model. Bind external
