@@ -129,9 +129,10 @@ def restore(runtime, data):
     if required != set(data):
         raise ValueError("hierarchy checkpoint has unknown or missing fields")
     state = replace(runtime._state, ticks=ticks, periods=periods, **{k: jnp.asarray(v) for k,v in arrays.items()})
+    runtime._install(state)
     if goals is not None:
         goals.priors, goals.pending, goals.episodes = priors, pending if staged else None, episodes
-    runtime._state = state
+
 
 
 def save(runtime, path):
@@ -145,7 +146,8 @@ def save(runtime, path):
     with tempfile.TemporaryDirectory() as tmp:
         for name, (template, arrays) in levels.items():
             file = Path(tmp) / (name+".cffgz")
-            save_bundle(file, template, arrays)
+            learner = {"parent": runtime._parent_learning, "child": runtime._child_learning}.get(name)
+            save_bundle(file, template, arrays, learnables=learner.learner if learner else None)
             members[file.name] = file.read_bytes()
     hashes = {k: sha256(v).hexdigest() for k,v in members.items()}
     members["manifest.json"] = json.dumps(dict(version=1, sha256=hashes, artifact=runtime.artifact_hash)).encode()
@@ -180,12 +182,26 @@ def load(cls, path):
     if manifest.get("sha256") != {k: sha256(v).hexdigest() for k,v in raw.items()}:
         raise ValueError("hierarchy bundle digest mismatch")
     def level(name):
-        model = load_bundle(io.BytesIO(raw[name+".cffgz"]))
-        return model.template, model.arrays
+        return load_bundle(io.BytesIO(raw[name+".cffgz"]))
+
+    def priors(model):
+        return None if model.learnables is None else {
+            k: v["alpha"] for k, v in model.learnables.initial_params.items()
+        }
+
+    parent, child = level("parent"), level("child")
+    goals = level("goals") if "goals.cffgz" in raw else None
     spec = HierarchySpec.from_json(raw["hierarchy.json"])
-    runtime = cls(spec, *level("parent"), *level("child"), goal_window=level("goals") if "goals.cffgz" in raw else None)
+    runtime = cls(spec, parent.template, parent.arrays, child.template, child.arrays,
+                  parent_priors=priors(parent), child_priors=priors(child),
+                  goal_window=(goals.template, goals.arrays) if goals else None)
     if runtime.artifact_hash != manifest["artifact"]:
         raise ValueError("hierarchy bundle declaration and tables differ from the manifest")
     with np.load(io.BytesIO(raw["checkpoint.npz"]), allow_pickle=False) as saved:
         restore(runtime, saved)
+    for level, learned in ((parent, runtime.parent_learnables), (child, runtime.child_learnables)):
+        if learned is not None:
+            for name, params in learned.params.items():
+                if not np.array_equal(params["alpha"], level.learnables.params[name]["alpha"]):
+                    raise ValueError("transition posterior disagrees with checkpoint statistics")
     return runtime

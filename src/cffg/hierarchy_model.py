@@ -17,7 +17,7 @@ from cffg.core.validate import validate
 
 @dataclass(frozen=True)
 class HierarchySpec:
-    """The two directed messages share one Forney edge, named at both endpoints."""
+    """V1 binds the regime. V2 indexes fast selectors by (executed action, regime)."""
 
     parent_template: str
     child_template: str
@@ -28,7 +28,7 @@ class HierarchySpec:
     version: int = 1
 
     def __post_init__(self):
-        if type(self.version) is not int or self.version != 1:
+        if type(self.version) is not int or self.version not in (1, 2):
             raise ValueError("unsupported hierarchy declaration version")
         if type(self.thickness) is not int or self.thickness < 1:
             raise ValueError("hierarchy temporal thickness must be a positive integer")
@@ -53,9 +53,17 @@ class HierarchySpec:
 
 def canonical_model(parent_prior, parent_transition, child_prior, child_transition, emission, thickness):
     transition = np.asarray(child_transition)
+    controlled = transition.ndim == 4
+    if controlled:
+        actions, r, x, old = transition.shape
+        if actions < 1 or r < 1:
+            raise ValueError("empty action or regime axis")
+        transition = transition.reshape(actions*r, x, old)
     if transition.ndim != 3 or min(transition.shape) == 0 or transition.shape[1] != transition.shape[2]:
         raise ValueError("child transition must have shape [regime, destination, source]")
-    r, x, _ = transition.shape
+    selectors, x, _ = transition.shape
+    if not controlled:
+        r = selectors
     if np.ndim(emission) != 2:
         raise ValueError("child emission must have shape [observation, state]")
     p_arrays = dict(d=np.full(r, 1/r, dtype=np.result_type(transition.dtype, np.float32)) if parent_prior is None else parent_prior, T=parent_transition)
@@ -68,14 +76,14 @@ def canonical_model(parent_prior, parent_transition, child_prior, child_transiti
         "initial": FactorSpec("initial", "categorical", {"out": "old"}, param_blobs={"statistic": "d"}),
         "advance": FactorSpec("advance", "matrix_cat", {"out": "regime", "in": "old"}, param_blobs={"matrix": "T"}),
     }, blobs=blobs(p_arrays), ports={"regime": PortSpec("regime", "regime", PortRole.GLUE)})
-    child = Template("fast", variables=variables(old=x, new=x, regime=r, observed=np.shape(emission)[0]), factors={
+    child = Template("fast", variables=variables(old=x, new=x, regime=selectors, observed=np.shape(emission)[0]), factors={
         "initial": FactorSpec("initial", "categorical", {"out": "old"}, param_blobs={"statistic": "d"}),
         "move": FactorSpec("move", "transition_mixture", {"out": "new", "in": "old", "selector": "regime"},
                            param_blobs={"matrices": "B"}),
         "emit": FactorSpec("emit", "matrix_cat", {"out": "observed", "in": "new"}, param_blobs={"matrix": "A"}),
     }, blobs=blobs(c_arrays), ports={"regime": PortSpec("regime", "regime", PortRole.GLUE),
                                      "reading": PortSpec("reading", "observed", PortRole.DATA)})
-    spec = HierarchySpec(parent.name, child.name, "regime", "regime", "move", thickness)
+    spec = HierarchySpec(parent.name, child.name, "regime", "regime", "move", thickness, version=2 if controlled else 1)
     return spec, parent, p_arrays, child, c_arrays
 
 
@@ -84,9 +92,9 @@ def _factors(level, template, array_values, kinds):
         validate(template)
     except ValueError as exc:
         raise ValueError(f"{level} hierarchy template: {exc}") from exc
-    if (template.constraints or template.learnables or template.plates or template.agent
+    if (template.constraints or template.plates or template.agent
             or sorted(f.type for f in template.factors.values()) != sorted(kinds)):
-        raise ValueError(f"{level}: unsupported factors, constraints, learning, plates or agent declaration")
+        raise ValueError(f"{level}: unsupported factors, constraints, plates or agent declaration")
     if set(array_values) != set(template.blobs):
         raise ValueError(f"{level}: supply all and only the declared probability arrays")
     if any(f.param_edges for f in template.factors.values()):
@@ -112,7 +120,8 @@ def compile_hierarchy(spec, parent, parent_arrays, child, child_arrays):
     c = _factors("child", child, child_arrays, ("categorical", "transition_mixture", "matrix_cat"))
     pp, cp = _port(parent, spec.parent_port, PortRole.GLUE), _port(child, spec.child_port, PortRole.GLUE)
     r = parent.variables[pp].cardinality
-    if r <= 0 or r != child.variables[cp].cardinality:
+    selectors = child.variables[cp].cardinality
+    if r <= 0 or selectors <= 0 or selectors % r or (spec.version == 1 and r != selectors):
         raise ValueError("parent-to-child and child-to-parent boundary cardinalities differ")
     pd, pt = p["categorical"], p["matrix_cat"]
     cd, ct, ce = c["categorical"], c["transition_mixture"], c["matrix_cat"]

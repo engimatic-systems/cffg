@@ -139,6 +139,14 @@ predicts and updates the fast state per regime, returning the normalized
 boundary, the slow transition acts directly on that correlated joint before committing
 statistics and clocks.
 
+Optional Dirichlet transition owners receive the joint counts on their own
+clocks. The normalized posterior predictive drives the next event. Version-2
+controlled declarations order the child selector by action then regime.
+The action window replaces its prior with the full regime–state boundary.
+Its recommendations never count as observations. Restore reconstructs both
+posteriors from the original counts and accumulated statistics and verifies
+them against the nested bundles.
+
 Child slices transport cost differences relative to the modal predecessor so reverse-pass
 roundoff never compounds across long histories. Version-2 checkpoints persist compensated
 rounding remainders for both cost and cavity sums (v1 restores with zero remainders), and

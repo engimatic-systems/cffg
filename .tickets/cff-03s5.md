@@ -1,6 +1,6 @@
 ---
 id: cff-03s5
-status: open
+status: closed
 deps: [cff-czln, cff-0a1g, cff-toie]
 links: []
 created: 2026-12-14T21:52:30Z
@@ -50,3 +50,13 @@ reference inside one bidirectional `Template`.
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled` (on the
   unrolled single-graph reference) and `current/legacy checkpoint` archives;
   `single-instance/vmap` is `N/A` for the two-clock host coordinator.
+
+## Notes
+
+**2026-12-23T07:17:46Z**
+
+Hierarchy now updates declared stationary Dirichlet transitions on each clock and restores them mid-period. A one-step child plan receives the joint regime and state posterior once. The next fast filter consumes the executed action. The general event-triggered runtime remains deferred.
+
+The unrolled reference agreed across observed and missing readings in both schedules. A bidirectional hybrid template with two fast observations and latent preferences demonstrated cross-step action reversal. Restore and learning cadence passed in both precisions. The hierarchy, hygiene and README selection passed (36 tests), along with documentation and dependency checks.
+
+The combined stack passed uv run python tools/dashboard.py --run-suite with 3966 passed and 3 skipped in 401.42 seconds. Ready for zipper review.

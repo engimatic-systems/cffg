@@ -63,6 +63,29 @@ $$
 
 For any missing reading $y_\tau$, its expected negative log emission in (4) cancels its conditional emission entropy inside (5) identically. Conditioning the accumulated path expectations from $t - 1$ on the new endpoint $x_t$ updates terms (2)–(5) recursively in closed form without enumerating $O(S^t)$ paths. Before committing updated clocks and sufficient statistics, the runtime verifies that the seven-term ledger sum matches the independent log-partition reduction $-\log Z_t$.
 
+### 3. Controlled transitions and learning
+
+Conditioning on executed action $u_t$ selects the corresponding slice
+$B_{u_t,r}$. For the fast clock add
+$q_t(r,x_t)p(x_{t-1}|r,x_t,y_{1:t-1},u_t)$ to that slice alone.
+At the boundary add $T(r',r)q_t(r)$ to the slow counts once. Both have unit
+total mass. Each declared Dirichlet posterior supplies its normalized
+one-draw predictive distribution at its next clock. This is online
+fractional-count learning, with exact filtering conditional on the sequence
+of tables used. It does not smooth past parameter updates.
+
+A one-step native child plan sets its joint state prior to
+$q_t(r,x)\propto p(r)L_{r,t}q_t(x|r)$ after any scheduled rollover.
+The context-preserving action matrix has blocks $B_{u,r}$ on its diagonal.
+This transfers the fast likelihood exactly once, even for a point prior.
+A missing tick has $L_{r,t}=L_{r,t-1}$ on every reachable regime.
+
+`tests/test_hierarchy_coupled.py` checks this against a three-event unrolled
+graph. Its separate hybrid window broadcasts one slow variable to two fast
+controlled mixture sensors with latent Gaussian preferences. Changing the
+first preference changes the slow posterior and the second action through
+the same bidirectional template.
+
 ## Scope & Executable Anchors
 
 - **Hostile-input invariants:** Regimes with zero prior or zero emission likelihood retain exact zero posterior mass without `0 * (-inf)` NaNs; long periods with tiny emission likelihoods remain underflow-safe via log-space $\log L_{r,t}$ accumulation.
