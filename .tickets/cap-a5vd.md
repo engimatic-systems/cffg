@@ -2,12 +2,11 @@
 id: cap-a5vd
 status: open
 deps: [cap-zgem]
-links: []
+links: [cap-wy3h]
 created: 2026-12-23T20:09:47Z
 type: feature
-priority: 1
+priority: 2
 assignee: coopwilliams
-parent: cap-wy3h
 tags: [hybrid, wave15]
 ---
 # Use retained joint weights consistently for planning and learning
@@ -35,6 +34,11 @@ joint belief for prediction, decisions and realized sufficient statistics.
   states, float32/64 and 10–100× scale. Require complete failure provenance.
 - Document which consumers support the bank. Keep scalar projections
   explicit and preserve exact one-per-regime behavior when selected.
+- Marginalize storage slots within each physical regime. Duplicating a
+  component and splitting its weight leaves scores and counts invariant.
+  One regime implies zero regime MI even with separated components.
+  Bound mixture entropy or check by quadrature. Flag unresolved rankings.
+  Collect lagged cross moments before merging unless preserved exactly.
 
 ## Design & Guardrails
 
@@ -42,3 +46,9 @@ joint belief for prediction, decisions and realized sufficient statistics.
   feature. Test host/JIT, flooding/scheduled on oracle graphs, single/vmap
   where supported and current/legacy restore. No claim of general smoothing,
   global BFE bounds or backward messages without a separate derivation.
+
+## Notes
+
+**2026-12-23T20:52:34Z**
+
+Which latent earns information? D05 conditions on physical regimes. Mixture entropy within a regime must include all its slots. See Kolchinsky & Tracey (https://arxiv.org/abs/1706.02419). High confidence in the identity. Sharp enough bounds for decisions remain experimental.

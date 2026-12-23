@@ -1,0 +1,46 @@
+---
+id: cwp-184a
+status: open
+deps: []
+links: [cap-d9ci, cap-sflr]
+created: 2026-12-23T20:50:50Z
+type: task
+priority: 1
+assignee: coopwilliams
+tags: [wave15, topology]
+---
+# Run disconnected model components and a connected model through one public path
+
+## Why / Capability
+
+Learn how far public compilation already goes before inventing a component
+framework. An author should be able to run many independent components or wire
+their evidence into one model without writing inference code.
+
+## Acceptance Criteria
+
+- Run 2, 32 and 128 binary or mixed components independently and as a
+  disconnected Template. Compare scoped data, beliefs, factor and edge terms,
+  FE additivity and deterministic replay under component permutation. Keep
+  separate Engine and Colony members distinct from connected random variables.
+- Connect components in one tree with a normalized neutral link preserving
+  each prior. Require identical marginals and total FE, accounting for any
+  extra owners. Replace the links with informative ones and verify remote
+  posterior and signed ledger against elimination.
+- Use independent fair bits and 90% accurate sensors. With 90% copying from
+  the root, a positive branch observation gives root .82, another branch .756
+  and total log 2 nats. Clearing evidence restores .5. Vary link strength and
+  cardinality beyond this example.
+- Inject one impossible component. Require source attribution and a truthful
+  global status. A zero joint partition has no normalized posterior. Verify
+  unaffected independent runs and rollback. Include exact zeros, vacuity,
+  f32/f64, memory and compile scaling.
+
+## Design & Guardrails
+
+- Runtime numerical or status invariant. Test host/JIT, flooding/scheduled and
+  single/vmap where supported. Verify bundle rebuild. Current/legacy state
+  schema N/A for this qualification.
+- Use existing compose, fan_out, Engine and diagnostics. No Aelfrice
+  dependency. Record minimal reproducers and split missing guarantees into
+  tickets.

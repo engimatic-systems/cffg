@@ -1,7 +1,7 @@
 ---
 id: cap-ttwq
 status: open
-deps: [cff-03s5]
+deps: [cap-toqt]
 links: []
 created: 2026-12-23T20:09:47Z
 type: feature
@@ -37,9 +37,9 @@ or selecting an inference kernel.
 
 ## Design & Guardrails
 
-- Reuse cap-toqt and the coupled two-rate proof. Schedule model components,
-  never arbitrary Python functions inside a compiled graph. Aelfrice chooses
-  the actual rate policy. cap-a2pw tests additional distinct clocks.
+- Start with cap-toqt and fixed parameters. Schedule model components.
+  Keep callback logic outside compiled graphs. The caller binds declared
+  rates. cap-a2pw tests additional distinct clocks.
 - Architecture rows New IR field and Runtime numerical or status invariant.
   Verify host/JIT, single/vmap when batched, current/legacy checkpoints and
   both flooding/scheduled reference runs. Document unsupported consumers.

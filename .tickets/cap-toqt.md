@@ -2,7 +2,7 @@
 id: cap-toqt
 status: open
 deps: []
-links: []
+links: [cwp-9w2u]
 created: 2026-12-23T20:09:47Z
 type: feature
 priority: 1
@@ -21,8 +21,15 @@ when a forecast spans multiple base ticks.
 ## Acceptance Criteria
 
 - Specify model time, effective action interval, observation identity,
-  phase and tie handling. Distinguish missing data, no event, stale data
-  and a repeated delivery. A retry cannot apply the same evidence twice.
+  capture and delivery ticks, phase and tie handling. Distinguish
+  missing data, no event, stale data
+  and a repeated delivery. Key by source, episode and sequence with a bounded
+  replay window or watermark. Reject conflicting duplicates and expired or
+  out-of-order packets atomically until supported. Persist this boundary.
+- Distinguish requested and applied options from each applied primitive.
+  Unknown execution needs a declared latent model or a loud failure.
+  Serialize causal rules and allowed schedules with the model. Bind external
+  event times as data. A change in solver sweep order cannot move a tick.
 - Extend the current one-rate rolling and two-rate categorical references.
   A model that declares no rates retains current results and call order.
 - Round-trip the declaration through the template and the live cursor through

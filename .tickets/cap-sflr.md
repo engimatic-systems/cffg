@@ -2,7 +2,7 @@
 id: cap-sflr
 status: open
 deps: []
-links: []
+links: [cwp-184a]
 created: 2026-12-23T20:09:47Z
 type: feature
 priority: 2

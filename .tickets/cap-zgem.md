@@ -1,20 +1,19 @@
 ---
 id: cap-zgem
 status: open
-deps: [cap-hn8q]
+deps: [cap-wy3h]
 links: []
 created: 2026-12-23T20:09:47Z
 type: feature
-priority: 1
+priority: 2
 assignee: coopwilliams
-parent: cap-wy3h
 tags: [hybrid, wave15]
 ---
 # Carry a bounded mode-preserving Gaussian bank through prediction and restore
 
 ## Why / Capability
 
-After an explicit positive decision in cap-hn8q, preserve a bounded set of
+After an explicit positive decision in cap-wy3h, preserve a bounded set of
 conditional Gaussian histories through one rolling prediction and update.
 A negative research result closes or rescopes this work without promotion.
 
@@ -22,9 +21,13 @@ A negative research result closes or rescopes this work without promotion.
 
 - Declare opt-in total K and read out mode IDs, log weights, means and
   covariances. Cover odd K and deterministic ties. Reject insufficient
-  capacity for live modes before commit. Never revive zero support.
+  capacity for live modes before commit. A forbidden path remains absent.
+  A reachable destination can regain mass. Preserve physical regime IDs.
+  A merged component has no unique ancestral path.
 - Keep legacy behavior for one history per regime. Match exhaustive
-  inference when all live paths fit. Reproduce reversal and delayed-fix
+  inference only for exact switching, conditionally linear Gaussian paths
+  when every path has fit throughout. Preserve source motion, observation
+  and destination order on D23. Reproduce reversal and delayed-fix
   posterior references for scalar and correlated vector states.
 - Validate symmetry at dtype scale before symmetrizing. Exercise improper
   messages, all-impossible branches, missing data, float32/64 and 100×

@@ -20,13 +20,13 @@ is due. A longer commitment must still allow new evidence and fast control.
 ## Acceptance Criteria
 
 - Derive the semantics of a positive integer duration attached to a named
-  action. Resolve an override using the applied action. Define whether the
-  first tick counts and which decision is due at expiration.
+  action. Resolve an override using the applied action. The
+  interval is [t,t+d), with d transitions and the next decision at t+d.
 - For durations 1, 3 and 17 prove no extra transition at either endpoint.
   Compare mixed duration sequences with an explicitly unrolled reference.
   A one-tick duration reproduces the legacy trace. Reject zero, negative,
   nonintegral or overflowing values without mutating the state.
-- Measure belief updates during holds and one commit per completed option.
+- Measure belief updates during holds and a single disposition at expiry.
   Check that planning a longer option does not gain free elapsed time.
   Compare at a common physical horizon, stating any truncation convention.
 - Restart immediately before and after expiration, retry a failed last tick
@@ -37,7 +37,7 @@ is due. A longer commitment must still allow new evidence and fast control.
 ## Design & Guardrails
 
 - Use the same time declaration and runtime state as cap-ttwq. Keep
-  stochastic or observed early endings in cff-7i74. Domain behavior remains
+  observed endings in cff-7i74 and latent hazards in cwp-7sud. Domain behavior remains
   in Aelfrice. No duplicate option runner.
 - Architecture rows New IR field and Learnable or checkpoint feature.
   Exercise host/JIT and current/legacy archives, flooding/scheduled on

@@ -1,40 +1,40 @@
 ---
 id: cap-wy3h
 status: open
-deps: [cap-a5vd]
-links: [cap-d9ci]
+deps: [cap-hn8q]
+links: [cap-d9ci, cap-a5vd]
 created: 2026-12-23T20:09:47Z
 type: epic
 priority: 1
 assignee: coopwilliams
 tags: [hybrid, wave15]
 ---
-# Wave 1.5 · Decide and qualify bounded history retention for rolling beliefs
+# Wave 1.5 · Decide whether bounded history retention earns implementation
 
 ## Why / Capability
 
-Different histories can end in the same regime. A later observation can
-distinguish them only if the rolling boundary retained enough information.
-Find out whether that memory deserves a permanent opt-in representation.
+Different histories can end in the same regime. Decide whether keeping extra
+alternatives materially improves decisions at a fixed cost before adding a new
+rolling representation.
 
 ## Acceptance Criteria
 
-- Decide the cost and decision case in cap-hn8q. If it passes, qualify
-  cap-zgem and cap-a5vd as one coherent capability before advertising it.
-- Retain current defaults and single-Gaussian consumers. Do not silently
-  project a richer bank at a consumer boundary. Include checkpoint version,
-  objective scope and failures in the supported-consumer matrix.
-- If the proof fails, publish the evidence, record an explicit no-go and
-  retire or rescope the two conditional tickets before closing the epic.
-  Closing a research ticket alone gives no permission to promote the code.
-- Revisit the decision when a different real graph exposes a failure,
-  rather than increasing capacity by default.
+- Review cap-hn8q against its preregistered effect, replication, tail risk and
+  resource limits. Publish positive, negative and inconclusive findings. Keep
+  one-per-mode as the default.
+- On failure or insufficient evidence, close or explicitly rescope cap-zgem
+  and cap-a5vd as unimplemented before closing this review, so they cannot
+  silently become ready. Record a trigger for reopening and keep the
+  measurements.
+- On success, authorize the opt-in implementation. Require cap-zgem and
+  cap-a5vd before advertising a bank. Track consumer support, persistence,
+  limits, approximation and costs in the capability matrix on delivery.
+- Wave 1.5 exits on this recorded decision. A favorable research result alone
+  ships no runtime.
 
 ## Design & Guardrails
 
-- Distinct from cdr-d5zu (selector information), cff-qmx7 (component
-  birth and model reduction), and growing the action window in chgr-jy7r.
-- D12 and the downstream compression proof inform the research. No general
-  backward message, evidence bound or cross-model score follows.
-- Architecture rows Derived component coordinate and Learnable or checkpoint
-  feature are covered by children. Execution changes N/A at epic level.
+- Distinct from model birth (cff-qmx7), selector information (cdr-d5zu) and
+  action history (chgr-jy7r).
+- Derived component coordinate and Learnable or checkpoint feature in
+  conditional tickets. All four execution surfaces N/A at this review.

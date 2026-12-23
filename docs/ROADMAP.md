@@ -61,49 +61,44 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 
 ---
 
-## Wave 1.5 — Time and memory (proposed P1)
+## Wave 1.5 — Time, evidence and connected decisions
 
-A controller should learn from each wheel movement while its navigator learns
-from a journey. Keeping a destination fixed must not freeze perception.
-A different problem arises if a delayed observation can distinguish histories
-that were merged earlier. Test time and memory independently.
+Hold a destination for 24 ticks. On tick eight an observation changes the
+next motor command. The destination can stay in force. After an interruption,
+the agent must remember which command ran and which learning is still pending.
 
-This is sequencing guidance. The hard prerequisites are in `tk`. Existing P1
-correctness work remains active. Start the tick contract, interior goals and
-history evidence in parallel. Pull two Wave 2 tasks forward because the
-coupled planner needs goals inside the model. Earlier learning can still
-proceed while that mathematics is being settled.
+Run this twice. Give many independent components disjoint responsibilities,
+then connect them into one graph. A neutral connection must preserve the
+reference answer. An informative link must change a distant decision for a
+reason we can trace. Use the same data, clock and resource budget in both.
 
-| Track | Ticket | Gate | Immediate open requirements |
-|---|---|---|---|
-| Time | `cap-toqt` | One logical tick, applied input, phase, evidence identity and retry | Ready |
-| Goals | `cff-toie` | Interior P-substitution, learned sensors, joint A/C, no new goal types | Ready |
-| Learning | `cap-fffn` | Fast commits and one slow commit at rollover with pending state restored | `cap-toqt` |
-| Coupling | `cff-03s5` | Update the child plan from slow context, compare joint beliefs and FE with unrolling | `cap-fffn` and `cff-toie` |
-| Scheduling | `cap-ttwq` | Independently choose which declared components observe, infer, act and learn across two rates | `cff-03s5` |
-| Durations | `cap-t93p` | Action selects a length on the shared grid, held decisions survive restart | `cap-ttwq` |
-| Termination | `cff-7i74` | Early exit or timeout, including simultaneous events and soft gates | `cap-t93p` and `cff-03s5` |
-| Time acceptance | `cap-d9ci` | Single-rate compatibility and two-rate interruption proof | `cff-7i74` |
-| History evidence | `cap-hn8q` | Equal-budget late-evidence decision and numerical controls | Ready |
-| Rolling carry | `cap-zgem` | Opt-in K total histories, exact support, conditional moments and replay | Positive `cap-hn8q` decision |
-| Consumers | `cap-a5vd` | Keep the joint weights through forecasts and realized learning | `cap-zgem` |
-| History decision | `cap-wy3h` | Qualify promotion or record a no-go and dispose of conditional work | `cap-a5vd` |
+| Start in parallel | Next proof | What must be observable |
+|---|---|---|
+| `cap-toqt` defines a logical tick | `cap-ttwq` schedules components, then `cap-t93p` holds commands | Capture and delivery, applied input, ownership, phase, retry and expiry |
+| `cwp-184a` checks independence and coupling | `cwp-ploz` joins the scheduler | Evidence, failure scope, delay, cost and restart in both topologies |
+| `cwp-sn63` checks delayed credit | `cap-fffn` adds learning to the tick | A forecast alone cannot train the next regime. Check the joint after evidence. |
+| `cwp-tw3w` derives live categorical preferences | `cff-03s5` couples them to the learner | Reveal a cue, reverse a choice, verify every term against unrolling |
+| `cap-hn8q` tests memory at matched cost | `cap-wy3h` decides whether to invest | Replicated task benefit, tail risk and peak memory at fixed objective |
 
-**Why gate the bank?** In 2,000 downstream simulations four histories reduced
-mean miss by 12.1 cm against two. The capture difference was inconclusive.
-The prior comparative experiment is at `5c381da3` on the separate Noumenal
-stack. Its evidence supports a fair test here. Local compression cost carries
-no global free-energy guarantee. Model birth (`cff-qmx7`), selector information
-(`cdr-d5zu`) and action-history planning (`chgr-jy7r`) answer different questions.
+**Exit.** `cff-7i74` combines learning and holds for observed endings.
+`cap-d9ci` joins that result with coupled planning and both topologies.
+Check the one-rate default, an override, a lost reading and a mid-option
+restart. A fixed-duration option, an observed stop and an inferred end
+have different learning consequences.
 
-**Exit.** Demonstrate an override, lost observation and mid-option restart
-against an unrolled graph and decide the history case. Then prioritize Wave 2.
-Independent mathematical tests may proceed throughout.
+The parallel history review can say no. At Noumenal revision `5c381da3`,
+four histories reduced mean miss by 12.1 cm in 2,000 trials, but the 95%
+interval for capture gain crossed zero. A positive review unlocks opt-in
+carry (`cap-zgem`) and planning and learning (`cap-a5vd`). Require both
+before advertising support. A negative review retires that work.
 
 ## Wave 2 — Compositional depth, modeling and execution
 
 | Ticket | Cohesive Track | Unlocks | Status |
 |---|---|---|---|
+| `cff-toie`, `cwp-rvqi` | **Interior preferences** | Extend the facing pair, then share context across continuous dynamics and goals | Blocked on `cwp-tw3w` and coupled planning for the hybrid proof |
+| `cwp-dd3u` | **Learned sensors** | Separate realized sensor counts from staged preference learning | Ready |
+| `cwp-9w2u`, `cwp-7sud` | **Delayed delivery and hidden endings** | Bounded replay after learning, latent duration after observed stops | `cap-fffn`, `cff-7i74` respectively |
 | `cap-sflr` | **Model explanations** | Trace a public declaration through lowering, automatic selection, rejected alternatives, support and FE | 🚧 Ready (Wave 2) |
 | `cap-uqt0` | **Execution reuse** | Measure safe invalidation before adding incremental compilation. Preserve rebuild equivalence and member isolation. | 🚧 Blocked on `cap-sflr` |
 | `cpi-l6nv` | **Coupled `additive_logit` Parents (`D19`)** | Belief-dependent local variational bound restoring inter-parent explaining away on observed `additive_logit` factors | 🚧 Ready (Wave 2) |

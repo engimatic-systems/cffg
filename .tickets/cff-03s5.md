@@ -1,7 +1,7 @@
 ---
 id: cff-03s5
 status: open
-deps: [cff-czln, cff-0a1g, cff-toie, cap-fffn]
+deps: [cff-czln, cap-fffn, cwp-tw3w]
 links: []
 created: 2026-12-14T21:52:30Z
 type: feature
@@ -13,41 +13,33 @@ tags: [reduce-limitations, hierarchy, learning, goals]
 
 ## Why / Capability
 
-Audit 4.3 and 4.4 leave the shipped two-clock `Hierarchy` runtime incomplete:
-fast and slow transition counts accumulate without updating `Learnables` (`4.3`),
-and inferred slow-context beliefs never flow into child goal planning (`4.4`).
-Meanwhile, finite-horizon multi-rate hybrid active inference needs an executable
-reference inside one bidirectional `Template`.
+Keep a slow commitment active while new evidence can change the next child
+decision. Audit what the child learned separately from what the parent already
+knew.
 
 ## Acceptance Criteria
 
-1. Verify the cap-fffn learner on fast and slow factors in
-   `Hierarchy` within coupled planning. Commit sufficient statistics at their
-   respective tick and period cadences (e.g., 3 fast and 1 slow commit across 3
-   events at thickness 2), preserving regime–state correlation and surviving
-   mid-period checkpoint and restore.
-2. `4.4`: Couple slow-fast perception automatically to child goal planning and
-   condition the next fast filter tick on the executed action. Exchange
-   **extrinsic cavity messages** across clock boundaries (excluding parent prior
-   mass as in `hierarchy_kernel.py:19–52` and handling exact-zero prior support
-   without `(-inf) - (-inf)` NaNs so uninformative fast ticks never double-count
-   the slow prior).
-3. Qualify the coupled two-clock runtime against one explicitly unrolled
-   two-timescale CFFG across observed and all-missing/uninformative readings:
-   verify uninformative fast readings preserve slow prior odds, reversing the
-   slow context flips the child's chosen action, and restored mid-period runs
-   match uninterrupted runs in float32 and float64.
-4. Prove finite-horizon hybrid multi-rate active inference (one slow context
-   driving $K$ fast continuous/hybrid steps and variable-driven preferences via
-   `cff-toie` and `cff-0a1g`) inside a single bidirectional `Template`.
+- Use cwp-tw3w on a controlled two-rate categorical model. Preserve joint
+  context and state through rollover. Where context drives both dynamics and
+  preference, derive the conditional or joint region explicitly. A detached
+  marginal copied into a fixed goal is insufficient.
+- Exchange only extrinsic likelihoods. Under all-missing or uninformative
+  readings preserve prior odds for a fixed regime with normalized transitions.
+  Test exact-zero priors without subtraction of infinities. Reverse context to
+  flip the child decision and condition on the actual applied action.
+- Verify cap-fffn with fully observed and late-credit cases. Compare joint
+  beliefs, learner states, every signed term, next decision and failure status
+  to a single explicitly unrolled Template with identical approximations. No
+  planning message trains the filter.
+- Check f32/f64, impossible evidence, vacuity, 10–100× longer periods,
+  mid-period restart and a failed retry. Keep predictive planning scores
+  separate from the realized observation ledger.
 
 ## Design & Guardrails
 
-- Change-path rows: **Learnable or checkpoint feature** and **Runtime numerical
-  or status invariant** (`hierarchy.py`, `hierarchy_model.py`,
-  `hierarchy_goals.py`, `hierarchy_io.py`). Reuse cap-toqt time and cap-fffn
-  statistics. Leave selectable components to cap-ttwq and duration gates to
-  cap-t93p and cff-7i74. Do not add a second imperative coordinator.
-- Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled` (on the
-  unrolled single-graph reference) and `current/legacy checkpoint` archives;
-  `single-instance/vmap` is `N/A` for the two-clock host coordinator.
+- Learnable or checkpoint feature and Runtime numerical or status invariant.
+  Extend hierarchy, hierarchy_model, hierarchy_goals and hierarchy_io. Reuse
+  cap-toqt ordering. No imperative second coordinator.
+- Verify host/JIT, flooding/scheduled on the unrolled graph and current/legacy
+  archives. Single/vmap N/A for host Hierarchy. cwp-rvqi owns continuous
+  coupling.

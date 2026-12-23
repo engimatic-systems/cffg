@@ -1,8 +1,8 @@
 ---
 id: cap-d9ci
 status: open
-deps: [cff-7i74]
-links: [cap-wy3h]
+deps: [cff-7i74, cff-03s5, cwp-ploz]
+links: [cap-wy3h, cwp-184a]
 created: 2026-12-23T20:09:47Z
 type: epic
 priority: 1
@@ -24,8 +24,9 @@ parameter is updated, with one replayable account of what happened.
 - Demonstrate two independent rates, two siblings and an interrupted option
   with a held action, missing data and restart at a nonzero phase.
 - Discharge cap-toqt, cap-fffn, cff-03s5, cap-ttwq, cap-t93p and
-  cff-7i74 against unrolled reference graphs. Include cff-toie in the
-  coupled goal path. Ordinary evidence-only learning can proceed earlier.
+  cff-7i74 against unrolled reference graphs. Use cwp-tw3w for the facing
+  preference and cwp-sn63 for credit. Run cwp-ploz with both topologies.
+  General interior substitution and hidden hazards can proceed separately.
 - Report agreement of beliefs, consumed observations, parameter statistics,
   applied commands, signed FE terms and failure status. Document where an
   approximation begins. A combined application score is never a graph BFE.
