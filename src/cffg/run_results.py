@@ -228,7 +228,7 @@ def check_mixtures(arena, result):
     return replace(result, status=status, failure=failure)
 
 
-def classify_support(arena, result):
+def classify_support(arena, result, intervals):
     """Classify once per failed member, after host or compiled propagation."""
     from dataclasses import replace
     from cffg.runtime_checks import evidence_contradiction
@@ -237,6 +237,8 @@ def classify_support(arena, result):
         return result
     try:
         if evidence_contradiction(arena, result.state):
+            return result
+        if intervals is not None and intervals.empty(arena, result.state):
             return result
     except ArithmeticError:
         return replace(result, status=RunStatus.DIVERGED,

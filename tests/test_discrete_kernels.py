@@ -784,3 +784,43 @@ def test_variational_failure_is_member_local(registered, schedule, dtype):
         ]
         assert results[keys[0]].failure.reason == "empty_variational_support"
         assert results[keys[1]].failure.reason == "empty_support"
+
+
+def test_registered_support_propagates_between_members(registered):
+    from cffg.colony import Colony
+
+    def supported(domains, params, cards):
+        spin, color = domains
+        return ((params["allowed"] > 0) & spin[:, :, None] & color[:, None, :]).any(axis=(1, 2))
+
+    def forbidden(*args):
+        raise AssertionError("compact support must not request the joint potential")
+
+    kernels.unregister_kernel(CUSTOM)
+    binding = replace(registered.binding, supported=supported, potential=forbidden)
+    kernels.register_kernel(replace(registered, binding=binding))
+
+    # Two factors share a free spin. The observed colors constrain it jointly.
+    _, arrays = model()
+    arrays = {key: arrays[key] for key in KEYS}
+    template = Template("shared spin", variables={"spin": VariableSpec("spin", 2)},
+                        blobs={key: BlobRef(key, key + ".npy") for key in KEYS})
+    for name in ("left", "right"):
+        template.variables[name] = VariableSpec(name, 3)
+        template.ports[name] = PortSpec(name, name, PortRole.DATA)
+        template.factors[name] = FactorSpec(name, CUSTOM, {"spin": "spin", "color": name},
+                                             param_blobs={r: r for r in KEYS})
+        template.constraints.append(ConstraintSpec(ConstraintKind.MEAN_FIELD, name))
+
+    with jax.enable_x64(False):
+        colony = Colony(schedule="flood")
+        ids = []
+        # The second model permits spin 0, but the initial diffuse spin
+        # zeros both observed colors in the VMP update.
+        for matrix in ([[1, 0, 1], [0, 1, 0]], [[1, 1, 0], [0, 0, 1]], np.ones((2, 3))):
+            ids.append(colony.spawn(template, {**arrays, "support": np.array(matrix, float)},
+                                    observations={"left": 0, "right": 1}))
+        results = colony.run(8, tol=1e-5)
+        assert [results[i].status for i in ids] == [
+            RunStatus.INFEASIBLE, RunStatus.VARIATIONAL_FAILURE, RunStatus.CONVERGED,
+        ]
