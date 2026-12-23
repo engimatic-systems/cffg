@@ -1,6 +1,6 @@
 ---
 id: cn-j6l5
-status: open
+status: in_progress
 deps: [cn-8msd]
 links: []
 created: 2026-12-23T06:24:05Z
@@ -22,3 +22,9 @@ No runtime changes. Architecture index consulted. Engine, Colony, learning, host
 ## Acceptance Criteria
 
 Pair held-out episodes, preserve controls and inspect trajectories. Check HTML, JSON, downloads and mobile layout. Report boundaries and submit chain for zipper review.
+
+## Notes
+
+**2026-12-23T06:40:32Z**
+
+2,000 joint trials and 2,000 new follow-up trials complete. Four vs two histories saved 12 cm on average. Catch-rate difference inconclusive. Draft 40-line promotion spec includes equal-budget gate. One focused rescue check passed. Other focused sets passed separately. Next run zipper and final dashboard.

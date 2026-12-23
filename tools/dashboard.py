@@ -54,7 +54,7 @@ RUNTIME_HISTORY_LIMIT = 3
 SUITE_SELECTION = "not slow"
 
 EPIC_FILES = {
-    "Downstream experiments": ["test_noumenal_recognition.py", "test_noumenal_bank.py", "test_noumenal_search.py"],
+    "Downstream experiments": ["test_noumenal_recognition.py", "test_noumenal_bank.py", "test_noumenal_search.py", "test_noumenal_rescue.py"],
     "M0 · Foundations": ["test_hygiene.py", "test_core_imports.py", "test_goals.py", "test_goal_authoring.py", "test_goal_lowering.py", "test_model_lint.py", "test_moment_matching_schema.py"],
     "Goal authoring and rolling feedback": [
         "test_goal_numeric.py", "test_goal_timing.py", "test_goal_numeric_lowering.py",
