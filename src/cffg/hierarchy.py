@@ -19,6 +19,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg.hierarchy_kernel import child_message, initial_cost, parent_message, rollover
+from cffg.hierarchy_learning import transition_learning
 from cffg.hierarchy_model import HierarchySpec, canonical_model, compile_hierarchy
 from cffg.runtime_types import RunStatus
 
@@ -90,14 +91,15 @@ def _count(value, name):
 
 
 class Hierarchy:
-    """Deterministic exact elimination on fixed categorical slow and fast levels.
+    """Exact categorical elimination at each tick under the current transition tables.
 
     step() is one observed environment event. preview() solves the same event
     without changing any clocks, messages or statistics. Each nonempty budget
     permits the one certified exact pass on its level. No samples are drawn.
     """
 
-    def __init__(self, spec: HierarchySpec, parent, parent_arrays, child, child_arrays, *, goal_window=None):
+    def __init__(self, spec: HierarchySpec, parent, parent_arrays, child, child_arrays, *,
+                 goal_window=None, parent_priors=None, child_priors=None, preferences=None):
         self._lock = RLock()
         self.spec = spec
         self.parent_template, self.child_template = copy.deepcopy((parent, child))
@@ -117,6 +119,17 @@ class Hierarchy:
             data = np.asarray(value)
             h.update(data.dtype.str.encode())
             h.update(data.tobytes())
+        self.action_count = b.shape[0] // p.size
+        self._parent_learning = transition_learning(
+            self.parent_template, self._arrays[0], parent_priors, "matrix_cat", h)
+        self._child_learning = transition_learning(
+            self.child_template, self._arrays[1], child_priors, "transition_mixture", h)
+        self._install(self._state)
+        if preferences is not None:
+            if goal_window is not None:
+                raise ValueError("pass preferences or a goal window")
+            from cffg.hierarchy_controls import action_window
+            goal_window = action_window(self._child_transition, self._emission, p.size, preferences)
         self._goals = None
         if goal_window is not None:
             from cffg.hierarchy_goals import GoalWindow
@@ -125,10 +138,50 @@ class Hierarchy:
         self.artifact_hash = h.hexdigest()
 
     @classmethod
-    def from_tables(cls, parent_prior, parent_transition, child_prior, child_transition, emission, *, thickness, goal_window=None):
-        """Tables are indexed [next,old], [regime,next,old], and [observed,next]."""
+    def from_tables(cls, parent_prior, parent_transition, child_prior, child_transition,
+                    emission, *, thickness, goal_window=None, preferences=None,
+                    initial_parent_counts=None, initial_child_counts=None):
+        """Child transitions have shape [regime,next,old] or [action,regime,next,old].
+
+        Supplying initial counts declares a Dirichlet transition learner on that
+        clock. A preference vector builds a one-event joint planning window.
+        """
+        from cffg.core import LearnableSpec
+
         model = canonical_model(parent_prior, parent_transition, child_prior, child_transition, emission, thickness)
-        return cls(*model, goal_window=goal_window)
+        parent_priors, child_priors = {}, {}
+        if initial_parent_counts is not None:
+            model[1].learnables["T"] = LearnableSpec("T", "dirichlet", ("T",))
+            parent_priors["T"] = initial_parent_counts
+        if initial_child_counts is not None:
+            if np.shape(initial_child_counts) != np.shape(child_transition):
+                raise ValueError("child transition and initial counts must have the same shape")
+            model[3].learnables["B"] = LearnableSpec("B", "dirichlet", ("B",))
+            child_priors["B"] = np.asarray(initial_child_counts).reshape(model[4]["B"].shape)
+        return cls(*model, goal_window=goal_window, preferences=preferences,
+                   parent_priors=parent_priors, child_priors=child_priors)
+
+    def _install(self, state, *, parent_changed=True):
+        """Validate both posterior candidates before publishing either clock."""
+        parent = self._parent_learning
+        child = self._child_learning
+        slow = parent.candidate(state.parent_statistics) if parent and parent_changed else None
+        fast = child.candidate(state.child_statistics) if child else None
+        if slow is not None:
+            parent.learner, self._transition = slow
+        if fast is not None:
+            child.learner, self._child_transition = fast
+        self._state = state
+
+    @property
+    def parent_learnables(self):
+        with self._lock:
+            return None if self._parent_learning is None else self._parent_learning.learner.copy()
+
+    @property
+    def child_learnables(self):
+        with self._lock:
+            return None if self._child_learning is None else self._child_learning.learner.copy()
 
     @property
     def child_ticks(self):
@@ -163,15 +216,23 @@ class Hierarchy:
         mass = weights[:, None] + np.asarray(state.frontier)
         return np.exp(mass - np.logaddexp.reduce(mass, axis=None))
 
-    def preview(self, observation, *, child_budget=1, parent_budget=1, coupled_budget=1):
+    def preview(self, observation, *, action=None, child_budget=1, parent_budget=1, coupled_budget=1):
         with self._lock:
-            return self._run(observation, child_budget, parent_budget, coupled_budget, commit=False)
+            return self._run(observation, child_budget, parent_budget, coupled_budget, action=action, commit=False)
 
-    def step(self, observation, *, child_budget=1, parent_budget=1, coupled_budget=1):
+    def step(self, observation, *, action=None, child_budget=1, parent_budget=1, coupled_budget=1):
         with self._lock:
-            return self._run(observation, child_budget, parent_budget, coupled_budget, commit=True)
+            return self._run(observation, child_budget, parent_budget, coupled_budget, action=action, commit=True)
 
-    def _run(self, observation, child_budget, parent_budget, coupled_budget, *, commit):
+    def _run(self, observation, child_budget, parent_budget, coupled_budget, *, action, commit):
+        if action is None and self.action_count > 1:
+            raise ValueError("supply the executed action for this transition")
+        choice = 0 if action is None else _count(action, "executed action")
+        if choice >= self.action_count:
+            raise ValueError("executed action outside the declared control domain")
+        regimes = self._state.prior.size
+        rows = slice(choice * regimes, (choice + 1) * regimes)
+        movement = self._child_transition if self.action_count == 1 else self._child_transition[rows]
         if observation is None:
             code = -1
         else:
@@ -188,7 +249,7 @@ class Hierarchy:
             return HierarchyResult(budget, budget, None)
         state = self._state
         frontier, cost, reverse, cavity, cost_error, cavity_error, finite = child_message(
-            state.frontier, state.cavity, state.cost, self._child_transition, self._emission, code,
+            state.frontier, state.cavity, state.cost, movement, self._emission, code,
             state.cost_error, state.cavity_error)
         if not bool(finite):
             return HierarchyResult(diverged, diverged, None)
@@ -226,16 +287,18 @@ class Hierarchy:
         ticks = state.ticks + 1
         complete = ticks % self.spec.thickness == 0
         if commit:
+            statistics = (state.child_statistics + stat if self.action_count == 1
+                          else state.child_statistics.at[rows].add(stat))
             staged = replace(state, ticks=ticks, frontier=frontier, cavity=jnp.asarray(cavity), cost=cost,
                              cost_error=cost_error, cavity_error=cavity_error,
-                             child_statistics=state.child_statistics + stat)
+                             child_statistics=statistics)
             if complete:
                 prior, frontier, cost, pstat = rollover(log_joint, self._transition)
                 staged = replace(staged, prior=prior, frontier=frontier, cavity=jnp.zeros_like(prior), cost=cost,
                                  cost_error=jnp.zeros_like(cost), cavity_error=jnp.zeros_like(prior),
                                  periods=state.periods+1,
                                  parent_statistics=state.parent_statistics + pstat)
-            self._state = staged
+            self._install(staged, parent_changed=complete)
         return HierarchyResult(ok, ok, ok, joint.sum(axis=1), joint.sum(axis=0), joint, cavity, ledger, residual, complete)
 
     @property
@@ -249,7 +312,18 @@ class Hierarchy:
         if self._goals is None:
             raise ValueError("no child learned-goal planning window declared")
         with self._lock:
-            return self._goals.plan(n_iters, data, tol)
+            return self._goals.plan(n_iters, data, tol, joint=self.current_joint,
+                                    transition=self._child_transition, emission=self._emission)
+
+    def act(self, n_iters=100, *, data=None, tol=None):
+        """Plan from the current joint. Pass the action actually executed to step."""
+        with self._lock:
+            if self._goals is None or self._goals.template.agent is None:
+                raise ValueError("act requires a child action planning window")
+            result = self.plan_goals(n_iters, data=data, tol=tol)
+            state = result.require_converged()
+            action = self._goals.template.agent.action
+            return int(np.argmax(self._goals.engine.marginals(state)[action]))
 
     def finish_episode(self):
         """Roll one staged goal posterior. The environment and regime clocks continue."""

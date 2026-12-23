@@ -103,6 +103,15 @@ agent.observe(action, {"dock": 1})
 
 ## 4. Two-Clock Hierarchies, Contingent Trees & RGB Scenes
 
+For controlled filtering, pass child transitions shaped
+`[action, regime, next, old]` and a positive reading preference vector as
+`preferences` to `Hierarchy.from_tables`. Use `act()` to plan and
+`step(reading, action=executed)` to commit the actual event.
+
+Optional `initial_child_counts` and `initial_parent_counts` match their
+transition tables. Fast counts update per event and slow counts per completed
+period. Use `child_learnables` and `parent_learnables` for posterior snapshots.
+
 | Workflow | Entry Point | When to Use |
 |---|---|---|
 | **Two-timescale filtering** | `cffg.hierarchy.Hierarchy.from_tables(..., thickness=K)` | A slow discrete regime governs `K` fast state transitions (`step(reading)`, `preview(reading)`, `save_bundle` / `load_bundle`; [D16](../derivations/D16-two-timescale-filtering.md)). |

@@ -64,7 +64,6 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 | `cpi-l6nv` | **Coupled `additive_logit` Parents (`D19`)** | Belief-dependent local variational bound restoring inter-parent explaining away on observed `additive_logit` factors | 🚧 Ready (Wave 2) |
 | `cff-dft8` | **Compact Multi-Parent Discrete GFE** | Factored multi-parent observation `P_SUBSTITUTION` on `noisy_max` and `additive_logit` without $\prod K_i$ table blowup | 🚧 Blocked on `cpi-l6nv` |
 | `cff-m3xj` | **Incident-Star Structure & Prequential Score** | Neighborhood-complete `SplitState`/`MergeStates`/`PruneGaussianInput` via `FactorAxisMap`, natural-coordinate `posterior - prior` count migration, strictly proper prequential $-\sum_t \log q_t(y_t \mid y_{<t})$ scoring | 🚧 Ready (Wave 2) |
-| `cff-03s5` | **Two-Clock `Hierarchy` Learning & Planning** | Active `Learnables` commits at fast/slow rollover cadences and extrinsic-cavity parent-to-child planning proven against an explicitly unrolled two-rate CFFG | 🚧 Ready |
 | `cff-1710` | **`ScopedAddress` Studio, Sizing & Policy UI** | Lazy `ScopedAddress` host/Studio plate resolution, recursive nested-plate Studio import, `reserve` active/padding byte profiles, Studio `ContingentPlanner` branch-tree view | 🚧 Ready (Wave 2) |
 | `cff-6hy0` | **Linear-Gaussian Tree `Engine.eig`** | Exact conditional mutual information $I(X_q; Y_p \mid \mathcal{D}_{\text{obs}})$ ranking unobserved continuous `DATA` ports on linear-Gaussian trees | 🚧 Ready (Wave 2) |
 
@@ -107,7 +106,7 @@ Downstream LLM+CFFG symbiont substrates and open-world game qualification gates 
 | `cff-vwy9`, `cff-wu6k` | **Spatial Plate Stencils, Implicit-DP Algebra & `cffg.symbolic` Rule Lowering** | `cff-1710` (+ `cff-dft8` for `cff-wu6k`) | 🚧 Blocked |
 | `cff-qmx7`, `cff-16sy` | **Plated `ComponentBank` Birth/BMR Merge & Sparse Spatial/Entity-Slot Transitions** | `cff-1710`, `cff-m3xj` (`cff-16sy` <- `cff-qmx7`) | 🚧 Blocked |
 | `cff-cupz` | **Bethe Permanent & Max-Product BP `alldifferent` / Matching Past $n, K \le 10$** | `cdr-x1ei` | 🚧 Blocked |
-| `cff-464o`, `cff-7i74` | **Async `SymbiontRunner` Dual-Clock Loops & Event-Triggered `Hierarchy` Option Termination** | `cff-03s5` | 🚧 Blocked |
+| `cff-464o`, `cff-7i74` | **Async `SymbiontRunner` Dual-Clock Loops & Event-Triggered `Hierarchy` Option Termination** | Two-clock runtime | 🚧 Ready |
 | `cff-y8xx`, `cff-ur3s`, `cff-yzap` | **Batched `Colony.what_if` Arbitration, Model-Disambiguating EIG & Empowerment Priors** | `cff-wgf9`, `cff-6lri`, `cff-m3xj`, `cff-ozgl`, `cpi-wew1` | 🚧 Blocked |
 | `cff-3fjn`, `cff-uerz` | **Quantal Response / Minimax Mixed Equilibria & Dynamic Bimatrix Payoff Binding** | `cff-wgf9`, `cff-6lri` (`cff-uerz` <- `cff-3fjn`) | 🚧 Blocked |
 | `cff-4ya5`, `cff-gftu`, `cff-ons0` | **Qualification Gates:** NetHack (`cff-4ya5`), ARC-AGI-3 (`cff-gftu`), and YOMI Hustle (`cff-ons0`) | Respective substrate tracks above | 🚧 Blocked |
@@ -148,7 +147,7 @@ Downstream LLM+CFFG symbiont substrates and open-world game qualification gates 
 | **Overlapping discrete boundary cliques** | Explicit `JOINT` vs. `MEAN_FIELD` guard ships in Wave 1; revisit junction-tree boundary carry when flat joint size blocks a real task. |
 | **Cross-window ambiguous deadline carry** | Keep named refusal and recovery guide; revisit when an agent must act across window boundaries under ambiguous count progress. |
 | **Live interactive Studio episode stepping** | Keep safe structural edits, resource sizing, and one-shot planners; revisit if checkpoint diagnosis needs interactive tick stepping. |
-| **3+ clock / event-driven runtime** | Prove two-clock learning and extrinsic-cavity coupling in `cff-03s5` first. |
+| **3+ clock / event-driven runtime** | The current scheduler advances a fixed pair of clocks at a declared integer period. |
 | **Analytic BMR pre-screen & auto-proposals** | Un-shortcut incident-star structure operators and causal prequential scoring (`cff-m3xj`) before measuring rescoring bottlenecks. |
 | **Subexponential signed `#SAT` / weighted 3-CNF** | Impractical constants and exact-arithmetic signed cancellation requirements (`arXiv:2611.00517`); use small-separator elimination for discrete boundary checks. |
 | **Simglucose continual controller (`cff-21ta`, `cff-cr8s`, `cff-t2g3`)** | Parked application benchmark (`docs/todo-notes/glucose-cffg-agent.md`); start only when unparked by Cooper. |
