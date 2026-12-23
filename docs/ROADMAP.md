@@ -49,6 +49,7 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 
 | Ticket | Surface | Defect / Contract Unlock | Status |
 |---|---|---|---|
+| `cwp-ga0j` | **Padded solver parity** | Compare active and reserved dimensions in trust-region stopping and host handoff | Ready to probe |
 | `cpr-k1ou` | **VMP Support vs. Infeasibility** | Separates variational `MEAN_FIELD` log-zero trajectory collapse from proven impossible evidence in `Engine.run` | 🚧 Ready |
 | `cff-sq28` | **Functional `mu3` Checkpoint Diagnostics** | Persists and validates optional `FailureDiagnostic` across `RollingAgent` functional-`mu3` checkpoint restarts | 🚧 Ready |
 | `cff-5xmr` | **Categorical Tail Ledger & AXIOM Coupling** | Removes literal `1e-12` categorical energy/entropy cutoff and verifies dual-dtype `1e-8` AXIOM spatial coupling | 🚧 Ready |
@@ -119,7 +120,7 @@ clairvoyant control.
 
 | Track | Work | Qualification |
 |---|---|---|
-| Scale | `cff-6lri` and `cff-mmgo` can start independently | Vectorize current exact, mixed, adaptive and stochastic paths. Compare particle predictions with an independent reference. |
+| Scale | `cff-6lri` and `cff-mmgo` can start independently | Vectorize current exact, mixed, adaptive and stochastic paths. Verify particle predictions before testing bounded rejuvenation (`cwp-8ax0`). |
 | Plan | `cpi-wew1` + `cff-6lri` → `cwp-jms4` | One action per observable history. Preserve unreachable and unexpanded branch distinctions. |
 | Infer | `cwp-tw3w` + `cff-6lri` → `cwp-cplw` | Update odds using normalized action predictions. Hide the other agent's private cue. |
 | Compare | `cwp-wdcz` + `cff-6lri` → `cff-y8xx` → `cwp-cqpw` | Fork without mutation. Distinguish conditioning from intervention and same-unit counterfactuals. |
