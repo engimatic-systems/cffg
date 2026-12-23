@@ -74,7 +74,7 @@ def pack_gfe(draft, goals, goal_priors, resolved):
         for source in draft.arrays.inputs
     }
     la, lc = [], []
-    for obs_name, goal_name in zip(group.members, goals, strict=True):
+    for i, obs_name in enumerate(group.members):
         a = sources[obs_name, "matrix"]
         _expect(obs_name, a, (ko, ki))
         if group.learned:
@@ -84,6 +84,9 @@ def pack_gfe(draft, goals, goal_priors, resolved):
         else:
             _stochastic(obs_name, a, role="matrix")
             la.append(_log_of(a))
+        if group.gather_x is not None:
+            continue
+        goal_name = goals[i]
         if group.goal_learned:
             c_alpha0 = goal_priors[goal_name]
             _expect(goal_name, c_alpha0, (ko,))
@@ -93,6 +96,8 @@ def pack_gfe(draft, goals, goal_priors, resolved):
             _expect(goal_name, c, (ko,))
             _stochastic(goal_name, c[:, None], role="statistic")
             lc.append(_log_of(c))
+    if group.gather_x is not None:
+        return {draft.arrays.destinations[0].name: np.stack(la)}
     a_key, c_key = (destination.name for destination in draft.arrays.destinations)
     return {a_key: np.stack(la), c_key: np.stack(lc)}
 
@@ -132,6 +137,8 @@ def pack_hybrid_gfe(template, draft, resolved):
         group.members,
         sources,
     )
+    if group.interior:
+        return declared_parameters(draft.arrays, packed)
     goals = pack_gaussian_parameters(
         draft.arrays.auxiliary_kernels["goal"],
         template,

@@ -29,8 +29,8 @@ class MixtureParameters(NamedTuple):
 
 class HybridParameters(NamedTuple):
     channel: MixtureParameters
-    goal_mean: jax.Array
-    goal_precision: jax.Array
+    goal_mean: jax.Array | None
+    goal_precision: jax.Array | None
 
 
 class RecurrenceParameters(NamedTuple):
@@ -73,8 +73,8 @@ def mixture_parameters(
 def hybrid_parameters(plan: HybridGfePlan, values: Parameters) -> HybridParameters:
     return HybridParameters(
         mixture_parameters(plan, values),
-        values[plan.name + ":goal_m"],
-        values[plan.name + ":goal_W"],
+        None if plan.interior else values[plan.name + ":goal_m"],
+        None if plan.interior else values[plan.name + ":goal_W"],
     )
 
 
@@ -108,7 +108,7 @@ def gfe_parameters(plan: GfePlan, values: Parameters) -> GfeParameters:
         None if plan.mu3 else values[plan.name + (":counts" if plan.learned else ":A")],
         values[plan.name + ":Abar"] if plan.mu3 else None,
         values[plan.name + ":hbar"] if plan.mu3 else None,
-        None if plan.goal_learned else values[plan.name + ":c"],
+        None if plan.goal_learned or plan.gather_x is not None else values[plan.name + ":c"],
         values[plan.name + ":c_alpha0"] if plan.goal_learned else None,
     )
 

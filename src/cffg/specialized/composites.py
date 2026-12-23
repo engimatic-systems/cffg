@@ -91,7 +91,7 @@ def lower_gfe(
     t = claims.topology
     slot_of, opposite = t.slot_of, t.opposite
     gfe_buckets = {
-        (*claim.cards, claim.learned, claim.mu3, claim.goal_learned): claim.pairs
+        (*claim.cards, claim.learned, claim.mu3, claim.goal_learned, claim.interior): claim.pairs
         for claim in claims.gfe
     }
     gfe_goal_dirichlet = {
@@ -104,10 +104,10 @@ def lower_gfe(
     # Params keys owned by a GFE composite: write targets for a learnable, but
     # never stat sources (the composite owns its own update path).
     mu3_groups: list[Mu3Plan] = []
-    for (ko, ki, learned, mu3, goal_learned), pairs in sorted(gfe_buckets.items()):
+    for (ko, ki, learned, mu3, goal_learned, interior), pairs in sorted(gfe_buckets.items()):
         gname = (
             f"gfe{'L' if learned else ''}{'M' if mu3 else ''}"
-            f"{'C' if goal_learned else ''}:{ko}x{ki}"
+            f"{'C' if goal_learned else ''}{'I' if interior else ''}:{ko}x{ki}"
         )
         obs_names = tuple(o for o, _ in pairs)
         param_blobs = tuple(t.factors[o].param_blobs["matrix"] for o, _ in pairs)
@@ -149,6 +149,8 @@ def lower_gfe(
                 learned=learned,
                 mu3=mu3,
                 param_blobs=param_blobs,
+                gather_x=(np.array([opposite[(o, "out")] for o, _ in pairs], dtype=np.int64)
+                          if interior else None),
                 goal_learned=goal_learned,
                 goal_members=(tuple(goal for _, goal in pairs) if goal_learned else ()),
                 goal_param_edges=goal_param_edges,
@@ -175,49 +177,27 @@ def lower_gfe(
         )
         a_key = f"{gname}:counts" if learned else f"{gname}:A"
         c_key = f"{gname}:c_alpha0" if goal_learned else f"{gname}:c"
-        goals[gname] = tuple(goal for _, goal in pairs)
-        sources = tuple(name for pair in pairs for name in pair) + goal_priors
-        requirements.append(
-            array_requirement(
-                claims,
-                gname,
-                ArrayRecipe.GFE,
-                sources,
-                (a_key, c_key),
-                addresses=tuple(
-                    intent
-                    for pair in zip(
-                        member_requirements(
-                            tuple(obs for obs, _ in pairs),
-                            {
-                                "matrix": ParameterRuntime(
-                                    a_key,
-                                    "identity" if learned else "probability_to_log",
-                                    learning_form="counts" if learned else "expected",
-                                )
-                            },
-                            writable=False,
-                            statistic_source=False,
-                        ),
-                        member_requirements(
-                            goals[gname],
-                            {
-                                "statistic": ParameterRuntime(
-                                    c_key,
-                                    "identity"
-                                    if goal_learned
-                                    else "probability_to_log",
-                                )
-                            },
-                            writable=False,
-                            statistic_source=False,
-                        ),
-                        strict=True,
-                    )
-                    for intent in pair
-                ),
-            )
+        goals[gname] = () if interior else tuple(goal for _, goal in pairs)
+        sources = obs_names if interior else tuple(name for pair in pairs for name in pair) + goal_priors
+        addresses = member_requirements(
+            obs_names,
+            {"matrix": ParameterRuntime(
+                a_key, "identity" if learned else "probability_to_log",
+                learning_form="counts" if learned else "expected",
+            )},
+            writable=False, statistic_source=False,
         )
+        if not interior:
+            goal_addresses = member_requirements(
+                goals[gname],
+                {"statistic": ParameterRuntime(c_key, "identity" if goal_learned else "probability_to_log")},
+                writable=False, statistic_source=False,
+            )
+            addresses = tuple(item for pair in zip(addresses, goal_addresses, strict=True) for item in pair)
+        requirements.append(array_requirement(
+            claims, gname, ArrayRecipe.GFE, sources,
+            (a_key,) if interior else (a_key, c_key), addresses=addresses,
+        ))
         if mu3:
             for blob in sorted(set(param_blobs)):
                 rows = np.array(
@@ -301,20 +281,21 @@ def lower_hybrid_gfe(claims: SpecializedClaims) -> tuple[PlanDraft[HybridGfePlan
     t = claims.topology
     slot_of, opposite = t.slot_of, t.opposite
     hybrid_gfe_buckets = {
-        (claim.type, claim.dims, claim.selector_cardinality): tuple(
+        (claim.type, claim.dims, claim.selector_cardinality, claim.interior): tuple(
             zip(claim.members, claim.goals, strict=True)
         )
         for claim in claims.hybrid_gfe
     }
     requirements = []
     hybrid_gfe_groups: list[HybridGfePlan] = []
-    for (mtype, dims, k_sel), pairs in sorted(hybrid_gfe_buckets.items()):
+    for (mtype, dims, k_sel, interior), pairs in sorted(hybrid_gfe_buckets.items()):
         members = [member for member, _ in pairs]
-        goals = [goal for _, goal in pairs]
+        goals = [] if interior else [goal for _, goal in pairs]
         gauss_roles = tuple(
             role for role in FACTOR_TYPES[mtype].edge_roles if role != "selector"
         )
-        gname = f"gfeH:{mtype}:{'x'.join(map(str, dims))}:{k_sel}"
+        prefix = "gfeHI" if interior else "gfeH"
+        gname = f"{prefix}:{mtype}:{'x'.join(map(str, dims))}:{k_sel}"
         g_gather = np.array(
             [[opposite[(member, role)] for role in gauss_roles] for member in members],
             dtype=np.int64,
@@ -343,16 +324,19 @@ def lower_hybrid_gfe(claims: SpecializedClaims) -> tuple[PlanDraft[HybridGfePlan
                 g_scatter,
                 s_gather,
                 s_scatter,
+                interior=interior,
             )
         )
         keys = ("m", "W") if mtype == "gaussian_mixture" else ("A", "b", "W")
+        if not interior:
+            keys = (*keys, "goal_m", "goal_W")
         requirements.append(
             array_requirement(
                 claims,
                 gname,
                 ArrayRecipe.HYBRID_GFE,
                 tuple(members) + tuple(goals),
-                tuple(f"{gname}:{key}" for key in (*keys, "goal_m", "goal_W")),
+                tuple(f"{gname}:{key}" for key in keys),
                 auxiliary_kernels={"goal": claims.registry.bindings.get("gaussian")},
             )
         )

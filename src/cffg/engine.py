@@ -186,9 +186,12 @@ class Engine:
                         for plan in arena.mu3_groups
                     },
                     goal_indices={
-                        plan.name: arena.message_indices(group.goal_count_scatter[plan.rows], plan.cards[0])
+                        plan.name: arena.message_indices(
+                            (group.goal_count_scatter if group.goal_learned else group.gather_x)[plan.rows],
+                            plan.cards[0],
+                        )
                         for plan in arena.mu3_groups
-                        if (group := groups[plan.gfe_name]).goal_learned
+                        if (group := groups[plan.gfe_name]).goal_learned or group.gather_x is not None
                     },
                 )
             )

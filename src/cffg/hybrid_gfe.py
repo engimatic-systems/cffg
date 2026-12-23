@@ -349,6 +349,7 @@ def _terms(
     goal_precision,
     *,
     include_bounds,
+    interior=False,
 ):
     _, collapse_covariance = _collapse(
         rho, component_means, component_covariances
@@ -361,17 +362,20 @@ def _terms(
     regime_entropy = _discrete_entropy(rho)
     state_entropy = rho @ state_entropies
     emission_entropy = rho @ emission_entropies
-    goal_costs = _goal_costs(
-        component_means,
-        component_covariances,
-        goal_mean,
-        goal_precision,
-    )
-    dimension = goal_mean.shape[-1]
-    goal_constant = 0.5 * (
-        dimension * _LOG2PI - gauss._pd_logdet(goal_precision)
-    )
-    goal_risk = goal_constant + rho @ goal_costs
+    if interior:
+        goal_risk = jnp.zeros_like(regime_entropy)
+    else:
+        goal_costs = _goal_costs(
+            component_means,
+            component_covariances,
+            goal_mean,
+            goal_precision,
+        )
+        dimension = goal_mean.shape[-1]
+        goal_constant = 0.5 * (
+            dimension * _LOG2PI - gauss._pd_logdet(goal_precision)
+        )
+        goal_risk = goal_constant + rho @ goal_costs
     mi_regime = jnp.maximum(collapse_entropy - conditional_entropy, 0.0)
     mi_state = rho @ (component_entropies - emission_entropies)
     if include_bounds:
@@ -450,13 +454,19 @@ def _evaluate(
     proper,
     *,
     include_bounds=False,
+    interior=False,
 ):
     live, active = mixg._active_components(
         log_incoming, component_means, component_covariances, emission_entropies, state_entropies
     )
     component_means, component_covariances, emission_entropies, state_entropies = active
     proper &= jnp.any(live) & jnp.all(~live | jnp.isfinite(log_incoming))
-    costs = _goal_costs(component_means, component_covariances, goal_mean, goal_precision)
+    if interior:
+        # Here the two goal operands are the natural parameters of a cavity.
+        costs = _goal_costs(component_means, component_covariances,
+                            jnp.zeros_like(goal_mean), goal_precision) - component_means @ goal_mean
+    else:
+        costs = _goal_costs(component_means, component_covariances, goal_mean, goal_precision)
     pair = binary.shared_pair(live, component_means, component_covariances)
 
     def binary_solution(_):
@@ -480,6 +490,9 @@ def _evaluate(
     )
     out_precision = gauss._pd_inverse(out_covariance)
     out_eta = out_precision @ out_mean
+    if interior:
+        out_eta -= goal_mean
+        out_precision -= goal_precision
     terms = _terms(
         rho,
         component_means,
@@ -488,7 +501,7 @@ def _evaluate(
         state_entropies,
         goal_mean,
         goal_precision,
-        include_bounds=include_bounds,
+        include_bounds=include_bounds, interior=interior,
     )
     total, surrogate, lower, upper, *_ = terms
     mi = jnp.where(pair.eligible, info.value, surrogate)
@@ -497,7 +510,7 @@ def _evaluate(
              jnp.where(pair.eligible, info.upper, upper), error)
     finite = (
         proper
-        & gauss._pd_ok(goal_precision)
+        & (jnp.all(jnp.isfinite(goal_precision)) if interior else gauss._pd_ok(goal_precision))
         & jnp.all(gauss._pd_ok(component_covariances))
         & gauss._pd_ok(out_covariance)
         & jnp.all(jnp.isfinite(out_eta))
@@ -522,6 +535,7 @@ def linear_update(
     noise_precision,
     goal_mean,
     goal_precision,
+    *, interior=False,
 ):
     """Batched D5 update for ``gaussian_mixture_linear`` composites."""
 
@@ -548,15 +562,13 @@ def linear_update(
                 g,
                 gw,
                 components[-1],
-                include_bounds=False,
+                include_bounds=False, interior=interior,
             )
             return (
                 selector,
                 out_e,
                 out_l,
-                # The substituted output cavity is exterior and therefore
-                # vacuous; D3's backward collapse is exactly
-                # (eta, Lambda) = 0.
+                # D05 holds the continuous input at its incoming moments.
                 jnp.zeros_like(e),
                 jnp.zeros_like(lam),
                 residual,
@@ -583,13 +595,14 @@ def prior_update(
     noise_precision,
     goal_mean,
     goal_precision,
+    *, interior=False,
 ):
     """Batched D5 update for ``gaussian_mixture`` composites."""
 
     def one(le, m, w, g, gw):
         components = _prior_components(m, w)
         selector, out_e, out_l, _, _, residual, status = _evaluate(
-            le, *components[:-1], g, gw, components[-1], include_bounds=False
+            le, *components[:-1], g, gw, components[-1], include_bounds=False, interior=interior
         )
         return selector, out_e, out_l, residual, status
 
@@ -609,6 +622,7 @@ def _linear_diagnostics(
     goal_precision,
     *,
     include_bounds,
+    interior=False,
 ) -> HybridGfeDiagnostics:
     """Batched direct ledger terms and entropy bounds for linear composites."""
 
@@ -620,7 +634,7 @@ def _linear_diagnostics(
             g,
             gw,
             components[-1],
-            include_bounds=include_bounds,
+            include_bounds=include_bounds, interior=interior,
         )
         return HybridGfeDiagnostics(rho, *terms, residual, status)
 
@@ -636,9 +650,9 @@ def _linear_diagnostics(
     )
 
 
-def linear_diagnostics(*args) -> HybridGfeDiagnostics:
+def linear_diagnostics(*args, interior=False) -> HybridGfeDiagnostics:
     """D5 terms plus the O(K²) exact-mixture entropy sandwich."""
-    return _linear_diagnostics(*args, include_bounds=True)
+    return _linear_diagnostics(*args, include_bounds=True, interior=interior)
 
 
 def _prior_diagnostics(
@@ -649,6 +663,7 @@ def _prior_diagnostics(
     goal_precision,
     *,
     include_bounds,
+    interior=False,
 ) -> HybridGfeDiagnostics:
     """Batched direct ledger terms and entropy bounds for mixture priors."""
 
@@ -660,7 +675,7 @@ def _prior_diagnostics(
             g,
             gw,
             components[-1],
-            include_bounds=include_bounds,
+            include_bounds=include_bounds, interior=interior,
         )
         return HybridGfeDiagnostics(rho, *terms, residual, status)
 
@@ -669,14 +684,14 @@ def _prior_diagnostics(
     )
 
 
-def prior_diagnostics(*args) -> HybridGfeDiagnostics:
+def prior_diagnostics(*args, interior=False) -> HybridGfeDiagnostics:
     """D5 terms plus the O(K²) exact-mixture entropy sandwich."""
-    return _prior_diagnostics(*args, include_bounds=True)
+    return _prior_diagnostics(*args, include_bounds=True, interior=interior)
 
 
-def linear_energy(*args) -> jax.Array:
-    return _linear_diagnostics(*args, include_bounds=False).total
+def linear_energy(*args, interior=False) -> jax.Array:
+    return _linear_diagnostics(*args, include_bounds=False, interior=interior).total
 
 
-def prior_energy(*args) -> jax.Array:
-    return _prior_diagnostics(*args, include_bounds=False).total
+def prior_energy(*args, interior=False) -> jax.Array:
+    return _prior_diagnostics(*args, include_bounds=False, interior=interior).total

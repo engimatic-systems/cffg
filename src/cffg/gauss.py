@@ -318,7 +318,7 @@ def linear_forward(eta_i, lam_i, a, b, w):
 
 @jax.custom_jvp
 def linear_backward(eta_o, lam_o, a, b, w):
-    """gaussian_linear → in; invalid incoming precisions yield vacuous."""
+    """gaussian_linear → in, including signed cavities with a proper conditional."""
 
     def one(eo, lo, A, bb, W):
         # Factor Λo = BᵀB in unit-scaled coordinates. A singular likelihood
@@ -331,7 +331,13 @@ def linear_backward(eta_o, lam_o, a, b, w):
         lam = jnp.where(exact_vacuous, jnp.zeros_like(lam), lam)
         eta = jnp.where(exact_vacuous, jnp.zeros_like(eta), eta)
         ok = _valid_affine(eo, lo, A, bb, W)
-        return jnp.where(ok, eta, 0.0), jnp.where(ok, lam, 0.0)
+        # A projected belief divided by its cavity can have signed precision.
+        # Integrate the joint only when its conditional block remains proper.
+        signed = ~_psd_ok(lo) & _pd_ok(W + lo) & _pd_ok(W)
+        gain = _pd_solve(jnp.where(signed, W + lo, W), W @ A)
+        pullback = gain.T @ lo @ A
+        return (jnp.where(signed, gain.T @ (eo - lo @ bb), jnp.where(ok, eta, 0.0)),
+                jnp.where(signed, (pullback + pullback.T) / 2, jnp.where(ok, lam, 0.0)))
 
     return jax.vmap(one)(eta_o, lam_o, a, b, w)
 

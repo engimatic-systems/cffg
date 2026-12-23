@@ -294,9 +294,8 @@ class HybridGfePlan(ImmutableRecord):
     """A D5 P-substituted Gaussian-mixture node and absorbed Gaussian goal.
 
     The hybrid factor retains its selector and Gaussian state slots, while
-    the substituted ``out`` edge stores the collapsed predictive only. The
-    facing Gaussian prior contributes goal parameters but no ordinary BP
-    message or separate ledger term.
+    the substituted ``out`` edge carries the collapsed predictive divided by
+    the live cavity. An absorbed prior contributes goal parameters directly.
     """
 
     name: str
@@ -309,6 +308,7 @@ class HybridGfePlan(ImmutableRecord):
     g_scatter: FrozenArray
     s_gather: FrozenArray
     s_scatter: FrozenArray
+    interior: bool = False
 
 
 PARAMETER_TRANSFORMS = frozenset(
@@ -407,8 +407,8 @@ class LearnPlan(ImmutableRecord):
 @dataclass(frozen=True)
 class GfePlan(ImmutableRecord):
     """A P-substituted goal-observation composite (Part II §4): matrix_cat
-    observation node facing a categorical goal node across the x edge. The
-    composite owns both factors' updates and their joint FE term.
+    observation node facing a categorical goal or a live downstream cavity.
+    A gathered output retains its own downstream factor and entropy.
 
     `learned=True` (P-bead detail parameter_uncertainty=dirichlet): the matrix
     parameter is a Dirichlet *count* array α, not probabilities. Messages then
@@ -424,6 +424,7 @@ class GfePlan(ImmutableRecord):
     learned: bool = False
     mu3: bool = False
     param_blobs: tuple[str, ...] = ()
+    gather_x: FrozenArray | None = None
     goal_learned: bool = False
     goal_members: tuple[str, ...] = ()
     goal_param_edges: tuple[str, ...] = ()

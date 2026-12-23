@@ -3,7 +3,7 @@
 import jax
 import jax.numpy as jnp
 
-from cffg import efrules, hybrid_gfe, rules
+from cffg import efrules, hybrid_gfe, interior_gfe, rules
 from cffg.compiled import NEG, DirichletGroupPlan, GfePlan, GfeTmPlan, HybridGfePlan
 from cffg.execution.contracts import (
     DirichletMessages,
@@ -37,6 +37,14 @@ def execute_gfe(
     The caller pools contributions across all groups before damping. A local
     executor must not finalize a parameter shared with another composite.
     """
+    if plan.gather_x is not None:
+        if plan.mu3:
+            mean, entropy = params.mean, params.column_entropy
+        else:
+            mean, entropy = rules.gfe_parameter_stats(params.channel, learned=plan.learned)
+        result = interior_gfe.evaluate(incoming, mean, entropy, params.log_goal)
+        messages = GfeMessages(result.latent, result.outgoing, None, None)
+        return ExecutionDelta(messages, result.residual, result.status)
     if plan.goal_learned:
         if plan.mu3:
             support = jnp.any(params.mean > 0, axis=2)
@@ -107,6 +115,9 @@ def execute_hybrid_gfe(
     params: HybridParameters,
 ) -> ExecutionDelta[HybridMessages]:
     channel = params.channel
+    d = plan.dims[0]
+    goal = ((eta[:, 0, :d], precision[:, 0, :d, :d]) if plan.interior
+            else (params.goal_mean, params.goal_precision))
     if plan.type == "gaussian_mixture_linear":
         di = plan.dims[1]
         to_selector, out_eta, out_lam, in_eta, in_lam, residual, status = (
@@ -117,8 +128,7 @@ def execute_hybrid_gfe(
                 channel.matrix,
                 channel.offset,
                 channel.precision,
-                params.goal_mean,
-                params.goal_precision,
+                *goal, interior=plan.interior,
             )
         )
         gaussian = (GaussianMessage(out_eta, out_lam), GaussianMessage(in_eta, in_lam))
@@ -127,8 +137,7 @@ def execute_hybrid_gfe(
             selector,
             channel.mean,
             channel.precision,
-            params.goal_mean,
-            params.goal_precision,
+            *goal, interior=plan.interior,
         )
         gaussian = (GaussianMessage(out_eta, out_lam),)
     return ExecutionDelta(HybridMessages(to_selector, gaussian), residual, status)

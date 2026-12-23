@@ -60,6 +60,7 @@ class GfeClaim(ImmutableRecord):
     mu3: bool
     goal_learned: bool
     pairs: tuple[tuple[str, str], ...]
+    interior: bool = False
 
 
 @dataclass(frozen=True)
@@ -76,6 +77,7 @@ class MixtureClaim(ImmutableRecord):
     selector_cardinality: int
     members: tuple[str, ...]
     goals: tuple[str, ...] = ()
+    interior: bool = False
 
 
 @dataclass(frozen=True)

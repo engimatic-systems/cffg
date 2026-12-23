@@ -21,7 +21,7 @@ Lagrangian.
 | Standard BP & VMP | Sum-product (and discrete max-product) BP plus mean-field VMP for `categorical`, `matrix_cat`, `dirichlet`, `transition_mixture` (Part I App. C), `equality`, `DELTA`, and conjugate scalar EF factors, dispatched via `FactorKernel` bindings. |
 | Goal-observation GFE (Part II Fig. 5) | Conjugate Dirichlet message $\mu_1(c)$ to learned goal statistics; gauge-projected globalized Newton solve for the Corollary-1 backward state message $\mu_2(z)$; and explicit-key importance-sampled functional log-message $\mu_3(A)$ (`parameter_message=mu3_is_v1` $\to$ `cffg.mu3_is.v1`). |
 | Transition-mixture GFE (`GFE-TM`, D1) | P-substitution on `transition_mixture` yields dynamics curiosity via the Corollary-1 fixed point over the joint `(state, action)` simplex, emitting the predictive cavity on the substituted interior edge and omitting downstream Lagrange coupling in node energy. |
-| Hybrid GFE (D5) | P-substitution on `gaussian_mixture(_linear)` facing a Gaussian goal solves the selector fixed point, retains D3 continuous messages, and reports the collapse-entropy bound plus on-demand exact-channel sandwich diagnostics. |
+| Hybrid GFE (D5) | A live output sends projected natural parameters minus the downstream message. D05 fixes the continuous input and solves selector odds with binary shared-covariance information intervals or a general entropy collapse. |
 | Structured recurrence (D9) | Source-specific stick-breaking transitions coupled to a Gaussian drive via coordinate-optimal Pólya–Gamma / Jaakkola–Jordan `(source, destination)` pair potentials under flooding or mixed schedules. |
 
 ## 2. Declared Learnables and Parameter Addressing (`cffg.learn`)

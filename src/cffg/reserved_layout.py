@@ -40,7 +40,7 @@ class ReservedLayout(ImmutableRecord):
             by_key = defaultdict(list)
             for index, plan in enumerate(plans):
                 if is_gfe:
-                    flexible = not (plan.learned or plan.goal_learned or plan.mu3)
+                    flexible = not (plan.learned or plan.goal_learned or plan.mu3 or plan.gather_x is not None)
                 else:
                     flexible = (
                         plan.kernel is None
@@ -69,7 +69,7 @@ class ReservedLayout(ImmutableRecord):
                     ),
                 )
                 for key in (
-                    ("gather_z", "scatter_z", "scatter_x")
+                    ("gather_z", "gather_x", "scatter_z", "scatter_x")
                     if is_gfe
                     else ("gather", "scatter", "gather_both")
                 ):

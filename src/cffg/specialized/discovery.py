@@ -220,6 +220,10 @@ def _composites(t, psub, parameters):
     hybrid_gfe_buckets: dict[tuple, list[tuple[str, str]]] = {}
     for fname, detail in sorted(psub.items()):
         f = t.factors[fname]
+        mode = detail.get("goal_mode", "auto")
+        if mode not in ("auto", "explicit"):
+            problems.append(f"p_substitution on {fname!r}: unknown goal_mode {mode!r}")
+            continue
         if f.type in ("transition_mixture", "matrix_cat"):
             uncertainty = detail.get("parameter_uncertainty")
             if uncertainty not in (None, "fixed", "dirichlet"):
@@ -252,7 +256,7 @@ def _composites(t, psub, parameters):
                     "substituted_role 'out' only"
                 )
                 continue
-            unsupported = sorted(set(detail) - {"substituted_role"})
+            unsupported = sorted(set(detail) - {"substituted_role", "goal_mode"})
             if unsupported:
                 problems.append(
                     f"p_substitution on {fname!r}: unsupported hybrid GFE detail "
@@ -262,14 +266,10 @@ def _composites(t, psub, parameters):
             x_var = f.edges["out"]
             facing = [fn for fn, _ in endpoints[x_var] if fn != fname]
             goal = t.factors[facing[0]] if len(facing) == 1 else None
-            if (
-                goal is None
-                or goal.type != "gaussian"
-                or goal.edges.get("out") != x_var
-            ):
+            if goal is None:
                 problems.append(
                     f"p_substitution on {fname!r}: edge {x_var!r} must face "
-                    "exactly one fixed Gaussian goal factor"
+                    "exactly one fixed Gaussian goal factor or a live downstream factor"
                 )
                 continue
             roles = FACTOR_TYPES[f.type].edge_roles
@@ -286,11 +286,14 @@ def _composites(t, psub, parameters):
                     )
                     continue
             k_sel = t.variables[f.edges["selector"]].cardinality
-            hybrid_gfe_buckets.setdefault((f.type, dims, k_sel), []).append(
+            interior = mode == "explicit" or goal.type != "gaussian"
+            hybrid_gfe_buckets.setdefault((f.type, dims, k_sel, interior), []).append(
                 (fname, goal.name)
             )
-            consumed.update((fname, goal.name))
-            gfe_x_edges.add(x_var)
+            consumed.add(fname)
+            if not interior:
+                consumed.add(goal.name)
+                gfe_x_edges.add(x_var)
             continue
         if f.type != "matrix_cat" or detail.get("substituted_role") != "out":
             problems.append(
@@ -312,7 +315,8 @@ def _composites(t, psub, parameters):
             and goal.type == "categorical"
             and "statistic" in goal.param_edges
         )
-        if not goal_fixed and not goal_learned:
+        interior = mode == "explicit" or not (goal_fixed or goal_learned)
+        if goal is None or (interior and goal_learned):
             problems.append(
                 f"p_substitution on {fname!r}: edge {x_var!r} must face a categorical "
                 "goal factor with a fixed statistic blob or Dirichlet parameter edge"
@@ -353,15 +357,17 @@ def _composites(t, psub, parameters):
                 "parameter_uncertainty='dirichlet' and a proper count-array proposal"
             )
             continue
-        gfe_buckets.setdefault((ko, ki, learned, mu3, goal_learned), []).append(
+        gfe_buckets.setdefault((ko, ki, learned, mu3, goal_learned, interior), []).append(
             (fname, goal.name)
         )
-        consumed.update((fname, goal.name))
-        gfe_x_edges.add(x_var)
+        consumed.add(fname)
+        if not interior:
+            consumed.add(goal.name)
+            gfe_x_edges.add(x_var)
 
     gfe = tuple(
-        GfeClaim((ko, ki), learned, mu3, goal_learned, tuple(pairs))
-        for (ko, ki, learned, mu3, goal_learned), pairs in sorted(gfe_buckets.items())
+        GfeClaim((ko, ki), learned, mu3, goal_learned, tuple(pairs), interior)
+        for (ko, ki, learned, mu3, goal_learned, interior), pairs in sorted(gfe_buckets.items())
     )
     transition = tuple(
         TransitionGfeClaim(cards, learned, tuple(members))
@@ -369,9 +375,9 @@ def _composites(t, psub, parameters):
     )
     hybrid = tuple(
         MixtureClaim(
-            kind, dims, selector, tuple(m for m, _ in pairs), tuple(g for _, g in pairs)
+            kind, dims, selector, tuple(m for m, _ in pairs), tuple(g for _, g in pairs), interior
         )
-        for (kind, dims, selector), pairs in sorted(hybrid_gfe_buckets.items())
+        for (kind, dims, selector, interior), pairs in sorted(hybrid_gfe_buckets.items())
     )
     return gfe, transition, hybrid, consumed, gfe_x_edges, tuple(problems)
 

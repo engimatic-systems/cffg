@@ -104,7 +104,7 @@ def _ownership(
             plan.name,
             plan.members,
             goals[plan.name] + plan.goal_priors,
-            tuple(topology.factors[m].edges["out"] for m in plan.members),
+            () if plan.gather_x is not None else tuple(topology.factors[m].edges["out"] for m in plan.members),
             owners,
             plan.goal_param_edges,
         )
@@ -114,7 +114,7 @@ def _ownership(
             plan.name,
             plan.members,
             plan.goal_members,
-            tuple(topology.factors[m].edges["out"] for m in plan.members),
+            () if plan.interior else tuple(topology.factors[m].edges["out"] for m in plan.members),
         )
     for draft in (*transition, *mixed, *recurrence, *precision):
         add(draft.plan.name, draft.plan.members)
