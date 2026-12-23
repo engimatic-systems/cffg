@@ -37,6 +37,10 @@ including during learning and reverse messages.
   under 5 MiB for the basic index and probability tables. Report learners,
   messages, padding, reverse indices and peak workspace separately. Audit
   compiled intermediates for dense expansion.
+- Rebind changing legal arcs and measurement masks without retracing
+  at fixed shape, including a forbidden-to-live update. A missing
+  observation must not remove a physical arc.
+  Reject stale parameters and incoherent learner support changes.
 
 ## Design & Guardrails
 

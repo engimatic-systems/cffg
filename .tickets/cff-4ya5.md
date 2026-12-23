@@ -1,7 +1,7 @@
 ---
 id: cff-4ya5
 status: open
-deps: [cwp-amj9, cwp-t43s, cwp-mm2t, cwp-rvvz, cwp-ploz]
+deps: [cwp-amj9, cwp-t43s, cwp-mm2t, cwp-rvvz, cwp-c3cs, cwp-d5o8]
 links: [cff-wu6k, cwp-8nyk]
 created: 2026-12-15T06:04:11Z
 type: epic
@@ -35,6 +35,10 @@ under a limited computation budget.
   interrupted edits and mid-option restart. Compare next actions, signed
   terms, statuses, counts and keys with uninterrupted replay. Export and
   reproduce without an environment or Aelfrice.
+- Combine 2,048 sparse states, 26 labels and a probe in one connected
+  model. Run cwp-c3cs under the same clock and inject one local
+  failure. Add cwp-d5o8 as a communicating control, kept distinct
+  from the genuinely independent arm.
 
 ## Design & Guardrails
 

@@ -2,7 +2,7 @@
 id: cff-toie
 status: open
 deps: [cff-czln, cff-94mg, ct1r-ul0i, cwp-tw3w]
-links: [cdr-d5zu, cwp-dd3u]
+links: [cdr-d5zu, cwp-dd3u, cff-yzap]
 created: 2026-12-14T21:52:30Z
 type: feature
 priority: 2
@@ -40,6 +40,8 @@ ordinary conditioning on a sensor.
 - Require pure JAX, dtype-aware guarded solves, gauge projection,
   globalization, finite FE and undamped residual status. Reject incompatible
   factorizations before committing state.
+- When composed with cff-6lri, exercise a permuted homogeneous bucket
+  and verify batched execution without a per-member serial fallback.
 
 ## Design & Guardrails
 

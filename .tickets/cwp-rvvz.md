@@ -1,7 +1,7 @@
 ---
 id: cwp-rvvz
 status: open
-deps: [cff-cupz]
+deps: [cff-cupz, cwp-tw3w]
 links: []
 created: 2026-12-23T20:57:11Z
 type: feature
@@ -33,6 +33,9 @@ unrelated probe redundant.
   surplus descriptions, vacuous and impossible evidence, f32/f64 and 100×
   sequential observations. Keep identity uncertainty across local region
   changes. Check one count per observed event.
+- Require a public decision using cwp-tw3w or an explicitly derived joint
+  query on the loopy assignment. Compare both outcomes of the probe and
+  do not call an acyclic EIG shortcut on the loop.
 
 ## Design & Guardrails
 

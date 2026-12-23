@@ -34,6 +34,9 @@ learner owner.
   one precise cue. Compare immediately committed MNIW statistics against
   pending context-conditioned moments and unrolled smoothing. Verify real
   float32 log weights on the device as well as float64 references.
+- Retire the dynamic prior and transition collision for supported bindings,
+  keeping conflicting writes invalid. Audit RegimeFilter.validate and its
+  host float64 assumption. Document actual accumulation and storage dtypes.
 
 ## Design & Guardrails
 

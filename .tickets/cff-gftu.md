@@ -1,7 +1,7 @@
 ---
 id: cff-gftu
 status: open
-deps: [cff-wu6k, cff-y8xx, cff-qmx7, cff-ur3s, cff-vwy9, cff-yzap]
+deps: [cff-wu6k, cff-qmx7, cff-vwy9, cff-yzap, cwp-wuza]
 links: []
 created: 2026-12-15T06:04:11Z
 type: epic
@@ -9,32 +9,40 @@ priority: 2
 assignee: coopwilliams
 tags: [gamer-roadmap, arc-agi-3, symbiont, discovery]
 ---
-# Qualify zero-instruction rule induction, stencil factors and optimal probe selection for ARC-AGI-3
+# Wave 4 · Discover observable rules and transfer uncertainty to a remixed problem
 
 ## Why / Capability
 
-Gamer-roadmap frontier epic targeting FGBench `fgb-z107` (ARC-AGI-3 dev pilot,
-Gate C), `fgb-pq43` (Baba Is You meta-rules), and `fgb-bkh0` (BOSS 1: full
-ARC-AGI-3 competition). Unites declarative LLM rule compilation, counterfactual
-`Colony` arbitration, plated `ComponentBank` object slots, cross-topology active
-probe EIG, spatial stencil/algebraic factors, and zero-reward empowerment
-priors.
+An agent can use scarce actions to distinguish rules in a changing
+environment. Only goals that affect observable outcomes or behavior are
+identifiable.
 
 ## Acceptance Criteria
 
-1. Close all six child capabilities (`cff-wu6k`, `cff-y8xx`, `cff-qmx7`,
-   `cff-ur3s`, `cff-vwy9`, `cff-yzap`) with full float32/float64, sparse-support
-   and 64x64 grid-scale coverage.
-2. Demonstrate an end-to-end zero-instruction multi-level 64x64 synthetic
-   discovery fixture: compile 16 heterogeneous rule+goal candidate templates
-   from symbolic clauses, identify the true rule and latent win predicate in <=
-   6 environment actions via action-conditioned predictive EIG, and transfer the
-   `.cffgz` posterior law to a remixed Level 2 in <= 2 probes.
+- Use a synthetic 64×64 multi-level problem with 16 rule and success
+  hypotheses. Compare typed clauses, compact stencils and entity slots on the
+  same data. Count each observation once. Compare normalized predictive scores
+  and action-conditioned information to exhaustive small designs.
+- Prove a separating policy exists before targeting identification within six
+  actions. Specify observation alphabet, noise, confidence threshold and
+  observable success signal. Transfer a saved posterior to a changed level.
+  For two binary probes leave at most four distinguishable residual
+  possibilities and prove they are separable.
+- Require a negative control with observationally identical preferences. Prior
+  odds must persist. Measure the benefit or harm of an explicit empowerment
+  preference against matched probing. Report posterior error, choices, regret,
+  compute, failure and recovery.
+- Exercise exact exclusions, missing feedback, f32/f64, hard budgets and
+  checkpoint replay. A skipped but possible outcome cannot establish an
+  optimal policy.
+- Change grid dimensions and occlude an object on transfer. Check relative
+  offsets, identity uncertainty and private versus tied learner migration.
+  Do not identify a returning object by a scorer-only index.
 
 ## Design & Guardrails
 
-- Target FGBench benchmarks: `fgb-z107`, `fgb-pq43`, `fgb-bkh0` (and `fgb-70ii`
-  / `fgb-iz3i`).
-- Architecture change-path rows & duplicated execution surfaces (`host/JIT`,
-  `flooding/scheduled`, `single-instance/vmap`, `current/legacy checkpoint`) are
-  enforced on each child ticket; `N/A` at the epic tracking level.
+- Runtime numerical or status invariant and Learnable or checkpoint feature.
+  Compare host/JIT, flooding/scheduled, single/vmap and current/legacy. No
+  pixel interpreter or puzzle prior in the engine.
+- The synthetic proof supplies hypotheses. ARC-AGI-3 zero-instruction
+  acquisition is a separate downstream experiment (fgb-z107, fgb-bkh0).

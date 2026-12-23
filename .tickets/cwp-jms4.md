@@ -37,3 +37,9 @@ observation to a controller before it has been received.
   existing preference rules. Host/JIT, flooding/scheduled on eligible graphs,
   single/vmap and current/legacy restart.
 - Compare cold starts. No new inverse learner required.
+
+## Notes
+
+**2026-12-23T20:59:51Z**
+
+Can we reuse policy prefixes? hybrid-aif 1ec05fb8 planning/tree.py shares prefixes and planning/factorised.py searches action coordinates. Share only identical information histories including private visibility and commitments. Compare coordinate search with exhaustive coupled actions before using it. High confidence on reuse, no optimality claim for coordinate descent.

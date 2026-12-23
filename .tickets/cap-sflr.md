@@ -38,6 +38,10 @@ and its score without knowing how an arena stores that factor.
   observation change. Disclose decision, approximation, cost and restart
   differences. Expose a reproducible override and reject incompatible
   choices. Persist model requirements independently of transient caches.
+- Audit Colony.run, both rolling planners, SolverDispatch and the Studio
+  worker against Engine.plan and schedule_for. Replace duplicated GFE,
+  adaptive, damping and fallback checks when logically equivalent. Expose
+  remaining differences as tested capability limits.
 
 ## Design & Guardrails
 

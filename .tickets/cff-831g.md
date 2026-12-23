@@ -31,6 +31,9 @@ matrix cannot model two modes that respond differently to the same command.
   override, restart and failure rollback. Test exact-zero regimes, vacuous and
   improper cavities, singular control maps, f32/f64 and 10× dimensions.
   Require truthful solver exits and dtype-scaled guards.
+- Exercise the actual GaussianFilterSpec control port, GaussianRollingAgent
+  constructor, RegimeFilter learner and restored plan. A successful offline
+  kernel alone cannot establish that the public agent uses the gain.
 
 ## Design & Guardrails
 

@@ -2,7 +2,7 @@
 id: cpi-l6nv
 status: open
 deps: [cff-ghmd]
-links: []
+links: [cwp-7fyc]
 created: 2026-12-09T23:32:53Z
 type: task
 priority: 2

@@ -2,7 +2,7 @@
 id: cff-6lri
 status: open
 deps: [ct1r-renn, ct1r-9qqy, cff-94mg, cff-zndo]
-links: [cap-uqt0, cff-dft8]
+links: [cap-uqt0, cff-dft8, cff-uerz]
 created: 2026-12-15T03:04:29Z
 type: feature
 priority: 2

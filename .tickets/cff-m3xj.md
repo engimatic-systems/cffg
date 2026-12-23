@@ -13,8 +13,9 @@ tags: [reduce-limitations, structure-learning, learnables, scoring]
 
 ## Why / Capability
 
-A candidate edit must preserve real learning. Today, built-in operators stop at one-prior, one-emission stumps (`0.1`),
-reject or discard active `Learnables` counts (`0.2`), cannot promote online
+A candidate edit must preserve real learning. Today, built-in operators
+stop at one-prior, one-emission stumps (`0.1`),
+reject or discard active `Learnables` counts (`0.2`) and cannot promote online
 `ComponentBank` discoveries into graph learners (`0.4`).
 
 ## Acceptance Criteria

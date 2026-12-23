@@ -43,6 +43,8 @@ Cartesian-product state and likelihood table before planning.
    matches standalone `Engine` runs.
 5. Delete the resolved single-input GFE item in
    `docs/todo-notes/engine-refinements.md` if fully superseded.
+- When composed with cff-6lri, exercise a permuted homogeneous bucket
+  and verify batched execution without a per-member serial fallback.
 
 ## Design & Guardrails
 

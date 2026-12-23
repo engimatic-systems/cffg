@@ -37,7 +37,7 @@ time out. The learner needs one unambiguous record of what ended and why.
 
 ## Design & Guardrails
 
-- Extend D16 and Hierarchy. Aelfrice supplies domain events. cwp-7sud handles
+- Use cap-ttwq with D16 and Hierarchy as references. Aelfrice supplies domain events. cwp-7sud handles
   unobserved endings. cff-464o handles external suspend and resume.
 - New IR field, Runtime numerical or status invariant and Learnable or
   checkpoint feature. Verify host/JIT, flooding/scheduled on the oracle,

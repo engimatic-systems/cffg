@@ -2,7 +2,7 @@
 id: cff-03s5
 status: open
 deps: [cff-czln, cap-fffn, cwp-tw3w]
-links: []
+links: [cwp-d5o8]
 created: 2026-12-14T21:52:30Z
 type: feature
 priority: 1

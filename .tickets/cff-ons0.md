@@ -1,7 +1,7 @@
 ---
 id: cff-ons0
 status: open
-deps: [cff-y8xx, cff-3fjn, cff-uerz, cff-831g]
+deps: [cff-y8xx, cff-uerz, cff-831g, cwp-xhnu, cwp-0t4k, cff-7i74]
 links: []
 created: 2026-12-15T06:04:11Z
 type: epic
@@ -9,29 +9,38 @@ priority: 2
 assignee: coopwilliams
 tags: [gamer-roadmap, yomi-hustle, tom, game-theory, hybrid]
 ---
-# Qualify simultaneous-turn opponent ToM, sandbox payoff binding and mixed equilibria for YOMI Hustle
+# Wave 4 · Separate security and adaptation in a simultaneous control problem
 
 ## Why / Capability
 
-Gamer-roadmap frontier epic targeting FGBench `fgb-nmln` (YOMI-Lite micro-duel)
-and `fgb-za4q` (BOSS 3: simultaneous-turn Godot YOMI Hustle arena). Bridges
-`cff-wgf9` passive inverse Theory of Mind with game-theoretic Quantal Response /
-minimax mixed strategies, zero-recompilation Ghost-Sandbox payoff binding
-(`H8`), and bilinear regime-switched control.
+A simultaneous decision can require accurate discontinuous predictions and a
+trade between security and exploiting a learned bias. Demonstrate these
+separately on a reproducible bounded model.
 
 ## Acceptance Criteria
 
-1. Close `cff-y8xx`, `cff-3fjn` (belief-weighted QRE / minimax readout),
-   `cff-uerz` (dynamic sandbox payoff tensor binding), and `cff-831g` (bilinear
-   `A_s x + B_s u` + interval hitbox switches).
-2. Qualify a simultaneous-turn continuous-DI + discrete-move duel fixture: prove
-   <5% Nash exploitability against an adaptive best-response oracle in mirror
-   play while achieving statistically positive exploitation gain against a
-   biased-DI / predictable free-cancel opponent tracked by `Colony`
-   (`cff-wgf9`), with zero XLA recompilation across turns.
+- Combine discrete moves and continuous control bins, a threshold event,
+  switching authority and per-turn measured outcomes. Compare projected
+  physics with the supplied outcome table. Demonstrate a one-bin reversal and
+  no post-warmup retracing at fixed shape.
+- On a zero-sum bounded duel evaluate the raw saddle gap divided by the
+  nonzero payoff range. Target below 5% against exhaustive legal responses,
+  including candidates omitted by pruning. Handle constant payoffs separately.
+  A sampled opponent only lower-bounds exploitability.
+- Separately show a positive held-out gain against a predictable bias with
+  paired uncertainty and report security lost. Keep hidden inputs private and
+  match latency, legal masks and access to outcomes. Include ties, no choice,
+  f32/f64, 100× turns and restored model weights.
+- Distinguish stage-game guarantees from full contingent strategy guarantees.
+  Trace a changed action to the updated model and a declared objective.
+- Exercise asymmetric control lockouts and simultaneous release. Across
+  at least two turns compare continuation values to full enumeration.
+  Report refinement error around discontinuities when action bins change.
+  No use of another player's still-hidden choice.
 
 ## Design & Guardrails
 
-- Target FGBench benchmarks: `fgb-nmln`, `fgb-za4q` (`fgb-iz3i`).
-- Architecture change-path rows & duplicated execution surfaces are verified in
-  each child ticket; `N/A` at the epic level.
+- Runtime numerical or status invariant. Verify host/JIT, flooding/scheduled
+  predictors, single/vmap and current/legacy reload in the composed proof.
+- YOMI Hustle integration and actual simulator use remain external (fgb-nmln,
+  fgb-za4q).

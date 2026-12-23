@@ -2,7 +2,12 @@
 
 Active execution plan aligned to [NORTH_STAR.md](NORTH_STAR.md). Individual ticket acceptance gates and dependencies live in `.tickets/` (`tk ready`, `tk blocked`, `tk dep tree --full`).
 
-## Wave Architecture
+## How to use the waves
+
+Waves order demonstrations. Only `tk dep` entries block a task. Correctness
+work stays live throughout. Read `tk ready` for the current queue. Start with
+`tk show cap-toqt`, `tk show cwp-184a` or
+`tk show cff-16sy` for time, topology or sparse control.
 
 ```mermaid
 flowchart LR
@@ -16,8 +21,6 @@ flowchart LR
     W0 --> W1 --> W15 --> W2 --> W3 --> W4
 ```
 
----
-
 ## Wave 0 — Foundation Tracks
 
 | Track | Scope | Open Tickets (`tk`) | Status |
@@ -26,8 +29,6 @@ flowchart LR
 | **Certified Tree MAP** | Exact log-zero assignment scoring, constrained-tree Viterbi traceback, solver-independent optimality check | — | ✅ Complete |
 | **In-Graph Gaussian Interval EP** | Serializable scalar interval factor, damping-safe EP moments, nonlinear/hybrid/Colony composition, rolling & Studio support | — | ✅ [Qualified](../notes/benchmarks/interval-ep.md) |
 | **Hybrid Partial-Goal Planning** | Rank-loss diagnostics, shared-subspace backward Gaussian mixtures, mixture ledger contract & batch-BFE guard, unified automatic planning dispatch, rolling learned-dynamics planning, Studio objective view | — | ✅ Complete |
-
----
 
 ## Wave 1 — Core Honesty & "Adaptive Robot" Milestone
 
@@ -41,8 +42,6 @@ Wave 1 unifies solver truthfulness, online dynamics adaptation, and learner port
 | `cff-tn98` | **Port Motor Learning & Online Adam** | Input-port `DATA` conditioning + MNIW `[A, B, b, Q]` ownership on `gaussian_affine`, `Gamma`/`Beta`/`precision `Learnables` adapters, streaming `MeanTrainer.step_online()` | ✅ Implemented |
 | `cff-zndo` | **Portable Plate-Scoped `Learnables`** | Automatic `Bundle.learnables` ingestion in `RollingAgent` & `Colony`, `ScopedAddress` $O(1)$ tied plate manifests, explicit `old_to_new` private sensor resize maps | ✅ Implemented |
 | `cff-ic9i` | **End-to-End "Adaptive Robot" Gate** | Coupled hidden regime + online `gaussian_affine` motor learning + EP actuator bounds + partial goals + intermittent sensor dropouts + checkpoint intervention replay | ✅ [Robot example](../examples/adaptive_robot.py) |
-
----
 
 ## Contract Honesty, Notation & Scope Firewall (`P1` Pre-Wave-2 / Cross-Wave)
 
@@ -86,7 +85,7 @@ Check the one-rate default, an override, a lost reading and a mid-option
 restart. A fixed-duration option, an observed stop and an inferred end
 have different learning consequences.
 
-The parallel history review can say no. At Noumenal revision `5c381da3`,
+The history review can decline implementation. At Noumenal revision `5c381da3`,
 four histories reduced mean miss by 12.1 cm in 2,000 trials, but the 95%
 interval for capture gain crossed zero. A positive review unlocks opt-in
 carry (`cap-zgem`) and planning and learning (`cap-a5vd`). Require both
@@ -145,9 +144,9 @@ Targeted capability and certificate extensions grounded in the December 2026 mat
 ## Scope Firewall and the downstream Aelfrice program
 
 Aelfrice is a separately versioned, experimental consumer of public CFFG.
-Its first mission tests whether designs discovered in a specialized model
-can be reused by another agent. Its research phases and these engineering
-waves are independent. Keep both repos usable without coordinated releases.
+The rover tests a specialized design. Later blind trials test whether a
+different agent can reuse it. Its research phases and these engineering
+waves are independent. Each project can advance on its own evidence.
 
 | CFFG owns | Aelfrice owns |
 |---|---|
@@ -156,13 +155,17 @@ waves are independent. Keep both repos usable without coordinated releases.
 | Readable declarative models, validation and explainable inference selection | Pattern assembly, convenient vocabulary and sensor adapters |
 | Clock rules, evidence and parameter ownership, causal interfaces and checkpoints | Environments, agent identities, message meaning, actual rates and interrupt thresholds |
 
+The adapter can bind observations, route declared outputs, apply commands
+and record results. It cannot fuse beliefs, rank actions, update statistics
+or repair a failed solve. Record a gap if a public operation is missing.
+
 Hold CFFG to a standalone test. A modeler with the declared inputs and
 implementations can reconstruct a model and explain a decision without
 Aelfrice. Consolidate duplicate eligibility checks before adding another
 facade. A downstream pattern earns upstream consideration with a failing
 general model, a reference result, measurements and a clear owner for the fix.
 
-Use a pinned external replay for any migration under `cff-r864`. Keep
+Use a pinned replay outside the wheel before retiring any path in `cff-r864`. Keep
 independent mathematical regression tests local. No reverse dependency on
 the consumer. Game results stay in the downstream project.
 Aelfrice run identifiers are evidence references, never cross-repo `tk` edges.
@@ -183,18 +186,21 @@ behind a separate NetHack survival trial. Neither requires the other to pass.
 | Diagnostics `cff-sq28`, `cpr-k1ou` and time `cap-toqt` | `cap-ttwq` + diagnostics → `cff-464o` | Interrupt without losing evidence or consuming it twice |
 | Edits `cff-m3xj` and `cwp-zxso` | Add `cff-464o` → `cwp-mm2t` | Replace a local graph while retaining global correlations |
 
-`cwp-ploz` supplies the paired topology test. General spatial rules,
-learned slot birth and Studio are independent. A modeler can start sparse
-transitions and exact assignment today.
+Measure local updates on both topologies (`cwp-c3cs`). Add a third arm
+that passes only new evidence across declared ports (`cwp-d5o8`). These
+components communicate. Label them separately from the independent arm.
 
-| Other proofs | General operation | Prerequisites | Status |
-|---|---|---|---|
-| `cff-vwy9`, `cff-wu6k`, `cff-qmx7` | Stencils, algebra, rule lowering and component birth | `cwp-zxso` and edits for birth | Blocked |
-| `cff-y8xx`, `cff-ur3s`, `cff-yzap` | **Batched counterfactuals, model-disambiguating EIG and empowerment** | `cff-wgf9`, `cff-6lri`, `cff-m3xj`, `cff-toie`, `cpi-wew1` and intra-track gates | 🚧 Blocked |
-| `cff-3fjn`, `cff-uerz` | **Quantal Response / Minimax Mixed Equilibria & Dynamic Bimatrix Payoff Binding** | `cff-wgf9`, `cff-6lri` (`cff-uerz` <- `cff-3fjn`) | 🚧 Blocked |
-| `cff-4ya5`, `cff-gftu`, `cff-ons0` | **Qualification Gates:** NetHack (`cff-4ya5`), ARC-AGI-3 (`cff-gftu`), and YOMI Hustle (`cff-ons0`) | Respective substrate tracks above | 🚧 Blocked |
+### Parallel Wave 4 paths
 
----
+| Motivation | CFFG demonstration | What earns the claim |
+|---|---|---|
+| ARC-AGI-3 | `cff-gftu` joins rules `cff-wu6k`, stencils `cff-vwy9`, birth `cff-qmx7`, capacity `cff-yzap` and fixed then adaptive probes `cff-ur3s` → `cwp-wuza` | Identify observable rules, preserve ties on hidden goals and transfer to a new layout |
+| YOMI Hustle | `cff-ons0` combines switched control, stops, forks, masked outcomes `cff-uerz` and minimax `cff-3fjn` with response `cwp-xhnu` | Bound security loss and measure exploitation separately, including lockouts |
+| Poker | `cwp-cplw` → `cwp-0gu0` plus contingent play → `cwp-ysay` | Preserve information sets through hidden deals, folds and public reveals. Check against a full strategy oracle. |
+| Personal tutor | `cwp-huea` joins multi-parent effects, contingent choice, credit, prediction and unequal gaps `cwp-657c` | Diagnose two causes, reset a transient variable and verify a delayed outcome. `cwp-7fyc` probes coefficient learning separately. |
+
+These are synthetic model qualifications. No simulator, human participant,
+LLM policy, win rate or outside ticket is required for any of them.
 
 ## Release, Studio, Performance & Research Backlog
 

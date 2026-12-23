@@ -33,6 +33,10 @@ Separate structural identity from data-dependent inference eligibility.
   if justified. A clean rebuild must remain available as an oracle.
 - Reuse one eligibility explanation from cap-sflr. Consolidate competing
   cache decisions or document why their invalidation semantics differ.
+- Audit registry revisions, observed_hubs masks, Colony spawn, alternate
+  engines and outer derivative caches. Demonstrate invalidation after a
+  registered implementation changes and reuse after a data-only bind.
+  Retire throwaway layout rebuilds only after measuring them.
 
 ## Design & Guardrails
 
@@ -41,3 +45,9 @@ Separate structural identity from data-dependent inference eligibility.
   flooding/scheduled and single/vmap. Current/legacy restores must rebuild
   without saved executable state. cff-1710 owns addressing and reserved
   capacity measurement. cff-6lri owns expanded batching coverage.
+
+## Notes
+
+**2026-12-23T20:59:51Z**
+
+When can a compiled model survive a change? Follow hybrid-aif 1ec05fb8 composing-systems.md for parameter and carry separation. Check CFFG public admission, mask-dependent dispatch and rebuild parity before reusing an executable. High confidence on the distinction, costs to measure.

@@ -31,10 +31,9 @@ Start from D12 and the separate Noumenal trial branch, revision 5c381da3.
   same peak memory and latency. No external weight manager in the agent.
   Price exhaustive enumeration separately. Compare local KL selection
   with a risk-sensitive control on the same observations.
-  Include a case where a rare, high-cost history is cheap to merge.
 - Report calibration, predictive log loss, actual decisions, tail misses,
-  wall time, compilation, transient and retained bytes. Separate objective choice from
-  compression. Include ties, costs and adverse cases in the recommendation.
+  time, compilation and peak and retained bytes. Separate objective
+  choice from compression. Include ties and adverse cases.
 - Check mass, mode ownership, exact log zeros, missing fixes, vacuity,
   improper covariance and roundoff asymmetry at f32/f64 and 10–100× scale.
   Prove local KL direction and both signs of later evidence error.
@@ -48,7 +47,7 @@ Start from D12 and the separate Noumenal trial branch, revision 5c381da3.
   between paying 1 and risking loss 1000 on X>8 despite a local forward
   KL upper bound of only .004975 nats.
 - Express high consequences with declared preference factors. Measure
-  task utility independently. No ad hoc callback may modify the ledger.
+  task outcomes independently of the ledger.
 
 ## Design & Guardrails
 

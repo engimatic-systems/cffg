@@ -20,7 +20,8 @@ or selecting an inference kernel.
 
 ## Acceptance Criteria
 
-- Bind named components to clock phases. Allow distinct sensing, inference,
+- Bind named Template components to phases through Engine. Allow distinct
+  sensing, inference,
   command renewal and learning cadences. Specify which inputs are retained,
   consumed or absent. Keep one-rate defaults and fixed-ratio Hierarchy valid.
 - Prove two rates and more than two components. Use a fast sensor and
@@ -34,6 +35,10 @@ or selecting an inference kernel.
   100× ticks. Track peak carry, compilation and per-tick work. Reject
   inconsistent causal orders before the first action. Restore mid-phase
   without changing keys, FE owner totals, learned counts or next action.
+- Exercise a controlled fast subgraph outside the dense five-factor
+  Hierarchy shape. Retain that path as a categorical reference or proven
+  specialization. Share the causal schedule with duration and termination
+  updates. A held decision must not suppress evidence or preemption.
 
 ## Design & Guardrails
 
@@ -43,3 +48,9 @@ or selecting an inference kernel.
 - Architecture rows New IR field and Runtime numerical or status invariant.
   Verify host/JIT, single/vmap when batched, current/legacy checkpoints and
   both flooding/scheduled reference runs. Document unsupported consumers.
+
+## Notes
+
+**2026-12-23T20:59:51Z**
+
+Which hybrid-aif idea transfers? At 1ec05fb8, composition/runner.py holds a slow task wholesale. Reuse the separation of static topology, dynamic parameters and external carry. A skipped slow decision must still allow new evidence and an interrupt. High confidence in the behavioral distinction. Check the tick-eight override on both topologies.

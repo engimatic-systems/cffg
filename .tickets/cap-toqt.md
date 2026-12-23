@@ -2,7 +2,7 @@
 id: cap-toqt
 status: open
 deps: []
-links: [cwp-9w2u]
+links: [cwp-9w2u, cap-a5vd, cwp-657c]
 created: 2026-12-23T20:09:47Z
 type: feature
 priority: 1

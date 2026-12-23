@@ -30,6 +30,9 @@ the planning constraint before inference.
 - Check f32/f64, vacuous and exact-zero selector inputs, rank loss,
   contradictory observations, 10× horizons, failed retry and restore before
   and after a probe. Separate unsupported geometry from divergence.
+- Trace damp handling through RollingAgent.act and hybrid groups as well
+  as Gaussian dispatch. Compare the effective options with Engine.run.
+  Route eligibility through cap-sflr wherever behavior is identical.
 
 ## Design & Guardrails
 
