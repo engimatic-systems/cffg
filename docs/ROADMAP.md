@@ -92,35 +92,39 @@ interval for capture gain crossed zero. A positive review unlocks opt-in
 carry (`cap-zgem`) and planning and learning (`cap-a5vd`). Require both
 before advertising support. A negative review retires that work.
 
-## Wave 2 — Compositional depth, modeling and execution
+## Wave 2 — Build, diagnose and revise a model
 
-| Ticket | Cohesive Track | Unlocks | Status |
-|---|---|---|---|
-| `cff-toie`, `cwp-rvqi` | **Interior preferences** | Extend the facing pair, then share context across continuous dynamics and goals | Blocked on `cwp-tw3w` and coupled planning for the hybrid proof |
-| `cwp-dd3u` | **Learned sensors** | Separate realized sensor counts from staged preference learning | Ready |
-| `cwp-9w2u`, `cwp-7sud` | **Delayed delivery and hidden endings** | Bounded replay after learning, latent duration after observed stops | `cap-fffn`, `cff-7i74` respectively |
-| `cap-sflr` | **Model explanations** | Trace a public declaration through lowering, automatic selection, rejected alternatives, support and FE | 🚧 Ready (Wave 2) |
-| `cap-uqt0` | **Execution reuse** | Measure safe invalidation before adding incremental compilation. Preserve rebuild equivalence and member isolation. | 🚧 Blocked on `cap-sflr` |
-| `cpi-l6nv` | **Coupled `additive_logit` Parents (`D19`)** | Belief-dependent local variational bound restoring inter-parent explaining away on observed `additive_logit` factors | 🚧 Ready (Wave 2) |
-| `cff-dft8` | **Compact Multi-Parent Discrete GFE** | Factored multi-parent observation `P_SUBSTITUTION` on `noisy_max` and `additive_logit` without $\prod K_i$ table blowup | 🚧 Blocked on `cff-toie`, `cpi-l6nv` |
-| `cff-m3xj` | **Incident-Star Structure & Prequential Score** | Neighborhood-complete `SplitState`/`MergeStates`/`PruneGaussianInput` via `FactorAxisMap`, natural-coordinate `posterior - prior` count migration, strictly proper prequential $-\sum_t \log q_t(y_t \mid y_{<t})$ scoring | 🚧 Ready (Wave 2) |
-| `cap-a2pw` | **Wider clocks** | Qualify 3+ distinct periods and deterministic event ordering, separate from wall-clock processes | 🚧 Blocked on `cff-7i74` |
-| `cff-1710` | **`ScopedAddress` Studio, Sizing & Policy UI** | Lazy `ScopedAddress` host/Studio plate resolution, recursive nested-plate Studio import, `reserve` active/padding byte profiles, Studio `ContingentPlanner` branch-tree view | 🚧 Ready (Wave 2) |
-| `cff-6hy0` | **Linear-Gaussian Tree `Engine.eig`** | Exact conditional mutual information $I(X_q; Y_p \mid \mathcal{D}_{\text{obs}})$ ranking unobserved continuous `DATA` ports on linear-Gaussian trees | 🚧 Ready (Wave 2) |
+A modeler should be able to find a failed prediction, inspect the inference
+method, change the implicated neighborhood and replay the decision in a
+clean CFFG process. `cwp-8nyk` joins these operations. Studio is an
+additional consumer of the same public data.
 
----
+| Work | Start or dependency | Proof |
+|---|---|---|
+| Explain `cap-sflr` (P1) then measure reuse `cap-uqt0` | Start with current models | Change a mask or learner, explain eligibility, compare with a cold rebuild |
+| Address and size `cwp-zxso` then Studio `cff-1710` | Host work ready | Nested names, reserve costs, CLI and browser agree on policy status |
+| Edit `cff-m3xj` and predict `cwp-wdcz` | Independent roots | Preserve learned statistics, compare normalized predictions before updates, reject a bad edit atomically |
+| Switched control `cff-831g` and `cwp-029k` (P1) | Independent roots | Change control authority by regime. Check a shared context by conditioning, even if a projected solver converges. |
+| Hybrid sensing `cwp-h6o0`, transition learning `cwp-f4cu`, thresholds `cwp-0t4k` | Explanation, credit and existing interval rules respectively | Carry a probe into a rolling window, learn a switching law, qualify a discrete box event |
+| Preferences `cff-toie`, `cwp-rvqi`, `cwp-dd3u` | Facing pair before generalization. Learned sensors can start now. | One context drives continuous dynamics and preferences. Sensor and preference updates have distinct owners. |
+| Multi-parent effects `cpi-l6nv` then `cff-dft8` | General interior rule also needed for GFE | Explaining away, epistemic choices and bounded memory |
+| Time `cwp-9w2u`, `cwp-7sud`, `cap-a2pw` | Learning for bounded replay, observed stops for latent endings and wider clocks | Late packet, unobserved survival, three coprime periods |
+| `cff-6hy0` | Ready | Rank missing observations on a linear-Gaussian tree by conditional information |
 
-## Wave 3 — Cognitive Substrate (Later-Horizon Tier)
+## Wave 3 — Choose an experiment and infer another agent’s beliefs
 
-| Ticket | Cohesive Track | Unlocks | Status |
-|---|---|---|---|
-| `cpi-wew1` | **Factored `Template` Contingent Search** | Reachability-pruned observation-contingent policy-tree search directly over multi-parent factored `Template`s without flat joint tables | 🚧 Ready (Wave 3) |
-| `cff-6lri` | **Vectorized `Colony` Execution** | Batched `jax.vmap` execution across exact trees, mixed-GFE trust phases, adaptive Gaussian charts, and member-keyed `mu3` | 🚧 Blocked on `cff-toie`, `cff-dft8` |
-| `cff-mmgo` | **Marginal-Likelihood SMC Particles** | Belief-aware predictive weighting and bounded fixed-lag `move_steps > 0` rejuvenation | 🚧 Ready (Wave 3) |
-| `cff-ozgl` | **Optional warm starts (P3)** | Observation- and prior-conditioned hints with cold retry. Cold mask correctness stays mandatory for all paths. | 🚧 Ready, deferred by priority |
-| `cff-wgf9` | **Sophisticated AIF & inverse Theory of Mind** | Non-anticipating rollout and normalized predictive action likelihoods on batched graphs | 🚧 Blocked on `cff-6lri`, `cff-mmgo`, `cff-toie`, `cpi-wew1` |
+`cff-wgf9` tests an observer who must decide before a private cue arrives.
+The observer can revise its next choice after seeing an action. Compare the
+result to a belief tree with the same information and to a deliberately
+clairvoyant control.
 
----
+| Track | Work | Qualification |
+|---|---|---|
+| Scale | `cff-6lri` and `cff-mmgo` can start independently | Vectorize current exact, mixed, adaptive and stochastic paths. Compare particle predictions with an independent reference. |
+| Plan | `cpi-wew1` + `cff-6lri` → `cwp-jms4` | One action per observable history. Preserve unreachable and unexpanded branch distinctions. |
+| Infer | `cwp-tw3w` + `cff-6lri` → `cwp-cplw` | Update odds using normalized action predictions. Hide the other agent's private cue. |
+| Compare | `cwp-wdcz` + `cff-6lri` → `cff-y8xx` → `cwp-cqpw` | Fork without mutation. Distinguish conditioning from intervention and same-unit counterfactuals. |
+| Accelerate | `cff-ozgl` stays P3 | Cold starts must work. Check hints against cold replay before reuse. |
 
 ## Mathematical Derivation Track (`cdr-*`)
 
@@ -172,8 +176,8 @@ once the two-rate schedule exists.
 | Ticket(s) | Capability / Qualification Gate | Prerequisites | Status |
 |---|---|---|---|
 | `cff-831g` | **Bilinear Regime Control & Hitbox Switches** ($A_s x + B_s u$ + interval-threshold discrete selectors) | — | 🚧 Ready |
-| `cff-vwy9`, `cff-wu6k` | **Spatial Plate Stencils, Implicit-DP Algebra & `cffg.symbolic` Rule Lowering** | `cff-1710` (+ `cff-dft8` for `cff-wu6k`) | 🚧 Blocked |
-| `cff-qmx7`, `cff-16sy` | **Plated `ComponentBank` Birth/BMR Merge & Sparse Spatial/Entity-Slot Transitions** | `cff-1710`, `cff-m3xj` (`cff-16sy` <- `cff-qmx7`) | 🚧 Blocked |
+| `cff-vwy9`, `cff-wu6k` | **Spatial Plate Stencils, Implicit-DP Algebra & `cffg.symbolic` Rule Lowering** | `cwp-zxso` | 🚧 Blocked |
+| `cff-qmx7`, `cff-16sy` | **Plated `ComponentBank` Birth/BMR Merge & Sparse Spatial/Entity-Slot Transitions** | `cwp-zxso`, `cff-m3xj` (`cff-16sy` <- `cff-qmx7`) | 🚧 Blocked |
 | `cff-cupz` | **Bethe Permanent & Max-Product BP `alldifferent` / Matching Past $n, K \le 10$** | `cdr-x1ei` | 🚧 Blocked |
 | `cff-464o` | **Interrupt facts and atomic resume** for the downstream asynchronous runner | `cff-03s5`, `cap-ttwq` | 🚧 Blocked |
 | `cff-y8xx`, `cff-ur3s`, `cff-yzap` | **Batched counterfactuals, model-disambiguating EIG and empowerment** | `cff-wgf9`, `cff-6lri`, `cff-m3xj`, `cff-toie`, `cpi-wew1` and intra-track gates | 🚧 Blocked |
@@ -186,7 +190,7 @@ once the two-rate schedule exists.
 
 | Ticket | Scope | Status |
 |---|---|---|
-| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 Ready |
+| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cff-r864` |
 | `cmw34-mxyy` | Studio support for exact interval observations (`interval_*`) and resource profiling views | 🚧 Ready |
 | `cff-26gs` | Bring cold-cache first-run `tools/dashboard.py --run-suite` wall time under 600 seconds | 🚧 Ready |
 | `chgr-jy7r`, `chgr-vm5m` | Research: long-horizon planning with action-dependent learned dynamics (`chgr-jy7r`) and cavity-tilted distinct-subspace mixtures (`chgr-vm5m`) | 🚧 Ready |
@@ -205,7 +209,7 @@ once the two-rate schedule exists.
 | **Logical `ScopedAddress`** | `Learnables` keys by `(plate_path, factor_template, role)`, eliminating $O(N)$ tied-plate JSON bloat and surviving resizes. |
 | **Zero New Goal Types** | Distal, hierarchical, and Theory-of-Mind goals are ordinary variables wired through existing factors with interior `P_SUBSTITUTION`. |
 | **`vmap`-Clean State Shapes** | Persistent clamps and per-member `Learnables` use fixed-shape JAX arrays on `State` (never Python dicts keyed by active edges). |
-| **Honest Predictive Currency** | Collapsed mixture BFE (`gaussian_mixture*`) is an unbounded surrogate (`approximate=True`, `evidence_bound=None`); cross-model comparison uses strictly proper one-step predictive log-likelihoods (`cff-m3xj`), and `Engine.plan` keeps certified `plan_hybrid` bounds distinct from `Engine.run`. |
+| **Honest Predictive Currency** | Collapsed mixture BFE (`gaussian_mixture*`) is an unbounded surrogate (`approximate=True`, `evidence_bound=None`); cross-model comparison uses strictly proper one-step predictive log-likelihoods (`cwp-wdcz`), and `Engine.plan` keeps certified `plan_hybrid` bounds distinct from `Engine.run`. |
 
 ---
 
@@ -217,6 +221,6 @@ once the two-rate schedule exists.
 | **Cross-window ambiguous deadline carry** | Keep named refusal and recovery guide; revisit when an agent must act across window boundaries under ambiguous count progress. |
 | **Live interactive Studio episode stepping** | Keep safe structural edits, resource sizing, and one-shot planners; revisit if checkpoint diagnosis needs interactive tick stepping. |
 | **Unrestricted asynchronous callbacks** | Aelfrice may coordinate external workers. CFFG qualifies logical time and deterministic replay through `cap-d9ci` and `cap-a2pw`. |
-| **Analytic BMR pre-screen & auto-proposals** | Un-shortcut incident-star structure operators and causal prequential scoring (`cff-m3xj`) before measuring rescoring bottlenecks. |
+| **Analytic BMR pre-screen & auto-proposals** | Un-shortcut incident-star structure operators and causal prequential scoring (`cff-m3xj`, `cwp-wdcz`) before measuring rescoring bottlenecks. |
 | **Subexponential signed `#SAT` / weighted 3-CNF** | Impractical constants and exact-arithmetic signed cancellation requirements (`arXiv:2611.00517`); use small-separator elimination for discrete boundary checks. |
 | **Simglucose continual controller (`cff-21ta`, `cff-cr8s`, `cff-t2g3`)** | Parked application benchmark (`docs/todo-notes/glucose-cffg-agent.md`); start only when unparked by Cooper. |

@@ -2,7 +2,7 @@
 id: cap-uqt0
 status: open
 deps: [cap-sflr]
-links: [cff-6lri, cff-1710]
+links: [cff-6lri, cff-1710, cwp-zxso]
 created: 2026-12-23T20:09:47Z
 type: task
 priority: 2

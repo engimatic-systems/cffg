@@ -1,11 +1,11 @@
 ---
 id: cff-6lri
 status: open
-deps: [ct1r-renn, ct1r-9qqy, cff-94mg, cff-zndo, cff-toie, cff-dft8]
-links: [cap-uqt0]
+deps: [ct1r-renn, ct1r-9qqy, cff-94mg, cff-zndo]
+links: [cap-uqt0, cff-dft8]
 created: 2026-12-15T03:04:29Z
 type: feature
-priority: 3
+priority: 2
 assignee: coopwilliams
 parent: cff-wgf9
 tags: [reduce-limitations, colony, vmap, gfe, scale]

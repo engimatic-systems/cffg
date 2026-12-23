@@ -5,7 +5,7 @@ deps: [cff-wgf9]
 links: []
 created: 2026-12-15T06:04:11Z
 type: feature
-priority: 1
+priority: 2
 assignee: coopwilliams
 parent: cff-ons0
 tags: [gamer-roadmap, yomi-hustle, game-theory, qre, tom]

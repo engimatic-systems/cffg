@@ -1,7 +1,7 @@
 ---
 id: cff-vwy9
 status: open
-deps: [cff-1710, ctmr-wqr8, cff-94mg]
+deps: [ctmr-wqr8, cff-94mg, cwp-zxso]
 links: []
 created: 2026-12-15T06:04:11Z
 type: feature
@@ -22,7 +22,7 @@ requires exponential `K^n` tables (`H4`).
 
 ## Acceptance Criteria
 
-1. Extend compact `Plate` lowering (`cff-6s31`, `cff-1710`) with declarative
+1. Extend compact `Plate` lowering (`cff-6s31`, cwp-zxso) with declarative
    relative stencil neighbor addressing (`ShiftOffset(axis, delta,
    boundary='clamp'|'wrap'|'pad_const')`) compiling directly into arena index
    tables without Python copy materialization.

@@ -5,7 +5,7 @@ deps: [cff-czln, cff-tn98, cff-zndo]
 links: []
 created: 2026-12-15T03:04:29Z
 type: feature
-priority: 3
+priority: 2
 assignee: coopwilliams
 parent: cff-wgf9
 tags: [reduce-limitations, particles, learning, gaussian, colony]

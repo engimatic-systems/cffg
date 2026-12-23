@@ -21,7 +21,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 | **Bounded Gaussian actions** | ✅ [H15 interval EP](../notes/benchmarks/interval-ep.md) / 〰️ 2D / CPU chain | ✅ checked mean or selector, switching sensor | 〰️ sensors and affine motor | ✅ BFE | 〰️ serial controller | ✅ Run, Trace, Profile and solver dispatch | Truncated-Gaussian moments ([D15](derivations/D15-bounded-actuator-planning.md)), [interval EP](derivations/D15a-gaussian-interval-ep.md) |
 | **Exact interval activations (`interval_*`)** | ✅ | ⛔ | ⛔ | ✅ piecewise | ✅ | 🚧 (`cmw34-mxyy`) | Exact sum-product on interval forests ([D13a](derivations/D13a-exact-interval-activations.md)) |
 | **Compact plates & `.cffgz` bundles** | ✅ | ✅ bundle learners | ✅ private remap / compact tied | 〰️ expand first | ✅ per member | 🚧 nested (`cff-1710`) | Preserves graph structure + schema-2 priors & posteriors |
-| **Structure operators & held-out search** | ✅ | ⛔ | 🚧 count carry (`cff-m3xj`) | ⛔ | ✅ grouped | ✅ preview/apply | Held-out Bethe ranking (🚧 sequential carry `cff-m3xj`) |
+| **Structure operators & held-out search** | ✅ | ⛔ | 🚧 count carry (`cff-m3xj`) | ⛔ | ✅ grouped | ✅ preview/apply | Held-out Bethe ranking (🚧 sequential scoring `cwp-wdcz`) |
 
 ---
 

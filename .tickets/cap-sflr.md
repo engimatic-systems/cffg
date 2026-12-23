@@ -5,7 +5,7 @@ deps: []
 links: [cwp-184a]
 created: 2026-12-23T20:09:47Z
 type: feature
-priority: 2
+priority: 1
 assignee: coopwilliams
 tags: [modeling, compiler, wave2]
 ---
@@ -34,6 +34,10 @@ and its score without knowing how an arena stores that factor.
   superseded decision paths. No second model language or parallel runtime.
 - Verify sparse/impossible and missing cases, f32/f64, larger models,
   signed ledger and identical results before and after consolidation.
+- Compare legal methods with identical declared guarantees on one
+  observation change. Disclose decision, approximation, cost and restart
+  differences. Expose a reproducible override and reject incompatible
+  choices. Persist model requirements independently of transient caches.
 
 ## Design & Guardrails
 

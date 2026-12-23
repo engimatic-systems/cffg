@@ -1,7 +1,7 @@
 ---
 id: cwp-rvqi
 status: open
-deps: [cff-03s5, cff-toie, cff-0a1g]
+deps: [cff-03s5, cff-toie, cff-0a1g, cwp-029k]
 links: []
 created: 2026-12-23T20:50:50Z
 type: feature
@@ -24,7 +24,7 @@ into independent copies.
   and preference and return evidence to it. Require the public Template,
   declared constraints and applied controls alone to reconstruct the score.
 - Compare state–regime dependence, selector odds, learning, action and each
-  signed term with enumerated paths under matching approximations. Contrast a
+  signed term with cwp-029k enumeration under matching approximations. Contrast a
   product-of-marginals control that changes the decision. Compare with exact
   elimination where admitted, measuring projection error elsewhere.
 - Check sparse regimes, singular messages with proper combined precision,

@@ -2,7 +2,7 @@
 id: cap-hn8q
 status: open
 deps: []
-links: [cdr-d5zu, chgr-jy7r]
+links: [cdr-d5zu, chgr-jy7r, cwp-029k]
 created: 2026-12-23T20:09:47Z
 type: task
 priority: 1
@@ -28,7 +28,9 @@ Start from D12 and the separate Noumenal trial branch, revision 5c381da3.
   primary loss, acceptable latency, storage and meaningful effect before
   evaluation. Choose K on validation only. Compare one-per-mode, larger
   banks and a public independent-member baseline where expressible at the
-  same peak memory and latency. Price exhaustive enumeration separately.
+  same peak memory and latency. No external weight manager in the agent.
+  Price exhaustive enumeration separately. Compare local KL selection
+  with a risk-sensitive control on the same observations.
   Include a case where a rare, high-cost history is cheap to merge.
 - Report calibration, predictive log loss, actual decisions, tail misses,
   wall time, compilation, transient and retained bytes. Separate objective choice from

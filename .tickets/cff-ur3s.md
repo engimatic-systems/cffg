@@ -5,7 +5,7 @@ deps: [cff-wgf9, cpi-wew1, cff-m3xj]
 links: []
 created: 2026-12-15T06:04:11Z
 type: feature
-priority: 1
+priority: 2
 assignee: coopwilliams
 parent: cff-gftu
 tags: [gamer-roadmap, arc-agi-3, eig, colony, contingent]

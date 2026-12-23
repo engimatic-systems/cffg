@@ -38,6 +38,8 @@ A negative research result closes or rescopes this work without promotion.
 - Record local reduction cost separately from graph FE. Define statuses,
   support failures and bounds. Gate unsupported planning or learning consumers
   explicitly until cap-a5vd, without changing today's default behavior.
+- Replace duplicate serial branch evaluation in regime_filter when parity
+  holds. Preserve one-per-regime cost and behavior on the default path.
 
 ## Design & Guardrails
 

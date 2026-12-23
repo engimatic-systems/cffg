@@ -2,7 +2,7 @@
 id: cap-a5vd
 status: open
 deps: [cap-zgem]
-links: [cap-wy3h]
+links: [cap-wy3h, cwp-f4cu]
 created: 2026-12-23T20:09:47Z
 type: feature
 priority: 2
