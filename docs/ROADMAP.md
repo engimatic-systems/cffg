@@ -200,11 +200,12 @@ Label them separately from the independent arm.
 
 | Motivation | CFFG demonstration | What earns the claim |
 |---|---|---|
-| ARC-AGI-3 | `cff-gftu` joins rules `cff-wu6k`, stencils `cff-vwy9`, birth `cff-qmx7`, capacity `cff-yzap` and fixed then adaptive probes `cff-ur3s` → `cwp-wuza` | Identify observable rules, preserve ties on hidden goals and transfer to a new layout |
+| ARC-AGI-3 | `cff-gftu` joins rules `cff-wu6k`, entity slots `cwp-amj9`, stencils `cff-vwy9`, selection `cwp-pw1u`, birth `cff-qmx7`, capacity `cff-yzap` and fixed then adaptive probes `cff-ur3s` → `cwp-wuza` | Identify observable rules, preserve ties on hidden goals and transfer to a new layout |
 | YOMI Hustle | `cff-ons0` combines switched control, stops, forks, masked outcomes `cff-uerz` and minimax `cff-3fjn` with response `cwp-xhnu` | Bound security loss and measure exploitation separately, including lockouts |
 | Poker | `cwp-cplw` → `cwp-0gu0` plus contingent play → `cwp-ysay` | Preserve information sets through hidden deals, folds and public reveals. Check against a full strategy oracle. |
 | Personal tutor | `cwp-huea` joins multi-parent effects, contingent choice, credit, prediction and unequal gaps `cwp-657c` | Diagnose two causes, reset a transient variable and verify a delayed outcome. `cwp-7fyc` probes coefficient learning separately. |
 
+Modular constraints (`cwp-uv2x`) can proceed independently of spatial indexing.
 These are synthetic model qualifications. No simulator, human participant,
 LLM policy, win rate or outside ticket is required for any of them.
 

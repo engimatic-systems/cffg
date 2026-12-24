@@ -1,8 +1,8 @@
 ---
 id: cff-vwy9
 status: open
-deps: [ctmr-wqr8, cff-94mg, cwp-zxso]
-links: []
+deps: [cwp-zxso]
+links: [cwp-pw1u, cwp-uv2x]
 created: 2026-12-15T06:04:11Z
 type: feature
 priority: 2
@@ -10,41 +10,38 @@ assignee: coopwilliams
 parent: cff-gftu
 tags: [gamer-roadmap, arc-agi-3, plates, csp, stencils]
 ---
-# Compile relative-offset spatial plate stencils and implicit-DP discrete algebraic factors
+# Compile relative plate offsets and explicit boundary conditions
 
 ## Why / Capability
 
-Targets FGBench `fgb-pq43` and `fgb-bkh0`. Grid video games (64x64 ARC-AGI-3
-cellular, push, ray and symmetry rules) couple `cell[i, j]` to `cell[i+di,
-j+dj]` and use discrete counters/multiplexers; today compact `Plate`s require
-`expand_plates` for relative neighbor bonds and discrete arithmetic
-requires exponential `K^n` tables (`H4`).
+Wire local interactions across a plate without copying its entire graph on the
+host. Keep boundary conditions and any shared latent transform visible.
 
 ## Acceptance Criteria
 
-1. Extend compact `Plate` lowering (`cff-6s31`, cwp-zxso) with declarative
-   relative stencil neighbor addressing (`ShiftOffset(axis, delta,
-   boundary='clamp'|'wrap'|'pad_const')`) compiling directly into arena index
-   tables without Python copy materialization.
-2. Register three exact implicit-DP discrete factor families (`FactorKernel`
-   sum-product + `semiring='max'` + exact Bethe node energy + `ctmr-yxun`
-   conditional traceback): `mux_select` (`out = x_{sel}`, `O(n K)`),
-   `linear_mod_k` (`sum_i a_i x_i == c (mod K)` via `O(n K^2)` cyclic
-   convolution/DP), and `dihedral_symmetry` (2D reflection/rotation indicator
-   over plated tiles).
-3. Verify exact marginal, BFE = -log Z, and tree MAP parity against dense
-   `table` enumeration on small graphs, then compile and step a 64x64 2-level
-   stencil grid (4,096 cells) in <50 ms warm sweep time without `expand_plates`.
-4. Hostile inputs: test out-of-bounds stencil borders, contradictory modulo/mux
-   `NEG` clamps (`INFEASIBLE` with factor attribution per `ctmr-tlet`), vacuous
-   messages, and float32/float64 stability.
+- Extend cff-6s31 and cwp-zxso with declared relative offsets and clamp, wrap
+  and constant padding. Compile direct indices and reject invalid axes and
+  padding. Check aliased border cells, self-neighbors and repeated inputs with
+  the required equality wiring. Include a serializable coordinate permutation
+  for fixed index maps, with an explicitly checked inverse. Distinguish
+  a bijection from a repeated index or padding.
+- Resize from H1×W1 to H2×W2 between solves. Verify remapped private
+  learner identities, a single tied owner, initialized new cells, stale
+  data rejection, and rollback against a fresh expanded reference.
+- Compare addressing, marginals, local messages and signed ledger against
+  explicit expansion for a small stencil, including a cycle. Require BFE =
+  −log Z and MAP parity on exact tree controls. Check a loopy case against
+  enumeration with approximation and status stated.
+- Run a two-level 64×64 grid without expand_plates. Target a warm sweep below
+  50 ms on a named host. Report dispatch, memory, compilation, failure scope
+  and retraces. Exercise vacuity, sparse and contradictory clamps, f32/f64 and
+  10–100× cells. Verify slot masks and restart.
 
 ## Design & Guardrails
 
-- Target FGBench tickets: `fgb-pq43`, `fgb-bkh0`.
-- Change-path rows: **New IR field** (`core/plates.py`, compiler slot indexing)
-  and **New factor or rule family** (`discrete_kernels.py`, `csp.py`,
-  `ledger.py`, `plate_storage.py`).
-- Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`
-  (including colored stencil sweeps) / `two_pass`, `single-instance/vmap`
-  (`Colony`), and `current/legacy checkpoint` `.cffgz` serialization.
+- New IR field. Cover plates, validation, indexes, compiler, estimator and
+  ledger ownership. Compare host/JIT, flooding/scheduled and two-pass where
+  eligible, single/vmap and current/legacy bundles.
+- Fixed shape per solve. cwp-pw1u owns indexed selection and cwp-uv2x owns
+  modular arithmetic. cff-gftu tests composition on geometric transforms.
+  FGBench fgb-pq43 and fgb-bkh0 are external.

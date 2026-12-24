@@ -1,8 +1,8 @@
 ---
 id: cff-gftu
 status: open
-deps: [cff-wu6k, cff-qmx7, cff-vwy9, cff-yzap, cwp-wuza]
-links: []
+deps: [cff-wu6k, cff-qmx7, cff-vwy9, cff-yzap, cwp-wuza, cwp-amj9, cwp-pw1u]
+links: [cdr-x1ei, cff-cupz]
 created: 2026-12-15T06:04:11Z
 type: epic
 priority: 2
@@ -37,7 +37,18 @@ identifiable.
   optimal policy.
 - Change grid dimensions and occlude an object on transfer. Check relative
   offsets, identity uncertainty and private versus tied learner migration.
-  Do not identify a returning object by a scorer-only index.
+  Use cwp-amj9 for slot lifetime, separately from cff-qmx7 mixture
+  components. Verify a relationship between two masked entities. Never
+  identify a returning object by a scorer-only index.
+- Compare a single shared transform via cwp-pw1u with an existence
+  constraint over the eight square symmetries. Both a constant 2×2 tile
+  and one with four distinct labels match themselves. With a uniform
+  transform, match probabilities are 1 and 1/8. Do not count a symmetric
+  match eight times or let each site choose its own transform.
+  Score eight globally indexed branches through bounded conditioning or
+  Colony. Compare with enumeration. No domain-specific symmetry kernel.
+  Check a small ambiguous reassociation by enumeration. See cdr-x1ei
+  and cff-cupz for scaling it.
 
 ## Design & Guardrails
 

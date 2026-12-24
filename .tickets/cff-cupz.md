@@ -2,7 +2,7 @@
 id: cff-cupz
 status: open
 deps: [ctmr-wqr8, cff-94mg, cdr-x1ei]
-links: []
+links: [cff-gftu]
 created: 2026-12-15T06:04:11Z
 type: feature
 priority: 1
