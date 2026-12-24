@@ -28,11 +28,9 @@ Quantify the gap separately from storing more histories.
   mixture and check with low-dimensional quadrature. Compare probabilities,
   cross moments, per-owner FE, residuals, status and choices with the current
   projected and exact eligible paths.
-- Qualify a reusable conditioning path for the bounded shared context.
-  Preserve the joint state through an observation and explain the exactness
-  boundary. If no public path passes, open a blocking implementation ticket
-  with the reduced model. Never promote an external mixture loop into agent
-  logic.
+- Freeze the public failing graph, enumeration, error surface and feasible
+  separator size for cwp-b6s3. Demonstrate the admission boundary on
+  Engine.run and plan_hybrid. Never put the reference loop in agent logic.
 - Test zero prior mass, all missing, singular observation maps, improper
   cavities, f32/f64 and 10–100× steps. Measure complexity in the separator
   size. Give a budget failure before exponential expansion.

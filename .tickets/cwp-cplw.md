@@ -31,6 +31,10 @@ respecting what each participant could see.
   permutation and restart. Test zero support, f32/f64, 100× hypotheses,
   unknown rationality confounded with a goal and independent updates. Label
   non-identifiability and failed members.
+- Combine cwp-tw3w and cff-6lri in one homogeneous bucket. Compare a
+  permuted mixed-status triple and 100 hypotheses against individual
+  runs. Preserve diagnostics and keys with no serial per-member host
+  fallback or new compilations after warmup.
 
 ## Design & Guardrails
 

@@ -105,7 +105,9 @@ additional consumer of the same public data.
 | Diagnose `cwp-a33l` | Ready on exact trees and forests | Distinguish one impossible observation from two incompatible readings and trace the implicated ports |
 | Address and size `cwp-zxso` then Studio `cff-1710` | Host work ready | Nested names, reserve costs, CLI and browser agree on policy status |
 | Edit `cff-m3xj` and predict `cwp-wdcz` | Independent roots | Preserve learned statistics, compare normalized predictions before updates, reject a bad edit atomically |
-| Switched control `cff-831g` and `cwp-029k` (P1) | Independent roots | Change control authority by regime. Check a shared context by conditioning, even if a projected solver converges. |
+| Switched control `cff-831g` and `cwp-029k` (P1) | Independent roots | Change control authority by regime. Measure error under a shared cause. |
+| `cwp-029k` → public conditioning `cwp-b6s3` → `cwp-rvqi` | Compare conditional Gaussian trees with projection | Preserve the common cause across steps and separate ordinary evidence from planning |
+| Hybrid control loop `cwp-vsda` | `cap-d9ci`, `cff-831g`, `cwp-h6o0`, `cwp-rvqi`, `cwp-f4cu` | Revise a fast command during a slow commitment and restore learned statistics |
 | Hybrid sensing `cwp-h6o0`, transition learning `cwp-f4cu`, thresholds `cwp-0t4k` | Explanation, credit and existing interval rules respectively | Carry a probe into a rolling window, learn a switching law, qualify a discrete box event |
 | Preferences `cff-toie`, `cwp-rvqi`, `cwp-dd3u` | Facing pair before generalization. Learned sensors can start now. | One context drives continuous dynamics and preferences. Sensor and preference updates have distinct owners. |
 | Multi-parent effects `cpi-l6nv` then `cff-dft8` | General interior rule also needed for GFE | Explaining away, epistemic choices and bounded memory |
