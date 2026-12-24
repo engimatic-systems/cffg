@@ -19,25 +19,24 @@ Start from D12 and the separate Noumenal trial branch at 5c381da3.
 
 ## Acceptance Criteria
 
-- Reproduce the D23 forced reversals for total K=2 through 16 (including odd
-  K) and the late-fix decision. If the branch is unavailable use its archived
-  measurements and rederive the analytic reference. Keep an independent
-  exhaustive small switching tree with at least one correlated vector state.
+- Reproduce D23 reversals at every K=2…16 and the late-fix decision.
+  If unavailable, use archived results and rederive the reference. Include
+  an independent exhaustive switching tree with a correlated vector state.
 - Predeclare a second delayed-evidence task, paired seeds, split, loss,
   budgets and minimum gain. Choose K on validation only. Match peak memory
-  and latency across one-per-mode, larger banks and public independent
-  members where expressible. No external weight manager. Price enumeration
-  separately. Compare local KL and risk-sensitive selection on the same data.
-- Report calibration, predictive log loss, actual decisions, tail misses,
-  time, compilation and peak and retained bytes. Separate objective
-  choice from compression. Include ties and adverse cases.
+  and latency across one-per-mode, larger banks and independent members
+  where expressible. No external weight manager. Price enumeration separately.
+  Freeze the reduction rule, objective, comparator, assigned starts and
+  loss for deadline misses and failed solves. Include every assigned start.
+- Report calibration, log loss, decisions, tails, ties and adverse cases,
+  compilation, time and peak and retained bytes. Separate loss choice from compression.
 - Check mass, mode ownership, exact log zeros, missing fixes, vacuity,
   improper covariance and roundoff asymmetry at f32/f64 and 10–100× scale.
   Prove local KL direction and both signs of later evidence error.
 - Recommend promotion only with a replicated useful effect at the declared
-  budget and a portable representation. Cross objective and capacity on
-  the same random tapes. Require a paired lower confidence bound above
-  the minimum gain and a tail-risk upper bound within the declared limit.
+  budget and a portable representation. Cross local KL and risk-sensitive
+  selection with capacity on shared tapes. Require a paired lower bound above
+  the minimum gain and a tail upper bound below the limit at preset confidence.
   Reweight oversampled rare cases to deployment prevalence.
 - Within a regime, merge .9999 N(0,1) + .0001 N(10,1). With Y|X ~ N(X,1)
   and Y=10, P(X>8) changes from .997661 to .00001356. Test the reversal
@@ -57,4 +56,4 @@ Start from D12 and the separate Noumenal trial branch at 5c381da3.
 
 **2026-12-23T20:52:34Z**
 
-Can a cheap merge change an action? Yes. The scalar check gives matched mean .001, variance 1.009999 and local bound .5 log(1.009999). High confidence in this example. Runnalls (https://www.cs.kent.ac.uk/pubs/2007/2797/) bounds local reduction. The deployment effect is open. See also Noumenal 5c381da3 and Poupart & Boutilier (https://arxiv.org/abs/1301.3887).
+Can a cheap merge change an action? Yes. The scalar check gives matched mean .001, variance 1.009999 and local bound .5 log(1.009999). High confidence in this example. Runnalls (https://www.cs.kent.ac.uk/pubs/2007/2797/) bounds local reduction. The deployment effect is open. Why every start? On 800 completed pairs, 740 vs 600 wins gives +17.5 points. If only the bank times out on 200 other pairs and baseline wins 150 there, the all-start gain is −1 point. Exact arithmetic on a synthetic example. See also Noumenal 5c381da3 and Poupart & Boutilier (https://arxiv.org/abs/1301.3887).

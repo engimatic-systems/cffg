@@ -32,13 +32,25 @@ time out. The learner needs one unambiguous record of what ended and why.
   natural termination on check two contributes .1875, and an external cutoff
   before check two after one survival contributes .75. Declare any informative
   stopping mechanism. Do not invent a hazard observation on a forced stop.
+- With prior .5 on danger and a 90% accurate binary alarm, stop exactly
+  when it fires. STOP implies .9 danger probability and F=log 2. A copied stop
+  flag and a later report of the same alarm leave both unchanged. A forced
+  STOP independent of the alarm initially leaves .5. Count one applied
+  transition and zero hazard checks if the stop preempted the check.
 - Test impossible ends, exact-zero transitions, missing observations, f32/f64,
   100× holds, an aborted last commit and restore before and after expiry.
 
 ## Design & Guardrails
 
-- Use cap-ttwq with D16 and Hierarchy as references. Aelfrice supplies domain events. cwp-7sud handles
-  unobserved endings. cff-464o handles external suspend and resume.
+- Use cap-ttwq with D16 and Hierarchy as references. Aelfrice supplies
+  domain events. cwp-7sud handles unobserved endings. cff-464o handles
+  external suspend and resume.
 - New IR field, Runtime numerical or status invariant and Learnable or
   checkpoint feature. Verify host/JIT, flooding/scheduled on the oracle,
   current/legacy checkpoints. Single/vmap N/A for host Hierarchy.
+
+## Notes
+
+**2026-12-24T18:47:16Z**
+
+Can event IDs deduplicate a safety override? No. Distinct ports can share an alarm. With two independent positive sensors the posterior instead rises to 81/82. Direct Bayes enumeration checked against Aelfrice 36b8bea tests/test_override.py on bc4868af in both precisions. High confidence on the observation law. Tick ownership still needs proof.

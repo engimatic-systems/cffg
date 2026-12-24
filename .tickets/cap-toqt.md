@@ -30,6 +30,10 @@ when a forecast spans multiple base ticks.
   Unknown execution needs a declared latent model or a loud failure.
   Serialize causal rules and allowed schedules with the model. Bind external
   event times as data. A change in solver sweep order cannot move a tick.
+- Assign distinct event IDs and shared evidence lineage. A stop can be an
+  exogenous command, or reveal a safety observation. Declare which one.
+  A delayed copy under a new ID adds no likelihood. Distinguish that copy
+  from conditionally independent corroboration. Reject undeclared coupling.
 - Extend the current one-rate rolling and two-rate categorical references.
   A model that declares no rates retains current results and call order.
 - Round-trip the declaration through the template and the live cursor through

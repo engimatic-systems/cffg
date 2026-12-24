@@ -31,8 +31,11 @@ updating, resampling or moving particles. cwp-8ax0 handles bounded replay.
    approximation opt-in).
 2. Verify closed-form affine-in-$x$ integration against
    $\log \mathcal{N}(y_t \mid a_i m_i, a_i^2 P_i + R_i)$ and `logsumexp`
-   sigma-point quadrature inside the outer `log` for nonlinear means, covering
-   the $P_i \to 0$ known-regressor limit and an equal-mean,
+   over log densities plus log weights on positive nodes for nonlinear
+   means. Normalize weights, skip zeros exactly and reject signed rules.
+   Weights (−1,1,1) and likelihoods (.99,.01,.01) would give −.97.
+   Test all-impossible supports.
+   Cover the $P_i \to 0$ known-regressor limit and an equal-mean,
    unequal-predictive-variance control where one reading shifts particle odds.
 3. Propagate per-particle conditional state carries through resampling
    `ancestors` (including duplicates) and accepted/rejected Metropolis moves

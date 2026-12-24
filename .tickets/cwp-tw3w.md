@@ -26,8 +26,9 @@ own parent, the smallest bidirectional case.
   Show consistency, signs, support and every node and edge owner.
 - For z ~ Bern(.75), y=z, w ~ Bern(.5), C=.9 on matches and .1 otherwise,
   minimize KL_z − H(z) + KL_w − E log C. Require qz(1)=r(1)=qw(1)=.75 and
-  total .49779662348 nats. Check gradients independently. Joint downstream
-  conditioning solves a different problem.
+  total .49779662348 nats. Verify gradients independently. Adding an extra
+  +H(r) at the same beliefs would give 1.06013176810, a failing control.
+  Joint conditioning solves a different problem.
 - Recover fixed terminal goals. Vary an interior parent to flip an action, and
   vary a child to change its parent. Compare an independently optimized
   objective, undamped residual and returned beliefs. Preserve exact impossible
@@ -50,3 +51,7 @@ own parent, the smallest bidirectional case.
 **2026-12-23T20:52:12Z**
 
 Can a preference have a live parent before arbitrary interior admission? Yes, under the facing-pair factorization. Part I §5.5 (https://arxiv.org/abs/2306.08014), Part II §§4.1–4.4 (https://arxiv.org/abs/2306.02733). High confidence in this restricted case. The binary check above is independently derived. Equation 20 on the state does not license an unrestricted quotient at y.
+
+**2026-12-24T18:47:16Z**
+
+Why compare the signed owners? Part II Eqs. 7–17 (https://arxiv.org/pdf/2306.02733v3#page=12) and D05.1 give one net output entropy for the factorized pair. Adding it back twice changes the z derivative by log 3. Independently checked the stationary gradient and the Gaussian probe by quadrature. High confidence under these factorizations only.

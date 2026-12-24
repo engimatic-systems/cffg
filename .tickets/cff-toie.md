@@ -24,9 +24,14 @@ ordinary conditioning on a sensor.
   its potential and the interior +H[q(y)] correction once. Verify directional
   derivatives, incoming feedback, marginal consistency and signed FE against
   independent optimization under the same factorization.
+- With y marginal r, explicit sensor and factorized preference each
+  include −H(r). The edge adds +H(r), leaving −H(r) overall. Never add
+  this correction again to an absorbed composite. With a coupled preference
+  the downstream −H(y,w) leaves −H(w|y) after cancellation. Use consistent
+  entropy approximations in all three terms.
 - Prove explicit and absorbed terminal parity for an equal N(±2,1) probe
   versus N(0,1) idle with N(0,2/.66) preference. Preserve collapsed MI
-  .80471896 with [.52157080,.69314718] diagnostics and the cdr-d5zu
+  .80471896 with [.52157084,.69314718] diagnostics and the cdr-d5zu
   shared-covariance reference .63272019 where available. Keep exact, bounded
   and surrogate rankings distinct.
 - Test live Gaussian feedback with y predictive mean .5 and variance 1.75, w ~

@@ -26,6 +26,9 @@ present.
 - Replay within the window once. Reject conflicting duplicates, evicted
   packets and retroactive changes to finalized updates atomically. A different
   projected or corrected learning law needs its own reference.
+- Use a fixed alarm trace as in cff-7i74. Preserve information in a stop
+  acknowledgment without counting the delayed alarm again after restart.
+  No runtime option controller is required for this control.
 - Restore during replay. Verify ownership, joints, signed FE for the same
   window, pending state, future decisions and random streams. Include empty,
   vacuous, sparse and impossible events, f32/f64 and 100× the lag with bounded

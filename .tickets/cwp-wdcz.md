@@ -23,6 +23,10 @@ each reading.
   each observation and any learning. Freeze or adapt explicitly. Match
   support, units, base measure, masking and sensor calibration. Refuse
   incomparable outputs and unknown data-dependent normalizers.
+- Respect the information cutoff. When a safety acknowledgment reveals
+  the observation, score it jointly or condition on the acknowledgment and
+  count its likelihood separately. A later deterministic copy adds zero
+  log loss. No conditioning on a future applied command.
 - Check exact HMM and Kalman chain likelihoods, analytic Gaussian mixture
   logsumexp and approximate loopy or EP predictions with error labels. No
   solver whitelist. Only use exact two-pass batch evidence when equivalent. Do
