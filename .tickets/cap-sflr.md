@@ -43,6 +43,10 @@ and its score without knowing how an arena stores that factor.
   worker against Engine.plan and schedule_for. Replace duplicated GFE,
   adaptive, damping and fallback checks when logically equivalent. Expose
   remaining differences as tested capability limits.
+- Make Learnables, Colony, Hierarchy and the SolverDispatch result
+  discoverable together in the lazy cffg facade and checked inventory.
+  Preserve current documented submodule imports. Verify import identity,
+  no duplicate classes and no eager backend initialization.
 
 ## Design & Guardrails
 

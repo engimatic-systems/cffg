@@ -44,10 +44,10 @@ when a forecast spans multiple base ticks.
   Prove rollback with a failing sibling and a successful retry.
 - Test all-missing, impossible and sparse observations in both precisions,
   long gaps and 100× longer traces. No unbounded event log in live carry.
-- Audit RollingAgent, GaussianRollingAgent and Hierarchy with the same
-  event trace. Use one cursor and validation contract. Keep payloads
-  specific to each agent. Remove duplicate advancement where equivalent
-  and document any remaining ordering differences.
+- Give Engine templates, RollingAgent, GaussianRollingAgent and Hierarchy
+  one reusable tick transition and cursor. Audit the same trace. cwp-723z
+  consolidates _rolling_bindings, _gaussian_rolling_bindings, atomic writes
+  and Gaussian v2–v7 migrations. Keep typed payload checks local.
 
 ## Design & Guardrails
 

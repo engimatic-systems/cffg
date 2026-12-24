@@ -36,8 +36,9 @@ state cannot be flattened.
 ## Design & Guardrails
 
 - New factor or rule family, Derived component coordinate and Learnable or
-  checkpoint feature. Reuse scheduled bindings and cff-16sy. Keep Hierarchy as
-  a dense reference until parity. Test host/JIT, flooding/scheduled,
+  checkpoint feature. Reuse cff-16sy and the cap-ttwq phase transition
+  including holds and observed stops. Hierarchy is the dense discrete
+  reference. Test host/JIT, flooding/scheduled,
   current/legacy and single/vmap on supported kernels.
 - Use typed graph ports. Routes, coordinates and safety decisions remain
   downstream.

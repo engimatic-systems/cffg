@@ -75,13 +75,14 @@ reason we can trace. Use the same data, clock and resource budget in both.
 | Start in parallel | Next proof | What must be observable |
 |---|---|---|
 | `cap-toqt` defines a logical tick | `cap-ttwq` schedules components, then `cap-t93p` holds commands | Capture and delivery, applied input, ownership, phase, retry and expiry |
+| Shared cursor `cap-toqt` | `cwp-723z` unifies recovery | Cancel an unexecuted proposal and recover the last valid checkpoint after an interrupted write |
 | `cwp-184a` checks independence and coupling | `cwp-ploz` joins the scheduler | Evidence, failure scope, delay, cost and restart in both topologies |
 | `cwp-sn63` checks delayed credit | `cap-fffn` adds learning to the tick | A forecast alone cannot train the next regime. Check the joint after evidence. |
 | `cwp-tw3w` derives live categorical preferences | `cff-03s5` couples them to the learner | Reveal a cue, reverse a choice, verify every term against unrolling |
 | `cap-hn8q` tests memory at matched cost | `cap-wy3h` decides whether to invest | Replicated task benefit, tail risk and peak memory at fixed objective |
 
 **Exit.** `cff-7i74` combines learning and holds for observed endings.
-`cap-d9ci` joins that result with coupled planning and both topologies.
+`cap-d9ci` joins it with coupled planning, both topologies and `cwp-723z`.
 Check the one-rate default, an override, a lost reading and a mid-option
 restart. A fixed-duration option, an observed stop and an inferred end
 have different learning consequences.
@@ -211,7 +212,7 @@ LLM policy, win rate or outside ticket is required for any of them.
 
 | Ticket | Scope | Status |
 |---|---|---|
-| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cff-r864` |
+| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cff-r864`, `cap-d9ci`, `cwp-8nyk`, `cff-831g` and `cff-sq28` |
 | `cmw34-mxyy` | Studio support for exact interval observations (`interval_*`) and resource profiling views | 🚧 Ready |
 | `cff-26gs` | Bring cold-cache first-run `tools/dashboard.py --run-suite` wall time under 600 seconds | 🚧 Ready |
 | `chgr-jy7r`, `chgr-vm5m` | Research: long-horizon planning with action-dependent learned dynamics (`chgr-jy7r`) and cavity-tilted distinct-subspace mixtures (`chgr-vm5m`) | 🚧 Ready |

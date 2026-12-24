@@ -47,7 +47,10 @@ time out. The learner needs one unambiguous record of what ended and why.
   external suspend and resume.
 - New IR field, Runtime numerical or status invariant and Learnable or
   checkpoint feature. Verify host/JIT, flooding/scheduled on the oracle,
-  current/legacy checkpoints. Single/vmap N/A for host Hierarchy.
+  current/legacy checkpoints and single/vmap on batched Engine paths.
+- Use one cap-ttwq transition for controlled Engine templates, both
+  rolling families and the dense Hierarchy oracle. Run the same end
+  trace off the dense path. cwp-t43s extends it to sparse control.
 
 ## Notes
 

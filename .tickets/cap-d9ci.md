@@ -1,7 +1,7 @@
 ---
 id: cap-d9ci
 status: open
-deps: [cff-7i74, cff-03s5, cwp-ploz]
+deps: [cff-7i74, cff-03s5, cwp-ploz, cwp-723z]
 links: [cap-wy3h, cwp-184a]
 created: 2026-12-23T20:09:47Z
 type: epic
@@ -26,6 +26,8 @@ parameter is updated, with one replayable account of what happened.
 - Discharge cap-toqt, cap-fffn, cff-03s5, cap-ttwq, cap-t93p and
   cff-7i74 against unrolled reference graphs. Use cwp-tw3w for the facing
   preference and cwp-sn63 for credit. Run cwp-ploz with both topologies.
+  Use cwp-723z to restore the same logical phase in both rolling families.
+  Check common ownership on a controlled Engine graph outside Hierarchy.
   General interior substitution and hidden hazards can proceed separately.
 - Report agreement of beliefs, consumed observations, parameter statistics,
   applied commands, signed FE terms and failure status. Document where an

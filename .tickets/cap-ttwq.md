@@ -39,6 +39,10 @@ or selecting an inference kernel.
   Hierarchy shape. Retain that path as a categorical reference or proven
   specialization. Share the causal schedule with duration and termination
   updates. A held decision must not suppress evidence or preemption.
+- Implement a shared phase transition for Engine, both rolling families
+  and Hierarchy. Use the same code for holds, observed stops and later
+  sparse controls. Verify public imports and a saved Template. cap-sflr
+  owns lazy facade additions. Keep existing public entry points usable.
 
 ## Design & Guardrails
 

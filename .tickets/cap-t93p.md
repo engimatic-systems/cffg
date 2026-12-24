@@ -36,9 +36,10 @@ is due. A longer commitment must still allow new evidence and fast control.
 
 ## Design & Guardrails
 
-- Use the same time declaration and runtime state as cap-ttwq. Keep
-  observed endings in cff-7i74 and latent hazards in cwp-7sud. Domain behavior remains
-  in Aelfrice. No duplicate option runner.
+- Extend the cap-ttwq phase transition once. Run a controlled Engine model
+  outside Hierarchy and check a dense reference. Both rolling families
+  share the event logic. cff-7i74 owns observed endings and cwp-7sud
+  latent hazards. Domain policy stays downstream.
 - Architecture rows New IR field and Learnable or checkpoint feature.
   Exercise host/JIT and current/legacy archives, flooding/scheduled on
   unrolled references and mixed-phase isolation in supported vmap paths.

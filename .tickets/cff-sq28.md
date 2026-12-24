@@ -2,7 +2,7 @@
 id: cff-sq28
 status: open
 deps: []
-links: []
+links: [cwp-723z]
 created: 2026-12-21T22:29:00Z
 type: bug
 priority: 1
@@ -13,15 +13,11 @@ tags: [checkpoint, mu3, diagnostics]
 
 ## Why / Capability
 
-`docs/NORTH_STAR.md` treats exact failure provenance (`FailureDiagnostic(reason,
-factor, phase, iteration)`) as first-class serializable diagnostic data so saved
-runs record *why* inference stopped rather than only a bare `RunStatus`. While
-Gaussian and hybrid held-command checkpoints
-(`src/cffg/_gaussian_agent_checkpoint.py:95-103`) already persist and validate
-`FailureDiagnostic`, discrete `RollingAgent` functional-`mu3` planning caches
-(`src/cffg/_agent_mu3.py:453-503`) explicitly discard `result.failure`, returning
-`failure=None` after `agent.checkpoint` -> `agent.restore` and losing whether
-outer sweeps, local Newton stationarity, or `mu3` particle ESS failed.
+The functional mu3 planning cache drops result.failure on restore
+(_agent_mu3.py, lines 453–503). Preserve whether outer sweeps, local
+Newton stationarity or particle ESS failed. Gaussian held-command
+checkpoints already retain this diagnostic. Verify the distinction again
+when cwp-723z consolidates rolling restore.
 
 ## Acceptance Criteria
 
