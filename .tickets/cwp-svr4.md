@@ -43,3 +43,7 @@ oracle tickets. Keep experiments and actual schedules downstream.
 **2026-12-23T20:53:21Z**
 
 Done. Time, two-rate credit, facing-pair goals, paired topologies and conditional memory are separate. The next implementation roots are above. The public Aelfrice sensor test at 5209499 is independent supporting evidence, not a dependency. Documentation and tickets only. uv run python tools/check_docs.py, uv run pytest tests/test_hygiene.py tests/test_readme.py (8 passed), tk dep cycle and git diff --check passed.
+
+**2026-12-24T18:50:21Z**
+
+The earlier tree predates rolling checkpoint consolidation. See cwp-n1q8 for the additional cap-d9ci prerequisite. Use current tk dependencies.

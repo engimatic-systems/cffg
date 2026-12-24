@@ -1,6 +1,6 @@
 ---
 id: cwp-n1q8
-status: in_progress
+status: closed
 deps: []
 links: [cwp-xqoz]
 created: 2026-12-24T18:46:28Z
@@ -29,3 +29,29 @@ trees against the public workbench and the separate experiment plan.
 
 - Planning only. No package changes. Architecture and duplicated execution
   surfaces N/A here. Each implementation ticket owns its runtime requirements.
+
+## Notes
+
+**2026-12-24T18:50:21Z**
+
+Reviewed the revised gates with tk ready, tk blocked and tk dep tree --full.
+Prerequisite --> dependent. * ready. Brackets require all open inputs.
+These paths update the fuller trees in cwp-svr4 and cwp-xqoz.
+
+    *cap-toqt --> cwp-723z
+    [cff-7i74, cff-03s5, cwp-ploz, cwp-723z] --> cap-d9ci
+    *cwp-029k --> cwp-b6s3
+    [cwp-b6s3, cff-03s5, cff-toie] --> cwp-rvqi
+    [cap-d9ci, *cff-831g, cwp-h6o0, cwp-rvqi, cwp-f4cu] --> cwp-vsda
+    [*cff-6lri, *cwp-tw3w] --> cwp-cplw
+    *cwp-zxso --> cff-vwy9 | cwp-amj9 (parallel)
+    [cff-wu6k, cff-qmx7, cff-vwy9, *cff-yzap, cwp-wuza,
+     cwp-amj9, *cwp-pw1u] --> cff-gftu
+    *cwp-uv2x (independent)
+    [cff-r864, cap-d9ci, cwp-8nyk, *cff-831g, *cff-sq28] --> cff-1xig
+
+Start the public failure reference alongside the clock, credit and
+topology roots. Bounded conditioning precedes hybrid coupling. The
+first stable writer still sets the archive floor. The ordinary posterior,
+planning objective and a downstream mission each need their own proof.
+Documentation and ticket checks cover this plan. No engine was changed.
