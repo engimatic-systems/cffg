@@ -29,7 +29,8 @@ joint belief for prediction, decisions and realized sufficient statistics.
   changes the sign of a parameter update. Report the error and evidence
   scope before and after reduction and across candidate capacities.
 - Verify interruption, retry, checkpoint and legacy compatibility. Compare
-  losses, decisions and calibrated predictions on cap-hn8q at equal budgets.
+  losses, decisions and predictions with cap-hn8q’s fixed oracles. Any
+  scored task on the implementation needs a new four-tool study.
   Exercise NEG, impossible and missing inputs, near-singular and vacuous
   states, float32/64 and 10–100× scale. Require complete failure provenance.
 - Document which consumers support the bank. Keep scalar projections

@@ -76,7 +76,7 @@ reason we can trace. Use the same data, clock and resource budget in both.
 | `cwp-184a` checks independence and coupling | `cwp-ploz` joins the scheduler | Evidence, failure scope, delay, cost and restart in both topologies |
 | `cwp-sn63` checks delayed credit | `cap-fffn` adds learning to the tick | A forecast alone cannot train the next regime. Check the joint after evidence. |
 | `cwp-tw3w` derives live categorical preferences | `cff-03s5` couples them to the learner | Reveal a cue, reverse a choice, verify every term against unrolling |
-| `cap-hn8q` tests memory at matched cost | `cap-wy3h` decides whether to invest | Replicated task benefit, tail risk and peak memory at fixed objective |
+| `cap-hn8q` publishes exact history fixtures and a prototype | `cap-wy3h` reviews separate Aelfrice `aw-vs7q` evidence | Replicated benefit at matched cost, with tail and memory bounds |
 
 **Exit.** `cff-7i74` combines learning and holds for observed endings.
 `cap-d9ci` joins it with coupled planning, both topologies and `cwp-723z`.
@@ -170,9 +170,14 @@ engine regressions local. Cite external runs by ID without cross-repo edges.
 Every experiment, including synthetic studies, pilots, ablations and repeats,
 requires CFFG, PPO, hybrid-aif and RxInfer built by four distinct coding agents.
 A separate evaluator applies Aelfrice's `docs/COMPARISONS.md` (`aw-j2ct`) outside
-the wheel. Freeze the primary CFFG design and fair budgets. Require parity or
+the wheel. Freeze the primary CFFG arm and fair budgets. Require parity or
 better against each rival and any declared wins. A miss, invalid or uncertain
 result stops both projects under `comparison-hold` until Cooper gives direction.
+After bootstrap and before any stage or landing in a paired program, query
+both live stores on the coordinator. Set `D=$HOME/.local/state/cffg-comparisons`.
+Run `TICKETS_DIR="$D/cffg" tk ls -T comparison-hold` and repeat for `$D/aelfrice`. Verify matching `comparison-run` records too.
+Either open or in-progress hold blocks both projects. Closed rows are history.
+Missing, stale or inconsistent state blocks work. Never rely on branch files.
 An exact oracle or replay checks an invariant alone. A task score needs all four.
 
 ## Wave 4 — Model proofs for long-running tasks

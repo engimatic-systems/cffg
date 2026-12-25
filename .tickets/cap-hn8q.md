@@ -10,48 +10,41 @@ assignee: coopwilliams
 parent: cap-wy3h
 tags: [hybrid, wave15, research]
 ---
-# Measure when multiple histories justify their cost in a rolling model
+# Release exact history-reduction fixtures and a reproducible prototype
 
 ## Why / Capability
 
-Does retaining K histories help at matched cost? Use D12 and Noumenal 5c381da3.
+Two paths can end in the same regime yet imply opposite actions after a
+late fix. Reproduce that mechanism without access to a study or its scorer.
 
 ## Acceptance Criteria
 
-- Reproduce D23 reversals at every K=2…16 and the late-fix decision.
-  If unavailable, use archived results and rederive the reference. Include
-  an independent exhaustive tree with correlated vector state. Release
-  public fixtures and a prototype before the downstream study starts.
-- Predeclare a second delayed-evidence task, paired seeds, split, loss,
-  budgets and minimum gain. Choose K on validation only. Match peak memory
-  and latency across one-per-mode, larger banks and independent members
-  where expressible. No external weight manager. Price enumeration separately.
-  Freeze the reduction rule, objective, comparator, assigned starts and
-  loss for deadline misses and failed solves. Include every assigned start.
-- Report calibration, log loss, decisions, tails, ties and adverse cases,
-  compilation, time, peak and retained bytes. Isolate compression error.
-- Check mass, mode ownership, exact log zeros, missing fixes, vacuity,
-  improper covariance and roundoff asymmetry at f32/f64 and 10–100× scale.
-  Prove local KL direction and both signs of later evidence error.
-- Recommend promotion only with a replicated useful effect at the declared
-  budget and a portable representation. Cross local KL and risk-sensitive
-  selection with capacity on shared tapes. Require a paired lower bound above
-  the minimum gain and a tail upper bound below the limit at preset
-  confidence. Weight oversampled rare cases by deployment prevalence.
-- Within a regime, merge .9999 N(0,1) + .0001 N(10,1). With Y|X ~ N(X,1)
-  and Y=10, P(X>8) changes from .997661 to .00001356. Test the reversal
-  between paying 1 and risking loss 1000 on X>8 despite a local forward
-  KL upper bound of only .004975 nats.
-- Declare stakes in preferences. Measure outcomes independently of the ledger.
+- Start from D12 and Noumenal 5c381da3. Reproduce the D23 reversals at
+  every K=2…16 and the late-fix decision. If the old branch is unavailable,
+  rederive the reference from archived results. Include an independent
+  exhaustive switching tree with correlated vector state.
+- Within a regime merge .9999 N(0,1) + .0001 N(10,1). With Y|X ~ N(X,1)
+  and Y=10, check the change in P(X>8) from .997661 to .00001356.
+  Verify the reversal between paying 1 and risking loss 1000 on X>8
+  despite a local forward KL upper bound of only .004975 nats.
+- Declare stakes in preferences. Prove the local KL direction and both
+  signs of later evidence error. Check posterior mass, mode identity and
+  counts, exact log zeros, missing fixes, vacuity, improper covariance,
+  roundoff asymmetry and failure reporting at f32/f64 and 10–100× scale.
+- Publish immutable public model inputs, expected values, tolerances and
+  a pinned prototype outside the wheel for one-per-mode and bounded
+  histories. Include the reduction choices, capacity and independent
+  members where expressible. No external weight manager. Verify replay
+  and report approximation and enumeration costs separately.
 
 ## Design & Guardrails
 
-- Run both experiments outside the wheel under Aelfrice aw-vs7q. Require
-  distinct CFFG, PPO, hybrid-aif and RxInfer agents and the four-tool gate
-  before replication or promotion. Keep independent D12 tests local.
-- Architecture row Derived component coordinate for comparison. Host/JIT
-  and single/vmap prototype parity required. Flooding/scheduled and archive
-  changes N/A for this research-only stage.
+- Close on reproducible mathematical evidence alone. No private cases,
+  validation selection, task grading or promotion here. Aelfrice aw-vs7q
+  consumes these artifacts and separately supplies evidence to cap-wy3h.
+- Architecture row Derived component coordinate. Check host/JIT and
+  single/vmap prototype parity. Flooding/scheduled and archive changes
+  N/A for this reference. No mandatory application or branch dependency.
 
 ## Notes
 

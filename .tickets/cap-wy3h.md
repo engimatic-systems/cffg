@@ -19,17 +19,20 @@ rolling representation.
 
 ## Acceptance Criteria
 
-- Review cap-hn8q against its preregistered effect, replication, tail risk and
-  resource limits. Publish positive, negative and inconclusive findings. Keep
-  one-per-mode as the default.
+- Verify cap-hn8q's public prototype and mathematical fixtures. This allows
+  review to start. Require separate, version-matched downstream evidence
+  against the frozen effect, replication, tail and resource limits before
+  deciding. Record an unresolved review if absent. Keep the default.
 - Require separate verdicts against PPO, hybrid-aif and RxInfer on
-  both tasks (Aelfrice aw-vs7q). A miss or unresolved comparison stops
+  both tasks (Aelfrice aw-vs7q). A failed or invalid comparison stops
   development in both projects for Cooper before any disposition below.
-  Passing that gate alone cannot justify retaining extra histories.
+  Inconclusive bounds also stop work. Passing the tool gate alone
+  cannot justify retaining extra histories. A never-run study gives no
+  permission to promote. If Cooper cancels, retire dependent work first.
 - On a negative or inconclusive bank review after clearance, retire cap-zgem
   and cap-a5vd as unimplemented before closing this review, so they cannot
   silently become ready. Record a trigger for reopening and keep the
-  measurements.
+  measurements. Keep one-per-mode as the default.
 - On success, authorize the opt-in implementation. Require cap-zgem and
   cap-a5vd before advertising a bank. Track consumer support, persistence,
   limits, approximation and costs in the capability matrix on delivery.
