@@ -35,6 +35,8 @@ each reading.
   held-out add/prune reversal on spurious versus real switching data. Exercise
   impossible branches, exact zeros, vacuity, f32/f64, 100× traces and failed
   or resumed updates. Preserve original candidates.
+- Test the score on fixed likelihoods here. Run performance experiments
+  with the four independently built tools before inferring task utility.
 
 ## Design & Guardrails
 

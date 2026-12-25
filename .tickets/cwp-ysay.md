@@ -36,6 +36,8 @@ contingent strategy.
   restart. Require finite bounds or a named budget outcome. If using regret
   minimization, certify the averaged strategy. Reproducible seeding for
   sampling.
+- Require all four tools on every scored stage of play. A sequence-form
+  value checks correctness independently of the tournament.
 
 ## Design & Guardrails
 

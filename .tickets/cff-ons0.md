@@ -27,8 +27,9 @@ separately on a reproducible bounded model.
   nonzero payoff range. Target below 5% against exhaustive legal responses,
   including candidates omitted by pruning. Handle constant payoffs separately.
   A sampled opponent only lower-bounds exploitability.
-- Separately show a positive held-out gain against a predictable bias with
-  paired uncertainty and report security lost. Keep hidden inputs private and
+- Check the expected gain and security lost against a known biased law by
+  enumeration. Positive held-out gain with paired uncertainty belongs
+  to the separate four-tool duel (Aelfrice aw-vska). Keep inputs private and
   match latency, legal masks and access to outcomes. Include ties, no choice,
   f32/f64, 100× turns and restored model weights.
 - Distinguish stage-game guarantees from full contingent strategy guarantees.

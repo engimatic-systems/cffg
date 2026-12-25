@@ -45,7 +45,7 @@ under a limited computation budget.
 - Runtime numerical or status invariant and Learnable or checkpoint feature.
   Verify host/JIT, flooding/scheduled on oracles, single/vmap members and
   current/legacy checkpoints.
-- No game, worker or external receipt gates CFFG. NetHack survival, deep
-  progression and ascension are separate downstream trials. Preserve the
+- Check model invariants locally. Score any synthetic task experiment and
+  NetHack survival separately under the four-tool rule. Preserve the
   optional cff-wu6k authoring route. FGBench fgb-ip9y and fgb-siyn are
   external targets only.

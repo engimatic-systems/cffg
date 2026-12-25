@@ -36,6 +36,8 @@ restart. Qualifying each operation alone cannot demonstrate this.
 - State separately whether delayed packets can be assimilated. A refusal must
   be atomic. A delayed replay claim also requires the cwp-9w2u trace on this
   model.
+- Use four independent tool entrants for any scored control experiment.
+  Keep the switched model identity and replay tests runnable alone.
 
 ## Design & Guardrails
 

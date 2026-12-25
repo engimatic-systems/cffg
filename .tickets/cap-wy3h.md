@@ -22,7 +22,11 @@ rolling representation.
 - Review cap-hn8q against its preregistered effect, replication, tail risk and
   resource limits. Publish positive, negative and inconclusive findings. Keep
   one-per-mode as the default.
-- On failure or insufficient evidence, close or explicitly rescope cap-zgem
+- Require separate verdicts against PPO, hybrid-aif and RxInfer on
+  both tasks (Aelfrice aw-vs7q). A miss or unresolved comparison stops
+  development in both projects for Cooper before any disposition below.
+  Passing that gate alone cannot justify retaining extra histories.
+- On a negative or inconclusive bank review after clearance, retire cap-zgem
   and cap-a5vd as unimplemented before closing this review, so they cannot
   silently become ready. Record a trigger for reopening and keep the
   measurements.

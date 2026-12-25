@@ -14,14 +14,14 @@ tags: [hybrid, wave15, research]
 
 ## Why / Capability
 
-Does retaining K histories change a consequential choice at matched cost?
-Start from D12 and the separate Noumenal trial branch at 5c381da3.
+Does retaining K histories help at matched cost? Use D12 and Noumenal 5c381da3.
 
 ## Acceptance Criteria
 
 - Reproduce D23 reversals at every K=2…16 and the late-fix decision.
   If unavailable, use archived results and rederive the reference. Include
-  an independent exhaustive switching tree with a correlated vector state.
+  an independent exhaustive tree with correlated vector state. Release
+  public fixtures and a prototype before the downstream study starts.
 - Predeclare a second delayed-evidence task, paired seeds, split, loss,
   budgets and minimum gain. Choose K on validation only. Match peak memory
   and latency across one-per-mode, larger banks and independent members
@@ -29,15 +29,15 @@ Start from D12 and the separate Noumenal trial branch at 5c381da3.
   Freeze the reduction rule, objective, comparator, assigned starts and
   loss for deadline misses and failed solves. Include every assigned start.
 - Report calibration, log loss, decisions, tails, ties and adverse cases,
-  compilation, time and peak and retained bytes. Separate loss choice from compression.
+  compilation, time, peak and retained bytes. Isolate compression error.
 - Check mass, mode ownership, exact log zeros, missing fixes, vacuity,
   improper covariance and roundoff asymmetry at f32/f64 and 10–100× scale.
   Prove local KL direction and both signs of later evidence error.
 - Recommend promotion only with a replicated useful effect at the declared
   budget and a portable representation. Cross local KL and risk-sensitive
   selection with capacity on shared tapes. Require a paired lower bound above
-  the minimum gain and a tail upper bound below the limit at preset confidence.
-  Reweight oversampled rare cases to deployment prevalence.
+  the minimum gain and a tail upper bound below the limit at preset
+  confidence. Weight oversampled rare cases by deployment prevalence.
 - Within a regime, merge .9999 N(0,1) + .0001 N(10,1). With Y|X ~ N(X,1)
   and Y=10, P(X>8) changes from .997661 to .00001356. Test the reversal
   between paying 1 and risking loss 1000 on X>8 despite a local forward
@@ -46,8 +46,9 @@ Start from D12 and the separate Noumenal trial branch at 5c381da3.
 
 ## Design & Guardrails
 
-- Keep experiments outside the wheel. No mandatory dependency on Aelfrice
-  or an unmerged branch in engine tests. Use the existing D12 counterexample.
+- Run both experiments outside the wheel under Aelfrice aw-vs7q. Require
+  distinct CFFG, PPO, hybrid-aif and RxInfer agents and the four-tool gate
+  before replication or promotion. Keep independent D12 tests local.
 - Architecture row Derived component coordinate for comparison. Host/JIT
   and single/vmap prototype parity required. Flooding/scheduled and archive
   changes N/A for this research-only stage.

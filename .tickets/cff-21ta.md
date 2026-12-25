@@ -24,6 +24,10 @@ Evaluates white-box, continual-learning CFFG basal insulin control in `simglucos
 
 ## Design & Guardrails
 
+- Remain parked until Cooper reopens this work. Any new simulation study
+  requires dedicated CFFG, PPO, hybrid-aif and RxInfer builders and the
+  downstream comparison gate. Preserve historical results as context only.
+
 - Architecture change-path row & duplicated execution surfaces: tracked in child tickets `cff-cr8s` (harness) and `cff-t2g3` (`single-instance/vmap` `Colony` parity and `.cffgz` checkpoint resume); `N/A` at the epic tracking level.
 
 ## Notes

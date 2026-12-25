@@ -71,6 +71,10 @@ git pull --ff-only origin "$BASE_BRANCH"
 This project will span many context windows. The rule that makes that survivable:
 **tickets are the shared memory; the repo carries no session state.**
 
+- **Comparison holds** take precedence over ready work. Before starting or
+  landing work check `tk ls -T comparison-hold` in the authoritative queue.
+  A miss stops development in both projects until Cooper directs release.
+  See [the four-tool rule](docs/ROADMAP.md#experiment-comparisons) for every experiment.
 - **Start of session**: don't re-read `AGENTS.md` text if already supplied in
   context. Run `tk ready`, pick ONE ticket (or a few
   trivially small ones), then follow **Session bootstrap** before branching. Don't

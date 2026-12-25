@@ -36,6 +36,8 @@ adding new learner families.
 - Verify sparse inputs, vacuity, impossible observations, f32/f64 and 10–100×
   parents or traces. Require projected gauges, globalized steps and explicit
   nonfinite, exhausted or converged outcomes for a fitted reference.
+- Any experiment comparing predictive performance needs the four-tool
+  gate. Preserve exact posterior and identifiability checks separately.
 
 ## Design & Guardrails
 

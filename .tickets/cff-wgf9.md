@@ -31,6 +31,8 @@ decision time.
   exclusions, f32/f64, 10–100× branches, member reordering, no post-warmup
   retracing at fixed capacity and a mid-episode restore. Check optional hints
   only if enabled.
+- Use model oracles for the local proof. Run scored interaction studies
+  with four independently built entrants under the roadmap rule.
 
 ## Design & Guardrails
 

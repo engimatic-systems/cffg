@@ -4,10 +4,9 @@ Active execution plan aligned to [NORTH_STAR.md](NORTH_STAR.md). Individual tick
 
 ## How to use the waves
 
-Waves order demonstrations. Only `tk dep` entries block a task. Correctness
-work stays live throughout. Read `tk ready` for the current queue. Start with
-`tk show cap-toqt`, `tk show cwp-184a` or
-`tk show cff-16sy` for time, topology or sparse control.
+Waves order demonstrations. [Comparison holds](#experiment-comparisons)
+override `tk ready`. Start with `cap-toqt`, `cwp-184a` or `cff-16sy` for time,
+topology or sparse control. Use `tk dep` for technical prerequisites.
 
 ```mermaid
 flowchart LR
@@ -59,8 +58,6 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 | `cff-2eif` | **`P_SUBSTITUTION` Expectation Semantics** | Clarifies expectation-only $p(x \mid \text{rest})$ substitution (retaining $\log q(x)$ in numerator) in `CAPABILITIES.md` & Guide 01 | 🚧 Ready |
 | `cff-p233` | **Closed-Form `A`-Novelty vs. `mu3(A)` Tilt** | Clarifies closed-form `A`-novelty (`mu3=False`) vs. multi-slice functional `mu3(A)` IS tilt (`mu3=True`) in Guide 02 | 🚧 Ready |
 
----
-
 ## Wave 1.5 — Time, evidence and connected decisions
 
 Hold a destination for 24 ticks. On tick eight an observation changes the
@@ -87,11 +84,10 @@ Check the one-rate default, an override, a lost reading and a mid-option
 restart. A fixed-duration option, an observed stop and an inferred end
 have different learning consequences.
 
-The history review can decline implementation. At Noumenal revision `5c381da3`,
-four histories reduced mean miss by 12.1 cm in 2,000 trials, but the 95%
-interval for capture gain crossed zero. A positive review unlocks opt-in
-carry (`cap-zgem`) and planning and learning (`cap-a5vd`). Require both
-before advertising support. A negative review retires that work.
+Noumenal `5c381da3` reduced mean miss by 12.1 cm in 2,000 trials but the
+95% interval for capture gain crossed zero. Reassess on four-tool evidence
+and a separate history ablation. Only a favorable review unlocks opt-in
+carry (`cap-zgem`) and planning and learning (`cap-a5vd`). Require both.
 
 ## Wave 2 — Build, diagnose and revise a model
 
@@ -144,14 +140,10 @@ Targeted capability and certificate extensions grounded in the December 2026 mat
 | `cdr-or4y` | **Non-Bipartite Matching Entropy & Count (`H1`)** | Blossom feasibility check, Family 113 Bethe matching-entropy error bracket (`lean/docs/113.md`), and general-graph pairing count diagnostic | 🚧 Ready |
 | `cdr-x1ei` | **Exact Narrow-Frontier `alldifferent` DP** | Exact $O(n K 2^w)$ cofactor-minor DP (including zero-incoming cavities) and Hopcroft–Karp support checks for $24\times 24+$ gated track assignments | 🚧 Ready |
 
----
-
 ## Scope Firewall and the downstream Aelfrice program
 
-Aelfrice is a separately versioned, experimental consumer of public CFFG.
-The rover tests a specialized design. Later blind trials test whether a
-different agent can reuse it. Its research phases and these engineering
-waves are independent. Each project can advance on its own evidence.
+Aelfrice tests a specialized rover, then reuse by other agents. Its research
+phases and CFFG engineering waves have independent evidence requirements.
 
 | CFFG owns | Aelfrice owns |
 |---|---|
@@ -170,10 +162,18 @@ Aelfrice. Consolidate duplicate eligibility checks before adding another
 facade. A downstream pattern earns upstream consideration with a failing
 general model, a reference result, measurements and a clear owner for the fix.
 
-Use a pinned replay outside the wheel before retiring any path in `cff-r864`. Keep
-independent mathematical regression tests local. No reverse dependency on
-the consumer. Game results stay in the downstream project.
-Aelfrice run identifiers are evidence references, never cross-repo `tk` edges.
+Use a pinned external replay before retiring any path in `cff-r864`. Keep
+engine regressions local. Cite external runs by ID without cross-repo edges.
+
+### Experiment comparisons
+
+Every experiment, including synthetic studies, pilots, ablations and repeats,
+requires CFFG, PPO, hybrid-aif and RxInfer built by four distinct coding agents.
+A separate evaluator applies Aelfrice's `docs/COMPARISONS.md` (`aw-j2ct`) outside
+the wheel. Freeze the primary CFFG design and fair budgets. Require parity or
+better against each rival and any declared wins. A miss, invalid or uncertain
+result stops both projects under `comparison-hold` until Cooper gives direction.
+An exact oracle or replay checks an invariant alone. A task score needs all four.
 
 ## Wave 4 — Model proofs for long-running tasks
 
@@ -181,7 +181,7 @@ Aelfrice run identifiers are evidence references, never cross-repo `tk` edges.
 30,000 steps, retain an uncertain assignment across ten changes, and test
 a revealing observation after returning. Track speed, memory, calibration,
 action regret and recovery under both topologies. This is the CFFG proof
-behind a separate NetHack survival trial. Neither requires the other to pass.
+behind a separate NetHack survival trial. Each has its own acceptance test.
 
 | Ready work | Next step | Evidence needed by `cff-4ya5` |
 |---|---|---|
@@ -206,8 +206,8 @@ Label them separately from the independent arm.
 | Personal tutor | `cwp-huea` joins multi-parent effects, contingent choice, credit, prediction and unequal gaps `cwp-657c` | Diagnose two causes, reset a transient variable and verify a delayed outcome. `cwp-7fyc` probes coefficient learning separately. |
 
 Modular constraints (`cwp-uv2x`) can proceed independently of spatial indexing.
-These are synthetic model qualifications. No simulator, human participant,
-LLM policy, win rate or outside ticket is required for any of them.
+These proofs check declared models without a game or human. Run every
+performance experiment under the four-tool rule, including synthetic tasks.
 
 ## Release, Studio, Performance & Research Backlog
 
@@ -219,8 +219,6 @@ LLM policy, win rate or outside ticket is required for any of them.
 | `chgr-jy7r`, `chgr-vm5m` | Research: long-horizon planning with action-dependent learned dynamics (`chgr-jy7r`) and cavity-tilted distinct-subspace mixtures (`chgr-vm5m`) | 🚧 Ready |
 | `cff-ycpt`, `cff-ljbz`, `cff-o3uo` | Facade & entry-point hygiene: qualified `README.md` symbols (`cff-ycpt`), `cffg.goals` inventory + `cffg.viz` lazy subpackage (`cff-ljbz`), `ir-and-compiler.md` facade sync (`cff-o3uo`) | 🚧 Ready (`P3`) |
 | `cff-bq1r`, `cff-13a3`, `cff-4n9s`, `cff-wnp0`, `cff-2hf1` | Doc & gate hygiene: `DELETED_DOC_RE` repo sweep (`cff-bq1r`), Guide 04 `MeanTrainer.step_online` carry (`cff-13a3`), `studio` extra & Part II Figs. 8–9 citations (`cff-4n9s`), `D05` Prop. 6 scope label (`cff-wnp0`), `engine-refinements.md` ticketing & `Ticket: none` gate closure (`cff-2hf1`) | 🚧 Ready (`P3`) |
-
----
 
 ## Cross-Wave Architectural Invariants
 
@@ -234,8 +232,6 @@ LLM policy, win rate or outside ticket is required for any of them.
 | **`vmap`-Clean State Shapes** | Persistent clamps and per-member `Learnables` use fixed-shape JAX arrays on `State` (never Python dicts keyed by active edges). |
 | **Honest Predictive Currency** | Collapsed mixture BFE (`gaussian_mixture*`) is an unbounded surrogate (`approximate=True`, `evidence_bound=None`); cross-model comparison uses strictly proper one-step predictive log-likelihoods (`cwp-wdcz`), and `Engine.plan` keeps certified `plan_hybrid` bounds distinct from `Engine.run`. |
 
----
-
 ## Deferred Cordon & Parked Threads
 
 | Item | Reason Deferred / Condition to Reopen |
@@ -246,4 +242,4 @@ LLM policy, win rate or outside ticket is required for any of them.
 | **Unrestricted asynchronous callbacks** | Aelfrice may coordinate external workers. CFFG qualifies logical time and deterministic replay through `cap-d9ci` and `cap-a2pw`. |
 | **Analytic BMR pre-screen & auto-proposals** | Un-shortcut incident-star structure operators and causal prequential scoring (`cff-m3xj`, `cwp-wdcz`) before measuring rescoring bottlenecks. |
 | **Subexponential signed `#SAT` / weighted 3-CNF** | Impractical constants and exact-arithmetic signed cancellation requirements (`arXiv:2611.00517`); use small-separator elimination for discrete boundary checks. |
-| **Simglucose continual controller (`cff-21ta`, `cff-cr8s`, `cff-t2g3`)** | Parked application benchmark (`docs/todo-notes/glucose-cffg-agent.md`); start only when unparked by Cooper. |
+| **Simglucose continual controller (`cff-21ta`, `cff-cr8s`, `cff-t2g3`)** | Parked pending Cooper (`docs/todo-notes/glucose-cffg-agent.md`). Apply the four-tool rule if reopened. |

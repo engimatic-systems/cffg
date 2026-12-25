@@ -34,6 +34,8 @@ and transient fatigue.
 - Test sparse and conflicting data, all missing, f32/f64, 10× latent causes,
   100× sessions and restoration. Record approximation and failure status. Keep
   known channel parameters distinct from cwp-7fyc research.
+- Qualify prediction and reset on fixed model cases. Scored learning
+  experiments, even with synthetic learners, require all four tools.
 
 ## Design & Guardrails
 

@@ -29,6 +29,8 @@ posterior best response has different guarantees from a worst-case strategy.
 - Check support, vacuous histories, private cues, masked actions, f32/f64,
   100× models, permutation and replay. Report calibration, resource costs and
   failure status. Preserve installed priors on equivalent models.
+- Check the supplied law exactly here. Use the four-tool rule for any
+  held-out play experiment, including a synthetic opponent.
 
 ## Design & Guardrails
 

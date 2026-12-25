@@ -55,5 +55,5 @@ identifiable.
 - Runtime numerical or status invariant and Learnable or checkpoint feature.
   Compare host/JIT, flooding/scheduled, single/vmap and current/legacy. No
   pixel interpreter or puzzle prior in the engine.
-- The synthetic proof supplies hypotheses. ARC-AGI-3 zero-instruction
-  acquisition is a separate downstream experiment (fgb-z107, fgb-bkh0).
+- Supply hypotheses in the proof. Require four tools for scored synthetic
+  probes and downstream zero-instruction acquisition (fgb-z107, fgb-bkh0).

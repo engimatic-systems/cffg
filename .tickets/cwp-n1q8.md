@@ -2,7 +2,7 @@
 id: cwp-n1q8
 status: closed
 deps: []
-links: [cwp-xqoz]
+links: [cwp-xqoz, cwp-01m5]
 created: 2026-12-24T18:46:28Z
 type: task
 priority: 1
