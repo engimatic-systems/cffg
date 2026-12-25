@@ -173,11 +173,11 @@ A separate evaluator applies Aelfrice's `docs/COMPARISONS.md` (`aw-j2ct`) outsid
 the wheel. Freeze the primary CFFG arm and fair budgets. Require parity or
 better against each rival and any declared wins. A miss, invalid or uncertain
 result stops both projects under `comparison-hold` until Cooper gives direction.
-After bootstrap and before any stage or landing in a paired program, query
-both live stores on the coordinator. Set `D=$HOME/.local/state/cffg-comparisons`.
-Run `TICKETS_DIR="$D/cffg" tk ls -T comparison-hold` and repeat for `$D/aelfrice`. Verify matching `comparison-run` records too.
-Either open or in-progress hold blocks both projects. Closed rows are history.
-Missing, stale or inconsistent state blocks work. Never rely on branch files.
+After bootstrap and before work, stages or landing check the coordinator's `D=$HOME/.local/state/cffg-comparisons`.
+Only confirmed absence before first setup allows non-experiment work without stores. Access denial or uncertainty blocks work.
+Once `D` exists or setup has begun, use `TICKETS_DIR` for both live stores per AGENTS. Branch files cannot grant clearance.
+Use the `tk query` check in Aelfrice's `docs/COMPARISONS.md`. Every builder, pilot or study requires matching active `comparison-run` tickets.
+Any `open` or `in_progress` hold, missing, unreadable or inconsistent state blocks both projects.
 An exact oracle or replay checks an invariant alone. A task score needs all four.
 
 ## Wave 4 — Model proofs for long-running tasks

@@ -2,7 +2,7 @@
 id: cwp-n9sk
 status: closed
 deps: []
-links: [cwp-01m5]
+links: [cwp-01m5, cwp-hwlm]
 created: 2026-12-25T15:59:00Z
 type: task
 priority: 1

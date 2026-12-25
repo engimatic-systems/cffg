@@ -71,10 +71,10 @@ git pull --ff-only origin "$BASE_BRANCH"
 This project will span many context windows. The rule that makes that survivable:
 **tickets are the shared memory; the repo carries no session state.**
 
-- **Comparison holds** override ready work. Check `tk ls -T comparison-hold`
-  before starting or landing changes. During a study check both authoritative
-  queues. An open or in-progress hold blocks work. After a miss only Cooper
-  can authorize release. Follow [the four-tool rule](docs/ROADMAP.md#experiment-comparisons).
+- **Holds override ready work.** After bootstrap and before work, stages or landing, check `D=$HOME/.local/state/cffg-comparisons` on the coordinator.
+  Only if the coordinator verifies setup has never begun may non-experiment work proceed without stores. Every study, pilot or builder needs matching active `comparison-run` tickets.
+  Once setup begins, [check both live stores](docs/ROADMAP.md#experiment-comparisons) using `TICKETS_DIR="$D/cffg"` and `TICKETS_DIR="$D/aelfrice"`, never branch files.
+  Any `open` or `in_progress` `comparison-hold`, access denial or missing, uncertain or inconsistent state stops both projects. Only Cooper may release a miss.
 - **Start of session**: don't re-read `AGENTS.md` text if already supplied in
   context. Run `tk ready`, pick ONE ticket (or a few
   trivially small ones), then follow **Session bootstrap** before branching. Don't
