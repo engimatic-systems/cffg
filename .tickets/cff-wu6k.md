@@ -1,8 +1,8 @@
 ---
 id: cff-wu6k
-status: open
+status: closed
 deps: [ctmr-wqr8, cwp-zxso]
-links: [cff-dft8, cff-4ya5, cff-gftu]
+links: []
 created: 2026-12-15T06:04:11Z
 type: feature
 priority: 2
@@ -57,3 +57,9 @@ constraints into `Template` + arrays makes LLM world-model encoding reliable.
 - Duplicated execution surfaces: lowered `Template`s execute identically across
   `host/JIT`, `flooding/scheduled`, `single-instance/vmap` and `current/legacy
   checkpoint` bundles.
+
+## Notes
+
+**2026-12-26T22:42:55Z**
+
+Moved downstream to Aelfrice aw-il1i per Cooper Decision 2 (declarative WHEN/THEN symbolic DSL belongs outside src/cffg/).

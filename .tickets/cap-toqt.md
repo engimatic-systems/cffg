@@ -44,10 +44,10 @@ when a forecast spans multiple base ticks.
   Prove rollback with a failing sibling and a successful retry.
 - Test all-missing, impossible and sparse observations in both precisions,
   long gaps and 100× longer traces. No unbounded event log in live carry.
-- Give Engine templates, RollingAgent, GaussianRollingAgent and Hierarchy
-  one reusable tick transition and cursor. Audit the same trace. cwp-723z
-  consolidates _rolling_bindings, _gaussian_rolling_bindings, atomic writes
-  and Gaussian v2–v7 migrations. Keep typed payload checks local.
+- Give Engine templates, unified `RollingAgent`, `Hierarchy`, and `cffg.goals`
+  (`GoalProgress`, retaining one-based goal windows relative to activation) one
+  reusable tick transition and cursor. `cwp-723z` consolidates rolling bindings,
+  atomic writes, and Gaussian v2–v7 migrations. Keep typed payload checks local.
 
 ## Design & Guardrails
 

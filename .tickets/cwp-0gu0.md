@@ -2,7 +2,7 @@
 id: cwp-0gu0
 status: open
 deps: [cwp-cplw]
-links: [cff-3fjn]
+links: []
 created: 2026-12-23T20:58:43Z
 type: feature
 priority: 2

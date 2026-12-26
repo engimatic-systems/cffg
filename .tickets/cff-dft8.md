@@ -2,7 +2,7 @@
 id: cff-dft8
 status: open
 deps: [cff-toie, cpi-l6nv]
-links: [cff-wu6k, cff-6lri]
+links: [cff-6lri]
 created: 2026-12-14T21:52:30Z
 type: feature
 priority: 2

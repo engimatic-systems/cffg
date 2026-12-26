@@ -201,9 +201,9 @@ evidence across declared ports (`cwp-d5o8`).
 |---|---|---|
 | Dynamic residency | [Region accounting](derivations/D25-region-accounting.md) `cwp-v9kp` + `cwp-mm2t` + `cap-uqt0` → `cwp-1kt5` | At fixed rates, change a reload decision by a distant cue or cost. Preserve joint beliefs and surprise. |
 | Both controls | `cwp-xbdp` + `cwp-1kt5` + replay `cwp-9w2u` → `cwp-la1v` | Cross fixed and contextual schedules with full and bounded memory on a small revisit. This and `cff-4ya5` are independent proofs. |
-| ARC-AGI-3 | `cff-gftu` joins entity slots `cwp-amj9`, stencils `cff-vwy9`, selection `cwp-pw1u`, birth `cff-qmx7`, capacity `cff-yzap` and probes `cff-ur3s` → `cwp-wuza` (`cff-wu6k` optional) | Identify observable rules, preserve ties on hidden goals and transfer to a new layout |
-| YOMI Hustle | `cff-ons0` combines switched control, stops, forks, masked outcomes `cff-uerz` and minimax `cff-3fjn` with response `cwp-xhnu` | Bound security loss and measure exploitation separately, including lockouts |
-| Poker | `cwp-cplw` → `cwp-0gu0` plus contingent play → `cwp-ysay` | Preserve information sets through hidden deals, folds and public reveals. Check against a full strategy oracle. |
+| ARC-AGI-3 | `cff-gftu` joins entity slots `cwp-amj9`, stencils `cff-vwy9`, selection `cwp-pw1u`, birth `cff-qmx7`, and probes `cff-ur3s` → `cwp-wuza` | Identify observable rules, preserve ties on hidden goals and transfer to a new layout (empowerment `aw-ne2m` & symbolic DSL `aw-il1i` live in Aelfrice) |
+| YOMI Hustle | `cff-ons0` combines switched control, stops, forks, masked outcomes `cff-uerz`, thresholds `cwp-0t4k`, and opponent inference `cwp-cplw` | Calibrated simultaneous-control beliefs & opponent adaptation under lockouts (minimax/security evaluators `aw-78wq` live in Aelfrice) |
+| Poker | `cwp-cplw` → `cwp-0gu0` + contingent play `cwp-jms4` → `cwp-ysay` | Preserve information sets and contingent beliefs through hidden deals, folds and reveals (sequence-form exploitability `aw-78wq` lives in Aelfrice) |
 | Personal tutor | `cwp-huea` joins multi-parent effects, contingent choice, credit, prediction and static gap/reset recipe | Diagnose two causes, reset a transient variable and verify a delayed outcome (`cwp-7fyc` parked). |
 
 These proofs check declared models without a game or human. Run every

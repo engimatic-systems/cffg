@@ -2,7 +2,7 @@
 id: cff-4ya5
 status: open
 deps: [cwp-amj9, cwp-t43s, cwp-mm2t, cwp-rvvz, cwp-c3cs, cwp-d5o8]
-links: [cff-wu6k, cwp-8nyk, cwp-1kt5, cwp-la1v]
+links: [cwp-8nyk, cwp-1kt5, cwp-la1v]
 created: 2026-12-15T06:04:11Z
 type: epic
 priority: 2
@@ -51,6 +51,6 @@ under a limited computation budget.
   Verify host/JIT, flooding/scheduled on oracles, single/vmap members and
   current/legacy checkpoints.
 - Check model invariants locally. Score any synthetic task experiment and
-  NetHack survival separately under the four-tool rule. Preserve the
-  optional cff-wu6k authoring route. FGBench fgb-ip9y and fgb-siyn are
-  external targets only.
+  NetHack survival separately under the four-tool rule. Symbolic causal-rule
+  authoring lives downstream in Aelfrice (`aw-il1i`); FGBench `fgb-ip9y` and
+  `fgb-siyn` are external benchmark targets.

@@ -1,6 +1,6 @@
 ---
 id: cwp-xhnu
-status: open
+status: closed
 deps: [cwp-cplw, cff-3fjn]
 links: []
 created: 2026-12-23T20:58:43Z
@@ -41,3 +41,9 @@ posterior best response has different guarantees from a worst-case strategy.
   flooding/scheduled through predictors and current/legacy model replay.
 - Aelfrice chooses the risk budget and opponent pool. No equilibrium claim for
   a fixed-opponent best response.
+
+## Notes
+
+**2026-12-26T22:42:55Z**
+
+Moved downstream to Aelfrice aw-78wq per Cooper Decision 2 (opponent-exploitation vs security-loss evaluator belongs outside src/cffg/).

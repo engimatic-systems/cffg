@@ -9,43 +9,36 @@ priority: 2
 assignee: coopwilliams
 tags: [wave4, poker]
 ---
-# Wave 4 · Qualify sequential hidden-information strategies and posterior calibration
+# Wave 4 · Qualify sequential hidden-information belief calibration and contingent play
 
 ## Why / Capability
 
-Test multi-round decisions under private information with an opponent who can
-learn from our actions. A sequence of stage-game equilibria cannot certify a
-contingent strategy.
+Test multi-round contingent inference (`cwp-jms4`) over preserved private
+information sets (`cwp-0gu0`) against an opponent whose policy adapts to
+public actions, keeping non-FE equilibrium/CFR exploitability evaluation
+downstream in Aelfrice (`aw-78wq`).
 
 ## Acceptance Criteria
 
-- Derive an information-set best-response calculation with fixed legal sets,
-  counterfactual reach and perfect recall. Verify realizable strategy
-  normalization at every reachable information set. Define off-path behavior,
-  tie handling and the uncertainty of any sampled best response.
-- Use a serialized six-deal three-rank test against an independent
-  sequence-form oracle. Reproduce the standard Kuhn game value −1/18 to the
-  first player at equilibrium. Compare both unilateral gains, exploitability,
-  bluff frequencies where identified, and posteriors after a stop with no
-  reveal.
-- Extend to a two-round public-reveal model with repeated ranks. Check against
-  an independent full-tree evaluation on the declared Leduc rules. Include
-  calibrated adaptation to a biased strategy with its separate security cost.
-  Show where a clairvoyant control or showdown-only estimator fails.
-- Test sparse, vacuous and unreachable branches, f32/f64, 10× histories and
-  restart. Require finite bounds or a named budget outcome. If using regret
-  minimization, certify the averaged strategy. Reproducible seeding for
-  sampling.
-- Require all four tools on every scored stage of play. A sequence-form
-  value checks correctness independently of the tournament.
+- Compose `cwp-0gu0` (information-set preservation across private observations,
+  public reveals, and folds) with `cwp-jms4` (contingent policy rollouts
+  without hindsight) on serialized multi-round hidden-deal models (six-deal
+  three-rank Kuhn-shaped and two-round public-reveal Leduc-shaped graphs).
+- Verify exact posterior calibration at every reachable information set
+  (including stops with no reveal) and contingent expected value against
+  independent full-tree enumeration. Show where a clairvoyant control or
+  showdown-only estimator fails, and prove calibrated adaptation to a biased
+  opponent policy.
+- Export normalized information-set reach and action posteriors cleanly for
+  downstream sequence-form exploitability checks (Aelfrice `aw-78wq`).
+- Test sparse, vacuous, and unreachable branches, `f32`/`f64`, 10× histories,
+  and checkpoint restart with finite bounds or named budget outcomes.
 
 ## Design & Guardrails
 
-- Runtime numerical or status invariant and Learnable or checkpoint feature.
-  Compare host/JIT, flooding/scheduled on predictors, single/vmap and
-  current/legacy restoration. Keep equilibrium diagnostics distinct from FE.
-- Use generic chance and information structures. Domain evaluation, player
-  pools and betting rules remain downstream.
+- Runtime numerical or status invariant and Learnable or checkpoint feature
+  (`AGENTS.md` standing surfaces). Keep equilibrium/CFR solvers downstream
+  (`aw-78wq`) and tournament benchmarks in FGBench.
 
 ## Notes
 

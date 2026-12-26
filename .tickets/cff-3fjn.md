@@ -1,8 +1,8 @@
 ---
 id: cff-3fjn
-status: open
+status: closed
 deps: [cff-94mg]
-links: [cwp-0gu0]
+links: []
 created: 2026-12-15T06:04:11Z
 type: feature
 priority: 2
@@ -50,3 +50,7 @@ difference.
 **2026-12-23T20:58:44Z**
 
 Can removing a prior penalty guarantee Nash? No at finite temperature. See Cen, Wei & Chi §2 (https://proceedings.neurips.cc/paper/2021/file/eb1848290d5a7de9c9ccabc67fefa211-Paper.pdf). The independently checked diagonal example gives profile exploitability 1/12 under the half-gap convention. High confidence.
+
+**2026-12-26T22:42:54Z**
+
+Moved downstream to Aelfrice aw-78wq per Cooper Decision 2 (non-FE game-theory equilibrium evaluator belongs outside src/cffg/).

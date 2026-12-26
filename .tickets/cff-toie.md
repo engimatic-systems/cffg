@@ -2,7 +2,7 @@
 id: cff-toie
 status: open
 deps: [cff-czln, cff-94mg, ct1r-ul0i, cwp-tw3w]
-links: [cdr-d5zu, cwp-dd3u, cff-yzap]
+links: [cdr-d5zu, cwp-dd3u]
 created: 2026-12-14T21:52:30Z
 type: feature
 priority: 2

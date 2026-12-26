@@ -1,8 +1,8 @@
 ---
 id: cff-gftu
 status: open
-deps: [cff-qmx7, cff-vwy9, cff-yzap, cwp-wuza, cwp-amj9, cwp-pw1u]
-links: [cdr-x1ei, cff-cupz, cff-wu6k]
+deps: [cff-qmx7, cff-vwy9, cwp-wuza, cwp-amj9, cwp-pw1u]
+links: [cdr-x1ei, cff-cupz]
 created: 2026-12-15T06:04:11Z
 type: epic
 priority: 2
@@ -29,9 +29,10 @@ identifiable.
   For two binary probes leave at most four distinguishable residual
   possibilities and prove they are separable.
 - Require a negative control with observationally identical preferences. Prior
-  odds must persist. Enumerate a useful probe and a dead end with and without
-  the explicit cff-yzap preference. Check choices and expected regret against
-  exact values. Report posterior error, compute, failure and recovery.
+  odds must persist. Enumerate a useful probe and a dead end using explicit
+  declared preferences (optional empowerment preference lives downstream in
+  Aelfrice `aw-ne2m`). Check choices and expected regret against exact values.
+  Report posterior error, compute, failure and recovery.
 - Exercise exact exclusions, missing feedback, f32/f64, hard budgets and
   checkpoint replay. A skipped but possible outcome cannot establish an
   optimal policy.

@@ -1,7 +1,7 @@
 ---
 id: cff-ons0
 status: open
-deps: [cff-y8xx, cff-uerz, cff-831g, cwp-xhnu, cwp-0t4k, cff-7i74]
+deps: [cff-y8xx, cff-uerz, cff-831g, cwp-0t4k, cff-7i74, cwp-cplw]
 links: []
 created: 2026-12-15T06:04:11Z
 type: epic
@@ -9,41 +9,36 @@ priority: 2
 assignee: coopwilliams
 tags: [gamer-roadmap, yomi-hustle, tom, game-theory, hybrid]
 ---
-# Wave 4 · Separate security and adaptation in a simultaneous control problem
+# Wave 4 · Qualify simultaneous-control beliefs and opponent adaptation on a hybrid model
 
 ## Why / Capability
 
-A simultaneous decision can require accurate discontinuous predictions and a
-trade between security and exploiting a learned bias. Demonstrate these
-separately on a reproducible bounded model.
+A simultaneous decision can require discontinuous hybrid predictions and
+online opponent-policy inference under masked outcomes and lockouts. Prove
+the factor-graph belief and adaptation primitives cleanly while keeping
+game-theoretic minimax/security-loss evaluators downstream in Aelfrice (`aw-78wq`).
 
 ## Acceptance Criteria
 
-- Combine discrete moves and continuous control bins, a threshold event,
-  switching authority and per-turn measured outcomes. Compare projected
-  physics with the supplied outcome table. Demonstrate a one-bin reversal and
-  no post-warmup retracing at fixed shape.
-- On a zero-sum bounded duel evaluate the raw saddle gap divided by the
-  nonzero payoff range. Target below 5% against exhaustive legal responses,
-  including candidates omitted by pruning. Handle constant payoffs separately.
-  A sampled opponent only lower-bounds exploitability.
-- Check the expected gain and security lost against a known biased law by
-  enumeration. Positive held-out gain with paired uncertainty belongs
-  to the separate four-tool duel (Aelfrice aw-vska). Keep inputs private and
-  match latency, legal masks and access to outcomes. Include ties, no choice,
-  f32/f64, 100× turns and restored model weights.
-- Distinguish stage-game guarantees from full contingent strategy guarantees.
-  Trace a changed action to the updated model and a declared objective.
-- Test asymmetric lockouts and simultaneous release with public state
-  between turns. Keep current choices secret. Compare continuation values
-  over at least two turns to full enumeration. Check bin refinement error
-  near a discontinuity. A hidden commitment needs information sets for any
-  multi-turn guarantee (cwp-ysay). Match a fair committed bit with
-  probability 1/2 given no signal and 1 after a public reveal.
+- Combine discrete moves, continuous control bins, a threshold event
+  (`cwp-0t4k`), switching authority (`cff-831g`), masked outcomes (`cff-uerz`),
+  observed stops (`cff-7i74`), branch forking (`cff-y8xx`), and online opponent
+  inference (`cwp-cplw`). Demonstrate a one-bin reversal and zero post-warmup
+  retracing at fixed shape.
+- Check calibrated opponent-policy posteriors and predictive action outcomes
+  against exact enumeration under a known biased opponent law. Keep minimax
+  saddle-gap and security-loss evaluation downstream (`aw-78wq`) and duel
+  tournaments external.
+- Test asymmetric lockouts and simultaneous release with public state between
+  turns, keeping current choices secret. Verify multi-turn continuation
+  predictions and bin-refinement error near a discontinuity; match a fair
+  committed bit with probability `1/2` given no signal and `1` after a public
+  reveal (see `cwp-ysay` for full sequential information sets).
+- Test ties, empty/single legal masks, `f32`/`f64`, 100× turns, and checkpoint
+  reload.
 
 ## Design & Guardrails
 
-- Runtime numerical or status invariant. Verify host/JIT, flooding/scheduled
-  predictors, single/vmap and current/legacy reload in the composed proof.
-- YOMI Hustle integration and actual simulator use remain external (fgb-nmln,
-  fgb-za4q).
+- Runtime numerical or status invariant (`AGENTS.md` standing surfaces).
+- Non-FE minimax/QRE and security-loss evaluators live in Aelfrice (`aw-78wq`);
+  simulator duels belong in FGBench.

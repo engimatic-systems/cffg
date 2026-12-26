@@ -1,8 +1,8 @@
 ---
 id: cff-yzap
-status: open
+status: closed
 deps: [cff-94mg]
-links: [cff-toie]
+links: []
 created: 2026-12-15T06:04:11Z
 type: feature
 priority: 2
@@ -53,3 +53,7 @@ its use as a preference.
 **2026-12-23T20:58:44Z**
 
 Does empowerment identify a goal? No. It measures capacity. See Klyubin et al. Eq. 3 (https://uhra.herts.ac.uk/id/eprint/282/1/901241.pdf) and the dual information bound (https://arxiv.org/abs/2205.06471). High confidence in the finite-channel examples. Task benefits require separate trials.
+
+**2026-12-26T22:42:55Z**
+
+Moved downstream to Aelfrice aw-ne2m per Cooper Decision 2 (open-loop Blahut-Arimoto empowerment belongs outside src/cffg/).

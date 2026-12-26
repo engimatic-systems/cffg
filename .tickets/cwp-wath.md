@@ -39,11 +39,12 @@ LOC codebase reason like six ~15k LOC packages.
 - **Commit 3 (facade & builder ergonomics, separate from moves):** Slim
   top-level `cffg.__all__` to ~18 everyday modeler symbols (moving kernel
   extension plumbing to `cffg.kernels`), add `viz` to `_SUBPACKAGES`, add
-  `cffg.goals` to `docs/CAPABILITIES.md` §5 and `tools/check_docs.py`
-  (`expected_facades`), qualify `README.md` entry points, sync
-  `docs/architecture/ir-and-compiler.md`, and standardize builder time args
-  (`build_tmaze`, `build_gridworld`, `lgssm`) to explicit keyword-only
-  names without silently reinterpreting positional arguments.
+  `cffg.goals` to `docs/CAPABILITIES.md` §5 and `tools/check_docs.py`, qualify
+  `README.md` entry points, sync `ir-and-compiler.md`, add `cffg.goals.lower`
+  shorthand `bindings={"pos": "x1"}` auto-inference plus one runnable
+  `examples/` script using `cffg.goals`, and standardize builder time args
+  (`build_tmaze`, `build_gridworld`, `lgssm`) to explicit keyword-only names
+  without silently reinterpreting positional arguments.
 - Pass `tools/check_docs.py`, `tests/test_hygiene.py`, `tests/test_readme.py`,
   and `uv run python tools/dashboard.py --run-suite`.
 
