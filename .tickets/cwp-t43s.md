@@ -28,6 +28,11 @@ state cannot be flattened.
   later cue reversing the next fast action while the slow commitment persists.
   Check one contribution per reading, fast and pending slow statistics, goal
   terms, total ledger and restore.
+- Accept a new reading at zero elapsed time. At one or k forced steps
+  match explicit unrolling. Use fixed-shape sparse sweeps, O(k K D) for
+  degree D. Vary k within capacity without retracing or dense powers.
+  Restore mid-gap. Never invent observations, decisions or action counts.
+  Account for informative duration and any inferred transitions explicitly.
 - At 2,048 states and 16 actions audit compilation, step, backward messages,
   planning, learning and checkpoint for hidden quadratic arrays. Include
   missing and impossible inputs, vacuity, f32/f64 and 100× periods. Exercise a

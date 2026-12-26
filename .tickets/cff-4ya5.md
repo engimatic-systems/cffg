@@ -24,9 +24,10 @@ under a limited computation budget.
   revisits. Compare many independent components with one connected graph using
   cwp-ploz. Replay neutral links, then an informative dependency.
 - Keep a 26-label synthetic assignment belief across changes and reveal a late
-  clue after returning. Measure pre-reveal calibration, correct remote
-  updates, action regret and recovery from false commitments. Include a small
-  independently eliminated reference and a topology ablation.
+  clue after returning. On fixed traces check pre-reveal predictions, remote
+  updates and recovery from false commitments. Cut the revealing link.
+  Verify calibration and expected action regret against a known law on a
+  small independently eliminated case. Test a forced gap during a revisit.
 - Record reserve, working set, archive size, retraces and cold, median and p99
   costs on a named host. Target median fast ticks below 8 ms and below 2% slow
   calls at a fixed declared cadence. Report misses and verify they cannot be

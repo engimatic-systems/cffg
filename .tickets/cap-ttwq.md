@@ -20,17 +20,17 @@ or selecting an inference kernel.
 
 ## Acceptance Criteria
 
-- Bind named Template components to phases through Engine. Allow distinct
-  sensing, inference, command renewal and learning cadences.
-  Specify which inputs are retained, consumed or absent. Keep one-rate
-  defaults and fixed-ratio Hierarchy valid.
+- Schedule sensing, inference, command renewal and learning independently
+  on Template components via Engine phases. Declare held, consumed or
+  absent inputs. Keep one-rate defaults and fixed-ratio Hierarchy valid.
 - Prove two rates and more than two components. Use a fast sensor and
   controller plus two independent slow consumers. Hold one output while
   evidence still changes beliefs. Change declaration order without changing
   results. Repeat with a shared parameter and one identifiable observation.
-- Compare with explicit unrolling for phase offsets, co-firing, new evidence
-  arriving during a hold and interrupted/retried execution. A sensor event
-  may inform several variables but its likelihood and counts enter once.
+- Check offsets, co-firing, holds, interrupts and retries against unrolling.
+  At zero elapsed time accept a new reading without advancing dynamics.
+  Match one and many forced ticks without crediting unissued actions.
+  A reading can inform many variables. Its likelihood and counts enter once.
 - Check exact zeros, vacuous inputs, float32/64, 10× components and
   100× ticks. Track peak carry, compilation and per-tick work. Reject
   inconsistent causal orders before the first action. Restore mid-phase

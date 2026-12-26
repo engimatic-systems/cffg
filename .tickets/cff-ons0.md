@@ -34,10 +34,12 @@ separately on a reproducible bounded model.
   f32/f64, 100× turns and restored model weights.
 - Distinguish stage-game guarantees from full contingent strategy guarantees.
   Trace a changed action to the updated model and a declared objective.
-- Exercise asymmetric control lockouts and simultaneous release. Across
-  at least two turns compare continuation values to full enumeration.
-  Report refinement error around discontinuities when action bins change.
-  No use of another player's still-hidden choice.
+- Test asymmetric lockouts and simultaneous release with public state
+  between turns. Keep current choices secret. Compare continuation values
+  over at least two turns to full enumeration. Check bin refinement error
+  near a discontinuity. A hidden commitment needs information sets for any
+  multi-turn guarantee (cwp-ysay). Match a fair committed bit with
+  probability 1/2 given no signal and 1 after a public reveal.
 
 ## Design & Guardrails
 

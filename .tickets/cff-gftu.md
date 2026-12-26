@@ -29,9 +29,9 @@ identifiable.
   For two binary probes leave at most four distinguishable residual
   possibilities and prove they are separable.
 - Require a negative control with observationally identical preferences. Prior
-  odds must persist. Measure the benefit or harm of an explicit empowerment
-  preference against matched probing. Report posterior error, choices, regret,
-  compute, failure and recovery.
+  odds must persist. Enumerate a useful probe and a dead end with and without
+  the explicit cff-yzap preference. Check choices and expected regret against
+  exact values. Report posterior error, compute, failure and recovery.
 - Exercise exact exclusions, missing feedback, f32/f64, hard budgets and
   checkpoint replay. A skipped but possible outcome cannot establish an
   optimal policy.

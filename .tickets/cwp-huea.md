@@ -28,9 +28,10 @@ and transient fatigue.
   low decision value. Compare compact multi-parent, contingent and independent
   component predictions without flattening the larger model.
 - Preserve acquired evidence through unequal gaps and selective reset
-  (cwp-657c). Inject a novel response pattern and compare two declared model
-  revisions by pre-observation log loss and delayed held-out outcome. Trace
-  the original commitment and any authorized revision.
+  (cwp-657c). On fixed traces inject a novel response. For two declared
+  revisions freeze predictions before disclosure. Check log loss and delayed
+  outcome probabilities by enumeration. Trace the commitment and revision.
+  Test any advantage for learners separately in Aelfrice aw-8v02.
 - Test sparse and conflicting data, all missing, f32/f64, 10× latent causes,
   100× sessions and restoration. Record approximation and failure status. Keep
   known channel parameters distinct from cwp-7fyc research.

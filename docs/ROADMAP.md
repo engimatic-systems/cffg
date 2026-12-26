@@ -176,17 +176,17 @@ result stops both projects under `comparison-hold` until Cooper gives direction.
 After bootstrap and before work, stages or landing check the coordinator's `D=$HOME/.local/state/cffg-comparisons`.
 Only confirmed absence before first setup allows non-experiment work without stores. Access denial or uncertainty blocks work.
 Once `D` exists or setup has begun, use `TICKETS_DIR` for both live stores per AGENTS. Branch files cannot grant clearance.
-Use the `tk query` check in Aelfrice's `docs/COMPARISONS.md`. Every builder, pilot or study requires matching active `comparison-run` tickets.
+The coordinator runs Aelfrice's `tk query` check for each worker. Require fresh clearance and matching active `comparison-run` tickets for every builder, pilot or study.
 Any `open` or `in_progress` hold, missing, unreadable or inconsistent state blocks both projects.
-An exact oracle or replay checks an invariant alone. A task score needs all four.
+Check fixed reference values, replay and resource invariants locally. Every task score needs all four.
 
 ## Wave 4 — Model proofs for long-running tasks
 
 **First target after the rover.** In `cff-4ya5`, change regions during
 30,000 steps, retain an uncertain assignment across ten changes, and test
-a revealing observation after returning. Track speed, memory, calibration,
-action regret and recovery under both topologies. This is the CFFG proof
-behind a separate NetHack survival trial. Each has its own acceptance test.
+a revealing observation after returning. Replay forced waits under both
+topologies. Verify costs, calibration, regret and recovery against references.
+Aelfrice tests actual NetHack survival separately.
 
 | Ready work | Next step | Evidence needed by `cff-4ya5` |
 |---|---|---|
