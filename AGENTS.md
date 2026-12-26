@@ -104,10 +104,11 @@ This project will span many context windows. The rule that makes that survivable
   wait times out; no periodic polling). Reuse a passing result at the same head
   via `--junitxml /tmp/cffg-tests.xml` when opening/updating a PR.
 - **Isolated tooling changes** (e.g. runtime history, reports, formatters) use
-  focused tests + changed-artifact checks with rationale recorded in ticket/PR;
-  any change affecting engine/model/numerical/serialization behavior, shared
-  deps, test selection/execution, or pass/fail status requires the full gate.
-  Never publish focused results as a full-suite run.
+  focused tests + changed-artifact checks with isolation rationale, commands,
+  and results recorded in ticket and PR; any change affecting engine/model/
+  numerical/serialization behavior, shared deps, test discovery/selection/
+  execution, or pass/fail interpretation requires the full gate. If isolation
+  is uncertain, use the full gate; never publish focused results as a full run.
 - **Slow tests** (`@pytest.mark.slow`) are opt-in (`uv run pytest -m slow`),
   excluded from the default PR gate.
 - **Ticket- and doc-only changes** validate with `uv run python tools/check_docs.py`,

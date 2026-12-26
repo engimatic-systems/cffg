@@ -2,7 +2,7 @@
 id: cwp-029k
 status: closed
 deps: []
-links: [cap-hn8q]
+links: []
 created: 2026-12-23T20:54:11Z
 type: task
 priority: 1

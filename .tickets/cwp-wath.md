@@ -21,10 +21,13 @@ LOC codebase reason like six ~15k LOC packages.
 
 ## Acceptance Criteria
 
-- **Commit 1 (layer leaks):** Resolve the two existing `core -> non-core`
-  imports (`core/validate.py -> cffg.ef, cffg.kernels` and
-  `core/serialize.py -> cffg.mean_functions`) by passing family metadata down
-  so `cffg.core` is strictly JAX-free and bottom-layer.
+- **Commit 1 (layer leaks):** Resolve the two `core -> non-core` imports
+  (`core/validate.py -> cffg.ef, cffg.kernels`; `core/serialize.py ->
+  cffg.mean_functions`) by passing family metadata down, and move the two
+  pure-numpy `cffg.goals` helper leaks (`goals/native_gaussian.py ->
+  readouts.gaussian._resolved_correlation`; `goals/native_interval.py ->
+  interval_plan.source_message`) into `cffg.core` so `core` is strictly
+  JAX-free bottom-layer and `goals` depends only on `core` (+ kernel metadata).
 - **Commit 2 (mechanical package moves only, zero API changes):** Organize
   flat `src/cffg/*.py` into the acyclic layers `core` → `kernels` →
   `compiler` → `vm` → `agents` plus side packages `goals`, `models`, `viz`,

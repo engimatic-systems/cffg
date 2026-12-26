@@ -2,7 +2,7 @@
 id: cff-p233
 status: closed
 deps: []
-links: [cff-2eif]
+links: []
 created: 2026-12-21T19:03:37Z
 type: bug
 priority: 1

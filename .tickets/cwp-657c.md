@@ -2,7 +2,7 @@
 id: cwp-657c
 status: closed
 deps: []
-links: [cap-toqt, cwp-wgcm]
+links: []
 created: 2026-12-23T21:00:28Z
 type: task
 priority: 2

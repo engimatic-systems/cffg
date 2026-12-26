@@ -46,11 +46,11 @@ pre-registered `BOZO` rival escape hatch.
 
 **2026-12-26T08:02:00Z**
 
-4-way alignment (Neon, Astra, Carbon, `g-sbtrktr`). Net -10 closed/absorbed
-tickets plus 7 parked (`P3`) speculative leaves; `AGENTS.md` 257/300 lines,
-`ROADMAP.md` <= 250 lines. Morning options memo for Cooper covers
-`cffg.goals` placement (4/4 recommend Option A keep+unify vs Option B split)
-and optional downstream move of non-FE game-theory/empowerment/DSL tickets.
+Prepared for 4-way alignment (Neon, Astra, Carbon, `g-sbtrktr`). Net -10
+closed/absorbed tickets plus 7 parked (`P3`) speculative leaves; `AGENTS.md`
+258/300 lines, `ROADMAP.md` 246/250 lines. Morning options memo for Cooper
+covers `cffg.goals` placement (Option A keep+amend `cap-toqt`/`cwp-wath` vs
+Option B split) and optional downstream move of non-FE game-theory/empowerment/DSL tickets.
 
 Legend: prerequisite --> dependent (* = ready)
     cff-5xmr* --> cff-r864 --> cwp-wath --> cff-1xig

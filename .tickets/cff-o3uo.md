@@ -2,7 +2,7 @@
 id: cff-o3uo
 status: closed
 deps: []
-links: [cff-ljbz]
+links: []
 created: 2026-12-21T22:34:00Z
 type: chore
 priority: 3

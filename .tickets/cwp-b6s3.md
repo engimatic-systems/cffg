@@ -2,7 +2,7 @@
 id: cwp-b6s3
 status: open
 deps: []
-links: []
+links: [cap-hn8q]
 created: 2026-12-24T18:47:21Z
 type: feature
 priority: 1

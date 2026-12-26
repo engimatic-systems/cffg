@@ -31,9 +31,10 @@ add cognitive drag without backing live tests or docs.
   `tools/hierarchy/` scripts, and unreferenced root `tools/*.py` benchmark
   scripts); leave `tools/axiom/` coordinated with `cff-r864`. Git history
   preserves every prior benchmark receipt revision.
-- Add a concise `tools/README.md` inventorying permitted active tools and a
-  lightweight check in `tests/test_hygiene.py` preventing new unindexed
-  one-off experiment scripts from accumulating in `tools/`.
+- Document the active-tools allowlist table in sanctioned
+  `docs/architecture/tooling-and-studio.md` and enforce it in
+  `tests/test_hygiene.py` so unindexed one-off experiment scripts cannot
+  re-accumulate under `tools/`.
 - Pass `uv run python tools/check_docs.py`,
   `uv run pytest tests/test_hygiene.py tests/test_readme.py`, and
   `uv run python tools/dashboard.py --run-suite`.
