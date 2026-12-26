@@ -2,7 +2,7 @@
 id: cap-a2pw
 status: open
 deps: [cff-7i74]
-links: []
+links: [cwp-xbdp]
 created: 2026-12-23T20:09:47Z
 type: task
 priority: 2

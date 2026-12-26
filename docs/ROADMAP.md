@@ -60,14 +60,13 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 
 ## Wave 1.5 — Time, evidence and connected decisions
 
-Hold a destination for 24 ticks. On tick eight an observation changes the
-next motor command. The destination can stay in force. After an interruption,
-the agent must remember which command ran and which learning is still pending.
+Use the [time glossary](architecture/time.md) to say what a step advances.
+Hold a destination for 24 ticks. A reading on tick eight changes the next
+motor command. After an interrupt, recover what ran and which credit is pending.
 
-Run this twice. Give many independent components disjoint responsibilities,
-then connect them into one graph. A neutral connection must preserve the
-reference answer. An informative link must change a distant decision for a
-reason we can trace. Use the same data, clock and resource budget in both.
+Give many independent components disjoint roles, then connect them under
+the same data, clock and budget. A neutral link must preserve the answer.
+An informative link must explain a change in a distant decision.
 
 | Start in parallel | Next proof | What must be observable |
 |---|---|---|
@@ -91,10 +90,9 @@ carry (`cap-zgem`) and planning and learning (`cap-a5vd`). Require both.
 
 ## Wave 2 — Build, diagnose and revise a model
 
-A modeler should be able to find a failed prediction, inspect the inference
-method, change the implicated neighborhood and replay the decision in a
-clean CFFG process. `cwp-8nyk` joins these operations. Studio is an
-additional consumer of the same public data.
+`cwp-8nyk` lets a modeler find a failed prediction, inspect inference,
+edit the neighborhood and replay the decision in a clean CFFG process.
+Studio uses the same public data.
 
 | Work | Start or dependency | Proof |
 |---|---|---|
@@ -109,6 +107,8 @@ additional consumer of the same public data.
 | Preferences `cff-toie`, `cwp-rvqi`, `cwp-dd3u` | Facing pair before generalization. Learned sensors can start now. | One context drives continuous dynamics and preferences. Sensor and preference updates have distinct owners. |
 | Multi-parent effects `cpi-l6nv` then `cff-dft8` | General interior rule also needed for GFE | Explaining away, epistemic choices and bounded memory |
 | Time `cwp-9w2u`, `cwp-7sud`, `cap-a2pw` | Learning for bounded replay, observed stops for latent endings and wider clocks | Late packet, unobserved survival, three coprime periods |
+| Segmentation `cwp-wgcm` | After `cwp-7sud` | Infer overlapping starts, ends and returns within supplied processes. Later evidence revises a boundary while past actions stand. |
+| Contextual scheduling `cwp-xbdp` | `cwp-ploz` + `cff-7i74` | Change future sensing, inference, renewal and learning independently with every region in memory. |
 | `cff-6hy0` | Ready | Rank missing observations on a linear-Gaussian tree by conditional information |
 
 ## Wave 3 — Choose an experiment and infer another agent’s beliefs
@@ -182,11 +182,10 @@ Check fixed reference values, replay and resource invariants locally. Every task
 
 ## Wave 4 — Model proofs for long-running tasks
 
-**First target after the rover.** In `cff-4ya5`, change regions during
-30,000 steps, retain an uncertain assignment across ten changes, and test
-a revealing observation after returning. Replay forced waits under both
-topologies. Verify costs, calibration, regret and recovery against references.
-Aelfrice tests actual NetHack survival separately.
+**First target after the rover.** In `cff-4ya5`, retain an uncertain assignment
+through ten changes over 30,000 world transitions. Reveal a clue on return.
+Check forced waits, costs, calibration, regret and recovery on both topologies.
+Aelfrice tests NetHack survival separately.
 
 | Ready work | Next step | Evidence needed by `cff-4ya5` |
 |---|---|---|
@@ -196,15 +195,16 @@ Aelfrice tests actual NetHack survival separately.
 | Diagnostics `cff-sq28`, `cpr-k1ou` and time `cap-toqt` | `cap-ttwq` + diagnostics → `cff-464o` | Interrupt without losing evidence or consuming it twice |
 | Edits `cff-m3xj` and `cwp-zxso` | Add `cff-464o` → `cwp-mm2t` | Replace a local graph while retaining global correlations |
 
-After `cap-uqt0` and `cwp-ploz`, measure local updates on both topologies
-(`cwp-c3cs`). After `cwp-184a`, add a third arm that passes only new
-evidence across declared ports (`cwp-d5o8`). These components communicate.
-Label them separately from the independent arm.
+Measure local reuse (`cwp-c3cs`) on both topologies after `cap-uqt0` and `cwp-ploz`.
+After `cwp-184a`, add a distinct communicating arm that passes only new
+evidence across declared ports (`cwp-d5o8`).
 
 ### Parallel Wave 4 paths
 
 | Motivation | CFFG demonstration | What earns the claim |
 |---|---|---|
+| Dynamic residency | [Region accounting](derivations/D25-region-accounting.md) `cwp-v9kp` + `cwp-mm2t` + `cap-uqt0` → `cwp-1kt5` | At fixed rates, change a reload decision by a distant cue or cost. Preserve joint beliefs and surprise. |
+| Both controls | `cwp-xbdp` + `cwp-1kt5` + replay `cwp-9w2u` → `cwp-la1v` | Cross fixed and contextual schedules with full and bounded memory on a small revisit. This and `cff-4ya5` are independent proofs. |
 | ARC-AGI-3 | `cff-gftu` joins rules `cff-wu6k`, entity slots `cwp-amj9`, stencils `cff-vwy9`, selection `cwp-pw1u`, birth `cff-qmx7`, capacity `cff-yzap` and fixed then adaptive probes `cff-ur3s` → `cwp-wuza` | Identify observable rules, preserve ties on hidden goals and transfer to a new layout |
 | YOMI Hustle | `cff-ons0` combines switched control, stops, forks, masked outcomes `cff-uerz` and minimax `cff-3fjn` with response `cwp-xhnu` | Bound security loss and measure exploitation separately, including lockouts |
 | Poker | `cwp-cplw` → `cwp-0gu0` plus contingent play → `cwp-ysay` | Preserve information sets through hidden deals, folds and public reveals. Check against a full strategy oracle. |

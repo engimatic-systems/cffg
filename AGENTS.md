@@ -75,13 +75,13 @@ This project will span many context windows. The rule that makes that survivable
   Only if the coordinator verifies setup has never begun may non-experiment work proceed without stores. Every study, pilot or builder needs matching active `comparison-run` tickets.
   Once setup begins, the coordinator [checks both live stores](docs/ROADMAP.md#experiment-comparisons) with `TICKETS_DIR="$D/cffg"` and `TICKETS_DIR="$D/aelfrice"`. Require fresh clearance for each worker. Never trust branch files.
   Any `open` or `in_progress` `comparison-hold`, access denial or missing, uncertain or inconsistent state stops both projects. Only Cooper may release a miss.
-- **Start of session**: don't re-read `AGENTS.md` text if already supplied in
-  context. Run `tk ready`, pick ONE ticket (or a few
-  trivially small ones), then follow **Session bootstrap** before branching. Don't
-  re-derive project state from scratch — the ticket's description, design notes,
-  and comments are the handoff.
-- **During**: atomic commits referencing the ticket ID. Discovered work becomes a
-  *new ticket* (linked with a dependency), not scope drift in the current one.
+- Skip already supplied `AGENTS.md`. Run `tk ready`, pick one ticket (or a few
+  tiny ones) and follow **Session bootstrap** before branching. Use the ticket,
+  design notes and comments as the handoff. Reference its ID in atomic commits.
+  Split discoveries into new tickets with dependencies.
+- If a word seems overloaded, add one line to the current `tk` handoff.
+  `OVERLOAD? <term> — <sense A @ site> vs <sense B @ site> — here <meaning>`
+  Review with `rg -F 'OVERLOAD?' .tickets/`. No rename required. See [time terms](docs/architecture/time.md).
 - **Before implementation**: check `docs/NORTH_STAR.md`; the ticket handoff names
   the applicable row in the `docs/architecture/README.md` change-path index and
   lists each duplicated execution surface affected (`N/A` where inapplicable).

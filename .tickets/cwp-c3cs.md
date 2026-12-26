@@ -2,7 +2,7 @@
 id: cwp-c3cs
 status: open
 deps: [cap-uqt0, cwp-ploz]
-links: []
+links: [cwp-xbdp]
 created: 2026-12-23T21:01:26Z
 type: task
 priority: 2

@@ -34,6 +34,9 @@ including when unary marginals hide correlations.
   comparable owners and resumption at the next action.
 - Exercise sparse and impossible transitions, vacuous regions, f32/f64,
   10–100× swaps and bounded resident state. Report which edits recompile.
+- Admit a newly supplied process only at a declared edit boundary.
+  Preserve transferred owners under explicit migration. Do not splice
+  proposals into an active solve or credit new owners for old evidence.
 
 ## Design & Guardrails
 

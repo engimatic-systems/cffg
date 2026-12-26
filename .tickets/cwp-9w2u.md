@@ -2,7 +2,7 @@
 id: cwp-9w2u
 status: open
 deps: [cap-fffn]
-links: [cap-toqt, cwp-sn63]
+links: [cap-toqt, cwp-sn63, cwp-wgcm]
 created: 2026-12-23T20:50:50Z
 type: feature
 priority: 2
