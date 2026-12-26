@@ -5,9 +5,9 @@ deps: [ctmr-wqr8, cff-94mg]
 links: [cff-vwy9]
 created: 2026-12-24T18:48:15Z
 type: feature
-priority: 2
+priority: 3
 assignee: coopwilliams
-tags: [wave4, discrete, algebra]
+tags: [wave4, discrete, algebra, parked]
 ---
 # Enforce a modular linear constraint with exact local messages and traceback
 
@@ -43,3 +43,7 @@ their state space.
 **2026-12-24T18:48:33Z**
 
 How should nonunits be handled? Accumulate the mass of every input mapping to each residue, then convolve. Python integer checks matched exhaustive enumeration on 96 cases including zeros and nonunits (n=1…4, K=2…4, seed 7). High confidence on the partition only.
+
+**2026-12-26T08:00:00Z**
+
+Parked (P3 / Deferred Cordon) during roadmap hygiene pruning (zero active dependents). Reopen only when a concrete discovery or control model genuinely requires modular linear arithmetic.

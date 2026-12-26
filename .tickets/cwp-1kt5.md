@@ -46,6 +46,9 @@ phase rates.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Use bounded compiled shapes. Prove any padding inert in support, writes,
   diagnostics and scalar and detailed FE. No stale scatter to a live edge
   or invalid precision from unused Gaussian or EF slots.

@@ -36,6 +36,9 @@ the planning constraint before inference.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Runtime numerical or status invariant and Learnable or checkpoint feature.
   Audit gaussian_agent, core/gaussian_agent and dispatch. Verify host/JIT and
   current/legacy restore. Compare flooding/scheduled on Engine. Single/vmap

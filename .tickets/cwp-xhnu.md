@@ -34,6 +34,9 @@ posterior best response has different guarantees from a worst-case strategy.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Runtime numerical or status invariant. Check host/JIT, single/vmap,
   flooding/scheduled through predictors and current/legacy model replay.
 - Aelfrice chooses the risk budget and opponent pool. No equilibrium claim for

@@ -32,5 +32,8 @@ As a multi-target perception engineer associating 24+ sensor detections to 24+ s
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Change-path rows: **New factor or rule family** and **Runtime numerical or status invariant** (`src/cffg/csp.py`, `src/cffg/specialized/constraints.py`, `src/cffg/runtime_checks.py`, `src/cffg/ledger.py`, `docs/derivations/`, `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`).
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`, `single-instance/vmap` (`Colony`), and `current/legacy checkpoint` `.cffgz` bundle reload.

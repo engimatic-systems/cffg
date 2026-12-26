@@ -43,6 +43,9 @@ joint belief for prediction, decisions and realized sufficient statistics.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Architecture rows Derived component coordinate and Learnable or checkpoint
   feature. Test host/JIT, flooding/scheduled on oracle graphs, single/vmap
   where supported and current/legacy restore. No claim of general smoothing,

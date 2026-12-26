@@ -50,9 +50,9 @@ ordinary conditioning on a sensor.
 
 ## Design & Guardrails
 
-- New factor or rule family. Update discovery, composites, rules, hybrid_gfe,
-  ledger and readouts. Test host/JIT, flooding/scheduled, single/vmap with a
-  mixed three-member Colony. Current/legacy schema change N/A. Rebuild
-  existing bundles.
-- No new goal type. cwp-dd3u covers learned sensors. cwp-rvqi proves shared
-  context.
+- Pre-code check: before coding, record in `tk` the smallest IR/Arena/Engine
+  extension that passes the oracle and what code gets unified or deleted (`none`
+  with evidence). No new goal type (`cwp-dd3u`: learned sensors; `cwp-rvqi`:
+  shared context).
+- New factor or rule family (`AGENTS.md` standing surfaces; `current/legacy`
+  schema change N/A; rebuild existing bundles).

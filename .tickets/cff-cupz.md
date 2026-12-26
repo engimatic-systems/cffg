@@ -40,6 +40,9 @@ narrow-frontier computation exceeds budget.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - New factor or rule family and Runtime numerical or status invariant.
   Exercise constraint validation, kernels, DATA masks, ledger, host/JIT,
   flooding/scheduled, single/vmap and current/legacy bundle reconstruction.

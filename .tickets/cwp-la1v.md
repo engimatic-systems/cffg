@@ -42,12 +42,12 @@ independently and together without an external controller doing the reasoning.
 
 ## Design & Guardrails
 
-- Runtime numerical or status invariant and Learnable or checkpoint feature.
-  Check host/JIT, flooding/scheduled reference, single/vmap and current/legacy
-  restart. Use fixed model proofs, no task scores.
-- Reuse the revisit pattern of cff-4ya5 on a small instance. This is
-  a parallel Wave 4 proof. Neither blocks the other. Keep local numerical
-  reuse (cwp-c3cs) independently measurable.
+- Pre-code check: before coding, record in `tk` the smallest IR/Arena/Engine
+  extension that passes the oracle and what code gets unified or deleted (`none`
+  with evidence). Fixed model proofs only, no task scores.
+- Runtime numerical or status invariant and Learnable or checkpoint feature
+  (`AGENTS.md` standing surfaces). Parallel Wave 4 proof reusing `cff-4ya5`'s
+  revisit pattern (neither blocks the other; keep `cwp-c3cs` separate).
 
 ## Notes
 

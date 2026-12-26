@@ -41,6 +41,9 @@ reject or discard active `Learnables` counts (`0.2`) and cannot promote online
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Change-path rows: **New IR field** / edits (`structure_operators.py`),
   **Learnable or checkpoint feature** (`learn.py`, `component_bank.py`), and
   **Runtime numerical or status invariant** (transactional validation). Analytic

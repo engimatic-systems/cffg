@@ -33,6 +33,9 @@ decision and a smooth Taylor surrogate answer different questions.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - New factor or rule family and Runtime numerical or status invariant. Update
   lowering, kernel bindings, solver and ledger. Compare host/JIT,
   flooding/scheduled, single/vmap and bundle reload. Current/legacy state

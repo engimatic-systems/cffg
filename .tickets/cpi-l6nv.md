@@ -23,6 +23,9 @@ In `additive_logit` (`docs/derivations/D19-multiparent-categorical.md`), the sta
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Must handle general `(K_out, K_1, ..., K_P)` cardinalities, unequal real parent weights, and `P >= 2` parents uniformly through the registered `FactorKernel` contract—do not restrict to binary variables, `P == 2` special cases, or a symmetric binary count-polynomial convolution shortcut (which serves strictly as an exact reference control for equal-slope count effects; likewise, the Gaussian Propeller bound in `cdr-091t` relies on Gaussian partition geometry and does not supply a discrete-parent `D19` bound). Preserve `ArenaTables` dynamic-operand compatibility (`with jax.no_tracing():` across rewires and `reserve=True` growth).
 - Architecture change-path row: **New factor or rule family** (`src/cffg/multiparent_discrete.py`, `src/cffg/ledger_terms.py`, `tests/test_multiparent_discrete.py`, `docs/derivations/D19-multiparent-categorical.md`).
 - Duplicated execution surfaces: `host/JIT`, `flooding/scheduled`, and `single-instance/vmap` (`Colony`) must agree; `current/legacy checkpoint` is `N/A` while parameter blob layouts remain unchanged.

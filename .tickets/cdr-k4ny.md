@@ -5,9 +5,9 @@ deps: []
 links: [cgir-a7rb]
 created: 2026-12-17T19:57:30Z
 type: task
-priority: 2
+priority: 3
 assignee: coopwilliams
-tags: [derivation, gaussian, planning, bounded-control]
+tags: [derivation, gaussian, planning, bounded-control, parked]
 ---
 # Qualify sequential Cholesky QMC box moments and entropy on 15-command CSTR plans
 
@@ -31,3 +31,8 @@ As a process or robotics control engineer planning a 15-step horizon of correlat
 - Change-path row: **Runtime numerical or status invariant** (`src/cffg/bounded_actions.py`, `tools/cstr_box_oracle.py`, `docs/derivations/D15-bounded-actuator-planning.md`, `notes/benchmarks/`).
 - Duplicated execution surfaces: verify `host/JIT` and `single-instance/vmap` scramble batching where applicable; `flooding/scheduled` and `current/legacy checkpoint` are `N/A` for closed frozen-block evaluation.
 
+## Notes
+
+**2026-12-26T08:00:00Z**
+
+Parked (P3 / Deferred Cordon) during roadmap hygiene pruning (zero active dependents). Reopen only when shipped interval EP (D15a) fails a real multi-step continuous box-control task.

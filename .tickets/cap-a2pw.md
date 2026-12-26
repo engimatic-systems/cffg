@@ -31,6 +31,9 @@ proof with three or more distinct rates and events supplied by the caller.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Test one logical order. Wall-clock concurrency, callback selection and
   process management belong to Aelfrice.
 - Architecture rows New IR field and Runtime numerical or status invariant.

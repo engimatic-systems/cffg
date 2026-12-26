@@ -40,6 +40,9 @@ state cannot be flattened.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - New factor or rule family, Derived component coordinate and Learnable or
   checkpoint feature. Reuse cff-16sy and the cap-ttwq phase transition
   including holds and observed stops. Hierarchy is the dense discrete

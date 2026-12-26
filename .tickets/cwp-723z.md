@@ -20,11 +20,14 @@ write.
 
 ## Acceptance Criteria
 
-- Reuse the cap-toqt cursor across RollingAgent, GaussianRollingAgent and
-  Hierarchy. Factor shared event validation, ownership and progression out of
-  _rolling_bindings and _gaussian_rolling_bindings. Keep distinct categorical
-  and Gaussian payload checks. Remove replaced code after trace parity.
-- Give the public Gaussian agent a way to abandon a proposed command before
+- Unify `RollingAgent` and `GaussianRollingAgent` behind one `RollingAgent`
+  verb lifecycle (`propose`/`act`, `abandon`, `observe(applied, readings)`,
+  `checkpoint`, `restore`, `reset_episode`) dispatched transparently from
+  serialized specs via `RollingAgent.from_bundles(...)`, retiring the split
+  `from_gaussian_bundles -> GaussianRollingAgent` surface and replacing
+  `_rolling_bindings`/`_gaussian_rolling_bindings` once trace parity holds.
+  Reuse the `cap-toqt` cursor across the unified agent and `Hierarchy` oracle.
+- Give continuous and discrete proposals the same `abandon` path before
   execution. Verify retry and cancellation never invent observations, advance
   time, spend a key twice or silently drop an applied command. Unknown
   execution requires reconciliation. Include pending learned preferences.
@@ -43,7 +46,10 @@ write.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Learnable or checkpoint feature and Runtime numerical or status invariant.
   Check current/legacy explicitly, host/JIT and flooding/scheduled for
   underlying solves, single/vmap for batched members. No new bundle format by
-  default.
+  default. `cwp-e76h` freezes `Hierarchy` as the D16 oracle after `cff-03s5`.

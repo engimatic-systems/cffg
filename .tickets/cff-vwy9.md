@@ -39,6 +39,9 @@ host. Keep boundary conditions and any shared latent transform visible.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - New IR field. Cover plates, validation, indexes, compiler, estimator and
   ledger ownership. Compare host/JIT, flooding/scheduled and two-pass where
   eligible, single/vmap and current/legacy bundles.

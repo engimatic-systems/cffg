@@ -5,9 +5,9 @@ deps: []
 links: [cwp-huea, cpi-l6nv]
 created: 2026-12-23T21:00:28Z
 type: task
-priority: 2
+priority: 3
 assignee: coopwilliams
-tags: [wave4, learning]
+tags: [wave4, learning, parked]
 ---
 # Separate uncertain causes from learned multi-parent channel parameters
 
@@ -52,3 +52,7 @@ adding new learner families.
 **2026-12-23T21:00:29Z**
 
 Can intercepts and state offsets both be recovered? A common shift is invisible. See Chen et al. Prop. 1 (https://arxiv.org/abs/2105.01769). High confidence in the binary example. Richer models require separate identifiability conditions.
+
+**2026-12-26T08:00:00Z**
+
+Parked (P3 / Deferred Cordon) during roadmap hygiene pruning (zero active dependents). Reopen at Wave 2/4 rescoping if multi-parent channel coefficient learning is needed by a real tutor/diagnostic model.

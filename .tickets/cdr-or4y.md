@@ -5,9 +5,9 @@ deps: []
 links: []
 created: 2026-12-17T19:57:30Z
 type: feature
-priority: 2
+priority: 3
 assignee: coopwilliams
-tags: [derivation, csp, matching, free-energy]
+tags: [derivation, csp, matching, free-energy, parked]
 ---
 # Bound non-bipartite perfect-matching Bethe entropy error and check global pairing counts
 
@@ -31,3 +31,8 @@ Pairing $2m$ items with binary edge indicators and `exactly_k(k=1)` vertex degre
 - Change-path row: **Runtime numerical or status invariant** (`src/cffg/csp.py` / matching diagnostic module, `docs/derivations/`, `notes/benchmarks/`, `docs/LIMITATIONS.md`). Keep scope honest: diagnostic/certificate on unweighted general matching subgraphs and feasible marginals, not a general loopy BP or MAP certificate.
 - Duplicated execution surfaces: host certificate and PRNG-keyed diagnostic oracle; `flooding/scheduled`, `single-instance/vmap`, and `current/legacy checkpoint` are `N/A`.
 
+## Notes
+
+**2026-12-26T08:00:00Z**
+
+Parked (P3 / Deferred Cordon) during roadmap hygiene pruning (zero active dependents). Reopen only when a real non-bipartite matching task requires Bethe entropy error brackets.

@@ -46,12 +46,13 @@ or selecting an inference kernel.
 
 ## Design & Guardrails
 
-- Start with cap-toqt and fixed parameters. Schedule model components.
-  Keep callback logic outside compiled graphs. The caller binds declared
-  rates. cap-a2pw tests additional distinct clocks.
-- Architecture rows New IR field and Runtime numerical or status invariant.
-  Verify host/JIT, single/vmap when batched, current/legacy checkpoints and
-  both flooding/scheduled reference runs. Document unsupported consumers.
+- Pre-code check: before coding, record in `tk` the smallest IR/Arena/Engine
+  extension that passes the oracle and what code gets unified or deleted (`none`
+  with evidence).
+- Start with `cap-toqt` and fixed parameters; caller binds declared rates,
+  keeping callbacks outside compiled graphs (`cap-a2pw` tests wider clocks).
+- New IR field and Runtime numerical or status invariant (`AGENTS.md` standing
+  surfaces; document unsupported consumers).
 
 ## Notes
 

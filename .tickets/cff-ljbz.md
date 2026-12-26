@@ -1,6 +1,6 @@
 ---
 id: cff-ljbz
-status: open
+status: closed
 deps: []
 links: [cff-ycpt, cff-o3uo]
 created: 2026-12-21T22:34:00Z
@@ -43,3 +43,9 @@ being documented as one of the primary subpackage facades.
 - Change-path row: `N/A` (public package facade & doc-checker parity in
   `src/cffg/__init__.py`, `docs/CAPABILITIES.md`, `tools/check_docs.py`).
 - Duplicated execution surfaces: `N/A`.
+
+## Notes
+
+**2026-12-26T07:57:32Z**
+
+Absorbed into cwp-wath (layered subpackage organization and slimmed modeler facade).

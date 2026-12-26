@@ -2,7 +2,7 @@
 id: cff-464o
 status: open
 deps: [cff-zndo, cff-94mg, cap-ttwq, cff-sq28, cpr-k1ou]
-links: []
+links: [cwp-e76h]
 created: 2026-12-15T06:04:11Z
 type: feature
 priority: 1
@@ -38,6 +38,9 @@ observation.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Runtime numerical or status invariant and Learnable or checkpoint feature.
   Exercise host/JIT, flooding/scheduled through Engine and current/legacy
   checkpoints. Single/vmap N/A for the coordinator.

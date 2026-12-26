@@ -45,21 +45,17 @@ runtime admission into parity with `D06a`.
    `Learnables` (`Dirichlet.fold`) entrywise at the same structural fixed point,
    and off-coordinate damped / trust-region states match the literal `N + 1`
    node-plus-equality-edge VFE sum.
-4. Hostile inputs: exercise improper/non-positive $\alpha^0$ rejection, exact
-   `NEG` structural zeros (`0` counts), sparse positive `float32` priors without
+4. Hostile inputs (`AGENTS.md` contract): improper/non-positive $\alpha^0$
+   rejection, exact `NEG` (`0` counts), sparse positive `f32` priors without
    cancellation, $N = 32$ tied slices at $10\times$ cardinality, and `Colony`
-   batching; update `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`, and
-   `docs/architecture/arenas-and-hybrid.md`, and pass
-   `uv run python tools/dashboard.py --run-suite`.
+   batching; update `CAPABILITIES.md`, `LIMITATIONS.md`, and `arenas-and-hybrid.md`.
 
 ## Design & Guardrails
 
-- Never duplicate independent priors per slice; parameter tying must follow the
-  declared `equality` tree in `Template` and survive `.cffgz` round-trips and
-  compact plate expansion.
-- Change-path row: **New factor or rule family** / specialized parameter-edge
-  composite (`docs/architecture/README.md`, `specialized/`, `execution/`,
-  `ledger_terms.py`, `outer_chart.py`, `readouts/parameters.py`).
-- Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`
-  (`mixed` and `OuterTrustRegionStrategy`), and `single-instance/vmap` (`Colony`);
-  `current/legacy checkpoint` is `N/A` (`Template` IR schema unchanged).
+- Pre-code check: before coding, record in `tk` the smallest IR/Arena/Engine
+  extension that passes the oracle and what gets unified or deleted (`none`
+  with evidence). Tying must follow `Template` `equality` trees and survive
+  `.cffgz` round-trips and compact plate expansion (no per-slice prior copies).
+- Change-path row: **New factor or rule family** (specialized parameter-edge
+  composite). Standing `AGENTS.md` surfaces (`host/JIT`, `flooding/scheduled`,
+  `single/vmap`); `current/legacy checkpoint` N/A (IR schema unchanged).

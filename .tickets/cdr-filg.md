@@ -5,9 +5,9 @@ deps: []
 links: []
 created: 2026-12-17T19:57:30Z
 type: feature
-priority: 2
+priority: 3
 assignee: coopwilliams
-tags: [derivation, csp, bounds, loopy]
+tags: [derivation, csp, bounds, loopy, parked]
 ---
 # Bracket loopy pairwise-exclusion probabilities without BP via independence-polynomial bounds
 
@@ -31,3 +31,8 @@ Under `H1`, loopy BP on hard pairwise-exclusion conflict graphs (`at_most_k(k=1)
 - Change-path row: **Runtime numerical or status invariant** (`src/cffg/csp.py` or conflict-certificate helper, `docs/derivations/`, `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`). Keep scope explicit: certifies single-variable physical hard-core marginals without claiming general loopy BP convergence.
 - Duplicated execution surfaces: verify `host/JIT` and `single-instance/vmap` (`Colony` member unary-odds sweeps) parity; `flooding/scheduled` and `current/legacy checkpoint` are `N/A` for BP-free partition bounds.
 
+## Notes
+
+**2026-12-26T08:00:00Z**
+
+Parked (P3 / Deferred Cordon) during roadmap hygiene pruning (zero active dependents). Reopen only when a real loopy binary-exclusion task demonstrates an H1 BP failure that blocks decisions.

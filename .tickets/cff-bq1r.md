@@ -1,6 +1,6 @@
 ---
 id: cff-bq1r
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-21T22:34:00Z
@@ -46,3 +46,9 @@ and twelve module comments/docstrings under `src/cffg/` (`conj.py`,
   numerical changes in `src/cffg/`.
 - Change-path row: `N/A` (documentation & `tools/check_docs.py` path hygiene).
 - Duplicated execution surfaces: `N/A`.
+
+## Notes
+
+**2026-12-26T07:57:32Z**
+
+Consolidated into cff-2hf1 (single P3 doc and gate hygiene sweep).

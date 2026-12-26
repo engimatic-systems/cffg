@@ -36,6 +36,9 @@ present.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Learnable or checkpoint feature and Runtime numerical or status invariant.
   Check host/JIT, flooding/scheduled on the reference, single/vmap for
   supported agents and current/legacy migration.

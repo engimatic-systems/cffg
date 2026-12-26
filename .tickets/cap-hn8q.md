@@ -2,7 +2,7 @@
 id: cap-hn8q
 status: open
 deps: []
-links: [cdr-d5zu, chgr-jy7r, cwp-029k]
+links: [cdr-d5zu, chgr-jy7r, cwp-b6s3]
 created: 2026-12-23T20:09:47Z
 type: task
 priority: 1

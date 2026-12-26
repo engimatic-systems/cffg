@@ -37,6 +37,9 @@ matrix cannot model two modes that respond differently to the same command.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - New factor or rule family and Learnable or checkpoint feature. Cover
   compiler, component_mniw, planning and rolling. Test host/JIT,
   flooding/scheduled, single/vmap on supported buckets and current/legacy

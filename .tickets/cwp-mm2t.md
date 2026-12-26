@@ -40,6 +40,9 @@ including when unary marginals hide correlations.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Derived component coordinate and Learnable or checkpoint feature. Reuse
   structural edits, scoped IDs and bundle restoration. Verify host/JIT,
   flooding/scheduled oracle, single/vmap where supported and current/legacy

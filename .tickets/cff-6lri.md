@@ -50,12 +50,11 @@ host-dispatch overhead.
 
 ## Design & Guardrails
 
-- `docs/architecture/README.md` **Runtime numerical or status invariant** (`colony.py`,
-  `compiled_iteration.py`, `exact_strategy.py`, `gfe_trust_region.py`,
-  `mu3.py`). Freeze converged or failed members in-place via array masks
-  (`jnp.where` / `jax.lax.while_loop`) while active neighbors continue, honoring
-  `cff-94mg`'s undamped fixed-point residual gate and `cff-zndo`'s fixed-shape
-  per-member `Learnables` payloads.
-- Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled` /
-  `two_pass` / `mixed`, and `single-instance/vmap` parity; `current/legacy
-  checkpoint` is `N/A` beyond `cff-zndo` bundle spawns.
+- Pre-code check: before coding, record in `tk` the smallest IR/Arena/Engine
+  extension that passes the oracle and what code gets unified or deleted (`none`
+  with evidence).
+- **Runtime numerical or status invariant**: freeze converged or failed members
+  in-place via array masks (`jnp.where`/`lax.while_loop`) honoring `cff-94mg`
+  undamped residuals and `cff-zndo` fixed-shape `Learnables`. Standing
+  `AGENTS.md` surfaces (`host/JIT`, `flooding/scheduled`/`two_pass`/`mixed`,
+  `single/vmap`); `current/legacy` N/A beyond `cff-zndo` spawns.

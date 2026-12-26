@@ -34,6 +34,9 @@ every sibling.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - New IR field and Learnable or checkpoint feature. Cover core/plates, edits,
   validation, resolution, plate_storage and bundles. Test host/JIT and
   current/legacy archives. Flooding/scheduled and single/vmap N/A for lookup.

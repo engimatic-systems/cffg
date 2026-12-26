@@ -35,6 +35,10 @@ branches.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
+- Share the information calculation from cff-ur3s directly (zero duplicate EIG/MI implementation).
 - Runtime numerical or status invariant and Learnable or checkpoint feature.
   Verify host/JIT, flooding/scheduled on the models, single/vmap and
   current/legacy archives. Reuse contingent planning and fixed-design

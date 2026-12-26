@@ -1,6 +1,6 @@
 ---
 id: cff-4n9s
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-21T22:34:00Z
@@ -44,3 +44,9 @@ win-average curve and bimodal local-optima histogram.
 - Documentation-only accuracy update; do not alter `pyproject.toml` dependencies.
 - Change-path row: `N/A` (architecture & limitations citation accuracy).
 - Duplicated execution surfaces: `N/A`.
+
+## Notes
+
+**2026-12-26T07:57:32Z**
+
+Consolidated into cff-2hf1 (single P3 doc and gate hygiene sweep).

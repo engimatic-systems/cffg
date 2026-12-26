@@ -1,8 +1,8 @@
 ---
 id: cff-gftu
 status: open
-deps: [cff-wu6k, cff-qmx7, cff-vwy9, cff-yzap, cwp-wuza, cwp-amj9, cwp-pw1u]
-links: [cdr-x1ei, cff-cupz]
+deps: [cff-qmx7, cff-vwy9, cff-yzap, cwp-wuza, cwp-amj9, cwp-pw1u]
+links: [cdr-x1ei, cff-cupz, cff-wu6k]
 created: 2026-12-15T06:04:11Z
 type: epic
 priority: 2

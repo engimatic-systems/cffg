@@ -9,40 +9,42 @@ priority: 3
 assignee: coopwilliams
 tags: [docs, hygiene, roadmap]
 ---
-# Ticket remaining engine-refinements.md items (including delta + BFE derivation) and close test_hygiene.py Ticket:none exemption
+# Consolidated P3 documentation and hygiene gate sweep
 
 ## Why / Capability
 
-`AGENTS.md` requires every `docs/todo-notes/*.md` file to name a real `tk`
-ticket (`delete on landing`), yet `tests/test_hygiene.py:87` still permits a
-`Ticket: none` exemption and three bullets in
-`docs/todo-notes/engine-refinements.md` lack dedicated `tk` tickets: automatic
-damping on limit-cycle detection, resident `Colony` state caching, and a formal
-derivation + test of `ConstraintKind.DELTA` constrained-BFE/GFE ledger semantics
-across soft-then-hard flooding (`src/cffg/execution/synchronous.py`) and
-sequential `D07` hardening (`src/cffg/outer.py`).
+Consolidates five small P3 documentation and hygiene chores (`cff-2hf1`,
+`cff-bq1r`, `cff-13a3`, `cff-4n9s`, `cff-wnp0`) into one clean pass so
+stale citations, guide receivers, dependency tables, and `test_hygiene.py`
+exemptions are resolved together without five micro-PRs.
 
 ## Acceptance Criteria
 
-1. File dedicated `P3` backlog `tk` tickets for the three remaining untracked
-   items in `docs/todo-notes/engine-refinements.md` (limit-cycle auto-damping,
-   resident `Colony` batch state caching with spawn/kill/parameter invalidation,
-   and `ConstraintKind.DELTA` constrained-BFE/GFE Lagrangian derivation and
-   tie-breaking ledger verification), keeping bullets 1 (`cff-dft8`) and 3
-   (`cff-16sy`) deduplicated and deleting `docs/todo-notes/engine-refinements.md`
-   once its items are fully tracked in `.tickets/` and `docs/ROADMAP.md`.
-2. Remove the `re.search(r"Ticket:\*?\*? *none", text)` exemption in
-   `tests/test_hygiene.py:87` (and mirror the todo-note ticket check in
-   `tools/check_docs.py`), adding synthetic positive/negative unit tests in
-   `tests/test_hygiene.py` verifying that every `docs/todo-notes/*.md` file
-   references at least one existing `.tickets/<id>.md`.
-3. Pass `uv run python tools/check_docs.py`,
+1. **Todo-notes & `Ticket: none` gate (`cff-2hf1`):** File dedicated `P3`
+   tickets for the three untracked items in `docs/todo-notes/engine-refinements.md`
+   (limit-cycle auto-damping, resident `Colony` state caching, `DELTA`
+   constrained-BFE/GFE derivation), delete `engine-refinements.md`, and close
+   the `Ticket: none` exemption in `tests/test_hygiene.py:87` (mirroring it in
+   `tools/check_docs.py` with positive/negative tests).
+2. **`DELETED_DOC_RE` sweep (`cff-bq1r`):** Fix stale doc paths in
+   `docs/READING.md:6` (`D05`), `docs/todo-notes/glucose-cffg-agent.md:45`,
+   and the twelve `src/cffg/` module docstrings; extend `DELETED_DOC_RE` in
+   `tools/check_docs.py` across `docs/`, `docs/todo-notes/`, and `src/cffg/`.
+3. **Guide 04 receivers (`cff-13a3`):** Qualify `MeanTrainer` / `NeuralTrainer`
+   online methods in `docs/guides/04-learning-and-bundles.md` and state that
+   `step_online` returns `TrainingStep` whose `.state` is carried (including
+   all-masked ticks).
+4. **Dependency extras & citations (`cff-4n9s`, `cff-wnp0`):** Add `studio`
+   and `dev` (`pytest-xdist`, `pyyaml`) extras to `tooling-and-studio.md`
+   (keeping `## Dependency and Interchange Policy` free of `###` children),
+   cite `Part II §7.1 Figs. 8–9` in `tooling-and-studio.md` and `LIMITATIONS.md`,
+   and label `D05` Proposition 6 as an *Analytical Extension (Unshipped)*.
+5. Pass `uv run python tools/check_docs.py`,
    `uv run pytest tests/test_hygiene.py tests/test_readme.py`, `tk dep cycle`,
-   and `uv run python tools/dashboard.py --run-suite`.
+   and `uv run python tools/dashboard.py --run-suite` (for `src/` docstring edits).
 
 ## Design & Guardrails
 
-- Do not duplicate `cff-dft8` or `cff-16sy`; ensure `docs/todo-notes/glucose-cffg-agent.md`
-  continues passing with `cff-cr8s` and `cff-t2g3`.
-- Change-path row: `N/A` (backlog ticketing & repo hygiene gate).
-- Duplicated execution surfaces: `N/A`.
+- Documentation, comment, and hygiene-checker sweep only; zero runtime
+  behavior or numerical changes.
+- Change-path row and duplicated execution surfaces: `N/A`.

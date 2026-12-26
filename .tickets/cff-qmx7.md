@@ -45,6 +45,9 @@ binding dormant-masked `ComponentBank` slots directly to plated
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Target FGBench tickets: `fgb-fjq4`, `fgb-z107`, `fgb-bkh0`, `fgb-siyn`.
 - Change-path rows: **Learnable or checkpoint feature**, **New IR field**, and
   **Runtime numerical or status invariant** (`component_bank_device.py`,

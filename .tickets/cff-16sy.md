@@ -44,6 +44,9 @@ including during learning and reverse messages.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - New factor or rule family and Learnable or checkpoint feature. Audit
   kernels, compiler, ledger, learner, estimator and solver. Test host/JIT,
   flooding/scheduled and two-pass, single/vmap, current/legacy reload.

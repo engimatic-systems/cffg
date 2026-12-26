@@ -1,7 +1,7 @@
 ---
 id: cwp-b6s3
 status: open
-deps: [cwp-029k]
+deps: []
 links: []
 created: 2026-12-24T18:47:21Z
 type: feature
@@ -31,27 +31,30 @@ same mechanism for any bounded separator that leaves proper Gaussian trees.
   Retain between-mode covariance, conditional cross moments, zero masses and a
   signed account of each owner. Distinguish this exact result from the
   original loopy Bethe score.
-- Reproduce cwp-029k for all readings, including .26672662 at 1.85. Check two
-  fixed interventions and a change in the preferred choice. Verify the
-  likelihood normalization separately from action priors and preferences.
-  Compare with independent elimination and quadrature.
+- As AC #1 (absorbing `cwp-029k`), reproduce the four-step shared-binary-regime
+  `gaussian_mixture_linear` case (`P(s=1)=0.2`, `x0~N(0,0.05)`, variance `0.02`,
+  drift `[1,0.25][s]*[1,1,1,0.3]`, `x3` observed variance `0.04`) across
+  `y in {0.85, 1.50, 1.85, 2.20}`, matching `0.26672662` at `y=1.85` (vs.
+  projected `~0.465420`), sweeping across a decision reversal, and checking
+  independent Gaussian elimination and quadrature.
 - Test deterministic, impossible and vacuous evidence, improper conditionals,
-  f32/f64, permutation, 10–100× steps at fixed separator and a budget
-  overflow. Rebind live parameters and verify cold rebuild parity. Never
+  singular observation maps, `f32`/`f64`, permutation, 10–100× steps at fixed
+  separator and budget overflow (`BUDGET_EXHAUSTED` before exponential
+  expansion). Rebind live parameters and verify cold rebuild parity. Never
   replace an exact request by projection silently.
-- Reuse batched exact Gaussian trees where compatible. Report
-  BUDGET_EXHAUSTED before expanding an oversized cutset, separately
-  from unsupported structure. Keep allocation and execution unchanged
-  for unrelated models. Verify this against the current path.
+- Reuse batched exact Gaussian trees where compatible, keeping allocation and
+  execution unchanged for unrelated models.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Derived component coordinate and Runtime numerical or status invariant.
-  Reuse Engine, lowering and conditional tree solves. Check host/JIT and
-  single/vmap. Compare flooding/scheduled on admitted reference trees. Rebuild
-  current and legacy bundles or refuse incompatible fields.
-- No loop of weighted engines in a caller. Distinguish bounded conditioning
-  from both bank compression and P-substituted planning.
+  Reuse Engine, lowering and conditional tree solves. Check host/JIT,
+  single/vmap, flooding/scheduled reference trees, and current/legacy bundles.
+  No loop of weighted engines in a caller; keep bounded conditioning distinct
+  from bank compression and P-substituted planning.
 
 ## Notes
 

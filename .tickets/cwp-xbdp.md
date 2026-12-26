@@ -44,6 +44,9 @@ rhythm of its work even with every region in memory.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Keep all regions resident. This is independent of local solver skipping
   (cwp-c3cs) and inferred segments (cwp-wgcm). No external policy callback.
 - New IR field and Runtime numerical or status invariant. Cover Engine and

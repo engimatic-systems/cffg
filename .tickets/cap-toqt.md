@@ -2,7 +2,7 @@
 id: cap-toqt
 status: open
 deps: []
-links: [cwp-9w2u, cap-a5vd, cwp-657c]
+links: [cwp-9w2u, cap-a5vd, cwp-huea]
 created: 2026-12-23T20:09:47Z
 type: feature
 priority: 1
@@ -51,10 +51,9 @@ when a forecast spans multiple base ticks.
 
 ## Design & Guardrails
 
-- Prefer the smallest extension to existing bindings. No second runtime,
-  mandatory wall-clock barrier, user callback or message-order change.
-- Architecture index rows New IR field and Learnable or checkpoint feature.
-  Check validation, JSON/hash, structure edits, bindings and replication.
-- Exercise host/JIT and current/legacy restart. Preserve single/batched
-  ownership for supported agents. Flooding/scheduled solvers are unchanged
-  and must give the same answers on the reference graph.
+- Pre-code check: before coding, record in `tk` the smallest IR/Arena/Engine
+  extension that passes the oracle and what code gets unified or deleted (`none`
+  with evidence). No second runtime, wall-clock barrier, callback, or solver
+  message-order change.
+- New IR field and Learnable or checkpoint feature (`AGENTS.md` standing
+  surfaces; check validation, JSON/hash, edits, bindings, and replication).

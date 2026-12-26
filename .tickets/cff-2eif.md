@@ -2,46 +2,50 @@
 id: cff-2eif
 status: open
 deps: []
-links: [cff-31nw, cff-p233]
+links: [cff-31nw]
 created: 2026-12-21T19:03:37Z
 type: bug
 priority: 1
 assignee: coopwilliams
-tags: [docs, gfe, notation]
+tags: [docs, gfe, notation, learning]
 ---
-# Clarify expectation-only P-substitution semantics in CAPABILITIES.md and Guide 01
+# Clarify expectation-only P-substitution and closed-form A-novelty vs mu3(A) tilt in docs
 
 ## Why / Capability
 
-`docs/CAPABILITIES.md` (§3 `ConstraintKind`) and `docs/guides/01-mental-model.md`
-("Reading a CFFG Diagram") summarize `ConstraintKind.P_SUBSTITUTION` as
-*"Substitutes $p(x \mid \text{rest})$ for $q(x)$ locally"*. Taken literally in
-$\iint q(x, z)\log[q(x, z)/p(x \mid z)]\,dx\,dz$, replacing $q(x)$ everywhere by
-$p(x \mid z)$ cancels $p(x \mid z)$ between numerator and denominator and leaves
-$\log q(z)$ with **zero** epistemic mutual information. Per Part I (§4 Eq. 24;
-§5.5 Eq. 32), P-substitution imposes mean-field factorization inside the
-log-numerator while substituting $q(x) \mapsto p(x \mid \text{rest})$ **in the
-local expectation weight only** (retaining the posterior-predictive marginal
-$\log q(x)$ inside the numerator), which is the exact asymmetry producing
-$-I(X; \text{rest})$.
+Consolidates `cff-2eif` and `cff-p233` into one P1 GFE documentation accuracy
+fix: (1) `docs/CAPABILITIES.md` (§3) and `docs/guides/01-mental-model.md`
+describe `P_SUBSTITUTION` as replacing $q(x)$ everywhere (which would cancel
+$p(x \mid \text{rest})$ and zero out MI) instead of substituting only in the
+local expectation weight while retaining predictive $\log q(x)$ in the
+numerator; and (2) `docs/guides/02-discrete-aif.md` omits that
+`learned_a=True, mu3=False` already drives closed-form single-slice
+`A`-parameter novelty via `DIRICHLET.expected_probability_log_probability`
+(`src/cffg/efrules.py:283-288`), whereas `mu3=True` (`cffg.mu3_is.v1`) adds
+the backward multi-slice functional tilt $\mu_3(A)$ (`D06b`).
 
 ## Acceptance Criteria
 
 1. Update the `p_substitution` rows in `docs/CAPABILITIES.md` (§3) and
-   `docs/guides/01-mental-model.md` ("Reading a CFFG Diagram") to state explicitly
-   that `P_SUBSTITUTION` substitutes $p(x \mid \text{rest})$ for $q(x)$ *in the
-   local expectation weight* while retaining predictive $\log q(x)$ in the
-   entropy numerator (consistent with `docs/derivations/D01-dynamics-curiosity.md`
-   and `docs/derivations/D05-hybrid-gfe-epistemics.md`).
-2. Keep both table cells concise (single-sentence scannability) and within root
-   and guide line caps (`CAPABILITIES.md` <= 260, `01-mental-model.md` <= 420).
-3. Pass `uv run python tools/check_docs.py`,
+   `docs/guides/01-mental-model.md` ("Reading a CFFG Diagram") to state that
+   `P_SUBSTITUTION` substitutes $p(x \mid \text{rest})$ for $q(x)$ *in the
+   local expectation weight only* while retaining predictive $\log q(x)$ in
+   the entropy numerator (`D01`, `D05`).
+2. Update `docs/guides/02-discrete-aif.md` ("Epistemic Channels at a Glance")
+   so `learned_a=True, mu3=False` documents both state disambiguation and
+   closed-form single-slice `A`-novelty (crediting Part II App. C.1 and
+   exact Dirichlet $\mathbb{E}_{q(A)}[A\log A]$ at held $q_0(A)$), and
+   `learned_a=True, mu3=True` documents what `cffg.mu3_is.v1` adds: the
+   backward multi-slice functional tilt $\mu_3(A)$ via self-normalized IS.
+3. Keep `CAPABILITIES.md <= 260`, `01-mental-model.md <= 420`,
+   `02-discrete-aif.md <= 420` (<=3-sentence paragraphs), and pass
+   `uv run python tools/check_docs.py`,
    `uv run pytest tests/test_hygiene.py tests/test_readme.py`, `tk dep cycle`,
    and `git diff --check`.
 
 ## Design & Guardrails
 
-- Ticket- and documentation-only change; no runtime or serialization edits.
-- Change-path row: `N/A` (documentation accuracy in `docs/CAPABILITIES.md` and
-  `docs/guides/01-mental-model.md`).
-- Duplicated execution surfaces: `N/A`.
+- Documentation-only accuracy fix verified against `src/cffg/rules.py`,
+  `src/cffg/efrules.py:283-288`, `src/cffg/models/rollout.py`, and
+  `src/cffg/ledger_terms.py`.
+- Change-path row and duplicated execution surfaces: `N/A`.

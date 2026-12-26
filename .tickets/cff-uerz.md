@@ -35,6 +35,9 @@ candidate policy into the engine.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Runtime numerical or status invariant and New factor or rule family only if
   needed. Test host/JIT, flooding/scheduled, single/vmap, current/legacy
   bundle reconstruction.

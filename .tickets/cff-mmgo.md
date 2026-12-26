@@ -49,6 +49,9 @@ updating, resampling or moving particles. cwp-8ax0 handles bounded replay.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - `docs/architecture/README.md` **Learnable or checkpoint feature**
   (`static_parameter_particles.py`, `gaussian_agent.py`, `colony.py`,
   `bundle.py`). Keep full-history and history-free targets explicit.

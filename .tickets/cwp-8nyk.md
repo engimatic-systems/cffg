@@ -2,7 +2,7 @@
 id: cwp-8nyk
 status: open
 deps: [cwp-zxso, cff-m3xj, cwp-wdcz, cap-uqt0, cwp-ploz, cwp-a33l]
-links: [cff-wgf9, cff-4ya5]
+links: [cff-wgf9, cff-4ya5, cwp-4tox]
 created: 2026-12-23T20:55:21Z
 type: epic
 priority: 2

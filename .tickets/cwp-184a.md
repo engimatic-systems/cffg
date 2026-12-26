@@ -38,9 +38,9 @@ their evidence into one model without writing inference code.
 
 ## Design & Guardrails
 
-- Runtime numerical or status invariant. Test host/JIT, flooding/scheduled and
-  single/vmap where supported. Verify bundle rebuild. Current/legacy state
-  schema N/A for this qualification.
-- Use existing compose, fan_out, Engine and diagnostics. No Aelfrice
-  dependency. Record minimal reproducers and split missing guarantees into
-  tickets.
+- **Test-only qualification (`0` `src/cffg/` LOC):** do not invent a new
+  component framework or wrapper in `src/cffg/`. Use existing `compose`,
+  `fan_out`, `Engine`, and diagnostics; split any missing engine guarantee
+  into a minimal reproducer ticket.
+- Runtime numerical or status invariant (`AGENTS.md` standing contract;
+  current/legacy state schema N/A). No Aelfrice dependency.

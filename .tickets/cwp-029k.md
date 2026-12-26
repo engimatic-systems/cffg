@@ -1,6 +1,6 @@
 ---
 id: cwp-029k
-status: open
+status: closed
 deps: []
 links: [cap-hn8q]
 created: 2026-12-23T20:54:11Z
@@ -52,3 +52,7 @@ Can Engine.run on the unrolled graph serve as the oracle? No. On bc4868af Neon o
 **2026-12-23T20:59:51Z**
 
 Reproducer from Neon. Prior P(s=1)=.2, x0 ~ N(0,.05), four unit-slope steps with independent variance .02 and drift [1,.25][s] times applied [1,1,1,.3]. Fan one s to all steps. Observe x3 with variance .04, leave x4 unobserved. Variances are not standard deviations. Compare y=.85,1.50,1.85,2.20 using auto and flood at damp=0 and .5 for 300 iterations. At 1.85 conditioned P(s=1)=.266727 but projected auto was near .465420, reversing a .35 threshold. Check both signs of score error and undamped exhaustion.
+
+**2026-12-26T07:57:32Z**
+
+Absorbed into cwp-b6s3 as its first independent verification check (shared-regime reproducer already verified in Aelfrice probes/shared_regime.py).

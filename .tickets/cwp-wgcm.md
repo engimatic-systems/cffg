@@ -2,7 +2,7 @@
 id: cwp-wgcm
 status: open
 deps: [cwp-7sud]
-links: [cwp-657c, cwp-9w2u, cwp-v9kp, cwp-la1v]
+links: [cwp-huea, cwp-9w2u, cwp-v9kp, cwp-la1v]
 created: 2026-12-26T06:02:08Z
 type: feature
 priority: 2
@@ -43,12 +43,13 @@ A later report can revise the boundaries of the interruption.
 
 ## Design & Guardrails
 
-- Use existing factors first. A downstream model proposal enters only at
-  a declared edit boundary (cwp-mm2t), without retroactive credit.
-  Inventing processes, clocks or abstractions is outside this task.
-- New factor or rule family and Learnable or checkpoint feature. Check
-  host/JIT, flooding/scheduled, single/vmap where supported and current/legacy
-  restore. See cwp-657c for reset semantics.
+- Pre-code check: before coding, record in `tk` the smallest IR/Arena/Engine
+  extension that passes the oracle and what code gets unified or deleted (`none`
+  with evidence). Use existing factors first; downstream proposals enter only
+  at `cwp-mm2t` edit boundaries with zero retroactive credit.
+- New factor or rule family and Learnable or checkpoint feature (`AGENTS.md`
+  standing surfaces; see `cwp-huea` for reset semantics). Inventing processes,
+  clocks or abstractions is outside this task.
 
 ## Notes
 

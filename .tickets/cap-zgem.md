@@ -43,6 +43,9 @@ A negative research result closes or rescopes this work without promotion.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Architecture rows Derived component coordinate, New IR field and Learnable
   or checkpoint feature. Audit validation, hash, compiler, runtime, readouts,
   schemas and Studio visibility together. Arena remains reconstructible.

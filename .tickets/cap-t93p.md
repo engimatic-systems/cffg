@@ -36,6 +36,10 @@ is due. A longer commitment must still allow new evidence and fast control.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
+- Share one binary termination-gate schema with cff-7i74 ahead of cwp-7sud (zero throwaway counter class).
 - Extend the cap-ttwq phase transition once. Run a controlled Engine model
   outside Hierarchy and check a dense reference. Both rolling families
   share the event logic. cff-7i74 owns observed endings and cwp-7sud

@@ -42,11 +42,8 @@ git pull --ff-only origin "$BASE_BRANCH"
    without asking permission on routine steps.
 
 5. **GitHub access: use authenticated `gh` for this private repository.** The
-   official GitHub skill's app connector currently returns `404 Not Found` for
-   `engimatic-systems/cffg` on both reads and writes, including PR lookup and
-   creation. When a skill requires connector-first access, make that call once;
-   after this known repository-specific 404, do not retry it or infer that the
-   repository is absent. Fall back immediately to `gh`.
+   GitHub app connector returns `404` for `engimatic-systems/cffg`; if a skill
+   requires connector-first access, try once and fall back immediately to `gh`.
 
 6. **Side research goes to sub-agents.** Delegate background reading under
    **Sub-agent research protocol** below. Do not read whole papers into the
@@ -55,15 +52,18 @@ git pull --ff-only origin "$BASE_BRANCH"
 7. **De-weight development costs.** When making technical decisions, do not give much weight to development cost and give more weight to quality, simplicity, correctness, scalability, and long-term maintainability.
 
 ## Coding style
-- The code should be idiomatic
-- Code should be self-explanatory. prefer code readability over comments
-- Comments should be short, to the point
-- Comments shouldn't include ticket numbers
-- Comments shouldn't include made up words and phrases not in the english dictionary, math, or science
-- New files shouldn't extend over 1000 lines of code (excluding comments and whitespaces)
-- Think twice before adding code to files where the number of lines in a file already surpass 700
-- Unit tests are nice, but don't write tests just for the sake of writing tests
-- If you need to stuff multiple features or related changes into a PR, organize them into separate commits
+- Write idiomatic, self-explanatory code; prefer readability over comments.
+- Keep comments short and to the point—never include ticket numbers or made-up words outside standard English, math, or science.
+- Keep new files `<= 1000` lines of code (excluding comments/whitespace); think twice before growing files already over `700` lines.
+- Don't write tests merely for the sake of writing tests.
+- **No ticket-shaped code in `src/cffg/`.** Keep ticket-specific toy scenarios, fixture names, and harness glue strictly in `tests/`. Reject any PR that embeds a ticket scenario in `src/cffg/` or adds a one-ticket wrapper class instead of extending an existing primitive (a renamed fixture is still a fixture).
+
+## PR writing
+- **Subtraction & modularity check:** every feature or refactor PR states:
+  1. Which existing layer (`core`, `kernels`, `compiler`, `vm`, `agents`, `goals`, `viz`) absorbs the change and why no new parallel runtime or duplicate wrapper is needed.
+  2. Net LOC delta (additions minus deletions) in core `src/cffg/` against the **100k–120k LOC soft ceiling**—reporting file moves separately from deletions so relocation cannot masquerade as deletion—plus what existing code was unified or deleted.
+  3. Applicable `docs/architecture/README.md` change-path row, duplicated execution surfaces checked, and validation commands run.
+- Organize multi-feature or refactor-plus-behavior PRs into separate atomic commits.
 
 
 ## Session protocol (context hygiene)
@@ -82,58 +82,35 @@ This project will span many context windows. The rule that makes that survivable
 - If a word seems overloaded, add one line to the current `tk` handoff.
   `OVERLOAD? <term> — <sense A @ site> vs <sense B @ site> — here <meaning>`
   Review with `rg -F 'OVERLOAD?' .tickets/`. No rename required. See [time terms](docs/architecture/time.md).
-- **Before implementation**: check `docs/NORTH_STAR.md`; the ticket handoff names
-  the applicable row in the `docs/architecture/README.md` change-path index and
-  lists each duplicated execution surface affected (`N/A` where inapplicable).
-- **During implementation**, run focused test files as often as useful for the
-  changed component. After a failing case passes, run a targeted suite of
-  related cases when useful to check the fix and nearby behavior.
-- **Final validation for code outside the isolated-tooling exception below**
-  requires one passing `uv run python tools/dashboard.py --run-suite` after
-  the final code change. It runs the full `not slow` selection, records wall
-  time and refreshes `~/agent-share/cffg-tests.html`. Add new test files to
-  `EPIC_FILES`. The dashboard uses four pytest workers with whole-file
-  scheduling on Apple silicon Macs reporting at least 12 logical CPUs and
-  64 GiB of RAM. It defaults to serial execution elsewhere or when the host
-  size is unknown. Add `--workers 1` for the serial reference.
-  Both modes require successful process exit and complete results for every
-  selected test. A failed worker or incomplete collection fails the gate.
-- **Local JAX cache.** Dashboard runs share a private 2 GiB compilation cache
-  across trusted worktrees. Every selected test still executes. Use
-  `--no-jax-cache` for untrusted checkouts or to diagnose compilation issues.
-  See [cache settings](docs/architecture/tooling-and-studio.md#dashboard-compilation-cache).
-- **Wait for the suite process to exit.** Before launch, read only
-  `latest.wall_seconds` and `suggested_wait_seconds` in
-  `tools/test-suite-runtimes.json`. Announce the launch and wait budget once,
-  then wait quietly on the process completion event. Use the suggested duration
-  as timeout headroom. Read the result as soon as the process exits. If a wait
-  times out while the process is running, continue waiting on the same run.
-  Skip periodic status messages and polling of the process, logs or dashboard.
-- **Reuse a passing result at the same head** when opening or updating a PR.
-  If a complete passing short suite already produced a JUnit report, refresh
-  the dashboard with `uv run python tools/dashboard.py --junitxml /tmp/cffg-tests.xml`
-  using that report's path. A later code change requiring the gate gets a
-  fresh final run.
-- **Isolated tooling changes** use focused tests and changed-artifact checks
-  instead of the full short suite. Examples include runtime-history storage,
-  developer reports, and formatting helpers. Record the isolation rationale,
-  commands, and results in the ticket and PR. Being under `tools/` is not enough:
-  changes affecting engine/model/numerical/serialization behavior, shared
-  dependencies, test discovery/selection/execution, or pass/fail interpretation
-  still require the full gate. If isolation is uncertain, use the full gate.
-  Validate after the final relevant edit; never publish focused results as if
-  they were a fresh full-suite result.
-- **Short-suite time target.** Aim for an end-to-end wall time under 600 seconds
-  on the qualified host. Assess the target using a measured, complete dashboard
-  run. If it misses, use per-test timings to address the cost while preserving
-  required correctness and numerical robustness coverage. Report estimates
-  separately and consult Cooper before trading coverage for speed.
-- **Slow tests are opt-in.** Mark long behavioral, multi-trial, and globalization
-  regressions with `@pytest.mark.slow`; pytest excludes them by default. Run
-  them explicitly with `uv run pytest -m slow` only when the changed behavior
-  needs that validation. They are not part of the default PR gate.
-- **Ticket- and documentation-only changes** do not require the short test suite.
-  Validate changed artifacts with `uv run python tools/check_docs.py`,
+- **Before implementation**: check `docs/NORTH_STAR.md`; name the applicable
+  `docs/architecture/README.md` change-path row and affected duplicated
+  execution surfaces (`N/A` where inapplicable) in the ticket handoff. For Wave
+  1.5–4 features, also record a **pre-code design check**: the smallest
+  extension to existing IR/Arena/Engine primitives that passes the oracle and
+  what existing code gets unified or deleted (`none` allowed with evidence).
+- **During implementation**, run focused tests as often as useful, then a
+  targeted suite of related cases after a failing case passes.
+- **Final validation (outside the isolated-tooling exception)** requires one
+  passing `uv run python tools/dashboard.py --run-suite` after the final code
+  change (`not slow`, updates `~/agent-share/cffg-tests.html`; add new test
+  files to `EPIC_FILES`; `--workers 1` for serial reference; `--no-jax-cache`
+  for untrusted checkouts or cache diagnosis; see
+  [tooling-and-studio.md](docs/architecture/tooling-and-studio.md#dashboard-compilation-cache)).
+  Both modes require clean exit and complete collection/results. Aim for `< 600s`
+  wall time on the qualified host; consult Cooper before trading coverage for speed.
+- **Wait quietly for the suite:** read only `latest.wall_seconds` and
+  `suggested_wait_seconds` in `tools/test-suite-runtimes.json`, announce launch
+  and wait budget once, then wait on process completion (continue waiting if a
+  wait times out; no periodic polling). Reuse a passing result at the same head
+  via `--junitxml /tmp/cffg-tests.xml` when opening/updating a PR.
+- **Isolated tooling changes** (e.g. runtime history, reports, formatters) use
+  focused tests + changed-artifact checks with rationale recorded in ticket/PR;
+  any change affecting engine/model/numerical/serialization behavior, shared
+  deps, test selection/execution, or pass/fail status requires the full gate.
+  Never publish focused results as a full-suite run.
+- **Slow tests** (`@pytest.mark.slow`) are opt-in (`uv run pytest -m slow`),
+  excluded from the default PR gate.
+- **Ticket- and doc-only changes** validate with `uv run python tools/check_docs.py`,
   `uv run pytest tests/test_hygiene.py tests/test_readme.py`, `tk dep cycle`, and
   `git diff --check`.
 - **End of session**: leave `main` green and the tree clean. Update the ticket
@@ -173,25 +150,10 @@ This project will span many context windows. The rule that makes that survivable
     applicable `docs/architecture/README.md` change-path row plus duplicated
     execution surfaces (`N/A` where checked and inapplicable).
 - A roadmap-refinement change includes a compact ASCII dependency tree in its
-  ticket note or PR description. State the arrow direction and show the ready
-  roots, parallel work, immediate blockers, and downstream roadmap
-  feature/epic. For example:
-
-  ```text
-  Legend: prerequisite --> dependent
-
-  [x] foundation
-        |
-        +--> [ ] interface (ready)
-                  |
-                  +--> [ ] feature
-                            |
-                            +--> [ ] roadmap epic
-  ```
-
-  Build the explanation from `tk dep tree --full`, `tk ready`, and `tk blocked`,
-  then run `tk dep cycle`. The `tk` dependency records remain the source of
-  truth; the ASCII tree is their human-readable companion.
+  ticket note or PR description (`prerequisite --> dependent`, e.g.
+  `[x] foundation --> [ ] interface (ready) --> [ ] feature --> [ ] epic`),
+  built from `tk dep tree --full`, `tk ready`, and `tk blocked`, verified with
+  `tk dep cycle`. The `tk` dependency records remain the source of truth.
 
 ### Sub-agent research protocol
 
@@ -241,14 +203,9 @@ Sanctioned documentation layout (enforced by `tools/check_docs.py` and `tests/te
 
 ## HTML reports
 
-If and only if the user requests a report, save it as an HTML document in a
-subfolder of `~/agent-share/`, such as `~/agent-share/<report-name>/index.html`.
-
-- Give each report a unique colored favicon so its browser tab is easy to spot.
-- Make each finding, ticket candidate, paper lead, or other substantive item a
-  separate record with consistent field names so scripts can parse and query
-  entries directly. For example, embed a JSON array of objects in a
-  `<script type="application/json">` element.
+If and only if the user requests a report, save it under `~/agent-share/<name>/index.html`
+with a unique colored favicon and a machine-readable JSON array of finding/item
+records in a `<script type="application/json">` element.
 
 ## Technical invariants
 

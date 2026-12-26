@@ -35,6 +35,9 @@ learned component births.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - New IR field and Learnable or checkpoint feature. Extend plates, bindings,
   ledger, estimator and checkpoint identity. Check host/JIT,
   flooding/scheduled, single/vmap and current/legacy restoration.

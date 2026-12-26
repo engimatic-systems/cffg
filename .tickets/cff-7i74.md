@@ -42,15 +42,15 @@ time out. The learner needs one unambiguous record of what ended and why.
 
 ## Design & Guardrails
 
-- Use cap-ttwq with D16 and Hierarchy as references. Aelfrice supplies
-  domain events. cwp-7sud handles unobserved endings. cff-464o handles
-  external suspend and resume.
+- Pre-code check: before coding, record in `tk` the smallest IR/Arena/Engine
+  extension that passes the oracle and what code gets unified or deleted (`none`
+  with evidence). Share one binary termination-gate schema with `cap-t93p`
+  ahead of `cwp-7sud` (deterministic expiry carries zero survival evidence).
+- Use one `cap-ttwq` transition for controlled Engine templates, rolling
+  agents and the dense `Hierarchy` oracle (`cwp-t43s` extends to sparse
+  control; Aelfrice supplies domain events; `cff-464o` handles suspend/resume).
 - New IR field, Runtime numerical or status invariant and Learnable or
-  checkpoint feature. Verify host/JIT, flooding/scheduled on the oracle,
-  current/legacy checkpoints and single/vmap on batched Engine paths.
-- Use one cap-ttwq transition for controlled Engine templates, both
-  rolling families and the dense Hierarchy oracle. Run the same end
-  trace off the dense path. cwp-t43s extends it to sparse control.
+  checkpoint feature (`AGENTS.md` standing surfaces).
 
 ## Notes
 

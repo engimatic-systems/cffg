@@ -37,6 +37,9 @@ costly solver. Measure what must change and what can lawfully be reused.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Runtime numerical or status invariant. Check host/JIT, flooding/scheduled,
   single/vmap when applicable and current/legacy reconstruction. Use compiled
   topology and ScheduleProgram.

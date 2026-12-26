@@ -5,9 +5,9 @@ deps: [cff-y8xx]
 links: []
 created: 2026-12-23T20:55:21Z
 type: feature
-priority: 2
+priority: 3
 assignee: coopwilliams
-tags: [causality, wave3]
+tags: [causality, wave3, parked]
 ---
 # Distinguish conditioning from interventions and same-unit counterfactuals
 
@@ -41,3 +41,7 @@ from what changing its generating mechanism would do.
 **2026-12-23T20:55:22Z**
 
 When is a fork causal? Only the declared mechanism and noise coupling justify the two stronger claims. See Pearl pp. 3–4 (https://ftp.cs.ucla.edu/pub/stat_ser/r484.pdf). High confidence in the binary witness, scope of a general interface remains open.
+
+**2026-12-26T08:00:00Z**
+
+Parked (P3 / Deferred Cordon) during roadmap hygiene pruning (zero active dependents). Reopen after cff-y8xx (immutable branch forking) ships and a concrete counterfactual task needs causal surgery IR.

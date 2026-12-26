@@ -40,6 +40,9 @@ its use as a preference.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Runtime numerical or status invariant. Use existing public goal lowering.
   Test host/JIT, single/vmap, flooding/scheduled through model predictions and
   bundle replay. Current/legacy state changes N/A.

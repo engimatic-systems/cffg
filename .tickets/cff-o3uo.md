@@ -1,6 +1,6 @@
 ---
 id: cff-o3uo
-status: open
+status: closed
 deps: []
 links: [cff-ljbz]
 created: 2026-12-21T22:34:00Z
@@ -39,3 +39,9 @@ eliminates stale prose and prevents future list drift across `cff-r864` and
 - Documentation-only cleanup; no changes to `src/cffg/__init__.py` exports.
 - Change-path row: `N/A` (architecture doc accuracy).
 - Duplicated execution surfaces: `N/A`.
+
+## Notes
+
+**2026-12-26T07:57:32Z**
+
+Absorbed into cwp-wath (layered subpackage organization and slimmed modeler facade).

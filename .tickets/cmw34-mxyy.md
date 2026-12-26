@@ -23,6 +23,9 @@ The native interval engine solves piecewise-constant interval forests, binds cel
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Dispatch through the interval engine's public state/readout/resource contracts across general acyclic interval forests (arbitrary coordinate counts and cell partitions)—do not hardcode to a single 1D wave fixture.
 - Architecture change-path rows: **Studio model editing & experiments** and **Runtime numerical or status invariant** (`src/cffg/studio/worker.py`, `src/cffg/studio/server.py`, `src/cffg/estimate.py` / `src/cffg/resource_analysis.py`, `tests/test_studio.py`, `tests/test_interval_forest.py`).
 - Duplicated execution surfaces: `host/JIT` parity between direct Python `IntervalEngine` calls and Studio's isolated worker subprocess; `flooding/scheduled`, `single-instance/vmap`, and `current/legacy checkpoint` are `N/A` (bundle import/export is already qualified).

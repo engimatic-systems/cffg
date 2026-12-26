@@ -1,6 +1,6 @@
 ---
 id: cff-wnp0
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-21T22:34:00Z
@@ -41,3 +41,9 @@ accept fixed point component arrays `(m, W)` only (`docs/LIMITATIONS.md`
   `cff-toie` if `D05` is edited concurrently.
 - Change-path row: `N/A` (derivation scope labeling).
 - Duplicated execution surfaces: `N/A`.
+
+## Notes
+
+**2026-12-26T07:57:32Z**
+
+Consolidated into cff-2hf1 (single P3 doc and gate hygiene sweep).

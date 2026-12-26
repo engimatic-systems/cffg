@@ -46,6 +46,9 @@ controllers from safely reusing amortized or previous-tick message proposals.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - `docs/architecture/README.md` **Runtime numerical or status invariant** and
   **Learnable or checkpoint feature** (`amortization.py`, `engine.py`,
   `gaussian_agent.py`, `run_results.py`). Never bypass stationarity checks or

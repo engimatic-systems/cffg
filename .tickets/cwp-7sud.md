@@ -33,6 +33,9 @@ nobody observed whether the option finished.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - New factor or rule family and Learnable or checkpoint feature. Use the D16
   boundary, host/JIT, flooding/scheduled reference and current/legacy
   restoration. Single/vmap N/A for host Hierarchy.

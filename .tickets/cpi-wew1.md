@@ -23,6 +23,9 @@ tags: [reduce-limitations]
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Operate on arbitrary valid factored `Template` topologies rather than hardcoding a specific 2-variable or HMM layout, and reuse warmed `Engine` / `Colony` executables across tree branches without triggering per-node XLA recompilations. Discrete counting/elimination checks may certify positive physical observation-branch reachability, but cannot replace `D17`'s causal intervention order, expected negative-log preference scoring, action search, or distinct reachable histories with a single weighted partition sum.
 - Architecture change-path row: **Runtime numerical or status invariant** (`src/cffg/contingent_search.py`, `src/cffg/contingent.py`, `src/cffg/models/contingent.py`, `tests/test_contingent_search.py`, `docs/architecture/runtime-and-agents.md`, `docs/derivations/D17-contingent-policy-trees.md`).
 - Duplicated execution surfaces: `host/JIT` and `single-instance/vmap` (`Colony` batched branch evaluations, if used) must agree with sequential `Engine` solves; `flooding/scheduled` applies to each underlying branch solve; `current/legacy checkpoint` is `N/A`.

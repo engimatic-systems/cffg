@@ -32,6 +32,9 @@ output is itself learned. Their commit clocks must stay separate.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Learnable or checkpoint feature and Runtime numerical or status invariant.
   Exercise goals/lowering, agent, learn plans and bundles across host/JIT,
   flooding/scheduled, single/vmap with three permuted members and

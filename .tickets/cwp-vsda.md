@@ -1,7 +1,7 @@
 ---
 id: cwp-vsda
 status: open
-deps: [cap-d9ci, cff-831g, cwp-h6o0, cwp-rvqi, cwp-f4cu]
+deps: [cap-d9ci, cff-831g, cwp-h6o0, cwp-rvqi, cwp-f4cu, cwp-4tox]
 links: []
 created: 2026-12-24T18:47:21Z
 type: epic

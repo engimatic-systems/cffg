@@ -1,6 +1,6 @@
 ---
 id: cwp-657c
-status: open
+status: closed
 deps: []
 links: [cap-toqt, cwp-wgcm]
 created: 2026-12-23T21:00:28Z
@@ -49,3 +49,7 @@ variable must not amount to observing its previous value.
 **2026-12-23T21:00:29Z**
 
 Is per-session dynamics a new rule? For a fixed half-life, no. Settles & Meeder Eq. 1 (https://aclanthology.org/P16-1174/) motivates the decay. The absorbing transition, independent reset and composition example are modeling choices verified by multiplication. High confidence for the stated discrete case.
+
+**2026-12-26T07:57:32Z**
+
+Folded into cwp-huea as a static-graph gap-and-reset recipe (no new engine rule required).

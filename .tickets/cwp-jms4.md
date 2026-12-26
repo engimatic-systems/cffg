@@ -33,6 +33,10 @@ observation to a controller before it has been received.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
+- Reuse cpi-wew1 factored branch-support search directly (zero duplicate search implementation).
 - Runtime numerical or status invariant. Use contingent_search, Colony and
   existing preference rules. Host/JIT, flooding/scheduled on eligible graphs,
   single/vmap and current/legacy restart.

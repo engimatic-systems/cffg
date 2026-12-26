@@ -39,12 +39,12 @@ own parent, the smallest bidirectional case.
 
 ## Design & Guardrails
 
-- New factor or rule family and Runtime numerical or status invariant. Use
-  existing constraints, composites and ledger. Exercise host/JIT,
-  flooding/scheduled, single/vmap and bundle reconstruction. Current/legacy
-  checkpoint change N/A for a stateless rule.
-- No domain-specific goal type. Leave general interior substitution to
-  cff-toie.
+- Pre-code check: before coding, record in `tk` the smallest IR/Arena/Engine
+  extension that passes the oracle and what code gets unified or deleted (`none`
+  with evidence). Share the interior `P_SUBSTITUTION` composite hook with
+  `cff-toie` (no one-ticket `FacingPairPlan`, no new goal type).
+- New factor or rule family and Runtime numerical or status invariant
+  (`AGENTS.md` standing surfaces; `current/legacy checkpoint` N/A).
 
 ## Notes
 

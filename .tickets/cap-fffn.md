@@ -39,6 +39,9 @@ Learn at two rates without counting an unobserved destination as a label.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Extend D16, Hierarchy and Learnables independently of planning. cff-03s5
   owns coupling. No duplicate learner or slow prior as evidence.
 - Learnable or checkpoint feature and Runtime numerical or status invariant.
