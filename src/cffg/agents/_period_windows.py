@@ -6,13 +6,13 @@ import json
 
 import numpy as np
 
-from cffg.agents import hierarchy_io
+from cffg.agents import _period_checkpoint
 from cffg.agents._agent_checkpoint import (
     _read_snapshot, _restore_feedback, _restore_proposal, _restore_rng, _seal_proposal,
 )
 from cffg.agents._rolling import _synchronized
 from cffg.agents.agent import RollingAgent
-from cffg.agents.hierarchy import PeriodFilter, _count
+from cffg.agents._period import PeriodFilter, _count
 from cffg.core.phases import Rate
 from cffg.kernels.neural_artifacts import write_snapshot
 from cffg.vm.engine import Engine
@@ -109,12 +109,13 @@ class _PeriodWindows(RollingAgent):
         if baseline is not None:
             raise ValueError("a goal episode preserves the physical joint and period")
         cursor = self.cursor.reset()
-        self._period.finish_episode()
+        if self._period._goals is not None:
+            self._period._goals.finish()
         self._period._state = replace(self._period._state, cursor=cursor)
         return self._belief_result()
 
     def _save(self, path):
-        data = hierarchy_io.checkpoint(self._period)
+        data = _period_checkpoint.checkpoint(self._period)
         data.update({
             "rolling:request": np.asarray(json.dumps(self._request)),
             "rolling:energy": np.asarray(json.dumps(self.filter_energy, allow_nan=False)),
@@ -137,7 +138,7 @@ class _PeriodWindows(RollingAgent):
         period = copy(self._period)
         period._goals = copy(period._goals)
         fields.add("rolling:proposal")
-        hierarchy_io.restore(period, {k: v for k, v in data.items() if k not in fields}, rolling=True)
+        _period_checkpoint.restore(period, {k: v for k, v in data.items() if k not in fields}, rolling=True)
         if bool(period.child_ticks) != (energy is not None):
             raise ValueError("inconsistent two-rate filter energy")
         pending = _restore_proposal(self, data, period.cursor, request)

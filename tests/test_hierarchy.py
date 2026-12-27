@@ -167,7 +167,7 @@ def test_declaration_rejects_unsupported_semantics_and_invalid_inputs():
 
 
 def test_child_failure_gates_parent_and_nonfinite_joint_never_commits(monkeypatch):
-    import cffg.agents.hierarchy as module
+    import cffg.agents._period as module
 
     h = Hierarchy.from_tables(*tables(), thickness=1)
     original_child, original_parent = module.child_message, module.parent_message
