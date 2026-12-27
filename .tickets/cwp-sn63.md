@@ -1,6 +1,6 @@
 ---
 id: cwp-sn63
-status: in_progress
+status: closed
 deps: []
 links: [cwp-9w2u]
 created: 2026-12-23T20:50:50Z
@@ -55,3 +55,8 @@ When is an update earned? A rollover predicts T(r′|r)q(r) before new evidence.
 
 Pre-code design check — Runtime numerical or status invariant and Learnable or checkpoint feature. Extend D16, testing its own child_message/parent_message reverse conditionals on applied kernels against exhaustive independent paths and a cold build_rollout, including auto/flood, eager/JIT, exact zeros, f32/f64, conflicting and missing cues and 100× ticks. No IR/Arena/Engine changes or second runtime. Single/vmap and current/legacy N/A to this derivation. Leave Hierarchy diagnostic accumulators unchanged and persistence to cap-fffn.
 Research — How does endpoint credit cross a slow prediction? Retain the fast coordinate through reverse rollover and test informativeness per owner before pooling. hierarchy_kernel.rollover and hierarchy.parent_statistics show prediction loses that conditional. Compare native tm axes [dest,source,action] as in test_b_learning plus the seven terms separately. Learnables._update and vm/ticks.stage_learning fold contributions before publication, so unresolved events need separate ownership, never an ordinary deferred count. High confidence from the three local probes and direct inspection. Fractional Beta projection underestimates the next two-success probability by 3/400.
+
+**2026-12-27T10:00:04Z**
+
+D16 now derives the conditional count recursion and applied-action law, separates filtered, smoothed and committed quantities and quantifies cutoff and Beta projection error. The one-tick cutoff misses a .4 change when an exact-copy cue is delayed one more tick. Frozen diagnostic summaries remained constant size through 200 ticks. A changing source posterior can leave the destination score exactly zero. Keep the fast coordinate through rollover. cap-fffn implements earned publication.
+37 focused tests passed (eager/JIT, explicit native two-pass/flood and exhaustive, f32/f64, missing, source-only, impossible). uv run python tools/dashboard.py --run-suite 4080 passed in 350s. No production changes.
