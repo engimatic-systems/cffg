@@ -205,7 +205,7 @@ performance experiment under the four-tool rule, including synthetic tasks.
 | Ticket | Scope | Status |
 |---|---|---|
 | `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cap-d9ci`, `cwp-8nyk`, `cff-831g` |
-| `cwp-e76h` | Freeze `Hierarchy` as compact D16 oracle and retire duplicated two-rate agent plumbing | 🚧 After `cwp-723z`, `cap-ttwq`, `cff-03s5` |
+| `cwp-e76h` | Freeze `Hierarchy` as compact D16 oracle and retire duplicated two-rate agent plumbing | 🚧 After rolling unification and live goal coupling |
 | `cmw34-mxyy` | Studio support for exact interval observations (`interval_*`) and resource profiling views | 🚧 Ready |
 | `cff-26gs` | Bring cold-cache first-run `tools/dashboard.py --run-suite` wall time under 600 seconds | 🚧 Ready |
 | `chgr-jy7r`, `chgr-vm5m` | Research: long-horizon planning with action-dependent learned dynamics (`chgr-jy7r`) and cavity-tilted distinct-subspace mixtures (`chgr-vm5m`) | 🚧 Ready |

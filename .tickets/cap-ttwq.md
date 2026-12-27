@@ -1,6 +1,6 @@
 ---
 id: cap-ttwq
-status: in_progress
+status: closed
 deps: [cap-toqt]
 links: []
 created: 2026-12-23T20:09:47Z
@@ -64,3 +64,8 @@ Which hybrid-aif idea transfers? At 1ec05fb8, composition/runner.py holds a slow
 
 Pre-code design check — New IR field / Runtime numerical or status invariant. Extend ClockSpec and TickCursor with periodic phases, buffered input ownership and held output state. Engine.run_tick binds only due work, coalesces coupled inference in the existing solver and publishes readouts and pooled learning once. Reuse this transition for rolling holds and the D16 period boundary. No alternative numerical scheduler or parallel world runtime.
 Probes — vm/schedule_program._restricted_sweep cannot certify arbitrary subsets. Keep coupled likelihood and signed FE owners in one solve, skip wholly idle solves. vm/learn.accumulate pools sources per posterior and agents/colony.accumulate demonstrates staged publication. Move reusable observation ownership below agents and retain deferred updates against frozen parameters. High confidence from the two source traces. Validate serialized and scoped declarations, both agent families, current/legacy recovery, auto/flood, host/JIT solves and independent vmap members. Check sparse zeros, vacuous, missing, repeated, interrupted, zero-time, dual-precision and scaled schedules.
+
+**2026-12-27T08:52:26Z**
+
+Implemented component rates, source buffering, categorical readouts, held commands, interrupts and deferred learning. Co-firing work uses one certified graph solve. No arbitrary masking of solver stages. Rolling and D16 observations remain single-use. Next cap-t93p derives the renewal boundary from the applied option.
+201 focused tests plus 2 explicit slow cases. 200 live ticks, 4/40 components, one Engine/program each, build plus warm 0.90/1.71 s, 0.57/1.02 ms per subsequent tick, peak sampled state arrays + serialized cursor 2,282/17,714 bytes. Full dashboard 3,997 passed in 339s, exit 0. Docs, DAG, whitespace checked.
