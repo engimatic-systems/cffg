@@ -291,7 +291,7 @@ def test_public_update_and_save_observe_one_committed_boundary(tmp_path, monkeyp
 
 
 def test_replace_failure_preserves_destination_and_removes_sibling(tmp_path, monkeypatch):
-    import cffg.vm.bundle as bundle
+    import os
 
     template, arrays, learning = _learner()
     path = tmp_path / "state.cffgz"
@@ -300,7 +300,7 @@ def test_replace_failure_preserves_destination_and_removes_sibling(tmp_path, mon
     def fail(*args):
         raise OSError("simulated replace failure")
 
-    monkeypatch.setattr(bundle.os, "replace", fail)
+    monkeypatch.setattr(os, "replace", fail)
     with pytest.raises(OSError, match="simulated"):
         save_bundle(path, template, arrays, learnables=learning)
     assert path.read_bytes() == b"existing"
