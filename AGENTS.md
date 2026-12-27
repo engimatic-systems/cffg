@@ -182,6 +182,8 @@ Sanctioned documentation layout (enforced by `tools/check_docs.py` and `tests/te
   `docs/architecture/README.md`), `docs/derivations/*.md` (<=600 lines, indexed in
   `docs/derivations/README.md`), `notes/benchmarks/*.md` (empirical/timing receipts),
   and `docs/todo-notes/*.md` (future-only notes naming a `tk` ticket; delete on landing).
+- **Archive cordon:** Ignore `notes/archive/` and any `archive/` directory during
+  round-robin reviews and normal implementation unless explicitly cited.
 - **Scannability rules (no prose walls):**
   1. Use Markdown tables for any comparison or list of >=3 modes, limits, or rules.
   2. Cap paragraphs in `README.md`, `CAPABILITIES.md`, `LIMITATIONS.md`, and
