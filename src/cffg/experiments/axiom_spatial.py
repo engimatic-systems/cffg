@@ -60,7 +60,8 @@ def _infer_positions(terms, weights, prior, previous, *, keep_empty=True):
     mass = weights.sum(axis=0)
     center_error = _dot("nk,nko->ko", weights, residual)
     gradient = _dot("ko,koi->ki", center_error, slope_tau) - mass[:, None] * cov_derivative
-    # AXIOM adds a scalar to every precision entry in its position message.
+    # The released model couples axes by 1e-8 * 11ᵀ in every dtype.
+    # Centering the quadratic at the prior mean also shifts the gradient.
     coupling = jnp.asarray(1e-8, prior.mean.dtype)
     precision = inv_prior + mass[:, None, None] * curvature + coupling
     gradient -= coupling * prior.mean.sum(axis=1, keepdims=True)

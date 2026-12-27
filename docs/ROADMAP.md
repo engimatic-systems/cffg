@@ -51,9 +51,9 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 | `cwp-ga0j` | **Padded solver parity** | Compare active and reserved dimensions in trust-region stopping and host handoff | Ready to probe |
 | `cpr-k1ou` | **VMP Support vs. Infeasibility** | Separates variational `MEAN_FIELD` log-zero trajectory collapse from proven impossible evidence in `Engine.run` | 🚧 Ready |
 | `cff-sq28` | **Functional `mu3` Checkpoint Diagnostics** | Persists and validates optional `FailureDiagnostic` across `RollingAgent` functional-`mu3` checkpoint restarts | 🚧 Ready |
-| `cff-5xmr` | **Categorical Tail Ledger & AXIOM Coupling** | Removes literal `1e-12` categorical energy/entropy cutoff and verifies dual-dtype `1e-8` AXIOM spatial coupling | 🚧 Ready |
-| `cff-va5z` | **In-Graph Dirichlet `equality` Tying (`D06a`)** | Compiles one `dirichlet` prior wired through `equality` trees across $N$ `MEAN_FIELD` likelihoods | 🚧 Blocked on `cff-5xmr` |
-| `cff-r864` | **`NORTH_STAR` Scope Firewall Extraction** | Relocates AXIOM RGB tracking, all `src/cffg/experiments/`, `structure_fragments`, `benchmarks/`, and `CorridorEnv` out of `src/cffg/` | 🚧 Blocked on `cff-5xmr` |
+| `cff-5xmr` | **Categorical Tail Ledger & AXIOM Coupling** | Removes literal `1e-12` categorical energy/entropy cutoff and verifies dual-dtype `1e-8` AXIOM spatial coupling | ✅ Implemented |
+| `cff-va5z` | **In-Graph Dirichlet `equality` Tying (`D06a`)** | Compiles one `dirichlet` prior wired through `equality` trees across $N$ `MEAN_FIELD` likelihoods | 🚧 Ready |
+| `cff-r864` | **`NORTH_STAR` Scope Firewall Extraction** | Relocates AXIOM RGB tracking, all `src/cffg/experiments/`, `structure_fragments`, `benchmarks/`, and `CorridorEnv` out of `src/cffg/` | 🚧 Ready |
 | `cwp-f7sb` | **Dead `tools/` Pruning & Hygiene** | Deletes ~25k–30k LOC of unreferenced historical scripts in `tools/`, keeping active dev/CI/Studio tooling | 🚧 Ready |
 | `cwp-wath` | **6 Layered `src/cffg/` Subpackages & Facade** | Organizes 165 flat modules into acyclic layers (`core`→`kernels`→`compiler`→`vm`→`agents` + side packages), fixes `core` leaks, enforces AST import DAG, slims `cffg.__all__` | 🚧 Blocked on `cff-r864` |
 | `cff-31nw` | **Dirac Delta `δ` Bead Glyph** | Replaces partial-derivative `∂` (`U+2202`) with `δ` (`U+03B4`) in `cffg.viz`, canonical SVGs, and docs | 🚧 Ready |

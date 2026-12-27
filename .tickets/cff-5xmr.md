@@ -1,6 +1,6 @@
 ---
 id: cff-5xmr
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-21T19:03:37Z
@@ -61,3 +61,9 @@ dtype-dependent epsilon guard.
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`
   (including `Colony` sparse `indexed_transition`), and `single-instance/vmap`;
   `current/legacy checkpoint` is `N/A`.
+
+## Notes
+
+**2026-12-27T05:52:24Z**
+
+Pre-code design check — Runtime numerical or status invariant. Keep the existing categorical natural family as the only owner of support-aware entropy and energy. Remove the cutoff parameter, per-caller overrides and indexed cutoff replay check. Preserve independent indexed range guards and the AXIOM rank-one coefficient. No new IR, Arena, Engine or runtime. Check host/JIT, flooding/scheduled and single/vmap (dense and indexed Colony), checkpoint N/A. Test exact zeros and vacuous inputs, tails through 1e-20 at 100× batch/cardinality in both dtypes, and tree evidence.

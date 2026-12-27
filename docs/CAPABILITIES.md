@@ -8,7 +8,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 
 | Capability / Domain | `Engine` | `RollingAgent` | `Learnables` | `Goals` (BFE / GFE) | `Colony` | `Studio` | Free-Energy Semantics |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|---|
-| **Discrete tabular & factored** | ✅ | ✅ explicit coupled boundaries | ✅ Dirichlet, including live reset-prior rewind | ✅ BFE + Fig. 5 GFE | ✅ BP / 〰️ GFE, atomic retry | ✅ Run and Profile share DELTA policy, Trace stays soft | Exact $-\log p(y)$ on trees; Bethe / GFE on loops |
+| **Discrete tabular & factored** | ✅ | ✅ explicit coupled boundaries | ✅ Dirichlet, including live reset-prior rewind | ✅ BFE + Fig. 5 GFE | ✅ BP / 〰️ GFE, atomic retry | ✅ Run and Profile share DELTA policy, Trace stays soft | Exact $-\log p(y)$ on trees, Bethe / GFE on loops. Dense and indexed ledgers retain positive categorical tails. |
 | **Multi-parent discrete (`noisy_max`, `additive_logit`)** | ✅ | ✅ | 🚧 fixed blobs | ✅ BFE / 🚧 GFE (`cff-dft8`) | ✅ | ✅ | `noisy_max` exact on trees; `additive_logit` Hölder upper bound ([D19](derivations/D19-multiparent-categorical.md)) |
 | **Discrete CSP & MAP (`semiring="max"`)** | ✅ | ⛔ | ⛔ | ✅ BFE / MAP | ✅ sum-product | ✅ sum-product | Exact tree $-\log Z$, certified joint max-product forest assignments in Engine, persistent CSP evidence. |
 | **Contingent policy trees** | ✅ (`ContingentPlanner`; 🚧 factored `cpi-wew1`) | 〰️ lookup / replan | ⛔ | ✅ expected loss | ⛔ | 🚧 (`cff-1710`) | Exact causal policy-tree preference loss ([D17](derivations/D17-contingent-policy-trees.md)) |
