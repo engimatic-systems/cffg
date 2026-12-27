@@ -1,6 +1,6 @@
 ---
 id: cwp-e76h
-status: open
+status: in_progress
 deps: [cwp-723z, cap-ttwq, cff-03s5]
 links: [cff-464o, cff-1xig, cff-r864]
 created: 2026-12-26T07:57:06Z
@@ -45,3 +45,11 @@ area without losing exact verification.
 - Change-path row: **Learnable or checkpoint feature**. Verify `host/JIT`,
   `flooding/scheduled` reference, and `current/legacy` replay; `vmap` N/A for
   host D16 reference.
+
+## Notes
+
+**2026-12-27T10:59:36Z**
+
+Pre-code design check — No new IR, Arena, Engine operation or second coordinator. Prove the scheduled Template + RollingAgent path matches the D16 observer at both precisions first. Keep the exact hierarchy_kernel and hierarchy_model math and the legacy entry points. Isolate the observer from production by moving the shared conditional boundary, planning and numeric replay into the rolling implementation. Retire hierarchy_goals as a separate episode owner by sharing the categorical goal counts, staging and rollover. Retire hierarchy_io's duplicated count validation and same-directory publication in favor of the existing rolling checkpoint rules. Preserve its NPZ v1–4 reader and nested CFFGZ adapter for legacy replay. No new behavior targets Hierarchy.
+
+Learnable or checkpoint feature — compare host/JIT, automatic/flooding unroll, current and legacy archive replay, fast-only and rollover, pending and committed slow counts, all seven terms, missing and zero support, f32/f64 and 100× ticks, failed publication. Single/vmap N/A for host D16. Update cff-464o, cwp-xbdp and cwp-7sud owners without changing their dependency gates.
