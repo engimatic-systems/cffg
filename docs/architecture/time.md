@@ -63,6 +63,29 @@ that actually ran. For multiple transitions, bind each separately. A rolling
 agent starts with a decision and can be preempted between renewals. A hold
 spends no selection key. `Hierarchy` uses `Rate(thickness)` for slow boundaries.
 
+### Holding an applied option
+
+A [termination gate](../derivations/D26-action-intervals.md) replaces a
+component's periodic renewal rate. Declare one duration per option in
+categorical order. An agent calls `act` or `propose` at a decision boundary.
+During a hold the previous choice stays in force without another selection.
+
+```python
+from cffg.core import ClockSpec, Component, Execution, TerminationGate, TickCursor
+
+gate = TerminationGate((("brief", 1), ("extended", 3)))
+clock = ClockSpec(components=(Component("control", gate=gate),))
+action = Execution(applied="extended", primitive=0, requested="brief")
+delivery = TickCursor().stage(clock, execution=action)
+assert delivery.cursor.remaining == 2
+assert list(gate.forecast(["brief"], 3, cursor=delivery.cursor)) == [1, 1, 0]
+```
+
+On every physical transition pass the applied option and actual primitive.
+Only a declared interruption can release the option early. `phases.ending` is
+emitted once and `cursor.phase.interval` survives restart. `forecast` crops a
+partial hold at the requested physical horizon and never commits it.
+
 ### Counter reference
 
 | Term | Code today | What to count |
@@ -128,7 +151,7 @@ horizon and how the final interval is cut.
 | Decision ordinal | `cap-toqt` | Index of an opportunity to choose. Multiple such opportunities may share world time. |
 | Command renewal | `cap-ttwq` | Opportunity to replace a command. A held command still permits readings and interrupts. |
 | Contextual schedule | `cwp-xbdp` | An accepted result changes when a specified component phase is next due. The current solve keeps its schedule. |
-| Command duration | `cap-t93p` | Positive number `d` of transitions for an applied hold on `[t,t+d)`. Renewal is due at `t+d` unless interrupted. |
+| Command duration | [`TerminationGate`](../derivations/D26-action-intervals.md) · `cap-t93p` | Positive number `d` of transitions for an applied hold on `[t,t+d)`. Renewal is due at `t+d` unless interrupted. |
 | Observed stop | `cff-7i74` | An actual termination signal. Specify whether it is imposed or carries evidence. |
 | Inferred end | `cwp-7sud` | A posterior over when an option ended, including the possibility it continues. No command is retroactively changed. |
 | Segment boundary | `cwp-wgcm` | An inferred start, interruption, return or end within a supplied process. Segments may overlap across processes. |

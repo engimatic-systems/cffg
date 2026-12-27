@@ -21,7 +21,7 @@ import numpy as np
 from cffg.agents.hierarchy_kernel import child_message, initial_cost, parent_message, rollover
 from cffg.agents.hierarchy_model import HierarchySpec, canonical_model, compile_hierarchy
 from cffg.core.clock import TickCursor
-from cffg.core.phases import Rate
+from cffg.core.phases import Phases, Rate
 from cffg.vm.runtime_types import RunStatus
 
 
@@ -54,6 +54,7 @@ class HierarchyResult:
     ledger: HierarchyLedger | None = None
     residual: float | None = None
     period_complete: bool = False
+    phases: Phases = Phases()
 
     @property
     def free_energy(self):
@@ -178,23 +179,25 @@ class Hierarchy:
         mass = weights[:, None] + np.asarray(state.frontier)
         return np.exp(mass - np.logaddexp.reduce(mass, axis=None))
 
-    def preview(self, observation=None, *, events=None, child_budget=1, parent_budget=1, coupled_budget=1):
+    def preview(self, observation=None, *, events=None, execution=None, child_budget=1, parent_budget=1, coupled_budget=1):
         with self._lock:
-            return self._run(observation, events, child_budget, parent_budget, coupled_budget, commit=False)
+            return self._run(observation, events, execution, child_budget, parent_budget, coupled_budget, commit=False)
 
-    def step(self, observation=None, *, events=None, child_budget=1, parent_budget=1, coupled_budget=1):
+    def step(self, observation=None, *, events=None, execution=None, child_budget=1, parent_budget=1, coupled_budget=1):
         with self._lock:
-            return self._run(observation, events, child_budget, parent_budget, coupled_budget, commit=True)
+            return self._run(observation, events, execution, child_budget, parent_budget, coupled_budget, commit=True)
 
-    def _run(self, observation, events, child_budget, parent_budget, coupled_budget, *, commit):
+    def _run(self, observation, events, execution, child_budget, parent_budget, coupled_budget, *, commit):
+        phases = Phases()
         if self._clock is None:
-            if events is not None:
+            if events is not None or execution is not None:
                 raise ValueError("events need a child clock")
             cursor = self.cursor.advance()
         else:
             if events is None or observation is not None:
                 raise ValueError("clocked hierarchy requires events")
-            delivery = self.cursor.stage(self._clock, events)
+            delivery = self.cursor.stage(self._clock, events, execution=execution)
+            phases = delivery.phases
             if delivery.retry:
                 return None
             cursor = delivery.cursor
@@ -261,7 +264,7 @@ class Hierarchy:
                                  cost_error=jnp.zeros_like(cost), cavity_error=jnp.zeros_like(prior),
                                  parent_statistics=state.parent_statistics + pstat)
             self._state = staged
-        return HierarchyResult(ok, ok, ok, joint.sum(axis=1), joint.sum(axis=0), joint, cavity, ledger, residual, complete)
+        return HierarchyResult(ok, ok, ok, joint.sum(axis=1), joint.sum(axis=0), joint, cavity, ledger, residual, complete, phases)
 
     @property
     def goal_priors(self):

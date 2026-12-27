@@ -1,6 +1,6 @@
 ---
 id: cap-t93p
-status: open
+status: in_progress
 deps: [cap-ttwq]
 links: []
 created: 2026-12-23T20:09:47Z
@@ -47,3 +47,10 @@ is due. A longer commitment must still allow new evidence and fast control.
 - Architecture rows New IR field and Learnable or checkpoint feature.
   Exercise host/JIT and current/legacy archives, flooding/scheduled on
   unrolled references and mixed-phase isolation in supported vmap paths.
+
+## Notes
+
+**2026-12-27T08:53:44Z**
+
+Pre-code design check — New IR field and Learnable or checkpoint feature. Extend the existing Component and shared phase transition with one deterministic binary TerminationGate over named applied options. Derive age and deadline from one half-open interval in PhaseState. Reuse the same due/stop branch for Engine, rolling and D16, without another counter, policy selector or solver. Forecast at a fixed physical horizon, censor the final unfinished interval and keep deterministic expiry out of the likelihood. Observed endings extend the gate in cff-7i74.
+Check schema, hash/scoping, saved declarations, current/legacy recovery, host phases over JIT auto/flood, independent vmap below host selection. Exercise invalid durations and overflow, exact-zero support, missing/impossible endings, retries, both precisions and 100× holds.

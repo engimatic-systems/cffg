@@ -327,6 +327,8 @@ class GaussianRollingAgent(RollingClock):
         self._lock = RLock()
         self._start_clock({p: self._bindings.primary_name(p) if self._bindings else p for p in ports},
                           self._f.selector_port if self._hybrid else self._control_port)
+        if self._hybrid and self._clock and self._clock.gate and len(self._clock.gate.durations) != self._nu:
+            raise ValueError("the selector needs one duration per categorical action")
         if self._regime is not None and self._clock and self._clock.parameters:
             raise ValueError("hidden regimes require immediate online learning")
         self._pending = None
