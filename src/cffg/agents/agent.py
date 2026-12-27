@@ -152,6 +152,26 @@ class RollingAgent(RollingLifecycle):
             **options,
         )
 
+    @staticmethod
+    def _preview(preview):
+        if not isinstance(preview, Mapping) or preview:
+            raise ValueError("categorical windows have no preview ports")
+        return "", None
+
+    def _choose(self, key, data):
+        if not self.decision_due:
+            action = (self._clock.gate.index(self.cursor.execution.applied) if self._clock.gate
+                      else int(self.cursor.execution.primitive))
+            return _Pending(key, RollingDecision(self.tick, action, None, held=True))
+        q, energy, planner, goals = self._score()
+        action = (choose_map_action(q, self.rng) if self.select == "map"
+                  else int(self.rng.choice(self.n_ctrl, p=q / q.sum())))
+        decision = RollingDecision(
+            self.tick, int(action), energy, probabilities=q.copy(),
+            planner=planner,
+        )
+        return _Pending(key, decision, goals=goals)
+
 
 class _CategoricalWindows(RollingAgent):
     _legacy_draw = True
@@ -430,17 +450,7 @@ class _CategoricalWindows(RollingAgent):
 
     # -- the perception-action cycle --------------------------------------
 
-    @staticmethod
-    def _preview(preview):
-        if not isinstance(preview, Mapping) or preview:
-            raise ValueError("categorical windows have no preview ports")
-        return "", None
-
-    def _choose(self, key, data):
-        if not self.decision_due:
-            action = (self._clock.gate.index(self.cursor.execution.applied) if self._clock.gate
-                      else int(self.cursor.execution.primitive))
-            return _Pending(key, RollingDecision(self.tick, action, None, held=True))
+    def _score(self):
         if self._goals is not None:
             layout = self._goals.layout(self._progress)
             if self._layout != layout:
@@ -467,13 +477,7 @@ class _CategoricalWindows(RollingAgent):
             raise InferenceError(result)
         goals = self.plan.goal_prior_updates(st) if self.goal_priors else None
         q = np.asarray(self.plan.marginals(st)[self._plan_spec.action])
-        action = (choose_map_action(q, self.rng) if self.select == "map"
-                  else int(self.rng.choice(self.n_ctrl, p=q / q.sum())))
-        decision = RollingDecision(
-            self.tick, int(action), float(result.free_energies[-1]), probabilities=q.copy(),
-            planner="gfe" if not run_options else "bp",
-        )
-        return _Pending(key, decision, goals=goals)
+        return q, float(result.free_energies[-1]), "gfe" if not run_options else "bp", goals
 
     def _engine_for_progress(self, progress, layout):
         template, points = self._goals.lower(progress, layout)
