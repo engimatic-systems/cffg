@@ -108,14 +108,14 @@ partial hold at the requested physical horizon and never commits it.
 | Episode tick | `episode_tick`, `reset_episode()` | Committed ticks since reset. Reset returns this counter to zero while the lifetime `tick` continues. |
 | Proposal tick | [`RollingDecision.tick`](../../src/cffg/agents/_rolling.py), [`PlannedAction.tick`](../../tools/axiom/axiom_models/axiom_agent.py) | Zero-based boundary of a proposal. `RollingAgent.observe(applied, …, tick=…)` or `AxiomAgent.observe_applied(plan, …)` commits the actual command. `RollingAgent.abandon()` and `AxiomAgent.abandon(plan)` cancel unexecuted commands without consuming a tick. |
 | Forecast preview | `RollingAgent.from_bundles` → `RollingAgent.propose(preview)` | `preview_ports` name supplied forecast data. Plans with no preview ports may omit the argument. Preview data never enter the executed sample. |
-| Child tick | [`Hierarchy.step`](../../src/cffg/agents/hierarchy.py) → `child_ticks` | One accepted fast update. `Hierarchy.preview` allows inspection without committing it. |
+| Child tick | `RollingAgent.observe` → `tick`, [`Hierarchy.step`](../../src/cffg/agents/hierarchy.py) → `child_ticks` | One accepted fast update. The D16 observer also offers `preview` without committing. |
 | Hierarchy budget | `child_budget`, `parent_budget`, `coupled_budget` | Each gates one update. Zero exhausts the budget. A larger positive value cannot buy additional ticks. |
 | Parent period | `spec.thickness`, `period_complete`, `parent_periods` | A block of `thickness` fast ticks. Only a committed closing tick increments the count. A preview can show completion. |
 | Period rollover | [`hierarchy_kernel.rollover`](../../src/cffg/agents/hierarchy_kernel.py) | On a committed closing tick, `HierarchyResult.joint` describes the just-completed period before rollover. `current_joint` and `period_prior` include the slow prediction for the next period. |
 | Parameter rollover | [`Learnables.rollover`](../../src/cffg/vm/learn.py) | Retrieves the parameter for the next inference run. No slow transition occurs. |
 | Fit phase | [`RSLDSFitPhase`](../../src/cffg/models/rslds_fit.py) | One hidden-state solve and possible parameter replacement within fitting. |
-| Episode boundary | `Hierarchy.finish_episode()`, `RollingAgent.close_episode()` | The first rolls a staged goal posterior while fast and slow clocks continue. The second closes an evidence window without resetting counters. Compare `reset_episode` above. |
-| Goal window | [`Window`](../../src/cffg/goals/timing.py), `Hierarchy(goal_window=…)` | The former bounds goal evaluation over committed ticks. The latter configures a separate learned-goal planning problem. |
+| Episode boundary | `RollingAgent.reset_episode()`, `Hierarchy.finish_episode()` | Both roll staged goal counts on a two-rate model. Its physical clock and joint continue. `close_episode()` closes goal records without resetting counters. |
+| Goal window | [`Window`](../../src/cffg/goals/timing.py), `RollingAgent.from_templates(slow=…, goal_window=…)` | The former bounds goal evaluation over committed ticks. The latter configures a separate learned-goal planning problem. |
 | Learning windows | `Learnables.for_windows` | Joins parameter owners across planning and perception. Shared mutable history belongs to perception. |
 | Goal step | [`episode()`, `next_steps(n)`, `at_step(k)`](../../src/cffg/goals/timing.py) | One-based committed tick within the active window, including a tick with missing readings. First tick is 1 even when the lifetime count is high. |
 | Goal deadline | `enter_and_hold(by_step=…, over=…)` | Enter by that goal step and remain through the window. This imposes no command duration. |
@@ -171,7 +171,7 @@ horizon and how the final interval is cut.
 | Decision horizon · `cap-t93p` | `build_rollout(steps=…, past=…)`, `ContingentSearch.depth` | Convert path lengths to elapsed units before comparing durations. |
 | Delayed credit · `cap-fffn`, `cwp-9w2u` | `Hierarchy.parent_statistics` vs `Hierarchy.credit_totals`, [D16](../derivations/D16-two-timescale-filtering.md#4-bounded-conditional-statistics) | A rollover forecasts a transition. A later cue may revise the joint before a declared cutoff. A learner commits an earned statistic once. |
 | Inferred end · `cwp-7sud`, `cwp-wgcm` | Compare `HierarchyResult.period_complete` and `RollingAgent.close_episode()` | Neither is a posterior over a segment boundary. There is no current generic segmentation call. |
-| Next due time · `cwp-xbdp`, `cwp-la1v` | `Hierarchy.preview` versus `Hierarchy.step` | A preview predicts a boundary. Only an accepted update can change future due times. Loading a region in `cwp-1kt5` creates no tick. |
+| Next due time · `cwp-xbdp`, `cwp-la1v` | `RollingAgent.propose` versus `RollingAgent.observe` | A preview predicts a boundary. Only an accepted update can change future due times. Loading a region in `cwp-1kt5` creates no tick. |
 
 ## 4. Reading a trace
 

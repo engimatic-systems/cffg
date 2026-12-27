@@ -72,7 +72,7 @@ An informative link must explain a change in a distant decision.
 | Start in parallel | Next proof | What must be observable |
 |---|---|---|
 | `cap-toqt` defines a logical tick | `cap-ttwq` schedules components, then `cap-t93p` holds commands | Capture and delivery, applied input, ownership, phase, retry and expiry |
-| Shared cursor `cap-toqt` | ✅ `cwp-723z` [rolling recovery](architecture/runtime-and-agents.md#receding-horizon-rollingagent-cffgagentsagent) | `RollingAgent` dispatches on bundle specs, cancels unexecuted proposals and resumes locked feedback. `cwp-e76h` freezes `Hierarchy` as D16 oracle after `cff-03s5` |
+| Shared cursor `cap-toqt` | ✅ `cwp-723z` [rolling recovery](architecture/runtime-and-agents.md#receding-horizon-rollingagent-cffgagentsagent) | `RollingAgent` dispatches on bundle specs, cancels unexecuted proposals and resumes locked feedback. `cwp-e76h` keeps `Hierarchy` as the frozen D16 reference |
 | ✅ `cwp-184a` [independence and coupling](../notes/benchmarks/schedules-and-colony.md#4-composed-binary-sensors) | ✅ `cwp-ploz` [held decision comparison](../notes/benchmarks/schedules-and-colony.md#5-held-decisions-across-components) | Evidence, failure scope, delay, cost and restart in both topologies |
 | ✅ `cwp-sn63` [delayed credit](derivations/D16-two-timescale-filtering.md#4-bounded-conditional-statistics) | ✅ `cap-fffn` freezes period kernels and commits earned statistics | A forecast alone cannot train the next regime. Check the joint after evidence. |
 | ✅ `cwp-tw3w` solves live categorical preferences | ✅ `cff-03s5` [conditional planning](derivations/D16-two-timescale-filtering.md#7-one-step-conditional-planning) uses the realized joint | Reveal a cue, reverse a choice, verify every term against unrolling |
@@ -205,7 +205,7 @@ performance experiment under the four-tool rule, including synthetic tasks.
 | Ticket | Scope | Status |
 |---|---|---|
 | `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cap-d9ci`, `cwp-8nyk`, `cff-831g` |
-| `cwp-e76h` | Freeze `Hierarchy` as compact D16 oracle and retire duplicated two-rate agent plumbing | 🚧 After rolling unification and live goal coupling |
+| `cwp-e76h` | Freeze `Hierarchy` as compact D16 oracle and retire duplicated two-rate agent plumbing | ✅ Scheduled replay, one episode owner and shared checkpoint validation |
 | `cmw34-mxyy` | Studio support for exact interval observations (`interval_*`) and resource profiling views | 🚧 Ready |
 | `cff-26gs` | Bring cold-cache first-run `tools/dashboard.py --run-suite` wall time under 600 seconds | 🚧 Ready |
 | `chgr-jy7r`, `chgr-vm5m` | Research: long-horizon planning with action-dependent learned dynamics (`chgr-jy7r`) and cavity-tilted distinct-subspace mixtures (`chgr-vm5m`) | 🚧 Ready |

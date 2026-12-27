@@ -10,7 +10,7 @@ assignee: coopwilliams
 parent: cff-4ya5
 tags: [gamer-roadmap, symbiont, agent, hierarchy, async]
 ---
-# Expose interrupt facts and atomic resume across rolling and two-clock agents
+# Expose interrupt facts and atomic resume on Engine and RollingAgent
 
 ## Why / Capability
 
@@ -20,8 +20,9 @@ observation.
 
 ## Acceptance Criteria
 
-- Expose stable boundaries on RollingAgent, GaussianRollingAgent and
-  Hierarchy. Provide a compact versioned digest with revision, observation
+- Expose stable boundaries through Engine and RollingAgent for categorical,
+  Gaussian and scheduled two-rate windows. Provide a compact versioned
+  digest with revision, observation
   cutoff, goals due, boundary beliefs, applied input, owner contributions,
   slot capacity, action ties and FailureDiagnostic when available.
 - Distinguish proven impossible evidence, lost approximate support, budget
@@ -32,9 +33,9 @@ observation.
   Duplicate, stale or conflicting revisions must leave state, keys and
   learning unchanged. Include exact zeros, vacuity, f32/f64, 10,000 ticks and
   bounded carry. Inject failed siblings at each commit boundary.
-- Verify facts replay across all three public agent families, even if their
-  payloads differ. Reuse one validation rule where semantics agree. Retain
-  archive identity and explicit migration failures.
+- Verify replay across all three window types through the shared lifecycle.
+  Keep Hierarchy frozen as the D16 reference. Reuse one validation rule where
+  semantics agree. Retain archive identity and explicit migration failures.
 
 ## Design & Guardrails
 
