@@ -11,6 +11,7 @@ from functools import cache, wraps
 import numpy as np
 
 from cffg.core.ir import FACTOR_TYPES
+from cffg.core.metadata import BUILTIN_KERNELS
 from cffg.kernel_bindings import GaussianBinding, GaussianConditioning, ParameterSpec
 
 
@@ -270,8 +271,7 @@ def install(register, kernel, hostile):
         register(
             kernel(
                 FACTOR_TYPES[name],
-                f"cffg.gaussian.{name}",
-                "1.0.0",
+                *BUILTIN_KERNELS[name],
                 hostile=hostile,
                 binding=GaussianBinding(
                     FACTOR_TYPES[name].edge_roles,
@@ -310,7 +310,7 @@ def install(register, kernel, hostile):
         from cffg.multiparent_gaussian import centered_affine_statistics
         return centered_affine_statistics(*args)
 
-    register(kernel(FACTOR_TYPES["gaussian_affine"], "cffg.gaussian.gaussian_affine", "1.0.0",
+    register(kernel(FACTOR_TYPES["gaussian_affine"], *BUILTIN_KERNELS["gaussian_affine"],
                     hostile=hostile, binding=GaussianBinding(
                         ("out",), affine, tuple(spec.key for spec in affine.values()), _pack(affine),
                         affine_messages, affine_energy,

@@ -83,7 +83,7 @@ def _same_learning_plans(current, previous):
 def _providers():
     from cffg.core.ir import FACTOR_TYPES
     from cffg.kernels import KERNELS
-    from cffg.learn import FAMILIES
+    from cffg.families import FAMILIES
     from cffg.mean_functions import MEAN_IMPLEMENTATIONS
 
     # Strong references make replacement detectable even when a callback is

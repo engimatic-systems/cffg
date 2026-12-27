@@ -7,6 +7,7 @@ from operator import attrgetter
 import jax.numpy as jnp
 import numpy as np
 
+from cffg.core.numeric import _cholesky, _resolved_correlation
 from cffg import mixg, observed_mixture
 from cffg.execution.parameters import mixture_parameters
 from cffg.execution.transport import gaussian_tap_parameters as _tap_parameters
@@ -23,38 +24,6 @@ from cffg.readouts.views import (
     MixtureView,
 )
 from cffg.runtime_types import State
-
-
-def _cholesky(matrices):
-    """Isolate failed LAPACK factorizations without losing the other rows."""
-    try:
-        return np.linalg.cholesky(matrices)
-    except np.linalg.LinAlgError:
-        if matrices.ndim == 2 or len(matrices) == 1:
-            return np.full_like(matrices, np.nan)
-        middle = len(matrices) // 2
-        return np.concatenate((_cholesky(matrices[:middle]), _cholesky(matrices[middle:])))
-
-
-def _resolved_correlation(matrix):
-    """Test each matrix at its stored precision independently of coordinate units."""
-    dim = matrix.shape[-1]
-    scale = np.sqrt(np.diagonal(matrix, axis1=-2, axis2=-1).astype(np.float64))
-    correlation = (matrix / scale[..., :, None]) / scale[..., None, :]
-    transpose = correlation.swapaxes(-2, -1)
-    eps = np.finfo(matrix.dtype).eps
-    valid = np.isfinite(correlation).all(axis=(-2, -1))
-    valid &= (np.max(np.abs(correlation - transpose), axis=(-2, -1))
-              <= 16 * dim * eps * np.max(np.abs(correlation), axis=(-2, -1)))
-    correlation = (correlation + transpose) / 2
-    guarded = correlation.copy()
-    if not valid.all():
-        guarded[~valid] = 0
-    # Reserve source-dtype roundoff in each Cholesky pivot for admission only.
-    diagonal = np.arange(dim)
-    guarded[..., diagonal, diagonal] = 1 - dim * eps
-    valid &= np.isfinite(_cholesky(guarded)[..., -1, -1])
-    return correlation, scale, valid
 
 
 def _moments(h, precision):

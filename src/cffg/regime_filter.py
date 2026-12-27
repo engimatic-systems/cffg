@@ -5,7 +5,7 @@ import numpy as np
 from scipy.special import logsumexp
 
 from cffg.core import BoundaryFactorization
-from cffg.learn import FAMILIES
+from cffg.families import FAMILIES
 
 
 def _mix(weights, means, covs, dtype):

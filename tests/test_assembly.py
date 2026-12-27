@@ -10,7 +10,7 @@ from test_shared_goals import mixed_goals
 
 from cffg import compiler, kernels, topology
 from cffg.assembly import assemble_arena
-from cffg.compiler_errors import CompileError
+from cffg.kernel_packing import CompileError
 from cffg.core.plates import expand_plates
 from cffg.resolution import sources
 from cffg.resolution.resolve import resolve_compile_data

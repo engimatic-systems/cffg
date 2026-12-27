@@ -11,7 +11,7 @@ import numpy as np
 
 from cffg._immutable import ImmutableRecord, freeze
 from cffg.compiled import EdgeInfo, ExteriorPort
-from cffg.compiler_errors import CompileError
+from cffg.kernel_packing import CompileError
 from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
 from cffg.core.ir import (
     RecurrenceDeclaration,

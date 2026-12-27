@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from cffg.compiled import EfGroupPlan
-from cffg.compiler_errors import CompileError
+from cffg.kernel_packing import CompileError
 from cffg.resolution.gaussian_taps import resolve_mixture_outputs, resolve_taps
 from cffg.core.ir import Template
 from cffg.registered.contracts import EqualityReference, RegisteredPlanDrafts

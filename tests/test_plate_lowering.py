@@ -144,7 +144,7 @@ def test_registered_callback_receives_concrete_source_records():
 @pytest.mark.parametrize("fault", ["negative", "past_end", "different_port", "gather", "edge"])
 def test_compile_rejects_invalid_generated_slot(monkeypatch, fault):
     from cffg import plate_lowering
-    from cffg.compiler_errors import CompileError
+    from cffg.kernel_packing import CompileError
 
     real_layout = plate_lowering.layout_addresses
 

@@ -227,7 +227,7 @@ def encode_persistent_manifest(descriptors) -> np.ndarray:
     descriptors = tuple(descriptors)
     if len({d.name for d in descriptors}) != len(descriptors):
         raise ValueError(f"duplicate persistent learnables {[d.name for d in descriptors]}")
-    from cffg.learn import FAMILIES
+    from cffg.families import FAMILIES
 
     for descriptor in descriptors:
         family = FAMILIES.get(descriptor.family)
@@ -357,7 +357,7 @@ def restore_persistent_array(name, key, value, payload) -> np.ndarray:
 
 def validate_learning_declarations(template, arrays) -> None:
     """Check model-only bundle declarations before opening an archive for writing."""
-    from cffg.learn import FAMILIES
+    from cffg.families import FAMILIES
 
     for name, spec in template.learnables.items():
         family = FAMILIES.get(spec.family)

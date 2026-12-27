@@ -50,6 +50,8 @@ import math
 
 import numpy as np
 
+from cffg.core.metadata import OBS_FAMILIES
+
 NEG = -1.0e30  # Reserved categorical log-zero sentinel.
 
 
@@ -517,8 +519,6 @@ NATURAL_FAMILIES = {
 # predictive leaves the family (negative-binomial / Beta-Bernoulli mixture).
 # Observing them is exact: a constant conjugate increment to the parameter
 # edge (the *_likelihood_message functions below) plus a closed-form energy.
-OBS_FAMILIES = frozenset({"poisson", "bernoulli"})
-
 
 # --- Conjugate likelihood messages (constants in T-space) ----------------------
 

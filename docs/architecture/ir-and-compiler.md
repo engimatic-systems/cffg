@@ -14,6 +14,9 @@ Importing `cffg.core` never imports JAX or Equinox. The top-level `cffg` facade 
 its public surface—`Engine`, `RollingAgent`, `RunStatus`,
 `build_gridworld`, `compile_template`, `load_bundle`, `save_bundle`, and `set_params`—lazily
 on first attribute access so template validation and editing stay dependency-light.
+`core/metadata.py` supplies built-in identities during cold loads. Kernel and
+mean registries provide live lookups once loaded, including removals and version changes.
+Host array checks for goals and compilation live in `core/numeric.py` and `core/intervals.py`.
 
 | IR component / module | Architectural contract |
 |---|---|
@@ -101,7 +104,7 @@ flowchart LR
 
 `compiler.py:compile_template` checks the semiring argument, grounds plates, runs
 `core.validate` (`ModelError`), captures a single `RegistrySnapshot`, and sequences five
-lowering stages. `CompileError` (defined in `compiler_errors.py`) and
+lowering stages. `CompileError` (defined in `kernel_packing.py`) and
 `specialized.validate_admission` preserve exact diagnostic precedence across admission,
 parameter layout, conditioning, composite/registered packing, constraints, semiring/DELTA,
 and learning checkpoints.

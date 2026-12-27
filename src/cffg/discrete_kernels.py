@@ -10,6 +10,7 @@ from __future__ import annotations
 import numpy as np
 
 from cffg.core.ir import FACTOR_TYPES
+from cffg.core.metadata import BUILTIN_KERNELS
 from cffg.kernel_bindings import DiscreteBinding, DiscreteMode, FixedSupportBound, ParameterSpec
 
 
@@ -19,7 +20,7 @@ def _shape(order):
 
 def _pack(role, spec):
     def pack(template, members, resolved):
-        from cffg.compiler import _expect, _log_of, _stochastic
+        from cffg.kernel_packing import _expect, _log_of, _stochastic
 
         rows = []
         for name in members:
@@ -92,8 +93,7 @@ def install(register, kernel, hostile):
         register(
             kernel(
                 FACTOR_TYPES[name],
-                f"cffg.discrete.{name}",
-                "1.0.0",
+                *BUILTIN_KERNELS[name],
                 hostile=hostile,
                 binding=DiscreteBinding(
                     FACTOR_TYPES[name].edge_roles,

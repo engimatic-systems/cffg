@@ -10,7 +10,8 @@ import numpy as np
 from cffg import intervals as iv
 from cffg.engine import Engine
 from cffg.interval_execution import IntervalState, edge_belief, ledger, propagate
-from cffg.interval_plan import check_boundaries, host_cells
+from cffg.core.intervals import host_cells
+from cffg.interval_plan import check_boundaries
 from cffg.readouts import energy
 from cffg.readouts.selection import selected_edges
 from cffg.runtime_types import FailureDiagnostic, RunResult, RunStatus

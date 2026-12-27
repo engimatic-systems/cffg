@@ -7,15 +7,9 @@ only through a configured Gaussian kernel; weights are always dynamic arrays.
 from dataclasses import dataclass
 from collections.abc import Callable
 
+from cffg.core import metadata
 from cffg.core.functions import FunctionSpec
-
-
-class MissingMeanImplementationError(ValueError):
-    pass
-
-
-class MeanVersionError(ValueError):
-    pass
+from cffg.core.metadata import BUILTIN_MEANS, MeanVersionError, MissingMeanImplementationError
 
 
 class MeanShapeError(ValueError):
@@ -57,17 +51,7 @@ def register_mean_function(implementation: MeanImplementation):
 
 
 def resolve_mean_function(spec: FunctionSpec) -> MeanImplementation:
-    implementation = MEAN_IMPLEMENTATIONS.get(spec.impl_id)
-    if implementation is None:
-        raise MissingMeanImplementationError(f"missing mean implementation {spec.impl_id!r}")
-    wanted = tuple(map(int, spec.version.split(".")))
-    available = tuple(map(int, implementation.version.split(".")))
-    if wanted[0] != available[0] or available < wanted:
-        raise MeanVersionError(
-            f"mean implementation {spec.impl_id!r}: version {implementation.version} "
-            f"is incompatible with required version {spec.version}"
-        )
-    return implementation
+    return metadata.require_mean(spec)
 
 
 def _affine_shape(di, do, configuration):
@@ -92,12 +76,14 @@ def _cubic(x, parameters, configuration):
     return x + parameters[0] * x ** 3
 
 
-register_mean_function(MeanImplementation("cffg.mean.affine", "1.0.0", _affine_shape, _affine))
-register_mean_function(MeanImplementation("cffg.mean.cubic", "1.0.0", _cubic_shape, _cubic))
+register_mean_function(MeanImplementation(*BUILTIN_MEANS["affine"], _affine_shape, _affine))
+register_mean_function(MeanImplementation(*BUILTIN_MEANS["cubic"], _cubic_shape, _cubic))
 
 from cffg import neural_schema as _neural_schema
 
 register_mean_function(MeanImplementation(
-    "cffg.mean.mlp", "1.0.0", _neural_schema.parameter_shape, _neural_schema.evaluate,
+    *BUILTIN_MEANS["mlp"], _neural_schema.parameter_shape, _neural_schema.evaluate,
     _neural_schema.work, point_trainable=True,
 ))
+
+metadata.mean_registry = lambda: MEAN_IMPLEMENTATIONS

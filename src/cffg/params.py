@@ -11,6 +11,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg.changing_learning import check_count_representation
+from cffg.core.numeric import _working_float, _validate_covariance
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from cffg.compiled import MemberAddress, ParameterAddress
@@ -43,24 +44,6 @@ def _numeric(name: str, value: object) -> np.ndarray:
     return array
 
 
-def _working_float(array: np.ndarray) -> np.ndarray:
-    if np.issubdtype(array.dtype, np.floating):
-        return array
-    return array.astype(np.float64)
-
-
-def _symmetry_ok(matrices: np.ndarray) -> bool:
-    dtype = matrices.dtype
-    scale = np.max(np.abs(matrices), axis=(-2, -1))
-    scale = np.maximum(scale, np.finfo(dtype).tiny)
-    error = np.max(
-        np.abs(matrices - matrices.swapaxes(-1, -2)), axis=(-2, -1)
-    )
-    # Admit only the roundoff that a dtype-sized matrix comparison accumulates.
-    tolerance = 16.0 * matrices.shape[-1] * np.finfo(dtype).eps * scale
-    return bool(np.all(error <= tolerance))
-
-
 def _validate_probability(
     factor_type: str, role: str, value: np.ndarray, name: str, axis=None
 ) -> None:
@@ -85,23 +68,6 @@ def _validate_probability(
         raise ValueError(
             f"{name} must sum to one along serialized axis {axis}"
         )
-
-
-def _validate_covariance(value: np.ndarray, name: str) -> None:
-    working = _working_float(value)
-    if (
-        working.ndim < 2
-        or working.shape[-1] != working.shape[-2]
-        or not np.all(np.isfinite(working))
-    ):
-        raise ValueError(f"{name} must contain finite square covariance matrices")
-    if not _symmetry_ok(working):
-        raise ValueError(f"{name} must be symmetric")
-    try:
-        # Preserve source-dtype symmetry tolerance; host linalg also accepts f16.
-        np.linalg.cholesky(np.asarray(working, dtype=np.float64))
-    except np.linalg.LinAlgError:
-        raise ValueError(f"{name} must be positive definite") from None
 
 
 def _serialized_shape(

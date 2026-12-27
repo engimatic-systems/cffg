@@ -29,7 +29,7 @@ import jax
 import jax.numpy as jnp
 
 from cffg import gauss
-from cffg.compiled import NEG
+from cffg.ef import NEG
 from cffg.recurrence_readout import (
     RecurrenceWeightStats as RecurrenceWeightStats,
     StructuredRecurrenceReadout as StructuredRecurrenceReadout,

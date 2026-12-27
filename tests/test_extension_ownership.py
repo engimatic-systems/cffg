@@ -23,7 +23,7 @@ OWNER_FILES = (
     "assembly.py",
     "assembly_checks.py",
     "array_requirements.py",
-    "compiler_errors.py",
+    "kernel_packing.py",
     "kernel_bindings.py",
     "kernel_runtime.py",
     "schedule.py",

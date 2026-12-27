@@ -46,7 +46,7 @@ from cffg.compiled import (
     RecurrenceComponentPlan,
     RecurrencePlan,
 )
-from cffg.compiler_errors import CompileError
+from cffg.kernel_packing import CompileError
 from cffg.core.ir import Template
 from cffg.core.model_lint import _lint_validated
 from cffg.core.plates import expand_plates as expand_plates

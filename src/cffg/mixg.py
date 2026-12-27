@@ -34,7 +34,7 @@ import jax
 import jax.numpy as jnp
 
 from cffg import gauss
-from cffg.compiled import NEG
+from cffg.ef import NEG
 from cffg.gaussian_components import backward_with_evidence, forward_component
 from cffg.mixture_subspace import common_subspace
 from cffg.mixture_evidence import joint_blocks as _joint_blocks

@@ -95,7 +95,7 @@ def expected_log(plan, family, params):
     if plan.change_hazard is None or np.all(np.asarray(plan.transition_support)):
         return family.rollover(params, plan.ftype)
     from scipy.special import digamma
-    from cffg.compiled import NEG
+    from cffg.ef import NEG
 
     axis = family.axis(plan.ftype)
     allowed = np.asarray(plan.transition_support)

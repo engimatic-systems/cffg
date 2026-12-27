@@ -28,7 +28,7 @@ from cffg.core.ir import (
     PortRole,
     Template,
 )
-from cffg.ef import FAMILIES as EF_FAMILIES
+from cffg.core.metadata import EF_FAMILIES, observation_families
 
 
 class ModelError(ValueError):
@@ -174,10 +174,6 @@ def _check_degrees_and_ports(t: Template) -> list[str]:
             problems.append(f"port {p.name!r}: unknown variable {p.variable!r}")
         else:
             ports_by_variable[p.variable].append(p)
-
-    # Deferred import: cffg.kernels imports cffg.core.ir, so a module-level
-    # import here would cycle through the cffg.core package init.
-    from cffg.kernels import observation_families
 
     obs_families = observation_families()  # built-ins + registered kernels
     for v in t.variables.values():

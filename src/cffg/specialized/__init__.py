@@ -1,6 +1,6 @@
 """Two-stage specialized lowering, independent of numeric array resolution."""
 
-from cffg.compiler_errors import CompileError
+from cffg.kernel_packing import CompileError
 from cffg.goal_parameters import build_goal_parameter_plans
 
 from .composites import (

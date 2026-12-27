@@ -179,7 +179,7 @@ def validate_reserved_shapes(arena):
     """Admit callbacks on the actual padded shapes after resolving all members."""
     import jax
 
-    from cffg.compiler_errors import CompileError
+    from cffg.kernel_packing import CompileError
     from cffg.kernel_runtime import validate_discrete_shapes, validate_gaussian_shapes
 
     layout = arena.reserved_layout

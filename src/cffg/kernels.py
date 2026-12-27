@@ -34,13 +34,16 @@ schema — templates check impl identity and MAJOR compatibility at load.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass
 from types import MappingProxyType
 
 import numpy as np
 
 from cffg import ef
+from cffg.kernel_packing import packed_parameters, parameter_paths
+from cffg.core import metadata
+from cffg.core.metadata import manifest, observation_families
 from cffg.core.ir import (
     EF_EDGE_FAMILIES,
     FACTOR_TYPES,
@@ -414,74 +417,9 @@ def kernel_for(factor_type: str) -> FactorKernel | None:
     return KERNELS.get(factor_type)
 
 
-def packed_parameters(kernel, template, members, resolved):
-    """Pack once, checking the declared keys and member axis on the host."""
-    for name in members:
-        factor = template.factors[name]
-        sizes = {
-            role: template.variables[var].dim or template.variables[var].cardinality
-            for role, var in factor.edges.items()
-        }
-        for role, spec in kernel.binding.parameters.items():
-            expected = tuple(spec.shape(sizes))
-            if spec.probability_axis is not None and (
-                not isinstance(spec.probability_axis, int)
-                or not -len(expected) <= spec.probability_axis < len(expected)
-            ):
-                raise ValueError(
-                    f"factor {name!r}: parameter {role!r} probability axis is outside shape {expected}"
-                )
-            if spec.permutation and len(spec.permutation) != len(expected):
-                raise ValueError(
-                    f"factor {name!r}: parameter {role!r} permutation does not match rank {len(expected)}"
-                )
-            actual = resolved[factor.param_blobs[role]].shape
-            if actual != expected:
-                raise ValueError(
-                    f"factor {name!r}: parameter {role!r} shape {actual} != {expected}"
-                )
-    packed = (
-        {}
-        if kernel.pack_params is None
-        else kernel.pack_params(template, members, resolved)
-    )
-    if set(packed) != set(kernel.param_keys):
-        raise ValueError(
-            f"kernel {kernel.impl_id!r}: pack_params returned keys {sorted(packed)}, "
-            f"declared param_keys {sorted(kernel.param_keys)}"
-        )
-    result = {}
-    for key, value in packed.items():
-        arr = np.asarray(value)
-        if not arr.ndim or arr.shape[0] != len(members):
-            raise ValueError(
-                f"kernel {kernel.impl_id!r}: parameter {key!r} needs member axis {len(members)}, got {arr.shape}"
-            )
-        result[key] = arr
-    return result
-
-
-def parameter_paths(kernel, group_name):
-    """Resolve logical packed keys to stable persistent-state addresses."""
-    bare = {spec.key for spec in kernel.binding.parameters.values() if spec.group_key}
-    if len(bare) > 1:
-        raise ValueError("only one packed parameter may occupy the group-name key")
-    return {
-        key: group_name if key in bare else f"{group_name}:{key}"
-        for key in kernel.param_keys
-    }
-
-
 def conditioned_out_types() -> frozenset[str]:
     """Factor types whose 'out' edge is a conditioned DATA-only port."""
     return frozenset(n for n, k in KERNELS.items() if k.observed_out is not None)
-
-
-def observation_families() -> frozenset[str]:
-    """Legal DATA-only `VariableSpec.ef` tags: built-ins plus registered."""
-    return ef.OBS_FAMILIES | frozenset(
-        k.observed_out for k in KERNELS.values() if k.observed_out is not None
-    )
 
 
 def observation_validator(fam_tag: str) -> Callable | None:
@@ -492,22 +430,12 @@ def observation_validator(fam_tag: str) -> Callable | None:
     return None
 
 
-def manifest(factor_types: Iterable[str]) -> dict[str, dict[str, str]]:
-    """(impl, version) requirements for the *external* kernels among
-    `factor_types`. Built-ins (`cffg.` namespace) are omitted: they ship with
-    the package, and omitting them keeps existing template JSON and structure
-    hashes byte-stable."""
-    out: dict[str, dict[str, str]] = {}
-    for t in sorted(set(factor_types)):
-        k = KERNELS.get(t)
-        if k is not None and not k.impl_id.startswith("cffg."):
-            out[t] = {"impl": k.impl_id, "version": k.version}
-    return out
+metadata.kernel_registry = lambda: KERNELS
 
 
 # --- Built-in EF kernels ------------------------------------------------------
 # The jnp math stays in cffg.efrules; imports are deferred into the callables
-# so this module (used by host packing and core.validate) never
+# so this module (used by host packing and authoring) never
 # imports JAX at module scope.
 
 
@@ -625,8 +553,8 @@ def _validate_bernoulli(value) -> float:
 register_kernel(
     FactorKernel(
         factor_type=FACTOR_TYPES["gamma"],
-        impl_id="cffg.ef.gamma",
-        version="1.0.0",
+        impl_id=metadata.BUILTIN_KERNELS["gamma"].impl_id,
+        version=metadata.BUILTIN_KERNELS["gamma"].version,
         arena="ef",
         family="gamma",
         message_roles=("out",),
@@ -642,8 +570,8 @@ register_kernel(
 register_kernel(
     FactorKernel(
         factor_type=FACTOR_TYPES["beta"],
-        impl_id="cffg.ef.beta",
-        version="1.0.0",
+        impl_id=metadata.BUILTIN_KERNELS["beta"].impl_id,
+        version=metadata.BUILTIN_KERNELS["beta"].version,
         arena="ef",
         family="beta",
         message_roles=("out",),
@@ -659,8 +587,8 @@ register_kernel(
 register_kernel(
     FactorKernel(
         factor_type=FACTOR_TYPES["poisson_obs"],
-        impl_id="cffg.ef.poisson_obs",
-        version="1.0.0",
+        impl_id=metadata.BUILTIN_KERNELS["poisson_obs"].impl_id,
+        version=metadata.BUILTIN_KERNELS["poisson_obs"].version,
         arena="ef",
         family="gamma",
         message_roles=("rate",),
@@ -676,8 +604,8 @@ register_kernel(
 register_kernel(
     FactorKernel(
         factor_type=FACTOR_TYPES["bernoulli_obs"],
-        impl_id="cffg.ef.bernoulli_obs",
-        version="1.0.0",
+        impl_id=metadata.BUILTIN_KERNELS["bernoulli_obs"].impl_id,
+        version=metadata.BUILTIN_KERNELS["bernoulli_obs"].version,
         arena="ef",
         family="beta",
         message_roles=("prob",),

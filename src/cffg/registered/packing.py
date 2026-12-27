@@ -5,7 +5,7 @@ from dataclasses import replace
 import numpy as np
 
 from cffg import kernels
-from cffg.compiler_errors import CompileError
+from cffg.kernel_packing import CompileError
 from cffg.core.ir import Template
 
 

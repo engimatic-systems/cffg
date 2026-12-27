@@ -9,7 +9,7 @@ import operator
 
 import numpy as np
 
-from cffg.readouts.gaussian import _resolved_correlation
+from cffg.core.numeric import _resolved_correlation
 
 
 @dataclass(frozen=True)

@@ -35,12 +35,51 @@ t = Template('nonlinear',
     blobs={b: BlobRef(b, b+'.npy') for b in ('theta', 'noise')})
 validate(t)
 assert structure_hash(from_json(to_json(t))) == structure_hash(t)
+from cffg.core import metadata
+from cffg.core.serialize import from_dict, to_dict
+record = to_dict(t)
+record['kernels'] = {'gaussian_nonlinear': {'impl': 'cffg.gaussian.nonlinear', 'version': '1.5.7'}}
+assert structure_hash(from_dict(record)) == structure_hash(t)
+assert all(name == 'cffg' or name.startswith('cffg.core') for name in sys.modules
+           if name.split('.')[0] == 'cffg')
 from cffg import neural_mean
 from dataclasses import replace
 t.factors['f'] = replace(t.factors['f'], function=neural_mean((1, 2, 1)))
 assert structure_hash(from_json(to_json(t))) == structure_hash(t)
 assert not {'jax', 'jaxlib', 'equinox'} & sys.modules.keys()
 assert "cffg.models" not in sys.modules
+
+from cffg import kernels
+from cffg.mean_functions import register_mean_function, MeanImplementation
+from cffg.core.ir import FactorType
+assert set(metadata.BUILTIN_KERNELS) == set(kernels.KERNELS)
+assert all(metadata.kernel_identity(k) == v for k, v in metadata.BUILTIN_KERNELS.items())
+
+def unused(*args):
+    raise AssertionError("evaluated a callback during schema resolution")
+
+register_mean_function(MeanImplementation("local.probe", "2.3.0", unused, unused))
+t.factors['f'] = replace(t.factors['f'], function=FunctionSpec("local.probe", "2.2.0"))
+assert structure_hash(from_json(to_json(t))) == structure_hash(t)
+
+original = kernels.KERNELS["poisson_obs"]
+kind = "custom_obs"
+kernels.register_kernel(kernels.FactorKernel(
+    arena="ef", family="gamma", message_roles=("rate",), hostile=original.hostile,
+    version="1.0.0", factor_type=FactorType(kind, edge_roles=("out","rate"), family="ef"),
+    impl_id="local.observation", observed_out="custom_value",
+    edge_families={"out": "custom_value", "rate": "gamma"},
+    message=unused, energy=unused, validate_observation=unused,
+))
+observed = Template("probe",
+    variables={"x": VariableSpec("x", ef="gamma"), "y": VariableSpec("y", ef="custom_value")},
+    factors={"obs": FactorSpec("obs", kind, {"out":"y", "rate":"x"})},
+    ports={"x": PortSpec("x", "x", PortRole.GLUE), "y": PortSpec("y", "y", PortRole.DATA)})
+validate(observed)
+assert structure_hash(from_json(to_json(observed))) == structure_hash(observed)
+kernels.unregister_kernel(kind)
+assert "custom_value" not in metadata.observation_families()
+assert metadata.kernel_identity(kind) is None
 """], check=True)
 
 

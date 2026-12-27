@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from cffg.compiler_errors import CompileError
+from cffg.kernel_packing import CompileError
 from cffg.core.ir import Template
 from cffg.registered.capabilities import snapshot_registry
 from cffg.registered.requirements import source_requirements
@@ -91,7 +91,7 @@ def resolve_arrays(
         if name in changing and (value.dtype.kind not in "fiu" or np.any(value < 0)):
             raise CompileError(f"learnable {changing[name]!r}: {name!r} needs real nonnegative entries")
         if name in covariance_blobs:
-            from cffg.params import _validate_covariance
+            from cffg.core.numeric import _validate_covariance
 
             try:
                 # Check source roundoff before host packing widens the dtype.

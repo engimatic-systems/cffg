@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-from cffg.compiler_errors import CompileError
+from cffg.kernel_packing import CompileError
 from cffg.registered.contracts import (
     DiscreteDraft,
     EqualityReference,

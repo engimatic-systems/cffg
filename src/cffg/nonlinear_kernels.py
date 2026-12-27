@@ -3,6 +3,7 @@
 import numpy as np
 
 from cffg.core.ir import FACTOR_TYPES
+from cffg.core.metadata import BUILTIN_KERNELS
 from cffg._immutable import FrozenMap
 from cffg.gaussian_kernels import validate_observation
 from cffg.kernel_bindings import GaussianBinding, GaussianConditioning, ParameterSpec
@@ -157,7 +158,7 @@ def configure(factor, sizes):
 
 def install(register, kernel, hostile):
     register(kernel(
-        FACTOR_TYPES["gaussian_nonlinear"], "cffg.gaussian.nonlinear", "1.0.0",
+        FACTOR_TYPES["gaussian_nonlinear"], *BUILTIN_KERNELS["gaussian_nonlinear"],
         hostile=hostile,
         binding=GaussianBinding(
             ("out", "in"), _parameters((0,)), ("theta", "W"), _pack,

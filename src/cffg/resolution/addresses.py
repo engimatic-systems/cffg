@@ -6,7 +6,7 @@ import numpy as np
 
 from cffg.array_requirements import ParameterRuntime
 from cffg.compiled import LearnPlan, LearnTarget, MemberAddress, ParameterAddress
-from cffg.compiler_errors import CompileError
+from cffg.kernel_packing import CompileError
 from cffg.core.ir import Template
 
 
@@ -68,7 +68,7 @@ def resolve_learnables(
     selection. GFE composites are write-only in declared learning because they
     own their parameter-message updates separately."""
     from cffg.core.recurrence_tree import recurrence_layout
-    from cffg.learn import FAMILIES
+    from cffg.families import FAMILIES
     from cffg.learning_schema import persistent_schema
 
     plans: list[LearnPlan] = []

@@ -6,7 +6,7 @@ import numpy as np
 def _logs(values):
     import jax.numpy as jnp
 
-    from cffg.compiled import NEG
+    from cffg.ef import NEG
     return jnp.where(values == NEG, -jnp.inf, values)
 
 
@@ -121,7 +121,7 @@ def _mode(rule):
 
     def message(incoming, params, cards, width, reduction):
         import jax.numpy as jnp
-        from cffg.compiled import NEG
+        from cffg.ef import NEG
         _, outputs = evaluate(incoming, params, cards)
         rows = []
         for value, k in zip(outputs, cards, strict=True):
@@ -149,7 +149,7 @@ def _mode(rule):
 def _noisy_supported(incoming, params, cards):
     import jax.numpy as jnp
 
-    from cffg.compiled import NEG
+    from cffg.ef import NEG
     live = params["leak"] != NEG
     for support, table in zip(incoming[1:], _split(params["causes"], cards), strict=True):
         trigger = jnp.any((table != NEG) & support[:, None, :], axis=-1)
@@ -239,7 +239,7 @@ def install(register, kernel, hostile):
                  for role, shape in zip(names, (child, stacked), strict=True)}
 
         def pack(template, members, resolved, roles=names, ordinal=name == "noisy_max"):
-            from cffg.compiler import CompileError, _log_of, _stochastic
+            from cffg.kernel_packing import CompileError, _log_of, _stochastic
             values = {role: [] for role in roles}
             for member in members:
                 for role in roles:

@@ -3,6 +3,7 @@
 import numpy as np
 
 from cffg.core.ir import FACTOR_TYPES
+from cffg.core.metadata import BUILTIN_KERNELS
 from cffg.kernel_bindings import GaussianBinding, GaussianConditioning, ParameterSpec
 
 
@@ -171,7 +172,7 @@ def install(register, kernel, hostile):
     for kind in ("gaussian_interval", "gaussian_box", "gaussian_range"):
         observed = kind == "gaussian_range"
         parameters = {} if observed else {"bounds": ParameterSpec(lambda sizes: (2,))}
-        register(kernel(FACTOR_TYPES[kind], f"cffg.gaussian.{kind}", "1.0.0", hostile=hostile,
+        register(kernel(FACTOR_TYPES[kind], *BUILTIN_KERNELS[kind], hostile=hostile,
                         binding=GaussianBinding(
                             FACTOR_TYPES[kind].edge_roles, parameters,
                             ("axis", "bounds", "log_height", "intersection", "combined"),

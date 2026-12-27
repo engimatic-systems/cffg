@@ -2,8 +2,7 @@
 
 import numpy as np
 
-from cffg.compiled import NEG
-from cffg.compiler_errors import CompileError
+from cffg.kernel_packing import CompileError, _expect, _log_of, _stochastic
 from cffg.core.ir import Template
 from cffg.registered.packing import pack_gaussian_parameters
 
@@ -278,37 +277,3 @@ def _stack_prec_means(
             )
         means.append(arr.reshape(1))
     return np.stack(means)
-
-
-def _log_of(arr: np.ndarray) -> np.ndarray:
-    """Elementwise log with exact zeros mapped to NEG, the engine's finite
-    log-zero (semantically zero: exp(NEG) == 0, and NEG - NEG == 0).
-
-    The floor under the log branch is the dtype's smallest normal, so log(0)
-    is never evaluated even for the entries the where-mask discards — a
-    literal 1e-300 floor underflows to exactly 0 under float32 and both warns
-    and returns -inf (cff-ey4p). Positive normal values are unchanged in any
-    float dtype; positive subnormals clamp to log(tiny), which is finite.
-    """
-    dtype = arr.dtype if np.issubdtype(arr.dtype, np.floating) else np.float64
-    return np.where(arr > 0.0, np.log(np.maximum(arr, np.finfo(dtype).tiny)), NEG)
-
-
-def _expect(name: str, arr: np.ndarray, shape: tuple[int, ...]) -> None:
-    if arr.shape != shape:
-        raise CompileError(
-            f"factor {name!r}: parameter shape {arr.shape} != expected {shape}"
-        )
-
-
-def _stochastic(name: str, arr: np.ndarray, *, role: str = "conditional") -> None:
-    if not np.all(np.isfinite(arr)) or np.any(arr < 0):
-        raise CompileError(
-            f"factor {name!r}: {role} must contain finite nonnegative probabilities"
-        )
-    sums = arr.sum(axis=0)
-    if not np.allclose(sums, 1.0, atol=1e-6):
-        raise CompileError(
-            f"factor {name!r}: {role} not column-stochastic (col sums {sums}); "
-            "true-FE semantics require normalized factors"
-        )
