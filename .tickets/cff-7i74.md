@@ -1,6 +1,6 @@
 ---
 id: cff-7i74
-status: in_progress
+status: closed
 deps: [cap-t93p, cap-fffn]
 links: []
 created: 2026-12-15T06:04:11Z
@@ -70,3 +70,9 @@ New IR field, Runtime numerical or status invariant, Learnable or checkpoint fea
 **2026-12-27T11:18:48Z**
 
 Pre-code amendment from the required 100× hold regression — With identical .75 survival likelihood across states at 4,999 ticks, f32 parent mass drifted from .46 to .460091. The existing D16 reference accumulated regime-dependent logsumexp roundoff even though transitions are normalized. Repair this numerical defect at the existing child_message normalization. When the entire supported sensor row is a finite constant, factor that scalar out of the conditional, accumulate it once for each reachable regime, and leave impossible support impossible. Do not relax the tolerance. The frozen hierarchy API and exact algebra remain the same.
+
+**2026-12-27T11:27:00Z**
+
+Implemented the observed binary gate, one disposition and check count, and source-free infer="ending" for a parent that follows actual option closures. A positive completion takes precedence over simultaneous override and timeout, with the interruption flag retained. A forced cutoff with no report pays no hazard. The level runtime now counts actual parent transitions and recovers the generating version across reverse bridges. v5 is scoped to irregular parent replay. v1–4 remain supported.
+
+Both dtypes verified durations 1–17 and 50 vs an elapsed product with backward likelihoods, signed seven-term ledger and all pending/earned credit, the three analytic hazard probabilities, applied stops and copied alarms, failed last commit, restart, impossible ends, sparse transitions, independent vmap lanes and a 5,000-tick hold. The common-likelihood correction passed the original tolerance. 86 integrated checks and 53 reference/credit checks passed. uv run python tools/dashboard.py --run-suite passed 4,143 in 366.71s. Next cap-d9ci. Inferred hazard times remain cwp-7sud.
