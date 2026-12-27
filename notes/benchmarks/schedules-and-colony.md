@@ -65,3 +65,60 @@ initialization, `factor=None` and infinite FE on auto and flood. The failed
 `run_tick` returned the previous cursor and state. `require_converged()` refused
 a posterior. Separate runs and Colony members retained valid results for the
 other sensors. Conflict localization remains in `cwp-a33l`.
+
+
+## 5. Held decisions across components
+
+The [executable comparison](../../tests/test_connected_decisions.py) uses a fixed
+motor owner on a binary plant. The control predicts either persistence or reversal,
+with a preference for state 0. Sensor clocks have periods 1–4, the command renews
+every third transition and habit counts publish every second transition.
+The caller submits the same physical packets and applies the controller's command,
+with explicit overrides. No sensor votes or posterior messages pass between agents.
+
+A positive cue on the second transition moves the informative model's root
+probability for state 1 to 0.76925. A copied reading contributes no new likelihood.
+At the third boundary the root is still at 0.73694 and the next request reverses.
+The disconnected graph, its neutral counterpart and the changed cue retain the
+previous command. A restart during the hold and another at renewal preserve the
+uninterrupted trace. A four-transition path sum checks the evidence and belief.
+The signed habit term uses the frozen expected log probability of the applied action.
+
+### Loop calibration
+
+A compatibility factor joins two leaves already connected through the root.
+Use the difference between the clamped and empty ledgers because the added factor
+also changes the empty partition function. Eight assignments suffice to enumerate
+the three relevant states. Each solve starts cold. The other 29 leaves integrate
+out exactly. In the 32-component graph, all four solves below converged.
+
+| Precision | Schedule | Maximum undamped log-message change | Maximum marginal error | Signed Bethe FE | Conditional Bethe FE | Exact conditional FE |
+|---|---|---:|---:|---:|---:|---:|
+| f32 | auto | 4.05e-6 | .02357343 | 1.74107686 | 1.04792973 | 1.15527609 |
+| f32 | flood | 6.68e-6 | .02357343 | 1.74107213 | 1.04792501 | 1.15527609 |
+| f64 | auto | 5.48e-12 | .02357345 | 1.74107587 | 1.04792869 | 1.15527609 |
+| f64 | flood | 8.05e-12 | .02357345 | 1.74107587 | 1.04792869 | 1.15527609 |
+
+### Rolling cost
+
+Reproduce with `uv run pytest -q -s -m slow tests/test_connected_decisions.py`.
+On 2026-12-27 each run completed 100 ticks with zero engine or schedule rebuilds.
+Steady times exclude four warm-up ticks, packet construction and test oracles.
+Sampled bytes include both numerical states and parameters, the encoded cursor,
+plant belief and habit counts at ticks 5, 50, 99 and 100. They exclude Python
+overhead and JIT caches. One in-process run per row, with possible cache reuse.
+Values in each pair are f32 / f64.
+
+| Components | Wiring | Median ms | p95 ms | Max sampled bytes | Max belief error | Max absolute FE error (nats) |
+|---:|---|---:|---:|---:|---:|---:|
+| 32 | Separate | 3.98 / 4.06 | 5.69 / 5.58 | 11,536 / 13,544 | 1.06e-7 / 2.11e-15 | 6.90e-6 / 2.13e-14 |
+| 32 | Neutral | 4.52 / 4.62 | 6.23 / 6.25 | 13,272 / 16,520 | 1.06e-7 / 2.11e-15 | 2.96e-5 / 4.71e-14 |
+| 32 | Informative | 4.86 / 4.94 | 6.48 / 6.60 | 13,272 / 16,520 | 1.05e-7 / 2.22e-15 | 3.06e-5 / 4.26e-14 |
+| 320 | Separate | 10.34 / 10.37 | 11.87 / 11.55 | 108,470 / 126,606 | 1.06e-7 / 1.37e-14 | 9.63e-5 / 2.84e-13 |
+| 320 | Neutral | 13.86 / 13.96 | 15.49 / 15.59 | 126,334 / 157,230 | 1.06e-7 / 1.37e-14 | 4.16e-4 / 7.39e-13 |
+| 320 | Informative | 14.86 / 14.72 | 16.37 / 16.32 | 126,334 / 157,230 | 1.76e-7 / 3.23e-14 | 5.06e-4 / 1.65e-12 |
+
+Separate here means a disjoint Template. A second check runs the isolated plant
+beside 31 vmapped Colony members. Only their disjoint ledgers are additive.
+Many signed entropy corrections cancel in the trees. For small score differences
+inspect individual rows and the error at the chosen precision.

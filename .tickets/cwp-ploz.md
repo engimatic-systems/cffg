@@ -1,6 +1,6 @@
 ---
 id: cwp-ploz
-status: open
+status: in_progress
 deps: [cwp-184a, cap-ttwq]
 links: []
 created: 2026-12-23T20:50:50Z
@@ -42,3 +42,9 @@ reaches a different decision for an inspectable reason.
   members and current/legacy restart.
 - Build on public bindings. Independent ledgers cannot score a shared model
   merely by summation. No cross-component posterior recycling.
+
+## Notes
+
+**2026-12-27T09:38:27Z**
+
+Pre-code design check — Runtime numerical or status invariant / Learnable or checkpoint feature. Use cwp-184a sensor graphs plus a fixed physical command owner, native transition_mixture, action habit and preference, heterogeneous ClockSpec and shared RollingAgent proposal, applied feedback and checkpoint. Keep fixtures in tests. No new component wrapper, solver or state fields. Compare a disconnected bank and neutral/informative links with explicit unrolling, signed ledgers, deferred counts, PRNG, interruption and current/legacy readers. Include a cold shared-latent cycle against enumeration, undamped residual, auto/flood and single/vmap controls, sparse and impossible inputs, f32/f64, 32 and 320 components at 100 ticks. No cross-topology fusion. Record cost and failure scope.
