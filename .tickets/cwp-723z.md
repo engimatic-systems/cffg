@@ -1,6 +1,6 @@
 ---
 id: cwp-723z
-status: open
+status: in_progress
 deps: [cap-toqt]
 links: [cff-sq28]
 created: 2026-12-24T18:48:01Z
@@ -53,3 +53,10 @@ write.
   Check current/legacy explicitly, host/JIT and flooding/scheduled for
   underlying solves, single/vmap for batched members. No new bundle format by
   default. `cwp-e76h` freezes `Hierarchy` as the D16 oracle after `cff-03s5`.
+
+## Notes
+
+**2026-12-27T09:05:17Z**
+
+Pre-code design check — Learnable or checkpoint feature / Runtime numerical or status invariant. Keep Template, Arena, Engine and bundle schema. Dispatch loaded specs from RollingAgent.from_bundles into native window hooks with one shared proposal, abandon, applied-feedback lock, cursor and checkpoint lifecycle. Replace the two binding modules with one typed resolver, direct NPZ publication with the verified atomic artifact writer and repeated Gaussian format branches with a checked version inventory.
+Probes — Agent and action-selection tests require unclocked act to keep drawing, explicit proposals to own pending preferences separately and exact retries to leave PRNG untouched. Both binding modules share port/label/source logic, with distinct identity encodings and sparse sample conventions. Gaussian checkpoint v2–7 readers need compact/extended, v4 dispatch and regime/fallback distinctions. High confidence from agent, checkpoint and rolling test traces. Check v2–7 migrations and refusals, legacy discrete/functional readers, live and interrupted writes, sparse/missing and failed solves, f32/f64 and long traces. Host lifecycle above unchanged JIT auto/flood and single/vmap numerics.

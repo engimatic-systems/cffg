@@ -20,6 +20,7 @@ from cffg.agents._agent_mu3 import (
 from cffg.agents._constraint_checkpoint import legacy_constraint_keys
 from cffg.compiler.resolution.sources import resolve_arrays
 from cffg.kernels.packing import _log_of
+from cffg.kernels.neural_artifacts import write_snapshot
 from cffg.core.ir import AgentSpec, Template
 from cffg.vm.engine import _replace
 from cffg.vm.learn import Learnables
@@ -138,7 +139,10 @@ def checkpoint_agent(agent: RollingAgent, path: str | Path) -> None:
     data["checkpoint_fields"] = np.asarray(
         json.dumps(sorted((*data, "checkpoint_fields")))
     )
-    np.savez(path, **data)
+    probe = copy(agent)
+    probe.rng = np.random.default_rng(0)
+    probe.learnables = agent.learnables.copy()
+    write_snapshot(path, data, verify=lambda staged: restore_agent(probe, staged))
 
 
 def restore_agent(agent: RollingAgent, path: str | Path) -> None:

@@ -1,5 +1,6 @@
 """Typed checkpoints for Gaussian boundaries and named goal progress."""
 
+from copy import copy
 from dataclasses import asdict
 import json
 
@@ -64,7 +65,11 @@ def save(agent, path):
         meta["cursor"] = agent.cursor.checkpoint(agent._clock)
         meta["filter_energy"] = agent.filter_energy
     meta["digest"] = _digest(meta, arrays)
-    write_artifact(path, meta, arrays)
+    probe = copy(agent)
+    probe._regime = copy(agent._regime)
+    if agent._progress is not None:
+        probe._plans = agent._plans.copy()
+    write_artifact(path, meta, arrays, verify=lambda staged: restore(probe, staged))
 
 
 def _hash(value):
