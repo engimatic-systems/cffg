@@ -48,7 +48,7 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 
 | Ticket | Surface | Defect / Contract Unlock | Status |
 |---|---|---|---|
-| `cwp-ga0j` | **Padded solver parity** | Compare active and reserved dimensions in trust-region stopping and host handoff | Ready to probe |
+| `cwp-ga0j` | **Padded solver parity** | Host and fixed-support phases share the active-dimension gradient floor | ✅ Implemented |
 | `cpr-k1ou` | **VMP Support vs. Infeasibility** | Separates variational `MEAN_FIELD` log-zero trajectory collapse from proven impossible evidence in `Engine.run` | ✅ Implemented |
 | `cff-sq28` | **Functional `mu3` Checkpoint Diagnostics** | Persists and validates optional `FailureDiagnostic` across `RollingAgent` functional-`mu3` checkpoint restarts | ✅ Implemented |
 | `cff-5xmr` | **Categorical Tail Ledger & AXIOM Coupling** | Removes literal `1e-12` categorical energy/entropy cutoff and verifies dual-dtype `1e-8` AXIOM spatial coupling | ✅ Implemented |

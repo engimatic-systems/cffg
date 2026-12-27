@@ -33,6 +33,11 @@ class CoordinateTables:
     dtype: str = static_field(metadata={"static": True})
     ef_shape: tuple = static_field(metadata={"static": True})
 
+    @property
+    def active_size(self):
+        """Live gauge-reduced dimension, possibly different per vmapped member."""
+        return self.size if self.active is None else self.active.sum()
+
     def pack(self, arrays, metrics):
         return _pack(self, arrays, metrics)
 

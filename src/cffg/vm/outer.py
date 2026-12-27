@@ -35,6 +35,7 @@ from cffg.vm.outer_structure import OuterStructure
 from cffg.vm.outer_trust import (
     OuterKernelPlan as OuterKernelPlan,
     TrustStep as TrustStep,
+    gradient_floor,
     _boundary_distance as _boundary_distance,
     _make_root_diagnostics as _make_root_diagnostics,
     _make_trust_kernel as _make_trust_kernel,
@@ -252,7 +253,7 @@ def outer_phases(
         max(
             float(coordinate_norm),
             radius,
-            np.sqrt(max(getattr(chart, "active_size", chart.size), 1)),
+            np.sqrt(max(chart.active_size, 1)),
         )
         / np.sqrt(eps)
     )
@@ -471,7 +472,7 @@ def outer_phases(
         max(
             float(coordinate_norm),
             radius,
-            np.sqrt(max(getattr(chart, "active_size", chart.size), 1)),
+            np.sqrt(max(chart.active_size, 1)),
         )
         / np.sqrt(eps)
     )
@@ -779,11 +780,6 @@ def outer_phases(
             bool(values[4]), bool(values[5]),
         )
         gradient_norm = step.gradient_norm
-        gradient_floor = (
-            eps
-            * max(getattr(chart, "active_size", chart.size), 1)
-            * max(float(jnp.linalg.norm(scaled_residual)), 1.0)
-        )
         if not step.finite:
             return stopped(
                 current, OuterTerminationReason.NONFINITE_EVALUATION,
@@ -792,7 +788,7 @@ def outer_phases(
                 merit, gradient_norm, radius, accepted, rejected,
                 inner_residual, inner_code,
             )
-        if gradient_norm <= gradient_floor:
+        if gradient_norm <= float(gradient_floor(chart, scaled_residual)):
             return stopped(
                 current, OuterTerminationReason.STATIONARY_NONROOT,
                 candidate_iterations + iteration,
