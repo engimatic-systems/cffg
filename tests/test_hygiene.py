@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 
@@ -146,3 +147,21 @@ class DemoEnv: pass
 def object_persistence(): pass
 """)) == {".axiom_agent", "tools.benchmarks.glucose", "cffg.experiments.demo",
           "DemoEnv", "object_persistence"}
+
+
+def test_tools_match_the_active_tools_index():
+    doc = (REPO / "docs/architecture/tooling-and-studio.md").read_text()
+    section = doc.split("## Active tools\n", 1)[1].split("\n## ", 1)[0]
+    indexed = []
+    for line in section.splitlines():
+        if line.startswith("| ") and "`" in line:
+            _, _, directory, names, _ = line.split("|")
+            for name in re.findall(r"`([^`]+)`", names):
+                indexed.append(Path("tools") / directory.strip(" `") / name)
+    assert indexed and len(indexed) == len(set(indexed))
+    checkout = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "tools"],
+        cwd=REPO, text=True,
+    )
+    files = {Path(name) for name in checkout.split("\0") if name and (REPO / name).is_file()}
+    assert files == set(indexed), "Update the active tools table with the live consumer of each file"

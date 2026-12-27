@@ -96,7 +96,7 @@ on unit Gaussian vectors of the indicated length. Timing runs shared the host.
 | 500 | 10 | 17.48 | 87,928 | 3.08e−6 | 6.16e−7 | 8.07e−4 | 227.86 |
 
 Reference moments use order-32 Markov quadrature. Reproduce the archive
-comparisons using the paired study inputs, which remain outside Git.
+comparisons at [revision bc4868af](https://github.com/engimatic-systems/cffg/blob/bc4868af9bf35e0521b7f39972894a383214920b/tools/qualify_interval_ep.py) using the paired study inputs, which remain outside Git.
 
 ```sh
 D=~/agent-share/cffg-reactor-paired/run/seed-01/directed

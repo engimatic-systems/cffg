@@ -33,4 +33,4 @@ Two-seed means (64 training ticks, 4 outer EM updates, 32-step held-out suffix, 
 | Matched $K$ | 32 | 17.98 / 19.98 | 1,667 / 1,759 | +0.0130 | −0.00135 | −10.94 |
 | 4-Mode NASCAR | 4 | 14.56 / 16.27 | 1,621 / 1,692 | +0.2091 | −0.01383 | −23.44 |
 
-**Artifacts:** [rslds_topology_protocol.json](../../tools/rslds_topology_protocol.json) · [campaign.json](../rslds-topology-comparison/campaign.json) · [receipts.zip](../rslds-topology-comparison/receipts.zip).
+**Artifacts:** [rslds_topology_protocol.json](https://github.com/engimatic-systems/cffg/blob/bc4868af9bf35e0521b7f39972894a383214920b/tools/rslds_topology_protocol.json) · [campaign.json](../rslds-topology-comparison/campaign.json) · [receipts.zip](../rslds-topology-comparison/receipts.zip).

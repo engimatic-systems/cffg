@@ -54,7 +54,7 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 | `cff-5xmr` | **Categorical Tail Ledger & AXIOM Coupling** | Removes literal `1e-12` categorical energy/entropy cutoff and verifies dual-dtype `1e-8` AXIOM spatial coupling | ✅ Implemented |
 | `cff-va5z` | **In-Graph Dirichlet `equality` Tying (`D06a`)** | Compiles one `dirichlet` prior wired through `equality` trees across $N$ `MEAN_FIELD` likelihoods | ✅ Implemented |
 | `cff-r864` | **`NORTH_STAR` Scope Firewall Extraction** | AXIOM and benchmarks in `tools/`, motifs and reference models in `tests/oracles/`, corridor simulator in `examples/` | ✅ Implemented |
-| `cwp-f7sb` | **Dead `tools/` Pruning & Hygiene** | Deletes ~25k–30k LOC of unreferenced historical scripts in `tools/`, keeping active dev/CI/Studio tooling | 🚧 Ready |
+| `cwp-f7sb` | **Dead `tools/` Pruning & Hygiene** | Removes 112 unreferenced files (24,461 lines) and checks the [tools index](architecture/tooling-and-studio.md#active-tools) | ✅ Implemented |
 | `cwp-wath` | **6 Layered `src/cffg/` Subpackages & Facade** | Organizes 165 flat modules into acyclic layers (`core`→`kernels`→`compiler`→`vm`→`agents` + side packages), fixes `core` leaks, enforces AST import DAG, slims `cffg.__all__` | 🚧 Ready |
 | `cff-31nw` | **Dirac Delta `δ` Bead Glyph** | Replaces partial-derivative `∂` (`U+2202`) with `δ` (`U+03B4`) in `cffg.viz`, canonical SVGs, and docs | 🚧 Ready |
 | `cff-2eif` | **GFE Doc Accuracy (`P_SUBSTITUTION` & `A`-Novelty)** | Clarifies expectation-only `P_SUBSTITUTION` (`CAPABILITIES.md`, Guide 01) and closed-form `A`-novelty vs. `mu3(A)` tilt (Guide 02) | 🚧 Ready |

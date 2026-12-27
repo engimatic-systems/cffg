@@ -1,6 +1,6 @@
 ---
 id: cwp-f7sb
-status: open
+status: in_progress
 deps: []
 links: [cff-r864]
 created: 2026-12-26T07:57:06Z
@@ -45,3 +45,9 @@ add cognitive drag without backing live tests or docs.
   behavior. Report net deleted LOC separately from any moved helpers.
 - Change-path row: `N/A` (isolated tooling cleanup; run the full short suite
   if any test-imported helper moves). Duplicated execution surfaces: `N/A`.
+
+## Notes
+
+**2026-12-27T06:36:38Z**
+
+Pre-code design check — Isolated tooling, change-path and all runtime surfaces N/A. No IR, Arena or Engine change. Audit of 200 tracked tools via Python AST imports, dynamic filename and path references, followed by transitive dependencies from source, tests, docs, examples, developer and Studio entry points. Preserve all eight active tools, the test history, live derivation anchors, Studio build inputs, and the local AXIOM/benchmark paths retained by cff-r864. Delete only 112 unreferenced files (24,461 lines). Use a single explicit table in tooling-and-studio.md as the allowlist for the existing hygiene suite. Verify checkout plus new unindexed files, with no new tool or second registry.
