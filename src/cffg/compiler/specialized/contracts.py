@@ -61,6 +61,7 @@ class GfeClaim(ImmutableRecord):
     mu3: bool
     goal_learned: bool
     pairs: tuple[tuple[str, str], ...]
+    parent_card: int = 0
 
 
 @dataclass(frozen=True)

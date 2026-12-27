@@ -7,7 +7,7 @@ import numpy as np
 
 from cffg.kernels._immutable import FrozenArray
 from cffg.compiler.compiled import Arena
-from cffg.vm.execution.support import host_log_support as _np_log_support
+from cffg.vm.execution.support import host_log_support as _np_log_support, interior_zero_support
 from cffg.vm.execution import parameters as _parameters
 from cffg.kernels.runtime import (
     discrete_potential as _disc_potential,
@@ -88,6 +88,9 @@ class StateChecks:
             if not np.all(np.any(factor_support.reshape(n, -1), axis=-1)):
                 return True
 
+        for plan in self.arena.gfe_groups:
+            if plan.parent_card and interior_zero_support(self.arena, plan, messages, state.params, xp=np):
+                return True
         for constraint in self.arena.constraint_groups:
             parameters = _parameters.constraint_parameters(constraint, state.params)
             supports = [

@@ -6,6 +6,7 @@ import numpy as np
 
 from cffg.compiler.compiled import ConstraintPlan, GroupPlan
 from cffg.kernels.ef import log_support
+from cffg.kernels.interior_gfe import compatible
 from cffg.vm.execution.parameters import ConstraintParameters
 from cffg.kernels.runtime import discrete_potential
 
@@ -43,6 +44,23 @@ def discrete_zero_support(
         shape[1 + role] = card
         support = support & incoming[role].reshape(shape)
     return empty(jnp.any(support.reshape(n, -1), axis=-1))
+
+
+def interior_zero_support(arena, plan, messages, params, *, xp=jnp, model_only=False):
+    """Distinguish a disjoint joint from failure of the substituted expectation."""
+    d = messages[arena.message_indices(plan.gather_z, plan.cards[1])]
+    e = messages[arena.message_indices(plan.gather_w, plan.parent_card)]
+    a, c = xp.asarray(params[plan.name + ":A"]), xp.asarray(params[plan.name + ":c"])
+    if model_only:
+        # The original factors merely need one common outcome.
+        za = xp.any(log_support(a) & log_support(d)[:, None], axis=2)
+        wc = xp.any(log_support(c) & log_support(e)[:, None], axis=2)
+        live = xp.any(za & wc, axis=1)
+    else:
+        live = xp.any(compatible(a, c, d, e, xp=xp), axis=(1, 2))
+    if getattr(plan, "reserved", False):
+        live |= plan.members < 0
+    return ~xp.all(live)
 
 
 def constraint_zero_support(

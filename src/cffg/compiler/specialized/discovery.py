@@ -228,7 +228,7 @@ def _parameter_claims(t, layouts, psub, trees):
     return tuple(claims)
 
 
-def _composites(t, psub, parameters):
+def _composites(t, psub, parameters, mean_field):
     endpoints = t.endpoints
     problems = []
     consumed = set()
@@ -336,10 +336,22 @@ def _composites(t, psub, parameters):
             and goal.type == "categorical"
             and "statistic" in goal.param_edges
         )
-        if not goal_fixed and not goal_learned:
+        parent_card = 0
+        if goal is not None and goal.type == "matrix_cat" and goal.edges["out"] == x_var:
+            if (goal.name not in mean_field or goal.name in psub or f.param_edges or goal.param_edges
+                    or goal.edges["in"] == f.edges["in"]
+                    or detail.get("parameter_uncertainty") == "dirichlet"):
+                problems.append(
+                    f"p_substitution on {fname!r}: conditional preference requires fixed matrices, "
+                    "distinct inputs and a mean_field preference without another substitution"
+                )
+                continue
+            parent_card = t.variables[goal.edges["in"]].cardinality
+        if not goal_fixed and not goal_learned and not parent_card:
             problems.append(
                 f"p_substitution on {fname!r}: edge {x_var!r} must face a categorical "
-                "goal factor with a fixed statistic blob or Dirichlet parameter edge"
+                "goal factor with a fixed statistic blob or Dirichlet parameter edge, "
+                "or a factorized matrix_cat preference output"
             )
             continue
         declared_goal = detail.get("goal_uncertainty")
@@ -383,15 +395,15 @@ def _composites(t, psub, parameters):
                 "goal c is not yet a registered composite; land each coordinate separately"
             )
             continue
-        gfe_buckets.setdefault((ko, ki, learned, mu3, goal_learned), []).append(
+        gfe_buckets.setdefault((ko, ki, learned, mu3, goal_learned, parent_card), []).append(
             (fname, goal.name)
         )
         consumed.update((fname, goal.name))
         gfe_x_edges.add(x_var)
 
     gfe = tuple(
-        GfeClaim((ko, ki), learned, mu3, goal_learned, tuple(pairs))
-        for (ko, ki, learned, mu3, goal_learned), pairs in sorted(gfe_buckets.items())
+        GfeClaim((ko, ki), learned, mu3, goal_learned, tuple(pairs), parent_card)
+        for (ko, ki, learned, mu3, goal_learned, parent_card), pairs in sorted(gfe_buckets.items())
     )
     transition = tuple(
         TransitionGfeClaim(cards, learned, tuple(members))
@@ -587,7 +599,7 @@ def discover_specialized(
         shapes = {}
     else:
         gfe, transition, hybrid, consumed, excluded, composite_problems = _composites(
-            topology, psub, parameters
+            topology, psub, parameters, mean_field
         )
         consumed.update(
             name

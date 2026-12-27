@@ -134,3 +134,175 @@ def test_structural_zeros_disjoint_support_and_symmetry_breaking(dtype):
         assert branch.solve.status == 0 and branch.solve.solution.max() > .94
         assert objective(np.asarray(branch.solve.solution), np.asarray(branch.parent), a, intense, e, e) < \
             objective(e, e, a, intense, e, e)
+
+
+def facing(a, c, d, e):
+    from cffg.core import BlobRef, ConstraintKind, ConstraintSpec, FactorSpec, Template, VariableSpec
+
+    arrays = dict(A=a, C=c, d=d, e=e)
+    template = Template(
+        "preference",
+        variables={name: VariableSpec(name, len(v)) for name, v in {"z": d, "y": a, "w": e}.items()},
+        factors={
+            "state": FactorSpec("state", "categorical", {"out": "z"}, param_blobs={"statistic": "d"}),
+            "prior": FactorSpec("prior", "categorical", {"out": "w"}, param_blobs={"statistic": "e"}),
+            "sensor": FactorSpec("sensor", "matrix_cat", {"out": "y", "in": "z"}, param_blobs={"matrix": "A"}),
+            "preference": FactorSpec("preference", "matrix_cat", {"out": "y", "in": "w"},
+                                     param_blobs={"matrix": "C"}),
+        },
+        blobs={key: BlobRef(key, key + ".npy") for key in arrays},
+        constraints=[
+            ConstraintSpec(ConstraintKind.P_SUBSTITUTION, "sensor", (("substituted_role", "out"),)),
+            ConstraintSpec(ConstraintKind.MEAN_FIELD, "preference"),
+        ],
+    )
+    return template, arrays
+
+
+@pytest.mark.parametrize("dtype", (np.float32, np.float64))
+def test_both_schedules_reconcile_all_owners_and_reject_undeclared_factorization(dtype):
+    from cffg import Engine, compile_template
+    from cffg.viz.overlay import derive_schedule_overlay
+
+    with jax.enable_x64(dtype is np.float64):
+        a, c, d, e = binary(dtype)
+        template, arrays = facing(a, c, d, e)
+        arena = compile_template(template, arrays=arrays)
+        g, = arena.gfe_groups
+        assert set(arena.gfe_x_edges) == {"y"} and g.parent_card == len(e)
+        tol = 256*np.finfo(dtype).eps
+        for schedule, mode in (("auto", "auto"), ("flood", "picard")):
+            engine = Engine(arena, schedule=schedule)
+            overlay = derive_schedule_overlay(template, engine)
+            assert any(event.source_ref == "factor:preference" and event.source_role == "in"
+                       for event in overlay.events)
+            state = engine.run(engine.init_state(), 24, tol=tol, outer_solver=mode).require_converged()
+            m = engine.marginals(state)
+            for name in ("z", "y", "w"):
+                np.testing.assert_allclose(m[name], d, atol=tol)
+            report = engine.fe_breakdown(state)
+            assert engine.bfe(state) == pytest.approx(report.total, abs=tol)
+            assert report.total == pytest.approx(.497796623481236, abs=tol)
+            assert set((row.owner_kind, row.owner_name) for row in report.entries) == {
+                ("factor", "state"), ("factor", "prior"), ("observation_gfe", "sensor"),
+                ("edge_entropy", "z"), ("edge_entropy", "w")}
+            sensor, = (row for row in report.entries if row.owner_name == "sensor")
+            labels = ("extrinsic", "epistemic", "state_negative_entropy", "parent_negative_entropy")
+            np.testing.assert_allclose([sensor.components[key] for key in labels], signed(d, d, a, c), atol=tol)
+        template.constraints.pop()
+        with pytest.raises(ValueError, match="mean_field preference"):
+            compile_template(template, arrays=arrays)
+
+
+def test_real_preference_parent_changes_action_and_reverse_evidence_reaches_context():
+    from cffg import Engine, compile_template
+    from cffg.core import FactorSpec, VariableSpec, BlobRef
+
+    a, c, _, e = binary(float)
+    for p, u in ((.15, .5), (.85, .5), (.5, .2), (.5, .8)):
+        d = np.array([1-u, u])
+        e = np.array([1-p, p])
+        t, arrays = facing(a, c, d, e)
+        t.variables["action"] = VariableSpec("action", 2)
+        t.factors["state"].edges["out"] = "action"
+        t.factors["move"] = FactorSpec("move", "matrix_cat", {"out": "z", "in": "action"},
+                                       param_blobs={"matrix": "B"})
+        t.blobs["B"] = BlobRef("B", "B.npy")
+        arrays["B"] = np.eye(2)
+        eng = Engine(compile_template(t, arrays=arrays))
+        result = eng.run(eng.init_state(), 32, tol=1.e-9)
+        q = eng.marginals(result.require_converged())
+        z, w, best = optimize(a, c, d, e)
+        np.testing.assert_allclose(q["action"], z, atol=1.e-6)
+        np.testing.assert_allclose(q["w"], w, atol=1.e-6)
+        assert eng.bfe(result.state) == pytest.approx(best, abs=1.e-8)
+        assert (q["action" if u == .5 else "w"][1] > .5) == (p+u > 1)
+
+
+@pytest.mark.parametrize("reserve", (False, True))
+def test_zero_masks_on_host_and_device_distinguish_infeasibility_and_variational_failure(reserve):
+    from cffg import Engine, RunStatus, compile_template
+    from cffg.vm.runtime_checks import StateChecks
+    from cffg.vm.runtime_types import _replace
+
+    a, c, d, e = binary(float)
+    for sensor, goal, prior, parent, expected in (
+        (a, a, a[1], e, RunStatus.CONVERGED),
+        (a, a, a[0], a[1], RunStatus.INFEASIBLE),
+        (c, a, d, e, RunStatus.VARIATIONAL_COLLAPSE),
+        (a, c, d, a[0], RunStatus.CONVERGED),
+    ):
+        template, arrays = facing(sensor, goal, prior, parent)
+        arena = compile_template(template, arrays=arrays, reserve=reserve)
+        eng = Engine(arena, schedule="flood")
+        initial = eng.init_state()
+        assert StateChecks(arena).has_zero_support(initial) == eng._has_zero_support(initial)
+        result = eng.run(initial, 16, tol=1.e-9, outer_solver="picard")
+        assert result.status is expected
+        if expected is RunStatus.CONVERGED:
+            q = eng.marginals(result.state)
+            if goal is a:
+                np.testing.assert_array_equal(q["z"], a[1])
+                np.testing.assert_array_equal(q["w"], a[1])
+            else:
+                from test_gfe import solve as terminal
+                fixed, state = terminal(sensor, goal[:, 0], prior)
+                np.testing.assert_allclose(q["z"], fixed.marginals(state)["z"], atol=1.e-9)
+                assert eng.bfe(result.state) == pytest.approx(fixed.bfe(state), abs=1.e-9)
+        else:
+            assert np.isposinf(eng.bfe(result.state))
+        poisoned = _replace(initial, messages=initial.messages.at[0].set(jnp.nan))
+        assert eng.run(poisoned, 4, tol=1.e-9).status is RunStatus.DIVERGED
+
+
+def test_colony_distinct_interiors_vmap_and_shared_tied_preferences():
+    from cffg import Colony, RunStatus
+
+    a, c, d, e = binary(float)
+    colony = Colony()
+    inputs = [(a, c, d, e), (a, c, d[::-1], e), (a, np.full_like(c, .5), e, e)]
+    ids = [colony.spawn(*facing(*values)) for values in inputs]
+    outcomes = colony.run(24, tol=1.e-9, outer_solver="compiled_trust_region")
+    for i, expected in zip(ids, (d, d[::-1], e), strict=True):
+        assert outcomes[i].status is RunStatus.CONVERGED
+        q = colony.marginals(i)
+        np.testing.assert_allclose(q["z"], expected, atol=1.e-8)
+        np.testing.assert_allclose(q["w"], expected, atol=1.e-8)
+
+
+def test_conditional_and_terminal_rows_share_a_blob_but_keep_distinct_shapes_and_owners():
+    from cffg import Engine, compile_template
+    from cffg.core.compose import scoped, merge
+    from test_gfe import make_model
+
+    a, c, d, e = binary(float)
+    left, arrays = facing(a, c, d, e)
+    right = make_model(a, e, e)
+    merged = merge(scoped(left, "left"), scoped(right, "right"), "both")
+    del merged.blobs["right/A"]
+    merged.factors["right/obs"].param_blobs["matrix"] = "left/A"
+    params = {f"left/{name}": v for name, v in arrays.items()} | {"right/d": e, "right/c": e}
+    arena = compile_template(merged, arrays=params, reserve=True)
+    assert sorted(g.parent_card for g in arena.gfe_groups) == [0, 2]
+    eng = Engine(arena)
+    state = eng.run(eng.init_state(), 16, tol=1.e-9, outer_solver="picard").require_converged()
+    q = eng.marginals(state)
+    np.testing.assert_allclose(q["left/y"], d, atol=1.e-10)
+    np.testing.assert_allclose(q["right/x"], e, atol=1.e-10)
+    report = eng.fe_breakdown(state)
+    assert {row.owner_name for row in report.entries if row.owner_kind == "observation_gfe"} == {
+        "left/sensor", "right/obs"}
+    assert report.total == pytest.approx(eng.bfe(state), abs=1.e-9)
+
+
+def test_all_zero_cavity_is_empty_and_a_zero_preference_column_is_malformed():
+    from cffg import compile_template
+
+    a, c, d, e = binary(float)
+    empty = solve(*pack(a, c, d, np.zeros_like(e)))
+    assert not empty.feasible
+    assert np.all(empty.to_parent == NEG) and np.all(empty.to_state == NEG)
+    c[:, 1] = 0
+    template, arrays = facing(a, c, d, e)
+    with pytest.raises(ValueError, match="stochastic"):
+        compile_template(template, arrays=arrays)

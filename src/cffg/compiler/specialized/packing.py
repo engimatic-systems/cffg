@@ -88,6 +88,11 @@ def pack_gfe(draft, goals, goal_priors, resolved):
             c_alpha0 = goal_priors[goal_name]
             _expect(goal_name, c_alpha0, (ko,))
             lc.append(c_alpha0)
+        elif group.parent_card:
+            c = sources[goal_name, "matrix"]
+            _expect(goal_name, c, (ko, group.parent_card))
+            _stochastic(goal_name, c, role="matrix")
+            lc.append(_log_of(c))
         else:
             c = sources[goal_name, "statistic"]
             _expect(goal_name, c, (ko,))

@@ -7,7 +7,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.kernels import registry as kernels
+from cffg.kernels import registry as kernels, runtime
 from cffg.kernels._immutable import FrozenMap
 from cffg.vm.interval_support import IntervalSupport
 from cffg.compiler.compiled import NEG, Arena
@@ -136,7 +136,7 @@ class StateLifecycle:
     def init_state(self, params: dict[str, jax.Array]) -> State:
         """Install supplied initial parameters and representation-specific arrays."""
         a = self.arena
-        messages = self.uniform_messages()
+        messages = self._initial_messages(params)
         if a.dirichlet_ties:
             groups = {g.name: g for g in a.dirichlet_groups}
             for pool in a.dirichlet_ties:
@@ -160,6 +160,22 @@ class StateLifecycle:
 
         return self.intervals.refresh(a, state) if self.intervals else state
 
+    def _initial_messages(self, params):
+        """Expose fixed categorical cavities before the first support-face choice."""
+        messages = self.uniform_messages()
+        facing = {int(slot) for plan in self.arena.gfe_groups if plan.parent_card
+                  for slot in (*plan.gather_z, *plan.gather_w)}
+        if facing:
+            for group in self.arena.groups:
+                if group.type != "categorical":
+                    continue
+                rows = np.flatnonzero(np.isin(group.scatter[:, 0], tuple(facing)))
+                if rows.size:
+                    potentials = runtime.discrete_potential(group, runtime.parameters(group, params))
+                    idx = self.arena.message_indices(group.scatter[rows, 0], group.cards[0])
+                    messages = messages.at[idx].set(potentials[rows])
+        return messages
+
     def uniform_messages(self) -> jax.Array:
         rows = np.zeros(self.arena.n_message_values)
         for e in self.arena.edges.values():
@@ -177,7 +193,7 @@ class StateLifecycle:
 
     def evidence_only(self, state: State) -> State:
         """Retain DATA and commitments, discarding inferred categorical support."""
-        messages = np.asarray(self.uniform_messages()).astype(state.messages.dtype)
+        messages = np.asarray(self._initial_messages(state.params)).astype(state.messages.dtype)
         source = np.asarray(state.messages)
         for segment in self.categorical_segments.values():
             rows = slice(segment.start, segment.stop)

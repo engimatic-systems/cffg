@@ -7,6 +7,7 @@
 | **Target Factor / Solver** | Hybrid P-substituted observation composite (`src/cffg/kernels/hybrid_gfe.py`): $f(x \mid z, s) = \mathcal{N}(x; A_s z + b_s, V_s)$ facing an absorbed Gaussian goal $\tilde{p}(x) = \mathcal{N}(g, \Gamma)$. |
 | **Approximation / Exactness** | Exact per-regime state information $I(x; z \mid s)$ and exact quadratic goal cross-entropy $C(q_w, \tilde{p})$; moment-matched collapse surrogate $\hat{H} = \mathcal{N}H(\bar{P})$ for predictive mixture entropy $H[q_w]$. |
 | **Bound Direction** | Reported GFE is an **optimistic lower bound** ($\hat{G} \le G$) because $\hat{H} \ge H[q_w]$ overstates regime mutual information ($0 \le I(x; s) \le \hat{I}(x; s)$, tight iff components coincide; exact channel satisfies $I(x; s) \le H(\rho) \le \log K$). |
+| **Categorical extension** | D05.1a uses exact entropy on a selected support face with `kernels/interior_gfe.py` and `tests/test_interior_gfe.py`. The Gaussian bound above applies only to the hybrid approximation. |
 | **Code & Test Anchors** | `src/cffg/kernels/hybrid_gfe.py`, `tests/oracles/hybrid_epistemics.py`, `tests/test_hybrid_epistemics.py` |
 
 ## Plain-English Intuition

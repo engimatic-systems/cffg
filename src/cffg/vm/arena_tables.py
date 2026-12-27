@@ -65,7 +65,7 @@ _GROUP_TYPES = {
         (compiled.GfeTmPlan, "members gather scatter"),
         (
             compiled.GfePlan,
-            "members gather_z scatter_z scatter_x goal_members goal_priors "
+            "members gather_z scatter_z scatter_x gather_w scatter_w goal_members goal_priors "
             "goal_prior_scatter goal_count_scatter",
         ),
         (compiled.Mu3Plan, "rows members"),
@@ -107,6 +107,8 @@ _MESSAGE_SLOTS = {
         "gather_z",
         "scatter_z",
         "scatter_x",
+        "gather_w",
+        "scatter_w",
         "goal_prior_scatter",
         "goal_count_scatter",
     ),
@@ -220,6 +222,8 @@ def _group_view(plan, failures, starts, arena, capacity=None):
             "gather_z",
             "scatter_z",
             "scatter_x",
+            "gather_w",
+            "scatter_w",
             "prior_scatter",
             "count_scatter",
             "goal_count_scatter",

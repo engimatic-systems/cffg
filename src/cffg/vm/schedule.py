@@ -178,6 +178,8 @@ def _arena_signature(arena: Arena) -> str:
             g.gather_z,
             g.scatter_z,
             g.scatter_x,
+            g.gather_w,
+            g.scatter_w,
             g.goal_prior_scatter,
             g.goal_count_scatter,
         ):
