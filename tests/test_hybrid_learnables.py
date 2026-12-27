@@ -17,7 +17,7 @@ from cffg.core import (
     VariableSpec,
 )
 from cffg.engine import Engine
-from cffg.experiments.recurrence_smoothing import recurrence_statistics
+from oracles.recurrence_smoothing import recurrence_statistics
 from cffg.learn import Learnables
 from cffg.core.serialize import from_json, structure_hash, to_json
 

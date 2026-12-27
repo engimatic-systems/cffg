@@ -12,7 +12,7 @@ import itertools
 
 import numpy as np
 
-from cffg.experiments.recurrence_smoothing import (
+from oracles.recurrence_smoothing import (
     integrated_transition,
     jj_log_transition,
     probability_tolerance,

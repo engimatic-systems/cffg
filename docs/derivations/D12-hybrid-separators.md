@@ -5,9 +5,9 @@
 | Field | Summary |
 |---|---|
 | **Status** | **Research / Boundary Analysis** (`hybrid-regime-ec-v1` prototype; production integration deferred, `D9` remains shipped runtime) |
-| **Target Factor / Surface** | `src/cffg/experiments/hybrid_separator.py` (coupled recurrence + switching affine dynamics regions) |
+| **Target Factor / Surface** | `tests/oracles/hybrid_separator.py` (coupled recurrence + switching affine dynamics regions) |
 | **Objective / Bound Contract** | Expectation-consistent (EC) objective over regime-indexed Gaussian separators ($F_{\mathrm{EC}}^{\mathrm{JJ}} \ge F_{\mathrm{EC}}^{\mathrm{literal}}$; no global bound on $-\log Z$) |
-| **Code & Test Anchors** | `src/cffg/experiments/hybrid_separator.py`, `tests/hybrid_separator_reference.py`, `tests/test_hybrid_separator_derivation.py` |
+| **Code & Test Anchors** | `tests/oracles/hybrid_separator.py`, `tests/hybrid_separator_reference.py`, `tests/test_hybrid_separator_derivation.py` |
 
 ## Plain-English Intuition
 

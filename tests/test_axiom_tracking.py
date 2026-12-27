@@ -5,10 +5,10 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.experiments.axiom_interaction import InteractionConfig, interaction_batch
-from cffg.experiments.axiom_motion import acquire_motion, initial_motion
-from cffg.experiments.axiom_spatial import Positions, SpatialReadout
-from cffg.experiments.axiom_tracking import (
+from axiom_models.axiom_interaction import InteractionConfig, interaction_batch
+from axiom_models.axiom_motion import acquire_motion, initial_motion
+from axiom_models.axiom_spatial import Positions, SpatialReadout
+from axiom_models.axiom_tracking import (
     DecodedSlots,
     TrackCarry,
     initial_tracks,

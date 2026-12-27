@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 import re
 import sys
@@ -88,3 +89,60 @@ def test_todo_notes_name_their_ticket():
         assert tickets.intersection(references) or re.search(r"Ticket:\*?\*? *none", text), (
             f"{note.name}: no ticket reference — file one or state 'Ticket: none yet'"
         )
+
+
+# The installed workbench cannot rely on a checkout, even through lazy imports.
+_DOMAIN_MODULES = {
+    "benchmarks", "environments", "examples", "experiments", "frame_regression",
+    "gameworld", "glucose", "gym", "gymnasium", "oracles", "simglucose",
+    "structure_fragments", "tests", "tools",
+}
+
+
+def _domain_module(name):
+    return any(part in _DOMAIN_MODULES or part.lstrip("_").startswith("axiom")
+               for part in name.split("."))
+
+
+def _domain_references(source):
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            yield from (item.name for item in node.names if _domain_module(item.name))
+        elif isinstance(node, ast.ImportFrom):
+            for item in node.names:
+                name = f"{node.module or ''}.{item.name}"
+                if _domain_module(name):
+                    yield name
+        elif isinstance(node, ast.ClassDef) and node.name.endswith(("Env", "Environment", "Simulator")):
+            yield node.name
+        elif isinstance(node, ast.FunctionDef) and node.name in {
+            "object_persistence", "contact_causality", "agency", "run_patient", "run_cohort"
+        }:
+            yield node.name
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if node.value.startswith("cffg.") and _domain_module(node.value):
+                yield node.value
+
+
+def test_wheel_source_keeps_simulators_and_domain_harnesses_out():
+    root = REPO / "src/cffg"
+    violations = {}
+    for path in root.rglob("*.py"):
+        module = ".".join(path.relative_to(root).with_suffix("").parts)
+        found = sorted(set(_domain_references(path.read_text())))
+        if _domain_module(module) or found:
+            violations[module] = found
+    assert not violations, violations
+
+
+def test_scope_firewall_checks_indirect_and_local_reintroductions():
+    assert _domain_module("models.experiments.demo")
+    assert set(_domain_references("""
+def run():
+    from . import axiom_agent
+    import tools.benchmarks.glucose
+    return import_module('cffg.experiments.demo')
+class DemoEnv: pass
+def object_persistence(): pass
+""")) == {".axiom_agent", "tools.benchmarks.glucose", "cffg.experiments.demo",
+          "DemoEnv", "object_persistence"}

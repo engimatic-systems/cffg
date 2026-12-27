@@ -13,9 +13,12 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/axiom"))
+
 from cffg.component_bank_device import birth
-from cffg.experiments.axiom_banks import BankSettings
-from cffg.experiments.axiom_observation import SceneSettings
+from axiom_models.axiom_banks import BankSettings
+from axiom_models.axiom_observation import SceneSettings
 from cffg.neural_artifacts import write_artifact
 
 
@@ -155,7 +158,7 @@ def test_rejects_wrong_run_corruption_and_invalid_resigned_state_atomically(tmp_
 
 
 def small_public():
-    from cffg.axiom_agent import AxiomAgent
+    from axiom_models.axiom_agent import AxiomAgent
 
     settings = SceneSettings(3, slots=2, banks=BankSettings(identities=2, motions=4, interactions_per_motion=1))
     return AxiomAgent(frame(), "fixture", 3, 71, settings=settings, audit_plan=True)
@@ -186,7 +189,7 @@ def test_public_pending_clock_applied_override_and_atomic_reset():
 
 
 def test_public_schema_checked_before_installing(tmp_path):
-    from cffg import axiom_checkpoint as codec
+    from axiom_models import axiom_checkpoint as codec
 
     with jax.enable_x64(False):
         actor = small_public()

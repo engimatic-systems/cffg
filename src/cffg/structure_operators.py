@@ -40,7 +40,7 @@ class PruneState:
 
 @dataclass(frozen=True)
 class AddRegime:
-    """Propose a Gaussian at a training observation using the AXIOM online threshold."""
+    """Propose a Gaussian at a training observation using an online threshold."""
 
     selector: str
     observation: np.ndarray

@@ -53,9 +53,9 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 | `cff-sq28` | **Functional `mu3` Checkpoint Diagnostics** | Persists and validates optional `FailureDiagnostic` across `RollingAgent` functional-`mu3` checkpoint restarts | 🚧 Ready |
 | `cff-5xmr` | **Categorical Tail Ledger & AXIOM Coupling** | Removes literal `1e-12` categorical energy/entropy cutoff and verifies dual-dtype `1e-8` AXIOM spatial coupling | ✅ Implemented |
 | `cff-va5z` | **In-Graph Dirichlet `equality` Tying (`D06a`)** | Compiles one `dirichlet` prior wired through `equality` trees across $N$ `MEAN_FIELD` likelihoods | ✅ Implemented |
-| `cff-r864` | **`NORTH_STAR` Scope Firewall Extraction** | Relocates AXIOM RGB tracking, all `src/cffg/experiments/`, `structure_fragments`, `benchmarks/`, and `CorridorEnv` out of `src/cffg/` | 🚧 Ready |
+| `cff-r864` | **`NORTH_STAR` Scope Firewall Extraction** | AXIOM and benchmarks in `tools/`, motifs and reference models in `tests/oracles/`, corridor simulator in `examples/` | ✅ Implemented |
 | `cwp-f7sb` | **Dead `tools/` Pruning & Hygiene** | Deletes ~25k–30k LOC of unreferenced historical scripts in `tools/`, keeping active dev/CI/Studio tooling | 🚧 Ready |
-| `cwp-wath` | **6 Layered `src/cffg/` Subpackages & Facade** | Organizes 165 flat modules into acyclic layers (`core`→`kernels`→`compiler`→`vm`→`agents` + side packages), fixes `core` leaks, enforces AST import DAG, slims `cffg.__all__` | 🚧 Blocked on `cff-r864` |
+| `cwp-wath` | **6 Layered `src/cffg/` Subpackages & Facade** | Organizes 165 flat modules into acyclic layers (`core`→`kernels`→`compiler`→`vm`→`agents` + side packages), fixes `core` leaks, enforces AST import DAG, slims `cffg.__all__` | 🚧 Ready |
 | `cff-31nw` | **Dirac Delta `δ` Bead Glyph** | Replaces partial-derivative `∂` (`U+2202`) with `δ` (`U+03B4`) in `cffg.viz`, canonical SVGs, and docs | 🚧 Ready |
 | `cff-2eif` | **GFE Doc Accuracy (`P_SUBSTITUTION` & `A`-Novelty)** | Clarifies expectation-only `P_SUBSTITUTION` (`CAPABILITIES.md`, Guide 01) and closed-form `A`-novelty vs. `mu3(A)` tilt (Guide 02) | 🚧 Ready |
 
@@ -204,7 +204,7 @@ performance experiment under the four-tool rule, including synthetic tasks.
 
 | Ticket | Scope | Status |
 |---|---|---|
-| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cff-r864`, `cwp-wath`, `cap-d9ci`, `cwp-8nyk`, `cff-831g`, `cff-sq28` |
+| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cwp-wath`, `cap-d9ci`, `cwp-8nyk`, `cff-831g`, `cff-sq28` |
 | `cwp-e76h` | Freeze `Hierarchy` as compact D16 oracle and retire duplicated two-rate agent plumbing | 🚧 After `cwp-723z`, `cap-ttwq`, `cff-03s5` |
 | `cmw34-mxyy` | Studio support for exact interval observations (`interval_*`) and resource profiling views | 🚧 Ready |
 | `cff-26gs` | Bring cold-cache first-run `tools/dashboard.py --run-suite` wall time under 600 seconds | 🚧 Ready |

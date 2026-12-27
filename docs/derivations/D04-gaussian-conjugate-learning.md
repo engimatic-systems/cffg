@@ -53,6 +53,11 @@ Missing fields contribute $0$. Softmaxing $L_G + \sum_h L_{\mathrm{cat},h}$ (plu
 
 ### D04.3 Frame-Local Appearance Regression and Spatial Inference
 
+The [frame regression](../../tools/axiom/axiom_models/frame_regression.py) and
+[spatial update](../../tools/axiom/axiom_models/axiom_spatial.py) are a repository-only
+application of the conjugate rules. The independent checks live in
+[the regression tests](../../tests/test_frame_regression.py) and [spatial tests](../../tests/test_axiom_spatial.py).
+
 When pixels partly assigned to a slot share an uncertain spatial input $(x, C)$ with $S = C + x x^\top$ and each output channel models coefficients $w \sim \mathcal{N}(m, P^{-1}/\tau)$ with noise precision $\tau \sim \mathrm{Gamma}(a, b)$:
 
 - **Expected pixel log-likelihood (per channel):**

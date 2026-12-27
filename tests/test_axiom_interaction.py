@@ -5,7 +5,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.experiments.axiom_interaction import InteractionConfig, interaction_batch
+from axiom_models.axiom_interaction import InteractionConfig, interaction_batch
 
 
 def scene(dtype):

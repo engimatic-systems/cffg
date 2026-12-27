@@ -5,7 +5,7 @@
 `cffg.schedule` and `cffg.engine` partition compiled arenas into topological islands,
 dispatching each graph to the strongest execution strategy it admits—from single-dispatch
 fused two-pass propagation to gauge-reduced trust-region GFE solving. Above `Engine`,
-`RollingAgent`, `Hierarchy`, `AxiomAgent`, `Colony`, `BoundedGaussianPlan`, and
+`RollingAgent`, `Hierarchy`, `Colony`, `BoundedGaussianPlan`, and
 `ContingentPlanner` orchestrate receding-horizon control, multi-timescale filtering,
 batched inference, and causal branching.
 
@@ -138,11 +138,11 @@ rounding remainders for both cost and cavity sums (v1 restores with zero remaind
 `restore` verifies every supported endpoint against its independently accumulated log mass at
 the joint ledger's dtype-scaled tolerance, including immediately prior to a slow transition.
 
-### AXIOM Agent and Checkpoint Boundary (`cffg.axiom_agent`, `cffg.axiom_checkpoint`)
+### Repository-only AXIOM checkpoint compatibility
 
-`AxiomAgent` manages observed object-slot scenes, tick/key-token-validated pending actions,
-and scheduled model-reduction histories (backing the installed Gameworld tools).
-`axiom_checkpoint` writes version-2 exact (default) and compact (omitting posterior low
+[AxiomAgent](../../tools/axiom/axiom_models/axiom_agent.py) manages observed object-slot scenes, tick/key-token-validated pending actions,
+and scheduled model-reduction histories (in the repository Gameworld tools).
+[The codec](../../tools/axiom/axiom_models/axiom_checkpoint.py) writes version-2 exact (default) and compact (omitting posterior low
 compensation words against zero-remainder factory priors) envelopes bound to trace
 prefixes, scene/planner settings, keys, clocks, and reduction tapes, while preserving
 version-1 exact format compatibility.

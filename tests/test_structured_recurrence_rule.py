@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 from cffg import gauss, recurrence
-from cffg.experiments.recurrence_smoothing import recurrence_statistics
-from cffg.experiments.structured_recurrence import (
+from oracles.recurrence_smoothing import recurrence_statistics
+from oracles.structured_recurrence import (
     fixed_drive_potentials,
     probability_tolerance,
     registered_case,

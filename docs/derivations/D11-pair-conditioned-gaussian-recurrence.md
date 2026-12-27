@@ -5,9 +5,9 @@
 | Field | Summary |
 |---|---|
 | **Status** | **Research / Negative Result** (unregistered prototype; `D9` remains shipped runtime) |
-| **Target Factor / Surface** | `cffg.experiments.regime_pair` (candidate expectation-consistent replacement for `recurrence_link`) |
+| **Target Factor / Surface** | `tests/oracles/regime_pair.py` (candidate expectation-consistent replacement for `recurrence_link`) |
 | **Objective / Bound Contract** | Pointwise Jaakkola–Jordan upper bound on moment-matched EC objective ($F_{\mathrm{EC}}^{\mathrm{JJ}} \ge F_{\mathrm{EC}}^{\mathrm{literal}}$); no global bound on $-\log Z$ |
-| **Code & Test Anchors** | `cffg.experiments.regime_pair`, `tests/regime_trajectory_reference.py`, `tests/test_regime_pair_derivation.py`, `tests/test_recurrence_gate_owners.py` |
+| **Code & Test Anchors** | `tests/oracles/regime_pair.py`, `tests/regime_trajectory_reference.py`, `tests/test_regime_pair_derivation.py`, `tests/test_recurrence_gate_owners.py` |
 
 ## Plain-English Intuition
 

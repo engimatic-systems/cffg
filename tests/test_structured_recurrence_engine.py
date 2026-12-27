@@ -18,13 +18,13 @@ from cffg.core.ir import (
     VariableSpec,
 )
 from cffg.engine import Engine, RunStatus, _replace
-from cffg.experiments.recurrence_smoothing import (
+from oracles.recurrence_smoothing import (
     _case,
     probability_tolerance,
     recurrence_chain_template,
     stick_transition,
 )
-from cffg.experiments.structured_recurrence import smooth_log_chain
+from oracles.structured_recurrence import smooth_log_chain
 
 
 def _chain(card, dtype, schedule="auto"):

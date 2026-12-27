@@ -28,7 +28,6 @@ from cffg.conj import MNIW, NIW, SquareRootMNIW
 from cffg.core import BlobRef, FactorSpec, PlateSpec, Template, VariableSpec
 from cffg.engine import Engine as CanonicalEngine
 from cffg.engine import RunStatus as CanonicalRunStatus
-from cffg.models.gridworld import CorridorEnv as CanonicalCorridorEnv
 from cffg.models.gridworld import build_gridworld as canonical_build_gridworld
 from cffg.params import set_params as canonical_set_params
 
@@ -157,7 +156,6 @@ def _assert_agent_snapshot(agent: RollingAgent, expected) -> None:
 def test_top_level_facade_reexports_only_canonical_owners():
     expected = {
         "CapacitySpec": cffg.capacity.CapacitySpec,
-        "CorridorEnv": CanonicalCorridorEnv,
         "DiscreteBinding": cffg.kernel_bindings.DiscreteBinding,
         "DiscreteMode": cffg.kernel_bindings.DiscreteMode,
         "EFBinding": cffg.kernel_bindings.EFBinding,

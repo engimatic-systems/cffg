@@ -10,8 +10,9 @@ from pathlib import Path
 
 import numpy as np
 
+from environments.corridor import CorridorEnv
+
 from cffg import (
-    CorridorEnv,
     Engine,
     RollingAgent,
     build_gridworld,

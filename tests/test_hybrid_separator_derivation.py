@@ -6,11 +6,11 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from cffg.experiments.hybrid_separator import (
+from oracles.hybrid_separator import (
     Belief, Natural, canonical, chain_energy, evaluate, initial_messages, lift,
     marginal, normalize, quotient, solve, source_region, transition,
 )
-from cffg.experiments.regime_pair import auxiliary_target, learning_statistics
+from oracles.regime_pair import auxiliary_target, learning_statistics
 from hybrid_separator_reference import conditional_moments, enumerate_chain, recurrence_increments, reflected_mixture_gap
 from regime_trajectory_reference import switched_prior_reference
 
@@ -242,7 +242,7 @@ def test_reflected_mixtures_expose_finite_family_information_loss():
 
 
 def test_ordinary_gaussian_adapter_uses_full_tilt_and_signed_quotient():
-    from cffg.experiments.hybrid_separator import gaussian_adapter
+    from oracles.hybrid_separator import gaussian_adapter
 
     prior = canonical(Belief(np.array([0.5, 0.5]), np.array([[2.0], [-2.0]]), np.ones((2, 1, 1)), 0))
     cavity = Natural(np.array(0.0), np.zeros(1), np.ones((1, 1)))
@@ -257,7 +257,7 @@ def test_ordinary_gaussian_adapter_uses_full_tilt_and_signed_quotient():
 
 
 def test_auxiliary_xi_gradient_and_false_zero_at_c_zero():
-    from cffg.experiments.hybrid_separator import auxiliary_residual
+    from oracles.hybrid_separator import auxiliary_residual
 
     args = fixture(2)
     args["c"][:] = 0
@@ -298,7 +298,7 @@ def test_signed_cavity_can_be_repaired_by_local_factor():
 
 
 def test_alternating_scopes_and_grouped_elimination_have_identical_energy():
-    from cffg.experiments.hybrid_separator import collapse_label
+    from oracles.hybrid_separator import collapse_label
 
     args = fixture(2)
     factors, sites = build(args)
@@ -323,7 +323,7 @@ def test_alternating_scopes_and_grouped_elimination_have_identical_energy():
 
 
 def test_reflected_mixture_is_stationary_even_with_returning_cavities():
-    from cffg.experiments.hybrid_separator import collapse_label
+    from oracles.hybrid_separator import collapse_label
 
     prior_probability = np.exp(1) / (np.exp(1) + 2 * np.exp(0.25))
     messages = []
@@ -380,7 +380,7 @@ def test_vacuous_terminal_site_has_a_proper_solved_aggregate():
 
 
 def test_ordinary_categorical_adapter_preserves_conditional_state_moments():
-    from cffg.experiments.hybrid_separator import categorical_adapter
+    from oracles.hybrid_separator import categorical_adapter
 
     prior = canonical(Belief(np.array([0.4, 0.6]), np.array([[2.0], [-1.0]]), np.ones((2, 1, 1)), 0))
     belief, to_hybrid, outgoing = categorical_adapter(prior, np.log(np.array([0.8, 0.2])))
@@ -400,7 +400,7 @@ def test_temporal_mixture_learning_bias_and_precision_change_sign():
 
 
 def test_nonfinite_message_residual_cannot_be_reported_as_zero():
-    from cffg.experiments.hybrid_separator import message_distance
+    from oracles.hybrid_separator import message_distance
 
     _, sites = build(fixture(2))
     messages = initial_messages(sites)

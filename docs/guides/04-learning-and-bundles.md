@@ -57,7 +57,7 @@ Runnable scripts: [examples/learning_bundle.py](../../examples/learning_bundle.p
 
 ## 4. Structural Edits, Typed Fragments & Held-Out Comparison
 
-Propose auditable JSON edit records, attach reusable core-knowledge fragments, and rank candidate structures by held-out Bethe free energy:
+Propose auditable JSON edit records, compose templates through typed ports, and rank candidate structures by held-out Bethe free energy:
 
 ```python
 from cffg.structure_operators import PruneState
@@ -71,5 +71,5 @@ print(round_result.selected_id, round_result.reason)
 ```
 
 - **Built-in operators (`cffg.structure_operators`):** `MergeStates`, `SplitState`, `PruneState`, `AddRegime`, `PruneGaussianInput` (replayable via `cffg.structure_proposals.replay_proposal`).
-- **Typed fragments (`cffg.structure_fragments`):** `object_persistence()`, `contact_causality()`, and `agency()` with label-checked `GLUE` ports.
+- **[Repository test fragments](../../tests/oracles/structure_fragments.py)** include `object_persistence()`, `contact_causality()`, and `agency()` with label-checked `GLUE` ports.
 - **Surprise tripwire:** `ProposalTrigger(threshold=3.0, consecutive=2)` fires after repeated high-BFE monitoring windows.

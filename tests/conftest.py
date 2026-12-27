@@ -35,7 +35,7 @@ from cffg.core import (
 # (tools/dashboard.py) picks them up and shows them under the matching test row.
 VIZ_ARTIFACTS = Path(__file__).parent / ".artifacts"
 REPOSITORY = Path(__file__).resolve().parents[1]
-sys.path.append(str(REPOSITORY / "tools"))
+sys.path.extend(str(REPOSITORY / path) for path in ("tools", "tools/axiom", "examples"))
 
 
 def pytest_configure(config):
