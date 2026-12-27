@@ -3,7 +3,7 @@
 import numpy as np
 
 from cffg.array_requirements import ArrayRecipe, ParameterRuntime
-from cffg.compiled import DirichletGroupPlan, GfePlan, GfeTmPlan, HybridGfePlan, Mu3Plan
+from cffg.compiled import DirichletGroupPlan, GfePlan, GfeTmPlan, HybridGfePlan, Mu3Plan, ParameterPool
 from cffg.core.ir import FACTOR_TYPES
 
 from .contracts import PlanDraft, SpecializedClaims
@@ -39,18 +39,13 @@ def lower_dirichlet(
             dtype=np.int64,
         )
         scatter = gather_both[:, :, 0]
-        prior_scatter = np.array(
-            [slot_of[(prior, "out")] for prior in priors], dtype=np.int64
-        )
+        prior_rows = {prior: row for row, prior in enumerate(dict.fromkeys(priors))}
         param_roles = {
             "categorical": "statistic",
             "matrix_cat": "matrix",
             "transition_mixture": "matrices",
         }
-        count_scatter = np.array(
-            [slot_of[(name, param_roles[ftype])] for name in members],
-            dtype=np.int64,
-        )
+        leaves = [(name, param_roles[ftype]) for name in members]
         dirichlet_groups.append(
             DirichletGroupPlan(
                 gname,
@@ -59,10 +54,11 @@ def lower_dirichlet(
                 cards,
                 members,
                 priors,
+                np.array([prior_rows[p] for p in priors], dtype=np.int64),
                 gather_both,
                 scatter,
-                prior_scatter,
-                count_scatter,
+                np.array([opposite[leaf] for leaf in leaves], dtype=np.int64),
+                np.array([slot_of[leaf] for leaf in leaves], dtype=np.int64),
                 shape,
                 axis,
             )
@@ -72,7 +68,7 @@ def lower_dirichlet(
                 claims,
                 gname,
                 ArrayRecipe.DIRICHLET,
-                priors,
+                tuple(prior_rows),
                 (f"{gname}:alpha0",),
             )
         )
@@ -81,6 +77,27 @@ def lower_dirichlet(
         PlanDraft(plan, requirement)
         for plan, requirement in zip(dirichlet_groups, requirements, strict=True)
     )
+
+
+def lower_dirichlet_ties(claims, drafts):
+    """Index readers by prior factor, including rows in different execution groups."""
+    t = claims.topology
+    readers = {}
+    for draft in drafts:
+        group = draft.plan
+        for row, prior in enumerate(group.priors):
+            if prior in claims.parameter_trees:
+                readers.setdefault(prior, {}).setdefault(group.name, []).append(row)
+    for prior, groups in sorted(readers.items()):
+        tree = claims.parameter_trees[prior]
+        sides = [(name, role) for _, name, role in tree]
+        yield ParameterPool(
+            cardinality=t.variables[tree[0][0]].cardinality,
+            group_rows=tuple((name, tuple(rows)) for name, rows in groups.items()),
+            parameter_edges=tuple(var for var, _, _ in tree),
+            prior_scatter=np.array([t.slot_of[end] for end in sides], dtype=np.int64),
+            count_scatter=np.array([t.opposite[end] for end in sides], dtype=np.int64),
+        )
 
 
 def lower_gfe(

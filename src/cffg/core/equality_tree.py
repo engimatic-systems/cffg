@@ -1,10 +1,45 @@
 """Plan ternary equalities connecting one hub to an ordered set of leaves."""
 
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from cffg.core.compose import ComposeError
 from cffg.core.ir import FactorSpec, VariableSpec
+
+
+def dirichlet_trees(factors):
+    """Orient each parameter tree from its prior, independently of role order.
+
+    Each entry names a carrier and the endpoint on its prior side. A repeated
+    carrier means two paths reached it, either from one root or from two.
+    """
+    branches = defaultdict(list)
+    roots = []
+    for factor in factors.values():
+        if factor.type == "dirichlet":
+            roots.append(factor.name)
+        elif factor.type == "equality":
+            for role, var in factor.edges.items():
+                branches[var].append((factor.name, role))
+    seen = {}
+    for prior in sorted(roots):
+        tree = []
+        stack = [(factors[prior].edges["out"], prior, "out")]
+        while stack:
+            var, parent, role = stack.pop()
+            if var in seen:
+                reason = "cycle" if seen[var] == prior else "multiple Dirichlet priors"
+                raise ValueError(f"parameter edge {var!r}: {reason} in equality tree")
+            seen[var] = prior
+            tree.append((var, parent, role))
+            for name, entry in branches[var]:
+                if (name, entry) == (parent, role):
+                    continue
+                for port, child in factors[name].edges.items():
+                    if port != entry:
+                        stack.append((child, name, port))
+        yield prior, tuple(tree)
 
 
 @dataclass(frozen=True)

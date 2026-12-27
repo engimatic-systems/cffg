@@ -188,6 +188,18 @@ $\alpha - 1$ float32 cancellation near 1—excludes parameter slots from categor
 normalization/support/entropy, combines prior + likelihood + edge entropy via D6a's stable
 beta-function ratio, and exposes `Engine.dirichlet_marginals`.
 
+A prior may feed a tree of equalities. Every branch must terminate at a parameter
+role with the same table shape and output axis. The compiler orients the tree
+from the prior factor and records a `ParameterPool` with all carrier slots and
+reader rows. Independent prior factors can reuse the same initial counts blob.
+
+Flooding and mixed schedules pool raw statistics from the previous structural
+beliefs before updating any reader. One outer count coordinate changes every
+alias while the prior remains fixed. The ledger recomputes statistics at the
+evaluated state, retaining one combined parameter contribution on the first
+reader and the structural entropy of every reader. This also applies to damped
+steps and trial coordinates. See [D6a](../derivations/D06a-vmp-dirichlet-edges.md).
+
 ### Shared Learned Goal Parameter Edges (`GoalParameterPlan`, `goal_parameters.py`, D6c)
 
 When a P-substituted goal-observation composite declares `goal_uncertainty=dirichlet` with

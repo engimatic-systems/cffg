@@ -235,7 +235,7 @@ VMP_ENERGIES = {
 # --- VMP likelihoods with Dirichlet parameter edges (D6a) ---------------------
 
 
-def _dirichlet_counts(ftype, inc2, cards):
+def dirichlet_counts(ftype, inc2, cards):
     """Structural edge marginals -> fractional counts in serialized layout."""
     qs = tuple(_edge_q(inc2, r, card) for r, card in enumerate(cards))
     if ftype == "categorical":
@@ -271,7 +271,7 @@ def _dirichlet_logf(ftype, expected_log):
     return expected_log
 
 
-def dirichlet_vmp_update(ftype, inc2, alpha0, cards, k_max):
+def dirichlet_vmp_update(ftype, inc2, alpha0, cards, k_max, *, counts=None):
     """One D6a coordinate update.
 
     The returned parameter message is a fractional count array, while
@@ -279,7 +279,8 @@ def dirichlet_vmp_update(ftype, inc2, alpha0, cards, k_max):
     compiler packs ``alpha0`` itself in the facing prior slot (rather than
     alpha0-1) so sparse positive float32 concentrations cannot cancel at one.
     """
-    counts, _ = _dirichlet_counts(ftype, inc2, cards)
+    if counts is None:
+        counts, _ = dirichlet_counts(ftype, inc2, cards)
     output_axis = 1 if ftype == "transition_mixture" else 0
     alpha = efrules.DIRICHLET.posterior(alpha0, counts)
     expected_log = _dirichlet_expected_log(alpha, output_axis)
@@ -307,8 +308,8 @@ def _state_negative_entropy(qs):
     return total
 
 
-def dirichlet_vmp_energy(ftype, inc2, alpha, alpha0, cards):
-    """Stable complete D6a likelihood/prior/parameter-edge VFE per member.
+def dirichlet_vmp_energy(alpha, alpha0, counts, qs, output_axis, owner):
+    """Stable D6a VFE with the combined parameter term charged once per tree.
 
     Combining the three parameter ledger terms before multiplication yields
 
@@ -319,8 +320,6 @@ def dirichlet_vmp_energy(ftype, inc2, alpha, alpha0, cards):
     avoids separately forming O(1/alpha) terms that catastrophically cancel
     for a sparse float32 Dirichlet.
     """
-    counts, qs = _dirichlet_counts(ftype, inc2, cards)
-    output_axis = 1 if ftype == "transition_mixture" else 0
     elog = _dirichlet_expected_log(alpha, output_axis)
     parameter = (
         -_sum_nonmember(_dirichlet_log_beta(alpha, output_axis))
@@ -330,7 +329,8 @@ def dirichlet_vmp_energy(ftype, inc2, alpha, alpha0, cards):
     proper = efrules.DIRICHLET.is_proper_concentration(
         alpha, axis=tuple(range(1, alpha.ndim))
     )
-    return jnp.where(proper, _state_negative_entropy(qs) + parameter, jnp.inf)
+    energy = _state_negative_entropy(qs) + jnp.where(owner, parameter, 0)
+    return jnp.where(proper, energy, jnp.inf)
 
 
 def dirichlet_vmp_energy_parts(ftype, inc2, alpha, alpha0, cards):
@@ -341,7 +341,7 @@ def dirichlet_vmp_energy_parts(ftype, inc2, alpha, alpha0, cards):
     form for hostile sparse inputs; these parts expose the exact bookkeeping
     identity from DERIVATIONS D6a.3.
     """
-    counts, qs = _dirichlet_counts(ftype, inc2, cards)
+    counts, qs = dirichlet_counts(ftype, inc2, cards)
     output_axis = 1 if ftype == "transition_mixture" else 0
     elog = _dirichlet_expected_log(alpha, output_axis)
     q_neg_entropy = (

@@ -315,3 +315,266 @@ def test_float32_sparse_zero_support_and_uncomfortable_scale():
             .astype(np.float32),
         )
         assert np.isfinite(engine.bfe(result.state))
+
+
+def _tie(model, readers, shape):
+    from dataclasses import replace
+    from cffg.core.equality_tree import plan_equality_tree
+
+    model.blobs["alpha0"] = BlobRef("alpha0", "alpha0.npy")
+    model.factors["theta_prior"] = FactorSpec(
+        "theta_prior", "dirichlet", edges={"out": "theta"}, param_blobs={"counts": "alpha0"}
+    )
+    carrier = VariableSpec("theta", int(np.prod(shape)))
+    model.variables["theta"] = carrier
+    leaves = [f"leaf{i}" for i in range(len(readers))]
+    tree = plan_equality_tree("theta", leaves, "tie")
+    tree.install(model.variables, model.factors, carrier)
+    for name, var in zip(readers, leaves, strict=True):
+        factor = model.factors[name]
+        model.variables[var] = replace(carrier, name=var)
+        model.factors[name] = replace(
+            factor, param_blobs={}, param_edges={_parameter_role(factor.type): var}
+        )
+        model.constraints.append(ConstraintSpec(ConstraintKind.MEAN_FIELD, name))
+    return model
+
+
+def _tied_categorical(n, card):
+    template = Template("replicates")
+    for i in range(n):
+        key = f"x{i}"
+        template.variables[key] = VariableSpec(key, card)
+        template.ports[key] = PortSpec(key, key, PortRole.DATA)
+        template.factors[key] = FactorSpec(key, "categorical", edges={"out": key})
+    return _tie(template, list(template.factors), (card,))
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_shared_parameter_many_readers_and_colony(dtype):
+    from cffg.colony import Colony
+
+    with jax.enable_x64(dtype is np.float64):
+        template = _tied_categorical(32, 30)
+        colony = Colony()
+        expected = []
+        for lane in range(2):
+            alpha0 = np.full(30, 1e-10, dtype=dtype)
+            alpha0[0] = 1 + lane
+            observations = {f"x{i}": (i + lane) % 7 for i in range(32)}
+            colony.spawn(template, {"alpha0": alpha0}, observations=observations)
+            expected.append(alpha0 + np.bincount(list(observations.values()), minlength=30).astype(dtype))
+        engine, = colony.engines.values()
+        group, = engine.arena.dirichlet_groups
+        assert engine.arena.log_params[group.name + ":alpha0"].shape == (1, 30)
+        runs = colony.run(20, tol=64 * np.finfo(dtype).eps)
+        for run, counts in zip(runs.values(), expected, strict=True):
+            state = run.require_converged()
+            marginals = engine.dirichlet_marginals(state)
+            assert len(marginals) == 63
+            for posterior in marginals.values():
+                np.testing.assert_array_equal(posterior.alpha, counts)
+            assert np.isfinite(engine.bfe(state))
+
+
+def _tied_sequence(kind):
+    from cffg.core.compose import compose, unroll
+    from cffg.models.rollout import build_rollout
+    from conftest import make_hmm_slice
+    from test_compose import make_state_prior
+    from test_engine_hmm import B, D
+
+    if kind == "matrix_cat":
+        rolled = unroll(make_hmm_slice(), 4, {"tail": "head"})
+        model = compose(make_state_prior(), rolled, {"attach": "t0/head"},
+                        name="hmm", scope_a="prior", scope_b="chain")
+        readers = [f"chain/t{i}/obs" for i in range(4)]
+        arrays = {"prior/d": D, **{f"chain/t{i}/B": B for i in range(4)}}
+        data = {f"chain/t{i}/sense": i % 2 for i in range(4)}
+        shape = (2, 3)
+    else:
+        model, arrays = build_rollout(
+            "controlled", steps=4, past=4, d=D, A=np.array([[.2, .5, .8], [.8, .5, .2]]),
+            c=np.array([.5, .5]), e=np.array([.4, .6]), Bs=np.stack([B, B]), gfe=False,
+        )
+        readers = [f"tm{i}" for i in range(1, 5)]
+        data = {f"{key}{i}": i % 2 for i in range(1, 5) for key in ("obs", "act")}
+        shape = (2, 3, 3)
+    arrays["alpha0"] = np.linspace(2, 4, np.prod(shape)).reshape(shape)
+    return _tie(model, readers, shape), arrays, data
+
+
+def _check_literal_tree_ledger(engine, state, alpha0):
+    from scipy.special import digamma, gammaln, xlogy
+
+    # Evaluate every node and internal edge separately, without the reduced formula.
+    group, = engine.arena.dirichlet_groups
+    pool, = engine.arena.dirichlet_ties
+    marginals = engine.dirichlet_marginals(state)
+    alpha = marginals["theta"].alpha
+    for edge in pool.parameter_edges:
+        np.testing.assert_array_equal(marginals[edge].alpha, alpha)
+    axis = group.output_axis
+    elog = digamma(alpha) - digamma(alpha.sum(axis=axis, keepdims=True))
+
+    def log_density(concentration):
+        log_b = gammaln(concentration).sum() - gammaln(concentration.sum(axis=axis)).sum()
+        return ((concentration - 1) * elog).sum() - log_b
+
+    neg_entropy = log_density(alpha)
+    expected = neg_entropy - log_density(alpha0)
+    nodes = engine.node_beliefs(state)
+    folded = {"alpha": alpha0}
+    for name in group.members:
+        q = nodes[name]
+        stats = FAMILY.stats(group.type, q)
+        folded = FAMILY.fold(folded, stats)
+        expected += neg_entropy + xlogy(q, q).sum() - (stats["n"] * elog).sum()
+    expected += (len(group.members) - 1) * neg_entropy
+    expected -= len(pool.parameter_edges) * neg_entropy
+    report = engine.fe_breakdown(state)
+    region = sum(e.total for e in report.entries if e.owner_kind == "dirichlet_region")
+    np.testing.assert_allclose(region, expected, rtol=1e-11, atol=1e-11)
+    np.testing.assert_allclose(engine.bfe(state), report.total, rtol=1e-12)
+    return alpha, folded["alpha"]
+
+
+@pytest.mark.parametrize("kind", ["matrix_cat", "transition_mixture"])
+@pytest.mark.parametrize("schedule", ["flood", "auto"])
+def test_shared_hmm_and_rollout_counts_and_off_coordinate_ledger(kind, schedule):
+    from cffg.outer import OuterArrays, build_outer_chart
+    from cffg.outer_structure import OuterStructure
+    from cffg.runtime_types import _replace
+    from cffg.viz.overlay import derive_schedule_overlay
+
+    model, arrays, data = _tied_sequence(kind)
+    engine = Engine(compile_template(model, arrays=arrays), schedule=schedule)
+    state = engine.bind_data(engine.init_state(), data)
+    step = engine.step(state, damp=.5)
+    alpha, folded = _check_literal_tree_ledger(engine, step, arrays["alpha0"])
+    assert not np.allclose(alpha, folded)
+    base = OuterArrays(step.messages, step.g_eta, step.g_lam, step.ef_eta)
+    chart = build_outer_chart(engine.arena, base)
+    narrow = build_outer_chart(OuterStructure.from_arena(engine.arena), base)
+    assert len(chart.vectors) == len(narrow.vectors) == 1
+    coordinates = chart.pack(base) + .01
+    trial = jax.jit(chart.unpack)(coordinates)
+    np.testing.assert_allclose(chart.pack(trial), coordinates)
+    np.testing.assert_allclose(narrow.unpack(coordinates).messages, trial.messages)
+    _check_literal_tree_ledger(engine, _replace(step, messages=trial.messages), arrays["alpha0"])
+    final = engine.run(state, 250, tol=1e-10, damp=.25).require_converged()
+    posterior, folded = _check_literal_tree_ledger(engine, final, arrays["alpha0"])
+    np.testing.assert_allclose(posterior, folded, rtol=1e-9, atol=1e-9)
+    assert derive_schedule_overlay(model, engine).events
+
+
+def test_trees_sharing_a_blob_stay_independent_through_plates_and_bundle(tmp_path):
+    from cffg.core import Expose, PlateSpec, expand_plates
+
+    model = Template("plates", plates={"p": PlateSpec(_tied_categorical(3, 4), (2,), (Expose(),))})
+    alpha0 = np.array([.3, .2, 1., 2.])
+    path = tmp_path / "tied.cffgz"
+    save_bundle(path, model, {"alpha0": alpha0})
+    restored, arrays, _ = load_bundle(path)
+    data = {f"p/{i}/x{j}": i for i in range(2) for j in range(3)}
+    for template, reserve in ((restored, True), (expand_plates(restored), False)):
+        engine = Engine(compile_template(template, arrays=arrays, reserve=reserve))
+        assert len(engine.arena.dirichlet_ties) == 2
+        initial = engine.bind_data(engine.init_state(), data)
+        state = engine.run(initial, 30, tol=1e-10).require_converged()
+        actual = engine.dirichlet_marginals(state)
+        for i in range(2):
+            expected = alpha0 + 3 * np.eye(4)[i]
+            np.testing.assert_array_equal(actual[f"p/{i}/theta"].alpha, expected)
+        np.testing.assert_allclose(engine.bfe(state), engine.fe_breakdown(state).total)
+
+
+def test_shared_tree_rejects_invalid_owners_and_unclosed_readers():
+    from dataclasses import replace
+
+    arrays = {"alpha0": np.ones(6)}
+    model = _tied_categorical(2, 6)
+    model.constraints.pop()
+    with pytest.raises(CompileError, match="mean_field"):
+        compile_template(model, arrays=arrays)
+
+    del model.ports["x1"], model.variables["x1"]
+    model.factors["x1"] = replace(model.factors["theta_prior"], name="x1", edges={"out": "leaf1"})
+    with pytest.raises(CompileError, match="multiple Dirichlet priors"):
+        compile_template(model, arrays=arrays)
+
+    model.variables["loop"] = VariableSpec("loop", 6)
+    model.factors["tie/eq0"] = FactorSpec(
+        "tie/eq0", "equality", {"a": "theta", "b": "loop", "c": "leaf1"}
+    )
+    model.factors["x1"] = FactorSpec(
+        "x1", "equality", {"a": "loop", "b": "leaf0", "c": "leaf1"}
+    )
+    with pytest.raises(CompileError, match="cycle"):
+        compile_template(model, arrays=arrays)
+
+    model = _tied_categorical(2, 6)
+    model.variables["x1"] = VariableSpec("x1", 3)
+    model.variables["parent"] = VariableSpec("parent", 2)
+    model.ports["parent"] = PortSpec("parent", "parent", PortRole.DATA)
+    model.factors["x1"] = FactorSpec(
+        "x1", "matrix_cat", {"out": "x1", "in": "parent"}, param_edges={"matrix": "leaf1"}
+    )
+    with pytest.raises(CompileError, match="incompatible table"):
+        compile_template(model, arrays=arrays)
+    for invalid in (0., -1., np.inf, np.nan):
+        with pytest.raises(CompileError, match="concentrations must be"):
+            compile_template(_tied_categorical(4, 2), arrays={"alpha0": np.array([.2, invalid])})
+
+
+def test_expanded_broadcast_bonds_one_prior_across_all_copies():
+    from cffg.core import Broadcast, Expose, PlateSpec, expand_plates
+    from cffg.core.compose import bond
+
+    fragment = _make_template("categorical", (3,))
+    del fragment.factors["theta_prior"], fragment.blobs["alpha0"]
+    fragment.ports["parameter"] = PortSpec("parameter", "theta", PortRole.GLUE)
+    model = Template(
+        "replicated",
+        variables={"p": VariableSpec("p", 3)},
+        factors={"root": FactorSpec("root", "dirichlet", {"out": "p"}, param_blobs={"counts": "a"})},
+        blobs={"a": BlobRef("a", "a.npy")},
+        ports={"prior": PortSpec("prior", "p", PortRole.GLUE)},
+        plates={"items": PlateSpec(fragment, (4,), (Broadcast("parameter", "hub"), Expose()))},
+    )
+    tied = bond(expand_plates(model), "prior", "items/hub")
+    engine = Engine(compile_template(tied, arrays={"a": np.ones(3)}))
+    state = engine.bind_data(engine.init_state(), {f"items/{i}/out": i % 3 for i in range(4)})
+    result = engine.run(state, 10, tol=1e-10).require_converged()
+    pool, = engine.arena.dirichlet_ties
+    assert len(pool.parameter_edges) == 7
+    for posterior in engine.dirichlet_marginals(result).values():
+        np.testing.assert_array_equal(posterior.alpha, [3, 2, 2])
+
+
+def test_pooling_uses_raw_rows_across_execution_groups():
+    from dataclasses import replace
+    from cffg.execution.composites import dirichlet_statistics
+
+    model = _tied_categorical(4, 3)
+    engine = Engine(compile_template(model, arrays={"alpha0": np.ones(3)}))
+    state = engine.bind_data(engine.init_state(), {f"x{i}": i % 3 for i in range(4)})
+    arena = engine.arena
+    group, = arena.dirichlet_groups
+    pool, = arena.dirichlet_ties
+    # Repartition compatible readers. Shape grouping normally puts all four together.
+    groups = []
+    for name, rows in (("even", [0, 2]), ("odd", [1, 3])):
+        groups.append(replace(
+            group, name=name, members=tuple(group.members[i] for i in rows),
+            priors=group.priors[:2], prior_rows=group.prior_rows[rows],
+            gather_both=group.gather_both[rows], scatter=group.scatter[rows],
+            prior_scatter=group.prior_scatter[rows], count_scatter=group.count_scatter[rows],
+        ))
+    split = replace(pool, group_rows=(("odd", (0, 1)), ("even", (1, 0))))
+    view = replace(arena, dirichlet_groups=tuple(groups), dirichlet_ties=(split,))
+    owners = 0
+    for _, _, counts, _, owner in dirichlet_statistics(view, state.messages):
+        np.testing.assert_array_equal(counts, [[2., 1., 1.], [2., 1., 1.]])
+        owners += int(owner.sum())
+    assert owners == 1

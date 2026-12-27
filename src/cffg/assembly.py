@@ -61,6 +61,7 @@ def assemble_arena(
         data_slots=registered.data_slots,
         semiring=semiring,
         dirichlet_groups=tuple(draft.plan for draft in drafts.dirichlet),
+        dirichlet_ties=drafts.dirichlet_ties,
         constraint_groups=data.constraint_groups,
         log_params=data.log_params,
         n_gslots=topology.n_gslots,

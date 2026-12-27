@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from cffg._immutable import FrozenArray, ImmutableRecord
-from cffg.compiled import Arena, EdgeInfo, GoalParameterPlan
+from cffg.compiled import Arena, EdgeInfo, GoalParameterPlan, ParameterPool
 
 
 @dataclass(frozen=True)
@@ -18,6 +18,7 @@ class OuterStructure(ImmutableRecord):
     g_lam_starts: FrozenArray
 
     reservation: object = None
+    dirichlet_ties: tuple[ParameterPool, ...] = ()
 
     @classmethod
     def from_arena(cls, arena: Arena, mask=None) -> "OuterStructure":
@@ -48,6 +49,7 @@ class OuterStructure(ImmutableRecord):
             arena.g_eta_starts,
             arena.g_lam_starts,
             arena.reservation,
+            arena.dirichlet_ties,
         )
 
     def message_indices(self, slots: np.ndarray | int, card: int) -> np.ndarray:

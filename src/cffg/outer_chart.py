@@ -183,6 +183,13 @@ def build_outer_chart(
 
     parameter_aliases: dict[int, np.ndarray] = {}
     duplicate_slots: set[int] = set()
+    for plan in arena.dirichlet_ties:
+        # The prior is fixed. Only one vector of pooled counts can move.
+        duplicate_slots.update(map(int, plan.prior_scatter))
+        duplicate_slots.update(map(int, plan.count_scatter[1:]))
+        parameter_aliases[int(plan.count_scatter[0])] = arena.message_indices(
+            plan.count_scatter, plan.cardinality
+        )
     for plan in arena.goal_parameter_plans:
         for slots in (plan.prior_scatter, plan.count_scatter):
             if len(slots) > 1:

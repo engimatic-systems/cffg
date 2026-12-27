@@ -6,7 +6,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.compiled import Arena, GfePlan, GoalParameterPlan
+from cffg.compiled import Arena, GfePlan, GoalParameterPlan, ParameterPool
 from cffg.rules import goal_dirichlet_energy
 
 
@@ -60,9 +60,9 @@ def build_goal_parameter_plans(
 
 
 def pooled_prediction(
-    plan: GoalParameterPlan, predictions: Mapping[str, jax.Array]
+    plan: ParameterPool, predictions: Mapping[str, jax.Array]
 ) -> jax.Array:
-    """Sum original member predictions, never replicated pooled messages."""
+    """Sum original member statistics, never replicated pooled messages."""
     parts = []
     for group in plan.group_rows:
         name, rows = group

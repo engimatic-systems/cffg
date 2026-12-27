@@ -96,7 +96,7 @@ def precision_mean(plan: PrecGroupPlan, values: Parameters) -> jax.Array:
 
 
 def dirichlet_prior(plan: DirichletGroupPlan, values: Parameters) -> jax.Array:
-    return values[plan.name + ":alpha0"]
+    return values[plan.name + ":alpha0"][jnp.asarray(plan.prior_rows)]
 
 
 def transition_parameters(plan: GfeTmPlan, values: Parameters) -> jax.Array:

@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from cffg.core.equality_tree import dirichlet_trees
 from cffg.core.gaussian_agent import GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
 from cffg.core.ir import GAUSSIAN_INTERVAL_TYPES, AgentSpec, Template
 from cffg.core.plate_grid import PlateGrid
@@ -176,8 +177,12 @@ class FactorAxisMap:
         self._aliases = {}
         self._link_copies(template)
         self.link_recipe_axes(recipe_axes)
-        counts = {f.edges["out"]: f.param_blobs["counts"] for f in t.factors.values()
-                  if f.type == "dirichlet" and "counts" in f.param_blobs}
+        counts = {
+            var: t.factors[prior].param_blobs["counts"]
+            for prior, tree in dirichlet_trees(t.factors)
+            if "counts" in t.factors[prior].param_blobs
+            for var, _, _ in tree
+        }
         for factor in t.factors.values():
             if factor.type == "equality":
                 self.links["equality", factor.name].update(factor.edges.values())

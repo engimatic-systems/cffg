@@ -1,6 +1,6 @@
 ---
 id: cff-va5z
-status: open
+status: in_progress
 deps: [cff-5xmr]
 links: []
 created: 2026-12-21T19:03:37Z
@@ -59,3 +59,9 @@ runtime admission into parity with `D06a`.
 - Change-path row: **New factor or rule family** (specialized parameter-edge
   composite). Standing `AGENTS.md` surfaces (`host/JIT`, `flooding/scheduled`,
   `single/vmap`); `current/legacy checkpoint` N/A (IR schema unchanged).
+
+## Notes
+
+**2026-12-27T06:04:44Z**
+
+Pre-code design check — New factor or rule family. Reuse Template equality topology, pooled group-row addressing and the two packed concentration/count slots. Trace each tree from one prior factor (blob reuse does not tie owners). Mark all carriers and absorb parameter equalities, pool raw counts before any structural update or damping, and charge the combined parameter term once using the evaluated state. Alias count slots in one outer chart coordinate with the prior held fixed. Remove direct-only admission and duplicate prior storage. No new IR, runtime, archive version or wrapper. Check host/JIT, flooding/mixed, single/vmap, compact/expanded plates and current .cffgz, legacy checkpoint N/A. Compiler/runtime probes at 61f452d3 found both schedules share the restricted sweep, D6c pools by blob and D6a layouts fix the structural cards. Confidence high from specialized/discovery.py, schedule_program.py, execution/synchronous.py and goal_parameters.py.

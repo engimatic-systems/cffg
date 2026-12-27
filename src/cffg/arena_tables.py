@@ -45,7 +45,7 @@ _GROUP_TYPES = {
         (compiled.EfGroupPlan, "members gather scatter obs_rows"),
         (
             compiled.DirichletGroupPlan,
-            "members priors gather_both scatter prior_scatter count_scatter",
+            "members priors prior_rows gather_both scatter prior_scatter count_scatter",
         ),
         (compiled.ConstraintPlan, "members gather scatter"),
         (compiled.MixGroupPlan, "members g_gather g_scatter s_gather s_scatter obs_rows"),
@@ -70,6 +70,7 @@ _GROUP_TYPES = {
         ),
         (compiled.Mu3Plan, "rows members"),
         (compiled.GoalParameterPlan, "group_rows prior_scatter count_scatter"),
+        (compiled.ParameterPool, "group_rows prior_scatter count_scatter"),
     )
 }
 
@@ -112,6 +113,7 @@ _MESSAGE_SLOTS = {
     compiled.GfeTmPlan: ("gather", "scatter"),
     compiled.RecurrencePlan: ("d_gather_both", "d_scatter"),
     compiled.GoalParameterPlan: ("prior_scatter", "count_scatter"),
+    compiled.ParameterPool: ("prior_scatter", "count_scatter"),
 }
 
 
@@ -199,6 +201,7 @@ def _group_view(plan, failures, starts, arena, capacity=None):
             "obs_rows",
             "members",
             "priors",
+            "prior_rows",
             "goal_members",
             "goal_priors",
             "g_gather",
@@ -253,6 +256,7 @@ class RuntimeArena:
     g_obs_starts: object
     groups: tuple
     dirichlet_groups: tuple
+    dirichlet_ties: tuple
     constraint_groups: tuple
     gauss_groups: tuple
     mix_groups: tuple
@@ -361,6 +365,7 @@ class ArenaTables(NamedTuple):
             for key in (
                 "groups",
                 "dirichlet_groups",
+                "dirichlet_ties",
                 "constraint_groups",
                 "gauss_groups",
                 "mix_groups",

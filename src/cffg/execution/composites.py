@@ -14,13 +14,45 @@ from cffg.execution.contracts import (
     TransitionMessages,
 )
 from cffg.execution.parameters import GfeParameters, HybridParameters
+from cffg.execution.transport import _disc_both
+from cffg.goal_parameters import pooled_prediction
+
+
+def dirichlet_statistics(arena, messages):
+    """Gather old structural beliefs once, then pool counts across all readers.
+
+    A reader owns its structural entropy. Only the first reader of each tree
+    also owns the parameter term, even away from a coordinate fixed point.
+    """
+    incoming, raw, beliefs, owners = {}, {}, {}, {}
+    for g in arena.dirichlet_groups:
+        both = _disc_both(arena, messages, g.gather_both, g.cards)
+        incoming[g.name] = both
+        local, beliefs[g.name] = rules.dirichlet_counts(g.type, both, g.cards)
+        raw[g.name] = local.reshape(len(g.members), g.param_size)
+        owners[g.name] = jnp.ones(len(g.members), dtype=bool)
+    counts = dict(raw)
+    for pool in arena.dirichlet_ties:
+        pooled = pooled_prediction(pool, raw)
+        for group in pool.group_rows:
+            name, rows = group
+            rows = jnp.asarray(rows)
+            if getattr(group, "active", None) is not None:
+                rows = jnp.where(group.active, rows, len(counts[name]))
+            counts[name] = counts[name].at[rows].set(pooled)
+            owners[name] = owners[name].at[rows].set(False)
+        first, rows = pool.group_rows[0]
+        owners[first] = owners[first].at[rows[0]].set(True)
+    for g in arena.dirichlet_groups:
+        table = counts[g.name].reshape(len(g.members), *g.param_shape)
+        yield g, incoming[g.name], table, beliefs[g.name], owners[g.name]
 
 
 def execute_dirichlet(
-    plan: DirichletGroupPlan, incoming_both: jax.Array, prior: jax.Array
+    plan: DirichletGroupPlan, incoming_both: jax.Array, prior: jax.Array, counts=None
 ) -> ExecutionDelta[DirichletMessages]:
     outgoing, counts = rules.dirichlet_vmp_update(
-        plan.type, incoming_both, prior, plan.cards, max(plan.cards)
+        plan.type, incoming_both, prior, plan.cards, max(plan.cards), counts=counts
     )
     return ExecutionDelta(DirichletMessages(outgoing, prior, counts))
 

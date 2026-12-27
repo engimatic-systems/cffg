@@ -50,6 +50,10 @@ Coordinate-ascent VMP updates from factor $a$ to its discrete structural roles a
 
 **Non-Closure of Sum-Product BP.** Exact sum-product sends $\mu_{f \to \theta}^{\mathrm{BP}}(\theta) = \sum_s w(s)\theta[\mathrm{cell}(s)]$, where $w(s)$ is the product of incoming structural messages. Whenever two distinct cells carry positive weight, $\log \mu_{f \to \theta}^{\mathrm{BP}}(\theta)$ has nonzero mixed second derivatives in $\log \theta$, whereas any Dirichlet log-density $\sum_{c,j} \eta_{c,j}\log\theta_{c,j} + \mathrm{const}$ is strictly affine in $\log \theta$. They coincide only when all nonzero weight hits a single cell $k$ ($\eta_k = 1$). Latent-state BP parameter edges are therefore rejected at compile time rather than silently approximated.
 
+The compiled tree stores the fixed prior and the pooled count coordinate on every
+carrier. These are aliases for the marginal above. An individual cavity excludes
+that reader’s own statistic and cannot be read directly from an alias.
+
 ### D06a.2 Complete Parameter VFE Ledger and Conjugate Equivalence
 
 For a single column with multivariate log-Beta function $\log B(\alpha) = \sum_c \log\Gamma(\alpha_c) - \log\Gamma(\sum_c \alpha_c)$ and $\ell_c = \psi(\alpha_c) - \psi(\sum_d \alpha_d)$, the parameter VFE terms are:
