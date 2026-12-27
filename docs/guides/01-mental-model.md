@@ -23,7 +23,7 @@ flowchart LR
 | **Box (`=`)** | `FactorSpec(..., "equality")` | Copies one variable across $3$ branches (FFG wires have max degree $2$) |
 | **Labeled wire (`z0`, `x1`, `ℝᵈ`)** | `VariableSpec` | Random variable edge carrying forward/backward log-space or natural messages |
 | **Open circle bead** | Default marginalization | Normalizes local variational belief $q_i$ on that edge |
-| **Square bead** | `ConstraintKind.P_SUBSTITUTION` | Substitutes $p(x \mid \text{rest})$ for $q(x)$, creating an epistemic GFE term |
+| **Square bead** | `ConstraintKind.P_SUBSTITUTION` | Use $p(x \mid \text{rest})$ in place of $q(x)$ only in the local expectation weight. Keep the predictive $\log q(x)$ in the entropy numerator ([D1](../derivations/D01-dynamics-curiosity.md), [D5](../derivations/D05-hybrid-gfe-epistemics.md)). |
 | **On-wire `δ` bead** | `ConstraintKind.DELTA` | Hardens discrete belief to argmax point mass during final sweeps |
 | **On-wire `𝔼` + dashed half-edge** | `ConstraintKind.MOMENT_MATCHING` | Projects continuous endpoint onto Gaussian first & second moments |
 | **Filled `δ` terminal** | `PortSpec(..., PortRole.DATA)` | Clamped runtime observation port (`bind_data`; pass `None` for missing) |

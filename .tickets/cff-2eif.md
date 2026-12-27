@@ -1,6 +1,6 @@
 ---
 id: cff-2eif
-status: open
+status: closed
 deps: []
 links: [cff-31nw]
 created: 2026-12-21T19:03:37Z
@@ -49,3 +49,17 @@ the backward multi-slice functional tilt $\mu_3(A)$ (`D06b`).
   `src/cffg/kernels/efrules.py:283-288`, `src/cffg/models/rollout.py`, and
   `src/cffg/vm/ledger_terms.py`.
 - Change-path row and duplicated execution surfaces: `N/A`.
+
+## Notes
+
+**2026-12-27T07:59:17Z**
+
+Pre-code design check — documentation only. Keep IR, Arena, Engine, serialization and both objective paths unchanged. Correct the two bead descriptions and the existing epistemic channels table using kernels/{rules,efrules}.py, models/rollout.py and vm/ledger_terms.py. No added wrapper or runtime. Architecture row, host/JIT, flood/scheduled, single/vmap and checkpoint changes N/A.
+
+**2026-12-27T07:59:46Z**
+
+Probe — What belongs to Part II? Appendix C.1 Eq. (24) requires expected column entropy. The exact Dirichlet E[A log A] is CFFG's evaluation at held q0. C.2 retains predictive log q(x), C.6 Eq. (26) supplies the backward tilt. Shared-particle multi-slice pooling and one KL follow D06b and vm/ledger_terms.py (notes/pt2.txt 2032–2117, 2180–2214, high confidence).
+
+**2026-12-27T07:59:46Z**
+
+Updated both bead rows and Guide 02. Line counts 154/96/110. Docs checker, 16 hygiene/README tests, dependency cycles and diff checks passed. No source change. Ready for Chain 1 review.

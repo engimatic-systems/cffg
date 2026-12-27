@@ -57,7 +57,7 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 | `cwp-f7sb` | **Dead `tools/` Pruning & Hygiene** | Removes 112 unreferenced files (24,461 lines) and checks the [tools index](architecture/tooling-and-studio.md#active-tools) | ✅ Implemented |
 | `cwp-wath` | **Package layers and modeler facade** | Enforces the [import hierarchy](architecture/README.md#architecture-map), exposes 18 everyday names and supports edge-name goal bindings | ✅ Implemented |
 | `cff-31nw` | **Dirac Delta `δ` Bead Glyph** | Uses `δ` (`U+03B4`) for point-mass beads and DATA terminals in `cffg.viz`, Studio and the canonical SVGs | ✅ Implemented |
-| `cff-2eif` | **GFE Doc Accuracy (`P_SUBSTITUTION` & `A`-Novelty)** | Clarifies expectation-only `P_SUBSTITUTION` (`CAPABILITIES.md`, Guide 01) and closed-form `A`-novelty vs. `mu3(A)` tilt (Guide 02) | 🚧 Ready |
+| `cff-2eif` | **GFE Doc Accuracy (`P_SUBSTITUTION` & `A`-Novelty)** | Clarifies expectation-only `P_SUBSTITUTION` (`CAPABILITIES.md`, Guide 01) and closed-form `A`-novelty vs. `mu3(A)` tilt (Guide 02) | ✅ Implemented |
 
 ## Wave 1.5 — Time, evidence and connected decisions
 
