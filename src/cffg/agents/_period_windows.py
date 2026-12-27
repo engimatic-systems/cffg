@@ -34,7 +34,7 @@ class _PeriodWindows(_CategoricalPolicy):
         phases = {c.name: c for c in clock.components}
         fast, parent = phases.get(spec.child_template), phases.get(spec.parent_template)
         if (len(phases) != 2 or not fast or not parent or parent.sources
-                or fast.infer != Rate() or parent.infer != Rate(spec.thickness)
+                or fast.infer != Rate() or parent.infer not in (Rate(spec.thickness), "ending")
                 or parent.after != (fast.name,)):
             raise ValueError("schedule the fast filter before the declared slow period")
         if clock.gate and len(clock.gate.durations) != self.n_ctrl:
@@ -62,6 +62,10 @@ class _PeriodWindows(_CategoricalPolicy):
     @property
     def concentrations(self):
         return self._period.concentrations
+
+    @property
+    def parent_periods(self):
+        return self._period.parent_periods
 
     @property
     def credit_totals(self):
@@ -97,6 +101,8 @@ class _PeriodWindows(_CategoricalPolicy):
     def _reset(self, baseline):
         if baseline is not None:
             raise ValueError("a goal episode preserves the physical joint and period")
+        if self._period.by_ending and self.cursor.remaining:
+            raise ValueError("finish or interrupt the applied option before episode reset")
         cursor = self.cursor.reset()
         self._goal_counts.finish()
         self._period._state = replace(self._period._state, cursor=cursor)

@@ -84,9 +84,40 @@ assert list(gate.forecast(["brief"], 3, cursor=delivery.cursor)) == [1, 1, 0]
 ```
 
 On every physical transition pass the applied option and actual primitive.
-Only a declared interruption can release the option early. `phases.ending` is
-emitted once and `cursor.phase.interval` survives restart. `forecast` crops a
-partial hold at the requested physical horizon and never commits it.
+`phases.ending` reports a closure once. `cursor.phase.interval` preserves
+the elapsed interval, disposition and number of checks across restart.
+`forecast` expands planned deadlines assuming no early exit and never
+commits the proposed actions.
+
+For observed completion name the DATA event in the gate. An independent
+stop can also have a DATA port if its occurrence reveals evidence.
+The [observed law](../derivations/D26-action-intervals.md#observed-checks)
+fixes the priority of simultaneous events.
+
+```python
+from cffg.core import EventSource
+
+gate = TerminationGate((("brief", 1), ("extended", 3)), observed="check")
+clock = ClockSpec(
+    (EventSource("check", "reading"), EventSource("cut", kind="stop")),
+    "applied",
+    (Component("fast", ("check",)),
+     Component("slow", after=("fast",), infer="ending", gate=gate)),
+)
+```
+
+| Delivery | Meaning |
+|---|---|
+| `check=1` | Complete once. A simultaneous stop remains visible in `phases.interrupted`. |
+| `check=0` | Score survival once. A stop or deadline can still censor the attempt. |
+| Omitted or missing check | No hazard sample. A forced stop before the check uses this path. |
+| `cut=1` | Interrupt. A portless imposed stop supplies no independent likelihood. |
+| `copy_of` with original event ID | Preserve lineage without another likelihood. A delayed echo cannot interrupt a later hold. |
+
+An ending can drive a source-free component. On a scheduled two-rate pair,
+setting the slow component's `infer="ending"` advances its parent exactly
+once on each closure. Keep `infer=Rate(thickness)` for a parent independent
+of option renewal. The actual primitive can differ from the continuing option.
 
 ### Counter reference
 
@@ -110,7 +141,7 @@ partial hold at the requested physical horizon and never commits it.
 | Forecast preview | `RollingAgent.from_bundles` → `RollingAgent.propose(preview)` | `preview_ports` name supplied forecast data. Plans with no preview ports may omit the argument. Preview data never enter the executed sample. |
 | Child tick | `RollingAgent.observe` → `tick`, [`Hierarchy.step`](../../src/cffg/agents/hierarchy.py) → `child_ticks` | One accepted fast update. The D16 observer also offers `preview` without committing. |
 | Hierarchy budget | `child_budget`, `parent_budget`, `coupled_budget` | Each gates one update. Zero exhausts the budget. A larger positive value cannot buy additional ticks. |
-| Parent period | `spec.thickness`, `period_complete`, `parent_periods` | A block of `thickness` fast ticks. Only a committed closing tick increments the count. A preview can show completion. |
+| Parent period | `spec.thickness`, `period_complete`, `parent_periods` | A fixed block of `thickness` fast ticks or a declared interval through its ending. Only a committed closing tick increments the count. |
 | Period rollover | [`hierarchy_kernel.rollover`](../../src/cffg/agents/hierarchy_kernel.py) | On a committed closing tick, `HierarchyResult.joint` describes the just-completed period before rollover. `current_joint` and `period_prior` include the slow prediction for the next period. |
 | Parameter rollover | [`Learnables.rollover`](../../src/cffg/vm/learn.py) | Retrieves the parameter for the next inference run. No slow transition occurs. |
 | Fit phase | [`RSLDSFitPhase`](../../src/cffg/models/rslds_fit.py) | One hidden-state solve and possible parameter replacement within fitting. |
@@ -154,7 +185,7 @@ horizon and how the final interval is cut.
 | Command renewal | `cap-ttwq` | Opportunity to replace a command. A held command still permits readings and interrupts. |
 | Contextual schedule | `cwp-xbdp` | An accepted result changes when a specified component phase is next due. The current solve keeps its schedule. |
 | Command duration | [`TerminationGate`](../derivations/D26-action-intervals.md) · `cap-t93p` | Positive number `d` of transitions for an applied hold on `[t,t+d)`. Renewal is due at `t+d` unless interrupted. |
-| Observed stop | `cff-7i74` | An actual termination signal. Specify whether it is imposed or carries evidence. |
+| Observed stop | `TerminationGate.observed`, `EventSource.kind` | A completion check or an interruption. Distinguish a new DATA sample, an intervention and a copied flag. |
 | Inferred end | `cwp-7sud` | A posterior over when an option ended, including the possibility it continues. No command is retroactively changed. |
 | Segment boundary | `cwp-wgcm` | An inferred start, interruption, return or end within a supplied process. Segments may overlap across processes. |
 | Learning commit | `HierarchyResult.credit` · `cap-fffn` | Incorporation of evidence into owned statistics. An earlier prediction, repeated solve or retry contributes no new sample. |

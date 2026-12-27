@@ -53,7 +53,7 @@ class CreditState:
         return {k: v["alpha"].copy() for level in self.levels if level
                 for k, v in (level.initial_params if initial else level.params).items()}
 
-    def stage(self, spec, tick, log_joint, reverse, b, slow, action, actions, reading):
+    def stage(self, spec, tick, log_joint, reverse, b, slow, action, actions, reading, periods):
         """Condition old unresolved events once, then predict the new slow event."""
         levels = tuple(level.copy() if level else None for level in self.levels)
         owners = {name: level for level in levels if level for name in level.plans}
@@ -62,7 +62,7 @@ class CreditState:
         joint = np.exp(np.asarray(log_joint, dtype=float))
         eps = np.finfo(log_joint.dtype).eps
 
-        def record(owner, due, applied, filtered, smoothed, counts):
+        def record(owner, due, applied, filtered, smoothed, counts, version):
             if counts.any():
                 status = "committed"
                 learner = owners[owner]
@@ -77,7 +77,7 @@ class CreditState:
                 status = "pending"
             n, paid, lost = totals[owner]
             totals[owner] = n + (tick == due), paid + (status == "committed"), lost + (status == "censored")
-            records.append(Credit(owner, due, tick, (due - 1) // spec.thickness, status, applied,
+            records.append(Credit(owner, due, tick, version, status, applied,
                                   filtered.copy(), smoothed.copy(), counts.copy()))
             return status == "pending"
 
@@ -85,7 +85,7 @@ class CreditState:
             counts = np.zeros(self.active["A"].shape)
             if reading >= 0:
                 counts[reading] = joint.sum(0)
-            record("A", tick, None, counts, counts, counts)
+            record("A", tick, None, counts, counts, counts, periods)
 
         # A completed transition may still be needed as a bridge to an older event.
         frames = list(self.frames)
@@ -93,10 +93,13 @@ class CreditState:
             fast = np.asarray(reverse, dtype=float)
             frames.append(_Frame("B", tick, action, fast, np.exp(np.asarray(b, dtype=float)),
                                  joint[:, :, None] * fast, "B" in owners))
-        endpoint = joint
+        # The retained suffix contains every T bridge since its oldest
+        # pending event. Crossing a bridge undoes one parameter rollover.
+        endpoint, version = joint, periods
         for i in reversed(range(len(frames))):
             frame = frames[i]
             parent = frame.owner == "T"
+            version -= int(parent)
             pair = (endpoint.T if parent else endpoint)[:, :, None] * frame.reverse
             previous = pair.sum(1)
             endpoint = previous.T if parent else previous
@@ -108,7 +111,7 @@ class CreditState:
                 score = m - frame.kernel * mass
                 changed = np.any(np.abs(score) > 64 * eps * mass, axis=-2, keepdims=True)
                 counts = np.where(changed & (reading >= 0), m, 0.)
-                pending = record(frame.owner, frame.tick, frame.action, frame.filtered, m, counts)
+                pending = record(frame.owner, frame.tick, frame.action, frame.filtered, m, counts, version)
                 frames[i] = replace(frame, pending=pending)
 
         active = self.active
@@ -120,7 +123,7 @@ class CreditState:
                 back = np.exp(log_pair - np.where(np.isfinite(norm), norm, 0))
                 predicted = np.exp(log_pair).sum(0)
                 pending = "T" in owners and record("T", tick, None, predicted, predicted,
-                                                   np.zeros_like(predicted))
+                                                   np.zeros_like(predicted), periods)
                 frames.append(_Frame("T", tick, None, back, np.exp(t), predicted, pending))
             # A complete period alone switches the active parameter version.
             active = {}

@@ -1,4 +1,4 @@
-"""Checkpoint v2–4 and bundle format v1 for the deterministic categorical hierarchy."""
+"""Checkpoint v1–5 and bundle format v1 for the deterministic categorical hierarchy."""
 
 from dataclasses import replace
 from hashlib import sha256
@@ -39,6 +39,9 @@ def checkpoint(runtime):
                 data[f"goal_pending_{i}"] = goals.pending[name].copy()
     if state.learning:
         data.update(version=np.array(4), **_pack_credit(state.learning))
+    if runtime.by_ending:
+        data["version"] = np.array(5)
+    if state.learning or runtime.by_ending:
         data["digest"] = np.array(array_digest(data))
     return data
 
@@ -57,7 +60,7 @@ def _pack_credit(learning):
     return data
 
 
-def _unpack_credit(runtime, data, ticks, periods):
+def _unpack_credit(runtime, data, ticks, periods, last):
     initial = runtime._state.learning
     levels = tuple(level.copy() if level else None for level in initial.levels)
     for i, learner in enumerate(levels):
@@ -77,10 +80,22 @@ def _unpack_credit(runtime, data, ticks, periods):
     totals, records = json.loads(str(data["credit"]))
     frames = []
     r, x = runtime._state.frontier.shape
-    order = [(t, owner) for t in range(max(1, ticks - runtime.spec.credit_lag + 1), ticks + 1)
-             for owner in (("B", "T") if t % runtime.spec.thickness == 0 else ("B",))]
-    if records and [(t, name) for name, t, _, _ in records] != order[-len(records):]:
-        raise ValueError("invalid reverse history")
+    if records:
+        first = records[0][1]
+        earliest = max(1, ticks + 1 - min(runtime.spec.credit_lag, len(records)))
+        if type(first) is not int or not earliest <= first <= ticks:
+            raise ValueError("invalid reverse history length")
+        boundaries = {t for name, t, _, _ in records if name == "T"}
+        if runtime.by_ending:
+            if (len(boundaries) > periods or max(boundaries, default=0) > last
+                    or (last >= first and last not in boundaries)):
+                raise ValueError("inconsistent option history")
+        else:
+            boundaries = {t for t in range(first, ticks+1) if t % runtime.spec.thickness == 0}
+        order = [(t, owner) for t in range(first, ticks+1)
+                 for owner in (("B", "T") if t in boundaries else ("B",))]
+        if [(t, name) for name, t, _, _ in records] != order[-len(records):]:
+            raise ValueError("invalid reverse history")
     for i, (owner, due, action, pending) in enumerate(records):
         parent = owner == "T"
         if (type(pending) is not bool or (i == 0 and not pending) or (pending and owner not in active)
@@ -114,8 +129,8 @@ def _integer(data, key):
 def restore(runtime, data, *, rolling=False):
     versions = (1, 2) if runtime._clock is None else (3,)
     learning = runtime._state.learning
-    if learning:
-        versions = (4,)
+    if learning or runtime.by_ending:
+        versions = (5,) if runtime.by_ending else (4,)
         if str(data.get("digest")) != array_digest({k: v for k, v in data.items() if k != "digest"}):
             raise ValueError("hierarchy checkpoint digest mismatch")
     if "version" not in data or _integer(data, "version") not in versions:
@@ -136,8 +151,17 @@ def restore(runtime, data, *, rolling=False):
     if (cursor.tick != ticks or (not rolling and (cursor.episode_tick, cursor.episode) != (ticks, 0))
             or (rolling and bool(cursor.episode_tick) != (cursor.execution is not None))):
         raise ValueError("hierarchy checkpoint has inconsistent cursor")
-    if ticks // runtime.spec.thickness != periods:
-        raise ValueError("hierarchy checkpoint has inconsistent child/parent clocks")
+    interval = cursor.phase.interval
+    last = None
+    if runtime.by_ending:
+        last = (interval.end or interval.start) if interval else ticks
+        if periods > last or bool(periods) != bool(last):
+            raise ValueError("hierarchy checkpoint has inconsistent ending count")
+        rolled = last == ticks
+    else:
+        if ticks // runtime.spec.thickness != periods:
+            raise ValueError("hierarchy checkpoint has inconsistent child/parent clocks")
+        rolled = ticks % runtime.spec.thickness == 0
     arrays = {}
     for key in _ARRAYS:
         actual = np.asarray(data[key])
@@ -176,7 +200,7 @@ def restore(runtime, data, *, rolling=False):
     scale = np.maximum(1, np.abs(terms).sum(axis=-1)[supported])
     if np.any(mismatch > 128 * eps * scale):
         raise ValueError("hierarchy checkpoint path costs disagree with the saved cavity")
-    if ticks % runtime.spec.thickness == 0 and np.any(cavity != 0):
+    if rolled and np.any(cavity != 0):
         raise ValueError("hierarchy checkpoint contains evidence from a completed period")
     goals = runtime._goal_counts
     if goals.priors:
@@ -202,14 +226,15 @@ def restore(runtime, data, *, rolling=False):
                 pending[name] = _check_goal_counts(data[key], key, goals.priors[name].shape)
     if learning:
         try:
-            learning = _unpack_credit(runtime, data, ticks, periods)
+            learning = _unpack_credit(runtime, data, ticks, periods, last)
         except (KeyError, TypeError, IndexError, ValueError) as exc:
             raise ValueError("invalid hierarchy credit state") from exc
         required.update(_pack_credit(learning))
+    if learning or runtime.by_ending:
         required.add("digest")
     if required != set(data):
         raise ValueError("hierarchy checkpoint has unknown or missing fields")
-    state = replace(runtime._state, cursor=cursor, learning=learning, **{k: jnp.asarray(v) for k,v in arrays.items()})
+    state = replace(runtime._state, cursor=cursor, periods=periods, learning=learning, **{k: jnp.asarray(v) for k,v in arrays.items()})
     if goals.priors:
         runtime._goal_counts = GoalCounts(priors, pending if staged else None, episodes)
     runtime._state = state

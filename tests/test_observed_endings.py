@@ -65,6 +65,8 @@ def test_binary_declaration_and_cursor_roundtrip(tmp_path):
     with pytest.raises(ValueError, match="transition"):
         live.stage(spec, [packet("check", 1, True, seq=2)], elapsed=0)
     with pytest.raises(ValueError, match="observed ending"):
+        round_trip(replace(live, phase=replace(live.phase, interval=replace(live.phase.interval, checks=0))), spec)
+    with pytest.raises(ValueError, match="observed ending"):
         fake = replace(live.phase.interval, disposition="completed", end=1)
         round_trip(replace(live, phase=replace(live.phase, interval=fake)), spec)
 

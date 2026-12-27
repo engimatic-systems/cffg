@@ -407,9 +407,12 @@ class TickCursor:
                     raise ValueError("inconsistent applied interval")
                 if clock.gate.observed:
                     last = next((r for r in receipts if r.id.source == clock.gate.observed), None)
-                    success = bool(last and last.delivery == cursor.tick and last.payload in (_digest(True), _digest(1)))
+                    checked = last is not None and last.capture > interval.start
+                    success = checked and last.payload in (_digest(True), _digest(1))
                     if (success != (interval.disposition == "completed")
-                            or (interval.checks and (last is None or last.capture <= interval.start))):
+                            or (success and last.capture != cursor.tick)
+                            or (checked and last.payload != _digest(None) and not interval.checks)
+                            or (interval.checks and (not checked or interval.checks > last.capture - interval.start))):
                         raise ValueError("inconsistent observed ending")
             elif clock.gate and cursor.episode_tick:
                 raise ValueError("missing applied interval")
