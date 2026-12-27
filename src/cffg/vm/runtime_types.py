@@ -8,6 +8,8 @@ from enum import Enum
 import equinox as eqx
 import jax
 
+from cffg.core.clock import Event, TickCursor
+
 
 @dataclass(frozen=True)
 class SolverDispatch:
@@ -113,6 +115,16 @@ class FailureDiagnostic:
     factor: str | None
     phase: str
     iteration: int
+
+
+@dataclass(frozen=True)
+class TickResult:
+    """Committed boundary, its consumed events and optional solve diagnostics."""
+
+    state: State
+    cursor: TickCursor
+    events: tuple[Event, ...]
+    result: RunResult | None
 
 
 @dataclass(frozen=True)

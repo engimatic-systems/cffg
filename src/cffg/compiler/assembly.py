@@ -51,6 +51,7 @@ def assemble_arena(
 
     arena = Arena(
         template_name=data.template_name,
+        clock=data.clock,
         n_slots=topology.n_slots,
         message_starts=data.message_starts,
         edges=edges,

@@ -1,6 +1,6 @@
 ---
 id: cap-toqt
-status: open
+status: in_progress
 deps: []
 links: [cwp-9w2u, cap-a5vd, cwp-huea]
 created: 2026-12-23T20:09:47Z
@@ -57,3 +57,10 @@ when a forecast spans multiple base ticks.
   message-order change.
 - New IR field and Learnable or checkpoint feature (`AGENTS.md` standing
   surfaces; check validation, JSON/hash, edits, bindings, and replication).
+
+## Notes
+
+**2026-12-27T08:14:26Z**
+
+Pre-code design check — New IR field / Learnable or checkpoint feature. Add an optional frozen clock declaration on Template carried through Arena. Use a single immutable host tick cursor for Engine, both rolling agents, Hierarchy and GoalProgress. Replace their independent increments. Validate one atomic delivery before binding DATA, keep source watermarks and explicit evidence origin, publish only with a successful solve. Keep payload checks in existing binders. No new solver, wall clock or executable callbacks.
+Probe — Which duplicated paths? core/{serialize,validate,compose}, compact plate lowering and bundle rewrites must retain clock identity. Legacy default hashes and checkpoint manifests can stay unchanged. Stage cursor in agents/{_agent_checkpoint,_gaussian_agent_checkpoint,hierarchy_io}. Keep D16 pre-rollover result, relative goal time and current/legacy readers. High confidence from source trace. Host only above unchanged JIT, single/vmap and flood/scheduled inference. Check both dtypes, stale and sparse failures, gaps, rollback and bounded long replay.

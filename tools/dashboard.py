@@ -146,7 +146,7 @@ EPIC_FILES = {
         "test_structure_scoring.py",
         "test_structure_search.py",
         "test_public_api.py",
-        "test_runtime_status.py",
+        "test_runtime_status.py", "test_clock.py",
     ],
     "M6 · Tooling": [
         "test_bundle.py",

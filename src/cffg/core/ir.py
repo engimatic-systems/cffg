@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from cffg.core.clock import ClockSpec
 from cffg.core.functions import FunctionSpec
 from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
 from cffg.core.gaussian_agent import (
@@ -657,6 +658,7 @@ class Template:
     learnables: dict[str, LearnableSpec] = field(default_factory=dict)
     agent: AgentSpec | GaussianPlanSpec | GaussianFilterSpec | HybridPlanSpec | HybridFilterSpec | None = None
     schema_version: str = "1"
+    clock: ClockSpec | None = None
 
     def degree(self, variable: str) -> int:
         """Number of factor endpoints attached to an edge (FFG max is 2)."""

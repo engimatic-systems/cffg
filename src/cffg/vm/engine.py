@@ -95,6 +95,8 @@ from cffg.vm.readouts.selection import EdgeSelection
 from cffg.vm.readouts.types import DirichletMarginal as DirichletMarginal  # noqa: PLC0414
 from cffg.vm.readouts.types import EfMarginal as EfMarginal  # noqa: PLC0414
 from cffg.vm.runtime_checks import state_is_finite
+from cffg.core.clock import ClockSpec, TickCursor
+from cffg.vm.runtime_types import TickResult
 from cffg.vm.runtime_types import (
     InferenceError as InferenceError,  # noqa: PLC0414
 )
@@ -395,6 +397,26 @@ class Engine:
         if self._observed_hubs is not None:
             return self._observed_hubs.reset_changed_evidence(state, bound, observations, self._state_lifecycle)
         return bound
+
+    def run_tick(self, state, cursor: TickCursor, n_iters: int, *, events=(), execution=None,
+                 elapsed=1, tol=1e-6, **options) -> TickResult:
+        """Condition one declared boundary atomically, independently of the solver budget.
+
+        The caller retains the returned state and cursor together. Exact retries
+        and same-time copies do no inference. A failed solve returns the original
+        boundary alongside its diagnostic RunResult.
+        """
+        if elapsed not in (0, 1):
+            raise ValueError("bind each transition separately")
+        delivery = cursor.stage(self.arena.clock or ClockSpec(), events, execution=execution,
+                                elapsed=elapsed)
+        if delivery.retry or (not elapsed and not any(v is not None for v in delivery.writes.values())):
+            return TickResult(state, delivery.cursor, delivery.events, None)
+        candidate = self.bind_data(state, delivery.writes) if delivery.writes else state
+        result = self.run(candidate, n_iters, tol=tol, **options)
+        if result.status is not RunStatus.CONVERGED:
+            return TickResult(state, cursor, (), result)
+        return TickResult(result.state, delivery.cursor, delivery.events, result)
 
     def _conditioned_exact(self, state):
         if self._observed_hubs is not None:

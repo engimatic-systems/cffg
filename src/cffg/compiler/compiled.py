@@ -556,6 +556,7 @@ class Arena(ImmutableRecord):
     ports: Mapping[str, ExteriorPort] = field(default_factory=dict)
 
     reservation: capacity.CapacitySpec | None = None
+    clock: _ir.ClockSpec | None = None
 
     @cached_property
     def reserved_layout(self):

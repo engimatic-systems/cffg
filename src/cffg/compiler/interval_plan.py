@@ -7,6 +7,7 @@ from pathlib import Path
 import jax
 import numpy as np
 
+from cffg.core.clock import ClockSpec
 from cffg.kernels._immutable import ImmutableRecord
 from cffg.kernels.packing import CompileError
 from cffg.core.intervals import source_message
@@ -49,6 +50,7 @@ class IntervalForest(ImmutableRecord):
     learn_plans: tuple = ()
     mu3_groups: tuple = ()
     semiring: str = "sum"
+    clock: ClockSpec | None = None
 
 
 def _parameters(template, shapes, arrays, root):
@@ -249,4 +251,5 @@ def compile_interval_forest(template, arrays, root, semiring):
         tuple(components),
         max(levels.values()),
         params,
+        clock=template.clock,
     )

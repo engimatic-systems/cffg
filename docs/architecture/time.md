@@ -7,6 +7,38 @@ A caller can couple two clocks. Equal counts on one run do not establish an iden
 
 ## 1. Calls and counters
 
+### Boundary contract
+
+`Template.clock` serializes a [ClockSpec](../../src/cffg/core/clock.py).
+At integer boundary `t` the caller can request an option. For the transition
+`[t,t+1)`, `Execution(applied, primitive, requested)` records the option actually
+accepted and the physical input actually executed. The primitive binds the
+declared action DATA port. Unknown execution fails before inference.
+
+At the right boundary, `EventId(source, episode, sequence)` identifies an
+`Event` with lifetime capture and delivery ticks. `after` orders same-phase
+validation with lexical tie breaking. Independent writes enter one joint
+solve. A cycle or two writers of one port is invalid. A converged solve
+publishes state and cursor together, followed by the next decision opportunity.
+
+| Input | Effect |
+|---|---|
+| No event | Clear the reading for this transition. No new receipt. |
+| Explicit `None` | Clear the reading and consume its identity. |
+| Exact retry | Return the committed boundary without another solve. |
+| Declared `copy_of` | Match the retained origin ID, capture time and value. No second likelihood. |
+| Independent observation | Bind another port even when the readings agree. |
+| Stop | A port makes it evidence. No port means exogenous control only. |
+| Stale first reading | Reject pending historical replay. Expired IDs, changed duplicates and invalid times also fail before binding. |
+
+Keep one high-water receipt per source. A newer sequence evicts the old one.
+`TickCursor.checkpoint(clock)` and `TickCursor.restore(clock, record)` carry
+the watermark with the model state. The clock schema participates in
+`structure_hash`. Without a declaration the original entry points keep their
+call order. `GoalProgress` counts from activation, including missing samples.
+
+### Counter reference
+
 | Term | Code today | What to count |
 |---|---|---|
 | Solver sweep | [`Engine.step(state)`](../../src/cffg/vm/engine.py) | One message update sweep on a bound problem. [`ScheduleProgram.step` and `iter_step`](../../src/cffg/vm/schedule_program.py) also denote sweeps. No elapsed world time. |
@@ -82,7 +114,7 @@ horizon and how the final interval is cut.
 
 | Ticket wording | Start with this code | Difference to preserve |
 |---|---|---|
-| Logical tick · `cap-toqt` | `RollingAgent.tick`, `GaussianDecision.tick`, `PlannedAction.tick` | A feedback count and a proposal stamp can refer to the same boundary. The common cursor also needs event identity and phase. |
+| Logical tick · `cap-toqt` | `TickCursor.tick`, `Engine.run_tick`, `RollingAgent.tick` | Proposal stamps name the left boundary. A committed transition advances the cursor once. |
 | Clock phase · `cap-ttwq` | `Hierarchy.child_ticks`, `spec.thickness`, `period_complete` | Today's two clocks give a reference. `ScheduleProgram` orders messages within solves. |
 | Held action · `cap-t93p`, `cff-7i74` | `RollingAgent.observe`, `GaussianRollingAgent.observe` | A held command can span several feedback commits. A goal's `enter_and_hold` concerns satisfaction. |
 | Decision horizon · `cap-t93p` | `build_rollout(steps=…, past=…)`, `ContingentSearch.depth` | Convert path lengths to elapsed units before comparing durations. |

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 
+from cffg.core.clock import ClockSpec
 from cffg.kernels._immutable import freeze
 from cffg.core import (
     Broadcast, Chain, ConstraintSpec, FactorSpec, PortRole, PortSpec, Template, VariableSpec, validate,
@@ -23,6 +24,7 @@ class PlateInputs:
     blobs: dict
     learnables: dict
     agent: AgentSpec | GaussianPlanSpec | GaussianFilterSpec | None
+    clock: ClockSpec | None = None
 
     @property
     def variables(self):
@@ -92,7 +94,7 @@ class _PlateWiring:
                      for name, f in self.factors.items()},
             constraints=[ConstraintSpec(c.kind, c.target, c.detail) for c in self.constraints],
             ports={name: PortSpec(name, p.variable, p.role) for name, p in self.ports.items()},
-            blobs=self.blobs, learnables=self.learnables, agent=source.agent, schema_version=source.schema_version,
+            blobs=self.blobs, learnables=self.learnables, agent=source.agent, clock=source.clock, schema_version=source.schema_version,
         )
 
     def add(self, plate, spec, fragment, private, depth):
@@ -198,7 +200,7 @@ def lower_plates(template):
         wiring.domains, wiring.factors, tuple(wiring.constraints), wiring.ports, use_edge_domains=True,
     )
     validate_slot_addresses(topology)
-    inputs = PlateInputs(template.name, topology, wiring.blobs, wiring.learnables, template.agent)
+    inputs = PlateInputs(template.name, topology, wiring.blobs, wiring.learnables, template.agent, template.clock)
     validate(inputs)
     from cffg.kernels.registry import needs_source_template
 

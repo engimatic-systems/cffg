@@ -218,6 +218,7 @@ def resolve_compile_data(
     learn_plans = resolve_learnables(template, resolved, addresses, lowered_mixtures)
     return ResolvedCompileData(
         template_name=template.name,
+        clock=template.clock,
         log_params=parameters,
         groups=groups,
         gauss_groups=gauss_groups,
