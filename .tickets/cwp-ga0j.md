@@ -1,6 +1,6 @@
 ---
 id: cwp-ga0j
-status: in_progress
+status: closed
 deps: []
 links: [cff-6lri, cap-sflr]
 created: 2026-12-23T21:09:25Z
@@ -58,3 +58,7 @@ Probe — Can capacity reach the decision? Yes, OuterStructure forwards arena.re
 **2026-12-27T07:43:11Z**
 
 Reproduced on the binary sensor from tests/test_gfe.py. A warm log ratio of −1/(16 eps) yields normalized merit gradient 16 eps, between 3–4 active and 128 reserved units. The old compiled phase handed off before trials in both dtypes, consuming 18 maps and two linear iterations versus 15 and one. After the shared floor both use 15 maps, eight trials and one linear iteration. Seven warm single-member flood runs (median ms, tight/padded) gave f32 host 9.32/11.27, compiled 3.02/3.82 and f64 host 10.09/11.20, compiled 3.19/3.72. The timings describe this local run. cff-547b tracks a separate history rank probe.
+
+**2026-12-27T07:51:02Z**
+
+Shared active gradient floor with exact parity of beliefs, FE trace, work, action and RNG in the public regression. 66 focused, two slow controller tests and all 3,970 dashboard tests passed (328 s, exit 0). Teardown emitted a JAX garbage-collection callback warning after all tests completed. The next distinct probe is cff-547b.
