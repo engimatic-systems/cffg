@@ -6,7 +6,8 @@ import json
 
 import numpy as np
 
-from cffg.agents.gaussian_agent import GaussianDecision, _Pending, _array, _moments
+from cffg.agents._feedback import _array
+from cffg.agents.gaussian_agent import GaussianDecision, _Pending, _moments
 from cffg.kernels.neural_artifacts import array_digest, write_artifact
 from cffg.vm.failure_diagnostics import restore_diagnostic
 from cffg.vm.runtime_types import RunStatus, SolverDispatch

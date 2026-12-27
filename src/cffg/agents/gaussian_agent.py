@@ -14,6 +14,7 @@ import numpy as np
 
 from cffg.agents._rolling_clock import RollingClock, _NOT_GIVEN
 
+from cffg.agents._feedback import Bindings, _array, _reading, declarations
 from cffg.vm.bundle import load_bundle
 from cffg.compiler import compile_template
 from cffg.core import FactorAxisMap, GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
@@ -61,29 +62,6 @@ class _Pending:
     preview: str
     decision: GaussianDecision
     feedback: str | None = None
-
-
-def _array(value, shape, dtype, label, *, exact=False):
-    raw = np.asarray(value)
-    if (raw.shape != shape or raw.dtype.kind not in "fiu"
-            or (exact and raw.dtype != dtype)):
-        raise ValueError(f"invalid {label} shape or dtype")
-    with np.errstate(over="ignore", invalid="ignore"):
-        value = raw.astype(dtype)
-    if not np.isfinite(value).all():
-        raise ValueError(f"{label} must be finite at the execution precision")
-    return value
-
-
-def _reading(value, dim, dtype, label, *, is_range):
-    if value is None:
-        return None
-    if is_range:
-        from cffg.kernels.gaussian_interval_kernels import _bounds
-
-        # Check the original pair before casting can erase a positive width.
-        _bounds(value, dtype)
-    return _array(value, (dim,), dtype, label)
 
 
 def _moments(mean, cov, dim, dtype, *, exact=False):
@@ -230,12 +208,11 @@ class GaussianRollingAgent(RollingClock):
             # Check family, shapes and target ownership at open, before planning.
             self.learnables.write(self.plan, self.plan.init_state().params)
         else:
-            from cffg.agents._gaussian_rolling_bindings import GaussianBindings, declarations
             from cffg.agents._rolling_goals import RollingGoals
 
             self._goals, monitors = declarations(goals, monitors)
-            self._bindings = GaussianBindings(
-                bindings, plan.template, filt.template, ports, dtype=self._dtype,
+            self._bindings = Bindings(
+                plan.template, filt.template, bindings, ports=ports, dtype=self._dtype,
                 rules=(*self._goals.values(), *monitors.values()),
             )
             if (not self._hybrid and any(self._bindings.action in goal.names
@@ -302,7 +279,7 @@ class GaussianRollingAgent(RollingClock):
                 hold=None if initial_command is None else array_digest({"action": self._command_array(self._initial_command)}),
             )
         if self._bindings is not None:
-            identity.update(bindings=self._bindings.identity(), goals=sorted(self._goals),
+            identity.update(bindings=self._bindings.identity, goals=sorted(self._goals),
                             progress=self._progress.state_dict())
         if self.planner != "bp":
             identity.update(planner=self.planner, max_paths=max_paths)
@@ -340,7 +317,7 @@ class GaussianRollingAgent(RollingClock):
         if self._pending is not None:
             raise ValueError("cannot reset with an outstanding decision")
         if self._bindings is not None:
-            sample = None if baseline is None else self._bindings.readings(baseline)[1]
+            sample = None if baseline is None else self._bindings.baseline(baseline)[1]
             progress = self._progress.reset(baseline=sample)
             self._last_progress = self._progress.close()
             self._progress = progress
@@ -581,14 +558,8 @@ class GaussianRollingAgent(RollingClock):
             data = {port: observation}
             payload["observation"] = np.empty(0, self._dtype) if observation is None else observation
         else:
-            if not isinstance(observation, Mapping):
-                if len(self._bindings.ports) != 1:
-                    raise ValueError("multiple sensor bindings require named feedback")
-                observation = {self._bindings.primary_name(port): observation}
-            data, sample = self._bindings.readings(observation)
-            self._bindings.sample_action(sample, applied)
+            data, sample, missing_sources = self._bindings.feedback(applied, observation)
             payload["fields"] = np.asarray(json.dumps(sample, sort_keys=True, allow_nan=False))
-            missing_sources = self._bindings.missing_sources(data)
             progress = progress.advance(sample, cursor=cursor)
         if self._clock is not None:
             payload["cursor"] = np.asarray(cursor.checkpoint(self._clock)["sha256"])

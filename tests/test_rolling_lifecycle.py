@@ -124,3 +124,20 @@ def test_missing_and_null_are_distinct_in_named_checkpoint(tmp_path):
     with pytest.raises(ValueError, match="inventory"):
         a.restore(path)
     assert a.tick == 0 and a._pending is None
+
+
+def test_binding_identities_match_pre_unification_snapshots(tmp_path):
+    from test_clock_agents import controller
+    from test_gaussian_rolling_goals import _preferences, _windows
+
+    assert controller()._feedback.identity == (
+        "bda48ea5f9d9476856104e776eff3787fe7fcd19ccb8b9037345e212b7fdff60"
+    )
+    paths, bindings, _ = _windows(tmp_path)
+    agent = RollingAgent.from_gaussian_bundles(*paths, bindings=bindings, goals=_preferences())
+    assert agent._bindings.identity == {
+        n: dict(data=port, domain=("gaussian", 1), edges=(edge,), generators=((sensor, "out"),),
+                labels=None, role="predicted_observation", units=None)
+        for n, port, edge, sensor in (("a", "reading", "y", "sensor"),
+                                      ("b", "second", "second_y", "second_sensor"))
+    }

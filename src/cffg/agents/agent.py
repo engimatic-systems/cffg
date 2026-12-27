@@ -60,7 +60,7 @@ from cffg.agents._agent_checkpoint import (
     static_parameter_hash,
 )
 from cffg.agents._agent_mu3 import PlanningRuntime, functional
-from cffg.agents._rolling_bindings import RollingBindings
+from cffg.agents._feedback import Bindings
 from cffg.agents.rollout_planning import choose_map_action
 from cffg.kernels.packing import _log_of
 from cffg.compiler import compile_template
@@ -289,7 +289,7 @@ class RollingAgent(RollingClock):
         if any(m is not None and not isinstance(m, Mapping) for m in (goals, monitors)):
             raise TypeError("goals and monitors must be named mappings")
         rules = [*(goals or {}).values(), *(monitors or {}).values()]
-        self._feedback = RollingBindings(
+        self._feedback = Bindings(
             grounded_plan,
             grounded_filter,
             {} if bindings is None else bindings,
