@@ -14,6 +14,7 @@ import numpy as np
 
 from cffg.kernels.neural_artifacts import array_digest
 from cffg.vm.bundle import load_bundle, save_bundle
+from cffg.agents._rolling import GoalCounts
 from cffg.agents.hierarchy_credit import _Frame
 from cffg.agents.hierarchy_model import HierarchySpec
 from cffg.core.clock import TickCursor
@@ -31,8 +32,8 @@ def checkpoint(runtime):
     if runtime._clock is not None:
         data.update(version=np.array(3),
                     cursor=np.array(json.dumps(runtime.cursor.checkpoint(runtime._clock))))
-    goals = runtime._goals
-    if goals is not None:
+    goals = runtime._goal_counts
+    if goals.priors:
         data.update(goal_episodes=np.array(goals.episodes), goal_pending=np.array(goals.pending is not None))
         for i, name in enumerate(sorted(goals.priors)):
             data[f"goal_prior_{i}"] = goals.priors[name].copy()
@@ -187,8 +188,8 @@ def restore(runtime, data, *, rolling=False):
         raise ValueError("hierarchy checkpoint path costs disagree with the saved cavity")
     if ticks % runtime.spec.thickness == 0 and np.any(cavity != 0):
         raise ValueError("hierarchy checkpoint contains evidence from a completed period")
-    goals = runtime._goals
-    if goals is not None:
+    goals = runtime._goal_counts
+    if goals.priors:
         required.update(("goal_episodes", "goal_pending"))
         if not required.issubset(data):
             raise ValueError("hierarchy checkpoint is missing goal rollover state")
@@ -219,8 +220,8 @@ def restore(runtime, data, *, rolling=False):
     if required != set(data):
         raise ValueError("hierarchy checkpoint has unknown or missing fields")
     state = replace(runtime._state, cursor=cursor, learning=learning, **{k: jnp.asarray(v) for k,v in arrays.items()})
-    if goals is not None:
-        goals.priors, goals.pending, goals.episodes = priors, pending if staged else None, episodes
+    if goals.priors:
+        runtime._goal_counts = GoalCounts(priors, pending if staged else None, episodes)
     runtime._state = state
 
 

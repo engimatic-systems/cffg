@@ -17,6 +17,31 @@ from cffg.vm.ticks import stage_learning
 _NOT_GIVEN = object()
 
 
+@dataclass
+class GoalCounts:
+    """One posterior may roll at the next episode boundary."""
+
+    priors: dict[str, np.ndarray]
+    pending: dict[str, np.ndarray] | None = None
+    episodes: int = 0
+
+    @classmethod
+    def from_plan(cls, engine, arrays, *, enabled=True, dtype=None):
+        owners = engine.arena.goal_parameter_plans
+        if enabled and not owners:
+            raise ValueError("learn_goal requires a learned categorical goal in the planning template")
+        return cls({owner.prior_blob: np.array(arrays[owner.prior_blob], dtype=dtype, copy=True)
+                    for owner in owners if enabled})
+
+    def finish(self):
+        if self.pending is None:
+            return False
+        self.priors = {name: alpha.copy() for name, alpha in self.pending.items()}
+        self.pending = None
+        self.episodes += 1
+        return True
+
+
 @dataclass(frozen=True)
 class RollingDecision:
     """A proposal or marked hold at one outstanding controller tick."""
@@ -196,7 +221,7 @@ class RollingLifecycle:
         fresh_draw = self._pending is None
         decision = self.propose(preview)
         if self._legacy_draw and self._clock is None and fresh_draw:
-            self._pending_goal_priors = self._pending.goals
+            self._goal_counts.pending = self._pending.goals
             self._pending = None
         return decision.command
 
@@ -263,7 +288,7 @@ class RollingLifecycle:
             self._pending = replace(self._pending, execution="applied")
         result = self._condition(cursor, applied, readings, phases)
         if self._pending is not None and self._pending.goals is not None:
-            self._pending_goal_priors = self._pending.goals
+            self._goal_counts.pending = self._pending.goals
         self._pending = None
         return result
 

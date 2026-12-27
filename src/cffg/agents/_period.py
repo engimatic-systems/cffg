@@ -19,6 +19,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg.agents.hierarchy_credit import Credit, CreditState
+from cffg.agents._rolling import GoalCounts
 from cffg.kernels.neural_artifacts import array_digest
 from cffg.agents.hierarchy_kernel import child_message, initial_cost, parent_message, rollover
 from cffg.agents.hierarchy_model import HierarchySpec, compile_hierarchy
@@ -137,9 +138,13 @@ class PeriodFilter:
         if learning:
             h.update(array_digest(learning.parameters(initial=True)).encode())
         self._goals = None
+        self._goal_counts = GoalCounts({})
         if goal_window is not None:
-            from cffg.agents._period_goals import GoalWindow
-            self._goals = GoalWindow(*goal_window)
+            from cffg.agents._period_goals import Window
+            self._goals = Window(*goal_window)
+            if self._goals.engine.arena.mu3_groups:
+                raise ValueError("child goal window requires deterministic learned-goal inference")
+            self._goal_counts = GoalCounts.from_plan(self._goals.engine, self._goals.arrays)
             h.update(self._goals.identity.encode())
         self.preference = None
         if planning is not None:
@@ -299,8 +304,16 @@ class PeriodFilter:
             self._state = staged
         return HierarchyResult(ok, ok, ok, joint.sum(axis=1), joint.sum(axis=0), joint, cavity, ledger, residual, complete, phases, credit)
 
-    @property
-    def goal_priors(self):
-        """Committed child planning-window Dirichlet counts, keyed by blob name."""
-        with self._lock:
-            return {} if self._goals is None else {k: v.copy() for k, v in self._goals.priors.items()}
+    def episode_proposal(self, n_iters, data=None, tol=None):
+        """Solve without mutating committed or staged episode counts."""
+        if self._goals is None:
+            raise ValueError("no child learned-goal planning window declared")
+        engine = self._goals.engine
+        state = engine.with_goal_priors(engine.init_state(), self._goal_counts.priors)
+        if data:
+            state = engine.bind_data(state, data)
+        if tol is None:
+            tol = np.sqrt(np.finfo(state.messages.dtype).eps)
+        result = engine.run(state, n_iters, tol=tol, harden_last=0)
+        pending = engine.goal_prior_updates(result.state) if result.status is RunStatus.CONVERGED else None
+        return result, pending

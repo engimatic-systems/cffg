@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.agents._rolling import RollingDecision, _Pending
+from cffg.agents._rolling import GoalCounts, RollingDecision, _Pending
 from cffg.agents._agent_mu3 import (
     PlanningRuntime,
     checkpoint_runtime,
@@ -299,8 +299,7 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
         name: {key: value.copy() for key, value in params.items()}
         for name, params in probe_learnables.params.items()
     }
-    agent.goal_priors = restored_goal
-    agent._pending_goal_priors = pending or None
+    agent._goal_counts = GoalCounts(restored_goal, pending or None)
     agent._planning = staged_runtime
     agent._last_filter_result = None
 

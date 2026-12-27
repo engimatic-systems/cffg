@@ -14,17 +14,23 @@ class Hierarchy(PeriodFilter):
     Each nonempty budget permits one exact pass on the corresponding level.
     """
 
+    @property
+    def goal_priors(self):
+        with self._lock:
+            return {k: v.copy() for k, v in self._goal_counts.priors.items()}
+
     def plan_goals(self, n_iters, *, data=None, tol=None):
         """Stage the latest converged native child planning window, on its separate GFE ledger."""
-        if self._goals is None:
-            raise ValueError("no child learned-goal planning window declared")
         with self._lock:
-            return self._goals.plan(n_iters, data, tol)
+            result, pending = self.episode_proposal(n_iters, data, tol)
+            if pending is not None:
+                self._goal_counts.pending = pending
+            return result
 
     def finish_episode(self):
         """Roll one staged goal posterior. The environment and regime clocks continue."""
         with self._lock:
-            return self._goals is not None and self._goals.finish()
+            return self._goal_counts.finish()
 
     @classmethod
     def from_tables(cls, parent_prior, parent_transition, child_prior, child_transition, emission, *,

@@ -51,7 +51,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.agents._rolling import RollingLifecycle, RollingDecision, _Pending, _synchronized
+from cffg.agents._rolling import GoalCounts, RollingLifecycle, RollingDecision, _Pending, _synchronized
 
 from cffg.agents._agent_checkpoint import (
     check_belief,
@@ -162,6 +162,26 @@ class RollingAgent(RollingLifecycle):
             **options,
         )
 
+
+class _CategoricalPolicy(RollingAgent):
+    _legacy_draw = True
+
+    @property
+    def goal_priors(self):
+        return {k: v.copy() for k, v in self._goal_counts.priors.items()}
+
+    @property
+    def _pending_goal_priors(self):
+        return self._goal_counts.pending
+
+    @property
+    def goal_counts(self) -> np.ndarray | None:
+        """Shared goal Dirichlet prior, rolled only at episode boundaries."""
+        priors = self._goal_counts.priors
+        if len(priors) > 1:
+            raise ValueError("multiple learned goal owners. Use goal_priors by blob name")
+        return next(iter(priors.values())).copy() if priors else None
+
     @staticmethod
     def _preview(preview):
         if not isinstance(preview, Mapping) or preview:
@@ -183,9 +203,7 @@ class RollingAgent(RollingLifecycle):
         return _Pending(key, decision, goals=goals)
 
 
-class _CategoricalWindows(RollingAgent):
-    _legacy_draw = True
-
+class _CategoricalWindows(_CategoricalPolicy):
     def __init__(
         self,
         builder: Builder,
@@ -419,14 +437,7 @@ class _CategoricalWindows(RollingAgent):
             sorted(filter_sources - set(self.episode_learnables))
         )
         self.n_ctrl = plan_t.variables[plan_spec.action].cardinality
-        owners = self.plan.arena.goal_parameter_plans
-        if learn_goal and not owners:
-            raise ValueError("learn_goal requires a learned categorical goal in the planning template")
-        self.goal_priors = {
-            owner.prior_blob: np.asarray(plan_arrays[owner.prior_blob], dtype=float).copy()
-            for owner in owners if learn_goal
-        }
-        self._pending_goal_priors: dict[str, np.ndarray] | None = None
+        self._goal_counts = GoalCounts.from_plan(self.plan, plan_arrays, enabled=learn_goal, dtype=float)
         self._last_filter_result: RunResult | None = None
         self.filter_energy = None
         self._start_clock({port: name for name, port in self._feedback.ports.items()},
@@ -565,11 +576,7 @@ class _CategoricalWindows(RollingAgent):
                     self.learnables.expected(binding.episode_learnable).copy(),
                     f"episode learnable {binding.episode_learnable!r}",
                 )
-        if self._pending_goal_priors is not None:
-            self.goal_priors = {
-                name: alpha.copy() for name, alpha in self._pending_goal_priors.items()
-            }
-            self._pending_goal_priors = None
+        self._goal_counts.finish()
         self.beliefs = beliefs
         self._progress = next_progress
         self._last_progress = previous
@@ -631,13 +638,6 @@ class _CategoricalWindows(RollingAgent):
     def b_counts(self) -> np.ndarray | None:
         """Transition Dirichlet counts [U, K', K] (the old `learn_b` array)."""
         return self._alpha("B")
-
-    @property
-    def goal_counts(self) -> np.ndarray | None:
-        """Shared goal Dirichlet prior, rolled only at episode boundaries."""
-        if len(self.goal_priors) > 1:
-            raise ValueError("multiple learned goal owners; use goal_priors by blob name")
-        return next(iter(self.goal_priors.values())).copy() if self.goal_priors else None
 
     @property
     def functional_mu3(self) -> bool:
