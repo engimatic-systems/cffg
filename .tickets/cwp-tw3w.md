@@ -1,6 +1,6 @@
 ---
 id: cwp-tw3w
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-23T20:50:50Z
@@ -55,3 +55,11 @@ Can a preference have a live parent before arbitrary interior admission? Yes, un
 **2026-12-24T18:47:16Z**
 
 Why compare the signed owners? Part II Eqs. 7–17 (https://arxiv.org/pdf/2306.02733v3#page=12) and D05.1 give one net output entropy for the factorized pair. Adding it back twice changes the z derivative by log 3. Independently checked the stationary gradient and the Gaussian probe by quadrature. High confidence under these factorizations only.
+
+**2026-12-27T10:17:38Z**
+
+Pre-code design check — extend the existing P_SUBSTITUTION discovery and GfeClaim → GfePlan path with the optional preference-parent cardinality and ordinary gather/scatter slots. Require MEAN_FIELD on the facing matrix_cat, distinct z and w, fixed matrices. Reuse GFE ownership, packing, parameter addresses, ExecutionDelta, schedules, checks and ledger. No new IR, factor, goal type or second inference runtime. Replace the fixed-leaf-only restriction on this proven face. Keep general downstream regions in cff-toie.
+
+Three probes — (1) Can this fit the existing composite? Yes, compiler/specialized/{discovery,composites,packing}, reserved_layout, vm/arena_tables and schedule need separate shapes but the same consumed nodes and excluded edge. (2) What survives absorption? One negative predictive entropy, both parent negative entropies and one cross energy in vm/ledger_terms with ordinary z,w corrections. D05.1, kernels/rules.py, vm/execution/{synchronous,failures}. High confidence. (3) Globalize? Eliminate w with a masked log normalizer. The reduced positive entropy curvature costs at most twice KL(z' || z) by data processing, the remaining negative log normalizer is concave. Use projected half steps, compare deterministic starts by energy and report the undamped residual. High confidence on descent, local stationarity only for multimodal objectives.
+
+New factor or rule family + Runtime numerical or status invariant. Test signed owners, sparse and empty support, vacuous/tied, numerical failure, independent gradients, f32/f64 and 10–100× scale. Exercise host/JIT, flooding/mixed, single/vmap, reserved shapes. Checkpoints N/A, existing template serialization unchanged.
