@@ -112,13 +112,23 @@ class RollingAgent(RollingLifecycle):
         horizon=None,
         plan_spec=None,
         filter_spec=None,
+        slow=None,
         **options,
     ):
         """Create a rolling agent from two (Template, point arrays) windows.
 
         AgentSpec declarations identify the decision and carried beliefs. A custom
         window can supply an equivalent declaration explicitly as plan_spec or filter_spec.
+        For a controlled D16 pair pass slow=(spec, parent, arrays), the fast
+        filter and a single-step conditional preference window as plan.
         """
+        if slow is not None:
+            from cffg.agents._period_windows import _PeriodWindows
+
+            if (horizon not in (None, 1) or
+                    any(v is not None for v in (bindings, goals, monitors, plan_spec, filter_spec))):
+                raise ValueError("two-rate bindings and horizon are declared by the level templates")
+            return _PeriodWindows(plan, filter, slow, **options)
         windows = []
         for pair, supplied in ((plan, plan_spec), (filter, filter_spec)):
             template, points = pair

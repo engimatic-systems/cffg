@@ -165,6 +165,7 @@ EPIC_FILES = {
     ],
     "M7 · Hierarchies": [
         "test_hierarchy.py", "test_delayed_credit.py", "test_two_rate_credit.py",
+        "test_context_planning.py",
         "test_hierarchy_checkpoint.py",
         "test_contingent_policy.py",
         "test_contingent_search.py",

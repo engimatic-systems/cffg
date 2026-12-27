@@ -5,8 +5,8 @@
 | Field | Summary |
 |---|---|
 | **Status** | Exact filter shipped. Delayed credit derived and checked independently. |
-| **Target Factor / Surface** | `Hierarchy` two-clock categorical runtime |
-| **Objective / Bound Contract** | Exact two-rate Bayesian filtering and exact 7-term region-tree Bethe free energy ($F = -\log Z_t$) |
+| **Target Factor / Surface** | `RollingAgent` and the two-clock `Hierarchy` reference |
+| **Objective / Bound Contract** | Exact two-rate filtering and seven-term Bethe energy ($F = -\log Z_t$). A separate conditional one-step GFE uses D05.1a stationarity. |
 | **Code & Test Anchors** | `tests/test_hierarchy.py` (`test_joint_every_term_entropies_and_correlation_across_periods`) |
 
 ## Plain-English Intuition
@@ -202,8 +202,59 @@ would generally give subnormalized transitions and spuriously change odds
 on missing data. This is a plug-in filter with exact conditional path statistics
 under those kernels, subject to the separate projection error in section 5.
 
+### 7. One-step conditional planning
+
+Take the committed joint after any due rollover. Write its normalized regime
+law as $p_r$ and its conditional fast frontier as $f_r(i)$. Within a period
+$p_r\propto p_{0r} L_{r,t}$. Center the log likelihood over supported priors
+before adding the log prior. Never divide the posterior by the prior.
+
+Regime $r$ determines **both** the motion under candidate $u$ and the law
+of the live preference parent $w$. Eliminate the realized source to obtain
+$d_{ru}=B_{ru} f_r$ and let $e_r=E[:,r]$. For fixed $r,u$ use the
+[D05.1a](D05-hybrid-gfe-epistemics.md) factorization $z(j)w(k)$ for the
+next state and preference parent. With $\rho=Az$ and $h_j=H(A[:,j])$,
+
+$$
+J_{ru}=D(z\Vert d_{ru}) + D(w\Vert e_r)
+       -\rho^\top\log(C) w + z^\top h + \rho^\top\log\rho .
+$$
+
+Here $A,B$ are the active predictive tables. The live update
+$w\propto e_r\exp(\log(C)^\top\rho)$ responds to the candidate.
+`Forecast.terms` records the two KL terms, extrinsic and epistemic terms,
+the composite's $-H(z),-H(w)$ and the two edge corrections $H(z),H(w)$.
+Eliminating the prefix preserves the objective because its conditional
+posterior given the endpoint realizes equality in the KL chain rule.
+The conditional solver certifies stationarity on its selected support.
+It does not guarantee a global optimum.
+
+The upward predictive message is $-J_{ru}$ in log space. Varying a regime
+law $s$ separately for each candidate gives
+
+$$
+S_u=\min_s \left[D(s\Vert p)+\sum_r s_r J_{ru}\right]
+   =-\log\sum_r p_r e^{-J_{ru}},\qquad
+s_{r|u}=p_r e^{-J_{ru}+S_u}.
+$$
+
+Substitution leaves a nonnegative KL to this minimizing law. Applying the
+same identity with the uniform prior on $U$ commands gives
+$q_u\propto e^{-S_u}$ and $F_{\rm plan}=\log U-\log\sum_u e^{-S_u}$.
+`regime_kl` and `action_kl` expose these two costs. Only supported branches
+contribute. An excluded candidate has infinite cost. If all candidates
+fail, distinguish empty joint support from empty variational support.
+
+The forecast never writes $s$, $z$, $w$ or $q$ into the realized boundary.
+Only the reported primitive and delivered observations enter sections 1–6.
+The test graph contains an untouched physical history and a separate full
+prefix per candidate and regime. Its clamped branch costs equal
+$-\log p(\mathrm{history},r)+J_{ru}$ at the same stationary solution.
+This identifies each message without training from a predictive reply.
+
 ## Scope & Executable Anchors
 
+- `tests/test_context_planning.py` checks the two ledgers, applied overrides, frozen kernels, delayed credit, context reversal and the next decision against one explicitly unrolled template.
 - `tests/test_two_rate_credit.py` compares applied moves, pending slow transitions, signed period scores and both schedules of a joint unrolling at the same cutoffs. It also tests mid-period restore and sibling failure.
 
 - **Hostile-input invariants:** Regimes with zero prior or zero emission likelihood retain exact zero posterior mass without `0 * (-inf)` NaNs; long periods with tiny emission likelihoods remain underflow-safe via log-space $\log L_{r,t}$ accumulation.

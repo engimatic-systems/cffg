@@ -78,10 +78,11 @@ def _synchronized(method):
 class RollingLifecycle:
     """One committed cursor and one filter DATA interface per controller."""
 
+    _cursor = TickCursor()
+
     def _start_clock(self, ports, action):
         self._lock = RLock()
         self._pending = None
-        self._cursor = TickCursor()
         self._clock = self.filter.arena.clock
         self._input_fields = ports
         if self._clock is not None:
@@ -90,7 +91,7 @@ class RollingLifecycle:
                 component.check_filter()
                 if component.command or component.outputs:
                     raise ValueError("rolling decisions and readouts belong to the window bindings")
-            if set(self._clock.parameters) - self.learnables.plans.keys():
+            if self._clock.parameters and set(self._clock.parameters) - self.learnables.plans.keys():
                 raise ValueError("unknown rolling learning parameter")
             owners = {source.port for source in self._clock.sources if source.port}
             if self._clock.action_port != action or owners != set(ports):

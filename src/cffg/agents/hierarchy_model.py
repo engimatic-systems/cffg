@@ -11,7 +11,8 @@ import numpy as np
 
 from cffg.compiler import compile_template
 from cffg.core import (
-    BlobRef, ClockSpec, EventSource, FactorSpec, LearnableSpec, PortRole, PortSpec, Template, VariableSpec,
+    BlobRef, ClockSpec, Component, ConstraintKind, ConstraintSpec, EventSource, FactorSpec, LearnableSpec,
+    PortRole, PortSpec, Rate, Template, VariableSpec,
 )
 from cffg.models.factored import _deterministic_product
 from cffg.vm.engine import Engine
@@ -102,7 +103,10 @@ def canonical_model(parent_prior, parent_transition, child_prior, child_transiti
             "product", "transition_mixture", {"in": "regime", "out": "pair", "selector": "applied"},
             param_blobs={"matrices": "product"})
         child.factors["move"].edges["selector"] = "pair"
-        clock = clock or ClockSpec((EventSource("reading", "reading"),), action_port="applied")
+        clock = clock or ClockSpec((EventSource("reading", "reading"),), "applied", (
+            Component(child.name, sources=("reading",)),
+            Component(parent.name, infer=Rate(thickness), after=(child.name,)),
+        ))
     child = replace(child, clock=clock)
     for key, template, source in (("T", parent, "advance"), ("B", child, "move"), ("A", child, "emit")):
         if key in learn:
@@ -167,6 +171,11 @@ def compile_hierarchy(spec, parent, parent_arrays, child, child_arrays, priors):
         if (product.edges != {"in": cp, "out": ct.edges["selector"], "selector": action}
                 or not np.array_equal(child_arrays[blob], _deterministic_product(r, actions, float))):
             raise ValueError("fast selector must encode the regime and applied primitive in C order")
+        if "B" in child_arrays and "B" in priors and np.ndim(priors["B"]) == 4:
+            shape = np.shape(child_arrays["B"])
+            if np.shape(priors["B"]) != (r, actions, *shape[1:]):
+                raise ValueError("controlled prior shape must match the child transition")
+            priors = dict(priors, B=np.reshape(priors["B"], shape))
         cp = product.edges["out"]
     if set(priors) != (parent.learnables.keys() | child.learnables.keys()):
         raise ValueError("supply exactly the declared level priors")
@@ -190,13 +199,14 @@ def compile_hierarchy(spec, parent, parent_arrays, child, child_arrays, priors):
     # Compile the actual named factors. Reuse the registered packer's parameter
     # address, role order and compiler checks, restoring literal log zero where
     # the generic single-arena encoding uses its finite structural sentinel.
-    learners = []
+    learners, arenas = [], []
 
     def packed(level, template, arrays, factors):
         try:
             arena = compile_template(template, arrays=arrays)
         except ValueError as exc:
             raise ValueError(f"{level} hierarchy template: {exc}") from exc
+        arenas.append(arena)
         learner = None
         if template.learnables:
             counts = {k: priors[k] for k in template.learnables}
@@ -224,4 +234,37 @@ def compile_hierarchy(spec, parent, parent_arrays, child, child_arrays, priors):
         return result
 
     values = packed("parent", parent, parent_arrays, (pd, pt)) + packed("child", child, child_arrays, (cd, ct, ce))
-    return (*values, tuple(learners))
+    return (*values, tuple(learners), arenas[1])
+
+
+def preference_window(emission, preference, context):
+    """One conditional branch with C[observation,parent] and E[parent,regime].
+
+    The forecast supplies the conditional predicted state as the prior
+    for each candidate and clamps the regime once in each branch.
+    """
+    a, c, e = map(np.asarray, (emission, preference, context))
+    if any(v.ndim != 2 or 0 in v.shape for v in (a, c, e)) or c.shape != (len(a), len(e)):
+        raise ValueError("expected A[outcome,state], C[outcome,parent], E[parent,regime]")
+    cards = dict(state=a.shape[1], outcome=len(a), parent=len(e), regime=e.shape[1])
+    arrays = dict(A=a, C=c, E=e, d=np.full(a.shape[1], 1/a.shape[1], dtype=np.result_type(a, np.float32)))
+    template = Template(
+        "conditional",
+        variables={k: VariableSpec(k, int(v)) for k, v in cards.items()},
+        factors={
+            "prior": FactorSpec("prior", "categorical", {"out": "state"}, param_blobs={"statistic": "d"}),
+            "sensor": FactorSpec("sensor", "matrix_cat", {"out": "outcome", "in": "state"},
+                                 param_blobs={"matrix": "A"}),
+            "goal": FactorSpec("goal", "matrix_cat", {"out": "outcome", "in": "parent"},
+                               param_blobs={"matrix": "C"}),
+            "context": FactorSpec("context", "matrix_cat", {"out": "parent", "in": "regime"},
+                                  param_blobs={"matrix": "E"}),
+        },
+        ports={"regime": PortSpec("regime", "regime", PortRole.DATA)},
+        blobs={k: BlobRef(k, k + ".npy") for k in arrays},
+        constraints=[
+            ConstraintSpec(ConstraintKind.P_SUBSTITUTION, "sensor", (("substituted_role", "out"),)),
+            ConstraintSpec(ConstraintKind.MEAN_FIELD, "goal"),
+        ],
+    )
+    return template, arrays

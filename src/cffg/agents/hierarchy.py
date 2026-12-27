@@ -98,13 +98,14 @@ def _count(value, name):
 class PeriodFilter:
     """Certified D16 boundary updates on already-staged observations."""
 
-    def __init__(self, spec: HierarchySpec, parent, parent_arrays, child, child_arrays, *, goal_window=None, priors=None):
+    def __init__(self, spec: HierarchySpec, parent, parent_arrays, child, child_arrays, *,
+                 goal_window=None, priors=None, planning=None):
         self._lock = RLock()
         self.spec = spec
         self.parent_template, self.child_template = copy.deepcopy((parent, child))
         self._arrays = tuple({k: np.array(v, copy=True) for k, v in a.items()}
                              for a in (parent_arrays, child_arrays))
-        p, t, d, b, a, levels = compile_hierarchy(
+        p, t, d, b, a, levels, self.child_arena = compile_hierarchy(
             spec, self.parent_template, self._arrays[0], self.child_template, self._arrays[1], priors or {})
         self._clock = self.child_template.clock
         self._period = Rate(spec.thickness)
@@ -140,7 +141,21 @@ class PeriodFilter:
             from cffg.agents.hierarchy_goals import GoalWindow
             self._goals = GoalWindow(*goal_window)
             h.update(self._goals.identity.encode())
+        self.preference = None
+        if planning is not None:
+            from cffg.agents.hierarchy_goals import ConditionalPreference
+            self.preference = ConditionalPreference(*planning, regimes=p.size, emission=self._emission)
+            h.update(self.preference.identity.encode())
         self.artifact_hash = h.hexdigest()
+
+    def forecast(self):
+        """Evaluate each candidate with the period's frozen conditional kernels."""
+        with self._lock:
+            if self.preference is None:
+                raise ValueError("no conditional preference window declared")
+            state = self._state
+            _, b, a = self._kernels
+            return self.preference.evaluate(state.prior, state.cavity, state.frontier, b, a)
 
     @property
     def concentrations(self):
@@ -198,11 +213,7 @@ class PeriodFilter:
         mass = weights[:, None] + np.asarray(state.frontier)
         return np.exp(mass - np.logaddexp.reduce(mass, axis=None))
 
-    def condition(self, cursor, phases, action, observation, *, complete, commit=True,
-                  child_budget=1, parent_budget=1, coupled_budget=1):
-        """Apply the fast kernel, certify the joint, then optionally roll the regime."""
-        if cursor.tick != self.child_ticks + 1:
-            raise ValueError("the conditional update requires one staged transition")
+    def inputs(self, action, observation):
         action = _count(action, "applied primitive")
         if action >= self._actions:
             raise ValueError("applied primitive outside the declared DATA cardinality")
@@ -212,6 +223,14 @@ class PeriodFilter:
             code = _count(observation, "child observation")
             if code >= self._emission.shape[0]:
                 raise ValueError("child observation outside the declared DATA cardinality")
+        return action, code
+
+    def condition(self, cursor, phases, inputs, *, complete, commit=True,
+                  child_budget=1, parent_budget=1, coupled_budget=1):
+        """Apply the fast kernel, certify the joint, then optionally roll the regime."""
+        if cursor.tick != self.child_ticks + 1:
+            raise ValueError("the conditional update requires one staged transition")
+        action, code = inputs
         cb, pb, outer = (_count(b, label) for b, label in
                          ((child_budget, "child budget"), (parent_budget, "parent budget"), (coupled_budget, "coupled budget")))
         ok, budget, diverged, infeasible = (RunStatus.CONVERGED, RunStatus.BUDGET_EXHAUSTED,
@@ -308,7 +327,7 @@ class Hierarchy(PeriodFilter):
 
     @classmethod
     def from_tables(cls, parent_prior, parent_transition, child_prior, child_transition, emission, *,
-                    thickness, goal_window=None, clock=None, priors=None, credit_lag=1):
+                    thickness, goal_window=None, clock=None, priors=None, credit_lag=1, preference=None):
         """T[next,old], B[regime,(primitive),next,old], A[observed,next].
 
         Optional Dirichlet priors keyed by T, B and A have the same shapes
@@ -317,11 +336,11 @@ class Hierarchy(PeriodFilter):
         priors = dict(priors or {})
         model = canonical_model(parent_prior, parent_transition, child_prior, child_transition, emission,
                                 thickness, learn=priors, credit_lag=credit_lag, clock=clock)
-        if "B" in priors and np.ndim(child_transition) == 4:
-            if np.shape(priors["B"]) != np.shape(child_transition):
-                raise ValueError("controlled prior shape must match the child transition")
-            priors["B"] = np.reshape(priors["B"], model[-1]["B"].shape)
-        return cls(*model, goal_window=goal_window, priors=priors)
+        planning = None
+        if preference is not None:
+            from cffg.agents.hierarchy_model import preference_window
+            planning = preference_window(emission, *preference)
+        return cls(*model, goal_window=goal_window, priors=priors, planning=planning)
 
     def preview(self, observation=None, *, events=None, execution=None, child_budget=1, parent_budget=1, coupled_budget=1):
         with self._lock:
@@ -349,7 +368,7 @@ class Hierarchy(PeriodFilter):
             observation = delivery.writes.get(next(s.port for s in self._clock.sources if s.port))
             if self._clock.action_port:
                 action = execution.primitive
-        return self.condition(cursor, phases, action, observation, complete=self._period.due(cursor.tick),
+        return self.condition(cursor, phases, self.inputs(action, observation), complete=self._period.due(cursor.tick),
                               commit=commit, child_budget=child_budget, parent_budget=parent_budget,
                               coupled_budget=coupled_budget)
 
