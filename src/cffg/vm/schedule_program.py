@@ -327,7 +327,7 @@ def _propagate_rows(tables, stages, messages, g_eta, g_lam, ef_eta, *observation
 
 
 @partial(jax.jit, static_argnames=("model_only",))
-def _support(tables, messages, params, *, model_only):
+def _support(tables, messages, params, *, model_only=False):
     return make_support_check(tables.unpack(), model_only=model_only)(messages, params)
 
 

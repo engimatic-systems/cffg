@@ -161,13 +161,13 @@ class StateLifecycle:
         return self.intervals.refresh(a, state) if self.intervals else state
 
     def _initial_messages(self, params):
-        """Expose fixed categorical cavities before the first support-face choice."""
+        """Expose registered unary potentials before the first support-face choice."""
         messages = self.uniform_messages()
         facing = {int(slot) for plan in self.arena.gfe_groups if plan.parent_card
                   for slot in (*plan.gather_z, *plan.gather_w)}
         if facing:
             for group in self.arena.groups:
-                if group.type != "categorical":
+                if len(group.cards) != 1:
                     continue
                 rows = np.flatnonzero(np.isin(group.scatter[:, 0], tuple(facing)))
                 if rows.size:
