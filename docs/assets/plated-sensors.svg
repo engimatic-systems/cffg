@@ -13,7 +13,7 @@
 <path d="M206.0,422.5 L206.0,466.2"/>
 <g><title>emit</title><rect x="188.0" y="386.5" width="36.0" height="36.0" fill="#ffffff"/><text x="206.0" y="404.5" font-size="15.0" font-style="italic" stroke="none" fill="#1a1a1a" text-anchor="middle" dominant-baseline="central">T</text></g>
 <circle cx="188.0" cy="404.5" r="6.0" fill="#ffffff"/>
-<g><title>port:obs</title><circle cx="206.0" cy="342.8" r="6.0" fill="#1a1a1a"/><text x="206.0" y="342.8" font-size="10.2" stroke="none" fill="#ffffff" text-anchor="middle" dominant-baseline="central">∂</text><text x="250.9" y="366.6" font-size="9.5" stroke="none" fill="#1a1a1a" text-anchor="middle" font-style="italic">obs</text></g>
+<g><title>port:obs</title><circle cx="206.0" cy="342.8" r="6.0" fill="#1a1a1a"/><text x="206.0" y="342.8" font-size="10.2" stroke="none" fill="#ffffff" text-anchor="middle" dominant-baseline="central">δ</text><text x="250.9" y="366.6" font-size="9.5" stroke="none" fill="#1a1a1a" text-anchor="middle" font-style="italic">obs</text></g>
 <g><title>blob:A</title><rect x="201.5" y="461.7" width="9.0" height="9.0" fill="#1a1a1a"/><text x="223.4" y="457.6" font-size="9.5" stroke="none" fill="#1a1a1a" text-anchor="middle" font-style="italic">A</text></g>
 <circle cx="129.0" cy="404.5" r="2.1" fill="#1a1a1a" stroke="none"/><circle cx="136.0" cy="404.5" r="2.1" fill="#1a1a1a" stroke="none"/><circle cx="143.0" cy="404.5" r="2.1" fill="#1a1a1a" stroke="none"/>
 <g><title>plate:sensors</title><rect x="42.0" y="244.8" width="292.8" height="305.4" rx="6"/><text x="50.0" y="259.8" font-size="13.0" font-style="italic" stroke="none" fill="#1a1a1a">sensors</text><text x="326.8" y="259.8" font-size="13.0" stroke="none" fill="#1a1a1a" text-anchor="end">×4</text></g>

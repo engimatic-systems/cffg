@@ -25,7 +25,7 @@
 <circle cx="163.6" cy="141.1" r="6.0" fill="#ffffff"/>
 <circle cx="291.6" cy="141.1" r="6.0" fill="#ffffff"/>
 <circle cx="291.6" cy="227.5" r="6.0" fill="#ffffff"/>
-<g><title>port:sense</title><circle cx="291.6" cy="334.9" r="6.0" fill="#1a1a1a"/><text x="291.6" y="334.9" font-size="10.2" stroke="none" fill="#ffffff" text-anchor="middle" dominant-baseline="central">∂</text><text x="346.0" y="307.3" font-size="9.5" stroke="none" fill="#1a1a1a" text-anchor="middle" font-style="italic">sense</text></g>
+<g><title>port:sense</title><circle cx="291.6" cy="334.9" r="6.0" fill="#1a1a1a"/><text x="291.6" y="334.9" font-size="10.2" stroke="none" fill="#ffffff" text-anchor="middle" dominant-baseline="central">δ</text><text x="346.0" y="307.3" font-size="9.5" stroke="none" fill="#1a1a1a" text-anchor="middle" font-style="italic">sense</text></g>
 <g><title>blob:B</title><rect x="159.1" y="53.5" width="9.0" height="9.0" fill="#1a1a1a"/><text x="181.0" y="72.3" font-size="9.5" stroke="none" fill="#1a1a1a" text-anchor="middle" font-style="italic">B</text></g>
 <g><title>blob:A</title><rect x="191.5" y="240.6" width="9.0" height="9.0" fill="#1a1a1a"/><text x="207.4" y="227.9" font-size="9.5" stroke="none" fill="#1a1a1a" text-anchor="middle" font-style="italic">A</text></g>
 <circle cx="61.0" cy="141.1" r="2.1" fill="#1a1a1a" stroke="none"/><circle cx="68.0" cy="141.1" r="2.1" fill="#1a1a1a" stroke="none"/><circle cx="75.0" cy="141.1" r="2.1" fill="#1a1a1a" stroke="none"/>

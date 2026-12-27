@@ -224,7 +224,7 @@ def test_lgssm_domain_metadata_and_geometry_at_every_level(viz_gallery):
             assert outer.get("fill") == "none" and inner.get("fill") != "none"
             assert float(outer.get("r")) == mark.ring_radius > float(inner.get("r"))
             assert (inner.get("cx"), inner.get("cy")) == (outer.get("cx"), outer.get("cy"))
-            assert any(node.text == "∂" and node.get("fill") == "#ffffff" for node in group.findall("{*}text"))
+            assert any(node.text == "δ" and node.get("fill") == "#ffffff" for node in group.findall("{*}text"))
         if level in (0, 4):
             viz_gallery(svg, tag=f"LGSSM ℝ⁴/ℝ², level {level}")
 

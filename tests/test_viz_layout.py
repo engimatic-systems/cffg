@@ -8,6 +8,7 @@ model only adds rows/columns, never moves what was already there.
 
 from dataclasses import replace
 from itertools import combinations
+from xml.etree import ElementTree
 
 import numpy as np
 import pytest
@@ -101,12 +102,16 @@ class TestRollout:
 
     def test_delta_bead_sits_on_control_wire(self, viz_gallery):
         template = rollout_template(map_policy=True)
-        viz_gallery(template, tag="MAP policy: Fig 29's ∂ beads")
+        viz_gallery(template, tag="MAP policy: Fig 29's δ beads")
         scene = scene_of(template)
         deltas = [
             i for i in scene.items if isinstance(i, Bead) and i.symbol == "delta"
         ]
         assert {b.ref for b in deltas} == {"var:u1", "var:u2"}
+        root = ElementTree.fromstring(to_svg(scene))
+        glyphs = {(text.get("x"), text.get("y")) for text in root.iterfind(".//{*}text")
+                  if text.text == "δ"}
+        assert {(f"{b.x:.1f}", f"{b.y:.1f}") for b in deltas} <= glyphs
         boxes = scene.boxes()
         for b in deltas:
             k = b.ref[-1]

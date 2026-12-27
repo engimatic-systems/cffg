@@ -14,7 +14,7 @@
 <g><title>obs</title><rect x="220.0" y="185.7" width="36.0" height="36.0" fill="#ffffff"/><text x="238.0" y="203.7" font-size="15.0" font-style="italic" stroke="none" fill="#1a1a1a" text-anchor="middle" dominant-baseline="central">T</text></g>
 <path d="M120.0,119.7 Q138.0,148.5 156.0,119.7"/>
 <circle cx="238.0" cy="185.7" r="6.0" fill="#ffffff"/>
-<g><title>port:sense</title><circle cx="238.0" cy="282.5" r="6.0" fill="#1a1a1a"/><text x="238.0" y="282.5" font-size="10.2" stroke="none" fill="#ffffff" text-anchor="middle" dominant-baseline="central">∂</text><text x="292.4" y="254.9" font-size="9.5" stroke="none" fill="#1a1a1a" text-anchor="middle" font-style="italic">sense</text></g>
+<g><title>port:sense</title><circle cx="238.0" cy="282.5" r="6.0" fill="#1a1a1a"/><text x="238.0" y="282.5" font-size="10.2" stroke="none" fill="#ffffff" text-anchor="middle" dominant-baseline="central">δ</text><text x="292.4" y="254.9" font-size="9.5" stroke="none" fill="#1a1a1a" text-anchor="middle" font-style="italic">sense</text></g>
 <g><title>blob:B</title><rect x="133.5" y="53.5" width="9.0" height="9.0" fill="#1a1a1a"/><text x="162.4" y="72.3" font-size="9.5" stroke="none" fill="#1a1a1a" text-anchor="middle" font-style="italic">B</text></g>
 <g><title>blob:A</title><rect x="163.5" y="199.2" width="9.0" height="9.0" fill="#1a1a1a"/><text x="179.4" y="186.5" font-size="9.5" stroke="none" fill="#1a1a1a" text-anchor="middle" font-style="italic">A</text></g>
 <circle cx="61.0" cy="119.7" r="2.1" fill="#1a1a1a" stroke="none"/><circle cx="68.0" cy="119.7" r="2.1" fill="#1a1a1a" stroke="none"/><circle cx="75.0" cy="119.7" r="2.1" fill="#1a1a1a" stroke="none"/>
