@@ -39,7 +39,10 @@ def child_message(frontier, old_cavity, old_cost, transition, emission, observat
     reverse = jnp.exp(log_reverse)
     missing = observation < 0
     log_likelihood = jnp.where(missing, jnp.zeros_like(emission[0]), emission[observation])
-    new_frontier = pred + log_likelihood
+    # A state-independent observation has known likelihood. Re-estimating
+    # it by summing each regime's predictive mass would accumulate false odds.
+    constant = jnp.isfinite(log_likelihood[0]) & jnp.all(log_likelihood == log_likelihood[0])
+    new_frontier = jnp.where(constant, pred, pred + log_likelihood)
     # Transport deviations from a supported endpoint. A rounding error in
     # sum(reverse) must never multiply the entire accumulated path cost.
     anchor = jnp.take_along_axis(old_cost, jnp.argmax(reverse, axis=-1)[..., None], axis=1)
@@ -58,8 +61,7 @@ def child_message(frontier, old_cavity, old_cost, transition, emission, observat
     # Per-regime scaling keeps a rare event history out of subsequent softmax
     # differences. Keep its true likelihood separately, including exact zeros.
     conditional = new_frontier - _finite_logs(scale)[:, None]
-    # A marginalized reading has unit likelihood for every reachable regime.
-    evidence = jnp.where(missing & jnp.isfinite(scale), 0., scale)
+    evidence = jnp.where(constant & jnp.isfinite(scale), log_likelihood[0], scale)
     if cavity_error is not None:
         evidence += cavity_error
     cavity, residual = _add(old_cavity, evidence)
