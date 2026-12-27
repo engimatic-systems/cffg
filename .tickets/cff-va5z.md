@@ -1,6 +1,6 @@
 ---
 id: cff-va5z
-status: in_progress
+status: closed
 deps: [cff-5xmr]
 links: []
 created: 2026-12-21T19:03:37Z
@@ -65,3 +65,7 @@ runtime admission into parity with `D06a`.
 **2026-12-27T06:04:44Z**
 
 Pre-code design check — New factor or rule family. Reuse Template equality topology, pooled group-row addressing and the two packed concentration/count slots. Trace each tree from one prior factor (blob reuse does not tie owners). Mark all carriers and absorb parameter equalities, pool raw counts before any structural update or damping, and charge the combined parameter term once using the evaluated state. Alias count slots in one outer chart coordinate with the prior held fixed. Remove direct-only admission and duplicate prior storage. No new IR, runtime, archive version or wrapper. Check host/JIT, flooding/mixed, single/vmap, compact/expanded plates and current .cffgz, legacy checkpoint N/A. Compiler/runtime probes at 61f452d3 found both schedules share the restricted sweep, D6c pools by blob and D6a layouts fix the structural cards. Confidence high from specialized/discovery.py, schedule_program.py, execution/synchronous.py and goal_parameters.py.
+
+**2026-12-27T06:25:54Z**
+
+Landed in d9852005. One D6a parameter coordinate and ledger term per prior, independent of blob reuse. Reused D6c group-row pooling, removed direct-only admission. The scheduled path delegates the same restricted sweep. Four-slice HMM and rollout agree with Learnables and literal off-coordinate VFE, plus 32-reader dual-dtype sparse Colony and plate/bundle coverage. Initial dashboard exposed missing compiler export and narrow chart metadata tests. Fixed and verified 84 focused tests and uv run python tools/dashboard.py --run-suite (3941 passed, 328s), docs, cycles and whitespace. GFE goals keep D6c semantics. Next in stack is cff-r864.
