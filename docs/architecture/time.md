@@ -206,6 +206,9 @@ horizon and how the final interval is cut.
 
 ## 4. Reading a trace
 
+The [shared time exit](../../notes/benchmarks/schedules-and-colony.md#6-shared-time-exit)
+compares a 24-tick commitment and interrupted commands across both rolling families.
+
 | Event order | World time | What changed |
 |---|---|---|
 | 1 | 18 | A prompt arrives. The model can update beliefs and request input. |

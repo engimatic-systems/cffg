@@ -122,3 +122,70 @@ Separate here means a disjoint Template. A second check runs the isolated plant
 beside 31 vmapped Colony members. Only their disjoint ledgers are additive.
 Many signed entropy corrections cancel in the trees. For small score differences
 inspect individual rows and the error at the chosen precision.
+
+## 6. Shared time exit
+
+Run `uv run pytest -q -s tests/test_time_exit.py`. The [six checks](../../tests/test_time_exit.py)
+repeat three traces at both precisions. These are synthetic model proofs.
+The commands are the model's own choices. Each comparison uses the actual inputs.
+
+### Reading inside a slow commitment
+
+The parent advances once in 24 transitions. Until the eighth reading the motor
+chooses 0 in both histories. Checkpoint after that reading and propose again.
+An independent optimization of the two categorical simplexes for each regime
+and command predicts the same reversal.
+
+| Reading at 8 | Probability of command 1 at renewal (f32 / f64) | Next command | Fast transition counts added |
+|---|---:|---:|---|
+| Missing | .46150497 / .46150500 | 0 | None |
+| 1 | .64170253 / .64170250 | 1 | Smoothed pairs from transitions 6–8, assigned to the applied commands |
+
+An explicit two-pass graph across all 24 transitions checks the closing joint,
+observation cost and eligible pairs. The next joint is the slow prediction
+from that boundary. One slow transition is due and still has no learning credit.
+
+### Interruption and recovery
+
+Advance a local plant every tick with siblings due every two and three ticks.
+A missing check at 3 leaves the command in force. Resume at 5 with 19 transitions
+left and unpublished habit counts. At 8 the first sibling reports 1 and a stop
+interrupts the command. Its copied reading at 9 is inert. Override the primitive
+at 11. At 12 the second sibling reports 1 and completes the new command.
+Only the two original readings enter the observation ledger. Repeated deliveries
+are idempotent. Both `Engine.run_tick` and `RollingAgent` publish the applied
+primitive counts every third tick and agree on the complete cursor.
+
+| Wiring | Initial and renewed command | Max marginal error | Max signed row error | Max total FE error |
+|---|---|---:|---:|---:|
+| Separate | 0, 0 | 9.23e-8 / 1.11e-16 | 6.59e-7 / 1.78e-15 | 8.97e-7 / 2.22e-15 |
+| Neutral | 0, 0 | 9.23e-8 / 1.11e-16 | 6.59e-7 / 1.78e-15 | 1.14e-6 / 1.78e-15 |
+| Informative | 0, 1 | 8.30e-8 / 2.22e-16 | 6.59e-7 / 1.78e-15 | 1.14e-6 / 2.66e-15 |
+
+Values are maximum absolute differences from elimination over 12 ticks across
+both runtimes (f32 / f64, costs in nats). Every solve converged. An impossible
+reading concurrent with a stop instead gives `INFEASIBLE` on both paths.
+The old posterior, counts and remaining 23 ticks survive a restart and retry.
+
+An affine controller with external stops at 8 and 12 reproduces the same
+remaining durations and renewal opportunities, including the restart at 5.
+Filtering matches the unclocked single-rate API and a direct Kalman recursion
+on the actual motor input. The two controllers need no common observation units.
+
+### Scope of the proof
+
+| Independent checks in `tests/` | What they establish |
+|---|---|
+| `test_clock{,_agents}`, `test_component_schedules`, `test_action_intervals` | Identity, capture, delivery, due work and elapsed time across retries |
+| `test_rolling_lifecycle`, `test_period_replay` | Pending feedback, recovery and parity with the frozen D16 observer |
+| `test_component_topology`, `test_connected_decisions` | Elimination on trees, disjoint ledgers and the loop error measured in section 5 above |
+| `test_delayed_credit`, `test_two_rate_credit` | Evidence and bounded learning against enumeration and explicit unrolling |
+| `test_interior_gfe`, `test_context_planning` | Stationarity, cavity messages, signed terms and conditional one-step choices |
+| `test_observed_endings`, `test_ending_credit` | Observed checks, competing stops, censored intervals and boundary credit |
+
+The [D16 filter](../../docs/derivations/D16-two-timescale-filtering.md) uses
+frozen period kernels. Finite lag and projected counts limit learning accuracy.
+In its delayed binary example the two-success probability has bias −3/400.
+The one-step GFE solve certifies local stationarity. It gives no global optimum
+guarantee. Hidden stopping hazards remain outside the proof. Observation BFE,
+planning GFE and any downstream task score stay separate.
