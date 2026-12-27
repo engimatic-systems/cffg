@@ -116,7 +116,8 @@ class ClockSpec:
         data = {"version": 1, "action_port": self.action_port,
                 "sources": [dict(asdict(s), after=list(s.after)) for s in self.sources]}
         if self.components:
-            data.update(version=2, components=[c.document() for c in self.components])
+            extended = any(c.infer == "ending" or (c.gate and c.gate.observed) for c in self.components)
+            data.update(version=3 if extended else 2, components=[c.document() for c in self.components])
         return data
 
     @classmethod
@@ -124,15 +125,18 @@ class ClockSpec:
         if not isinstance(data, dict) or type(data.get("version")) is not int:
             raise ValueError("invalid clock declaration")
         keys = {"version", "action_port", "sources"}
-        if data["version"] == 2:
+        if data["version"] in (2, 3):
             keys.add("components")
             if not isinstance(data.get("components"), list) or not data["components"]:
                 raise ValueError("invalid component declaration")
-        if data["version"] not in (1, 2) or set(data) != keys or not isinstance(data["sources"], list):
+        if data["version"] not in (1, 2, 3) or set(data) != keys or not isinstance(data["sources"], list):
             raise ValueError("invalid clock declaration")
         try:
-            return cls(tuple(EventSource(**s) for s in data["sources"]), data["action_port"],
-                       tuple(Component.from_document(c) for c in data.get("components", ())))
+            clock = cls(tuple(EventSource(**s) for s in data["sources"]), data["action_port"],
+                        tuple(Component.from_document(c) for c in data.get("components", ())))
+            if clock.document()["version"] != data["version"]:
+                raise ValueError("clock version differs from declared phases")
+            return clock
         except (TypeError, KeyError) as exc:
             raise ValueError("invalid clock source or component") from exc
 
@@ -317,7 +321,8 @@ class TickCursor:
             history[source.name] = receipt
             fresh.append(item)
             if source.port:
-                writes[source.port] = int(item.value) if source.kind == "stop" else item.value
+                binary = source.kind == "stop" or (clock.gate and clock.gate.observed == source.name)
+                writes[source.port] = int(item.value) if binary and type(item.value) is bool else item.value
         if batch:
             raise ValueError(f"undeclared event sources {sorted(batch)}")
         if repeats and not fresh:
@@ -342,6 +347,8 @@ class TickCursor:
             data["version"] = 2
             if self.phase.interval is None:
                 del data["phase"]["interval"]
+            elif not clock.gate or not clock.gate.observed:
+                del data["phase"]["interval"]["checks"]
         return dict(data, sha256=_digest(data))
 
     @classmethod
@@ -393,9 +400,17 @@ class TickCursor:
                 if (not clock.gate or not cursor.execution
                         or not cursor.tick - cursor.episode_tick <= interval.start < cursor.tick
                         or clock.gate.begin(cursor.execution.applied, interval.start)
-                        != replace(interval, end=None, disposition=None)
+                        != replace(interval, end=None, disposition=None, checks=0)
+                        or interval.checks > cursor.tick - interval.start
+                        or (interval.checks and not clock.gate.observed)
                         or (cursor.remaining <= 0 if interval.end is None else interval.end != cursor.tick)):
                     raise ValueError("inconsistent applied interval")
+                if clock.gate.observed:
+                    last = next((r for r in receipts if r.id.source == clock.gate.observed), None)
+                    success = bool(last and last.delivery == cursor.tick and last.payload in (_digest(True), _digest(1)))
+                    if (success != (interval.disposition == "completed")
+                            or (interval.checks and (last is None or last.capture <= interval.start))):
+                        raise ValueError("inconsistent observed ending")
             elif clock.gate and cursor.episode_tick:
                 raise ValueError("missing applied interval")
             return cursor

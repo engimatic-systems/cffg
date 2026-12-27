@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 from operator import index
+from typing import Literal
 
 
 def count(value, label="tick"):
@@ -75,6 +76,12 @@ class ActionInterval:
     deadline: int
     end: int | None = None
     disposition: str | None = None
+    checks: int = 0
+
+    @property
+    def censored(self):
+        """A closed attempt without an observed completion."""
+        return self.end is not None and self.disposition != "completed"
 
     def __post_init__(self):
         identifier(self.action)
@@ -84,9 +91,12 @@ class ActionInterval:
             if self.disposition is not None:
                 raise ValueError("open interval has an ending")
         elif (not self.start < count(self.end) <= self.deadline
-              or self.disposition not in ("expired", "interrupted")
+              or self.disposition not in ("expired", "interrupted", "completed")
               or (self.disposition == "expired" and self.end != self.deadline)):
             raise ValueError("invalid interval ending")
+        if (count(self.checks, "checks") > (self.end or self.deadline) - self.start
+                or (self.disposition == "completed" and not self.checks)):
+            raise ValueError("invalid number of observed checks")
 
 
 @dataclass(frozen=True)
@@ -94,8 +104,11 @@ class TerminationGate:
     """A binary renewal gate indexed by applied option name or categorical position."""
 
     durations: tuple[tuple[str, int], ...]
+    observed: str | None = None
 
     def __post_init__(self):
+        if self.observed is not None:
+            identifier(self.observed)
         if not isinstance(self.durations, (tuple, list)) or not self.durations:
             raise ValueError("declare at least one named option")
         options = []
@@ -124,8 +137,11 @@ class TerminationGate:
         start = count(tick)
         return ActionInterval(name, start, count(start + duration, "deadline"))
 
-    def advance(self, interval, tick, elapsed, execution, interrupted):
+    def advance(self, interval, tick, elapsed, execution, interrupted, check=None):
         """Resolve the applied option before admitting a single transition."""
+        if check is not None and (not elapsed or not self.observed
+                                  or type(check) not in (int, bool) or check not in (0, 1)):
+            raise ValueError("a binary check requires one applied transition")
         if elapsed:
             if elapsed != 1 or execution is None:
                 raise ValueError("one applied execution is required per option tick")
@@ -137,8 +153,10 @@ class TerminationGate:
             return interval, None
         if tick > interval.deadline:
             raise ValueError("missed an option boundary")
-        if interrupted or tick == interval.deadline:
-            outcome = "interrupted" if interrupted else "expired"
+        if check is not None:
+            interval = replace(interval, checks=interval.checks + 1)
+        if check or interrupted or tick == interval.deadline:
+            outcome = "completed" if check else "interrupted" if interrupted else "expired"
             closed = replace(interval, end=tick, disposition=outcome)
             return closed, closed
         return interval, None
@@ -178,7 +196,7 @@ class Component:
     sources: tuple[str, ...] = ()
     mode: str = "consumed"
     sense: Rate = Rate()
-    infer: Rate = Rate()
+    infer: Rate | Literal["ending"] = Rate()
     outputs: tuple[str, ...] = ()
     renew: Rate | None = None
     command: str | None = None
@@ -193,8 +211,10 @@ class Component:
             object.__setattr__(self, key, _names(getattr(self, key)))
         if self.mode not in ("held", "consumed", "absent"):
             raise ValueError("unknown input disposition")
-        if not isinstance(self.sense, Rate) or not isinstance(self.infer, Rate):
+        if not isinstance(self.sense, Rate) or not (isinstance(self.infer, Rate) or self.infer == "ending"):
             raise ValueError("invalid sense or inference rate")
+        if self.infer == "ending" and self.sources:
+            raise ValueError("ending inference requires a source-free component")
         if any(r is not None and not isinstance(r, Rate) for r in (self.renew, self.learn)):
             raise ValueError("invalid renewal or learning rate")
         if self.gate is not None and (not isinstance(self.gate, TerminationGate) or self.renew):
@@ -228,6 +248,8 @@ class Component:
             del fields["gate"]
         else:
             fields["gate"] = {"durations": [list(pair) for pair in self.gate.durations]}
+            if self.gate.observed is not None:
+                fields["gate"]["observed"] = self.gate.observed
         return {key: list(value) if isinstance(value, tuple) else value for key, value in fields.items()}
 
     @classmethod
@@ -236,7 +258,7 @@ class Component:
         if "gate" in fields:
             fields["gate"] = TerminationGate(**fields["gate"])
         for key in ("sense", "infer", "renew", "learn"):
-            if fields.get(key) is not None:
+            if fields.get(key) is not None and (key != "infer" or fields[key] != "ending"):
                 fields[key] = Rate(**fields[key])
         return cls(**fields)
 
@@ -254,6 +276,15 @@ def components_in_order(components, sources):
         raise ValueError("each physical event source needs one component owner")
     if sum(c.gate is not None for c in components) > 1:
         raise ValueError("one applied option can drive only one termination gate")
+    gate = next((c.gate for c in components if c.gate), None)
+    if gate is None and any(c.infer == "ending" for c in components):
+        raise ValueError("ending inference requires a termination gate")
+    if gate and gate.observed:
+        source = next((s for s in sources if s.name == gate.observed), None)
+        if not source or source.kind != "observation" or not source.port:
+            raise ValueError("observed completion requires an independent observation DATA owner")
+        if any(c.mode == "held" and gate.observed in c.sources for c in components):
+            raise ValueError("observed completion cannot reuse a held reading")
     commands = [c.command for c in components if c.command]
     parameters = [n for c in components for n in c.parameters]
     if len(set(commands)) != len(commands) or len(set(parameters)) != len(parameters):
@@ -304,18 +335,31 @@ def schedule(clock, previous, tick, elapsed, fresh, writes, execution):
     """Route a validated packet set. Omitted bindings preserve the engine's DATA."""
     sources = {s.name: s for s in clock.sources}
     incoming = {e.id.source: e for e in fresh}
-    stop = any(sources[name].kind == "stop" and bool(e.value) for name, e in incoming.items())
+    # A delayed copy is a receipt for an earlier action, never a new interrupt.
+    stops = {name for name, e in incoming.items()
+             if sources[name].kind == "stop" and e.capture == tick}
+    stop = any(incoming[name].value for name in stops)
+    immediate = {sources[name].copy_of or name for name in stops}
     sense, infer, renew, learn, observed = [], [], [], [], []
     buffered, commands = dict(previous.buffered), dict(previous.commands)
     interval, ending = previous.interval, None
     if clock.gate:
-        interval, ending = clock.gate.advance(interval, tick, elapsed, execution, stop)
+        check = incoming.get(clock.gate.observed)
+        if check is not None:
+            if not elapsed:
+                raise ValueError("a gate report requires one applied transition")
+            immediate.add(check.id.source)
+        interval, ending = clock.gate.advance(interval, tick, elapsed, execution, stop,
+                                               None if check is None else check.value)
     boundary = replace(previous, interval=interval, interrupted=stop)
     for c in clock.components:
         arrivals = incoming.keys() & set(c.sources)
-        forced = any(sources[s].kind == "stop" for s in arrivals)
+        forced = bool(arrivals & immediate)
         reading = c.sense.due(tick) if elapsed else bool(arrivals)
-        solving = c.infer.due(tick) if elapsed else bool(arrivals)
+        if c.infer == "ending":
+            solving = ending is not None
+        else:
+            solving = c.infer.due(tick) if elapsed else bool(arrivals)
         if forced:
             reading = solving = True
         if arrivals and not reading:
@@ -341,6 +385,10 @@ def schedule(clock, previous, tick, elapsed, fresh, writes, execution):
                     raise ValueError("absent input cannot be buffered")
                 buffered[name] = value
             if not solving:
+                # An absent check is never a new clamp, even if another
+                # component solves the graph while this owner is off phase.
+                if elapsed and clock.gate and name == clock.gate.observed:
+                    writes[port] = None
                 continue
             if name in buffered:
                 writes[port] = buffered.pop(name)

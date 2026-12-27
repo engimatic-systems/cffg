@@ -1,6 +1,6 @@
 ---
 id: cff-7i74
-status: open
+status: in_progress
 deps: [cap-t93p, cap-fffn]
 links: []
 created: 2026-12-15T06:04:11Z
@@ -58,3 +58,11 @@ time out. The learner needs one unambiguous record of what ended and why.
 **2026-12-24T18:47:16Z**
 
 Can event IDs deduplicate a safety override? No. Distinct ports can share an alarm. With two independent positive sensors the posterior instead rises to 81/82. Direct Bayes enumeration checked against Aelfrice 36b8bea tests/test_override.py on bc4868af in both precisions. High confidence on the observation law. Tick ownership still needs proof.
+
+**2026-12-27T11:13:34Z**
+
+Pre-code design check — Extend the existing TerminationGate with one optional observed binary source (an ordinary DATA owner) and let a source-free component infer on the gate's ending. No extra likelihood, Arena, Engine solver or termination runtime. TickCursor.stage remains the only transition for Engine, rolling families and the D16 comparison. Use the shared PeriodFilter for a parent advancing at actual endings, keeping hierarchy_kernel, hierarchy_model and the frozen observer unchanged. Replace fixed-division credit versions with the actual rollover count minus the T bridges traversed. Retain fixed-clock replay.
+
+Targeted local probes — (1) What is evidence? Score one real binary draw through the sensor, including survival. A forced stop preempting a check supplies no such draw. An actual positive draw wins over simultaneous override and timeout, retaining the interruption flag. Otherwise cutoff censors ahead of deterministic expiry. No inferred gate. (2) What owns the event? Gate names one unbuffered binary DATA source. Stop may be a separate applied signal or a likelihood with copies. A late echo cannot interrupt a later option. Preserve old hashes by omitting absent fields. (3) How to verify? Compare the independent elapsed × regime × state path law, backward pair statistics, signed terms and a separate controlled Engine graph, without a dense quadratic time bank. Sources core/{clock,phases}, vm/ticks, agents/{_period,hierarchy_credit}, D16 §§1–6, D26, tests/test_{clock,action_intervals}. High confidence on the existing code. Tie convention specified here.
+
+New IR field, Runtime numerical or status invariant, Learnable or checkpoint feature. Check validation, scope, JSON/hash, host/JIT, auto/flood, single/vmap, current/legacy, exact zero, missing and impossible evidence, f32/f64, 100× duration, rollback and pre/post expiry restore. No hidden hazards, sparse-control or external-worker changes.
