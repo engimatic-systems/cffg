@@ -12,6 +12,8 @@ from threading import RLock
 import jax
 import numpy as np
 
+from cffg.agents._rolling_clock import RollingClock, _NOT_GIVEN
+
 from cffg.vm.bundle import load_bundle
 from cffg.compiler import compile_template
 from cffg.core import FactorAxisMap, GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
@@ -22,9 +24,6 @@ from cffg.kernels.neural_artifacts import array_digest
 from cffg.vm.params import set_params
 from cffg.vm.runtime_types import SolverDispatch, fallback
 from cffg.vm.runtime_types import FailureDiagnostic, InferenceError, RunResult, RunStatus, _replace
-
-
-_NOT_GIVEN = object()
 
 
 @dataclass(frozen=True)
@@ -148,7 +147,7 @@ def _synchronized(method):
     return locked
 
 
-class GaussianRollingAgent:
+class GaussianRollingAgent(RollingClock):
     """Carry a proper Gaussian across affine or known-selector hybrid windows.
 
     Selector chains re-evaluate their live path count and shared dynamics
@@ -284,7 +283,7 @@ class GaussianRollingAgent:
         )
         self._legacy = (
             self._bindings is None and not self._hybrid and not self.learnables.plans
-            and on_failure == "raise" and not hidden and not functions
+            and on_failure == "raise" and not hidden and not functions and filt.template.clock is None
         )
         identity = {
             "structures": [b.manifest["structure_hash"] for b in (plan, filt)],
@@ -326,7 +325,8 @@ class GaussianRollingAgent:
             self._control = _array(filt.arrays[self._f.control_matrix],
                                    (len(self._offset), self._nu), self._dtype, "control matrix")
         self._lock = RLock()
-        self.tick = self.episode_tick = 0
+        self._start_clock({p: self._bindings.primary_name(p) if self._bindings else p for p in ports},
+                          self._f.selector_port if self._hybrid else self._control_port)
         self._pending = None
         self._moments, self._applied = self._initial, None
 
@@ -347,7 +347,7 @@ class GaussianRollingAgent:
             self._regime.current = self._regime.initial
         self.filter_energy = None
         self._applied = None
-        self.episode_tick = 0
+        self._cursor = self.cursor.reset()
         return self.belief
 
     @_synchronized
@@ -545,16 +545,19 @@ class GaussianRollingAgent:
         return replace(decision, command=_copy(decision.command), probabilities=_copy(decision.probabilities))
 
     @_synchronized
-    def observe(self, applied, observation=_NOT_GIVEN, *, tick, observations=_NOT_GIVEN):
+    def observe(self, applied, observation=_NOT_GIVEN, *, tick, observations=_NOT_GIVEN, events=None):
         """Commit an actual action and optional sensor/monitor feedback."""
-        if type(tick) is not int or tick != self.tick or self._pending is None:
+        if type(tick) is not int or (self._clock is None and
+                                    (tick != self.tick or self._pending is None)):
             raise ValueError("feedback requires the outstanding decision tick")
-        if observations is not _NOT_GIVEN:
-            if observation is not _NOT_GIVEN:
-                raise TypeError("supply observation or observations only once")
-            observation = observations
-        if observation is _NOT_GIVEN:
-            raise TypeError("observe requires feedback; use {} for a tick without readings")
+        request = self._pending.decision.command if self._pending else None
+        cursor, applied, observation = self._stage_feedback(
+            applied, observation, observations, events, request
+        )
+        if cursor is None and tick == self.tick - 1:
+            return self.belief
+        if cursor is None or tick != self.tick or self._pending is None:
+            raise ValueError("feedback requires the outstanding decision tick")
         applied = self._command(applied, "applied action")
         port = self._f.observation_port
         payload = {"action": self._command_array(applied)}
@@ -577,7 +580,9 @@ class GaussianRollingAgent:
             self._bindings.sample_action(sample, applied)
             payload["fields"] = np.asarray(json.dumps(sample, sort_keys=True, allow_nan=False))
             missing_sources = self._bindings.missing_sources(data)
-            progress = progress.advance(sample)
+            progress = progress.advance(sample, cursor=cursor)
+        if self._clock is not None:
+            payload["cursor"] = np.asarray(cursor.checkpoint(self._clock)["sha256"])
         feedback = array_digest(payload)
         if self._pending.feedback is not None and self._pending.feedback != feedback:
             raise ValueError("feedback changed for the outstanding decision")
@@ -612,8 +617,7 @@ class GaussianRollingAgent:
         self.filter_energy = energy
         self._moments, self._applied, self._pending = moments, applied, None
         self._progress = progress
-        self.tick += 1
-        self.episode_tick += 1
+        self._cursor = cursor
         return self.belief
 
     @_synchronized

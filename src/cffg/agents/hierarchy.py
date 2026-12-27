@@ -20,6 +20,7 @@ import numpy as np
 
 from cffg.agents.hierarchy_kernel import child_message, initial_cost, parent_message, rollover
 from cffg.agents.hierarchy_model import HierarchySpec, canonical_model, compile_hierarchy
+from cffg.core.clock import TickCursor
 from cffg.vm.runtime_types import RunStatus
 
 
@@ -73,8 +74,7 @@ class _Boundary:
     parent_statistics: object
     cost_error: object
     cavity_error: object
-    ticks: int = 0
-    periods: int = 0
+    cursor: TickCursor = TickCursor()
 
 
 def _count(value, name):
@@ -105,6 +105,9 @@ class Hierarchy:
                              for a in (parent_arrays, child_arrays))
         p, t, d, b, a = compile_hierarchy(spec, self.parent_template, self._arrays[0],
                                           self.child_template, self._arrays[1])
+        self._clock = self.child_template.clock
+        if parent.clock or (self._clock and (self._clock.action_port or len(self._clock.ports) != 1)):
+            raise ValueError("hierarchy expects one child reading clock and no action")
         dtype = jnp.result_type(p, t, d, b, a)
         self._transition, self._child_transition, self._emission = (jnp.asarray(v, dtype) for v in (t, b, a))
         start = jnp.broadcast_to(d.astype(dtype), (p.size, d.size))
@@ -125,18 +128,23 @@ class Hierarchy:
         self.artifact_hash = h.hexdigest()
 
     @classmethod
-    def from_tables(cls, parent_prior, parent_transition, child_prior, child_transition, emission, *, thickness, goal_window=None):
+    def from_tables(cls, parent_prior, parent_transition, child_prior, child_transition, emission, *, thickness, goal_window=None, clock=None):
         """Tables are indexed [next,old], [regime,next,old], and [observed,next]."""
         model = canonical_model(parent_prior, parent_transition, child_prior, child_transition, emission, thickness)
-        return cls(*model, goal_window=goal_window)
+        spec, parent, arrays, child, values = model
+        return cls(spec, parent, arrays, replace(child, clock=clock), values, goal_window=goal_window)
+
+    @property
+    def cursor(self):
+        return self._state.cursor
 
     @property
     def child_ticks(self):
-        return self._state.ticks
+        return self.cursor.tick
 
     @property
     def parent_periods(self):
-        return self._state.periods
+        return self.child_ticks // self.spec.thickness
 
     @property
     def child_statistics(self):
@@ -163,15 +171,27 @@ class Hierarchy:
         mass = weights[:, None] + np.asarray(state.frontier)
         return np.exp(mass - np.logaddexp.reduce(mass, axis=None))
 
-    def preview(self, observation, *, child_budget=1, parent_budget=1, coupled_budget=1):
+    def preview(self, observation=None, *, events=None, child_budget=1, parent_budget=1, coupled_budget=1):
         with self._lock:
-            return self._run(observation, child_budget, parent_budget, coupled_budget, commit=False)
+            return self._run(observation, events, child_budget, parent_budget, coupled_budget, commit=False)
 
-    def step(self, observation, *, child_budget=1, parent_budget=1, coupled_budget=1):
+    def step(self, observation=None, *, events=None, child_budget=1, parent_budget=1, coupled_budget=1):
         with self._lock:
-            return self._run(observation, child_budget, parent_budget, coupled_budget, commit=True)
+            return self._run(observation, events, child_budget, parent_budget, coupled_budget, commit=True)
 
-    def _run(self, observation, child_budget, parent_budget, coupled_budget, *, commit):
+    def _run(self, observation, events, child_budget, parent_budget, coupled_budget, *, commit):
+        if self._clock is None:
+            if events is not None:
+                raise ValueError("events need a child clock")
+            cursor = self.cursor.advance()
+        else:
+            if events is None or observation is not None:
+                raise ValueError("clocked hierarchy requires events")
+            delivery = self.cursor.stage(self._clock, events)
+            if delivery.retry:
+                return None
+            cursor = delivery.cursor
+            observation = delivery.writes[self._clock.ports[0]]
         if observation is None:
             code = -1
         else:
@@ -223,17 +243,15 @@ class Hierarchy:
             return HierarchyResult(diverged, ok, ok, ledger=ledger, residual=math.nan)
         if energy_residual > 128 * eps * energy_scale or prob_residual > 128 * eps:
             return HierarchyResult(diverged, ok, ok, ledger=ledger, residual=residual)
-        ticks = state.ticks + 1
-        complete = ticks % self.spec.thickness == 0
+        complete = cursor.tick % self.spec.thickness == 0
         if commit:
-            staged = replace(state, ticks=ticks, frontier=frontier, cavity=jnp.asarray(cavity), cost=cost,
+            staged = replace(state, cursor=cursor, frontier=frontier, cavity=jnp.asarray(cavity), cost=cost,
                              cost_error=cost_error, cavity_error=cavity_error,
                              child_statistics=state.child_statistics + stat)
             if complete:
                 prior, frontier, cost, pstat = rollover(log_joint, self._transition)
                 staged = replace(staged, prior=prior, frontier=frontier, cavity=jnp.zeros_like(prior), cost=cost,
                                  cost_error=jnp.zeros_like(cost), cavity_error=jnp.zeros_like(prior),
-                                 periods=state.periods+1,
                                  parent_statistics=state.parent_statistics + pstat)
             self._state = staged
         return HierarchyResult(ok, ok, ok, joint.sum(axis=1), joint.sum(axis=0), joint, cavity, ledger, residual, complete)

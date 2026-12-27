@@ -51,6 +51,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from cffg.agents._rolling_clock import RollingClock, _NOT_GIVEN
+
 from cffg.agents._agent_checkpoint import (
     check_belief,
     checkpoint_agent,
@@ -69,12 +71,11 @@ from cffg.core.validate import validate
 from cffg.vm.engine import Engine, InferenceError, RunResult, RunStatus, State, _replace
 from cffg.vm.learn import Learnables
 
-_NOT_GIVEN = object()
 
 Builder = Callable[..., tuple]  # build_rollout-style: (past, steps) -> (Template, arrays)
 
 
-class RollingAgent:
+class RollingAgent(RollingClock):
     @staticmethod
     def from_gaussian_bundles(
         plan_path,
@@ -418,8 +419,10 @@ class RollingAgent:
         }
         self._pending_goal_priors: dict[str, np.ndarray] | None = None
         self._last_filter_result: RunResult | None = None
-        self.tick = 0
-        self.episode_tick = 0
+        self.filter_energy = None
+        self._start_clock({port: name for name, port in self._feedback.ports.items()},
+                          self._filter_spec.action_port)
+        self._request = None
 
     # -- per-window parameter updates ------------------------------------
 
@@ -449,6 +452,8 @@ class RollingAgent:
 
     def act(self) -> int:
         """Plan over the horizon from the current belief; pick a control."""
+        if self._request is not None:
+            return self._request
         if self._goals is not None:
             if self._progress.closed:
                 raise ValueError("reset the closed episode before planning")
@@ -482,9 +487,11 @@ class RollingAgent:
         if self.goal_priors:
             self._pending_goal_priors = self.plan.goal_prior_updates(st)
         q = np.asarray(self.plan.marginals(st)[self._plan_spec.action])
-        if self.select == "map":
-            return choose_map_action(q, self.rng)
-        return int(self.rng.choice(self.n_ctrl, p=q / q.sum()))
+        action = (choose_map_action(q, self.rng) if self.select == "map"
+                  else int(self.rng.choice(self.n_ctrl, p=q / q.sum())))
+        if self._clock is not None:
+            self._request = int(action)
+        return action
 
     def _engine_for_progress(self, progress, layout):
         template, points = self._goals.lower(progress, layout)
@@ -517,7 +524,7 @@ class RollingAgent:
         return self.goal_records
 
     def observe(
-        self, action: int, observation=_NOT_GIVEN, *, observations=_NOT_GIVEN
+        self, action, observation=_NOT_GIVEN, *, observations=_NOT_GIVEN, events=None
     ) -> np.ndarray | dict[str, np.ndarray]:
         """Commit an applied command and available readings in one perception solve.
 
@@ -525,14 +532,11 @@ class RollingAgent:
         clear the corresponding DATA. A single categorical sensor also accepts
         its stored integer index directly.
         """
-        if observations is not _NOT_GIVEN:
-            if observation is not _NOT_GIVEN:
-                raise TypeError("supply observation or observations only once")
-            observation = observations
-        if observation is _NOT_GIVEN:
-            raise TypeError(
-                "observe requires feedback; use {} for a tick without readings"
-            )
+        cursor, action, observation = self._stage_feedback(
+            action, observation, observations, events, self._request
+        )
+        if cursor is None:
+            return self._belief_result()
         if not self._named_feedback and not isinstance(observation, Mapping):
             # Retain the legacy single-port value contract of Engine.bind_data.
             port = self._filter_spec.observation_port
@@ -548,7 +552,7 @@ class RollingAgent:
         else:
             writes, sample, excluded = self._feedback.feedback(action, observation)
         st = self.filter.bind_data(self._with_params(self.filter), writes)
-        progress = self._progress.advance(sample) if self._progress is not None else None
+        progress = self._progress.advance(sample, cursor=cursor) if self._progress is not None else None
         result = self.filter.run(st, 60, tol=1e-12)
         st = result.require_converged()
         marginals = self.filter.marginals(st)
@@ -567,16 +571,20 @@ class RollingAgent:
             self.learnables.accumulate(self.filter, result, only=learn, **selection)
         self._progress = progress
         self.beliefs = next_beliefs
-        self.tick += 1
-        self.episode_tick += 1
+        self._cursor = cursor
+        self._request = None
         self._last_filter_result = result
+        self.filter_energy = float(result.free_energies[-1]) if result.free_energies else None
         self._planning.invalidate()
         return self._belief_result()
 
     def step(self, env_step: Callable[[int], int]) -> tuple[int, int]:
         u = self.act()
         x = env_step(u)
-        self.observe(u, x)
+        if self._clock is None:
+            self.observe(u, x)
+        else:
+            self.observe(u, events=x)
         return u, x
 
     def reset_episode(self, *, baseline=None) -> np.ndarray | dict[str, np.ndarray]:
@@ -605,7 +613,9 @@ class RollingAgent:
         self.beliefs = beliefs
         self._progress = next_progress
         self._last_episode_progress = previous
-        self.episode_tick = 0
+        self._cursor = self.cursor.reset()
+        self.filter_energy = None
+        self._request = None
         self._planning.invalidate()
         return self._belief_result()
 

@@ -99,13 +99,28 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
 
 ## 2. Agent Runtimes and Candidate Structure Search
 
+### Shared event ownership
+
+[Logical time](time.md#boundary-contract) is host state. Give a filter template a
+`ClockSpec` covering its observation ports and any explicit motor DATA port.
+A plan uses the committed belief. The filter alone consumes feedback.
+
+| Entry point | Committed boundary |
+|---|---|
+| `engine.run_tick(state, cursor, n_iters, events=packets, execution=command)` | Keep the returned state and cursor together. An unsuccessful solve exposes its diagnostics alongside the unchanged boundary. |
+| `agent.observe(command, events=packets)` | A command may be a raw primitive or `Execution`. Gaussian feedback additionally names the proposal tick. Exact retries return the current belief. |
+| `Hierarchy.from_tables(..., clock=clock)` | Declare the child `reading` port. `preview(events=packets)` leaves the cursor untouched. `step(events=packets)` commits once and returns `None` on an exact retry. |
+
+Use `events=()` for an interval with no packets. The latest receipt for each
+source survives restart. Checkpoints with no clock keep their existing formats.
+
 ### Receding-Horizon `RollingAgent` (`cffg.agents.agent`)
 
 `RollingAgent` pairs two immutable compiled windows (planning and filtering) with plain
 Python sensor/actuator callbacks to run unbounded episodes in constant memory
 (`tests/test_agent*.py`):
 
-- **Tick & episode learning cadences**: `act()` is strictly read-only. Perception node
+- **Tick & episode learning cadences**: `act()` can stage a request and leaves physical time and learning counts unchanged. Perception node
   beliefs update observation, transition, and habit posteriors each tick (`learn_a` /
   `learn_b` remain aliases for `learn=("A",)` / `learn=("B",)`). Episode learnables
   accumulate on tick 1 and re-anchor boundary priors at `reset_episode()`.

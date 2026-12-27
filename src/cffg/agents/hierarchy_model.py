@@ -122,6 +122,8 @@ def compile_hierarchy(spec, parent, parent_arrays, child, child_arrays):
             or ce.edges["in"] != ct.edges["out"] or
             child.variables[ct.edges["in"]].cardinality != child.variables[ct.edges["out"]].cardinality):
         raise ValueError("child boundary must select the declared fast transition with a persistent child state")
+    if child.clock and any(child.ports[name].variable != ce.edges["out"] for name in child.clock.ports):
+        raise ValueError("child clock must bind the emission DATA port")
     if not any(port.variable == ce.edges["out"] and port.role is PortRole.DATA for port in child.ports.values()):
         raise ValueError("child emission requires a terminating observation DATA port")
 

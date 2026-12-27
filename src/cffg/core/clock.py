@@ -226,6 +226,10 @@ class TickCursor:
             object.__setattr__(self, key, count(getattr(self, key), key))
         if self.episode_tick > self.tick:
             raise ValueError("episode tick exceeds lifetime tick")
+        if (not isinstance(self.receipts, tuple)
+                or any(not isinstance(r, _Receipt) for r in self.receipts)
+                or len({r.id.source for r in self.receipts}) != len(self.receipts)):
+            raise ValueError("invalid clock receipts")
         if self.execution is not None and not isinstance(self.execution, Execution):
             raise ValueError("invalid execution")
 
@@ -293,7 +297,7 @@ class TickCursor:
             history[source.name] = receipt
             fresh.append(item)
             if source.port:
-                writes[source.port] = item.value
+                writes[source.port] = int(item.value) if source.kind == "stop" else item.value
         if batch:
             raise ValueError(f"undeclared event sources {sorted(batch)}")
         if repeats and not fresh:
@@ -320,14 +324,18 @@ class TickCursor:
             if (_digest(data) != checksum or data.pop("clock") != _digest(clock.document())
                     or type(data["version"]) is not int or data.pop("version") != 1):
                 raise ValueError("clock checkpoint identity or digest mismatch")
+            if set(data) != {"tick", "episode_tick", "episode", "execution", "receipts", "clock_id"}:
+                raise ValueError("invalid clock checkpoint fields")
             if data["clock_id"] not in (None, _digest(clock.document())) or (
                     data["clock_id"] is None and data["receipts"]):
                 raise ValueError("incompatible clock identity")
             sources = {s.name: s for s in clock.sources}
             receipts = []
+            if not isinstance(data["receipts"], (list, tuple)):
+                raise ValueError("invalid clock checkpoint receipts")
             for row in data.pop("receipts"):
                 receipt = _Receipt(**{**row, "id": EventId(**row["id"]),
-                                      "origin": EventId(**row["origin"]) if row["origin"] else None})
+                                      "origin": EventId(**row["origin"]) if row["origin"] is not None else None})
                 source = sources.pop(receipt.id.source)
                 if (receipt.id.episode != data["episode"]
                         or not data["tick"] - data["episode_tick"] <= count(receipt.capture)

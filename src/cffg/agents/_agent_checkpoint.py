@@ -83,6 +83,10 @@ def checkpoint_agent(agent: RollingAgent, path: str | Path) -> None:
         "episode_tick": np.asarray(agent.episode_tick),
         "rng_state": np.asarray(json.dumps(agent.rng.bit_generator.state)),
     }
+    if agent._clock is not None:
+        data["rolling:cursor"] = np.asarray(json.dumps(agent.cursor.checkpoint(agent._clock)))
+        data["rolling:request"] = np.asarray(json.dumps(agent._request))
+        data["rolling:energy"] = np.asarray(json.dumps(agent.filter_energy, allow_nan=False))
     if agent._named_feedback:
         data["rolling:program"] = np.asarray(
             json.dumps(
@@ -224,6 +228,16 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
             f"episode_tick={staged_episode_tick}"
         )
 
+    request = record = energy = None
+    if agent._clock is not None:
+        record = _checkpoint_json(data.get("rolling:cursor"), "rolling:cursor")
+        request = _checkpoint_json(data.get("rolling:request"), "rolling:request")
+        energy = _checkpoint_json(data.get("rolling:energy"), "rolling:energy")
+        if energy is not None and (type(energy) is not float or not np.isfinite(energy)):
+            raise ValueError("invalid rolling filter energy")
+        if request is not None and (type(request) is not int or not 0 <= request < agent.n_ctrl):
+            raise ValueError("invalid staged rolling request")
+    cursor = agent._restore_cursor(staged_tick, staged_episode_tick, record)
     if agent._named_feedback and (
         agent._progress.ticks != staged_episode_tick
         or agent._plan_progress.ticks > staged_tick
@@ -236,6 +250,8 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
     ):
         raise ValueError("checkpoint previous episode exceeds the committed clock")
 
+    if agent._named_feedback:
+        agent._progress = agent._progress.restored(program["progress"], cursor=cursor)
     staged_rng = agent.rng.bit_generator.state
     if "rng_state" in fields:
         rng_state = _checkpoint_json(data["rng_state"], "rng_state")
@@ -282,8 +298,7 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
             setattr(target, name, getattr(agent, name))
         agent = target
     agent.beliefs = staged_beliefs
-    agent.tick = staged_tick
-    agent.episode_tick = staged_episode_tick
+    agent._cursor, agent._request, agent.filter_energy = cursor, request, energy
     agent.rng.bit_generator.state = staged_rng
     agent.learnables.params = {
         name: {key: value.copy() for key, value in params.items()}
@@ -391,6 +406,8 @@ def _validate_versioned_envelope(
     goal_fields = {f"goal:prior:{name}" for name in agent.goal_priors}
     pending_fields = {f"goal:pending:{name}" for name in agent.goal_priors}
     required = _CORE_FIELDS | belief_fields | learn_fields | goal_fields
+    if agent._clock is not None:
+        required.update({"rolling:cursor", "rolling:request", "rolling:energy"})
     if agent._named_feedback:
         required.add("rolling:program")
     if mode == "functional_mu3":
