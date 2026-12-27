@@ -32,7 +32,7 @@ Cooper set the `.cffgz` compatibility policy on 2026-11-27: the **first stable r
 ## Design & Guardrails
 
 - Test restored array values, dtypes, and read-only prior invariants through the public `load_bundle` API rather than comparing raw ZIP archive bytes.
-- Architecture change-path row: **Learnable or checkpoint feature** (`src/cffg/bundle.py`, `tests/test_bundle_learning.py`).
+- Architecture change-path row: **Learnable or checkpoint feature** (`src/cffg/vm/bundle.py`, `tests/test_bundle_learning.py`).
 - Duplicated execution surfaces: `current/legacy checkpoint` (explicitly exercised between pinned stable fixtures and refused pre-floor archives); `host/JIT`, `flooding/scheduled`, and `single-instance/vmap` are `N/A`.
 
 ## Notes

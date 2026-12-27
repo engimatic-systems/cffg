@@ -6,7 +6,8 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import CapacitySpec, Engine
+from cffg.compiler import CapacitySpec
+from cffg import Engine
 from cffg.core.ir import Template
 
 

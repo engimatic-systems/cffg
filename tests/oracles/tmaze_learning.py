@@ -111,7 +111,7 @@ class Phase:
 
 def _make_phase(past: int, steps: int, alpha: float, c_util: float, gfe: bool) -> Phase:
     template, arrays = build_tmaze(
-        steps, alpha, c_util, past=past, gfe=gfe, learned_a=gfe
+        steps=steps, alpha=alpha, c_util=c_util, past=past, gfe=gfe, learned_a=gfe
     )
     engine = Engine(compile_template(template, arrays=arrays))
     elog_keys, count_keys = [], []

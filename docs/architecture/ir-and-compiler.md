@@ -10,10 +10,10 @@ blueprints (or `IntervalForest` plans for interval-only graphs).
 
 ## 1. JAX-Free Core IR (`src/cffg/core/`)
 
-Importing `cffg.core` never imports JAX or Equinox. The top-level `cffg` facade resolves
-its public surface—`Engine`, `RollingAgent`, `RunStatus`,
-`build_gridworld`, `compile_template`, `load_bundle`, `save_bundle`, and `set_params`—lazily
-on first attribute access so template validation and editing stay dependency-light.
+Importing `cffg.core` never imports JAX or Equinox. The top-level `cffg` facade
+uses `__getattr__` to resolve `_EXPORTS` from their owning module on first access
+and loads `_SUBPACKAGES` lazily. The [checked facade inventory](../CAPABILITIES.md#5-package-facade-exports)
+lists the supported names and their extension namespaces.
 `core/metadata.py` supplies built-in identities during cold loads. Kernel and
 mean registries provide live lookups once loaded, including removals and version changes.
 Host array checks for goals and compilation live in `core/numeric.py` and `core/intervals.py`.

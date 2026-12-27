@@ -7,14 +7,8 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import (
-    Engine,
-    MNIW,
-    SquareRootMNIW,
-    compile_template,
-    load_bundle,
-    save_bundle,
-)
+from cffg import Engine, compile_template, load_bundle, save_bundle
+from cffg.kernels import MNIW, SquareRootMNIW
 from cffg.kernels import conj
 from cffg.vm.learn import FAMILIES, Learnables
 from test_gaussian_learnables import _learning_template

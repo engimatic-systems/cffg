@@ -10,8 +10,7 @@
 
 ```python
 import jax
-from cffg.agents.colony import Colony
-from cffg.vm.engine import RunStatus
+from cffg import Colony, RunStatus
 
 colony = Colony(reserve=False)
 id_a = colony.spawn(template, arrays_a, mu3_key=jax.random.key(11))

@@ -17,7 +17,7 @@ As a process or robotics control engineer planning a 15-step horizon of correlat
 
 ## Why / Capability
 
-`D15` (`src/cffg/bounded_actions.py`) rejects connected marginal action blocks of size $d \ge 3$, while `tools/cstr_box_oracle.py` estimates only offline mass $\alpha$ and scalar $a_0$. Extending sequential Cholesky conditional-CDF separation (Genz 1992; Peterlin 2026, `10.1007/s00180-026-01794-8`) to accumulate centered first and second moments in one $O(d^3 + R m d^2)$ scrambled-Sobol pass recovers $(\log\alpha, F_B = F_G - \log\alpha, a, V, H_B)$ and `D15.2` lifted state moments (`-0.196754` vs. `-0.196749`, $-\log\alpha = 5.162443$ vs. `5.162435`, $H_B = 6.275999$ vs. `6.276010` on the 15-D $\rho = 0.6$ box). Qualifying this evaluator on actual 15-command CSTR plans determines whether to lift `D15`'s frozen-block cap alongside `cgir-a7rb`.
+`D15` (`src/cffg/agents/bounded_actions.py`) rejects connected marginal action blocks of size $d \ge 3$, while `tools/cstr_box_oracle.py` estimates only offline mass $\alpha$ and scalar $a_0$. Extending sequential Cholesky conditional-CDF separation (Genz 1992; Peterlin 2026, `10.1007/s00180-026-01794-8`) to accumulate centered first and second moments in one $O(d^3 + R m d^2)$ scrambled-Sobol pass recovers $(\log\alpha, F_B = F_G - \log\alpha, a, V, H_B)$ and `D15.2` lifted state moments (`-0.196754` vs. `-0.196749`, $-\log\alpha = 5.162443$ vs. `5.162435`, $H_B = 6.275999$ vs. `6.276010` on the 15-D $\rho = 0.6$ box). Qualifying this evaluator on actual 15-command CSTR plans determines whether to lift `D15`'s frozen-block cap alongside `cgir-a7rb`.
 
 ## Acceptance Criteria
 
@@ -28,7 +28,7 @@ As a process or robotics control engineer planning a 15-step horizon of correlat
 
 ## Design & Guardrails
 
-- Change-path row: **Runtime numerical or status invariant** (`src/cffg/bounded_actions.py`, `tools/cstr_box_oracle.py`, `docs/derivations/D15-bounded-actuator-planning.md`, `notes/benchmarks/`).
+- Change-path row: **Runtime numerical or status invariant** (`src/cffg/agents/bounded_actions.py`, `tools/cstr_box_oracle.py`, `docs/derivations/D15-bounded-actuator-planning.md`, `notes/benchmarks/`).
 - Duplicated execution surfaces: verify `host/JIT` and `single-instance/vmap` scramble batching where applicable; `flooding/scheduled` and `current/legacy checkpoint` are `N/A` for closed frozen-block evaluation.
 
 ## Notes

@@ -61,7 +61,7 @@ def test_gaussian_readouts_reject_a_rank_deficient_observation_then_recover(x64)
         dtype = np.float64 if x64 else np.float32
         h = np.asarray(sensing, dtype=dtype)
         identity = np.eye(4, dtype=dtype)
-        template, arrays = lgssm(2, identity, identity, h, np.eye(3), np.zeros(4), identity)
+        template, arrays = lgssm(n_steps=2, f=identity, q=identity, h=h, r=np.eye(3), m0=np.zeros(4), p0=identity)
         engine = Engine(compile_template(template, arrays=arrays), schedule="flood")
         state = engine.step(engine.bind_data(engine.init_state(), {"y0": np.ones(3)}))
         info = engine.arena.edges["x0o"]
@@ -91,7 +91,7 @@ def test_gaussian_readouts_at_mixed_coordinate_scales(x64):
     with jax.enable_x64(x64):
         dtype = np.float64 if x64 else np.float32
         eye = np.eye(dim)
-        template, arrays = lgssm(1, eye, eye, eye, eye, np.zeros(dim), eye)
+        template, arrays = lgssm(n_steps=1, f=eye, q=eye, h=eye, r=eye, m0=np.zeros(dim), p0=eye)
         engine = Engine(compile_template(template, arrays=arrays))
         initial = engine.init_state()
         edge = engine.arena.edges["x0"]
@@ -121,7 +121,7 @@ def test_gaussian_readouts_at_mixed_coordinate_scales(x64):
 def test_float32_readout_checks_the_precision_and_returned_covariance_in_their_own_dtype():
     with jax.enable_x64(False):
         eye = np.eye(4, dtype=np.float32)
-        template, arrays = lgssm(1, eye, eye, eye, eye, np.zeros(4), eye)
+        template, arrays = lgssm(n_steps=1, f=eye, q=eye, h=eye, r=eye, m0=np.zeros(4), p0=eye)
         engine = Engine(compile_template(template, arrays=arrays))
         initial = engine.init_state()
         edge = engine.arena.edges["x0"]

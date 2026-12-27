@@ -1,5 +1,9 @@
 """Public package catalogues point to their canonical implementation owners."""
 
+import inspect
+
+import pytest
+
 import cffg.models as models
 from cffg.models.factored import (
     CouplingSpec,
@@ -56,3 +60,16 @@ def test_model_facade_is_the_complete_supported_builder_catalogue():
     assert models.__all__ == list(expected)
     for name, owner in expected.items():
         assert getattr(models, name) is owner
+
+
+@pytest.mark.parametrize(("builder", "time", "positional"), [
+    (build_gridworld, ("steps", "past"), (0, 3)),
+    (build_tmaze, ("steps", "past"), (2, .9)),
+    (lgssm, ("n_steps",), (3, None, None, None, None, None, None)),
+])
+def test_model_time_requires_explicit_keywords(builder, time, positional):
+    signature = inspect.signature(builder)
+    for name in time:
+        assert signature.parameters[name].kind is inspect.Parameter.KEYWORD_ONLY
+    with pytest.raises(TypeError, match="positional"):
+        builder(*positional)

@@ -28,7 +28,7 @@ Pairing $2m$ items with binary edge indicators and `exactly_k(k=1)` vertex degre
 
 ## Design & Guardrails
 
-- Change-path row: **Runtime numerical or status invariant** (`src/cffg/csp.py` / matching diagnostic module, `docs/derivations/`, `notes/benchmarks/`, `docs/LIMITATIONS.md`). Keep scope honest: diagnostic/certificate on unweighted general matching subgraphs and feasible marginals, not a general loopy BP or MAP certificate.
+- Change-path row: **Runtime numerical or status invariant** (`src/cffg/vm/csp.py` / matching diagnostic module, `docs/derivations/`, `notes/benchmarks/`, `docs/LIMITATIONS.md`). Keep scope honest: diagnostic/certificate on unweighted general matching subgraphs and feasible marginals, not a general loopy BP or MAP certificate.
 - Duplicated execution surfaces: host certificate and PRNG-keyed diagnostic oracle; `flooding/scheduled`, `single-instance/vmap`, and `current/legacy checkpoint` are `N/A`.
 
 ## Notes

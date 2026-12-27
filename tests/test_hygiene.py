@@ -261,3 +261,29 @@ import cffg.goals
 import cffg.viz
 assert not {"jax", "jaxlib", "equinox"} & sys.modules.keys()
 """], check=True)
+
+
+def test_readme_entry_points_distinguish_types_imports_and_keywords():
+    readme = (REPO / "README.md").read_text()
+    assert check_docs.check_entry_points(readme) == []
+    for valid, invalid in [
+        ("cffg.models.lgssm", "lgssm"),
+        ("cffg.Engine.plan", "cffg.Engine.missing"),
+        ('"gaussian_affine"', '"not_a_factor"'),
+        ('"gaussian_affine"', "gaussian_affine"),
+        ('semiring="max"', 'semiring="bogus"'),
+    ]:
+        errors = check_docs.check_entry_points(readme.replace(valid, invalid))
+        assert any(invalid in error for error in errors)
+
+
+def test_goal_facade_inventory_and_count_are_checked(tmp_path):
+    (tmp_path / "README.md").write_text((REPO / "README.md").read_text())
+    (tmp_path / "docs").mkdir()
+    cap = (REPO / "docs/CAPABILITIES.md").read_text()
+    text = cap.replace("goal authoring and lowering (9)", "goal authoring and lowering (8)")
+    text = text.replace("`CategoricalRule`, `NumericRule`", "`NumericRule`")
+    (tmp_path / "docs/CAPABILITIES.md").write_text(text)
+    errors = check_docs.check_quickstart_and_vocabularies(tmp_path)
+    assert any("facade-goals mismatch" in error for error in errors)
+    assert any("cffg.goals" in error and "count" in error for error in errors)

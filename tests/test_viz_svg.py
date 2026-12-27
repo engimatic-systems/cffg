@@ -68,7 +68,7 @@ def test_render_is_deterministic(tmaze):
 def test_svg_uses_each_scene_caption_once_including_repeated_blob_refs():
     from test_kalman import F, H, M0, P0, Q, R, lgssm
 
-    template, _ = lgssm(3, F, Q, H, R, M0, P0)
+    template, _ = lgssm(n_steps=3, f=F, q=Q, h=H, r=R, m0=M0, p0=P0)
     scene = build_scene(template, level=4)
     labels = scene.labels()
     blob_refs = Counter(label.ref for label in labels if label.ref.startswith("blob:"))

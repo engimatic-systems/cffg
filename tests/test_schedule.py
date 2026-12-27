@@ -182,7 +182,7 @@ def test_two_pass_lgssm_matches_rts_smoother():
     ys = [np.array([v]) for v in rng.normal(size=n)]
     ys[n // 2] = None  # missing observation stays conditioned correctly
 
-    t, arrays = lgssm(n, f, q, h, r, m0, p0)
+    t, arrays = lgssm(n_steps=n, f=f, q=q, h=h, r=r, m0=m0, p0=p0)
     engine = Engine(compile_template(t, arrays=arrays))
     assert engine.schedule.kind == "two_pass"
     assert any(isinstance(s, ScanStage) for s in engine.schedule.stages)

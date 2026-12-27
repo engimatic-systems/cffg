@@ -63,11 +63,11 @@ def initial_state() -> np.ndarray:
 
 
 def build_tmaze(
+    *,
     steps: int = 2,
+    past: int = 0,
     alpha: float = 0.9,
     c_util: float = 2.0,
-    *,
-    past: int = 0,
     gfe: bool = True,
     map_policy: bool = False,
     learned_a: bool = False,

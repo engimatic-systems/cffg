@@ -332,7 +332,7 @@ def test_label_geometry_and_gallery_at_all_levels(name, hmm_slice, viz_gallery):
     elif name == "tmaze":
         template, _ = build_tmaze()
     elif name == "lgssm":
-        template, _ = lgssm(3, F, Q, H, R, M0, P0)
+        template, _ = lgssm(n_steps=3, f=F, q=Q, h=H, r=R, m0=M0, p0=P0)
     elif name == "long_caption":
         template, offsets = _long_caption_fixture()
     else:

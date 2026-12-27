@@ -19,7 +19,7 @@ def parts(value):
 
 
 def model():
-    t, arrays = lgssm(5, np.eye(2), np.eye(2), np.ones((1, 2)), np.eye(1), np.zeros(2), np.eye(2))
+    t, arrays = lgssm(n_steps=5, f=np.eye(2), q=np.eye(2), h=np.ones((1, 2)), r=np.eye(1), m0=np.zeros(2), p0=np.eye(2))
     for i, card in enumerate((3, 2, 3, 3, 2, 2)):
         name = f"z{i}"
         key = f"prior-{name}"
@@ -149,7 +149,7 @@ def test_256_step_chains_read_every_edge():
     f, q, h, r = .85 * np.eye(2), .2 * np.eye(2), np.array([[1., -.2]]), np.eye(1)
     m0, p0 = np.zeros(2), np.eye(2)
     ys = np.random.default_rng(52).standard_normal((n, 1))
-    t, arrays = lgssm(n, f, q, h, r, m0, p0)
+    t, arrays = lgssm(n_steps=n, f=f, q=q, h=h, r=r, m0=m0, p0=p0)
     engine = Engine(compile_template(t, arrays=arrays))
     seeded = engine.bind_data(engine.init_state(), {f"y{i}": y for i, y in enumerate(ys)})
     state = engine.run(seeded, 1, tol=1e-9).require_converged()

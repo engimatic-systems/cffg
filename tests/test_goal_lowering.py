@@ -220,3 +220,44 @@ def test_incompatible_bindings_refuse_without_editing_inputs(case, reason):
     assert arrays.keys() == old_arrays.keys()
     for k in arrays:
         np.testing.assert_array_equal(arrays[k], old_arrays[k])
+
+
+@pytest.mark.parametrize("prewired", [True, False])
+@pytest.mark.parametrize("objective", [None, "bfe"])
+def test_edge_names_infer_the_wired_observation_and_keep_explicit_roles(prewired, objective):
+    t, arrays = chain(prewired=prewired)
+    t.factors["likelihood"] = replace(t.factors.pop("sensor"), name="likelihood")
+    t.constraints.clear()
+    original = deepcopy(t)
+    labels = {"lose": 0, "win": 1}
+    rules = {
+        "prefer": g.var("pos", labels=labels).one_of(["win"]).prefer(miss_cost=2, objective=objective),
+        "effort": g.var("command").one_of([1]).penalize(nats=.2),
+    }
+    links = {"pos": "y", "command": {"edge": "u", "role": "action"}}
+    full = {**links, "pos": {"edge": "y", "role": "predicted_observation",
+                             "generator": ("likelihood", "out")}}
+    expected, expected_arrays = g.lower(t, arrays, bindings=full, goals=rules)
+    actual, points = g.lower(t, arrays, bindings=links, goals=rules)
+    assert t == original and links["pos"] == "y"
+    assert expected == actual
+    assert bool(actual.constraints) == (objective is None)
+    assert points.keys() == expected_arrays.keys()
+    for name, value in points.items():
+        np.testing.assert_array_equal(value, expected_arrays[name])
+
+
+def test_short_binding_does_not_guess_among_generators_or_bypass_data_ports():
+    t, arrays = chain(prewired=False)
+    rules = {"want": g.var("pos").allow()}
+    t.ports["prediction"] = PortSpec("prediction", "y", PortRole.DATA)
+    with pytest.raises(ValueError, match="DATA"):
+        g.lower(t, arrays, bindings={"pos": "y"}, goals=rules)
+    del t.ports["prediction"]
+    t.variables["z"] = VariableSpec("z", 2)
+    t.ports["second"] = PortSpec("second", "z", PortRole.GLUE)
+    t.factors["other"] = replace(t.factors["sensor"], name="other", edges={"in": "z", "out": "y"})
+    with pytest.raises(ValueError, match="ambiguous generator"):
+        g.lower(t, arrays, bindings={"pos": "y"}, goals=rules)
+    with pytest.raises(ValueError, match="unknown planning edge"):
+        g.lower(t, arrays, bindings={"pos": "missing"}, goals=rules)

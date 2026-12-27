@@ -378,7 +378,7 @@ def test_bfe_raises_in_max_mode():
 def test_max_mode_rejects_vmp_and_gaussian():
     from cffg.models.kalman import lgssm
 
-    tk, ar = lgssm(2, np.eye(1), np.eye(1), np.eye(1), np.eye(1), np.zeros(1), np.eye(1))
+    tk, ar = lgssm(n_steps=2, f=np.eye(1), q=np.eye(1), h=np.eye(1), r=np.eye(1), m0=np.zeros(1), p0=np.eye(1))
     with pytest.raises(CompileError, match="Gaussian"):
         compile_template(tk, arrays=ar, semiring="max")
 

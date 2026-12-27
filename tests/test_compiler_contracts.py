@@ -139,7 +139,7 @@ def model(name):
     if name == "hmm":
         return hmm_template(1), hmm_arrays(1)
     if name == "gaussian":
-        return lgssm(2, F, Q, H, R, M0, P0)
+        return lgssm(n_steps=2, f=F, q=Q, h=H, r=R, m0=M0, p0=P0)
     if name == "ef":
         return gamma_poisson(2)
     if name == "gfe":

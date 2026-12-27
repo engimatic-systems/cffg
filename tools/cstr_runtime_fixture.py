@@ -11,7 +11,8 @@ from functools import cache
 import jax.numpy as jnp
 import numpy as np
 
-from cffg import Engine, FunctionSpec, MeanImplementation, compile_template, register_mean_function
+from cffg import Engine, FunctionSpec, compile_template
+from cffg.kernels import MeanImplementation, register_mean_function
 from cffg.core import (
     BlobRef, FactorSpec, MomentProjection, PortRole, PortSpec, Template,
     VariableSpec, moment_matching,

@@ -1,5 +1,6 @@
 """Compiled values can be inspected without importing the compilation pipeline."""
 
+from cffg.compiler.capacity import CapacitySpec
 from cffg.compiler.compiled import (
     NEG,
     PARAMETER_TRANSFORMS,
@@ -33,6 +34,7 @@ __all__ = [
     "NEG",
     "PARAMETER_TRANSFORMS",
     "Arena",
+    "CapacitySpec",
     "CompileError",
     "ConstraintPlan",
     "DirichletGroupPlan",

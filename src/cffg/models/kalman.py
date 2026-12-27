@@ -22,6 +22,7 @@ from cffg.core.ir import BlobRef, FactorSpec, PortRole, PortSpec, Template, Vari
 
 
 def lgssm(
+    *,
     n_steps: int,
     f: np.ndarray,  # [n, n] transition matrix
     q: np.ndarray,  # [n, n] process noise covariance

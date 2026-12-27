@@ -59,7 +59,7 @@ def _gfe_rollout() -> Template:
 
 def _lgssm_kalman() -> Template:
     template, _ = lgssm(
-        3,
+        n_steps=3,
         f=np.array([[0.8]]),
         q=np.array([[0.1]]),
         h=np.array([[1.0]]),

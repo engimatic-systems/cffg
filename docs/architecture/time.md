@@ -47,9 +47,9 @@ A caller can couple two clocks. Equal counts on one run do not establish an iden
 | Planning horizon | `RollingAgent` horizon, `forecast_cutoffs` | Future slices available to a plan. An incomplete goal forecast can end before its window closes. In `build_rollout` the port named `"horizon"` refers to the terminal edge. |
 | Contingent depth | [`ContingentSearch.depth`](../../src/cffg/agents/contingent_search.py), [`build_contingent_rollout(depth=…)`](../../src/cffg/models/contingent.py) | Future readings before a final action. Depth `d` has `d+1` actions along a path. |
 
-Use keywords for the time arguments. [`build_tmaze`](../../src/cffg/models/tmaze.py)
-takes `steps` first and `past` by keyword. [`build_gridworld`](../../src/cffg/models/gridworld.py)
-takes `past` first and `steps` second.
+[`build_tmaze`](../../src/cffg/models/tmaze.py) and [`build_gridworld`](../../src/cffg/models/gridworld.py)
+require keyword arguments. `steps` counts transitions in the window, including
+the `past` observed transitions. `lgssm` requires `n_steps` by keyword and counts states.
 
 Evaluating ten hypothetical paths, each with three future transitions, commits
 zero transitions. For comparisons across durations, declare a common **elapsed**

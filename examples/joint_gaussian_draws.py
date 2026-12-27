@@ -3,7 +3,7 @@
 import numpy as np
 from jax import random
 
-from cffg import MNIW, NIW
+from cffg.kernels import MNIW, NIW
 
 
 def main():

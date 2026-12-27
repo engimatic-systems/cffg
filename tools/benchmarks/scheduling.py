@@ -328,7 +328,7 @@ def main(argv: list[str] | None = None) -> None:
     rows = []
     for n in (16, 64, 256):
         ys = rng.standard_normal((n, m))
-        t, arrays = lgssm(n, f, q, h, r, m0, p0)
+        t, arrays = lgssm(n_steps=n, f=f, q=q, h=h, r=r, m0=m0, p0=p0)
         ref = _reference_lgssm(f, q, h, r, m0, p0, ys, args.reps)
         row, engine, result = bench_case(
             f"lgssm T={n}",

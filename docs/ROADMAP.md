@@ -55,7 +55,7 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 | `cff-va5z` | **In-Graph Dirichlet `equality` Tying (`D06a`)** | Compiles one `dirichlet` prior wired through `equality` trees across $N$ `MEAN_FIELD` likelihoods | ✅ Implemented |
 | `cff-r864` | **`NORTH_STAR` Scope Firewall Extraction** | AXIOM and benchmarks in `tools/`, motifs and reference models in `tests/oracles/`, corridor simulator in `examples/` | ✅ Implemented |
 | `cwp-f7sb` | **Dead `tools/` Pruning & Hygiene** | Removes 112 unreferenced files (24,461 lines) and checks the [tools index](architecture/tooling-and-studio.md#active-tools) | ✅ Implemented |
-| `cwp-wath` | **6 Layered `src/cffg/` Subpackages & Facade** | Organizes 165 flat modules into acyclic layers (`core`→`kernels`→`compiler`→`vm`→`agents` + side packages), fixes `core` leaks, enforces AST import DAG, slims `cffg.__all__` | 🚧 Ready |
+| `cwp-wath` | **Package layers and modeler facade** | Enforces the [import hierarchy](architecture/README.md#architecture-map), exposes 18 everyday names and supports edge-name goal bindings | ✅ Implemented |
 | `cff-31nw` | **Dirac Delta `δ` Bead Glyph** | Replaces partial-derivative `∂` (`U+2202`) with `δ` (`U+03B4`) in `cffg.viz`, canonical SVGs, and docs | 🚧 Ready |
 | `cff-2eif` | **GFE Doc Accuracy (`P_SUBSTITUTION` & `A`-Novelty)** | Clarifies expectation-only `P_SUBSTITUTION` (`CAPABILITIES.md`, Guide 01) and closed-form `A`-novelty vs. `mu3(A)` tilt (Guide 02) | 🚧 Ready |
 
@@ -204,7 +204,7 @@ performance experiment under the four-tool rule, including synthetic tasks.
 
 | Ticket | Scope | Status |
 |---|---|---|
-| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cwp-wath`, `cap-d9ci`, `cwp-8nyk`, `cff-831g`, `cff-sq28` |
+| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cap-d9ci`, `cwp-8nyk`, `cff-831g`, `cff-sq28` |
 | `cwp-e76h` | Freeze `Hierarchy` as compact D16 oracle and retire duplicated two-rate agent plumbing | 🚧 After `cwp-723z`, `cap-ttwq`, `cff-03s5` |
 | `cmw34-mxyy` | Studio support for exact interval observations (`interval_*`) and resource profiling views | 🚧 Ready |
 | `cff-26gs` | Bring cold-cache first-run `tools/dashboard.py --run-suite` wall time under 600 seconds | 🚧 Ready |

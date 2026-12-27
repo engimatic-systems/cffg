@@ -3,7 +3,8 @@
 import jax.numpy as jnp
 import numpy as np
 
-from cffg import FunctionSpec, MeanImplementation, MeanTrainer, TrainingConfig, register_mean_function
+from cffg import FunctionSpec, MeanTrainer, TrainingConfig
+from cffg.kernels import MeanImplementation, register_mean_function
 from cffg.core import (
     BlobRef, FactorSpec, MomentProjection, PlateSpec, PortRole, PortSpec, Template,
     VariableSpec, moment_matching,

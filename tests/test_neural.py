@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 from nonlinear_fixture import model
 
-from cffg import initialize_neural_parameters, neural_mean
+from cffg.kernels import initialize_neural_parameters
+from cffg import neural_mean
 from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import CompileError, compile_template
 from cffg.core.serialize import from_json, structure_hash, to_json

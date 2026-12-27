@@ -50,6 +50,30 @@ def _combined_prior(base, utilities, dtype):
     return GoalSpec.from_utilities(relative).probabilities(dtype)
 
 
+def _edge_binding(template, edge, ends):
+    """Infer only roles available from the wiring of this physical edge."""
+    if edge not in template.variables:
+        raise ValueError(f"unknown planning edge {edge!r}")
+    ports = template.ports_of(edge)
+    if any(port.role is PortRole.DATA for port in ports):
+        raise ValueError(f"a planning goal cannot consume DATA at {edge!r}")
+    sensors = [
+        f for f, port in ends if port == "out"
+        and f.type in {"matrix_cat", "gaussian_mixture", "gaussian_mixture_linear"}
+    ]
+    action = edge == getattr(template.agent, "action", None) or any(
+        f.type == "transition_mixture" and port == "selector" for f, port in ends
+    )
+    target = any(port.role is PortRole.GOAL for port in ports) or any(
+        f.type in {"categorical", "gaussian"} and port == "out" for f, port in ends
+    )
+    if len(sensors) > 1 or (sensors and action and target):
+        raise ValueError(f"ambiguous generator or role on {edge!r}, supply an explicit binding")
+    if sensors and target:
+        return {"edge": edge, "role": "predicted_observation", "generator": (sensors[0].name, "out")}
+    return {"edge": edge, "role": "action" if action else "state"}
+
+
 def _bound_rules(template, bindings, goals):
     from cffg.goals import CategoricalRule
 
@@ -207,6 +231,14 @@ def lower(template, arrays, *, bindings, goals, dtype=np.float32):
     if goals and template.plates:
         raise ValueError("expand_plates(template) before binding goals so all parameter owners are visible")
     validate(template)
+    endpoints = defaultdict(list)
+    for factor in template.factors.values():
+        for port, edge in factor.all_edges().items():
+            endpoints[edge].append((factor, port))
+    bindings = {
+        name: _edge_binding(template, value, endpoints[value]) if isinstance(value, str) else value
+        for name, value in bindings.items()
+    }
     from .authoring import CategoricalRule
     from .numeric import NumericRegion, NumericRule
 
@@ -224,11 +256,6 @@ def lower(template, arrays, *, bindings, goals, dtype=np.float32):
     grouped = _bound_rules(template, bindings, {k: v for k, v in goals.items() if k not in numeric})
     result = deepcopy(template)
     points = {k: np.array(v, copy=True) for k, v in arrays.items()}
-    endpoints = defaultdict(list)
-    for f in template.factors.values():
-        for r, edge in f.all_edges().items():
-            if edge in grouped:
-                endpoints[edge].append((f, r))
     occupied = set(template.blobs) | set(template.factors) | set(points)
     paths = {blob.path for blob in template.blobs.values()}
     index = 0

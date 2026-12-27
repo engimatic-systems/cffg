@@ -31,6 +31,6 @@ As a navigation or regime-switching modeler tracking 32+ fine-grained destinatio
 - Pre-code check: before coding, record in `tk` the smallest extension to
   existing IR/Arena/Engine primitives that passes the oracle and what existing
   code gets unified or deleted (`none` allowed with evidence).
-- Change-path rows: **New factor or rule family** and **Runtime numerical or status invariant** (`src/cffg/kernels.py`, `src/cffg/ledger_terms.py`, `docs/derivations/D18-destination-softmax-recurrence.md`, `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`).
+- Change-path rows: **New factor or rule family** and **Runtime numerical or status invariant** (`src/cffg/kernels/registry.py`, `src/cffg/vm/ledger_terms.py`, `docs/derivations/D18-destination-softmax-recurrence.md`, `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`).
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`, `single-instance/vmap` (`Colony`), and `current/legacy checkpoint` `.cffgz` serialization.
 

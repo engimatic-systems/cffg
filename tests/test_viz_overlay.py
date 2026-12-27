@@ -143,7 +143,7 @@ def test_synchronous_writes_match_runtime_transport(monkeypatch):
 
 
 def test_directed_arrows_and_base_scene_at_all_compression_levels():
-    for model in ((hmm_template(2), hmm_arrays(2)), build_tmaze(2)):
+    for model in ((hmm_template(2), hmm_arrays(2)), build_tmaze(steps=2)):
         t, _, o = overlay_for(model)
         for level in range(5):
             base = build_scene(t, level=level)
@@ -181,7 +181,7 @@ def test_directed_arrows_and_base_scene_at_all_compression_levels():
 
 
 def test_seal_and_role_mismatches_rejected():
-    t, e, o = overlay_for(build_tmaze(1))
+    t, e, o = overlay_for(build_tmaze(steps=1))
     wrong = deepcopy(t)
     # Swapping two same-sized variables preserves the set of edges.
     f = wrong.factors["obs1"]
@@ -340,7 +340,7 @@ def test_gaussian_schedule_clears_the_rendered_domain_captions_and_rings():
     from cffg.viz.scene import Terminal
 
     state = np.eye(4)
-    model = lgssm(3, state, .1 * state, state[[0, 2]], np.eye(2), np.zeros(4), state)
+    model = lgssm(n_steps=3, f=state, q=.1 * state, h=state[[0, 2]], r=np.eye(2), m0=np.zeros(4), p0=state)
     template, _, overlay = overlay_for(model)
     style = SvgStyle(label_size=14, tiny_size=15, bead_r=9)
     scene = build_scene(template, overlay=overlay, svg_style=style)

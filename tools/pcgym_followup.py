@@ -20,8 +20,8 @@ from scipy.integrate import quad
 from scipy.special import logsumexp, ndtr
 
 import cstr_runtime_fixture as reactor
-from cffg import Engine, FunctionSpec, MeanImplementation, RollingAgent, compile_template
-from cffg import register_mean_function, save_bundle
+from cffg import Engine, FunctionSpec, RollingAgent, compile_template, save_bundle
+from cffg.kernels import MeanImplementation, register_mean_function
 from cffg.agents.bounded_actions import BoundStatus
 from cffg.agents.bounded_chain import BoundedChainRegion, BoundedCoordinate
 from cffg.agents.colony import Colony

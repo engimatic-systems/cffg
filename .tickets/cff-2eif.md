@@ -21,7 +21,7 @@ local expectation weight while retaining predictive $\log q(x)$ in the
 numerator; and (2) `docs/guides/02-discrete-aif.md` omits that
 `learned_a=True, mu3=False` already drives closed-form single-slice
 `A`-parameter novelty via `DIRICHLET.expected_probability_log_probability`
-(`src/cffg/efrules.py:283-288`), whereas `mu3=True` (`cffg.mu3_is.v1`) adds
+(`src/cffg/kernels/efrules.py:283-288`), whereas `mu3=True` (`cffg.mu3_is.v1`) adds
 the backward multi-slice functional tilt $\mu_3(A)$ (`D06b`).
 
 ## Acceptance Criteria
@@ -45,7 +45,7 @@ the backward multi-slice functional tilt $\mu_3(A)$ (`D06b`).
 
 ## Design & Guardrails
 
-- Documentation-only accuracy fix verified against `src/cffg/rules.py`,
-  `src/cffg/efrules.py:283-288`, `src/cffg/models/rollout.py`, and
-  `src/cffg/ledger_terms.py`.
+- Documentation-only accuracy fix verified against `src/cffg/kernels/rules.py`,
+  `src/cffg/kernels/efrules.py:283-288`, `src/cffg/models/rollout.py`, and
+  `src/cffg/vm/ledger_terms.py`.
 - Change-path row and duplicated execution surfaces: `N/A`.

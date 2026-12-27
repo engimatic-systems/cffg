@@ -8,10 +8,9 @@ regressor enters as the center of a positive-variance Gaussian approximation.
 import jax
 import numpy as np
 
-from cffg import Engine, compile_template
+from cffg import Engine, Learnables, compile_template
 from cffg.kernels import conj
 from cffg.core import BlobRef, FactorSpec, LearnableSpec, PortRole, PortSpec, Template, VariableSpec
-from cffg.vm.learn import Learnables
 
 
 COMMANDS = np.array([-.35, 0., .35])

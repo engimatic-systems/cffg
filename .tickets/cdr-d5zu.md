@@ -17,7 +17,7 @@ As a robotics or active-sensing engineer configuring a controller with a disrupt
 
 ## Why / Capability
 
-`D05` (`src/cffg/hybrid_gfe.py`) currently replaces the predictive Gaussian mixture $q_w(x) = \sum_s \rho_s \mathcal{N}(x; \bar{x}_s, P_s)$ by a single moment-matched Gaussian, overstating two-mode $\mathcal{N}(\pm 2, 1)$ probe MI (`0.804719` nats, or `0.693147` capped at $\log 2$, vs. exact `0.63272019` nats) and flipping a `0.66`-nat sensing decision from optimal `Idle (+0.0273)` to `Probe (-0.1447)`. Integrating Ruijie Li's 11-term positive minimax normal-CDF mixture for $\sigma(x)$ (`arXiv:2611.32270v3`, $\delta \le 1.26 \times 10^{-11}$) encloses $\mathbb{E}\log(1 + e^T)$ for Gaussian log-ratios $T_i \sim \mathcal{N}(\log(\rho_j/\rho_i) - d^2/2, d^2)$ when two live modes share predictive covariance $\Sigma$, and yields a strictly convex held-component selector solve ($R'(p) \ge 4$, $|p - p^*| \le |R(p)|/4$).
+`D05` (`src/cffg/kernels/hybrid_gfe.py`) currently replaces the predictive Gaussian mixture $q_w(x) = \sum_s \rho_s \mathcal{N}(x; \bar{x}_s, P_s)$ by a single moment-matched Gaussian, overstating two-mode $\mathcal{N}(\pm 2, 1)$ probe MI (`0.804719` nats, or `0.693147` capped at $\log 2$, vs. exact `0.63272019` nats) and flipping a `0.66`-nat sensing decision from optimal `Idle (+0.0273)` to `Probe (-0.1447)`. Integrating Ruijie Li's 11-term positive minimax normal-CDF mixture for $\sigma(x)$ (`arXiv:2611.32270v3`, $\delta \le 1.26 \times 10^{-11}$) encloses $\mathbb{E}\log(1 + e^T)$ for Gaussian log-ratios $T_i \sim \mathcal{N}(\log(\rho_j/\rho_i) - d^2/2, d^2)$ when two live modes share predictive covariance $\Sigma$, and yields a strictly convex held-component selector solve ($R'(p) \ge 4$, $|p - p^*| \le |R(p)|/4$).
 
 ## Acceptance Criteria
 
@@ -31,6 +31,6 @@ As a robotics or active-sensing engineer configuring a controller with a disrupt
 - Pre-code check: before coding, record in `tk` the smallest extension to
   existing IR/Arena/Engine primitives that passes the oracle and what existing
   code gets unified or deleted (`none` allowed with evidence).
-- Change-path rows: **New factor or rule family** and **Runtime numerical or status invariant** (`src/cffg/hybrid_gfe.py`, `src/cffg/mixg.py`, `src/cffg/ledger_terms.py`, `docs/derivations/D05-hybrid-gfe-epistemics.md`, `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`).
+- Change-path rows: **New factor or rule family** and **Runtime numerical or status invariant** (`src/cffg/kernels/hybrid_gfe.py`, `src/cffg/kernels/mixg.py`, `src/cffg/vm/ledger_terms.py`, `docs/derivations/D05-hybrid-gfe-epistemics.md`, `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`).
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`, and `single-instance/vmap` (`Colony`); `current/legacy checkpoint` is `N/A` (template/blob schema unchanged).
 

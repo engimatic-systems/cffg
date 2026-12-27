@@ -9,7 +9,7 @@ from pathlib import Path
 import equinox as eqx
 import numpy as np
 
-from cffg import Engine, compile_template, load_bundle, save_bundle
+from cffg import Engine, Learnables, compile_template, load_bundle, save_bundle
 from cffg.core import (
     BlobRef,
     FactorSpec,
@@ -19,7 +19,6 @@ from cffg.core import (
     Template,
     VariableSpec,
 )
-from cffg.vm.learn import Learnables
 
 
 def main() -> np.ndarray:

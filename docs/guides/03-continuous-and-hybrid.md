@@ -18,7 +18,7 @@ from cffg import Engine, compile_template
 from cffg.models import lgssm
 
 template, arrays = lgssm(
-    3, f=np.array([[0.8]]), q=np.array([[0.1]]),
+    n_steps=3, f=np.array([[0.8]]), q=np.array([[0.1]]),
     h=np.array([[1.0]]), r=np.array([[0.2]]),
     m0=np.array([0.0]), p0=np.array([[1.0]]),
 )
@@ -61,7 +61,7 @@ Runnable scripts: [examples/hybrid_rslds.py](../../examples/hybrid_rslds.py) · 
 
 ```python
 from cffg.core import FunctionSpec, MomentProjection, moment_matching
-from cffg import MeanImplementation, register_mean_function
+from cffg.kernels import MeanImplementation, register_mean_function
 ```
 
 | Capability | Key API | Contract & Envelope |

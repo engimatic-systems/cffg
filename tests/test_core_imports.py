@@ -87,8 +87,11 @@ def test_models_attribute_after_plain_import():
     subprocess.run([sys.executable, "-c", """
 import sys
 import cffg
-assert {"core", "models"} <= set(dir(cffg))
-assert not {"cffg.core", "cffg.models"} & sys.modules.keys()
+assert {"core", "goals", "models", "viz"} <= set(dir(cffg))
+assert not {"cffg.goals", "cffg.viz"} & sys.modules.keys()
+assert cffg.viz.render_svg and cffg.goals.lower
+assert not {"jax", "jaxlib", "equinox"} & sys.modules.keys()
+assert "cffg.models" not in sys.modules
 builder = cffg.models.rslds
 from cffg.models.rslds import rslds
 assert builder is rslds
@@ -103,5 +106,6 @@ def test_lazy_public_exports_retain_identity():
 
     assert cffg.Engine is Engine
     assert cffg.compile_template is compile_template
-    assert cffg.GaussianBinding is GaussianBinding
+    assert cffg.kernels.GaussianBinding is GaussianBinding
+    assert not hasattr(cffg, "GaussianBinding")
     assert set(cffg.__all__) <= set(dir(cffg))

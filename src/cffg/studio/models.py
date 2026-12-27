@@ -319,13 +319,13 @@ def starter(kind, name, *, steps=3, latent=1, observed=1, regimes=2, seed=0):
         t, arrays = Template(name), {}
     elif kind == "kalman":
         t, arrays = lgssm(
-            steps,
-            0.82 * np.eye(latent),
-            0.14 * np.eye(latent),
-            np.eye(observed, latent),
-            0.08 * np.eye(observed),
-            np.zeros(latent),
-            np.eye(latent),
+            n_steps=steps,
+            f=0.82 * np.eye(latent),
+            q=0.14 * np.eye(latent),
+            h=np.eye(observed, latent),
+            r=0.08 * np.eye(observed),
+            m0=np.zeros(latent),
+            p0=np.eye(latent),
         )
     elif kind == "rslds":
         if steps < 2:

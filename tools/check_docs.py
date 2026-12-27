@@ -7,12 +7,16 @@ Usage:
 from __future__ import annotations
 
 import ast
+from importlib import import_module
+from types import ModuleType
 from pathlib import Path
 import re
 import sys
 
 import cffg
 import cffg.core
+import cffg.goals
+import cffg.kernels
 import cffg.models
 import cffg.viz
 
@@ -213,9 +217,53 @@ def _symbols(text: str, name: str) -> list[str]:
     return re.findall(r"`([A-Za-z_][A-Za-z0-9_]*)`", _marked(text, name))
 
 
+def _entry_point(token: str) -> bool:
+    if token.startswith(('"', "'")):
+        try:
+            factor = ast.literal_eval(token)
+        except (ValueError, SyntaxError):
+            return False
+        return isinstance(factor, str) and factor in cffg.core.FACTOR_TYPES
+    if token in ('semiring="max"', 'semiring="sum"'):
+        return True
+    parts = token.split(".")
+    if len(parts) == 1:
+        return token in cffg.__all__ and callable(getattr(cffg, token, None))
+    if parts[0] != "cffg" or not all(p.isidentifier() and not p.startswith("_") for p in parts):
+        return False
+    owner = cffg
+    for part in parts[1:]:
+        if hasattr(owner, part):
+            owner = getattr(owner, part)
+        elif isinstance(owner, ModuleType) and hasattr(owner, "__path__"):
+            try:
+                owner = import_module(f"{owner.__name__}.{part}")
+            except ModuleNotFoundError:
+                return False
+        else:
+            return False
+    return callable(owner) or isinstance(owner, ModuleType)
+
+
+def check_entry_points(readme: str) -> list[str]:
+    """Resolve only the Entry Points column of the domain table."""
+    table = readme.partition("| Domain | Entry Points |")[2].split("\n\n", 1)[0]
+    rows = [line.split("|") for line in table.splitlines()[2:] if line.startswith("|")]
+    errors = [] if rows else ["README.md missing domain Entry Points table"]
+    for fields in rows:
+        entries = re.findall(r"`([^`]+)`", fields[2]) if len(fields) > 2 else []
+        if not entries:
+            errors.append(f"README.md missing entry points for {fields[1].strip()}")
+        for token in entries:
+            if not _entry_point(token):
+                errors.append(f"README.md invalid entry point `{token}`")
+    return errors
+
+
 def check_quickstart_and_vocabularies(repo: Path = REPO) -> list[str]:
     errors: list[str] = []
     readme = (repo / "README.md").read_text()
+    errors.extend(check_entry_points(readme))
     for required in (
         "uv init --python 3.12",
         "uv add --editable ../cffg",
@@ -258,6 +306,8 @@ def check_quickstart_and_vocabularies(repo: Path = REPO) -> list[str]:
     expected_facades = {
         "facade-cffg": ("cffg", cffg.__all__),
         "facade-core": ("cffg.core", cffg.core.__all__),
+        "facade-goals": ("cffg.goals", cffg.goals.__all__),
+        "facade-kernels": ("cffg.kernels", cffg.kernels.__all__),
         "facade-models": ("cffg.models", cffg.models.__all__),
         "facade-viz": ("cffg.viz", cffg.viz.__all__),
     }

@@ -22,7 +22,7 @@ when cwp-723z consolidates rolling restore.
 ## Acceptance Criteria
 
 1. Persist optional `FailureDiagnostic` (`reason`, `factor`, `phase`, `iteration`)
-   in `src/cffg/_agent_mu3.py` (`_result_metadata`, `_load_result`, and
+   in `src/cffg/agents/_agent_mu3.py` (`_result_metadata`, `_load_result`, and
    `_RESULT_METADATA_FIELDS`), validating non-empty string `reason`/`phase`,
    `str | None` `factor`, non-negative `int` `iteration` (rejecting `bool`), and
    `RunStatus` consistency (`failure is None` when `status is RunStatus.CONVERGED`)
@@ -36,12 +36,12 @@ when cwp-723z consolidates rolling restore.
    `FailureDiagnostic` (`restored.failure == expected.failure`) across particle
    weight collapse (`functional_divergence`), low effective sample size
    (`functional_budget`), and outer sweep exhaustion (`outer_iteration_budget`,
-   from `outer_diagnostic` in `src/cffg/failure_diagnostics.py:77`), preserving
+   from `outer_diagnostic` in `src/cffg/vm/failure_diagnostics.py:77`), preserving
    keys, epoch, particles, and the next decision alongside a legacy
    missing-`"failure"` archive test and existing hybrid hold tests.
 4. Narrow the two overbroad statements claiming checkpoints never persist failure
-   diagnostics in `src/cffg/runtime_types.py:80` and
-   `docs/architecture/factor-kernels.md:137` (plus `src/cffg/_agent_mu3.py:454`),
+   diagnostics in `src/cffg/vm/runtime_types.py:80` and
+   `docs/architecture/factor-kernels.md:137` (plus `src/cffg/agents/_agent_mu3.py:454`),
    and pass `uv run python tools/check_docs.py` and
    `uv run python tools/dashboard.py --run-suite`.
 
@@ -50,8 +50,8 @@ when cwp-723z consolidates rolling restore.
 - Keep `RunStatus` authoritative; do not persist full device trace logs or alter
   `.cffgz` `Template` bundle schemas.
 - Change-path rows: **Learnable or checkpoint feature** and **Runtime numerical
-  or status invariant** (`docs/architecture/README.md`, `src/cffg/_agent_mu3.py`,
-  `src/cffg/runtime_types.py`, `docs/architecture/factor-kernels.md`,
+  or status invariant** (`docs/architecture/README.md`, `src/cffg/agents/_agent_mu3.py`,
+  `src/cffg/vm/runtime_types.py`, `docs/architecture/factor-kernels.md`,
   `tests/test_agent_mu3.py`).
 - Duplicated execution surfaces: `current/legacy checkpoint` (`_load_result`
   must decode both legacy metadata without `"failure"` and current metadata with

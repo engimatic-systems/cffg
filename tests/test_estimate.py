@@ -184,7 +184,7 @@ def test_state_storage_validates_batch_before_allocation():
 
 def test_gaussian_scheduled_resources_include_the_exact_unit():
     from cffg.models.kalman import lgssm
-    template, arrays = lgssm(2, np.eye(1), np.eye(1), np.eye(1), np.eye(1), np.zeros(1), np.eye(1))
+    template, arrays = lgssm(n_steps=2, f=np.eye(1), q=np.eye(1), h=np.eye(1), r=np.eye(1), m0=np.zeros(1), p0=np.eye(1))
     engine = Engine(compile_template(template, arrays=arrays))
     result = estimate(engine, sample_iters=2)
     assert result.executables["two_pass_exact"]["cost"]["bytes accessed"] > 0

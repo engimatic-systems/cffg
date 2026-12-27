@@ -28,7 +28,7 @@ YS = [np.array([0.9]), np.array([1.4]), np.array([0.7]), np.array([-0.2]), np.ar
 
 
 def run_engine(ys):
-    t, arrays = lgssm(T, F, Q, H, R, M0, P0)
+    t, arrays = lgssm(n_steps=T, f=F, q=Q, h=H, r=R, m0=M0, p0=P0)
     engine = Engine(compile_template(t, arrays=arrays))
     state = engine.bind_data(engine.init_state(), {f"y{k}": ys[k] for k in range(T)})
     state, deltas = engine.run(
@@ -96,7 +96,7 @@ def test_improper_edge_readout_is_explicit_nan():
 
 @pytest.mark.slow
 def test_serialization_round_trip_compiles_and_agrees():
-    t, arrays = lgssm(T, F, Q, H, R, M0, P0)
+    t, arrays = lgssm(n_steps=T, f=F, q=Q, h=H, r=R, m0=M0, p0=P0)
     back = from_json(to_json(t))
     engine = Engine(compile_template(back, arrays=arrays))
     state = engine.bind_data(engine.init_state(), {f"y{k}": YS[k] for k in range(T)})
@@ -110,7 +110,7 @@ def test_serialization_round_trip_compiles_and_agrees():
 @pytest.mark.slow
 def test_vmap_batch_equals_sequential():
     # Colony contract: Gaussian instances sharing a structure batch too.
-    t, arrays = lgssm(T, F, Q, H, R, M0, P0)
+    t, arrays = lgssm(n_steps=T, f=F, q=Q, h=H, r=R, m0=M0, p0=P0)
     engine = Engine(compile_template(t, arrays=arrays))
     seqs = [YS, [y + 0.5 for y in YS], [None, *YS[1:]]]
     states = [
@@ -146,7 +146,7 @@ def test_lgssm_renders_at_every_level(viz_gallery):
 
     from cffg.viz import render_svg
 
-    t, _ = lgssm(3, F, Q, H, R, M0, P0)
+    t, _ = lgssm(n_steps=3, f=F, q=Q, h=H, r=R, m0=M0, p0=P0)
     for level in (0, 4):
         svg = render_svg(t, level=level)
         ET.fromstring(svg)
@@ -155,7 +155,7 @@ def test_lgssm_renders_at_every_level(viz_gallery):
 
 def domain_lgssm(steps=3):
     state = np.eye(4)
-    template, _ = lgssm(steps, state, .1 * state, state[[0, 2]], np.eye(2), np.zeros(4), state)
+    template, _ = lgssm(n_steps=steps, f=state, q=.1 * state, h=state[[0, 2]], r=np.eye(2), m0=np.zeros(4), p0=state)
     return template
 
 
@@ -266,7 +266,7 @@ def test_lgssm_with_glue_ports_renders(viz_gallery):
     from cffg.viz import build_scene, to_svg
     from cffg.viz.scene import EllipsisMark, Path, Terminal
 
-    t, _ = lgssm(2, F, Q, H, R, M0, P0)
+    t, _ = lgssm(n_steps=2, f=F, q=Q, h=H, r=R, m0=M0, p0=P0)
     del t.factors["prior"]
     t.ports["head"] = PortSpec("head", "x0", PortRole.GLUE)
     scene = build_scene(t, level=4)
@@ -299,7 +299,7 @@ def test_data_port_elsewhere_rejected():
 def test_bad_covariance_rejected():
     import pytest
 
-    t, arrays = lgssm(2, F, Q, H, R, M0, P0)
+    t, arrays = lgssm(n_steps=2, f=F, q=Q, h=H, r=R, m0=M0, p0=P0)
     arrays["R"] = np.array([[-1.0]])
     with pytest.raises(CompileError, match="positive definite"):
         compile_template(t, arrays=arrays)

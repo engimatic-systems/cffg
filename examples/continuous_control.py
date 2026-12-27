@@ -8,13 +8,12 @@ The learner uses a separate graph with exact taps on measured regressors.
 import jax
 import numpy as np
 
-from cffg import Engine, compile_template
+from cffg import Engine, Learnables, compile_template
 from cffg.kernels import conj
 from cffg.core import (
     BlobRef, FactorSpec, LearnableSpec, PortRole, PortSpec, Template,
     VariableSpec, observe_interior,
 )
-from cffg.vm.learn import Learnables
 
 
 def add_transition(model, name):

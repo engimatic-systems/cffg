@@ -3,7 +3,8 @@
 import jax
 import numpy as np
 
-from cffg import FunctionSpec, MeanImplementation, register_mean_function
+from cffg import FunctionSpec
+from cffg.kernels import MeanImplementation, register_mean_function
 from cffg.kernels.static_parameter_particles import StaticParameterParticles
 
 
