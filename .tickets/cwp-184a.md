@@ -1,6 +1,6 @@
 ---
 id: cwp-184a
-status: in_progress
+status: closed
 deps: []
 links: [cap-d9ci, cap-sflr, cwp-a33l]
 created: 2026-12-23T20:50:50Z
@@ -50,3 +50,8 @@ their evidence into one model without writing inference code.
 **2026-12-27T09:27:33Z**
 
 Pre-code design check — Runtime numerical or status invariant. Zero src/cffg LOC. Qualify existing scoped, merge, compose and fan_out with actual Engine and Colony members. Compare independent terms and exact star elimination against every signed factor and interior correction, accounting for added neutral link and equality owners. Reuse public FE readouts, status and run_tick rollback, no component API or inference code in the caller. Any missing engine guarantee gets a separate minimal reproducer. Test host/JIT, auto/flood, explicit singles and vmap, 2/32/128, f32/f64, exact zeros, missing and contradictory DATA, order and scoped replay. No schema change or legacy reader. Record compile cost and array storage. Next proof can reuse the test graph under cwp-ploz.
+
+**2026-12-27T09:36:46Z**
+
+Qualified public composition without production changes. Independent solves and vmapped Colony members match disjoint forests. Normalized conditional columns preserve distinct sparse priors. Informative copies change remote marginals and every signed ledger term agrees with elimination. Impossible input gave INFEASIBLE, empty_support at initialization, factor=None and +inf. No posterior committed. Separate members succeeded independently. cwp-a33l owns localization. Measured storage and timing in notes/benchmarks/schedules-and-colony.md.
+23 focused + 4 explicit slow passes (2/32/128 components), uv run python tools/dashboard.py --run-suite 4053 passed in 344s. Next reuse the graph under clocks and a decision boundary in cwp-ploz.
