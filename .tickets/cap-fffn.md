@@ -1,6 +1,6 @@
 ---
 id: cap-fffn
-status: open
+status: in_progress
 deps: [cap-toqt, cwp-sn63]
 links: []
 created: 2026-12-23T20:09:47Z
@@ -47,3 +47,13 @@ Learn at two rates without counting an unobserved destination as a label.
 - Learnable or checkpoint feature and Runtime numerical or status invariant.
   Verify host/JIT and current/legacy restore, flooding/scheduled on unrolling.
   Single/vmap N/A for host Hierarchy.
+
+## Notes
+
+**2026-12-27T10:03:29Z**
+
+Pre-code design check — Extend the D16 elimination boundary with a bounded ring of fast/slow reverse conditionals, an immutable per-period kernel snapshot and atomic owner dispositions. Reuse ordinary Template/ClockSpec and the factored deterministic selector for (regime, actual primitive), LearnableSpec and compiled Dirichlet plans. No new IR, Arena, or Engine operation. Reuse both level compiles and extract the validated per-plan fold from Learnables._update. Preserve diagnostic prediction totals separately from earned credit. No planning coordinator. Keep v1 structure hashes and v1–3 replay, bind the new pending masks, parameter identity, counts and cursor to a single checkpoint.
+
+Owner probe — can tick learning publish delayed responsibilities unchanged? No, vm/ticks.py stages every eligible solve and vm/learn.py expects a converged RunResult. Feed only certified D16 statistics into the shared fold. Use normalized means for the stochastic D16 path law. D16 kernel and unrolling probes in cwp-sn63 confirm the retained slow reverse must include the fast coordinate. High confidence.
+
+Change paths Learnable or checkpoint feature + Runtime numerical or status invariant. Compare host credit with JIT elimination and flooding/scheduled unrolled models. Current/legacy checkpoint replay, sibling rollback, late and vacuous cues, zeros, impossible support, f32/f64 and 100× periods. Single/vmap N/A for this deterministic host reference. No experiment.
