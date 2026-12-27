@@ -64,3 +64,63 @@ def test_atomic_checkpoint_is_always_complete(tmp_path, monkeypatch, gaussian, f
                 np.testing.assert_array_equal(left, right)
         else:
             np.testing.assert_array_equal(b.belief, a.belief)
+
+
+def mutate_gaussian(path, edit):
+    from cffg.agents._gaussian_agent_checkpoint import _digest
+
+    with np.load(path, allow_pickle=False) as archive:
+        arrays = dict(archive)
+    meta = json.loads(str(arrays.pop("metadata")))
+    meta.pop("digest")
+    edit(meta)
+    meta["digest"] = _digest(meta, arrays)
+    np.savez(path, **arrays, metadata=json.dumps(meta))
+
+
+@pytest.mark.parametrize("version", (4, 7))
+def test_implicit_hybrid_limits_and_historical_dispatch(tmp_path, monkeypatch, version):
+    from test_hybrid_rolling_agent import pair
+    from cffg.vm import hybrid_goal_planning as hybrid
+
+    paths, _ = pair(tmp_path, habit=(.5, .5), learning=False)
+    a, b = (RollingAgent.from_gaussian_bundles(*paths, select="sample", seed=22) for _ in range(2))
+    preview = {"goal": [1.]}
+    requested = a.propose(preview)
+    path = tmp_path / "old.npz"
+    a.checkpoint(path)
+
+    def historical(meta):
+        meta.pop("limits")
+        if version == 4:
+            meta["version"] = 4
+            meta.pop("planning_dispatch")
+
+    mutate_gaussian(path, historical)
+    with monkeypatch.context() as patch:
+        patch.setattr(hybrid, "_DEFAULT_MAX_PATHS", 99)
+        with pytest.raises(ValueError, match="implicit defaults"):
+            b.restore(path)
+    assert b.tick == 0 and b._pending is None
+    b.restore(path)
+    recovered = b.propose(preview)
+    assert recovered.planner == requested.planner and recovered.command == requested.command
+    assert recovered.solver_dispatch.effective_mode == requested.planner
+    for agent in (a, b):
+        agent.observe(1, None, tick=0)
+    assert a.propose(preview).command == b.propose(preview).command
+    assert a._rng.bit_generator.state == b._rng.bit_generator.state
+
+
+def test_missing_and_null_are_distinct_in_named_checkpoint(tmp_path):
+    from test_gaussian_rolling_goals import _windows
+
+    paths, bindings, _ = _windows(tmp_path)
+    a = RollingAgent.from_gaussian_bundles(*paths, bindings=bindings)
+    path = tmp_path / "named.npz"
+    a.checkpoint(path)
+    a.restore(path)
+    mutate_gaussian(path, lambda meta: meta.pop("last_progress"))
+    with pytest.raises(ValueError, match="inventory"):
+        a.restore(path)
+    assert a.tick == 0 and a._pending is None
