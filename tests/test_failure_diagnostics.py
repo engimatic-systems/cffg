@@ -153,16 +153,24 @@ def test_scalar_ledger_failure_has_no_fabricated_factor():
     assert result.failure == FailureDiagnostic("nonfinite_objective", None, "ledger", 1)
 
 
-def test_checkpoint_metadata_excludes_run_local_failure():
+def test_checkpoint_metadata_preserves_optional_failure_provenance():
     from cffg.agents._agent_mu3 import _load_result, _result_metadata
     engine = Engine(program_arena("two_pass"), schedule="flood")
     result = engine.run(engine.init_state(), 0)
     assert result.failure is not None
+    result = replace(result, failure=FailureDiagnostic("local_budget", "transition", "soft", 1))
     metadata = _result_metadata(result)
-    assert "failure" not in metadata
+    assert metadata["failure"] == {
+        "reason": "local_budget", "factor": "transition", "phase": "soft", "iteration": 1,
+    }
     restored = _load_result(result.state, metadata)
-    assert restored.failure is None
-    assert_result_equal(restored, replace(result, failure=None))
+    assert restored.failure == result.failure
+    assert_result_equal(restored, result)
+
+    del metadata["failure"]
+    legacy = _load_result(result.state, metadata)
+    assert legacy.failure is None
+    assert_result_equal(legacy, replace(result, failure=None))
 
 
 def test_hard_phase_keeps_one_based_numbering_across_soft_updates():

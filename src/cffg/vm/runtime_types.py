@@ -105,7 +105,8 @@ class FailureDiagnostic:
     serialized model-local name, or None when ownership is unknown.
     Initialization and priming use iteration zero; update attempts start at
     one. A functional failure can precede that attempt's message update.
-    Diagnostics are not persisted in agent checkpoints.
+    Functional planning caches and held Gaussian decisions preserve this
+    diagnostic. An older cache may lack it even when the run failed.
     """
 
     reason: str

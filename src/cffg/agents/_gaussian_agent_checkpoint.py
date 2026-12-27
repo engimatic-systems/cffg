@@ -7,8 +7,8 @@ import numpy as np
 
 from cffg.agents.gaussian_agent import GaussianDecision, _Pending, _array, _moments
 from cffg.kernels.neural_artifacts import array_digest, write_artifact
-from cffg.vm.runtime_types import FailureDiagnostic, RunStatus
-from cffg.vm.runtime_types import SolverDispatch
+from cffg.vm.failure_diagnostics import restore_diagnostic
+from cffg.vm.runtime_types import RunStatus, SolverDispatch
 
 
 _BASE_ARRAYS = {"mean", "cov", "applied", "proposal"}
@@ -89,18 +89,6 @@ def _rng(data):
     return rng
 
 
-def _diagnostic(data):
-    if data is None:
-        return None
-    if (not isinstance(data, dict) or set(data) != {"reason", "factor", "phase", "iteration"}
-            or not isinstance(data["reason"], str) or not data["reason"]
-            or not isinstance(data["phase"], str) or not data["phase"]
-            or (data["factor"] is not None and not isinstance(data["factor"], str))
-            or type(data["iteration"]) is not int or data["iteration"] < 0):
-        raise ValueError("invalid pending decision diagnostic")
-    return FailureDiagnostic(**data)
-
-
 def _stage_pending(agent, meta, arrays, *, legacy):
     preview, energy = meta["preview"], meta["energy"]
     status = RunStatus.CONVERGED.value if legacy and preview is not None else meta.get("status")
@@ -123,7 +111,7 @@ def _stage_pending(agent, meta, arrays, *, legacy):
         raise ValueError("invalid pending Gaussian decision")
     status = RunStatus(status)
     command = agent._command(arrays["proposal"], "proposal", exact=True)
-    failure = _diagnostic(failure)
+    failure = restore_diagnostic(failure, status)
     if held:
         if (agent._on_failure != "hold" or status is RunStatus.CONVERGED
                 or energy is not None or failure is None):

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import asdict, dataclass, fields
 import json
 from typing import Mapping
 
@@ -13,6 +13,7 @@ import numpy as np
 from cffg.kernels import efrules
 from cffg.agents._constraint_checkpoint import restore_legacy_constraint_arrays
 from cffg.vm.engine import Engine, RunResult, RunStatus, State, _replace
+from cffg.vm.failure_diagnostics import restore_diagnostic
 from cffg.vm.outer import OuterTerminationReason
 from cffg.kernels.rules import mu3_particle_tolerance
 
@@ -45,6 +46,7 @@ _RESULT_METADATA_FIELDS = set(_RESULT_FIELDS) | {
     "inner_status",
     "mu3_statuses",
     "termination_reason",
+    "failure",
 }
 _RUNTIME_METADATA_FIELDS = {
     "epoch",
@@ -451,7 +453,7 @@ def _checked_array(value: np.ndarray, expected: jax.Array, label: str) -> jax.Ar
 
 
 def _result_metadata(result: RunResult) -> dict:
-    """Persist numerical evidence, not run-local failure provenance."""
+    """Persist numerical evidence and the optional terminal diagnostic."""
     metadata = {name: getattr(result, name) for name in _RESULT_FIELDS}
     for name in ("message_deltas", "free_energies", "mu3_ess", "mu3_log_normalizers"):
         metadata[name] = list(metadata[name])
@@ -460,6 +462,7 @@ def _result_metadata(result: RunResult) -> dict:
         "inner_status": result.inner_status.value,
         "mu3_statuses": [status.value for status in result.mu3_statuses],
         "termination_reason": result.termination_reason.value,
+        "failure": asdict(result.failure) if result.failure is not None else None,
     }
     return metadata
 
@@ -467,7 +470,8 @@ def _result_metadata(result: RunResult) -> dict:
 def _load_result(state: State, metadata: dict) -> RunResult:
     if not isinstance(metadata, dict):
         raise ValueError("functional checkpoint result metadata must be an object")
-    if set(metadata) != _RESULT_METADATA_FIELDS:
+    # Older caches omit the diagnostic. All other fields remain mandatory.
+    if set(metadata) | {"failure"} != _RESULT_METADATA_FIELDS:
         raise KeyError(
             "functional checkpoint result metadata has unknown or missing fields"
         )
@@ -492,9 +496,11 @@ def _load_result(state: State, metadata: dict) -> RunResult:
     values = {name: metadata[name] for name in _RESULT_FIELDS}
     for name in ("message_deltas", "free_energies", "mu3_ess", "mu3_log_normalizers"):
         values[name] = tuple(values[name])
+    status = RunStatus(metadata["status"])
     return RunResult(
         state=state,
-        status=RunStatus(metadata["status"]),
+        status=status,
+        failure=restore_diagnostic(metadata.get("failure"), status),
         inner_status=RunStatus(metadata["inner_status"]),
         mu3_statuses=tuple(RunStatus(value) for value in metadata["mu3_statuses"]),
         termination_reason=OuterTerminationReason(metadata["termination_reason"]),

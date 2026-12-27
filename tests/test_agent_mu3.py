@@ -123,9 +123,10 @@ def assert_result_exact(actual: RunResult, expected: RunResult) -> None:
 
 
 def assert_restored_result(actual: RunResult, expected: RunResult) -> None:
-    """Check every persisted field; run-local provenance is intentionally absent."""
-    assert actual.failure is None
-    assert_result_exact(actual, replace(expected, failure=None))
+    """Restoring a cached run preserves both provenance and compilation counts."""
+    assert actual.failure == expected.failure
+    assert actual.solver_compilations == expected.solver_compilations
+    assert_result_exact(actual, expected)
 
 
 def checkpoint_arrays(path) -> dict[str, np.ndarray]:
@@ -536,6 +537,64 @@ def test_functional_checkpoint_runtime_schema_corruption_is_atomic(
     assert_used_agent_unchanged(target, snapshot)
 
 
+def test_legacy_result_keeps_failure_unspecified(tmp_path):
+    source = make_agent(n_sweeps=0)
+    with pytest.raises(InferenceError) as exhausted:
+        source.act()
+    path = tmp_path / "legacy.npz"
+    source.checkpoint(path)
+    arrays = checkpoint_arrays(path)
+    metadata = json.loads(str(arrays["mu3:metadata"]))
+    assert metadata["result"].pop("failure")["reason"] == "outer_iteration_budget"
+    arrays["mu3:metadata"] = np.asarray(json.dumps(metadata))
+    write_checkpoint(path, arrays)
+
+    restored = make_agent(n_sweeps=0, key=jax.random.PRNGKey(11))
+    restored.restore(path)
+    with pytest.raises(InferenceError) as replayed:
+        restored.act()
+    assert_restored_result(replayed.value.result, replace(exhausted.value.result, failure=None))
+    np.testing.assert_array_equal(restored.planning_key_cursor, source.planning_key_cursor)
+    assert restored.planning_epoch == source.planning_epoch
+
+
+def test_invalid_result_diagnostic_is_atomic(tmp_path):
+    source = make_agent()
+    source.act()
+    path = tmp_path / "failed.npz"
+    source.checkpoint(path)
+    arrays = checkpoint_arrays(path)
+    metadata = json.loads(str(arrays["mu3:metadata"]))
+    result = metadata["result"]
+    assert result["failure"] is None
+    diagnostic = dict(reason="iteration_budget", factor=None, phase="outer", iteration=0)
+
+    target = make_agent()
+    target.observe(target.act(), 1)
+    target.act()
+    snapshot = used_agent_snapshot(target)
+    result["failure"] = diagnostic
+    arrays["mu3:metadata"] = np.asarray(json.dumps(metadata))
+    write_checkpoint(path, arrays)
+    with pytest.raises(ValueError, match="diagnostic"):
+        target.restore(path)
+    assert_used_agent_unchanged(target, snapshot)
+
+    result["status"] = RunStatus.BUDGET_EXHAUSTED.value
+    for malformed in (
+        [], {}, dict(diagnostic, extra=0), dict(diagnostic, reason=""),
+        dict(diagnostic, reason=1), dict(diagnostic, phase=""), dict(diagnostic, phase=[]),
+        dict(diagnostic, factor=False), dict(diagnostic, iteration=-1),
+        dict(diagnostic, iteration=True), dict(diagnostic, iteration=0.5),
+    ):
+        result["failure"] = malformed
+        arrays["mu3:metadata"] = np.asarray(json.dumps(metadata))
+        write_checkpoint(path, arrays)
+        with pytest.raises(ValueError, match="diagnostic"):
+            target.restore(path)
+        assert_used_agent_unchanged(target, snapshot)
+
+
 def test_functional_checkpoint_cannot_promote_exhaustion_to_convergence(tmp_path):
     source = make_agent(n_sweeps=0)
     with pytest.raises(InferenceError) as exhausted:
@@ -630,20 +689,27 @@ def test_weight_collapse_diverges_and_never_executes_an_action():
     assert next(iter(agent.planning_diagnostics.values()))["status"] == "diverged"
 
 
-def test_weight_collapse_checkpoint_replays_and_advances_exactly(tmp_path):
-    source = make_weight_collapse_agent()
-    with pytest.raises(InferenceError) as collapsed:
+@pytest.mark.parametrize("factory,reason", [
+    (make_weight_collapse_agent, "functional_divergence"),
+    (functools.partial(make_agent, samples=32, min_ess=1.), "functional_budget"),
+    (functools.partial(make_agent, n_sweeps=0), "outer_iteration_budget"),
+])
+def test_failed_checkpoint_replays_and_advances_exactly(tmp_path, factory, reason):
+    source = factory()
+    with pytest.raises(InferenceError) as failed:
         source.act()
-    source_result = collapsed.value.result
-    assert source_result.status is RunStatus.DIVERGED
-    assert source_result.mu3_statuses == (RunStatus.DIVERGED,)
-    assert source_result.mu3_ess == (0.0,)
+    source_result = failed.value.result
+    assert source_result.failure.reason == reason
+    if reason == "functional_divergence":
+        assert source_result.status is RunStatus.DIVERGED
+        assert source_result.mu3_statuses == (RunStatus.DIVERGED,)
+        assert source_result.mu3_ess == (0.0,)
     source_key = np.asarray(source.planning_key_cursor).copy()
     source_epoch = source.planning_epoch
-    path = tmp_path / "functional-weight-collapse.npz"
+    path = tmp_path / "functional-failure.npz"
     source.checkpoint(path)
 
-    restored = make_weight_collapse_agent(key=jax.random.PRNGKey(999))
+    restored = factory(key=jax.random.PRNGKey(999))
     restored.restore(path)
     assert_restored_result(restored.last_plan_result, source_result)
     np.testing.assert_array_equal(restored.planning_key_cursor, source_key)
