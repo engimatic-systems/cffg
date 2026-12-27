@@ -74,6 +74,7 @@ def unpack(total, blocks):
     return FreeEnergyBreakdown(float(total), tuple(entries))
 
 
-def infeasible():
-    proof = EnergyEntry("support", "empty_exact_support", float("inf"), MappingProxyType({}))
-    return FreeEnergyBreakdown(float("inf"), (proof,))
+def empty_support(*, variational):
+    reason = "empty_variational_support" if variational else "empty_exact_support"
+    entry = EnergyEntry("support", reason, float("inf"), MappingProxyType({}))
+    return FreeEnergyBreakdown(float("inf"), (entry,))

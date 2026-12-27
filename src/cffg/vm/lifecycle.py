@@ -175,6 +175,17 @@ class StateLifecycle:
             rows[self.arena.message_indices(e.slot1, e.card)] = initial
         return jnp.asarray(rows)
 
+    def evidence_only(self, state: State) -> State:
+        """Retain DATA and commitments, discarding inferred categorical support."""
+        messages = np.asarray(self.uniform_messages()).astype(state.messages.dtype)
+        source = np.asarray(state.messages)
+        for segment in self.categorical_segments.values():
+            rows = slice(segment.start, segment.stop)
+            messages[rows] = source[rows]
+        mask = np.asarray(state.clamp_mask)
+        messages[mask] = np.where(np.asarray(state.clamp_evidence)[mask], 0., NEG)
+        return _replace(state, messages=jnp.asarray(messages))
+
     def bind_data(self, state: State, observations: dict) -> State:
         """Validate the partial host update, then scatter just its named observations."""
         writes = _ObservationWrites()

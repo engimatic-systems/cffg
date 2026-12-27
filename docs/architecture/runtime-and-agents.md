@@ -38,7 +38,7 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
 ### Convergence, Exact Support, D7 Chart, and Stochastic `mu3`
 
 - **Falsifiable `RunResult` statuses**: Distinguishes `converged`, `budget_exhausted`,
-  `diverged`, and `infeasible` (`tests/test_runtime_status.py`,
+  `diverged`, `variational_collapse`, `unsupported` and `infeasible` (`tests/test_runtime_status.py`,
   `tests/test_engine_contracts.py`, `tests/test_run_strategies.py`). Mixed-GFE results
   expose outer residual/merit, merit-gradient norm, trust radius, step/Krylov/compile
   counts, and `OuterTerminationReason` (merit guides step acceptance only and never enters
@@ -62,6 +62,11 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
   is tested by intersecting binary masks against the exact `NEG` sentinel in log
   space—never by `exp()` (which underflows near $-745$) or magnitude thresholds. Dirichlet
   rollover nudges accidental float-cast collisions with `NEG` by 1 ULP toward zero.
+- **Mean-field support** — A fractional average of log zeros can empty a belief
+  despite a finite assignment. When a VMP group is present, the finalizer
+  checks for a contradiction using vacuous messages plus DATA and commitments.
+  A failed trajectory without this proof gets `variational_collapse`. Both
+  cases retain infinite FE, with distinct support entries in `fe_breakdown`.
 - **Discrete decimation**: Two Boolean commitment masks aligned to `State.messages` persist
   across scheduled writes, `lax.scan` chains, and batched retries (rebinding an observed
   equality hub clears stale inferences and reapplies commitments, and adaptive hybrid

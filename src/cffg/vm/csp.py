@@ -313,7 +313,7 @@ def decimate(engine, state, *, max_rounds=None, max_nodes=None, backtrack=False,
     if (arena.n_gslots or arena.n_efslots or arena.dirichlet_groups
             or arena.gfe_groups or arena.gfe_tm_groups):
         raise ValueError("decimation requires an ordinary discrete model")
-    mean_field = any(group.mode == "vmp" for group in arena.groups)
+    mean_field = engine._has_mean_field
     mask = np.asarray(state.clamp_mask)
     initial = {
         name: int(np.argmax(np.asarray(state.clamp_evidence)[engine.arena.message_indices(e.slot0, e.card)]))
@@ -327,15 +327,7 @@ def decimate(engine, state, *, max_rounds=None, max_nodes=None, backtrack=False,
     if not state_is_finite(state):
         return DecimationResult(DecimationStatus.SEARCH_FAILED, state, None, 0, "nonfinite state")
 
-    # Never use zero support left by a previous run as original evidence.
-    # Start propagation from vacuous messages plus only DATA and commitments.
-    messages = np.asarray(engine._uniform_messages()).astype(state.messages.dtype)
-    source = np.asarray(state.messages)
-    for port, slot in arena.data_slots.items():
-        indices = arena.message_indices(slot, edges[arena.ports[port].variable].card)
-        messages[indices] = source[indices]
-    messages[mask] = np.where(np.asarray(state.clamp_evidence)[mask], 0., NEG)
-    root = _replace(state, messages=jnp.asarray(messages))
+    root = engine._state_lifecycle.evidence_only(state)
     visited = 0
     incomplete = None
     pending = [(root, initial)]
@@ -367,7 +359,8 @@ def decimate(engine, state, *, max_rounds=None, max_nodes=None, backtrack=False,
         if len(choices) - len(initial) >= depth:
             incomplete = "depth limit"
             continue
-        ranked = current if outcome.status is RunStatus.INFEASIBLE else outcome.state
+        ranked = (current if outcome.status in (RunStatus.INFEASIBLE, RunStatus.VARIATIONAL_COLLAPSE)
+                  else outcome.state)
         marginals = engine.marginals(ranked)
         free = [name for name in edges if name not in choices]
         name = min(free, key=lambda k: _entropy(marginals[k]))

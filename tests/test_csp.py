@@ -581,8 +581,11 @@ def test_clamp_does_not_override_rebound_data():
 
 @pytest.mark.parametrize("schedule", ["auto", "flood"])
 def test_mean_field_is_not_an_infeasibility_proof(schedule):
+    from test_compiled_iteration import host
+
     from cffg.core import ConstraintKind, ConstraintSpec
     from cffg.models.factored import _Graph
+    from cffg.vm.estimate import estimate
 
     graph = _Graph("two anti-diagonal likelihoods")
     for name in ("x", "y"):
@@ -598,6 +601,21 @@ def test_mean_field_is_not_an_infeasibility_proof(schedule):
     state = engine.init_state()
     witness = {name: int(name.startswith("y")) for name in template.variables}
     assert engine.score_assignment(state, witness).energy == pytest.approx(-np.log(.09))
+    collapsed = engine.run(state, 10, tol=1e-6)
+    assert collapsed.status is RunStatus.VARIATIONAL_COLLAPSE
+    reference = engine._finalize_messages(host(engine, state, 10, tol=1e-6))
+    assert (reference.status, reference.failure) == (collapsed.status, collapsed.failure)
+    assert collapsed.failure.reason == "empty_variational_support"
+    assert collapsed.failure.iteration == collapsed.iterations > 0
+    assert np.isposinf(collapsed.free_energies[-1])
+    assert np.isposinf(engine.bfe(collapsed.state))
+    assert engine.fe_breakdown(collapsed.state).entries[0].owner_name == collapsed.failure.reason
+    if schedule == "flood":
+        timing = estimate(engine, state=state, sample_iters=10, batch_size=2)
+        assert timing.calibration_status is collapsed.status and timing.predict_seconds(2) is None
+    retry = engine.run(collapsed.state, 10)
+    assert retry.status is RunStatus.VARIATIONAL_COLLAPSE
+    assert retry.failure.iteration == 0 and retry.failure.phase == "initialization"
     limited = csp.decimate(engine, state, backtrack=True, max_nodes=1)
     assert limited.status is csp.DecimationStatus.SEARCH_FAILED and limited.state is state
     result = csp.decimate(engine, state, backtrack=True)
@@ -607,6 +625,8 @@ def test_mean_field_is_not_an_infeasibility_proof(schedule):
     # A direct contradiction in the committed evidence is still a proof.
     for role in ("in", "out"):
         state = csp.clamp_edge(engine, state, edges["factor", "left", role], 0)
+    refused = engine.run(state, 10)
+    assert refused.status is RunStatus.INFEASIBLE and refused.failure.reason == "empty_support"
     impossible = csp.decimate(engine, state, backtrack=True, max_nodes=1)
     assert impossible.status is csp.DecimationStatus.INFEASIBLE_PROVEN
 

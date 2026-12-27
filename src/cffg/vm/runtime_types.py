@@ -47,6 +47,7 @@ class OuterTerminationReason(str, Enum):
     INNER_FAILURE = "inner_failure"
     NONFINITE_EVALUATION = "nonfinite_evaluation"
     INFEASIBLE = "infeasible"
+    VARIATIONAL_COLLAPSE = "variational_collapse"
     SUPPORT_RESTART_EXHAUSTED = "support_restart_exhausted"
     STAGNATION = "stagnation"
     TRUST_REGION_COLLAPSED = "trust_region_collapsed"
@@ -81,6 +82,7 @@ class RunStatus(str, Enum):
     BUDGET_EXHAUSTED = "budget_exhausted"
     DIVERGED = "diverged"
     INFEASIBLE = "infeasible"
+    VARIATIONAL_COLLAPSE = "variational_collapse"
     UNSUPPORTED = "unsupported"
 
 
