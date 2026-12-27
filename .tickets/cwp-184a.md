@@ -1,6 +1,6 @@
 ---
 id: cwp-184a
-status: open
+status: in_progress
 deps: []
 links: [cap-d9ci, cap-sflr, cwp-a33l]
 created: 2026-12-23T20:50:50Z
@@ -44,3 +44,9 @@ their evidence into one model without writing inference code.
   into a minimal reproducer ticket.
 - Runtime numerical or status invariant (`AGENTS.md` standing contract;
   current/legacy state schema N/A). No Aelfrice dependency.
+
+## Notes
+
+**2026-12-27T09:27:33Z**
+
+Pre-code design check — Runtime numerical or status invariant. Zero src/cffg LOC. Qualify existing scoped, merge, compose and fan_out with actual Engine and Colony members. Compare independent terms and exact star elimination against every signed factor and interior correction, accounting for added neutral link and equality owners. Reuse public FE readouts, status and run_tick rollback, no component API or inference code in the caller. Any missing engine guarantee gets a separate minimal reproducer. Test host/JIT, auto/flood, explicit singles and vmap, 2/32/128, f32/f64, exact zeros, missing and contradictory DATA, order and scoped replay. No schema change or legacy reader. Record compile cost and array storage. Next proof can reuse the test graph under cwp-ploz.
