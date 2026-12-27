@@ -173,7 +173,38 @@ successes use $E[\theta^2]$. The mixture gives $7/15$ and the projection
 $551/1200$, an error of $-3/400$. The variance shortfall is also $3/400$.
 This error is separate from any truncation at the evidence cutoff.
 
+### 6. Realized learning
+
+On each accepted tick contract the current joint backwards through at most
+$L$ (`credit_lag`) earlier fast steps and intervening slow rollovers. In row order
+$(r,j,i)$ a fast reverse multiplies $q(r,j)$ and sums $j$ to yield the previous
+joint. A slow reverse in order $(i,s,r)$ multiplies $q(s,i)$ and sums $s$.
+These are the adjoints of section 4's transports, so the cutoff estimates coincide
+by associativity. Storage is $O((1+L)RX(X+R))$ for $R$ regimes and $X$ fast
+states, plus tables and constant-size counters. Keep finalized bridges only
+until no older pending event needs them.
+
+For a pending event, at a reading compute the section 4 score on each column.
+Accept columns whose largest absolute score exceeds $64\epsilon$ times
+their posterior source mass to reject cancellation at the execution dtype.
+At the first qualifying cutoff, project only these columns as fractional
+counts and finalize this event. The other columns contribute zero. A deterministic
+column can have a path statistic without a parameter update. With no such
+cutoff censor at $s+L$. This conservative numerical test can omit signals at
+the scale of rounding. A sensor is scored on its own observation tick only.
+
+Version $\lfloor(s-1)/P\rfloor$ freezes the period's normalized Dirichlet
+means, including the outgoing slow kernel, for thickness $P$. Newly committed
+counts affect the next period's kernels. The carried joint and stored reverses
+keep their actual generating versions. The mean is the posterior predictive
+law for one draw under the projected counts. Exponentiating expected logs
+would generally give subnormalized transitions and spuriously change odds
+on missing data. This is a plug-in filter with exact conditional path statistics
+under those kernels, subject to the separate projection error in section 5.
+
 ## Scope & Executable Anchors
+
+- `tests/test_two_rate_credit.py` compares applied moves, pending slow transitions, signed period scores and both schedules of a joint unrolling at the same cutoffs. It also tests mid-period restore and sibling failure.
 
 - **Hostile-input invariants:** Regimes with zero prior or zero emission likelihood retain exact zero posterior mass without `0 * (-inf)` NaNs; long periods with tiny emission likelihoods remain underflow-safe via log-space $\log L_{r,t}$ accumulation.
 - **Executable verification:**

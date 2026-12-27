@@ -74,7 +74,7 @@ An informative link must explain a change in a distant decision.
 | `cap-toqt` defines a logical tick | `cap-ttwq` schedules components, then `cap-t93p` holds commands | Capture and delivery, applied input, ownership, phase, retry and expiry |
 | Shared cursor `cap-toqt` | ✅ `cwp-723z` [rolling recovery](architecture/runtime-and-agents.md#receding-horizon-rollingagent-cffgagentsagent) | `RollingAgent` dispatches on bundle specs, cancels unexecuted proposals and resumes locked feedback. `cwp-e76h` freezes `Hierarchy` as D16 oracle after `cff-03s5` |
 | ✅ `cwp-184a` [independence and coupling](../notes/benchmarks/schedules-and-colony.md#4-composed-binary-sensors) | ✅ `cwp-ploz` [held decision comparison](../notes/benchmarks/schedules-and-colony.md#5-held-decisions-across-components) | Evidence, failure scope, delay, cost and restart in both topologies |
-| ✅ `cwp-sn63` [delayed credit](derivations/D16-two-timescale-filtering.md#4-bounded-conditional-statistics) | `cap-fffn` adds learning to the tick | A forecast alone cannot train the next regime. Check the joint after evidence. |
+| ✅ `cwp-sn63` [delayed credit](derivations/D16-two-timescale-filtering.md#4-bounded-conditional-statistics) | ✅ `cap-fffn` freezes period kernels and commits earned statistics | A forecast alone cannot train the next regime. Check the joint after evidence. |
 | `cwp-tw3w` derives live categorical preferences | `cff-03s5` couples them to the learner | Reveal a cue, reverse a choice, verify every term against unrolling |
 | `cap-hn8q` publishes exact history fixtures and a prototype | `cap-wy3h` reviews separate FGBench `FGB-r3ai` evidence | Replicated benefit at matched cost, with tail and memory bounds |
 
