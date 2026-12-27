@@ -30,6 +30,31 @@ For mixed continuous + categorical object banks outside a factor graph, `cffg.ke
 
 ---
 
+### Scheduling an observation and a parameter
+
+Give a filter with a `reading` port and a learnable `emission` its clock before compiling.
+This model admits a sample every tick and publishes the updated emission parameters on even ticks.
+
+```python
+from cffg.core import ClockSpec, Component, EventSource, Rate
+
+clock = ClockSpec(
+    sources=(EventSource("sensor", port="reading"),),
+    components=(
+        Component("filter", sources=("sensor",)),
+        Component("update", learn=Rate(2), parameters=("emission",)),
+    ),
+)
+```
+
+Call `engine.run_tick(state, cursor, n_iters, events=packets, learner=learner)`.
+Keep `step.state`, `step.cursor` and `step.learner` together on success.
+The signed ledger belongs to `step.result.state` under the parameters used in that solve.
+
+Check `step.phases` for due work and `step.commands` for retained choices.
+An idle boundary or exact retry has `step.result is None`.
+The [phase contract](../architecture/time.md#component-phases) explains holds and simultaneous input.
+
 ## 2. Point Training, Hypothesis Banks & Parameter Particles
 
 | Parameter Workflow | Entry Point | Best Fit |

@@ -110,7 +110,8 @@ class GaussianBindings:
     """Validate one native filtering layout and adapt its logical feedback."""
 
     def __init__(self, bindings, plan, filt, ports, *, dtype, rules):
-        from cffg.agents._rolling_bindings import _authored_labels, observation_sources
+        from cffg.agents._rolling_bindings import _authored_labels
+        from cffg.vm.ticks import observation_sources
 
         if (not isinstance(bindings, Mapping)
                 or any(not isinstance(name, str) or not name for name in bindings)):
@@ -134,7 +135,8 @@ class GaussianBindings:
 
         self.ranges = range_ports(filt)
         self.ports = ports
-        self.sources = {port: observation_sources(filt, port) for port in inputs}
+        owners = observation_sources(filt)
+        self.sources = {port: owners[port] for port in inputs}
         self.dtype = dtype
         horizons = {len(item.edges) for item in self._fields.values() if item.edges}
         if len(horizons) > 1:

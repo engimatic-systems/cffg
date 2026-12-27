@@ -327,6 +327,8 @@ class GaussianRollingAgent(RollingClock):
         self._lock = RLock()
         self._start_clock({p: self._bindings.primary_name(p) if self._bindings else p for p in ports},
                           self._f.selector_port if self._hybrid else self._control_port)
+        if self._regime is not None and self._clock and self._clock.parameters:
+            raise ValueError("hidden regimes require immediate online learning")
         self._pending = None
         self._moments, self._applied = self._initial, None
 
@@ -521,6 +523,11 @@ class GaussianRollingAgent(RollingClock):
             dim = self.plan.arena.gauss_data[port][1]
             data[port] = _reading(value, dim, self._dtype, port, is_range=port in self._preview_ranges)
         key = array_digest({p: np.empty(0, self._dtype) if v is None else v for p, v in data.items()})
+        if self._pending is None and not self.decision_due:
+            self._pending = _Pending(key, GaussianDecision(
+                self.tick, _copy(self._applied), None, held=True, planner=self.planner,
+                approximation=self.approximation, solver_dispatch=self._dispatch(),
+            ))
         if self._pending is None:
             if self._bindings is not None:
                 self.plan = self._planning_engine(self._progress)
@@ -551,7 +558,7 @@ class GaussianRollingAgent(RollingClock):
                                     (tick != self.tick or self._pending is None)):
             raise ValueError("feedback requires the outstanding decision tick")
         request = self._pending.decision.command if self._pending else None
-        cursor, applied, observation = self._stage_feedback(
+        cursor, applied, observation, phases = self._stage_feedback(
             applied, observation, observations, events, request
         )
         if cursor is None and tick == self.tick - 1:
@@ -608,12 +615,11 @@ class GaussianRollingAgent(RollingClock):
             energy = float(result.free_energies[-1])
             moments = _moments(*self.filter.gaussian_marginal(result.state, self._f.posterior),
                                self._dim, self._dtype)
-        if self._regime is None and observed and self.learnables.plans:
-            # The learner commits all posterior owners together after validation.
-            if missing_sources:
-                self.learnables.accumulate(self.filter, result, exclude_sources=missing_sources)
-            else:
-                self.learnables.accumulate(self.filter, result)
+        if self._regime is None and self.learnables.plans:
+            names = None if observed else ()
+            cursor = self._learn(cursor, phases, result, only=names, excluded=missing_sources)
+            if progress is not None:
+                progress = progress.at_boundary(cursor)
         self.filter_energy = energy
         self._moments, self._applied, self._pending = moments, applied, None
         self._progress = progress

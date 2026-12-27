@@ -10,26 +10,11 @@ from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 import json
 import math
-from operator import index
+from functools import cached_property
 
-
-def count(value, label="tick"):
-    """A portable nonnegative signed 64-bit count, excluding booleans."""
-    if isinstance(value, bool) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
-        raise ValueError(f"invalid {label}")
-    try:
-        value = index(value)
-    except TypeError as exc:
-        raise ValueError(f"invalid {label}") from exc
-    if not 0 <= value < 2**63:
-        raise ValueError(f"invalid {label}")
-    return value
-
-
-def _name(value):
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError("expected a nonempty clock identifier")
-    return value
+from cffg.core.phases import (
+    Component, PhaseState, Phases, components_in_order, count, identifier as _name, ordered, schedule,
+)
 
 
 def _value(value):
@@ -81,6 +66,7 @@ class ClockSpec:
 
     sources: tuple[EventSource, ...] = ()
     action_port: str | None = None
+    components: tuple[Component, ...] = ()
 
     def __post_init__(self):
         if self.action_port is not None:
@@ -100,19 +86,17 @@ class ClockSpec:
                 if owner is None or owner.port is None:
                     raise ValueError("a copy must name an independent evidence source")
                 deps.add(owner.name)
-            if not deps <= names.keys():
-                raise ValueError("unknown source predecessor")
             pending[s.name] = deps
-        # Equal-phase deliveries form a set. Sorting affects only serialization.
-        order = []
-        while pending:
-            ready = sorted(name for name, deps in pending.items() if not deps & pending.keys())
-            if not ready:
-                raise ValueError("same-tick causal cycle between sources")
-            for name in ready:
-                order.append(names[name])
-                del pending[name]
-        object.__setattr__(self, "sources", tuple(order))
+        object.__setattr__(self, "sources", ordered(names, pending))
+        object.__setattr__(self, "components", components_in_order(self.components, self.sources))
+
+    @cached_property
+    def identity(self):
+        return _digest(self.document())
+
+    @property
+    def parameters(self):
+        return tuple(n for c in self.components for n in c.parameters)
 
     @property
     def ports(self):
@@ -121,22 +105,32 @@ class ClockSpec:
     def scoped(self, scope):
         return replace(self, sources=tuple(replace(s, port=scope(s.port)) if s.port else s
                                           for s in self.sources),
-                       action_port=scope(self.action_port) if self.action_port else None)
+                       action_port=scope(self.action_port) if self.action_port else None,
+                       components=tuple(c.scoped(scope) for c in self.components))
 
     def document(self):
-        return {"version": 1, "action_port": self.action_port,
+        data = {"version": 1, "action_port": self.action_port,
                 "sources": [dict(asdict(s), after=list(s.after)) for s in self.sources]}
+        if self.components:
+            data.update(version=2, components=[c.document() for c in self.components])
+        return data
 
     @classmethod
     def from_document(cls, data):
-        if (not isinstance(data, dict) or set(data) != {"version", "action_port", "sources"}
-                or type(data["version"]) is not int or data["version"] != 1
-                or not isinstance(data["sources"], list)):
+        if not isinstance(data, dict) or type(data.get("version")) is not int:
+            raise ValueError("invalid clock declaration")
+        keys = {"version", "action_port", "sources"}
+        if data["version"] == 2:
+            keys.add("components")
+            if not isinstance(data.get("components"), list) or not data["components"]:
+                raise ValueError("invalid component declaration")
+        if data["version"] not in (1, 2) or set(data) != keys or not isinstance(data["sources"], list):
             raise ValueError("invalid clock declaration")
         try:
-            return cls(tuple(EventSource(**s) for s in data["sources"]), data["action_port"])
-        except TypeError as exc:
-            raise ValueError("invalid clock source") from exc
+            return cls(tuple(EventSource(**s) for s in data["sources"]), data["action_port"],
+                       tuple(Component.from_document(c) for c in data.get("components", ())))
+        except (TypeError, KeyError) as exc:
+            raise ValueError("invalid clock source or component") from exc
 
 
 @dataclass(frozen=True, order=True)
@@ -204,6 +198,7 @@ class Delivery:
     events: tuple[Event, ...]
     repeated: tuple[EventId, ...]
     elapsed: int
+    phases: Phases = Phases()
 
     @property
     def retry(self):
@@ -220,6 +215,7 @@ class TickCursor:
     receipts: tuple[_Receipt, ...] = ()
     execution: Execution | None = None
     clock_id: str | None = None
+    phase: PhaseState = PhaseState()
 
     def __post_init__(self):
         for key in ("tick", "episode_tick", "episode"):
@@ -234,7 +230,20 @@ class TickCursor:
             raise ValueError("invalid execution")
 
     def reset(self):
-        return TickCursor(self.tick, 0, self.episode + 1, clock_id=self.clock_id)
+        if self.phase.buffered:
+            raise ValueError("consume pending input before resetting the clock")
+        return TickCursor(self.tick, 0, self.episode + 1, clock_id=self.clock_id,
+                          phase=PhaseState(deferred=self.phase.deferred))
+
+    def can_renew(self, clock, name=None):
+        """At the left boundary, an initial decision or an interrupt is always due."""
+        if clock is None:
+            return True
+        candidates = [c for c in clock.components if c.renew and (name is None or c.name == name)]
+        if (name is not None and not candidates) or len(candidates) > 1:
+            raise ValueError("select one declared decision component")
+        return (not candidates or self.episode_tick == 0 or self.phase.interrupted
+                or candidates[0].renew.due(self.tick))
 
     def advance(self, elapsed=1):
         elapsed = count(elapsed, "elapsed")
@@ -244,7 +253,7 @@ class TickCursor:
         """Validate one simultaneous delivery without mutating state or consuming keys."""
         if not isinstance(clock, ClockSpec):
             raise ValueError("events require a declared clock")
-        identity = _digest(clock.document())
+        identity = clock.identity
         if self.clock_id is not None and self.clock_id != identity:
             raise ValueError("cursor belongs to a different clock")
         elapsed = count(elapsed, "elapsed")
@@ -302,17 +311,22 @@ class TickCursor:
             raise ValueError(f"undeclared event sources {sorted(batch)}")
         if repeats and not fresh:
             return Delivery(self, {}, (), tuple(repeats), 0)
+        phases, phase = schedule(clock, self.phase, self.tick + elapsed, elapsed, fresh, writes)
         if clock.action_port and execution is not None:
             writes[clock.action_port] = execution.primitive
-        cursor = replace(self.advance(elapsed), clock_id=identity, receipts=tuple(sorted(history.values(), key=lambda r: r.id)),
+        cursor = replace(self.advance(elapsed), clock_id=identity, phase=phase, receipts=tuple(sorted(history.values(), key=lambda r: r.id)),
                          execution=execution if elapsed else self.execution)
-        return Delivery(cursor, writes, tuple(fresh), tuple(repeats), elapsed)
+        return Delivery(cursor, writes, tuple(fresh), tuple(repeats), elapsed, phases)
 
     def checkpoint(self, clock):
-        identity = _digest(clock.document())
+        identity = clock.identity
         if self.clock_id not in (None, identity):
             raise ValueError("cursor belongs to a different clock")
         data = dict(version=1, clock=identity, **asdict(self))
+        if self.phase == PhaseState():
+            del data["phase"]
+        else:
+            data["version"] = 2
         return dict(data, sha256=_digest(data))
 
     @classmethod
@@ -321,12 +335,19 @@ class TickCursor:
         try:
             data = dict(checkpoint)
             checksum = data.pop("sha256")
-            if (_digest(data) != checksum or data.pop("clock") != _digest(clock.document())
-                    or type(data["version"]) is not int or data.pop("version") != 1):
+            if (_digest(data) != checksum or data.pop("clock") != clock.identity
+                    or type(data["version"]) is not int or data["version"] not in (1, 2)):
                 raise ValueError("clock checkpoint identity or digest mismatch")
+            phase = PhaseState()
+            if data.pop("version") == 2:
+                carry = data.pop("phase")
+                if set(carry) != set(PhaseState.__annotations__):
+                    raise ValueError("invalid phase fields")
+                phase = PhaseState(**{name: _value(value) for name, value in carry.items()})
+                phase.validate(clock.components)
             if set(data) != {"tick", "episode_tick", "episode", "execution", "receipts", "clock_id"}:
                 raise ValueError("invalid clock checkpoint fields")
-            if data["clock_id"] not in (None, _digest(clock.document())) or (
+            if data["clock_id"] not in (None, clock.identity) or (
                     data["clock_id"] is None and data["receipts"]):
                 raise ValueError("incompatible clock identity")
             sources = {s.name: s for s in clock.sources}
@@ -348,7 +369,7 @@ class TickCursor:
                     raise ValueError("invalid clock checkpoint receipt")
                 receipts.append(receipt)
             execution = data.pop("execution")
-            return cls(**data, receipts=tuple(receipts),
+            return cls(**data, phase=phase, receipts=tuple(receipts),
                        execution=Execution(**execution) if execution is not None else None)
         except (KeyError, TypeError, AttributeError) as exc:
             raise ValueError("invalid clock checkpoint") from exc

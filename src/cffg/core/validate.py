@@ -64,8 +64,16 @@ def _check_clock(t: Template) -> list[str]:
         return []
     if not isinstance(t.clock, ClockSpec):
         return ["clock must be a ClockSpec"]
-    return [f"clock requires a DATA port {name!r}" for name in t.clock.ports
-            if _fragment_port(t, name)[0] != PortRole.DATA]
+    problems = [f"clock requires a DATA port {name!r}" for name in t.clock.ports
+                if _fragment_port(t, name)[0] != PortRole.DATA]
+    for c in t.clock.components:
+        for name in (*c.outputs, *((c.command,) if c.command else ())):
+            if name not in t.variables or not t.variables[name].cardinality:
+                problems.append(f"component {c.name!r} expects a categorical edge {name!r}")
+        for name in c.parameters:
+            if name not in t.learnables:
+                problems.append(f"component {c.name!r} names unknown learnable {name!r}")
+    return problems
 
 
 def _check_factors(t: Template) -> list[str]:

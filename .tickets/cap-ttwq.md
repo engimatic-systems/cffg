@@ -1,6 +1,6 @@
 ---
 id: cap-ttwq
-status: open
+status: in_progress
 deps: [cap-toqt]
 links: []
 created: 2026-12-23T20:09:47Z
@@ -59,3 +59,8 @@ or selecting an inference kernel.
 **2026-12-23T20:59:51Z**
 
 Which hybrid-aif idea transfers? At 1ec05fb8, composition/runner.py holds a slow task wholesale. Reuse the separation of static topology, dynamic parameters and external carry. A skipped slow decision must still allow new evidence and an interrupt. High confidence in the behavioral distinction. Check the tick-eight override on both topologies.
+
+**2026-12-27T08:39:18Z**
+
+Pre-code design check — New IR field / Runtime numerical or status invariant. Extend ClockSpec and TickCursor with periodic phases, buffered input ownership and held output state. Engine.run_tick binds only due work, coalesces coupled inference in the existing solver and publishes readouts and pooled learning once. Reuse this transition for rolling holds and the D16 period boundary. No alternative numerical scheduler or parallel world runtime.
+Probes — vm/schedule_program._restricted_sweep cannot certify arbitrary subsets. Keep coupled likelihood and signed FE owners in one solve, skip wholly idle solves. vm/learn.accumulate pools sources per posterior and agents/colony.accumulate demonstrates staged publication. Move reusable observation ownership below agents and retain deferred updates against frozen parameters. High confidence from the two source traces. Validate serialized and scoped declarations, both agent families, current/legacy recovery, auto/flood, host/JIT solves and independent vmap members. Check sparse zeros, vacuous, missing, repeated, interrupted, zero-time, dual-precision and scaled schedules.

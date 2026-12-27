@@ -5,6 +5,7 @@ Templates must be loadable, validatable, and editable on a machine with no
 accelerator stack. JAX enters at the compiler boundary (cffg.compile).
 """
 
+from cffg.core.phases import Component, Phases, Rate
 from cffg.core.clock import ClockSpec, Delivery, Event, EventId, EventSource, Execution, TickCursor
 from cffg.core.scoped_address import ScopedAddress
 from cffg.core.factor_axes import FactorAxisMap
@@ -51,6 +52,9 @@ from cffg.core.validate import ModelError, validate
 __all__ = [
     "FACTOR_TYPES",
     "ClockSpec",
+    "Component",
+    "Phases",
+    "Rate",
     "Delivery",
     "Event",
     "EventId",

@@ -11,11 +11,7 @@ from operator import index
 import numpy as np
 
 from cffg.core.ir import PortRole
-
-
-def observation_sources(template, port_name):
-    """Return observation-generating factors connected to DATA through equality wires."""
-    return _generating_sources(_incidence(template), template.ports[port_name].variable)
+from cffg.vm.ticks import observation_sources
 
 
 def _incidence(template):
@@ -24,21 +20,6 @@ def _incidence(template):
         for role, variable in factor.edges.items():
             adjacency[variable].append((factor, role))
     return adjacency
-
-
-def _generating_sources(adjacency, edge):
-    pending, seen, sources = [edge], set(), set()
-    while pending:
-        current = pending.pop()
-        if current in seen:
-            continue
-        seen.add(current)
-        for factor, role in adjacency[current]:
-            if factor.type == "equality":
-                pending.extend(factor.edges.values())
-            elif role == "out":
-                sources.add(factor.name)
-    return frozenset(sources)
 
 
 def _discrete(value, size, name):
@@ -90,13 +71,9 @@ class RollingBindings:
         self.host = set()
         action_port = filt.agent.action_port
         data_ports = {n: p for n, p in filt.ports.items() if p.role == PortRole.DATA}
-        incidence = _incidence(filt)
         plan_incidence = _incidence(plan)
-        self.sources = {
-            name: _generating_sources(incidence, port.variable)
-            for name, port in data_ports.items()
-            if name != action_port
-        }
+        self.sources = observation_sources(filt)
+        self.sources.pop(action_port, None)
         declarations = dict(declarations)
         authored = _authored_labels(rules) if rules else {}
         named_ports = {

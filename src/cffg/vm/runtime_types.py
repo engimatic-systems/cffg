@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 from enum import Enum
 
 import equinox as eqx
 import jax
 
 from cffg.core.clock import Event, TickCursor
+from cffg.core.phases import Phases
+
+if TYPE_CHECKING:
+    from cffg.vm.learn import Learnables
 
 
 @dataclass(frozen=True)
@@ -125,6 +130,14 @@ class TickResult:
     cursor: TickCursor
     events: tuple[Event, ...]
     result: RunResult | None
+    phases: Phases = Phases()
+    outputs: dict = field(default_factory=dict)
+    learner: Learnables | None = None
+
+    @property
+    def commands(self):
+        """Categorical MAP choices, including those held from a previous solve."""
+        return dict(self.cursor.phase.commands)
 
 
 @dataclass(frozen=True)
