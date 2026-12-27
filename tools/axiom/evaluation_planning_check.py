@@ -15,7 +15,7 @@ import numpy as np
 from axiom_models.axiom_observation import observe_scene
 from axiom_models.axiom_planning import SearchSettings, _candidates, refit
 from axiom_models.axiom_rollout import freeze_world, predict_scene
-from cffg.rollout_planning import sample_action_sequences
+from cffg.agents.rollout_planning import sample_action_sequences
 from evaluation_actor import Actor, _chunk, _context, _labels, _plan
 from evaluation_planning import cached_plan
 

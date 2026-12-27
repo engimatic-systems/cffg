@@ -9,7 +9,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg import mixed_learning as mixed
+from cffg.kernels import mixed_learning as mixed
 
 
 def trial(origin, dtype, n=1024):

@@ -7,15 +7,15 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.colony import Colony
+from cffg.agents.colony import Colony
 from cffg import Engine, compile_template, load_bundle, save_bundle
-from cffg import intervals as iv
+from cffg.kernels import intervals as iv
 from cffg.compiler import CompileError
 from cffg.core import BlobRef, FactorSpec, PortRole, PortSpec, Template, VariableSpec
 from cffg.core import PlateSpec, expand_plates
 from cffg.core.serialize import from_json, structure_hash, to_json
-from cffg.interval_plan import IntervalForest
-from cffg.runtime_types import RunStatus
+from cffg.compiler.interval_plan import IntervalForest
+from cffg.vm.runtime_types import RunStatus
 from test_neural_delta_derivation import Unit, interval_tree
 
 
@@ -160,7 +160,7 @@ def test_capacity_improper_and_zero_normalizers_are_distinct():
 
 
 def test_interval_lint_and_categorical_sensing(monkeypatch):
-    from cffg import compiler
+    from cffg.compiler import compile as compiler
     from cffg.core.model_lint import LintFinding
 
     def findings(template, arrays=None):

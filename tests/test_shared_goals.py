@@ -10,14 +10,14 @@ import pytest
 from jax.scipy.special import digamma, gammaln
 from test_goal_hyperprior import _arrays, _model
 
-from cffg.bundle import load_bundle, save_bundle
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import CompileError, compile_template
 from cffg.core import BlobRef, VariableSpec
 from cffg.core.serialize import from_json, structure_hash, to_json
-from cffg.engine import Engine, RunStatus
-from cffg.execution.synchronous import make_sweep
-from cffg.outer import OuterArrays, build_outer_chart, outer_chart_signature
-from cffg.schedule import _arena_signature
+from cffg.vm.engine import Engine, RunStatus
+from cffg.vm.execution.synchronous import make_sweep
+from cffg.vm.outer import OuterArrays, build_outer_chart, outer_chart_signature
+from cffg.vm.schedule import _arena_signature
 
 
 def mixed_goals(states=(2, 3), owners=None, observations=3):

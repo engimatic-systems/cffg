@@ -14,7 +14,7 @@ from cffg.core.equality_tree import dirichlet_trees
 from cffg.core.gaussian_agent import GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
 from cffg.core.ir import GAUSSIAN_INTERVAL_TYPES, AgentSpec, Template
 from cffg.core.plate_grid import PlateGrid
-from cffg.core.plates import _prefix, expand_plates
+from cffg.core.plates import plate_prefix, expand_plates
 
 
 # Ordered variable roles on each axis of a serialized blob (before compiler packing).
@@ -73,7 +73,7 @@ def remap_gaussian_coordinates(template, names, order):
         plates = {}
         for name, plate in t.plates.items():
             # All copies of a compact variable share one coordinate convention.
-            copy = prefix + _prefix(name, (0,) * len(plate.dims)) + "/"
+            copy = prefix + plate_prefix(name, (0,) * len(plate.dims)) + "/"
             plates[name] = replace(plate, fragment=remap(plate.fragment, copy))
         return replace(t, factors=factors, plates=plates)
 
@@ -237,7 +237,7 @@ class FactorAxisMap:
         for name, plate in template.plates.items():
             fragment = plate.fragment
             for index in PlateGrid(plate.dims):
-                copy = prefix + _prefix(name, index) + "/"
+                copy = prefix + plate_prefix(name, index) + "/"
                 # Chain and single-branch Broadcast can rename an edge. Its
                 # factor role still identifies the actual edge after wiring.
                 for factor in fragment.factors.values():

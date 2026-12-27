@@ -120,8 +120,8 @@ def test_reserved_growth(family, schedule):
 def test_gfe_padding_excludes_latent_coordinates_from_primal_and_derivative(dtype):
     import jax.numpy as jnp
 
-    from cffg.compiled import NEG
-    from cffg.rules import gfe_energy_stats, gfe_stationary_stats
+    from cffg.compiler.compiled import NEG
+    from cffg.kernels.rules import gfe_energy_stats, gfe_stationary_stats
 
     a = np.array([[1.0, 1.0], [0.0, 0.0]], dtype)
     goal = jnp.array([[np.log(np.finfo(dtype).tiny), 0]], dtype)
@@ -152,10 +152,10 @@ def test_gfe_padding_excludes_latent_coordinates_from_primal_and_derivative(dtyp
 def test_learning_bundle_and_carried_belief_survive_reserved_growth(tmp_path):
     from test_learning_schema import _categorical
 
-    from cffg.bundle import load_bundle, save_bundle
+    from cffg.vm.bundle import load_bundle, save_bundle
     from cffg.core.ir import BlobRef, FactorSpec, LearnableSpec
-    from cffg.learn import Learnables
-    from cffg.runtime_types import _replace
+    from cffg.vm.learn import Learnables
+    from cffg.vm.runtime_types import _replace
 
     unit, data = _categorical()
     data["boundary"] = np.array([0.6, 0.4])
@@ -211,7 +211,7 @@ def test_learning_bundle_and_carried_belief_survive_reserved_growth(tmp_path):
 def test_colony_batches_after_adding_factors_and_variables():
     from test_learning_schema import _categorical
 
-    from cffg.colony import Colony
+    from cffg.agents.colony import Colony
 
     template, data = _categorical()
 
@@ -236,7 +236,7 @@ def test_planning_coordinates_grow_without_compilation():
         FactorSpec,
         VariableSpec,
     )
-    from cffg.outer_chart import OuterArrays, build_outer_chart
+    from cffg.vm.outer_chart import OuterArrays, build_outer_chart
 
     variables = {"x": VariableSpec("x", 3), "z": VariableSpec("z", 3)}
     arrays = {
@@ -290,7 +290,7 @@ def test_planning_coordinates_grow_without_compilation():
 @pytest.mark.parametrize("x64,count", [(False, 64), (True, 5)])
 def test_sparse_support_and_failure_ranks_across_capacity_buckets(x64, count):
     from cffg import FailureDiagnostic, RunStatus
-    from cffg.compiled import NEG
+    from cffg.compiler.compiled import NEG
     from test_learning_schema import _categorical
 
     template, arrays = _categorical()

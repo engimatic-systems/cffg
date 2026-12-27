@@ -8,8 +8,8 @@ from test_engine_contracts import assert_result_equal, assert_state_equal, ordin
 from test_schedule import unit_categorical
 
 from cffg import Engine, RunStatus, compile_template
-from cffg.colony import Colony
-from cffg.compiled import NEG
+from cffg.agents.colony import Colony
+from cffg.compiler.compiled import NEG
 from cffg.core import (
     BlobRef,
     ConstraintKind,
@@ -20,7 +20,7 @@ from cffg.core import (
     Template,
     VariableSpec,
 )
-from cffg.engine import _replace
+from cffg.vm.engine import _replace
 
 
 def gaussian_goal_chain(length=2, mean=0.0):

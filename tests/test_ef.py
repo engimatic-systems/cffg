@@ -9,7 +9,7 @@ definition, and the conjugate-update semantics (natural-parameter addition
 import numpy as np
 import pytest
 
-from cffg import ef
+from cffg.kernels import ef
 
 GRID = 200_001
 

@@ -16,7 +16,7 @@ import jax
 import numpy as np
 import pytest
 
-from cffg.agent import RollingAgent
+from cffg.agents.agent import RollingAgent
 from cffg.compiler import NEG, CompileError, compile_template
 from cffg.core.ir import (
     BlobRef,
@@ -29,9 +29,9 @@ from cffg.core.ir import (
 )
 from cffg.core.compose import merge, scoped as scoped_template
 from cffg.core.validate import ModelError, validate
-from cffg.engine import Engine, RunStatus, _replace
-from cffg.learn import Learnables
-from cffg.learning_schema import PERSISTENT_MANIFEST_KEY
+from cffg.vm.engine import Engine, RunStatus, _replace
+from cffg.vm.learn import Learnables
+from cffg.kernels.learning_schema import PERSISTENT_MANIFEST_KEY
 from cffg.models.rollout import build_rollout
 
 RNG = np.random.default_rng(17)

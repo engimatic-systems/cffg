@@ -11,11 +11,12 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.agent import RollingAgent
-from cffg.compiler import _log_of, compile_template
+from cffg.agents.agent import RollingAgent
+from cffg.kernels.packing import _log_of
+from cffg.compiler import compile_template
 from cffg.core.serialize import from_json, to_json
-from cffg.engine import Engine, InferenceError, RunResult, RunStatus, State, _replace
-from cffg.learn import Learnables
+from cffg.vm.engine import Engine, InferenceError, RunResult, RunStatus, State, _replace
+from cffg.vm.learn import Learnables
 from cffg.models.gridworld import build_gridworld
 from cffg.models.rollout import build_rollout
 from cffg.models.tmaze import build_tmaze
@@ -848,8 +849,8 @@ def test_bad_base_and_legacy_functional_restore_fail_before_mutation(tmp_path):
         corrupt_payload = {key: stored[key].copy() for key in stored.files}
     learn_key = next(key for key in corrupt_payload if key.startswith("learn:"))
     corrupt_payload[learn_key] = corrupt_payload[learn_key] + 1.0
-    from cffg.learning_checkpoint import array_sha256
-    from cffg.learning_schema import PERSISTENT_MANIFEST_KEY
+    from cffg.vm.learning_checkpoint import array_sha256
+    from cffg.kernels.learning_schema import PERSISTENT_MANIFEST_KEY
 
     manifest_key = f"learn:{PERSISTENT_MANIFEST_KEY}"
     manifest = json.loads(corrupt_payload[manifest_key].item())

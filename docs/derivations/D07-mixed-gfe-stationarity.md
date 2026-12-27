@@ -4,10 +4,10 @@
 
 | Field | Summary |
 | :--- | :--- |
-| **Target Factor / Solver** | Global outer solver (`src/cffg/outer.py`, `OuterTrustRegionStrategy`) for coupled graphs combining P-substituted GFE composites, discrete/Gaussian/EF belief propagation, and VMP parameter edges. |
+| **Target Factor / Solver** | Global outer solver (`src/cffg/vm/outer.py`, `OuterTrustRegionStrategy`) for coupled graphs combining P-substituted GFE composites, discrete/Gaussian/EF belief propagation, and VMP parameter edges. |
 | **Approximation / Exactness** | Exact first-order KKT equivalence ($R(y) = 0 \iff \nabla_b \mathcal{L} = 0,\; h(b) = 0$ on fixed support stratum $\Omega_S$) via gauge-reduced minimal coordinates and implicit local stationarity derivatives. |
 | **Bound Direction** | Numerical step-acceptance merit $\phi(y) = \frac{1}{2}\|D^{-1}R(y)\|_2^2 \ge 0$ vanishes solely at stationary roots of the unchanged scientific ledger (`ledger.make_belief_energy`); stationary non-roots ($\nabla \phi = 0$ with $R \ne 0$) report `budget_exhausted` (`stationary_nonroot`), never `converged`. |
-| **Code & Test Anchors** | `src/cffg/outer.py`, `tests/test_outer_gfe_formalism.py`, `tests/test_outer_failures.py`, `test_packed_outer_residual_is_gauge_invariant_at_checked_fixed_points`, `test_two_composite_chain_matches_constrained_objective`, `test_one_update_corridor_is_globalized_without_changing_the_equations`, `test_inner_solution_uses_implicit_stationarity_derivative`, `test_matrix_free_trust_kernel_has_single_and_vmap_parity` |
+| **Code & Test Anchors** | `src/cffg/vm/outer.py`, `tests/test_outer_gfe_formalism.py`, `tests/test_outer_failures.py`, `test_packed_outer_residual_is_gauge_invariant_at_checked_fixed_points`, `test_two_composite_chain_matches_constrained_objective`, `test_one_update_corridor_is_globalized_without_changing_the_equations`, `test_inner_solution_uses_implicit_stationarity_derivative`, `test_matrix_free_trust_kernel_has_single_and_vmap_parity` |
 
 ## Plain-English Intuition
 
@@ -89,7 +89,7 @@ Because $\nabla \phi = J_f^\top f = 0$ admits non-roots $f \in \ker(J_f^\top) \s
 
 ## Scope & Executable Anchors
 
-- **Runtime Execution Details (`src/cffg/outer.py`):** `Engine.run` selects `OuterTrustRegionStrategy` automatically on GFE graphs (rejecting `damp != 0` unless `outer_solver="picard"` is requested explicitly). Non-$\mu_3$ plans may run up to $128$ half-damped Picard warm-start steps (at most half the caller's budget), accepting a candidate *only* if it passes the full undamped residual, derivative-finiteness, and ledger certificate. Fixed-particle $\mu_3$ moments alternate as exact outer blocks between trust solves; multiple hard-$\delta$ constraints freeze sequentially; safeguarded Anderson/Picard shadow candidates enter solely under Cauchy/actual-reduction checks; and compiled Steihaug/JVP/VJP kernels batch cleanly under `vmap` keyed by `(support, dtype, chart_metric, phase)`.
+- **Runtime Execution Details (`src/cffg/vm/outer.py`):** `Engine.run` selects `OuterTrustRegionStrategy` automatically on GFE graphs (rejecting `damp != 0` unless `outer_solver="picard"` is requested explicitly). Non-$\mu_3$ plans may run up to $128$ half-damped Picard warm-start steps (at most half the caller's budget), accepting a candidate *only* if it passes the full undamped residual, derivative-finiteness, and ledger certificate. Fixed-particle $\mu_3$ moments alternate as exact outer blocks between trust solves; multiple hard-$\delta$ constraints freeze sequentially; safeguarded Anderson/Picard shadow candidates enter solely under Cauchy/actual-reduction checks; and compiled Steihaug/JVP/VJP kernels batch cleanly under `vmap` keyed by `(support, dtype, chart_metric, phase)`.
 - **Executable Tests (`tests/test_outer_gfe_formalism.py`, `tests/test_outer_failures.py`):**
   - `test_packed_outer_residual_is_gauge_invariant_at_checked_fixed_points` verifies gauge invariance and $R = 0$ at analytical T-maze and [D01](D01-dynamics-curiosity.md) roots.
   - `test_two_composite_chain_matches_constrained_objective` checks Theorem 1 KKT parity and projected-Hessian classification against direct constrained optimization.

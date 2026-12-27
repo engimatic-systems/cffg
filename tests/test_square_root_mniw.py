@@ -15,8 +15,8 @@ from cffg import (
     load_bundle,
     save_bundle,
 )
-from cffg import conj
-from cffg.learn import FAMILIES, Learnables
+from cffg.kernels import conj
+from cffg.vm.learn import FAMILIES, Learnables
 from test_gaussian_learnables import _learning_template
 from test_hybrid_learnables import _mixture_template
 

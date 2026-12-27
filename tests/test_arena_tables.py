@@ -148,7 +148,7 @@ def test_registered_kernels_reuse_dynamic_addresses(family):
 def test_colony_rewire_batches_only_state():
     from test_multiparent_discrete import model
 
-    from cffg.colony import Colony
+    from cffg.agents.colony import Colony
 
     def solve(template, params):
         colony = Colony(schedule="flood")

@@ -7,7 +7,7 @@
 | **Target Factor / Solver** | Minimal exponential-family arena (`ef_eta`), conjugate priors (`gamma`, `beta`), conditioned likelihoods (`poisson_obs`, `bernoulli_obs`), and shared log-partition algebra across discrete and Gaussian families. |
 | **Approximation / Exactness** | Exact conjugate belief propagation and exact closed-form log-partition moments ($\nabla A(\eta) = \mathbb{E}[T(x)]$). |
 | **Bound Direction** | Exact ($F_{\mathrm{Bethe}} = -\log Z$ on acyclic conjugate graphs; $+\infty$ on improper beliefs). |
-| **Code & Test Anchors** | `src/cffg/ef.py`, `src/cffg/efrules.py`, `tests/test_ef.py`, `tests/test_ef_engine.py` |
+| **Code & Test Anchors** | `src/cffg/kernels/ef.py`, `src/cffg/kernels/efrules.py`, `tests/test_ef.py`, `tests/test_ef_engine.py` |
 
 ## Plain-English Intuition
 
@@ -18,7 +18,7 @@ Once a distribution's sufficient statistics $T(x)$, base measure $h(x)$, log-par
 - Entropy and KL divergence are closed-form linear combinations of $A(\eta)$ and $\nabla A(\eta)$.
 - Conditioned observations (`poisson_obs`, `bernoulli_obs`) never inject singular $\delta$-clamps; instead, an observed datum contributes a constant conjugate natural-parameter increment to the latent edge and a closed-form log-likelihood constant to the free-energy ledger.
 
-Adding a conjugate distribution to the engine therefore requires a table entry in `src/cffg/ef.py` rather than bespoke solver loops.
+Adding a conjugate distribution to the engine therefore requires a table entry in `src/cffg/kernels/ef.py` rather than bespoke solver loops.
 
 ## Formal Derivation & Update Rules
 
@@ -66,8 +66,8 @@ $$F_{\mathrm{Bethe}} = A(\eta_0) - A\!\left(\eta_0 + \sum_{n=1}^N \Delta\eta_n\r
 
 ## Scope & Executable Anchors
 
-- **Arena & Compilation (`src/cffg/ef.py`, `src/cffg/efrules.py`):**
-  - Two-parameter scalar families (`gamma`, `beta`) execute in the `ef_eta` arena (`[n_efslots, 2]`, tagged per `EfGroupPlan`), while Categorical, Dirichlet, and Gaussian retain their dedicated shape-specialized arenas backed by the shared `ef.py` log-partition algebra.
+- **Arena & Compilation (`src/cffg/kernels/ef.py`, `src/cffg/kernels/efrules.py`):**
+  - Two-parameter scalar families (`gamma`, `beta`) execute in the `ef_eta` arena (`[n_efslots, 2]`, tagged per `EfGroupPlan`), while Categorical, Dirichlet, and Gaussian retain their dedicated shape-specialized arenas backed by the shared `kernels/ef.py` log-partition algebra.
   - Prior propriety ($\alpha, \beta > 0$ or $a, b > 0$) is enforced at compile time. Missing runtime data on a `DATA` port omits the observation factor cleanly (sending $\Delta\eta = 0$ and zero observation energy).
   - Equality nodes sum incoming natural parameters from all other legs, so conjugate trees converge in one sweep per graph diameter.
   - Mixed continuous VMP (a scalar Gaussian whose precision lives on an `ef:gamma` edge via `gaussian_prec`) is derived in [D04](D04-gaussian-conjugate-learning.md).

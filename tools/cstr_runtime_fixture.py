@@ -16,7 +16,7 @@ from cffg.core import (
     BlobRef, FactorSpec, MomentProjection, PortRole, PortSpec, Template,
     VariableSpec, moment_matching,
 )
-from cffg.runtime_types import _replace
+from cffg.vm.runtime_types import _replace
 
 CONFIGURATION = dict(x_lo=[.7, 300.], x_hi=[1., 350.], u_lo=295., u_hi=302.,
                      nd=1, tracked=[0], dt=26 / 60, substeps=4)

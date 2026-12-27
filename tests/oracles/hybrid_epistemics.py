@@ -30,7 +30,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from cffg.action_selection import choose_map_action
+from cffg.agents.rollout_planning import choose_map_action
 
 LOG_2PI = float(np.log(2.0 * np.pi))
 

@@ -5,7 +5,7 @@
 | Field | Summary |
 |---|---|
 | **Status** | **Shipped Runtime** (`v1` supports marginal action blocks of size $1$ or $2$; arbitrary nuisance state dimension) |
-| **Target Factor / Surface** | `cffg.bounded_actions`, reactor box comparison & H15 Cholesky oracle (`tools/cstr_box_oracle.py`) |
+| **Target Factor / Surface** | `cffg.agents.bounded_actions`, reactor box comparison & H15 Cholesky oracle (`tools/cstr_box_oracle.py`) |
 | **Objective / Bound Contract** | Exact sum-product truncated-Gaussian conditioning ($F_B = F_G - \log\alpha$) on a closed linear-Gaussian planning block |
 | **Code & Test Anchors** | `tests/test_bounded_action_derivation.py`, `tests/test_bounded_action_numerics.py`, `tests/test_bounded_chain.py`, `tools/cstr_box_oracle.py`, `tools/cstr_bounded_comparison.py`, `examples/bounded_coolant.py` |
 

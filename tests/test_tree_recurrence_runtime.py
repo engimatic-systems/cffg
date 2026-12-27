@@ -7,11 +7,11 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import structured_recurrence as rule
+from cffg.kernels import structured_recurrence as rule
 from cffg.compiler import NEG, CompileError, compile_template
 from cffg.core.ir import ConstraintKind, ConstraintSpec
 from cffg.core.recurrence_tree import Gate, RecurrenceTree
-from cffg.engine import Engine, RunStatus, _replace
+from cffg.vm.engine import Engine, RunStatus, _replace
 from test_recurrence_link import _template
 from tree_recurrence_oracle import categorical_messages, jj_bound, leaf_paths, pair_energy, statistics
 

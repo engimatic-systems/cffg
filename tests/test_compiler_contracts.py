@@ -32,8 +32,8 @@ from test_recurrence_link import _template as recurrence_model
 from test_schedule import hmm_arrays, hmm_template
 from test_structured_recurrence_engine import _loop_template
 
-from cffg import kernels
-from cffg._immutable import FrozenArray
+from cffg.kernels import registry as kernels
+from cffg.kernels._immutable import FrozenArray
 from cffg.compiler import CompileError, compile_template
 from cffg.core import (
     BlobRef,
@@ -50,10 +50,10 @@ from cffg.core import (
     VariableSpec,
 )
 from cffg.core.serialize import document_structure_hash, from_dict, from_json, structure_hash, to_dict, to_json
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 from cffg.models.kalman import lgssm
 from cffg.models.rollout import build_rollout
-from cffg.schedule import build_schedule
+from cffg.vm.schedule import build_schedule
 
 # Full hashes pin identity; the tests below explain the corresponding layouts.
 IDENTITIES = {

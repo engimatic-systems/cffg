@@ -9,7 +9,7 @@ import pytest
 from scipy.stats import norm
 
 from cffg import Engine, RollingAgent, compile_template, load_bundle
-from cffg.colony import Colony
+from cffg.agents.colony import Colony
 
 robot = runpy.run_path(str(Path(__file__).parents[1] / "examples" / "adaptive_robot.py"))
 

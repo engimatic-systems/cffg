@@ -11,10 +11,10 @@ from scipy.special import logsumexp, xlogy
 from scipy.stats import multivariate_normal
 
 from cffg import Engine, compile_template, set_params
-from cffg.bundle import load_bundle, save_bundle
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.core import FactorSpec, PortRole, PortSpec, VariableSpec
 from cffg.core.compose import scoped
-from cffg.runtime_types import _replace
+from cffg.vm.runtime_types import _replace
 from hybrid_planning_fixture import planning_fixture
 from test_hybrid_goal_planning import _rectangular_chain, _set_role
 

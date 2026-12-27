@@ -5,10 +5,10 @@ import numpy as np
 import pytest
 from scipy.linalg import block_diag
 
-from cffg.bundle import load_bundle, save_bundle
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import compile_template
 from cffg.core import observe_interior
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 from cffg.models.kalman import lgssm
 
 

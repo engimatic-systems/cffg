@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 from scipy.special import digamma, gammaln
 
-from cffg.component_bank import ComponentBank, SlotStatus
+from cffg.kernels.component_bank import ComponentBank, SlotStatus
 from axiom_models import axiom_reduction as bmr
 from axiom_models.axiom_evidence import initialized_view
-from cffg.mixed_learning import MixedBank
+from cffg.kernels.mixed_learning import MixedBank
 
 
 def fixture(dtype, k=2, d=1, widths=(2,2,2,2,2,2), live=2):

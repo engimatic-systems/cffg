@@ -9,13 +9,13 @@ import pytest
 from test_compiler_contracts import model
 from test_shared_goals import mixed_goals
 
-from cffg import engine as engine_module
+from cffg.vm import engine as engine_module
 from cffg.compiler import compile_template
-from cffg.engine import Engine
-from cffg.execution import transport
-from cffg.lifecycle import StateLifecycle
+from cffg.vm.engine import Engine
+from cffg.vm.execution import transport
+from cffg.vm.lifecycle import StateLifecycle
 from cffg.models.kalman import lgssm
-from cffg.readouts import (
+from cffg.vm.readouts import (
     discrete,
     exponential_family,
     gaussian,
@@ -26,7 +26,7 @@ from cffg.readouts import (
     types,
     views,
 )
-from cffg.runtime_types import _replace
+from cffg.vm.runtime_types import _replace
 
 OWNERS = {
     "marginals": discrete,
@@ -320,12 +320,12 @@ def test_readout_owners_do_not_import_the_facade_or_run_controllers():
         }
         assert not imports.intersection(
             {
-                "cffg.engine",
-                "cffg.agent",
-                "cffg.iteration",
-                "cffg.outer_strategy",
-                "cffg.exact_strategy",
-                "cffg.run_results",
+                "cffg.vm.engine",
+                "cffg.agents.agent",
+                "cffg.vm.iteration",
+                "cffg.vm.outer_strategy",
+                "cffg.vm.exact_strategy",
+                "cffg.vm.run_results",
             }
         )
         names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}

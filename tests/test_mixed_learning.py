@@ -5,7 +5,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import mixed_learning as mixed
+from cffg.kernels import mixed_learning as mixed
 
 
 def fixture(dtype):
@@ -203,7 +203,7 @@ def test_checkpoint_checks_carry_on_dormant_components():
 
 
 def test_checkpoint_preserves_eager_scale_validation_at_rank_boundary():
-    from cffg.mixed_scoring import validate_bank
+    from cffg.kernels.mixed_scoring import validate_bank
 
     with jax.enable_x64(True):
         bank, _, _ = fixture(jnp.float64)

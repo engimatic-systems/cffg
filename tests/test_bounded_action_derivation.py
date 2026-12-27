@@ -239,7 +239,7 @@ def test_connected_dense_three_and_adjacent_horizon_15_exceed_v1_width():
 def test_public_closed_region_matches_conditionally_integrated_pair_and_lift():
     import jax
     import jax.numpy as jnp
-    from cffg.bounded_actions import BoundedGaussianPlan, BoundStatus
+    from cffg.agents.bounded_actions import BoundedGaussianPlan, BoundStatus
 
     plan = BoundedGaussianPlan((2,), (-1., -1.), (1., 1.))
     assert BoundedGaussianPlan.from_dict(plan.to_dict()) == plan
@@ -268,7 +268,7 @@ def test_public_closed_region_matches_conditionally_integrated_pair_and_lift():
 
 
 def test_dense_joint_and_independent_blocks_keep_full_state_correlations():
-    from cffg.bounded_actions import BoundedGaussianPlan
+    from cffg.agents.bounded_actions import BoundedGaussianPlan
 
     pair = BoundedGaussianPlan((2,), (-1., -1.), (1., 1.))
     gain = np.array([[1., .25], [.5, -.5]])

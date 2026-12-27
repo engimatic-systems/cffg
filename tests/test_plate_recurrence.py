@@ -5,12 +5,13 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from cffg import Engine, compile_template, conj, load_bundle, save_bundle
+from cffg import Engine, compile_template, load_bundle, save_bundle
+from cffg.kernels import conj
 from cffg.core import PlateSpec, Template, expand_plates
 from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
 from cffg.core.serialize import from_dict, to_dict
-from cffg.learn import Learnables
-from cffg.plate_lowering import lower_plates
+from cffg.vm.learn import Learnables
+from cffg.compiler.plate_lowering import lower_plates
 from test_plate_lowering import assert_plan_equal
 from test_recurrence_gate_owners import model
 
@@ -87,7 +88,7 @@ def test_nested_recurrence_learning_and_bundle(tmp_path, sharing):
 
 def test_callback_source_retains_root_and_nested_gate_ownership(monkeypatch):
     source, _, _ = nested_model("partial")
-    monkeypatch.setattr("cffg.kernels.needs_source_template", lambda types: True)
+    monkeypatch.setattr("cffg.kernels.registry.needs_source_template", lambda types: True)
     materialized, _ = lower_plates(source)
     assert isinstance(materialized, Template)
     assert to_dict(materialized) == to_dict(expand_plates(source))

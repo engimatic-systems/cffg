@@ -337,7 +337,7 @@ def build_factored_rollout(
     and observation preference (with P-substitution when ``gfe`` is true).
 
     The boolean compatibility arguments are accepted because
-    :class:`cffg.agent.RollingAgent` supplies them to every rollout builder.
+    :class:`cffg.agents.agent.RollingAgent` supplies them to every rollout builder.
     With `epistemic_b=True`, `transition_counts` supplies the initial
     Dirichlet concentrations for each named transition learnable whose
     future outcomes should contribute parameter novelty. Arrays follow the

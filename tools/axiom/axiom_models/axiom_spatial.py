@@ -7,7 +7,7 @@ import jax.numpy as jnp
 from jax.scipy.linalg import cho_solve
 
 from .frame_regression import Frame, Regression, _dot, _root, score_pixels
-from cffg.mixed_scoring import _array, _dirichlet_log, _matrix_valid
+from cffg.kernels.mixed_scoring import _array, _dirichlet_log, _matrix_valid
 
 
 class Positions(NamedTuple):

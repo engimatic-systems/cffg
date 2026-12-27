@@ -11,11 +11,11 @@ from test_compiler_contracts import model
 from test_constraint_data import constraint_model, examples
 from test_engine_contracts import ordinary_case
 
-from cffg import engine as engine_module
-from cffg import ledger, ledger_terms
+from cffg.vm import engine as engine_module
+from cffg.vm import ledger, ledger_terms
 from cffg.compiler import compile_template
 from cffg.core import BlobRef, FactorSpec, Template, VariableSpec
-from cffg.engine import Engine, _replace
+from cffg.vm.engine import Engine, _replace
 
 
 def engine_for(name):
@@ -210,13 +210,13 @@ def test_objective_owners_do_not_import_runtime_orchestration(module):
     }
     assert not imports.intersection(
         {
-            "cffg.engine",
-            "cffg.agent",
-            "cffg.iteration",
-            "cffg.exact_strategy",
-            "cffg.outer_strategy",
-            "cffg.run_results",
-            "cffg.schedule_program",
+            "cffg.vm.engine",
+            "cffg.agents.agent",
+            "cffg.vm.iteration",
+            "cffg.vm.exact_strategy",
+            "cffg.vm.outer_strategy",
+            "cffg.vm.run_results",
+            "cffg.vm.schedule_program",
         }
     )
     names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
@@ -353,7 +353,7 @@ def test_transition_diagnostic_excludes_downstream_message_energy():
 
 
 def test_empty_discrete_support_reports_infinite_named_guard():
-    from cffg import rules
+    from cffg.kernels import rules
 
     engine = engine_for("hmm")
     state = engine.init_state()

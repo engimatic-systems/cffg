@@ -13,7 +13,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.mixed_learning import score, update
+from cffg.kernels.mixed_learning import score, update
 from online_precision_probe import counts_fixture, run_stream
 from online_precision_timing import STEPS, sequence
 

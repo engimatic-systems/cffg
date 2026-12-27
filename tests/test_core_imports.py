@@ -49,8 +49,8 @@ assert structure_hash(from_json(to_json(t))) == structure_hash(t)
 assert not {'jax', 'jaxlib', 'equinox'} & sys.modules.keys()
 assert "cffg.models" not in sys.modules
 
-from cffg import kernels
-from cffg.mean_functions import register_mean_function, MeanImplementation
+from cffg.kernels import registry as kernels
+from cffg.kernels.mean_functions import register_mean_function, MeanImplementation
 from cffg.core.ir import FactorType
 assert set(metadata.BUILTIN_KERNELS) == set(kernels.KERNELS)
 assert all(metadata.kernel_identity(k) == v for k, v in metadata.BUILTIN_KERNELS.items())
@@ -98,8 +98,8 @@ assert builder is rslds
 def test_lazy_public_exports_retain_identity():
     import cffg
     from cffg.compiler import compile_template
-    from cffg.engine import Engine
-    from cffg.kernel_bindings import GaussianBinding
+    from cffg.vm.engine import Engine
+    from cffg.kernels.bindings import GaussianBinding
 
     assert cffg.Engine is Engine
     assert cffg.compile_template is compile_template

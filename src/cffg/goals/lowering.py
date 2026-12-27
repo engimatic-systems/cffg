@@ -12,7 +12,7 @@ import numpy as np
 from cffg.core.goals import GoalSpec
 from cffg.core.ir import BlobRef, ConstraintKind, ConstraintSpec, FactorSpec, PortRole
 from cffg.core.validate import validate
-from cffg.kernels import BUILTIN_KERNELS, kernel_for
+from cffg.kernels.registry import BUILTIN_KERNELS, kernel_for
 
 
 @dataclass(frozen=True)

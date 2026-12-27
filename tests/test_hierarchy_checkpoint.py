@@ -6,8 +6,8 @@ import zipfile
 import numpy as np
 import pytest
 
-from cffg.hierarchy import Hierarchy
-from cffg.hierarchy_model import canonical_model
+from cffg.agents.hierarchy import Hierarchy
+from cffg.agents.hierarchy_model import canonical_model
 from test_hierarchy import tables
 
 
@@ -75,7 +75,7 @@ def test_scoped_names_and_both_templates_are_serializable(tmp_path):
 
 def test_learned_goal_matches_standalone_through_replanning_pending_restore_and_rollover(tmp_path):
     from cffg.compiler import compile_template
-    from cffg.engine import Engine
+    from cffg.vm.engine import Engine
     from test_goal_hyperprior import _model, _arrays
     template, arrays = _model(), _arrays()
     run = build(goals=(template,arrays))

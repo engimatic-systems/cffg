@@ -7,7 +7,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.rollout_planning import sample_action_sequences, sample_trajectory, trajectory_key
+from cffg.agents.rollout_planning import sample_action_sequences, sample_trajectory, trajectory_key
 
 
 def flip(chance, state, action, key):

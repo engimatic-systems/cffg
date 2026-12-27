@@ -13,10 +13,10 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg import mixg
+from cffg.kernels import mixg
 from cffg.compiler import compile_template
 from cffg.core.ir import BlobRef, FactorSpec, Template, VariableSpec
-from cffg.engine import Engine, _replace
+from cffg.vm.engine import Engine, _replace
 
 
 def metadata():

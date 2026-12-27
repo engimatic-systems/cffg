@@ -7,8 +7,9 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import inits, load_bundle
-from cffg.training import NeuralTrainer, TrainingConfig
+from cffg.compiler import inits
+from cffg import load_bundle
+from cffg.vm.training import NeuralTrainer, TrainingConfig
 from neural_training_fixture import affine_baseline, mean_values, regression_model
 from test_fixed_point_gradients import coupled_neural_model
 

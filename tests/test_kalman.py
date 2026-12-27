@@ -13,7 +13,7 @@ import pytest
 
 from cffg.compiler import CompileError, compile_template
 from cffg.core.serialize import from_json, to_json
-from cffg.engine import Engine, _replace
+from cffg.vm.engine import Engine, _replace
 from cffg.models.kalman import kalman_smoother, lgssm
 
 T, N, M = 5, 2, 1

@@ -2,7 +2,7 @@
 client. A scalar Gaussian node N(x; m, τ⁻¹) whose precision τ lives on an
 ef:gamma edge, under a mean-field q(x)q(τ) VMP bead.
 
-The math (cffg.gauss.prec_*, DERIVATIONS.md D4) is proven separately; this file
+The math (cffg.kernels.gauss.prec_*, DERIVATIONS.md D4) is proven separately; this file
 checks the compiler/engine wiring: the PrecGroupPlan shape/param contract and
 every rejection; the conjugate fixed point against the exact Gamma posterior;
 BFE monotonicity under VMP; the mixed-ledger identity BFE = −log evidence via
@@ -29,7 +29,7 @@ from cffg.core import (
     VariableSpec,
 )
 from cffg.core.validate import ModelError
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 
 
 # --- template builder ---------------------------------------------------------
@@ -285,7 +285,7 @@ def test_mixed_ledger_identity():
 
 def test_f32_smoke():
     import jax.numpy as jnp
-    from cffg.engine import _replace
+    from cffg.vm.engine import _replace
 
     t, arrays = gamma_gauss_prec(1)
     eng = Engine(compile_template(t, arrays=arrays))

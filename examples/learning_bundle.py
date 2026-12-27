@@ -19,7 +19,7 @@ from cffg.core import (
     Template,
     VariableSpec,
 )
-from cffg.learn import Learnables
+from cffg.vm.learn import Learnables
 
 
 def main() -> np.ndarray:

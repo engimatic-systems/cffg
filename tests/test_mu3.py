@@ -6,14 +6,14 @@ import numpy as np
 import pytest
 from jax.scipy.special import logsumexp
 
-from cffg import rules
-from cffg.colony import Colony
+from cffg.kernels import rules
+from cffg.agents.colony import Colony
 from cffg.compiler import NEG, CompileError, compile_template
 from cffg.core import ConstraintKind, ConstraintSpec, FactorSpec, Template, VariableSpec
 from cffg.core.ir import BlobRef
 from cffg.core.serialize import from_json, to_json
-from cffg.engine import Engine, RunStatus, _replace
-from cffg.outer import OuterTerminationReason
+from cffg.vm.engine import Engine, RunStatus, _replace
+from cffg.vm.outer import OuterTerminationReason
 
 
 def _model(*, slices=1, parameter_message=True):
@@ -403,7 +403,7 @@ def test_malformed_particle_fails_only_its_own_bank(dtype):
 
 @pytest.mark.parametrize("dtype", (jnp.float32, jnp.float64))
 def test_large_common_score_keeps_normalized_weights_and_restorable_ledger(dtype):
-    from cffg._agent_mu3 import _validate_evaluator_state
+    from cffg.agents._agent_mu3 import _validate_evaluator_state
 
     # Two equiprobable particles remain. The common score loses log(2) when
     # rounded, but the KL against the four original particles is still log(2).

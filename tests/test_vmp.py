@@ -15,7 +15,7 @@ from cffg.core import (
     VariableSpec,
 )
 from cffg.core.ir import BlobRef
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 
 K, M, KU = 3, 4, 2
 rng = np.random.default_rng(23)

@@ -20,8 +20,8 @@ import jax.numpy as jnp
 import numpy as np
 from numpy.polynomial.hermite import hermgauss
 
-from cffg import recurrence
-from cffg.compiled import NEG
+from cffg.kernels import recurrence
+from cffg.compiler.compiled import NEG
 from cffg.compiler import compile_template
 from cffg.core.ir import (
     BlobRef,
@@ -32,7 +32,7 @@ from cffg.core.ir import (
     VariableSpec,
 )
 from cffg.core.serialize import to_dict
-from cffg.engine import Engine, RunStatus
+from cffg.vm.engine import Engine, RunStatus
 
 
 @dataclasses.dataclass(frozen=True)

@@ -1,6 +1,6 @@
 """Hybrid Gaussian-mixture plumbing (cff-pksr): compiler + engine wiring for
 `gaussian_mixture` and `gaussian_mixture_linear`, checked against direct calls
-to cffg.mixg (the math is proven separately in tests/test_mixg.py).
+to cffg.kernels.mixg (the math is proven separately in tests/test_mixg.py).
 
 Coverage: the MixGroupPlan shape/param contract and every compile-time
 rejection; a single-node fixed point where each written message and the BFE
@@ -14,7 +14,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import gauss, mixg
+from cffg.kernels import gauss, mixg
 from cffg.compiler import CompileError, MixGroupPlan, compile_template
 from cffg.core.ir import (
     BlobRef,
@@ -27,8 +27,8 @@ from cffg.core.ir import (
     VariableSpec,
 )
 from cffg.core.validate import ModelError
-from cffg.engine import Engine, _replace
-from cffg.rules import NODE_ENERGIES
+from cffg.vm.engine import Engine, _replace
+from cffg.kernels.rules import NODE_ENERGIES
 
 jax.config.update("jax_enable_x64", True)
 
@@ -268,7 +268,7 @@ def test_dead_singular_regime_preserves_vacuous_input_jacobians(x64, schedule):
 @pytest.mark.parametrize("schedule,x64", [("auto", True), ("flood", False)])
 def test_adaptive_clamp_survives_startup_and_outer_solves(schedule, x64):
     from nonlinear_fixture import model
-    from cffg import csp
+    from cffg.vm import csp
 
     t, arrays = model(affine=True)
     t.variables["s"] = VariableSpec("s", cardinality=2)
@@ -587,7 +587,7 @@ def test_scaled_sensor_retains_predictive_noise(x64, scale):
 
 @pytest.mark.slow
 def test_scaled_sensor_permutations_in_one_flooding_batch():
-    from cffg.colony import Colony
+    from cffg.agents.colony import Colony
 
     with jax.enable_x64(False):
         t, arrays = scaled_sensor(1e6)

@@ -164,7 +164,7 @@ def bench_case(
     import jax
 
     from cffg.compiler import compile_template
-    from cffg.engine import Engine
+    from cffg.vm.engine import Engine
 
     out: dict = {"name": name}
     start = time.perf_counter()

@@ -187,7 +187,7 @@ def host_update(b, x, weights):
 
 
 def host_fold(b, x, weights):
-    from cffg.conj import NIW
+    from cffg.kernels.conj import NIW
 
     post = type(b)(*(v.copy() for v in b[:5]), tuple(v.copy() for v in b.categories), b.active.copy())
     observed = x.gaussian_observed.copy()
@@ -212,7 +212,7 @@ def host(b, x):
 
 
 def native(b, x):
-    from cffg.mixed_learning import score, update
+    from cffg.kernels.mixed_learning import score, update
 
     scores, weights, sv = score(b, x)
     post, uv = update(b, x, weights)
@@ -220,7 +220,7 @@ def native(b, x):
 
 
 def fix(dtype):
-    from cffg.mixed_learning import MixedBank, MixedBatch
+    from cffg.kernels.mixed_learning import MixedBank, MixedBatch
 
     def repeat(value):
         return np.repeat(np.array(value, dtype=dtype)[None], 3, axis=0)
@@ -244,7 +244,7 @@ def fix(dtype):
 
 
 def fixture(n, k, dtype):
-    from cffg.mixed_learning import MixedBank, MixedBatch
+    from cffg.kernels.mixed_learning import MixedBank, MixedBatch
 
     # Eight profiles repeat, so the large bank can also be checked against
     # a tiny scalar reference with analytically expanded normalized masses.
@@ -311,7 +311,7 @@ def stress_oracle(b, x):
 
 def qualify(dtype):
     import jax
-    from cffg.mixed_learning import score, update
+    from cffg.kernels.mixed_learning import score, update
 
     b, x = fix(dtype)
     fixed = np.array([[0.25, 0.75, 0.0], [0.5, 0.5, 0.0]], dtype)
@@ -386,7 +386,7 @@ def qualify(dtype):
     def additive():
         # Each live component first receives two hard observations at x=1/A.
         # A soft 1/2 observation at x=3/B has additive new mass 2.5 per component.
-        from cffg.mixed_learning import MixedBank, MixedBatch
+        from cffg.kernels.mixed_learning import MixedBank, MixedBatch
 
         one = np.ones
         prior = MixedBank(
@@ -566,7 +566,7 @@ def qualify(dtype):
 
 def stress(dtype):
     import jax
-    from cffg.mixed_learning import update
+    from cffg.kernels.mixed_learning import update
 
     compiled = jax.jit(native)
     update_one = jax.jit(update)
@@ -614,8 +614,8 @@ def timing_cell(n, k):
     import jax
 
     # Populate imports and device discovery before the first public call.
-    import_module("cffg.conj")
-    import_module("cffg.mixed_learning")
+    import_module("cffg.kernels.conj")
+    import_module("cffg.kernels.mixed_learning")
 
     metadata = provenance()
     start = time.perf_counter()

@@ -12,11 +12,11 @@ from test_failure_diagnostics import fact
 from test_run_strategies import engine_for
 
 from cffg import Engine, FailureDiagnostic, RunStatus, compile_template
-from cffg import outer, outer_strategy
-from cffg.failure_facts import FailurePhase, empty_failure
-from cffg.outer import OuterArrays, OuterKernelPlan, OuterSolveResult
-from cffg.outer_evidence import terminal_failure
-from cffg.runtime_types import OuterTerminationReason as Reason
+from cffg.vm import outer, outer_strategy
+from cffg.kernels.failure_facts import FailurePhase, empty_failure
+from cffg.vm.outer import OuterArrays, OuterKernelPlan, OuterSolveResult
+from cffg.vm.outer_evidence import terminal_failure
+from cffg.vm.runtime_types import OuterTerminationReason as Reason
 
 
 @pytest.fixture
@@ -107,8 +107,8 @@ def test_success_returns_the_certified_point_not_its_expansive_successor(scalar_
 @pytest.mark.slow
 def test_float32_reactor_returned_state_satisfies_its_frozen_chart_certificate(monkeypatch):
     from cstr_planning_fixture import planning_fixture
-    from cffg.outer_chart import chart_coordinates
-    from cffg.runtime_types import _replace
+    from cffg.vm.outer_chart import chart_coordinates
+    from cffg.vm.runtime_types import _replace
 
     accepted = []
     certify = outer_strategy.certify_adaptive_proposal
@@ -355,7 +355,7 @@ def test_nonfinite_recomputed_merit_cannot_certify_trial(scalar_chart, path):
 
 @pytest.mark.parametrize("mode", ["trust_region", "compiled_trust_region"])
 def test_public_controller_reports_divergence_for_unusable_root_diagnostic(monkeypatch, mode):
-    from cffg import outer_kernels
+    from cffg.vm import outer_kernels
 
     monkeypatch.setattr(outer_kernels, "_make_root_diagnostics",
                         lambda residual: lambda *args: (0., float("nan")))

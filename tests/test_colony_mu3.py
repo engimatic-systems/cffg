@@ -7,11 +7,11 @@ import jax
 import numpy as np
 import pytest
 
-from cffg.colony import Colony
+from cffg.agents.colony import Colony
 from cffg.compiler import compile_template
 from cffg.core.compose import merge, scoped
 from cffg.core.serialize import from_json, structure_hash, to_json
-from cffg.engine import Engine, RunStatus, _replace
+from cffg.vm.engine import Engine, RunStatus, _replace
 
 from test_mu3 import _arrays, _model
 from test_schedule import unit_categorical

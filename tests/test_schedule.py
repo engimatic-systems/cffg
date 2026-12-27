@@ -11,7 +11,7 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import engine as engine_mod
+from cffg.vm import engine as engine_mod
 from cffg.compiler import compile_template
 from cffg.core import (
     BlobRef,
@@ -25,11 +25,11 @@ from cffg.core import (
 )
 from cffg.core.compose import compose, unroll
 from cffg.core.serialize import from_json, to_json
-from cffg.engine import Engine, RunStatus, _replace
-from cffg.execution.synchronous import make_sweep
+from cffg.vm.engine import Engine, RunStatus, _replace
+from cffg.vm.execution.synchronous import make_sweep
 from cffg.models.kalman import kalman_smoother, lgssm
-from cffg.schedule import BatchStage, ScanStage, build_schedule
-from cffg.schedule_program import make_exact_unit, make_propagate
+from cffg.vm.schedule import BatchStage, ScanStage, build_schedule
+from cffg.vm.schedule_program import make_exact_unit, make_propagate
 from conftest import K, M, make_hmm_slice
 from test_compose import make_state_prior
 

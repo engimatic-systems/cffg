@@ -8,7 +8,7 @@ import pytest
 
 from cffg import Engine, compile_template
 from cffg.core import FACTOR_TYPES, Chain, Expose, FactorAxisMap, LearnableSpec, PlateSpec, Template
-from cffg.learn import Learnables
+from cffg.vm.learn import Learnables
 from cffg.studio.editing import apply_commands
 from cffg.studio.models import Document
 from test_plates import pixel_fragment

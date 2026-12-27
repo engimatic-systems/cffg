@@ -8,8 +8,8 @@ import zipfile
 import numpy as np
 import pytest
 
-from cffg import conj
-from cffg.bundle import load_bundle, save_bundle
+from cffg.kernels import conj
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import compile_template
 from cffg.core.compose import merge, scoped
 from cffg.core.edits import RemoveFactor, apply_edits
@@ -19,9 +19,9 @@ from cffg.core.plates import expand_plates
 from cffg.core.serialize import (
     from_dict, from_json, legacy_learning_structure_hash, structure_hash, to_dict, to_json,
 )
-from cffg.engine import Engine
-from cffg.learn import FAMILIES, Learnables, _encode_state_key
-from cffg.learning_schema import (
+from cffg.vm.engine import Engine
+from cffg.vm.learn import FAMILIES, Learnables, _encode_state_key
+from cffg.kernels.learning_schema import (
     PERSISTENT_MANIFEST_KEY, PersistentParameter, encode_persistent_manifest,
     persistent_schema, resolve_persistent_state, validate_persistent_manifest,
 )

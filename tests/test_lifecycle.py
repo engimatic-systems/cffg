@@ -7,12 +7,12 @@ import numpy as np
 import pytest
 from test_compiler_contracts import model
 
-from cffg import engine as engine_module
-from cffg import outer, runtime_types
-from cffg.compiled import NEG
+from cffg.vm import engine as engine_module
+from cffg.vm import outer, runtime_types
+from cffg.compiler.compiled import NEG
 from cffg.compiler import compile_template
-from cffg.engine import Engine, RunResult, RunStatus
-from cffg.mu3_lifecycle import Mu3Lifecycle, Mu3StateView
+from cffg.vm.engine import Engine, RunResult, RunStatus
+from cffg.vm.mu3_lifecycle import Mu3Lifecycle, Mu3StateView
 
 
 def make_engine(name, **options):
@@ -336,8 +336,8 @@ def test_mixed_grouped_bind_matches_scalar_binds_and_preserves_masked_caches(ena
 
 
 def test_colony_mixed_partial_bind_validates_entire_batch_before_device_writes(monkeypatch):
-    from cffg import lifecycle
-    from cffg.colony import Colony
+    from cffg.vm import lifecycle
+    from cffg.agents.colony import Colony
 
     template, arrays = mixed_observation_model()
     colony = Colony()

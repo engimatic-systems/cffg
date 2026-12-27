@@ -10,11 +10,11 @@ import pytest
 
 from cffg import Engine, FailureDiagnostic, RunStatus, compile_template, set_params
 from cffg.core import BlobRef
-from cffg.execution.transport import _gauss_rows
-from cffg.execution.failures import FailureIndex
-from cffg.failure_facts import FailureReason
-from cffg.nonlinear import NonlinearFailure, local_result
-from cffg.runtime_types import RunResult, _replace
+from cffg.vm.execution.transport import _gauss_rows
+from cffg.vm.execution.failures import FailureIndex
+from cffg.kernels.failure_facts import FailureReason
+from cffg.kernels.nonlinear import NonlinearFailure, local_result
+from cffg.vm.runtime_types import RunResult, _replace
 from cstr_planning_fixture import CONFIGURATION, NOMINAL_PARAMETERS, cstr_rk4, planning_fixture
 
 
@@ -256,7 +256,7 @@ def test_tenfold_horizon_preserves_strict_partial_input_validation():
 @pytest.mark.parametrize("dtype", [np.float32, pytest.param(np.float64, marks=pytest.mark.slow)])
 def test_directed_certificate_checks_every_packed_site_and_successor_ledger(dtype):
     """One identity transition with unit noises and two observed terminal coordinates."""
-    from cffg.directed_chain_certificate import certify
+    from cffg.vm.directed_chain_certificate import certify
 
     with jax.enable_x64(dtype is np.float64):
         template, arrays, _ = planning_fixture(past=0, horizon=1, affine=True, dtype=dtype)

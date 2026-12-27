@@ -6,7 +6,7 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import conj
+from cffg.kernels import conj
 from cffg.compiler import CompileError, compile_template
 from cffg.core import (
     BlobRef,
@@ -16,9 +16,9 @@ from cffg.core import (
     Template,
     VariableSpec,
 )
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 from oracles.recurrence_smoothing import recurrence_statistics
-from cffg.learn import Learnables
+from cffg.vm.learn import Learnables
 from cffg.core.serialize import from_json, structure_hash, to_json
 
 
@@ -733,7 +733,7 @@ def test_component_mniw_compact_updates_preserve_resolved_directions_and_resume(
         learner.accumulate(engine, result)
     assert resumed.persistent_descriptors() == compact.persistent_descriptors()
 
-    from cffg.hybrid_learning import _retain_component_dtype
+    from cffg.kernels.hybrid_learning import _retain_component_dtype
     identity = np.eye(2, dtype=np.float32)[None]
     # Rounding erases the tiny contrast in an otherwise positive, near-rank-one gain.
     gain = np.array([[[1., 1.-1e-9], [1.-1e-9, 1.]]])

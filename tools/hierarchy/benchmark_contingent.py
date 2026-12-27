@@ -16,10 +16,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
 from oracles import behavioral_epistemics as cue
 
-from cffg.bundle import save_bundle
-from cffg.contingent import ContingentPlanner
+from cffg.vm.bundle import save_bundle
+from cffg.agents.contingent import ContingentPlanner
 from cffg.core.serialize import structure_hash
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 from cffg.models.contingent import build_contingent_rollout
 
 
@@ -88,7 +88,7 @@ def measure(depth):
     entries = sum(arrays[key].size for factor in template.factors.values()
                   for key in factor.param_blobs.values())
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    files = ["src/cffg/contingent.py", "src/cffg/models/contingent.py",
+    files = ["src/cffg/agents/contingent.py", "src/cffg/models/contingent.py",
              "src/cffg/models/contingent_validation.py", "tools/hierarchy/benchmark_contingent.py"]
     root = Path(__file__).resolve().parents[2]
     return dict(depth=depth, jax=jax.__version__, device=str(jax.devices()[0]), dtype="float32",

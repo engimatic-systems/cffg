@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from test_compiler_contracts import model
 
-from cffg import compiler
+from cffg.compiler import compile as compiler
 from cffg.core import (
     BlobRef,
     ConstraintKind,
@@ -20,8 +20,8 @@ from cffg.core import (
 )
 from cffg.core.plates import expand_plates
 from cffg.core.validate import validate
-from cffg.resolution import sources as resolution_sources
-from cffg.topology import build_topology, prefix_offsets
+from cffg.compiler.resolution import sources as resolution_sources
+from cffg.compiler.topology import build_topology, prefix_offsets
 
 
 def topology(template):

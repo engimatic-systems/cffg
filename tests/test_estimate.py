@@ -7,8 +7,8 @@ import pytest
 
 from cffg.compiler import compile_template
 from cffg.core.ir import BlobRef, FactorSpec, PortRole, PortSpec, Template, VariableSpec
-from cffg.engine import Engine, RunStatus
-from cffg.estimate import estimate
+from cffg.vm.engine import Engine, RunStatus
+from cffg.vm.estimate import estimate
 from cffg.models.tmaze import build_tmaze
 
 
@@ -148,7 +148,7 @@ def test_shape_segmented_arenas_are_exact_at_hostile_scale_and_survive_float32()
 
 
 def test_estimator_analyzes_the_real_cpu_sweep_and_cost_contract():
-    from cffg.resource_analysis import cost_values
+    from cffg.vm.resource_analysis import cost_values
     engine = make_engine()
     result = estimate(engine, calibrate=False)
     sweep = result.executables["flooding_step"]
@@ -166,7 +166,7 @@ def test_estimator_analyzes_the_real_cpu_sweep_and_cost_contract():
 
 
 def test_state_storage_validates_batch_before_allocation():
-    from cffg.resource_analysis import state_storage
+    from cffg.vm.resource_analysis import state_storage
     state = make_engine().init_state()
     single = state_storage(state)
     report = state_storage(state, 128)

@@ -5,9 +5,9 @@ import numpy as np
 import pytest
 
 from cffg import Engine, RunStatus, compile_template
-from cffg.compiled import NEG
+from cffg.compiler.compiled import NEG
 from cffg.core import BlobRef, FactorSpec, PortRole, PortSpec, Template, VariableSpec, fan_out
-from cffg.runtime_types import _replace
+from cffg.vm.runtime_types import _replace
 
 
 def information(joint):

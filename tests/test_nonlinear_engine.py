@@ -6,7 +6,7 @@ import jax
 from nonlinear_fixture import adaptive_pair, model
 
 from cffg.compiler import compile_template
-from cffg.engine import Engine, RunStatus
+from cffg.vm.engine import Engine, RunStatus
 
 
 @pytest.mark.parametrize("method", [pytest.param("linearization", marks=pytest.mark.slow), "sigma_point"])
@@ -83,7 +83,7 @@ def test_affine_limit_matches_full_analytic_energy(method, observed):
 @pytest.mark.slow
 def test_distinct_observations_and_parameters_follow_vmap_and_host():
     from cffg import set_params
-    from cffg.runtime_types import _replace
+    from cffg.vm.runtime_types import _replace
 
     template, arrays = model("sigma_point", observed=True)
     engine = Engine(compile_template(template, arrays=arrays), schedule="flood")
@@ -110,8 +110,8 @@ def test_distinct_observations_and_parameters_follow_vmap_and_host():
 
 
 def test_improper_runtime_cavity_is_a_machine_readable_failure():
-    from cffg.nonlinear import NonlinearFailure
-    from cffg.runtime_types import _replace
+    from cffg.kernels.nonlinear import NonlinearFailure
+    from cffg.vm.runtime_types import _replace
 
     template, arrays = model()
     engine = Engine(compile_template(template, arrays=arrays), schedule="flood")
@@ -184,7 +184,7 @@ def test_float32_coordinate_units_do_not_invalidate_proper_gaussians(scale):
 
 @pytest.mark.slow
 def test_colony_keeps_independent_adaptive_run_certificates():
-    from cffg.colony import Colony
+    from cffg.agents.colony import Colony
 
     template, arrays = model(observed=True)
     colony = Colony()
@@ -201,7 +201,7 @@ def test_colony_keeps_independent_adaptive_run_certificates():
 def test_exact_scan_island_attached_to_adaptive_factor_matches_flooding():
     from dataclasses import replace
     from cffg.core import BlobRef, FactorSpec, VariableSpec
-    from cffg.schedule import ScanStage
+    from cffg.vm.schedule import ScanStage
 
     template, arrays = model("sigma_point", observed=True)
     length = 8

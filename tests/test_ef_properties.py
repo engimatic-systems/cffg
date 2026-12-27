@@ -1,4 +1,4 @@
-"""Property tests for cffg.ef (cff-8s6a): scipy as an independent oracle.
+"""Property tests for cffg.kernels.ef (cff-8s6a): scipy as an independent oracle.
 
 `tests/test_ef.py` already pins moments/entropy/KL against numerical
 trapezoid quadrature of the density and checks moments-are-gradients via
@@ -24,7 +24,7 @@ import numpy as np
 import pytest
 from scipy import special, stats
 
-from cffg import ef
+from cffg.kernels import ef
 
 # shape/rate/a/b grid: small, unit, moderate, large, huge — all strictly
 # proper (>0) so quadrature-based oracles and the closed forms both apply

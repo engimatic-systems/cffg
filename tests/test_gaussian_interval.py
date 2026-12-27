@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 
-from cffg.gaussian_interval import IntervalStatus, interval_moments
+from cffg.kernels.gaussian_interval import IntervalStatus, interval_moments
 from test_gaussian_interval_derivation import integrate_tilt
 
 interval_model = runpy.run_path(str(Path(__file__).parents[1] / 'examples/gaussian_interval.py'))['interval_model']
@@ -66,7 +66,7 @@ def test_one_bound(schedule):
 def test_interval_declaration_and_serialization(tmp_path):
     from dataclasses import replace
     from cffg import Engine, compile_template
-    from cffg.bundle import load_bundle, save_bundle
+    from cffg.vm.bundle import load_bundle, save_bundle
     from cffg.core import ModelError, validate
     from cffg.core.compose import scoped
     from cffg.core.serialize import from_json, structure_hash, to_json
@@ -152,9 +152,9 @@ def test_intersect_before_projection():
 @pytest.mark.parametrize("x64", [False, True])
 def test_reserved_interval_refresh_preserves_capacity_and_member_batching(x64):
     from scipy.stats import norm
-    from cffg.colony import Colony, _batch_signature
-    from cffg.reserved_parameters import ReservedParameters, parameter_layout
-    from cffg.resource_analysis import state_storage
+    from cffg.agents.colony import Colony, _batch_signature
+    from cffg.vm.reserved_parameters import ReservedParameters, parameter_layout
+    from cffg.vm.resource_analysis import state_storage
 
     with jax.enable_x64(x64):
         t, arrays = _overlapping_intervals()
@@ -192,7 +192,7 @@ def test_reserved_interval_refresh_preserves_capacity_and_member_batching(x64):
 
 
 def test_batched_interval_sites_and_adjoint():
-    from cffg.gaussian_interval_kernels import results
+    from cffg.kernels.gaussian_interval_kernels import results
 
     for dtype in (np.float32, np.float64):
         with jax.enable_x64(dtype == np.float64):
@@ -238,8 +238,8 @@ def test_plate_range_ports_and_invalid_widths():
     e = Engine(compile_template(t, arrays=arrays))
     s = e.bind_data(e.init_state(), {"arm/1/reading": [-1., 0.]})
     assert s.g_mask.sum() == 1
-    from cffg.estimate import estimate_plate_storage
-    from cffg.resource_analysis import state_storage
+    from cffg.vm.estimate import estimate_plate_storage
+    from cffg.vm.resource_analysis import state_storage
     estimate = estimate_plate_storage(t)
     for key, value in state_storage(s).items():
         assert estimate[key] == value, key

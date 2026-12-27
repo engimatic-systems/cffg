@@ -13,8 +13,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
 from oracles import behavioral_epistemics as cue
 
-from cffg.agent import RollingAgent
-from cffg.contingent_search import ContingentSearch
+from cffg.agents.agent import RollingAgent
+from cffg.agents.contingent_search import ContingentSearch
 
 
 def compare(cue_cost):

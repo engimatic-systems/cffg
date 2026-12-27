@@ -7,7 +7,7 @@ import pytest
 from scipy.special import digamma
 
 from axiom_models.axiom_evidence import initialized_view, release_minima, release_view, sampling_view
-from cffg.mixed_learning import MixedBank, MixedBatch, score
+from cffg.kernels.mixed_learning import MixedBank, MixedBatch, score
 
 
 def posterior(psi, mu, dtype):

@@ -9,25 +9,26 @@ from test_ef_engine import gamma_poisson
 from test_gauss_vmp import gamma_gauss_prec
 from test_shared_goals import mixed_goals
 
-from cffg import compiler, kernels
-from cffg.array_requirements import ArrayRecipe
-from cffg.bundle import BundleError, save_bundle
-from cffg.compiled import NEG
+from cffg.compiler import compile as compiler
+from cffg.kernels import registry as kernels
+from cffg.compiler.array_requirements import ArrayRecipe
+from cffg.vm.bundle import BundleError, save_bundle
+from cffg.compiler.compiled import NEG
 from cffg.core import ConstraintKind, ConstraintSpec
 from cffg.core.plates import expand_plates
 from cffg.core.serialize import from_json, structure_hash, to_json
 from cffg.core.validate import validate
 from cffg.models.rollout import build_rollout
-from cffg.registered.capabilities import snapshot_registry
-from cffg.registered.lowering import lower_registered
-from cffg.resolution import sources as resolution_sources
-from cffg.specialized import (
+from cffg.compiler.registered.capabilities import snapshot_registry
+from cffg.compiler.registered.lowering import lower_registered
+from cffg.compiler.resolution import sources as resolution_sources
+from cffg.compiler.specialized import (
     OrdinaryMembership,
     complete_specialized,
     discover_specialized,
 )
-from cffg.specialized.constraints import resolve_constraint
-from cffg.topology import build_topology
+from cffg.compiler.specialized.constraints import resolve_constraint
+from cffg.compiler.topology import build_topology
 
 
 def stages(template):
@@ -425,7 +426,8 @@ def test_composite_discovery_does_not_execute_replacement_kernel_shape_callbacks
             compiler.compile_template(template, arrays={})
         assert calls == []
         with pytest.raises(RuntimeError, match="shape callback executed"):
-            compiler._blob_shape(template, "A")
+            from cffg.compiler.resolution.sources import blob_shape
+            blob_shape(template, "A")
         assert len(calls) == 1
     finally:
         kernels.unregister_kernel("matrix_cat")

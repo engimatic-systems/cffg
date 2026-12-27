@@ -14,11 +14,11 @@ import itertools
 import numpy as np
 import pytest
 
-from cffg import csp
+from cffg.vm import csp
 from cffg.compiler import CompileError, compile_template
 from cffg.core import FactorSpec, PortRole, PortSpec, Template, VariableSpec
 from cffg.core.ir import BlobRef
-from cffg.engine import Engine, RunStatus
+from cffg.vm.engine import Engine, RunStatus
 
 
 # --- builders ---------------------------------------------------------------
@@ -497,7 +497,7 @@ def test_constraint_glyphs_and_diagram(viz_gallery):
 @pytest.mark.parametrize("enabled", [False, True])
 def test_commitments_survive_sweeps_and_mixed_batch_permutations(enabled, schedule):
     import jax
-    from cffg.colony import Colony, _batch_signature
+    from cffg.agents.colony import Colony, _batch_signature
 
     p = [np.array([.1, .9]), np.array([.8, .2])]
     template, arrays = priors_plus_constraints(2, 2, p, _alldiff(2))
@@ -660,7 +660,7 @@ def test_opposing_conditional_traceback(diagonal, near):
 def test_self_loop_traceback_requires_fixed_label(x64):
     import jax
 
-    from cffg.tree_map import traceback
+    from cffg.vm.tree_map import traceback
 
     template = Template("self_loop", variables={"x": VariableSpec("x", 2)})
     template.blobs["m"] = BlobRef("m", "m.npy")

@@ -12,7 +12,7 @@ from cffg.core.ir import FACTOR_TYPES
 from cffg.core.serialize import structure_hash
 
 if TYPE_CHECKING:
-    from cffg.engine import Engine
+    from cffg.vm.engine import Engine
 
 
 @dataclass(frozen=True)
@@ -125,7 +125,7 @@ def _synchronous(arena, groups, *, mixed):
 
 
 def _stage_batches(stages, groups):
-    from cffg.schedule import BatchStage
+    from cffg.vm.schedule import BatchStage
 
     def batch(stage, rows):
         g = groups[stage.kind][stage.group]
@@ -158,8 +158,8 @@ def _batches(arena, schedule):
 
 def derive_schedule_overlay(template: Template, engine: Engine) -> ScheduleOverlay:
     """Describe directed writes without executing the schedule or reading a State."""
-    from cffg.schedule import _fingerprint
-    from cffg.topology import build_topology
+    from cffg.vm.schedule import _fingerprint
+    from cffg.compiler.topology import build_topology
 
     if template.plates:
         raise ValueError(

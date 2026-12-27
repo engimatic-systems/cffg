@@ -11,7 +11,7 @@ from scipy.special import expit
 
 from cffg.compiler import compile_template
 from cffg.core.recurrence_tree import RecurrenceTree
-from cffg.engine import Engine, RunStatus
+from cffg.vm.engine import Engine, RunStatus
 from test_recurrence_link import _template
 from tree_recurrence_oracle import categorical_messages, jj_bound, leaf_paths, statistics
 

@@ -9,8 +9,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.engine import Engine, RunResult, RunStatus
-from cffg.learning_checkpoint import RECURRENCE_STATISTIC_IDENTITY
+from cffg.vm.engine import Engine, RunResult, RunStatus
+from cffg.vm.learning_checkpoint import RECURRENCE_STATISTIC_IDENTITY
 from cffg.models import (
     PCAARHMMInitializer,
     RSLDSInitialization,

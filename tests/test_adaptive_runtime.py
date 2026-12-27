@@ -6,13 +6,13 @@ import numpy as np
 import pytest
 
 from cffg import Engine, FailureDiagnostic, RunStatus, compile_template
-from cffg import outer_strategy
-from cffg.adaptive_proposals import _anderson, make_adaptive_proposals
-from cffg.adaptive_runtime import certify_adaptive_proposal
-from cffg.failure_facts import empty_failure
-from cffg.fixed_point import RootContext, RootProgram
-from cffg.outer_chart import OuterArrays, OuterChart, _VectorBlock
-from cffg.runtime_types import OuterTerminationReason, _replace
+from cffg.vm import outer_strategy
+from cffg.vm.adaptive_proposals import _anderson, make_adaptive_proposals
+from cffg.vm.adaptive_runtime import certify_adaptive_proposal
+from cffg.kernels.failure_facts import empty_failure
+from cffg.vm.fixed_point import RootContext, RootProgram
+from cffg.vm.outer_chart import OuterArrays, OuterChart, _VectorBlock
+from cffg.vm.runtime_types import OuterTerminationReason, _replace
 from nonlinear_fixture import model
 
 
@@ -127,7 +127,7 @@ def test_small_budgets_skip_proposal_execution_and_remain_bounded(monkeypatch):
     def unexpected_proposal(*args):
         pytest.fail("small budget executed the adaptive proposal")
 
-    monkeypatch.setattr("cffg.outer_kernels._propose", unexpected_proposal)
+    monkeypatch.setattr("cffg.vm.outer_kernels._propose", unexpected_proposal)
     for budget in (0, 1, 4, 7):
         result = engine.run(engine.init_state(), budget, tol=1e-12)
         assert result.iterations <= budget
@@ -160,7 +160,7 @@ def test_generic_cubic_proposals_and_forced_trust_fallback_agree(monkeypatch, dt
 
 
 def test_host_energy_authority_can_veto_a_compiled_certificate():
-    from cffg.adaptive_runtime import try_adaptive_proposals
+    from cffg.vm.adaptive_runtime import try_adaptive_proposals
     template, arrays = model()
     engine = Engine(compile_template(template, arrays=arrays))
     state = engine.run(engine.init_state(), 60, tol=1e-9).require_converged()

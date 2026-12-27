@@ -5,7 +5,7 @@ from itertools import product
 import numpy as np
 import pytest
 
-from cffg.contingent_search import BranchLookupError, BranchStatus, ContingentSearch, SearchStatus
+from cffg.agents.contingent_search import BranchLookupError, BranchStatus, ContingentSearch, SearchStatus
 from oracles import behavioral_epistemics as cue
 
 

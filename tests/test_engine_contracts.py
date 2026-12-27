@@ -13,9 +13,9 @@ import numpy as np
 import pytest
 from test_schedule import vmp_unit_template
 
-from cffg.colony import Colony
+from cffg.agents.colony import Colony
 from cffg.compiler import compile_template
-from cffg.engine import Engine, RunResult, RunStatus
+from cffg.vm.engine import Engine, RunResult, RunStatus
 
 SCHEDULES = {
     3: "6448208c3a9d8602eba9b8636ecb02d2eaf455c34cdac795d52a4db05af4624d",
@@ -106,7 +106,7 @@ def assert_result_equal(actual, expected):
 
 
 def record_compiled_batches(monkeypatch):
-    from cffg.compiled_iteration import CompiledIteration
+    from cffg.vm.compiled_iteration import CompiledIteration
 
     batches = []
     original = CompiledIteration.run_batch

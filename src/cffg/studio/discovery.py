@@ -11,10 +11,10 @@ from zipfile import ZipFile
 
 from cffg.core.plates import expand_plates
 from cffg.core.serialize import SCHEMA_VERSION, from_dict
-from cffg.resolution.sources import _load_blob, resolve_arrays
+from cffg.compiler.resolution.sources import load_blob, resolve_arrays
 from .jobs import write
 from .models import Document, MAX_ARCHIVE_BYTES
-from cffg.bundle import BUNDLE_SCHEMA_VERSION
+from cffg.vm.bundle import BUNDLE_SCHEMA_VERSION
 
 
 def file_digest(path):
@@ -279,7 +279,7 @@ class Discovery:
                         or ref.stat().st_size > MAX_ARCHIVE_BYTES
                     ):
                         raise ValueError(f"Unsupported blob file for {n}")
-                    arrays[n] = _load_blob(ref, n)
+                    arrays[n] = load_blob(ref, n)
             resolved = resolve_arrays(expanded, arrays, None)
             arrays = {**resolved, **arrays}
             if t.learnables:

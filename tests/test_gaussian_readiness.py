@@ -5,8 +5,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import gauss
-from cffg.gaussian_readiness import InputReadiness, _information_direction, input_readiness
+from cffg.kernels import gauss
+from cffg.kernels.gaussian_readiness import InputReadiness, _information_direction, input_readiness
 
 
 @pytest.mark.parametrize("dtype", [np.float32, pytest.param(np.float64, marks=pytest.mark.slow)])

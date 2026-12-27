@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from jax.scipy.special import digamma, gammaln
 
-from cffg.learn import Dirichlet
+from cffg.vm.learn import Dirichlet
 
 
 FAMILY = Dirichlet()

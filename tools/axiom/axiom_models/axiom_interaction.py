@@ -12,7 +12,7 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from cffg.mixed_learning import MixedBatch
+from cffg.kernels.mixed_learning import MixedBatch
 
 
 @dataclass(frozen=True)
@@ -166,7 +166,7 @@ def interaction_batch(scene, identities, tracked, action, absent_distance, *, co
 def score_context(bank, evidence):
     """Score a prediction query from a mixed posterior. Reject revealed outcomes."""
     from .axiom_evidence import release_view
-    from cffg.mixed_learning import score
+    from cffg.kernels.mixed_learning import score
 
     scores, q, proper = score(release_view(bank), evidence.records)
     reward, motion = evidence.records.categories[-2:]

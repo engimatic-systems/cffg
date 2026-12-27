@@ -92,7 +92,7 @@ def test_legacy_requires_explicit_migration(gaussian_pair):
 
 
 def test_compiler_requires_declared_projection_capability(gaussian_pair, monkeypatch):
-    from cffg import kernels
+    from cffg.kernels import registry as kernels
 
     template, arrays = gaussian_pair
     template.constraints = [declaration()]
@@ -164,8 +164,8 @@ def test_figure12_marks_only_selected_half_edges(gaussian_pair, both, level):
 
 
 def test_gaussian_endpoint_bundle_and_inference_parity(gaussian_pair, tmp_path):
-    from cffg.bundle import load_bundle, save_bundle
-    from cffg.engine import Engine
+    from cffg.vm.bundle import load_bundle, save_bundle
+    from cffg.vm.engine import Engine
 
     template, arrays = gaussian_pair
     plain = Engine(compile_template(template, arrays=arrays))

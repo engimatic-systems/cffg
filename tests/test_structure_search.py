@@ -7,10 +7,10 @@ import jax
 import numpy as np
 import pytest
 
-from cffg.structure_operators import AddRegime, PruneState, RejectedEdit, StructuralCandidate, propose_operator
-from cffg.structure_proposals import record_proposal, replay_proposal
-from cffg.structure_scoring import Candidate, Partition, compare_candidates
-from cffg.structure_search import ProposalTrigger, search_round, source_candidate
+from cffg.agents.structure_operators import AddRegime, PruneState, RejectedEdit, StructuralCandidate, propose_operator
+from cffg.agents.structure_proposals import record_proposal, replay_proposal
+from cffg.agents.structure_scoring import Candidate, Partition, compare_candidates
+from cffg.agents.structure_search import ProposalTrigger, search_round, source_candidate
 from test_structure_operators import mixture
 
 

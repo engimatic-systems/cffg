@@ -5,9 +5,9 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import recurrence
+from cffg.kernels import recurrence
 from cffg.compiler import compile_template
-from cffg.engine import Engine, RunStatus
+from cffg.vm.engine import Engine, RunStatus
 from oracles.recurrence_smoothing import (
     _case,
     forward_backward,

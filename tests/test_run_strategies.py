@@ -10,11 +10,11 @@ import numpy as np
 import pytest
 from test_compiler_contracts import model
 
-from cffg import exact_strategy, outer_strategy, run_results
+from cffg.vm import exact_strategy, outer_strategy, run_results
 from cffg.compiler import compile_template
-from cffg.engine import Engine, RunStatus, _replace
-from cffg.exact_strategy import ExactOutcome, ExactReason, ExactRunStrategy
-from cffg.outer import (
+from cffg.vm.engine import Engine, RunStatus, _replace
+from cffg.vm.exact_strategy import ExactOutcome, ExactReason, ExactRunStrategy
+from cffg.vm.outer import (
     OuterArrays,
     OuterSolveResult,
     build_outer_chart,
@@ -22,10 +22,10 @@ from cffg.outer import (
     chart_coordinates,
     outer_chart_signature,
 )
-from cffg.outer_kernels import OuterKernelProvider
-from cffg.outer_outcome import OuterOutcome
-from cffg.outer_structure import OuterStructure
-from cffg.runtime_types import OuterTerminationReason as Reason
+from cffg.vm.outer_kernels import OuterKernelProvider
+from cffg.vm.outer_evidence import OuterOutcome
+from cffg.vm.outer_structure import OuterStructure
+from cffg.vm.runtime_types import OuterTerminationReason as Reason
 
 
 def engine_for(name):
@@ -292,7 +292,7 @@ def test_strategy_owners_do_not_construct_public_results_or_import_engine(module
         node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
     }
     assert not imports.intersection(
-        {"cffg.engine", "cffg.run_results", "cffg.compiler"}
+        {"cffg.vm.engine", "cffg.vm.run_results", "cffg.compiler.compile"}
     )
     names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
     assert not names.intersection(

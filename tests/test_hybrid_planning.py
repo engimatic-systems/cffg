@@ -5,9 +5,9 @@ import numpy as np
 import pytest
 
 from cffg import Engine, RunStatus, compile_template
-from cffg.colony import Colony
-from cffg.compiled import NEG
-from cffg.runtime_types import _replace
+from cffg.agents.colony import Colony
+from cffg.compiler.compiled import NEG
+from cffg.vm.runtime_types import _replace
 from hybrid_planning_fixture import declared_rule_reference, planning_fixture
 
 

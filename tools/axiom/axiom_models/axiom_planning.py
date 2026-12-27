@@ -12,7 +12,7 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from cffg.rollout_planning import sample_action_sequences
+from cffg.agents.rollout_planning import sample_action_sequences
 
 
 @dataclass(frozen=True)

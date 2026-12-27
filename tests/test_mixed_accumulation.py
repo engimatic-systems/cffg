@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy.special import expit
 
-from cffg.mixed_learning import MixedBank, MixedBatch, score, update
+from cffg.kernels.mixed_learning import MixedBank, MixedBatch, score, update
 
 
 def scalar_bank(dtype, mu, kappa, psi, count=3, size=1):
@@ -169,7 +169,7 @@ def test_scores_retain_gaussian_and_categorical_low_word_odds(dtype):
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_canonical_low_word_matches_directed_spacing_at_binade_edges(dtype):
-    from cffg import _compensated
+    from cffg.kernels import arithmetic as _compensated
 
     with jax.enable_x64(dtype == np.float64), np.errstate(over="ignore", under="ignore"):
         info = np.finfo(dtype)
@@ -201,7 +201,7 @@ def test_canonical_low_word_matches_directed_spacing_at_binade_edges(dtype):
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_rounded_stream_reproduces_the_two_record_precision_boundary(dtype):
-    from cffg.mixed_learning import RoundedBank
+    from cffg.kernels.mixed_learning import RoundedBank
 
     with jax.enable_x64(dtype == np.float64):
         origin = dtype(4096)

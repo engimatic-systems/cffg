@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from scipy.special import digamma, softmax
 
-from cffg.mixed_scoring import score, validate_bank, validate_inputs
+from cffg.kernels.mixed_scoring import score, validate_bank, validate_inputs
 
 
 Bank = namedtuple("Bank", "mu kappa psi nu alpha categories active")
@@ -234,7 +234,7 @@ def test_static_layout_errors_fail_at_trace_time():
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_scale_response_accounts_for_distant_observations(dtype):
-    from cffg.mixed_scoring import _scale_response
+    from cffg.kernels.mixed_scoring import _scale_response
 
     with jax.enable_x64(dtype == np.float64):
         # Same scale perturbation, two different observation energies. The

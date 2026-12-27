@@ -11,7 +11,7 @@ from scipy.special import logsumexp
 from scipy.stats import multivariate_normal
 
 from cffg import Engine, compile_template, set_params
-from cffg.bundle import load_bundle, save_bundle
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.core import (
     BlobRef,
     FactorSpec,
@@ -23,7 +23,7 @@ from cffg.core import (
     moment_matching,
 )
 from cffg.core.compose import scoped
-from cffg.runtime_types import _replace
+from cffg.vm.runtime_types import _replace
 from hybrid_planning_fixture import planning_fixture
 
 
@@ -486,9 +486,9 @@ def test_planning_options_distinguish_path_and_sweep_budgets():
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 @pytest.mark.parametrize("sources", [(), ("dyn1", "dyn2")])
 def test_tied_learned_dynamics_are_live_and_planning_is_read_only(tmp_path, dtype, sources):
-    from cffg import conj
+    from cffg.kernels import conj
     from cffg.core import LearnableSpec
-    from cffg.learn import Learnables
+    from cffg.vm.learn import Learnables
 
     with jax.enable_x64(dtype is np.float64):
         t, a, goals = planning_fixture(2, dtype)

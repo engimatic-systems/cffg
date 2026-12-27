@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from cffg import Engine, RunStatus, compile_template
-from cffg.colony import Colony
+from cffg.agents.colony import Colony
 from cffg.core.ir import PortRole
 from cffg.models.factored import _Graph
 
@@ -83,7 +83,7 @@ def test_colony_members_choose_schedules_from_their_own_clamps():
 
 
 def test_rebind_keeps_clamped_hub_beliefs_even_before_propagation():
-    from cffg import csp
+    from cffg.vm import csp
 
     t, a, latent = shared_sensor([[.9, .3], [.1, .7]], [[.8, .4], [.2, .6]])
     engine = Engine(compile_template(t, arrays=a))

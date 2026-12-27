@@ -5,13 +5,13 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from cffg.bundle import load_bundle, save_bundle
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import compile_template
 from cffg.core import (
     BlobRef, FactorSpec, FunctionSpec, LearnableSpec, MomentProjection,
     PortRole, PortSpec, Template, VariableSpec, moment_matching,
 )
-from cffg.directed_chain_plan import recognize_directed_chain
+from cffg.compiler.directed_chain_plan import recognize_directed_chain
 from nonlinear_fixture import adaptive_pair
 
 

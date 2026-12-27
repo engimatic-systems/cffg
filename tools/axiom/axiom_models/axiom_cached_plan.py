@@ -16,8 +16,8 @@ import numpy as np
 from .axiom_interaction import interaction_batch
 from .axiom_planning import _candidates, refit
 from .axiom_rollout import _context_scores
-from cffg.mixed_learning import MixedBatch
-from cffg.rollout_planning import trajectory_key
+from cffg.kernels.mixed_learning import MixedBatch
+from cffg.agents.rollout_planning import trajectory_key
 
 
 @partial(jax.jit, static_argnames=("settings",))

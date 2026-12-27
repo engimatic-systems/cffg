@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from cffg import RollingAgent, RunStatus
-from cffg.action_selection import choose_map_action
+from cffg.agents.rollout_planning import choose_map_action
 from oracles import behavioral_epistemics as behavior
 from cffg.models.rollout import build_rollout
 

@@ -11,9 +11,9 @@ from test_hybrid_engine import mixlin_template
 from test_schedule_program import program_arena, state_in_dtype
 
 from cffg import Engine, FailureDiagnostic, RunStatus, compile_template
-from cffg.colony import Colony
-from cffg.failure_facts import FailureFact, FailurePhase, FailureReason
-from cffg.runtime_types import InferenceError
+from cffg.agents.colony import Colony
+from cffg.kernels.failure_facts import FailureFact, FailurePhase, FailureReason
+from cffg.vm.runtime_types import InferenceError
 
 
 def fact(rank=0, reason=FailureReason.IMPROPER_CAVITY, phase=FailurePhase.NONE):
@@ -23,7 +23,7 @@ def fact(rank=0, reason=FailureReason.IMPROPER_CAVITY, phase=FailurePhase.NONE):
 @pytest.mark.parametrize("schedule", ["auto", "flood"])
 @pytest.mark.parametrize("problem,reason", [(jnp.nan, "nonfinite_state"), (-1e30, "empty_support")])
 def test_initial_global_rejections_do_not_invent_factor_ownership(schedule, problem, reason):
-    from cffg.compiled import NEG
+    from cffg.compiler.compiled import NEG
     engine = Engine(program_arena("two_pass"), schedule=schedule)
     state = engine.init_state()
     messages = (state.messages.at[0].set(problem) if reason == "nonfinite_state"
@@ -154,7 +154,7 @@ def test_scalar_ledger_failure_has_no_fabricated_factor():
 
 
 def test_checkpoint_metadata_excludes_run_local_failure():
-    from cffg._agent_mu3 import _load_result, _result_metadata
+    from cffg.agents._agent_mu3 import _load_result, _result_metadata
     engine = Engine(program_arena("two_pass"), schedule="flood")
     result = engine.run(engine.init_state(), 0)
     assert result.failure is not None
@@ -228,9 +228,9 @@ def test_functional_budget_cause_survives_undefined_ledger_status_reclassificati
 
 @pytest.mark.parametrize("initial", [False, True])
 def test_outer_terminal_fallback_never_invents_local_trial_ownership(initial):
-    from cffg.outer_outcome import OuterOutcome
-    from cffg.run_results import finalize_outer
-    from cffg.runtime_types import OuterTerminationReason
+    from cffg.vm.outer_evidence import OuterOutcome
+    from cffg.vm.run_results import finalize_outer
+    from cffg.vm.runtime_types import OuterTerminationReason
     state = Engine(program_arena("two_pass")).init_state()
     outcome = OuterOutcome(
         state, OuterTerminationReason.NONFINITE_EVALUATION,

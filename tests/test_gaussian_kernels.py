@@ -19,12 +19,13 @@ from gaussian_kernel_fixture import (
 )
 from scipy.linalg import block_diag
 
-from cffg import inits, kernels
+from cffg.compiler import inits
+from cffg.kernels import registry as kernels
 from cffg.compiler import CompileError, compile_template
 from cffg.core import BlobRef, FactorSpec, PortRole, PortSpec, Template, VariableSpec
 from cffg.core.serialize import from_json, structure_hash, to_json
-from cffg.engine import Engine, RunStatus, _replace
-from cffg.estimate import estimate
+from cffg.vm.engine import Engine, RunStatus, _replace
+from cffg.vm.estimate import estimate
 
 
 @pytest.fixture
@@ -165,7 +166,7 @@ def test_observation_validation_and_unsupported_role(registered):
 
 
 def test_reconstruction_identity_files_initializers_and_override(registered, tmp_path):
-    from cffg.bundle import load_bundle, save_bundle
+    from cffg.vm.bundle import load_bundle, save_bundle
 
     t, arrays = model(observed=True)
     text = to_json(t)
@@ -364,7 +365,7 @@ def test_registration_and_compilation_reject_incomplete_contracts(registered):
 def test_custom_names_require_no_central_dispatch_edits(registered):
     import importlib
 
-    for name in ("cffg.compiler", "cffg.engine", "cffg.core.validate"):
+    for name in ("cffg.compiler.compile", "cffg.vm.engine", "cffg.core.validate"):
         text = Path(importlib.import_module(name).__file__).read_text()
         assert CUSTOM not in text
         assert "joint_precision" not in text

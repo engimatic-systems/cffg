@@ -12,21 +12,21 @@ from jax.scipy.special import logsumexp
 from test_compiler_contracts import compiled
 from test_engine_contracts import ordinary_case
 
-from cffg.compiled import NEG
+from cffg.compiler.compiled import NEG
 from cffg.compiler import compile_template
-from cffg.execution import ExecutionDelta
-from cffg.execution.registered import (
+from cffg.vm.execution import ExecutionDelta
+from cffg.vm.execution.registered import (
     ef_parameters,
     execute_discrete,
     execute_ef,
     execute_gaussian,
 )
-from cffg.kernel_runtime import parameters
+from cffg.kernels.runtime import parameters
 
 
 def test_synchronous_transport_has_one_owner_outside_engine():
-    from cffg import engine
-    from cffg.execution import synchronous
+    from cffg.vm import engine
+    from cffg.vm.execution import synchronous
 
     assert engine.make_sweep is synchronous.make_sweep
     assert "_make_step" not in vars(engine)
@@ -35,11 +35,11 @@ def test_synchronous_transport_has_one_owner_outside_engine():
         node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
     }
     assert not imported & {
-        "cffg.engine",
-        "cffg.rules",
-        "cffg.csp",
-        "cffg.gauss",
-        "cffg.efrules",
+        "cffg.vm.engine",
+        "cffg.kernels.rules",
+        "cffg.vm.csp",
+        "cffg.kernels.gauss",
+        "cffg.kernels.efrules",
     }
     names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
     assert not names & {"State", "RunStatus", "RunResult"}

@@ -12,10 +12,10 @@ from test_engine_contracts import (
     record_compiled_batches,
 )
 
-from cffg.colony import Colony
-from cffg.compiled import NEG
+from cffg.agents.colony import Colony
+from cffg.compiler.compiled import NEG
 from cffg.compiler import compile_template
-from cffg.engine import Engine, RunStatus, _replace
+from cffg.vm.engine import Engine, RunStatus, _replace
 
 
 @pytest.mark.parametrize("dtype", (np.float32, pytest.param(np.float64, marks=pytest.mark.slow)))

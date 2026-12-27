@@ -35,7 +35,7 @@ def interval_model(kind="gaussian_interval", bounds=(0., np.inf), correlation=.6
 
 def main():
     from cffg import Engine, compile_template
-    from cffg.bundle import load_bundle, save_bundle
+    from cffg.vm.bundle import load_bundle, save_bundle
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=Path, help="output .cffgz file")

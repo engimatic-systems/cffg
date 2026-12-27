@@ -29,7 +29,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.component_bank import ComponentBank, SlotStatus
+from cffg.kernels.component_bank import ComponentBank, SlotStatus
 from ._axiom_reduction_scores import (
     Competition, Records, Tables, mixing, mixing_kl, soft_neighbors, validate_records,
 )

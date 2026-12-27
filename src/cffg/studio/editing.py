@@ -9,11 +9,12 @@ from uuid import uuid4
 
 import numpy as np
 
-from cffg import Engine, compile_template, inits
+from cffg import Engine, compile_template
+from cffg.compiler import inits
 from cffg.core.edits import action_from_dict
 from cffg.core.factor_axes import FactorAxisMap, permute_metadata, remap_gaussian_coordinates
 from cffg.core.plate_grid import PlateGrid
-from cffg.core.plates import _prefix
+from cffg.core.plates import plate_prefix
 from cffg.core.scoped_address import ScopedAddress
 from cffg.core.gaussian_agent import GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
 from cffg.core.ir import (
@@ -25,8 +26,8 @@ from cffg.core.ir import (
     PortSpec,
     VariableSpec,
 )
-from cffg.learn import Learnables
-from cffg.resolution.sources import _blob_shape
+from cffg.vm.learn import Learnables
+from cffg.compiler.resolution.sources import blob_shape
 
 from .models import starter
 from .dimensions import dependencies
@@ -175,7 +176,7 @@ def _plate_scopes(template, meta, prefix=""):
     for name, plate in template.plates.items():
         scope = meta.get("scopes", {}).get(name)
         if scope is not None:
-            copy = prefix + _prefix(name, (0,) * len(plate.dims)) + "/"
+            copy = prefix + plate_prefix(name, (0,) * len(plate.dims)) + "/"
             yield plate.fragment, scope, copy
             yield from _plate_scopes(plate.fragment, scope, copy)
 
@@ -298,7 +299,7 @@ def _resize(d, c):
                 for n, sub in binding
             )
         else:
-            shape = reference.shape if reference is not None else _blob_shape(t, blob)
+            shape = reference.shape if reference is not None else blob_shape(t, blob)
         if shape is None or (
             tuple(shape) == prev.shape and not (policy == "map" and bound)
         ):

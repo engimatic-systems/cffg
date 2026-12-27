@@ -14,11 +14,11 @@ from test_schedule import unit_categorical
 from test_schedule_program import program_arena, state_in_dtype
 
 from cffg import Engine, FailureDiagnostic, RunStatus, compile_template
-from cffg.colony import Colony
-from cffg.compiled import NEG
-from cffg.estimate import estimate
-from cffg.iteration import run_iterations
-from cffg.run_results import finalize_iteration
+from cffg.agents.colony import Colony
+from cffg.compiler.compiled import NEG
+from cffg.vm.estimate import estimate
+from cffg.vm.iteration import run_iterations
+from cffg.vm.run_results import finalize_iteration
 
 
 def host(engine, state, n_iters, *, tol=None, damp=0.0, harden_last=0):
@@ -288,7 +288,7 @@ def test_invalid_damping_rejected_before_dispatch(bad):
 def test_categorical_gauge_and_raw_dirichlet_slots_in_one_certificate(goal):
     from test_dirichlet_param_edges import _make_template
     from test_shared_goals import mixed_goals
-    from cffg.iteration_checks import fixed_point_error
+    from cffg.vm.iteration_checks import fixed_point_error
 
     if goal:
         template, arrays = mixed_goals()

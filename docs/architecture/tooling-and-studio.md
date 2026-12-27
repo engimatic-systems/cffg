@@ -3,7 +3,7 @@
 # Testing Tiers, Resource Estimator, Studio, and Visualization
 
 This document covers the engine's three-tier verification suite, static and empirical
-memory/cost analysis (`cffg.resource_analysis`), the Git-backed CFFG Studio model
+memory/cost analysis (`cffg.vm.resource_analysis`), the Git-backed CFFG Studio model
 workstation (`cffg.studio`), paper-notation diagram rendering (`cffg.viz`), and the runtime
 dependency policy.
 
@@ -85,7 +85,7 @@ Check the fresh-process reuse and invalidation test when upgrading JAX,
 which has no public store hook.
 See the [timing study](../../notes/benchmarks/jax-persistent-cache.md).
 
-## Resource Estimator (`cffg.resource_analysis`)
+## Resource Estimator (`cffg.vm.resource_analysis`)
 
 `resource_analysis` separates exact persistent `State` byte accounting from XLA compiler
 buffer plans and empirical wall-clock profiles (`tests/test_estimate.py`):

@@ -20,9 +20,9 @@ from dataclasses import dataclass
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.action_selection import choose_map_action
+from cffg.agents.rollout_planning import choose_map_action
 from cffg.compiler import compile_template
-from cffg.engine import Engine, State, _replace
+from cffg.vm.engine import Engine, State, _replace
 from cffg.models.tmaze import (
     C,
     N_CTX,

@@ -7,7 +7,7 @@
 | **Status** | **Shipped Runtime** (`semiring="max"` forest decoding & `RunResult.map_certificate`) |
 | **Target Factor / Surface** | `Engine.decode`, `Engine.objective`, `RunResult.map_certificate`, `ContingentPlanner` reduced policy trees |
 | **Objective / Bound Contract** | Exact global minimum of stored log-factor costs on conditioned discrete/CSP forests, verified via zero-error dyadic-rational summation |
-| **Code & Test Anchors** | `src/cffg/tree_map.py`, `src/cffg/ledger.py`, `tests/test_csp.py`, `tests/test_schedule.py`, `tests/test_iteration_checks.py`, `tests/test_contingent_policy.py` |
+| **Code & Test Anchors** | `src/cffg/vm/tree_map.py`, `src/cffg/vm/ledger.py`, `tests/test_csp.py`, `tests/test_schedule.py`, `tests/test_iteration_checks.py`, `tests/test_contingent_policy.py` |
 
 ## Plain-English Intuition
 

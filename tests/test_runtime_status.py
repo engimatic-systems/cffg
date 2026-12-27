@@ -8,7 +8,7 @@ import pytest
 from cffg.compiler import compile_template
 from cffg.core import FactorSpec, PortRole, PortSpec, Template, VariableSpec
 from cffg.core.ir import BlobRef
-from cffg.engine import Engine, InferenceError, RunResult, RunStatus, _replace
+from cffg.vm.engine import Engine, InferenceError, RunResult, RunStatus, _replace
 
 
 def categorical_engine(dtype=np.float64, schedule="auto", probabilities=None) -> Engine:

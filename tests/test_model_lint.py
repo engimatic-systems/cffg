@@ -171,8 +171,8 @@ def test_learned_goal_reports_posterior_ownership():
 
 
 def test_compile_lints_the_single_resolved_snapshot_with_scoped_owners(tmp_path, monkeypatch):
-    from cffg import inits
-    from cffg.resolution import sources
+    from cffg.compiler import inits
+    from cffg.compiler.resolution import sources
 
     fragment, arrays = substituted_pair(np.eye(2), [0.4, 0.6])
     fragment.blobs["c"] = BlobRef("c", "goal-{index}.npy", init=inits.spec("uniform"))
@@ -186,7 +186,7 @@ def test_compile_lints_the_single_resolved_snapshot_with_scoped_owners(tmp_path,
     assert [f.owner for f in expected] == ["trial/1/camera", "trial/2/camera"]
 
     loaded, initialized = [], []
-    read, initialize = sources._load_blob, inits.from_spec
+    read, initialize = sources.load_blob, inits.from_spec
 
     def read_once(path, name):
         loaded.append(name)
@@ -196,7 +196,7 @@ def test_compile_lints_the_single_resolved_snapshot_with_scoped_owners(tmp_path,
         initialized.append(shape)
         return initialize(spec, shape)
 
-    monkeypatch.setattr(sources, "_load_blob", read_once)
+    monkeypatch.setattr(sources, "load_blob", read_once)
     monkeypatch.setattr(inits, "from_spec", initialize_once)
     with pytest.warns(UserWarning) as records:
         compile_template(plate, arrays=overrides, root=tmp_path, lint=True)

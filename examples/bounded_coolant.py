@@ -13,7 +13,7 @@ from time import perf_counter
 import jax
 import jax.numpy as jnp
 
-from cffg.bounded_actions import BoundedGaussianPlan, BoundStatus
+from cffg.agents.bounded_actions import BoundedGaussianPlan, BoundStatus
 
 
 def main():

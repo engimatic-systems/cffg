@@ -17,12 +17,12 @@ import time
 import jax
 import numpy as np
 
-from cffg import conj
+from cffg.kernels import conj
 from cffg.compiler import compile_template
 from cffg.core import Template
 from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
-from cffg.engine import Engine, RunResult, RunStatus, State, _replace
-from cffg.learn import Learnables
+from cffg.vm.engine import Engine, RunResult, RunStatus, State, _replace
+from cffg.vm.learn import Learnables
 from cffg.models.coordinate_fit import (
     CoordinateResidual,
     coordinate_decision,
@@ -191,7 +191,7 @@ class RSLDSFitResult:
         fitted parameters. Inference progress and solver status are not part
         of this portable archive.
         """
-        from cffg.bundle import save_bundle
+        from cffg.vm.bundle import save_bundle
 
         arrays = {**self.initialization.arrays(), **self.parameters}
         save_bundle(path, self.template, arrays, learnables=self.learnables)

@@ -7,11 +7,11 @@ import jax
 import numpy as np
 import pytest
 
-from cffg.colony import Colony
+from cffg.agents.colony import Colony
 from cffg.compiler import NEG, compile_template
 from cffg.core.recurrence_tree import RecurrenceTree
 from cffg.core.serialize import from_dict, from_json, to_dict, to_json
-from cffg.engine import Engine, RunStatus
+from cffg.vm.engine import Engine, RunStatus
 from oracles.recurrence_smoothing import (
     _case,
     forward_backward,

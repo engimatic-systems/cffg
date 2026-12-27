@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from numpy.polynomial.hermite import hermgauss
 
-from cffg import efrules, recurrence
+from cffg.kernels import efrules, recurrence
 from cffg.compiler import CompileError, RecurrencePlan, compile_template
 from cffg.core.ir import (
     BlobRef,
@@ -23,9 +23,9 @@ from cffg.core.ir import (
 )
 from cffg.core.serialize import from_json, to_dict, to_json
 from cffg.core.validate import ModelError
-from cffg.engine import Engine, RunStatus, _replace
-from cffg.learn import Learnables
-from cffg.learning_schema import PERSISTENT_MANIFEST_KEY
+from cffg.vm.engine import Engine, RunStatus, _replace
+from cffg.vm.learn import Learnables
+from cffg.kernels.learning_schema import PERSISTENT_MANIFEST_KEY
 from cffg.models.rslds import rslds, vague_rslds_learning
 from cffg.models.rslds_fit import vague_rslds_fit_priors
 

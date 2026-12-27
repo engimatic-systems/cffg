@@ -10,7 +10,7 @@ import pytest
 
 from cffg.compiler import compile_template
 from cffg.core.compose import compose, unroll
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 from conftest import K, M, make_hmm_slice
 from test_compose import make_state_prior
 

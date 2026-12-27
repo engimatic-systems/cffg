@@ -16,10 +16,10 @@ import re
 import jax
 import numpy as np
 
-from cffg.component_bank_device import to_host
+from cffg.kernels.component_bank_device import to_host
 from .frame_regression import _valid_model
-from cffg.mixed_scoring import _matrix_valid
-from cffg.neural_artifacts import write_artifact
+from cffg.kernels.mixed_scoring import _matrix_valid
+from cffg.kernels.neural_artifacts import write_artifact
 from .axiom_planning import SearchSettings
 from .axiom_reduction_schedule import PERIOD, SAMPLE_COUNT, PAIR_COUNT
 

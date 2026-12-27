@@ -8,13 +8,14 @@ from test_compiler_contracts import IDENTITIES, assert_same, model
 from test_registered import stages
 from test_shared_goals import mixed_goals
 
-from cffg import compiler, kernels, topology
-from cffg.assembly import assemble_arena
-from cffg.kernel_packing import CompileError
+from cffg.compiler import compile as compiler, topology
+from cffg.kernels import registry as kernels
+from cffg.compiler.assembly import assemble_arena
+from cffg.kernels.packing import CompileError
 from cffg.core.plates import expand_plates
-from cffg.resolution import sources
-from cffg.resolution.resolve import resolve_compile_data
-from cffg.specialized import OrdinaryMembership, complete_specialized
+from cffg.compiler.resolution import sources
+from cffg.compiler.resolution.resolve import resolve_compile_data
+from cffg.compiler.specialized import OrdinaryMembership, complete_specialized
 
 
 def inputs(template, arrays):

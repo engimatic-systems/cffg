@@ -377,7 +377,7 @@ def _check_kernel_requirements(d: dict[str, Any]) -> None:
     registry entry is not evidence the implementation is installed. A
     registered kernel must match the recorded impl identity and MAJOR
     version — MINOR/PATCH drift is compatible by the policy in
-    cffg.kernels."""
+    cffg.kernels.registry."""
     from cffg.core.ir import FACTOR_TYPES  # local: avoid confusion with module import list
     required = d.get("kernels", {})
     used_types = {spec["type"] for spec in d.get("factors", {}).values()}
@@ -476,3 +476,18 @@ def legacy_learning_structure_hash(t: Template) -> str | None:
 
 def _sorted(mapping: dict[str, Any]) -> list[Any]:
     return [mapping[k] for k in sorted(mapping)]
+
+
+def array_descriptor(value):
+    """Identify the exact shape, dtype and logical C-order bytes of an array."""
+    return {
+        "shape": list(value.shape),
+        "dtype": value.dtype.str,
+        "sha256": hashlib.sha256(value.tobytes(order="C")).hexdigest(),
+    }
+
+
+def json_digest(value):
+    """Hash canonical JSON records, preserving sequence order."""
+    data = json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":"))
+    return hashlib.sha256(data.encode()).hexdigest()

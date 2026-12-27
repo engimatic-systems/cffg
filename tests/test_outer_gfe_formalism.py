@@ -5,13 +5,13 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.agent import RollingAgent
+from cffg.agents.agent import RollingAgent
 from cffg.compiler import NEG, compile_template
-from cffg.engine import Engine, RunStatus, _replace
+from cffg.vm.engine import Engine, RunStatus, _replace
 from cffg.models import build_factored_corridor
 from cffg.models.rollout import build_rollout
 from cffg.models.tmaze import build_tmaze
-from cffg.outer import (
+from cffg.vm.outer import (
     OuterArrays,
     _make_trust_kernel,
     build_outer_chart,
@@ -385,8 +385,8 @@ def test_positive_sensor_candidate_skips_only_the_unrequested_gradient(schedule,
 
 
 def test_replaced_bp_callback_disables_the_root_certificate(monkeypatch):
-    from cffg import rules
-    from cffg.outer_certificate import CategoricalRootCertificate
+    from cffg.kernels import rules
+    from cffg.vm.outer_certificate import CategoricalRootCertificate
 
     template, arrays = build_rollout("callback", steps=1, d=np.full(2, .5),
                                      A=np.array([[.75, .2], [.25, .8]]), c=np.full(2, .5),
@@ -399,7 +399,7 @@ def test_replaced_bp_callback_disables_the_root_certificate(monkeypatch):
 
 
 def test_float32_batched_candidates_certify_each_member():
-    from cffg.colony import Colony
+    from cffg.agents.colony import Colony
 
     with jax.enable_x64(False):
         colony = Colony(schedule="flood")

@@ -2,14 +2,14 @@
 
 # Inference VM, Schedules, Agent Runtime, and Colony
 
-`cffg.schedule` and `cffg.engine` partition compiled arenas into topological islands,
+`cffg.vm.schedule` and `cffg.vm.engine` partition compiled arenas into topological islands,
 dispatching each graph to the strongest execution strategy it admits—from single-dispatch
 fused two-pass propagation to gauge-reduced trust-region GFE solving. Above `Engine`,
 `RollingAgent`, `Hierarchy`, `Colony`, `BoundedGaussianPlan`, and
 `ContingentPlanner` orchestrate receding-horizon control, multi-timescale filtering,
 batched inference, and causal branching.
 
-## 1. Topology-Driven Schedules and Solvers (`cffg.schedule`, `cffg.engine`)
+## 1. Topology-Driven Schedules and Solvers (`cffg.vm.schedule`, `cffg.vm.engine`)
 
 ```mermaid
 flowchart TD
@@ -92,7 +92,7 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
 
 ## 2. Agent Runtimes and Candidate Structure Search
 
-### Receding-Horizon `RollingAgent` (`cffg.agent`)
+### Receding-Horizon `RollingAgent` (`cffg.agents.agent`)
 
 `RollingAgent` pairs two immutable compiled windows (planning and filtering) with plain
 Python sensor/actuator callbacks to run unbounded episodes in constant memory
@@ -110,7 +110,7 @@ Python sensor/actuator callbacks to run unbounded episodes in constant memory
   context-preserving `posterior` particle refresh modes.
 - **Validated `.npz` checkpoints & live rewind**: Binds both window structure hashes, static
   parameter hashes, horizon/solver/damping/action/precision settings, named beliefs, cadence,
-  NumPy action RNG, `Learnables`, and prepared `mu3` state (`_constraint_checkpoint.py`
+  NumPy action RNG, `Learnables`, and prepared `mu3` state (`agents/_constraint_checkpoint.py`
   migrates older functional caches saved before constraint values moved into `State`). Live
   rewinds validate changing-transition identity against the original reset-prior digest and
   hazard before restoring posteriors, clocks, or RNG state (legacy payloads lacking that
@@ -123,7 +123,7 @@ Python sensor/actuator callbacks to run unbounded episodes in constant memory
   (validating and dropping legacy histories on load), whereas rejuvenating banks require the
   full applied-input and observation tape.
 
-### Two-Clock Categorical Filtering (`cffg.hierarchy.Hierarchy`, D16)
+### Two-Clock Categorical Filtering (`cffg.agents.hierarchy.Hierarchy`, D16)
 
 `Hierarchy` compiles a slow categorical transition template and a regime-selected fast
 transition/emission template into an exact two-clock elimination schedule. Each fast tick
@@ -182,7 +182,7 @@ Pre-priming checks classify non-finite (`diverged`, $\infty$ residual) and empty
 
 ## 4. Bounded Gaussian Actuators and Contingent Planning
 
-- **Closed Gaussian actuator bounds (`cffg.bounded_actions`, D15)**: `BoundedGaussianPlan`
+- **Closed Gaussian actuator bounds (`cffg.agents.bounded_actions`, D15)**: `BoundedGaussianPlan`
   represents hard box indicators over ordered action vectors (`solve_joint` conditions
   densely against action covariance; `solve` consumes independent action block widths and
   shared state conditionals directly; `unit_interval_belief` exposes scalar interval
@@ -190,12 +190,12 @@ Pre-priming checks classify non-finite (`diverged`, $\infty$ residual) and empty
   trajectory, reconstructs the smoothed joint Gaussian from Taylor cavities and innovation
   costs, and evaluates dual-order-checked box quadrature under eager/JIT/`vmap` (masking
   decision readouts on non-success).
-- **Causal contingent planning (`cffg.contingent*`, D17)**:
-  `cffg.contingent_search.ContingentSearch` enumerates reachable causal branches under an
+- **Causal contingent planning (`cffg.agents.contingent*`, D17)**:
+  `cffg.agents.contingent_search.ContingentSearch` enumerates reachable causal branches under an
   action-evaluation budget. `cffg.models.contingent.build_contingent` (and
   `build_contingent_rollout` via causal forward filtering) expands 1–2 categorical
   observation layers into action-prefix variables wired through copy-and-append transitions
-  and balanced ternary equality trees. `cffg.contingent.ContingentPlanner` runs exact
+  and balanced ternary equality trees. `cffg.agents.contingent.ContingentPlanner` runs exact
   max-product (integrating passive responses) for MAP policies and action-clamped
   sum-product for conditional branch scores, reducing post-commitment execution to a
   history lookup.

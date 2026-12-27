@@ -13,17 +13,17 @@ single-owner ledger contracts.
 
 Categorical, Dirichlet, Gaussian, and scalar exponential-family distributions share one
 exponential-family algebra (`NATURAL_FAMILIES` in NumPy, `JNATURAL_FAMILIES` in JAX, with
-`rules.py`, `learn.py`, and `gauss.py` acting as adapters): message products add in natural
+`kernels/rules.py`, `vm/learn.py`, and `kernels/gauss.py` acting as adapters): message products add in natural
 coordinates, vacuous messages are exact zeros, and moments/entropies derive from
 log-partition gradients while preserving shape-specialized storage.
 
 | Arena | `VariableSpec` domain | Flat `State` storage | Group batching & cavity rule |
 |---|---|---|---|
 | Discrete | `cardinality: K` | `sum_slot K` log-probabilities (plus positive concentration/count pairs for Dirichlet parameter slots) | Factor groups key on full cardinality tuples, gather locally to group max, and scatter exact segments back (`equality` routes polymorphically by family). |
-| Gaussian | `dim: d` ($\mathbb{R}^d$) | Information form: `eta` `[sum_slot d]` and flattened `Lambda` `[sum_slot d²]` (`cffg.gauss`) | Exclusive equality cavities use `_cavities.sum_other_legs` prefix/suffix sums in $O(\text{legs})$ storage, preventing total-minus-self float32 cancellation (`tests/test_equality_cavities.py`, `tests/test_first_order_precision.py`). |
+| Gaussian | `dim: d` ($\mathbb{R}^d$) | Information form: `eta` `[sum_slot d]` and flattened `Lambda` `[sum_slot d²]` (`cffg.kernels.gauss`) | Exclusive equality cavities use `_cavities.sum_other_legs` prefix/suffix sums in $O(\text{legs})$ storage, preventing total-minus-self float32 cancellation (`tests/test_equality_cavities.py`, `tests/test_first_order_precision.py`). |
 | Exponential Family | `ef: <family>` | `ef_eta` `[n_efslots, 2]` (`cffg/ef.py` NumPy table, `cffg/efrules.py` JAX mirror; D2) | Same exclusive equality cavities; conjugate BP is exact (tree $\text{BFE} = -\log Z$ pinned to $10^{-12}$ in `tests/test_ef_engine.py`). |
 
-### Gaussian Arena Invariants (`cffg.gauss`, `tests/test_kalman.py`)
+### Gaussian Arena Invariants (`cffg.kernels.gauss`, `tests/test_kalman.py`)
 
 - **Never invert an incoming precision alone**: Linear-Gaussian rules invert only
   `noise + incoming` combinations so vacuous and partially informative messages propagate
@@ -67,7 +67,7 @@ flowchart LR
     Xnext --> EM["gaussian_linear / HybridGfePlan (D5)"]
 ```
 
-### Assumed-Density Gaussian Mixtures (`MixGroupPlan`, `mixg.py`, [D3](../derivations/D03-gaussian-mixtures.md))
+### Assumed-Density Gaussian Mixtures (`MixGroupPlan`, `kernels/mixg.py`, [D3](../derivations/D03-gaussian-mixtures.md))
 
 `gaussian_mixture` and `gaussian_mixture_linear` straddle Gaussian `out`/`in` slots and a
 discrete selector slot. Direct `DATA` outputs evaluate point observations with absolute
@@ -81,7 +81,7 @@ on either side of $-\log p(y)$ (`tests/test_mixg.py`, `tests/test_mixture_rank.p
 - **Collapse & generator rank guards**: `mixg._collapse` (`CollapseResult`) masks exact-zero
   components before moment arithmetic, limits vacuous fallback to non-normalizable initial
   components, and emits non-finite messages on post-admission failure
-  (`tests/test_mixture_collapse.py`). `gaussian_components.py` and `mixture_rank.py` test
+  (`tests/test_mixture_collapse.py`). `kernels/gaussian_components.py` and `vm/mixture_rank.py` test
   forward Schur-eigenvalue rank and cancellation-aware backward generator rank before
   forming a rounded Gram matrix, using pivoted QR to preserve source rank through process
   noise (missing observations, empty output cavities, and state-independent likelihoods
@@ -96,7 +96,7 @@ on either side of $-\log p(y)$ (`tests/test_mixg.py`, `tests/test_mixture_rank.p
   propagated precision), blocking action with `RunStatus.UNSUPPORTED` (`mixture_backward`
   diagnostic) on unresolved rank or dropped informative directions while preserving the
   trace, selector evidence, and FE.
-- **Shared relative evidence**: `mixture_evidence.py` computes selector scores for message
+- **Shared relative evidence**: `kernels/mixture_evidence.py` computes selector scores for message
   updates, node-energy responsibilities, and learning statistics (centered predictive
   integration for proper inputs; integrable-joint with component Jacobians for improper
   inputs; `tests/test_mixture_evidence.py`).
@@ -130,16 +130,16 @@ factors, and `P_SUBSTITUTION` are rejected).
   `hybrid_goal_planning` propagate square-root residuals and log scales for exact marginals
   and log evidence.
 
-### Hybrid GFE (`HybridGfePlan`, `cffg.hybrid_gfe`, D5)
+### Hybrid GFE (`HybridGfePlan`, `cffg.kernels.hybrid_gfe`, D5)
 
 Placing `P_SUBSTITUTION` on a mixture `out` role facing a fixed Gaussian goal absorbs both
-into `HybridGfePlan`. `cffg.hybrid_gfe` solves the D5 selector fixed point with the shared
+into `HybridGfePlan`. `cffg.kernels.hybrid_gfe` solves the D5 selector fixed point with the shared
 gauge-reduced/backtracked simplex Newton solver, writes the moment-matched predictive on
 the substituted Gaussian edge, keeps D3 BP/collapse on the state edge, and charges the
 `G-hat` lower-bound energy (`Engine.hybrid_gfe_diagnostics` computes the $O(K^2)$
 Hershey–Olsen sandwich and $H(\rho)$ cap on demand).
 
-### Structured Recurrence Links (`RecurrencePlan`, `cffg.recurrence`, D9)
+### Structured Recurrence Links (`RecurrencePlan`, `cffg.kernels.recurrence`, D9)
 
 `recurrence_link(out, in, drive)` couples source-specific stick-breaking regime transitions
 (`weights[K, K-1, d]`, `offsets[K, K-1]`, or tree/owner layouts via `RecurrenceTree` and
@@ -172,7 +172,7 @@ at the output of `PCAARHMMInitializer`.
 |---|---|---|
 | Topology & tied statistic sources | `cffg.models.rslds` | Declares recurrence, mixture dynamics, shared emissions, and `DATA` ports; learning binds via explicit `sources`/blobs independent of factor naming. |
 | Observation-derived initialization | `cffg.models.rslds_init` | `PCAARHMMInitializer` fits PCA and emission variance on observed rows only, interpolating gaps and extending nearest endpoints to seed initial dynamics while keeping every tick in the graph (`g_mask=0` and zero emission counts on missing rows; partial vector masks fail before initialization). |
-| Atomic posterior updates & rollover | `cffg.learn.Learnables` | `RSLDSLearning` provides multi-trial online `accumulate` compatibility (fixed emission); `fit_rslds` runs single-sequence `Learnables.replace` from immutable priors. |
+| Atomic posterior updates & rollover | `cffg.vm.learn.Learnables` | `RSLDSLearning` provides multi-trial online `accumulate` compatibility (fixed emission); `fit_rslds` runs single-sequence `Learnables.replace` from immutable priors. |
 | Coordinate residual & certification | `cffg.models.coordinate_fit`, `rslds_coordinate` | Measures scale-normalized runtime-map residuals (plus diagnostic posterior and latent transition-probe views); requires two consecutive maps $\le \text{tol}$ to certify the evaluated coordinate without installing its unchecked proposal. |
 | Retry loop, terminal solve & evidence | `cffg.models.rslds_fit` | Doubles convex damping on finite `budget_exhausted` restarts from fresh state, runs a terminal hidden-state solve on exhaustion, rejects stochastic `mu3` engines, and records per-attempt provenance in `RSLDSFitResult.phases`. |
 
@@ -200,7 +200,7 @@ evaluated state, retaining one combined parameter contribution on the first
 reader and the structural entropy of every reader. This also applies to damped
 steps and trial coordinates. See [D6a](../derivations/D06a-vmp-dirichlet-edges.md).
 
-### Shared Learned Goal Parameter Edges (`GoalParameterPlan`, `goal_parameters.py`, D6c)
+### Shared Learned Goal Parameter Edges (`GoalParameterPlan`, `compiler/goal_parameters.py`, D6c)
 
 When a P-substituted goal-observation composite declares `goal_uncertainty=dirichlet` with
 a `MEAN_FIELD` goal `statistic` edge, `GfePlan` absorbs the goal locally while an immutable

@@ -26,7 +26,7 @@ EXPECTED_OUTPUT = {
     "learning_bundle.py": "learning bundle: posterior counts =",
     "hybrid_rslds.py": "hybrid rSLDS: z1 =",
 }
-PUBLIC_MODULES = {"cffg", "cffg.core", "cffg.models", "cffg.learn"}
+PUBLIC_MODULES = {"cffg", "cffg.core", "cffg.models", "cffg.kernels", "cffg.vm.learn"}
 
 
 @pytest.mark.parametrize("filename", sorted(EXPECTED_OUTPUT))

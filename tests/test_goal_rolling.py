@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from cffg import goals as g
-from cffg.agent import RollingAgent
+from cffg.agents.agent import RollingAgent
 from cffg.core.ir import (
     AgentSpec,
     BeliefBinding,

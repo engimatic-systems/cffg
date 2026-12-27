@@ -7,10 +7,10 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import component_bank_device as device
-from cffg.component_bank import ComponentBank, SlotStatus
-from cffg.mixed_learning import MixedBank, MixedBatch
-from cffg.mixed_state import MixedCarry
+from cffg.kernels import component_bank_device as device
+from cffg.kernels.component_bank import ComponentBank, SlotStatus
+from cffg.kernels.mixed_learning import MixedBank, MixedBatch
+from cffg.kernels.mixed_state import MixedCarry
 from test_component_bank import assert_same, exact, prior, rational_merge
 
 

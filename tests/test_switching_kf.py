@@ -22,7 +22,7 @@ from cffg.core import (
     Template,
     VariableSpec,
 )
-from cffg.engine import Engine, InferenceError, RunStatus
+from cffg.vm.engine import Engine, InferenceError, RunStatus
 
 from swkf_reference import collapsed_fixed_point, enumerate_exact
 from test_swkf_reference import CASE_1D_YS, CASE_2D_YS, case_1d_model, case_2d_model

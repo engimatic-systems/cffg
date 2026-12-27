@@ -10,7 +10,7 @@ import numpy as np
 
 from cffg.core.edits import _attach_branches
 from cffg.core.ir import BlobRef, ConstraintKind, FactorSpec, PortRole, VariableSpec
-from cffg.kernels import kernel_for
+from cffg.kernels.registry import kernel_for
 
 from .authoring import _Region, _Value, _integer, _ordered_labels
 from .lowering import _require_builtin

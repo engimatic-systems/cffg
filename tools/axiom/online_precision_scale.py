@@ -8,7 +8,7 @@ import jax
 import numpy as np
 from scipy.special import digamma, logsumexp
 
-from cffg.mixed_learning import score, update
+from cffg.kernels.mixed_learning import score, update
 from online_precision_probe import visible, oracle, runtime, metrics, payload, read_file, same_tree
 from online_precision_timing import SHAPES, sequence
 

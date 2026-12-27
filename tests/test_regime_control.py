@@ -11,7 +11,7 @@ from scipy.stats import norm
 from cffg import RollingAgent, save_bundle, neural_mean, set_params
 from cffg.core import (BoundaryFactorization as Boundary, FunctionSpec, MomentProjection,
                        RegimeSpec, VariableSpec, moment_matching)
-from cffg.runtime_types import _replace
+from cffg.vm.runtime_types import _replace
 from test_controlled_affine import motor_window
 from test_multiparent_gaussian import factor
 

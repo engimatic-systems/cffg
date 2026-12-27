@@ -268,7 +268,7 @@ def test_independent_action_horizon_keeps_additive_free_energy(dtype, horizon):
 @pytest.mark.parametrize("dtype", [np.float32, pytest.param(np.float64, marks=pytest.mark.slow)])
 def test_public_tail_and_staged_independent_horizon(dtype):
     import jax
-    from cffg.bounded_actions import BoundedGaussianPlan, BoundStatus
+    from cffg.agents.bounded_actions import BoundedGaussianPlan, BoundStatus
 
     plan = BoundedGaussianPlan((1,)*15, (40.,)*15, (41.,)*15)
     out = jax.jit(plan.solve)(np.zeros(15, dtype), (np.eye(1, dtype=dtype),)*15, 0.)
@@ -285,7 +285,7 @@ def test_public_tail_and_staged_independent_horizon(dtype):
     (0., 1., -1., 2), (0., 1., np.nan, 2), (1., 1.+2**-26, 1., 3),
 ])
 def test_public_invalid_inputs_have_no_command(lower, upper, variance, status):
-    from cffg.bounded_actions import BoundedGaussianPlan
+    from cffg.agents.bounded_actions import BoundedGaussianPlan
 
     out = BoundedGaussianPlan((1,), (lower,), (upper,)).solve(
         np.zeros(1, np.float32), ([[variance]],), 0.)
@@ -294,7 +294,7 @@ def test_public_invalid_inputs_have_no_command(lower, upper, variance, status):
 
 
 def test_public_unit_message_uses_interval_volume():
-    from cffg.bounded_actions import unit_interval_belief
+    from cffg.agents.bounded_actions import unit_interval_belief
 
     out = unit_interval_belief(-1., 3.)
     np.testing.assert_allclose(out, [0, 1., 16/12, np.log(4), np.log(4)], rtol=1e-6)
@@ -304,7 +304,7 @@ def test_public_unit_message_uses_interval_volume():
 @pytest.mark.parametrize("lo,hi,ref", [(128., 192., WIDE_TAIL),
                                       (12., 12.+2**-12, NARROW_TAIL)])
 def test_public_wide_and_narrow_tail_quadrature(dtype, lo, hi, ref):
-    from cffg.bounded_actions import BoundedGaussianPlan
+    from cffg.agents.bounded_actions import BoundedGaussianPlan
 
     plan = BoundedGaussianPlan((1,), (lo,), (hi,))
     out = plan.solve(np.zeros(1, dtype), (np.eye(1, dtype=dtype),), 0.)
@@ -315,7 +315,7 @@ def test_public_wide_and_narrow_tail_quadrature(dtype, lo, hi, ref):
 
 @pytest.mark.parametrize("dtype", [np.float32, pytest.param(np.float64, marks=pytest.mark.slow)])
 def test_dense_covariance_accepts_roundoff_and_rejects_material_asymmetry(dtype):
-    from cffg.bounded_actions import BoundedGaussianPlan, BoundStatus
+    from cffg.agents.bounded_actions import BoundedGaussianPlan, BoundStatus
 
     plan = BoundedGaussianPlan((1,), (-1.,), (1.,))
     m, cov = np.zeros(3, dtype), np.eye(3, dtype=dtype)
@@ -329,7 +329,7 @@ def test_dense_covariance_accepts_roundoff_and_rejects_material_asymmetry(dtype)
 @pytest.mark.parametrize("dtype", DTYPES)
 def test_dense_conditional_variance_across_singularity(dtype):
     import jax
-    from cffg.bounded_actions import BoundedGaussianPlan, BoundStatus
+    from cffg.agents.bounded_actions import BoundedGaussianPlan, BoundStatus
 
     plan = BoundedGaussianPlan((1,), (-1.,), (1.,))
     mean = np.zeros(2, dtype)
@@ -367,7 +367,7 @@ def test_dense_conditional_variance_across_singularity(dtype):
 @pytest.mark.parametrize("dtype", [np.float32, pytest.param(np.float64, marks=pytest.mark.slow)])
 def test_dense_correlated_nuisance_and_unrepresentable_lift(dtype):
     import jax
-    from cffg.bounded_actions import BoundedGaussianPlan, BoundStatus
+    from cffg.agents.bounded_actions import BoundedGaussianPlan, BoundStatus
 
     plan = BoundedGaussianPlan((1,), (-1.,), (1.,))
     eps = np.finfo(dtype).eps

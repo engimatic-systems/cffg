@@ -9,7 +9,7 @@ from collections import Counter
 
 import numpy as np
 
-from cffg.component_bank_device import from_host, to_host
+from cffg.kernels.component_bank_device import from_host, to_host
 from .axiom_reduction import ReductionState, reduce_interactions
 
 

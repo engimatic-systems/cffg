@@ -13,15 +13,15 @@ from jax.scipy.special import logsumexp
 from test_ef_engine import gamma_poisson
 from test_schedule import A, D, unit_categorical, vmp_unit_template
 
-from cffg import schedule_program
+from cffg.vm import schedule_program
 from cffg.compiler import compile_template
 from cffg.core import BlobRef, FactorSpec, Template, VariableSpec
 from cffg.core.compose import merge
-from cffg.engine import Engine, _make_bfe, _replace
-from cffg.execution.owners import SCHEDULED_EXECUTORS
-from cffg.execution.synchronous import make_sweep
-from cffg.schedule import ScanStage
-from cffg.schedule_program import _batch_stage_fn, _flat_scan_fn, build_schedule_program
+from cffg.vm.engine import Engine, _make_bfe, _replace
+from cffg.vm.execution.owners import SCHEDULED_EXECUTORS
+from cffg.vm.execution.synchronous import make_sweep
+from cffg.vm.schedule import ScanStage
+from cffg.vm.schedule_program import _batch_stage_fn, _flat_scan_fn, build_schedule_program
 
 
 def program_arena(kind, semiring="sum"):
@@ -210,13 +210,13 @@ def test_schedule_source_does_not_own_family_selection_or_public_status():
         node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
     }
     assert not imported & {
-        "cffg.engine",
-        "cffg.kernels",
-        "cffg.kernel_runtime",
-        "cffg.rules",
-        "cffg.csp",
-        "cffg.gauss",
-        "cffg.efrules",
+        "cffg.vm.engine",
+        "cffg.kernels.registry",
+        "cffg.kernels.runtime",
+        "cffg.kernels.rules",
+        "cffg.vm.csp",
+        "cffg.kernels.gauss",
+        "cffg.kernels.efrules",
     }
     attributes = {
         node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)

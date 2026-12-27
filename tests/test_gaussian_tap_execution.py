@@ -4,12 +4,12 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import conj
-from cffg.colony import Colony
+from cffg.kernels import conj
+from cffg.agents.colony import Colony
 from cffg.compiler import CompileError, compile_template
 from cffg.core import LearnableSpec, observe_interior
-from cffg.engine import Engine
-from cffg.learn import Learnables
+from cffg.vm.engine import Engine
+from cffg.vm.learn import Learnables
 from cffg.models.kalman import lgssm
 
 

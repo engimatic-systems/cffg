@@ -19,7 +19,7 @@ from cffg.core import (
     VariableSpec,
 )
 from cffg.models.tmaze import build_tmaze
-from cffg.schedule import ScanStage
+from cffg.vm.schedule import ScanStage
 from cffg.viz import MessageArrow, build_scene, derive_schedule_overlay, render_svg
 
 
@@ -30,7 +30,7 @@ def overlay_for(model, schedule="auto"):
 
 
 def test_events_match_actual_batch_scatter_calls(monkeypatch):
-    import cffg.schedule_program as program
+    import cffg.vm.schedule_program as program
 
     t, engine, overlay = overlay_for((hmm_template(2), hmm_arrays(2)))
     assert overlay.kind == "two_pass"
@@ -97,7 +97,7 @@ def test_scans_expand_by_tick_and_element_at_scale():
 
 
 def test_synchronous_writes_match_runtime_transport(monkeypatch):
-    from cffg.execution import synchronous
+    from cffg.vm.execution import synchronous
 
     t, engine, mixed = overlay_for(build_tmaze(steps=2))
     calls = []

@@ -9,7 +9,7 @@ from scipy.special import logsumexp
 from scipy.stats import multivariate_normal
 
 from cffg import Engine, compile_template, load_bundle, save_bundle
-from cffg.finite_hypotheses import FiniteHypotheses, ImpossibleEvidence
+from cffg.kernels.finite_hypotheses import FiniteHypotheses, ImpossibleEvidence
 
 
 CANDIDATES = np.array([[-2.], [0.4], [1.6]])

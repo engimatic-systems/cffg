@@ -19,17 +19,17 @@ import pytest
 
 import cffg
 from cffg import RollingAgent, build_gridworld
-from cffg.training import MeanTrainer as CanonicalMeanTrainer
-from cffg.agent import RollingAgent as CanonicalRollingAgent
-from cffg.bundle import load_bundle as canonical_load_bundle
-from cffg.bundle import save_bundle as canonical_save_bundle
+from cffg.vm.training import MeanTrainer as CanonicalMeanTrainer
+from cffg.agents.agent import RollingAgent as CanonicalRollingAgent
+from cffg.vm.bundle import load_bundle as canonical_load_bundle
+from cffg.vm.bundle import save_bundle as canonical_save_bundle
 from cffg.compiler import compile_template as canonical_compile_template
-from cffg.conj import MNIW, NIW, SquareRootMNIW
+from cffg.kernels.conj import MNIW, NIW, SquareRootMNIW
 from cffg.core import BlobRef, FactorSpec, PlateSpec, Template, VariableSpec
-from cffg.engine import Engine as CanonicalEngine
-from cffg.engine import RunStatus as CanonicalRunStatus
+from cffg.vm.engine import Engine as CanonicalEngine
+from cffg.vm.engine import RunStatus as CanonicalRunStatus
 from cffg.models.gridworld import build_gridworld as canonical_build_gridworld
-from cffg.params import set_params as canonical_set_params
+from cffg.vm.params import set_params as canonical_set_params
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -155,33 +155,33 @@ def _assert_agent_snapshot(agent: RollingAgent, expected) -> None:
 
 def test_top_level_facade_reexports_only_canonical_owners():
     expected = {
-        "CapacitySpec": cffg.capacity.CapacitySpec,
-        "DiscreteBinding": cffg.kernel_bindings.DiscreteBinding,
-        "DiscreteMode": cffg.kernel_bindings.DiscreteMode,
-        "EFBinding": cffg.kernel_bindings.EFBinding,
+        "CapacitySpec": cffg.compiler.capacity.CapacitySpec,
+        "DiscreteBinding": cffg.kernels.bindings.DiscreteBinding,
+        "DiscreteMode": cffg.kernels.bindings.DiscreteMode,
+        "EFBinding": cffg.kernels.bindings.EFBinding,
         "Engine": CanonicalEngine,
-        "FactorKernel": cffg.kernels.FactorKernel,
-        "FailureDiagnostic": cffg.runtime_types.FailureDiagnostic,
+        "FactorKernel": cffg.kernels.registry.FactorKernel,
+        "FailureDiagnostic": cffg.vm.runtime_types.FailureDiagnostic,
         "FixedPointDifferentiator": cffg.FixedPointDifferentiator,
         "FixedPointGradient": cffg.FixedPointGradient,
         "FunctionSpec": cffg.FunctionSpec,
         "GaussianAmortizer": cffg.GaussianAmortizer,
-        "GaussianBinding": cffg.kernel_bindings.GaussianBinding,
-        "GaussianConditioning": cffg.kernel_bindings.GaussianConditioning,
+        "GaussianBinding": cffg.kernels.bindings.GaussianBinding,
+        "GaussianConditioning": cffg.kernels.bindings.GaussianConditioning,
         "GradientStatus": cffg.GradientStatus,
-        "HostileInputs": cffg.kernels.HostileInputs,
-        "LoadedBundle": cffg.bundle.LoadedBundle,
+        "HostileInputs": cffg.kernels.registry.HostileInputs,
+        "LoadedBundle": cffg.vm.bundle.LoadedBundle,
         "MNIW": MNIW,
         "SquareRootMNIW": SquareRootMNIW,
         "MeanImplementation": cffg.MeanImplementation,
         "MeanTrainer": CanonicalMeanTrainer,
         "NIW": NIW,
         "NeuralTrainer": cffg.NeuralTrainer,
-        "ParameterSpec": cffg.kernel_bindings.ParameterSpec,
-        "PersistentArray": cffg.learning_schema.PersistentArray,
-        "PersistentParameter": cffg.learning_schema.PersistentParameter,
-        "PersistentStateDescriptor": cffg.learning_schema.PersistentStateDescriptor,
-        "PersistentTarget": cffg.learning_schema.PersistentTarget,
+        "ParameterSpec": cffg.kernels.bindings.ParameterSpec,
+        "PersistentArray": cffg.kernels.learning_schema.PersistentArray,
+        "PersistentParameter": cffg.kernels.learning_schema.PersistentParameter,
+        "PersistentStateDescriptor": cffg.kernels.learning_schema.PersistentStateDescriptor,
+        "PersistentTarget": cffg.kernels.learning_schema.PersistentTarget,
         "PlanResult": cffg.PlanResult,
         "PolynomialFeatures": cffg.PolynomialFeatures,
         "RollingAgent": CanonicalRollingAgent,
@@ -194,9 +194,9 @@ def test_top_level_facade_reexports_only_canonical_owners():
         "load_bundle": canonical_load_bundle,
         "neural_mean": cffg.neural_mean,
         "save_bundle": canonical_save_bundle,
-        "register_kernel": cffg.kernels.register_kernel,
+        "register_kernel": cffg.kernels.registry.register_kernel,
         "register_mean_function": cffg.register_mean_function,
-        "resolve_persistent_state": cffg.learning_schema.resolve_persistent_state,
+        "resolve_persistent_state": cffg.kernels.learning_schema.resolve_persistent_state,
         "set_params": canonical_set_params,
     }
     assert cffg.__all__ == list(expected)

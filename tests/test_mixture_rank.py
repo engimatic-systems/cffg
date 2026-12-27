@@ -5,8 +5,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import gauss, mixg
-from cffg.gaussian_components import backward_component, forward_component
+from cffg.kernels import gauss, mixg
+from cffg.kernels.gaussian_components import backward_component, forward_component
 
 
 def message(direction, eta, precision, matrix, noise, offset=None, components=1):
@@ -213,7 +213,7 @@ def test_proper_matrix_gradients_do_not_differentiate_unused_repeated_eigenspace
 
 @pytest.mark.parametrize("dtype", [jnp.float32, jnp.float64])
 def test_backward_certificate_distinguishes_constant_and_lost_information(dtype):
-    from cffg.mixture_rank import BackwardStatus as S, classify
+    from cffg.vm.mixture_rank import BackwardStatus as S, classify
 
     eye = jnp.eye(2, dtype=dtype)
     along = jnp.asarray([3., 4.], dtype)
@@ -266,8 +266,8 @@ def two_sensors():
 
 def test_incompatible_backward_ranges_do_not_authorize_a_colony_decision():
     from cffg import RunStatus
-    from cffg.colony import Colony
-    from cffg.runtime_types import InferenceError
+    from cffg.agents.colony import Colony
+    from cffg.vm.runtime_types import InferenceError
 
     t, arrays, readings = two_sensors()
     arrays["left"][1, 0] = [0., 1.]
@@ -344,7 +344,7 @@ def test_rotated_partial_likelihood_uses_projected_volume_and_component_scale(dt
 
 @pytest.mark.parametrize("dtype,tight", [(jnp.float32, 1e12), (jnp.float64, 1e32)])
 def test_tight_sibling_keeps_both_backward_directions(dtype, tight):
-    from cffg.mixture_rank import BackwardStatus as S, classify
+    from cffg.vm.mixture_rank import BackwardStatus as S, classify
 
     matrix = jnp.array([[1., 1.], [1., -1.], [0., 0.]], dtype)
     precision = jnp.diag(jnp.array([tight, 1., 0.], dtype))
@@ -374,8 +374,9 @@ def test_tight_sibling_keeps_both_backward_directions(dtype, tight):
 
 
 def test_final_cavity_rejects_dropped_nullspace_tilt():
-    from cffg import Engine, RunStatus, compile_template, run_results
-    from cffg.runtime_types import InferenceError, RunResult, _replace
+    from cffg import Engine, RunStatus, compile_template
+    from cffg.vm import run_results
+    from cffg.vm.runtime_types import InferenceError, RunResult, _replace
     from hybrid_planning_fixture import planning_fixture
 
     t, arrays, _ = planning_fixture(horizon=1)
@@ -400,7 +401,7 @@ def test_final_cavity_rejects_dropped_nullspace_tilt():
 
 @pytest.mark.parametrize("dtype,scale", [(jnp.float32, 1e5), (jnp.float64, 1e15)])
 def test_shared_units_precede_row_scaling(dtype, scale):
-    from cffg.mixture_rank import BackwardStatus as S, classify
+    from cffg.vm.mixture_rank import BackwardStatus as S, classify
 
     matrix = jnp.array([[scale, 1., 0., 0.], [scale, 0., 0., 0.], [0., 1., 1., 0.]], dtype)
     noise = jnp.eye(3, dtype=dtype)
@@ -418,8 +419,8 @@ def test_shared_units_precede_row_scaling(dtype, scale):
 
 @pytest.mark.parametrize("dtype,scales", [(jnp.float32, [1e2, 1e3]), (jnp.float64, [1e5, 1e8])])
 def test_rotated_channel_has_only_one_backward_direction(dtype, scales):
-    from cffg.gaussian_components import backward_evidence
-    from cffg.mixture_rank import BackwardStatus as S, classify
+    from cffg.kernels.gaussian_components import backward_evidence
+    from cffg.vm.mixture_rank import BackwardStatus as S, classify
 
     eye = jnp.eye(2, dtype=dtype)
     maps = jnp.stack([eye, eye.at[1, 1].set(2.)])
@@ -453,7 +454,7 @@ def test_rotated_channel_has_only_one_backward_direction(dtype, scales):
 
 @pytest.mark.parametrize("dtype,scales", [(jnp.float32, [1e6, 1e12]), (jnp.float64, [1e15, 1e32])])
 def test_tight_channel_does_not_hide_a_flat_direction_tilt(dtype, scales):
-    from cffg.mixture_rank import BackwardStatus as S, classify
+    from cffg.vm.mixture_rank import BackwardStatus as S, classify
 
     matrix = jnp.array([[1., 1.], [1., -1.]], dtype)
     maps = jnp.stack([matrix, matrix.at[1].set(0.)])

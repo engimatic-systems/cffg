@@ -12,12 +12,12 @@ import jax.numpy as jnp
 import numpy as np
 
 from axiom_models import axiom_reduction_schedule as boundary
-from cffg.component_bank_device import from_host, to_host
+from cffg.kernels.component_bank_device import from_host, to_host
 from axiom_models import _axiom_reduction_scores as scoring
 from axiom_models.axiom_banks import BankSettings, initial_banks, seeded_dormant
 from axiom_models.axiom_mixture import learn_frame
 from axiom_models.axiom_reduction import ReductionState, reduce_interactions
-from cffg.mixed_learning import MixedBatch
+from cffg.kernels.mixed_learning import MixedBatch
 
 
 def exhaustive_bounds(tables, tape, ids):

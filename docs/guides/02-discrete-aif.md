@@ -95,7 +95,7 @@ agent.observe(action, {"dock": 1})
 
 | Workflow | Entry Point | When to Use |
 |---|---|---|
-| **Two-timescale filtering** | `cffg.hierarchy.Hierarchy.from_tables(..., thickness=K)` | A slow discrete regime governs `K` fast state transitions (`step(reading)`, `preview(reading)`, `save_bundle` / `load_bundle`; [D16](../derivations/D16-two-timescale-filtering.md)). |
-| **Branching policy trees (1–2 readings)** | `cffg.contingent.ContingentPlanner` + `build_contingent_rollout` | Precommit conditional actions (*"buy cue, then go left if cue says left"*) on an exact native tree ([D17](../derivations/D17-contingent-policy-trees.md)). |
-| **Deep causal policy search (up to 6 readings)** | `cffg.contingent_search.ContingentSearch` | Pruned host branch-and-bound (`prune_prob_tol`, `max_nodes`, `replan_from` on unexpanded branches). |
-| **Sampled sequences & RGB object tracking** | `cffg.rollout_planning.sample_action_sequences` / [repository-only AXIOM client](../../tools/axiom/axiom_models/axiom_agent.py) | Object-centric slot tracking and sampled rollout search (`propose()`, `observe_applied()`, exact vs. compact checkpoints). |
+| **Two-timescale filtering** | `cffg.agents.hierarchy.Hierarchy.from_tables(..., thickness=K)` | A slow discrete regime governs `K` fast state transitions (`step(reading)`, `preview(reading)`, `save_bundle` / `load_bundle`; [D16](../derivations/D16-two-timescale-filtering.md)). |
+| **Branching policy trees (1–2 readings)** | `cffg.agents.contingent.ContingentPlanner` + `build_contingent_rollout` | Precommit conditional actions (*"buy cue, then go left if cue says left"*) on an exact native tree ([D17](../derivations/D17-contingent-policy-trees.md)). |
+| **Deep causal policy search (up to 6 readings)** | `cffg.agents.contingent_search.ContingentSearch` | Pruned host branch-and-bound (`prune_prob_tol`, `max_nodes`, `replan_from` on unexpanded branches). |
+| **Sampled sequences & RGB object tracking** | `cffg.agents.rollout_planning.sample_action_sequences` / [repository-only AXIOM client](../../tools/axiom/axiom_models/axiom_agent.py) | Object-centric slot tracking and sampled rollout search (`propose()`, `observe_applied()`, exact vs. compact checkpoints). |

@@ -1,4 +1,4 @@
-"""Gaussian conjugate learning (cffg.conj + Engine.gaussian_node_stats):
+"""Gaussian conjugate learning (cffg.kernels.conj + Engine.gaussian_node_stats):
 D4's update algebra against MLE concentration, and the acceptance pin —
 recovering known LGSSM parameters from data through the engine's smoother
 in a Dirichlet-style trial loop."""
@@ -7,10 +7,11 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import conj, recurrence, set_params
+from cffg.kernels import conj, recurrence
+from cffg import set_params
 from cffg.compiler import compile_template
-from cffg.engine import Engine, _replace
-from cffg.learn import Learnables
+from cffg.vm.engine import Engine, _replace
+from cffg.vm.learn import Learnables
 
 
 def _rng():
@@ -436,7 +437,7 @@ def test_trial_loop_recovers_lgssm_parameters():
 @pytest.mark.parametrize("dtype", (np.float32, np.float64))
 def test_mniw_reporting_covariance_and_64_component_means(dtype):
     from dataclasses import replace
-    from cffg.learn import FAMILIES
+    from cffg.vm.learn import FAMILIES
 
     posterior = conj.MNIW(
         m=np.zeros((2, 3), dtype=dtype),

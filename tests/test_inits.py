@@ -8,7 +8,7 @@ specs compiles and runs with no arrays and no files.
 import numpy as np
 import pytest
 
-from cffg import inits
+from cffg.compiler import inits
 from cffg.compiler import CompileError, compile_template
 from cffg.core.serialize import from_json, structure_hash, to_json
 
@@ -101,7 +101,7 @@ def test_compile_from_init_specs_alone(tmp_path):
     init specs produce a runnable model, and a file at the blob path wins
     over the spec when present (checkpoint-over-warm-start)."""
     from cffg.core.ir import BlobRef
-    from cffg.engine import Engine
+    from cffg.vm.engine import Engine
 
     from conftest import make_hmm_slice
     from cffg.core.compose import compose

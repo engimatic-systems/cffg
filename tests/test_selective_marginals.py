@@ -6,11 +6,11 @@ import numpy as np
 import pytest
 
 from benchmarks.scheduling import hmm_chain
-from cffg.colony import Colony
-from cffg.compiled import NEG
+from cffg.agents.colony import Colony
+from cffg.compiler.compiled import NEG
 from cffg.compiler import compile_template
 from cffg.core.ir import BlobRef, FactorSpec, PortRole, PortSpec, VariableSpec
-from cffg.engine import Engine, _replace
+from cffg.vm.engine import Engine, _replace
 from cffg.models.kalman import kalman_smoother, lgssm
 
 

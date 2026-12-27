@@ -12,7 +12,7 @@ from cffg import Engine, compile_template, goals as g, load_bundle, save_bundle
 from cffg.core.ir import BlobRef, ConstraintKind, ConstraintSpec, FactorSpec, LearnableSpec
 from cffg.core.ir import Expose, PlateSpec, PortRole, PortSpec, Template, VariableSpec
 from cffg.core.plates import expand_plates
-from cffg.kernels import kernel_for, register_kernel, unregister_kernel
+from cffg.kernels.registry import kernel_for, register_kernel, unregister_kernel
 
 
 def chain(*, prewired=True):

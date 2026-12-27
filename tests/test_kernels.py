@@ -15,7 +15,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import kernels
+from cffg.kernels import registry as kernels
 from cffg.compiler import CompileError, compile_template
 from cffg.core import (
     BlobRef,
@@ -28,8 +28,8 @@ from cffg.core import (
     VariableSpec,
 )
 from cffg.core.serialize import from_json, structure_hash, to_json
-from cffg.engine import Engine
-from cffg.kernels import FactorKernel, HostileInputs
+from cffg.vm.engine import Engine
+from cffg.kernels.registry import FactorKernel, HostileInputs
 
 CUSTOM = "exponential_obs"
 IMPL, VERSION = "cffgtests.exponential_obs", "1.2.0"
@@ -53,7 +53,7 @@ def _exp_message(inc, params, obs, mask):
 
 
 def _exp_energy(inc, params, obs, mask):
-    from cffg import efrules
+    from cffg.kernels import efrules
 
     eta_q = inc[:, 0] + _exp_increment(obs, mask).astype(inc.dtype)
     stats = efrules.JFAMILIES["gamma"].mean_stats(eta_q)
@@ -152,7 +152,7 @@ def test_custom_kernel_requires_no_central_source_edits(exponential_kernel):
     import importlib
     from pathlib import Path
 
-    for name in ("cffg.compiler", "cffg.engine", "cffg.core.validate"):
+    for name in ("cffg.compiler.compile", "cffg.vm.engine", "cffg.core.validate"):
         module = importlib.import_module(name)
         assert CUSTOM not in Path(module.__file__).read_text(), name
 
@@ -197,7 +197,7 @@ def test_json_roundtrip_records_impl_identity(exponential_kernel):
 
 
 def test_cffgz_roundtrip(exponential_kernel, tmp_path):
-    from cffg.bundle import load_bundle, save_bundle
+    from cffg.vm.bundle import load_bundle, save_bundle
 
     t, arrays = gamma_exponential()
     path = tmp_path / "exp.cffgz"
