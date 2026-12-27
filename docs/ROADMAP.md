@@ -204,7 +204,7 @@ performance experiment under the four-tool rule, including synthetic tasks.
 
 | Ticket | Scope | Status |
 |---|---|---|
-| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cap-d9ci`, `cwp-8nyk`, `cff-831g` |
+| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cwp-8nyk` and `cff-831g` |
 | `cwp-e76h` | Freeze `Hierarchy` as compact D16 oracle and retire duplicated two-rate agent plumbing | ✅ Scheduled replay, one episode owner and shared checkpoint validation |
 | `cmw34-mxyy` | Studio support for exact interval observations (`interval_*`) and resource profiling views | 🚧 Ready |
 | `cff-26gs` | Bring cold-cache first-run `tools/dashboard.py --run-suite` wall time under 600 seconds | 🚧 Ready |
