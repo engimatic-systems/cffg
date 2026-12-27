@@ -24,8 +24,9 @@ rolling representation.
   against the frozen effect, replication, tail and resource limits before
   deciding. Record an unresolved review if absent. Keep the default.
 - Require separate verdicts against PPO, hybrid-aif and RxInfer on
-  both tasks (Aelfrice aw-vs7q). A failed or invalid comparison stops
-  development in both projects for Cooper before any disposition below.
+  both tasks (FGBench `FGB-r3ai`, honoring valid pre-registered `BOZO` with
+  Cooper sign-off). A failed or invalid comparison stops `CFFG` and `FGBench`
+  for Cooper before any disposition below.
   Inconclusive bounds also stop work. Passing the tool gate alone
   cannot justify retaining extra histories. A never-run study gives no
   permission to promote. If Cooper cancels, retire dependent work first.

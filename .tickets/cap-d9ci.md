@@ -37,8 +37,9 @@ parameter is updated, with one replayable account of what happened.
 
 - D16 and the existing Hierarchy are starting points. Maintain one source
   of causal ordering. The numerical message scheduler remains independent.
-- Aelfrice owns environment policies and agent wiring. No LLM callbacks,
-  sleep loops or domain-specific runner in the mathematical package.
+- Downstream callers (Aelfrice/FGBench) own environment policies and agent
+  wiring. No LLM callbacks, sleep loops or domain-specific runner in the
+  mathematical package.
 - Architecture change-paths and duplicated surfaces are assigned to each
   child. Epic-only changes to execution are N/A.
 - Close on executable proof and updated capability matrix. The optional

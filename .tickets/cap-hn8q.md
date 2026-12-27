@@ -40,8 +40,8 @@ late fix. Reproduce that mechanism without access to a study or its scorer.
 ## Design & Guardrails
 
 - Close on reproducible mathematical evidence alone. No private cases,
-  validation selection, task grading or promotion here. Aelfrice aw-vs7q
-  consumes these artifacts and separately supplies evidence to cap-wy3h.
+  validation selection, task grading or promotion here. FGBench `FGB-r3ai`
+  consumes these artifacts and separately supplies evidence to `cap-wy3h`.
 - Architecture row Derived component coordinate. Check host/JIT and
   single/vmap prototype parity. Flooding/scheduled and archive changes
   N/A for this reference. No mandatory application or branch dependency.

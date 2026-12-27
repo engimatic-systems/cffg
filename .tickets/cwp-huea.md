@@ -34,7 +34,7 @@ and transient fatigue.
   incremental evidence cost under normalized propagation). On fixed traces
   inject a novel response, freeze predictions before disclosure, and check
   log loss and delayed outcome probabilities by enumeration. Test learner
-  advantage in Aelfrice `aw-8v02`.
+  advantage in FGBench `FGB-c1g5`.
 - Test sparse and conflicting data, all missing, f32/f64, 10× latent causes,
   100× sessions and restoration. Record approximation and failure status. Keep
   known channel parameters distinct from cwp-7fyc research.

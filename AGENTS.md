@@ -73,8 +73,8 @@ This project will span many context windows. The rule that makes that survivable
 
 - **Holds override ready work.** After bootstrap and before work, stages or landing, check `D=$HOME/.local/state/cffg-comparisons` on the coordinator.
   Only if the coordinator verifies setup has never begun may non-experiment work proceed without stores. Every study, pilot or builder needs matching active `comparison-run` tickets.
-  Once setup begins, the coordinator [checks both live stores](docs/ROADMAP.md#experiment-comparisons) with `TICKETS_DIR="$D/cffg"` and `TICKETS_DIR="$D/aelfrice"`. Require fresh clearance for each worker. Never trust branch files.
-  Any `open` or `in_progress` `comparison-hold`, access denial or missing, uncertain or inconsistent state stops both projects. Only Cooper may release a miss.
+  Once setup begins, the coordinator [checks both live stores](docs/ROADMAP.md#experiment-comparisons) with `TICKETS_DIR="$D/cffg"` and `TICKETS_DIR="$D/fgbench"`. Require fresh clearance for each worker. Never trust branch files.
+  Any `open` or `in_progress` `comparison-hold`, access denial or missing, uncertain or inconsistent state stops `CFFG` and `FGBench` (relaxed unscored prototyping in `Aelfrice` stays unblocked). Only Cooper may release a miss.
 - Skip already supplied `AGENTS.md`. Run `tk ready`, pick one ticket (or a few
   tiny ones) and follow **Session bootstrap** before branching. Use the ticket,
   design notes and comments as the handoff. Reference its ID in atomic commits.

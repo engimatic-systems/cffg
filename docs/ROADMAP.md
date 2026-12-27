@@ -76,7 +76,7 @@ An informative link must explain a change in a distant decision.
 | `cwp-184a` checks independence and coupling | `cwp-ploz` joins the scheduler | Evidence, failure scope, delay, cost and restart in both topologies |
 | `cwp-sn63` checks delayed credit | `cap-fffn` adds learning to the tick | A forecast alone cannot train the next regime. Check the joint after evidence. |
 | `cwp-tw3w` derives live categorical preferences | `cff-03s5` couples them to the learner | Reveal a cue, reverse a choice, verify every term against unrolling |
-| `cap-hn8q` publishes exact history fixtures and a prototype | `cap-wy3h` reviews separate Aelfrice `aw-vs7q` evidence | Replicated benefit at matched cost, with tail and memory bounds |
+| `cap-hn8q` publishes exact history fixtures and a prototype | `cap-wy3h` reviews separate FGBench `FGB-r3ai` evidence | Replicated benefit at matched cost, with tail and memory bounds |
 
 **Exit.** `cff-7i74` combines learning and holds for observed endings.
 `cap-d9ci` joins it with coupled planning, both topologies and `cwp-723z`.
@@ -136,44 +136,35 @@ Targeted capability and certificate extensions grounded in the December 2026 mat
 | `cdr-9z9j` | **Two-Slope Destination-Softmax VMP (`D18`)** | Eliminates $>200\times$ strong-drive regime erasure across $K$-label, two-slope switching models with nonlinear Price-precision Gaussian updates | 🚧 Blocked on `cdr-d5zu` |
 | `cdr-x1ei` | **Exact Narrow-Frontier `alldifferent` DP** | Exact $O(n K 2^w)$ cofactor-minor DP (including zero-incoming cavities) and Hopcroft–Karp support checks for $24\times 24+$ gated track assignments | 🚧 Ready |
 
-## Scope Firewall and the downstream Aelfrice program
+## Scope Firewall: CFFG, Aelfrice & FGBench
 
-Aelfrice tests a specialized rover, then reuse by other agents. Its research
-phases and CFFG engineering waves have independent evidence requirements.
+Three repositories keep math, relaxed agent exploration, and neutral refereeing
+apart. Hold CFFG to a standalone test: a modeler can reconstruct any `.cffgz`
+model and explain a decision without Aelfrice or FGBench.
 
-| CFFG owns | Aelfrice owns |
-|---|---|
-| Sparse transitions, generic structural edits and belief semantics | Place discovery, maps, localization strategies and option policies |
-| Compiled execution, batching, invalidation and model rebuilds | Resource budgets and choice of experiments |
-| Readable declarative models, validation and explainable inference selection | Pattern assembly, convenient vocabulary and sensor adapters |
-| Clock rules, evidence and parameter ownership, causal interfaces and checkpoints | Environments, agent identities, message meaning, actual rates and interrupt thresholds |
+| CFFG owns (strict math) | Aelfrice owns (relaxed symbiont) | FGBench owns (neutral referee) |
+|---|---|---|
+| Factor-graph IR, sparse/hybrid rules, `cffg.goals`, generic structural edits & conjugate BMR | Optional horizontal affordances, discovered patterns, symbolic DSLs (`aw-il1i`), non-FE evaluators (`aw-78wq`, `aw-ne2m`) | Environments, challenges, literal per-environment adapters, diagnostic `probes/`, immutable run records (`FGB-3xsp`) |
+| Compiled execution, batching, invalidation, logical clocks, checkpoints & single-rule math tests | FSL/RGM proposers & LLM `.cffgz` edit-repair loops (`aw-1vj9`), delayed advice (`ael-wn37`), open-ended discovery (`aw-c8fw`) | Four-tool + `BOZO` comparisons (`FGB-o78m`), Rover → `CausalLatch-SL` → NetHack → Transfer milestones, `comparison-hold` |
 
-The adapter can bind observations, route declared outputs, apply commands
-and record results. It cannot fuse beliefs, rank actions, update statistics
-or repair a failed solve. Record a gap if a public operation is missing.
-
-Hold CFFG to a standalone test. A modeler with the declared inputs and
-implementations can reconstruct a model and explain a decision without
-Aelfrice. Consolidate duplicate eligibility checks before adding another
-facade. A downstream pattern earns upstream consideration with a failing
-general model, a reference result, measurements and a clear owner for the fix.
-
-Use a pinned external replay before retiring any path in `cff-r864`. Keep
-engine regressions local. Cite external runs by ID without cross-repo edges.
+Literal adapters in FGBench bind observations, route declared outputs, apply
+commands, and record results—never fusing beliefs, ranking actions, updating
+learners, or repairing failed solves. Consolidate duplicate eligibility checks
+before adding facades. Use a pinned external replay before retiring any path
+in `cff-r864`; keep engine regressions local and cite external runs by ID only.
 
 ### Experiment comparisons
 
-Every experiment, including synthetic studies, pilots, ablations and repeats,
-requires CFFG, PPO, hybrid-aif and RxInfer built by four distinct coding agents,
-evaluated under Aelfrice's `docs/COMPARISONS.md` (`aw-j2ct`). On pilots and
-synthetic ablations, a pre-registered `BOZO` rationale may skip an obviously
-uninformative rival unilaterally; milestone and transfer skips require Cooper
-sign-off. A miss, invalid or uncertain result pauses both projects under
-`comparison-hold` until Cooper gives direction. After bootstrap and before work,
-stages or landing check the coordinator's `D=$HOME/.local/state/cffg-comparisons`
-(skipping live queries only when confirmed absent before first setup; once `D`
-exists, use `TICKETS_DIR` per `AGENTS.md` with matching active `comparison-run`
-tickets for any study/pilot/builder). Check fixed references locally; task
+Every scored FGBench experiment compares `cffg-raw` (and optional packaged
+`cffg-aelfrice`) against PPO, hybrid-aif, and RxInfer under FGBench's
+`docs/COMPARISONS.md` (`FGB-o78m`). On pilots and synthetic ablations, a
+pre-registered `BOZO` rationale may skip an obviously uninformative rival
+unilaterally; milestone and transfer skips require Cooper sign-off. A miss,
+invalid or uncertain result pauses `CFFG` and `FGBench` under `comparison-hold`
+until Cooper gives direction (unscored horizontal prototyping in relaxed
+`Aelfrice` stays unblocked). After bootstrap and before work, stages or landing
+check the coordinator's `D=$HOME/.local/state/cffg-comparisons` (`cffg` and
+`fgbench` queues per `AGENTS.md`). Check fixed math references locally; task
 scores require the full comparison.
 
 ## Wave 4 — Model proofs for long-running tasks
@@ -181,7 +172,7 @@ scores require the full comparison.
 **First target after the rover.** In `cff-4ya5`, retain an uncertain assignment
 through ten changes over 30,000 world transitions. Reveal a clue on return.
 Check forced waits, costs, calibration, regret and recovery on both topologies.
-Aelfrice tests NetHack survival separately.
+FGBench tests NetHack survival (`fgb-ip9y`, `fgb-siyn`) separately.
 
 | Ready work | Next step | Evidence needed by `cff-4ya5` |
 |---|---|---|
@@ -240,7 +231,7 @@ performance experiment under the four-tool rule, including synthetic tasks.
 | **Cross-window ambiguous deadline carry** | Keep named refusal and recovery guide; revisit when an agent must act across window boundaries under ambiguous count progress. |
 | **Live interactive Studio episode stepping** | Keep safe structural edits, resource sizing, and one-shot planners; revisit if checkpoint diagnosis needs interactive tick stepping. |
 | **Unrestricted asynchronous callbacks** | Aelfrice may coordinate external workers. CFFG qualifies logical time and deterministic replay through `cap-d9ci` and `cap-a2pw`. |
-| **Analytic BMR pre-screen & auto-proposals** | Un-shortcut incident-star structure operators and causal prequential scoring (`cff-m3xj`, `cwp-wdcz`) before measuring rescoring bottlenecks. |
+| **Automatic structure proposal invention (`0.5`)** | Pure conjugate BMR scoring (`0.3`) is folded into `cff-m3xj` alongside `cwp-wdcz` prequential scoring; FSL/RGM/LLM proposal loops and open-ended discovery live downstream in relaxed Aelfrice (`aw-1vj9`, `aw-c8fw`). |
 | **Subexponential signed `#SAT` / weighted 3-CNF** | Impractical constants and exact-arithmetic signed cancellation requirements (`arXiv:2611.00517`); use small-separator elimination for discrete boundary checks. |
 | **Speculative zero-dependent leaves (`cdr-filg`, `cdr-or4y`, `cdr-091t`, `cdr-k4ny`, `cwp-uv2x`, `cwp-7fyc`, `cwp-cqpw`)** | Parked (`P3`) with explicit reopening criteria in each ticket until a real model hits a witness or Wave 2 rescoping (`cwp-4tox`) reopens them. |
 | **Simglucose continual controller (`cff-21ta`, `cff-cr8s`, `cff-t2g3`)** | Parked pending Cooper (`docs/todo-notes/glucose-cffg-agent.md`). Apply the four-tool rule if reopened. |

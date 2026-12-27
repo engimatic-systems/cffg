@@ -48,7 +48,8 @@ time out. The learner needs one unambiguous record of what ended and why.
   ahead of `cwp-7sud` (deterministic expiry carries zero survival evidence).
 - Use one `cap-ttwq` transition for controlled Engine templates, rolling
   agents and the dense `Hierarchy` oracle (`cwp-t43s` extends to sparse
-  control; Aelfrice supplies domain events; `cff-464o` handles suspend/resume).
+  control; FGBench/downstream callers supply domain events; `cff-464o` handles
+  suspend/resume).
 - New IR field, Runtime numerical or status invariant and Learnable or
   checkpoint feature (`AGENTS.md` standing surfaces).
 

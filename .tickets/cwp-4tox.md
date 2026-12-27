@@ -24,9 +24,10 @@ its 100k–120k LOC soft ceiling.
 - Notify Cooper to convene a short working group before Wave 2 fans out
   (without blocking currently ready independent Wave 2 math roots).
 - Audit Wave 1.5 receipts (`cap-d9ci`, optional `cap-wy3h` evidence if
-  available, and Rover findings if landed), measure current core `src/cffg/`
-  LOC against the 100k–120k soft ceiling, and harvest `rg -F 'OVERLOAD?'
-  .tickets/` into `docs/architecture/time.md` or a targeted cleanup.
+  available, and FGBench Rover `FGB-zoqz` / `CausalLatch-SL` `FGB-7o36`
+  findings if landed), measure current core `src/cffg/` LOC against the
+  100k–120k soft ceiling, and harvest `rg -F 'OVERLOAD?' .tickets/` into
+  `docs/architecture/time.md` or a targeted cleanup.
 - Review Wave 2–4 tickets—explicitly including `cap-a2pw`, `cwp-wgcm`,
   `cwp-xbdp`, `cwp-v9kp`, `cwp-1kt5`, `cwp-la1v`, and any parked leaves—and
   record keep, merge, cut, or reorder decisions calibrated to the real Wave
@@ -37,5 +38,6 @@ its 100k–120k LOC soft ceiling.
 ## Design & Guardrails
 
 - Planning and review gate only; zero runtime code changes, no downstream
-  Aelfrice prerequisite, and no mass dependency rewrite of ready Wave 2 roots.
+  FGBench or Aelfrice prerequisite, and no mass dependency rewrite of ready
+  Wave 2 roots.
 - Change-path row and duplicated execution surfaces: `N/A`.
