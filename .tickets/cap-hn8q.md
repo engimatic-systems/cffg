@@ -1,6 +1,6 @@
 ---
 id: cap-hn8q
-status: in_progress
+status: closed
 deps: []
 links: [cdr-d5zu, chgr-jy7r, cwp-b6s3]
 created: 2026-12-23T20:09:47Z
@@ -61,3 +61,9 @@ Reject empty support, improper active covariance, missed capacity, nonfinite sco
 **2026-12-27T11:41:17Z**
 
 Probes — What was reversed? D23 §4 and tests/test_noumenal_bank.py give opposite signs of later evidence for ±3 merged, but the K sweep is in 5c381da3:experiments/noumenal/reversal.py (seeds 20–35) and the independent late decision in tests/test_noumenal_rescue.py. Use both and lift the sign witness to every K. What can be shared? kernels/gauss.py propriety and independent Gaussian solves, not agents/regime_filter.py destination motion. Which way is KL? Forgetting labels contracts D(original || matched), not the reverse. Direct scalar conditioning gives tails .997660994 vs .00001356336, merged minus exact log evidence +.031085 at 5 and −15.662813 at 10. High confidence from source inspection and independent algebra.
+
+**2026-12-27T11:58:36Z**
+
+Released D23-v1, pinned public data and reference code in tests, with derivation and separate costs in notes/benchmarks/history-reduction.md. Reproduced the historical 16 tapes for K=2–16, the late target reversal and the rare-tail loss. The exact block Gaussian oracle checks every positive correlated path. A new stress test caught equal extreme surprise erasing 80/20 odds and losing conditional proportions inside a rare mode. Centering the shared log terms preserves both.
+
+uv run --frozen pytest -q tests/test_history_replay.py tests/test_history_reduction.py passed 25. The unpadded slow timing replay passed separately. All five hashes verified. uv run python tools/dashboard.py --run-suite passed 4,174 in 378.80s. No production extension, study, or default change. cap-wy3h still requires separate evidence and a decision.
