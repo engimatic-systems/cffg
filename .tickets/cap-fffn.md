@@ -1,6 +1,6 @@
 ---
 id: cap-fffn
-status: in_progress
+status: closed
 deps: [cap-toqt, cwp-sn63]
 links: []
 created: 2026-12-23T20:09:47Z
@@ -57,3 +57,9 @@ Pre-code design check — Extend the D16 elimination boundary with a bounded rin
 Owner probe — can tick learning publish delayed responsibilities unchanged? No, vm/ticks.py stages every eligible solve and vm/learn.py expects a converged RunResult. Feed only certified D16 statistics into the shared fold. Use normalized means for the stochastic D16 path law. D16 kernel and unrolling probes in cwp-sn63 confirm the retained slow reverse must include the fast coordinate. High confidence.
 
 Change paths Learnable or checkpoint feature + Runtime numerical or status invariant. Compare host credit with JIT elimination and flooding/scheduled unrolled models. Current/legacy checkpoint replay, sibling rollback, late and vacuous cues, zeros, impossible support, f32/f64 and 100× periods. Single/vmap N/A for this deterministic host reference. No experiment.
+
+**2026-12-27T10:15:31Z**
+
+Shared the Learnables fold, added applied-action selection, finite-lag reverse conditionals, first informative cutoff and period-frozen predictive means. Checkpoints keep unresolved masks, applied controls, active tables and counts. D16 §6 documents the projected update and bounded state. Fully observed through tick 3 gives three B commits and one T. A cue at tick 4 can settle tick 2 with lag two. Source-only feedback and missing sensors add no predictive counts. No RNG in this exact reference.
+
+Validation passed 87 learner/readout and 66 focused hierarchy/clock/hygiene tests, docs checks, dependency cycle, diff check, dashboard 4,093 passed in 352 s. Downstream cff-03s5 must consume the same credit boundary, keeping predictive goals separate.
