@@ -120,7 +120,7 @@ and [rolling_interval.py](../../examples/rolling_interval.py)):
   solver trace and verifies that every coupled interval's tilted mean and variance match its
   Gaussian marginal across downstream sites and equality branches, returning an all-`NaN`
   vector on failure, budget exhaustion, stale rebinds, or support violation
-  (`GaussianRollingAgent` checks range widths in the execution dtype, and Studio
+  (`RollingAgent` checks range widths in the execution dtype, and Studio
   `Run`/`Profile`/`Trace` publish the interval contract and certified action at the stored
   revision).
 

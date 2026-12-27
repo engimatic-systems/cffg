@@ -51,7 +51,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.agents._rolling_clock import RollingClock, _NOT_GIVEN
+from cffg.agents._rolling import RollingLifecycle, RollingDecision, _Pending, _synchronized
 
 from cffg.agents._agent_checkpoint import (
     check_belief,
@@ -75,59 +75,34 @@ from cffg.vm.learn import Learnables
 Builder = Callable[..., tuple]  # build_rollout-style: (past, steps) -> (Template, arrays)
 
 
-class RollingAgent(RollingClock):
+class RollingAgent(RollingLifecycle):
+    """One proposal, feedback and checkpoint lifecycle across native window families."""
+
+    def __new__(cls, *args, **kwargs):
+        # The historical builder constructor always declares categorical windows.
+        return object.__new__(_CategoricalWindows if cls is RollingAgent else cls)
+
     @staticmethod
-    def from_gaussian_bundles(
-        plan_path,
-        filter_path,
-        *,
-        n_sweeps=100,
-        tol=1e-7,
-        select="map",
-        seed=0,
-        on_failure="raise",
-        initial_command=None,
-        bindings=None,
-        goals=None,
-        monitors=None,
-        planner=None,
-        allow_budget_fallback=False,
-        max_paths=None,
-        outer_solver="auto",
-        fallback_solvers=(),
-    ):
-        """Use live hybrid planning for selector chains and BP for affine and EP windows.
-
-        Set planner="bp" for ordinary inference and older hybrid checkpoints.
-        The paired sweep budget is n_sweeps. max_paths caps exact enumeration.
-        """
-        from cffg.agents.gaussian_agent import GaussianRollingAgent
-
-        return GaussianRollingAgent(
-            plan_path, filter_path, n_sweeps=n_sweeps, tol=tol, select=select,
-            seed=seed, on_failure=on_failure, initial_command=initial_command,
-            bindings=bindings, goals=goals, monitors=monitors, planner=planner, max_paths=max_paths,
-            allow_budget_fallback=allow_budget_fallback,
-            outer_solver=outer_solver, fallback_solvers=fallback_solvers,
-        )
-
-    @classmethod
-    def from_bundles(cls, plan, filter, **options):
-        """Load categorical windows with their committed priors and posteriors."""
+    def from_bundles(plan, filter, **options):
+        """Dispatch on both serialized specs, retaining bundle priors and posteriors."""
+        from cffg.core.gaussian_agent import GAUSSIAN_WINDOW_SPECS
         from cffg.vm.bundle import load_bundle
 
         planning, perception = load_bundle(plan), load_bundle(filter)
         if any(k in options for k in ("priors", "initial_counts", "initial_b_counts")):
             raise ValueError("bundle owners supply their own priors")
-        return cls.from_templates(
+        if any(isinstance(b.template.agent, GAUSSIAN_WINDOW_SPECS) for b in (planning, perception)):
+            from cffg.agents.gaussian_agent import _GaussianWindows
+
+            return _GaussianWindows(planning, perception, **options)
+        return RollingAgent.from_templates(
             plan=(planning.template, planning.arrays),
             filter=(perception.template, perception.arrays),
             _window_learning=(planning.learnables, perception.learnables), **options,
         )
 
-    @classmethod
+    @staticmethod
     def from_templates(
-        cls,
         *,
         plan,
         filter,
@@ -168,7 +143,7 @@ class RollingAgent(RollingClock):
         def builder(*, past, steps, **kwargs):
             return windows[bool(past)]
 
-        return cls(
+        return RollingAgent(
             builder,
             horizon=horizon,
             bindings=bindings,
@@ -176,6 +151,10 @@ class RollingAgent(RollingClock):
             monitors=monitors,
             **options,
         )
+
+
+class _CategoricalWindows(RollingAgent):
+    _legacy_draw = True
 
     def __init__(
         self,
@@ -299,7 +278,7 @@ class RollingAgent(RollingClock):
 
         self._goals = None
         self._progress = None
-        self._last_episode_progress = None
+        self._last_progress = None
         if self._named_feedback:
             from cffg.agents._rolling_goals import RollingGoals
 
@@ -424,7 +403,6 @@ class RollingAgent(RollingClock):
                           self._filter_spec.action_port)
         if self._clock and self._clock.gate and len(self._clock.gate.durations) != self.n_ctrl:
             raise ValueError("the planning command needs one duration per categorical action")
-        self._request = None
 
     # -- per-window parameter updates ------------------------------------
 
@@ -452,16 +430,17 @@ class RollingAgent(RollingClock):
 
     # -- the perception-action cycle --------------------------------------
 
-    def act(self) -> int:
-        """Plan over the horizon from the current belief; pick a control."""
-        if self._progress is not None and self._progress.closed:
-            raise ValueError("reset the closed episode before planning")
-        if self._request is not None:
-            return self._request
+    @staticmethod
+    def _preview(preview):
+        if not isinstance(preview, Mapping) or preview:
+            raise ValueError("categorical windows have no preview ports")
+        return "", None
+
+    def _choose(self, key, data):
         if not self.decision_due:
-            self._request = (self._clock.gate.index(self.cursor.execution.applied) if self._clock.gate
-                             else int(self.cursor.execution.primitive))
-            return self._request
+            action = (self._clock.gate.index(self.cursor.execution.applied) if self._clock.gate
+                      else int(self.cursor.execution.primitive))
+            return _Pending(key, RollingDecision(self.tick, action, None, held=True))
         if self._goals is not None:
             layout = self._goals.layout(self._progress)
             if self._layout != layout:
@@ -486,18 +465,15 @@ class RollingAgent(RollingClock):
         st = result.require_converged()
         if any(status is not RunStatus.CONVERGED for status in result.mu3_statuses):
             raise InferenceError(result)
-        # Planning remains read-only within a trial. Learned goals stage one
-        # converged Fig.5 posterior, but only reset_episode's explicit trial
-        # boundary rolls it into the next prior. Replanning merely replaces
-        # the staged value; it never accumulates another sweep/trial.
-        if self.goal_priors:
-            self._pending_goal_priors = self.plan.goal_prior_updates(st)
+        goals = self.plan.goal_prior_updates(st) if self.goal_priors else None
         q = np.asarray(self.plan.marginals(st)[self._plan_spec.action])
         action = (choose_map_action(q, self.rng) if self.select == "map"
                   else int(self.rng.choice(self.n_ctrl, p=q / q.sum())))
-        if self._clock is not None:
-            self._request = int(action)
-        return action
+        decision = RollingDecision(
+            self.tick, int(action), float(result.free_energies[-1]), probabilities=q.copy(),
+            planner="gfe" if not run_options else "bp",
+        )
+        return _Pending(key, decision, goals=goals)
 
     def _engine_for_progress(self, progress, layout):
         template, points = self._goals.lower(progress, layout)
@@ -508,41 +484,11 @@ class RollingAgent(RollingClock):
         )
 
     @property
-    def goal_records(self):
-        return {} if self._progress is None else self._progress.records
-
-    @property
-    def last_episode_goal_records(self):
-        return (
-            {}
-            if self._last_episode_progress is None
-            else self._last_episode_progress.records
-        )
-
-    @property
+    @_synchronized
     def forecast_cutoffs(self):
         return {} if self._goals is None else self._goals.cutoffs(self._progress)
 
-    def close_episode(self):
-        """Close the current real-evidence window and return its terminal records."""
-        if self._progress is not None:
-            self._progress = self._progress.close()
-        return self.goal_records
-
-    def observe(
-        self, action, observation=_NOT_GIVEN, *, observations=_NOT_GIVEN, events=None
-    ) -> np.ndarray | dict[str, np.ndarray]:
-        """Commit an applied command and available readings in one perception solve.
-
-        A mapping uses logical names. Omitted fields and explicit None both
-        clear the corresponding DATA. A single categorical sensor also accepts
-        its stored integer index directly.
-        """
-        cursor, action, observation, phases = self._stage_feedback(
-            action, observation, observations, events, self._request
-        )
-        if cursor is None:
-            return self._belief_result()
+    def _condition(self, cursor, action, observation, phases):
         if not self._named_feedback and not isinstance(observation, Mapping):
             # Retain the legacy single-port value contract of Engine.bind_data.
             port = self._filter_spec.observation_port
@@ -559,6 +505,10 @@ class RollingAgent(RollingClock):
             writes, sample, excluded = self._feedback.feedback(action, observation)
         st = self.filter.bind_data(self._with_params(self.filter), writes)
         progress = self._progress.advance(sample, cursor=cursor) if self._progress is not None else None
+        if self._pending is not None:
+            payload = {f"port:{k}": np.asarray(v) for k, v in writes.items() if v is not None}
+            payload.update({f"sample:{k}": np.asarray(v) for k, v in sample.items() if v is not None})
+            self._lock_feedback(payload, cursor)
         result = self.filter.run(st, 60, tol=1e-12)
         st = result.require_converged()
         marginals = self.filter.marginals(st)
@@ -578,22 +528,12 @@ class RollingAgent(RollingClock):
         self._progress = progress
         self.beliefs = next_beliefs
         self._cursor = cursor
-        self._request = None
         self._last_filter_result = result
         self.filter_energy = float(result.free_energies[-1]) if result.free_energies else None
         self._planning.invalidate()
         return self._belief_result()
 
-    def step(self, env_step: Callable[[int], int]) -> tuple[int, int]:
-        u = self.act()
-        x = env_step(u)
-        if self._clock is None:
-            self.observe(u, x)
-        else:
-            self.observe(u, events=x)
-        return u, x
-
-    def reset_episode(self, *, baseline=None) -> np.ndarray | dict[str, np.ndarray]:
+    def _reset(self, baseline) -> np.ndarray | dict[str, np.ndarray]:
         """Start a new episode and re-anchor each declared learned boundary."""
         next_progress = previous = None
         if self._progress is not None:
@@ -618,19 +558,18 @@ class RollingAgent(RollingClock):
             self._pending_goal_priors = None
         self.beliefs = beliefs
         self._progress = next_progress
-        self._last_episode_progress = previous
+        self._last_progress = previous
         self._cursor = self.cursor.reset()
         self.filter_energy = None
-        self._request = None
         self._planning.invalidate()
         return self._belief_result()
 
     # -- persistence -------------------------------------------------------
 
-    def checkpoint(self, path: str | Path) -> None:
+    def _save(self, path: str | Path) -> None:
         checkpoint_agent(self, path)
 
-    def restore(self, path: str | Path) -> None:
+    def _load(self, path: str | Path) -> None:
         restore_agent(self, path)
 
     # -- compatibility readouts -------------------------------------------
@@ -726,7 +665,7 @@ def _require_agent_spec(template: Template, window: str) -> AgentSpec:
             f"{window} template {template.name!r} does not declare an AgentSpec"
         )
     if not isinstance(template.agent, AgentSpec):
-        raise ValueError("use RollingAgent.from_gaussian_bundles for Gaussian agent declarations")
+        raise ValueError("use RollingAgent.from_bundles for Gaussian agent declarations")
     return template.agent
 
 

@@ -67,8 +67,8 @@ def test_bounded_robot_reference_restart_and_counterfactuals(tmp_path, x64, monk
         paths = robot["bundles"](tmp_path)
         options = dict(tol=1e-5, seed=42, outer_solver="compiled_trust_region",
                        fallback_solvers=("trust_region",))
-        agent = RollingAgent.from_gaussian_bundles(*paths, **options)
-        no_solver = RollingAgent.from_gaussian_bundles(
+        agent = RollingAgent.from_bundles(*paths, **options)
+        no_solver = RollingAgent.from_bundles(
             *paths, outer_solver="compiled_trust_region", fallback_solvers=("picard",))
         preview = {"target": [2.], "available": [-.6, .35]}
         with pytest.raises(ValueError, match="preserves.*bounds"):
@@ -124,7 +124,7 @@ def test_bounded_robot_reference_restart_and_counterfactuals(tmp_path, x64, monk
             reversed_decision = agent.propose(reverse)
         assert reversed_decision.command[0] < 0.
         agent.checkpoint(tmp_path / "pending")
-        resumed = RollingAgent.from_gaussian_bundles(*paths, **{**options, "seed": 99})
+        resumed = RollingAgent.from_bundles(*paths, **{**options, "seed": 99})
         resumed.restore(tmp_path / "pending")
         retry = resumed.propose(reverse)
         np.testing.assert_array_equal(retry.command, reversed_decision.command)

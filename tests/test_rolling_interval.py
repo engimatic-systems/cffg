@@ -20,7 +20,7 @@ def example(monkeypatch):
 
 
 def controller(paths, example, **options):
-    return RollingAgent.from_gaussian_bundles(*paths, bindings=example["BINDINGS"],
+    return RollingAgent.from_bundles(*paths, bindings=example["BINDINGS"],
                                               tol=1e-5, **options)
 
 
@@ -109,7 +109,7 @@ def test_bounded_selector(tmp_path, example):
     files = tmp_path / "p.cffgz", tmp_path / "f.cffgz"
     save_bundle(files[0], plan, arrays)
     save_bundle(files[1], *window(False, learning=False))
-    agent = RollingAgent.from_gaussian_bundles(*files, tol=1e-5)
+    agent = RollingAgent.from_bundles(*files, tol=1e-5)
     d = agent.propose({"goal": [.5]})
     assert d.command == np.argmax(d.probabilities)
     agent.observe(1 - d.command, [.5], tick=0)

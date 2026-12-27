@@ -100,14 +100,14 @@ def bundles(folder):
 def episode(folder):
     """Replan after an override and restart with a command outstanding."""
     paths = bundles(folder)
-    agent = RollingAgent.from_gaussian_bundles(*paths, tol=1e-5)
+    agent = RollingAgent.from_bundles(*paths, tol=1e-5)
     checkpoint = Path(folder) / "outstanding.npz"
     for tick, (goal, applied, reading) in enumerate(((2., -.2, [.9]), (-1.5, .3, None), (-1., .1, [-.4]))):
         preview = {"target": [goal], "available": [-.6, .35]}
         decision = agent.propose(preview)
         if tick == 1:
             agent.checkpoint(checkpoint)
-            agent = RollingAgent.from_gaussian_bundles(*paths, tol=1e-5)
+            agent = RollingAgent.from_bundles(*paths, tol=1e-5)
             agent.restore(checkpoint)
             decision = agent.propose(preview)
         mean, _ = agent.observe([applied], reading, tick=tick)

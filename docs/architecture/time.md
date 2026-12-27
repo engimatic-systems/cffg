@@ -94,18 +94,18 @@ partial hold at the requested physical horizon and never commits it.
 | Schedule step | [`ScheduleOverlay.select_step`](../../src/cffg/viz/overlay.py) | Zero-based group of message writes in a schedule. Several can belong to a sweep. |
 | Solver phase | [`FailureDiagnostic.phase`](../../src/cffg/vm/runtime_types.py) | Stage of an attempted solve. Initialization and priming use iteration 0. Update attempts start at 1. |
 | Solver budget | `Engine.run(n_iters=…, schedule=…)` | Iteration budget for a solve. A schedule here orders numerical work. Inspect termination status before using a result. |
-| Decision point | [`RollingAgent.act()`](../../src/cffg/agents/agent.py), `Engine.plan` | Caller-defined opportunity to choose. `plan` reads out distributions and `act` selects a request. Replanning need not open a new decision point. |
+| Decision point | [`RollingAgent.act()`](../../src/cffg/agents/_rolling.py), `Engine.plan` | Caller-defined opportunity to choose. `plan` reads out distributions and `act` selects a request. Replanning need not open a new decision point. |
 | Scoring epoch | [`Engine.score_mu3_epochs`](../../src/cffg/vm/engine.py) | One independently refreshed particle solve. `burn_in` selects which scores to retain. |
 | Planning epoch | `RollingAgent.planning_epoch` | Starts at 0. Fresh [`prepare_mu3`](../../src/cffg/agents/_agent_mu3.py) advances it before solving. Particle reuse leaves it alone. |
 | Particle move | [`StaticParameterParticles(move_steps=…)`](../../src/cffg/kernels/static_parameter_particles.py) | MCMC moves within a particle update. Zero moves need not mean zero new observations. |
-| Agent step | `RollingAgent.step(env_step)` | One convenience call runs `act`, calls the environment once and commits through `observe`. It assumes the requested command ran. |
+| Agent step | `RollingAgent.step(env_step)` | One convenience call runs `propose`, calls the environment once and commits through `observe`. It assumes the requested command ran. |
 | Batch solve | [`Colony.run`](../../src/cffg/agents/colony.py) | Batched inference. `Colony` has no agent `step`. Members need not commit a tick when a batch runs. |
 | Rolling tick | `RollingAgent.observe(action, observations=…)` → `tick` | One successful feedback commit with the **applied** action. Starts at 0. Even `observations={}` advances the count. A failed solve must not count. |
 | Training tick | [`OnlineTrainingState.tick`](../../src/cffg/vm/training.py) | One consumed physical batch in `step_online`. Even a fully masked batch advances this clock. |
 | Optimizer step | `OnlineTrainingState.step` | One applied Adam update. A fully masked batch leaves it unchanged. |
 | Episode tick | `episode_tick`, `reset_episode()` | Committed ticks since reset. Reset returns this counter to zero while the lifetime `tick` continues. |
-| Proposal tick | [`GaussianDecision.tick`](../../src/cffg/agents/gaussian_agent.py), [`PlannedAction.tick`](../../tools/axiom/axiom_models/axiom_agent.py) | Zero-based boundary of a proposal. `GaussianRollingAgent.observe(applied, …, tick=…)` or `AxiomAgent.observe_applied(plan, …)` commits the actual command. Gaussian proposals await matching feedback. `AxiomAgent.abandon(plan)` spends no tick. Neither does a reset frame. |
-| Forecast preview | `RollingAgent.from_gaussian_bundles` → `GaussianRollingAgent.propose(preview)` | `preview_ports` name supplied forecast data. This agent uses `propose` and `observe` in place of `act` and `step`. |
+| Proposal tick | [`RollingDecision.tick`](../../src/cffg/agents/_rolling.py), [`PlannedAction.tick`](../../tools/axiom/axiom_models/axiom_agent.py) | Zero-based boundary of a proposal. `RollingAgent.observe(applied, …, tick=…)` or `AxiomAgent.observe_applied(plan, …)` commits the actual command. `RollingAgent.abandon()` and `AxiomAgent.abandon(plan)` cancel unexecuted commands without consuming a tick. |
+| Forecast preview | `RollingAgent.from_bundles` → `RollingAgent.propose(preview)` | `preview_ports` name supplied forecast data. Plans with no preview ports may omit the argument. Preview data never enter the executed sample. |
 | Child tick | [`Hierarchy.step`](../../src/cffg/agents/hierarchy.py) → `child_ticks` | One accepted fast update. `Hierarchy.preview` allows inspection without committing it. |
 | Hierarchy budget | `child_budget`, `parent_budget`, `coupled_budget` | Each gates one update. Zero exhausts the budget. A larger positive value cannot buy additional ticks. |
 | Parent period | `spec.thickness`, `period_complete`, `parent_periods` | A block of `thickness` fast ticks. Only a committed closing tick increments the count. A preview can show completion. |
@@ -165,7 +165,7 @@ horizon and how the final interval is cut.
 |---|---|---|
 | Logical tick · `cap-toqt` | `TickCursor.tick`, `Engine.run_tick`, `RollingAgent.tick` | Proposal stamps name the left boundary. A committed transition advances the cursor once. |
 | Clock phase · `cap-ttwq` | `Rate.due`, `TickResult.phases`, `period_complete` | Sensing, inference, learning and renewal are independent. `ScheduleProgram` orders messages within solves. |
-| Held action · `cap-t93p`, `cff-7i74` | `RollingAgent.observe`, `GaussianRollingAgent.observe` | A held command can span several feedback commits. A goal's `enter_and_hold` concerns satisfaction. |
+| Held action · `cap-t93p`, `cff-7i74` | `RollingAgent.observe` | A held command can span several feedback commits. A goal's `enter_and_hold` concerns satisfaction. |
 | Decision horizon · `cap-t93p` | `build_rollout(steps=…, past=…)`, `ContingentSearch.depth` | Convert path lengths to elapsed units before comparing durations. |
 | Delayed credit · `cap-fffn`, `cwp-9w2u` | `RollingAgent.observe`, `Hierarchy.finish_episode` | Separate binding the reading, revising past uncertainty and finalizing owned learning. An episode boundary alone says little about receipt. |
 | Inferred end · `cwp-7sud`, `cwp-wgcm` | Compare `HierarchyResult.period_complete` and `RollingAgent.close_episode()` | Neither is a posterior over a segment boundary. There is no current generic segmentation call. |

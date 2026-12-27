@@ -244,7 +244,7 @@ def test_scheduled_gaussian_hold_survives_restart_and_preemption(tmp_path):
     plan, filt = tmp_path / "p.cffgz", tmp_path / "f.cffgz"
     save_bundle(plan, *window(True))
     save_bundle(filt, model, values)
-    a, b = (RollingAgent.from_gaussian_bundles(plan, filt) for _ in range(2))
+    a, b = (RollingAgent.from_bundles(plan, filt) for _ in range(2))
     assert not a.propose({"target": [1.]}).held
     a.observe([.25], tick=0, events=[packet("x", 1, [-.5])])
     preview = {"target": [-.9]}

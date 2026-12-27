@@ -116,9 +116,29 @@ source survives restart. Checkpoints with no clock keep their existing formats.
 
 ### Receding-Horizon `RollingAgent` (`cffg.agents.agent`)
 
-`RollingAgent` pairs two immutable compiled windows (planning and filtering) with plain
-Python sensor/actuator callbacks to run unbounded episodes in constant memory
-(`tests/test_agent*.py`):
+`RollingAgent.from_bundles(plan, filter)` reads both serialized specifications once.
+Categorical, Gaussian and hybrid windows share [one lifecycle](../../src/cffg/agents/_rolling.py)
+and [logical bindings](../../src/cffg/agents/_feedback.py). Native windows own their
+planning and filtering solves. See `tests/test_rolling_lifecycle.py` for restart traces.
+
+| Boundary on disk | Safe next operation |
+|---|---|
+| Committed | Resume from the same windows, learned posteriors, goal prefix and clock. A fresh `propose(preview)` draws once. Categorical windows take an empty preview. |
+| Proposed, unexecuted | Repeat `propose` with the same preview to inspect a detached command. `abandon()` discards just that request and its proposed goal update. It leaves time and the consumed random draw alone. |
+| Execution uncertain | A failed `step` callback or `abandon(executed=None)` records uncertainty. Reconcile with `observe(applied, readings)` if executed or `abandon(executed=False)` after confirming no execution. |
+| Executed, feedback incomplete | `abandon(executed=True)` records execution and raises until feedback arrives. Correct malformed inputs. After validation, retry the identical feedback from the caller's journal, including event IDs. The checkpoint retains its digest. |
+| Feedback committed | Only this transition advances time. A clocked redelivery with the same receipts is idempotent. `reset_episode()` requires no outstanding decision and rolls the staged preference once. |
+
+Use `observe(applied, events=..., tick=decision.tick)` with a declared clock.
+`act` is the command shorthand. Unclocked categorical `act()` alone retains its
+historical fresh draw on each call and stages the latest converged learned preference
+for reset. Use `propose()` to own a cancellable request across a restart.
+
+Checkpoints use a temporary file in the destination directory. Flush and sync,
+compare all array bytes and restore on a detached probe before atomic replacement.
+A failure before replacement preserves the previous checkpoint. After replacement,
+reopen the new file even if directory sync reported an error. External actuation
+and the caller's feedback journal remain outside this transaction.
 
 - **Tick & episode learning cadences**: `act()` can stage a request and leaves physical time and learning counts unchanged. Perception node
   beliefs update observation, transition, and habit posteriors each tick (`learn_a` /

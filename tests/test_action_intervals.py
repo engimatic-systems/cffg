@@ -201,7 +201,7 @@ def test_gaussian_and_hierarchy_share_the_same_applied_hold(tmp_path):
     plan, filt = tmp_path / "p.cffgz", tmp_path / "f.cffgz"
     save_bundle(plan, *window(True))
     save_bundle(filt, replace(t, clock=spec), values)
-    a = RollingAgent.from_gaussian_bundles(plan, filt)
+    a = RollingAgent.from_bundles(plan, filt)
     h = Hierarchy.from_tables(*tables(), thickness=2, clock=spec)
     reference = Hierarchy.from_tables(*tables(), thickness=2)
     for tick in range(1, 4):
@@ -218,7 +218,7 @@ def test_gaussian_and_hierarchy_share_the_same_applied_hold(tmp_path):
         assert h.cursor.remaining == 3 - tick
         assert bool(result.phases.ending) == (tick == 3)
         a.checkpoint(tmp_path / "resume.npz")
-        a = RollingAgent.from_gaussian_bundles(plan, filt)
+        a = RollingAgent.from_bundles(plan, filt)
         a.restore(tmp_path / "resume.npz")
         saved = h.checkpoint()
         h = Hierarchy.from_tables(*tables(), thickness=2, clock=spec)

@@ -151,7 +151,7 @@ def test_hybrid_declarations_round_trip_and_reject_hidden_filter_state():
 def test_zero_support_override_matches_manual_kalman_and_selected_arm_learning(tmp_path, x64):
     with jax.enable_x64(x64):
         paths, priors = pair(tmp_path)
-        agent = RollingAgent.from_gaussian_bundles(*paths)
+        agent = RollingAgent.from_bundles(*paths)
         previous = agent.belief
         before = agent.learnables.state_dict()
         preview = {"goal": [1.]}
@@ -205,8 +205,8 @@ def test_zero_support_override_matches_manual_kalman_and_selected_arm_learning(t
 
 def test_feedback_retry_keeps_evidence_identity_and_two_agents_are_independent(tmp_path, monkeypatch):
     paths, _ = pair(tmp_path, habit=(.4, .6))
-    a = RollingAgent.from_gaussian_bundles(*paths, select="sample", seed=22)
-    b = RollingAgent.from_gaussian_bundles(*paths, select="sample", seed=22)
+    a = RollingAgent.from_bundles(*paths, select="sample", seed=22)
+    b = RollingAgent.from_bundles(*paths, select="sample", seed=22)
     preview = {"goal": [.5]}
     decision = a.propose(preview)
     assert b.propose(preview).command == decision.command
@@ -229,7 +229,7 @@ def test_feedback_retry_keeps_evidence_identity_and_two_agents_are_independent(t
 
     pending = tmp_path / "retry.npz"
     a.checkpoint(pending)
-    restored = RollingAgent.from_gaussian_bundles(*paths, select="sample", seed=99)
+    restored = RollingAgent.from_bundles(*paths, select="sample", seed=99)
     restored.restore(pending)
     assert restored.propose(preview).command == decision.command
     with pytest.raises(ValueError, match="feedback changed"):
@@ -255,8 +255,8 @@ def test_feedback_retry_keeps_evidence_identity_and_two_agents_are_independent(t
 def test_marked_hold_uses_actual_action_and_stays_pending(tmp_path, monkeypatch):
     paths, _ = pair(tmp_path, learning=False)
     with pytest.raises(ValueError, match="requires an initial command"):
-        RollingAgent.from_gaussian_bundles(*paths, on_failure="hold")
-    agent = RollingAgent.from_gaussian_bundles(*paths, planner="bp", on_failure="hold", initial_command=0)
+        RollingAgent.from_bundles(*paths, on_failure="hold")
+    agent = RollingAgent.from_bundles(*paths, planner="bp", on_failure="hold", initial_command=0)
     diagnostic = FailureDiagnostic("iteration_budget", None, "soft", 1)
     monkeypatch.setattr(agent.plan, "run", lambda state, *args, **kwargs: RunResult(
         state, RunStatus.BUDGET_EXHAUSTED, 1, (), (), np.inf, failure=diagnostic,
@@ -271,7 +271,7 @@ def test_marked_hold_uses_actual_action_and_stays_pending(tmp_path, monkeypatch)
     assert second.held and second.command == 1 and second.tick == 1
     path = tmp_path / "hold.npz"
     agent.checkpoint(path)
-    other = RollingAgent.from_gaussian_bundles(*paths, planner="bp", on_failure="hold", initial_command=0)
+    other = RollingAgent.from_bundles(*paths, planner="bp", on_failure="hold", initial_command=0)
     other.restore(path)
     assert other.propose(preview) == second
     other.observe(1, None, tick=1)
@@ -287,7 +287,7 @@ def test_marked_hold_uses_actual_action_and_stays_pending(tmp_path, monkeypatch)
 @pytest.mark.slow
 def test_longer_plan_and_both_restart_cuts_in_fresh_process(tmp_path):
     paths, _ = pair(tmp_path, habit=(.4, .6), horizon=10)
-    agent = RollingAgent.from_gaussian_bundles(*paths, n_sweeps=160, select="sample", seed=91)
+    agent = RollingAgent.from_bundles(*paths, n_sweeps=160, select="sample", seed=91)
     first = {"goal": [.4]}
     second = {"goal": [-.2]}
     first_decision = agent.propose(first)
@@ -308,7 +308,7 @@ def test_longer_plan_and_both_restart_cuts_in_fresh_process(tmp_path):
         from cffg import RollingAgent
 
         for cut in ('pending', 'committed'):
-            agent = RollingAgent.from_gaussian_bundles(
+            agent = RollingAgent.from_bundles(
                 'plan.cffgz', 'filter.cffgz', n_sweeps=160, select='sample', seed=83,
             )
             agent.restore(cut + '.npz')
@@ -340,7 +340,7 @@ def test_affine_filter_sensor_learns_one_concurrent_feedback_and_restores(tmp_pa
     prior = conj.MNIW(np.column_stack((arrays["H"], arrays["z"])), np.eye(4), 4 * arrays["R"], 4.)
     fit_engine = Engine(compile_template(model, arrays=arrays))
     save_bundle(paths[1], model, arrays, learnables=Learnables(fit_engine, priors={"sensor": prior}))
-    agent = RollingAgent.from_gaussian_bundles(*paths)
+    agent = RollingAgent.from_bundles(*paths)
     agent.propose({"target": [2.]})
     before = agent.learnables.state_dict()
     assert agent.tick == 0
@@ -370,7 +370,7 @@ def test_affine_filter_sensor_learns_one_concurrent_feedback_and_restores(tmp_pa
 
     checkpoint = tmp_path / "affine-learning.npz"
     agent.checkpoint(checkpoint)
-    other = RollingAgent.from_gaussian_bundles(*paths)
+    other = RollingAgent.from_bundles(*paths)
     other.restore(checkpoint)
     assert_payload_equal(agent.learnables.state_dict(), other.learnables.state_dict())
     for restored in (agent, other):
@@ -388,9 +388,9 @@ def test_checkpoint_rejects_other_priors_and_altered_rng_before_commit(tmp_path)
     other_root.mkdir()
     other_paths, _ = pair(other_root, habit=(.5, .5), prior_shift=.125)
     with pytest.raises(ValueError, match="same immutable filter prior"):
-        RollingAgent.from_gaussian_bundles(paths[0], other_paths[1])
-    first = RollingAgent.from_gaussian_bundles(*paths, select="sample", seed=90)
-    different = RollingAgent.from_gaussian_bundles(*other_paths, select="sample", seed=90)
+        RollingAgent.from_bundles(paths[0], other_paths[1])
+    first = RollingAgent.from_bundles(*paths, select="sample", seed=90)
+    different = RollingAgent.from_bundles(*other_paths, select="sample", seed=90)
     first.propose({"goal": [.5]})
     path = tmp_path / "agent.npz"
     first.checkpoint(path)
@@ -434,7 +434,7 @@ def test_live_exact_decisions_before_and_after_applied_override(tmp_path, x64):
         for horizon in (1, 2, 3):
             paths, _ = pair(tmp_path, habit=(.5, .5), horizon=horizon)
             for target in (-2., 2.):
-                agent = RollingAgent.from_gaussian_bundles(*paths)
+                agent = RollingAgent.from_bundles(*paths)
                 for tick in (0, 1):
                     expected, fe = enumerated_preview(agent, target, horizon)
                     proposal = agent.propose({"goal": [target]})
@@ -451,7 +451,7 @@ def test_live_thirteen_step_dispatch_exposes_path_budget_and_hold(tmp_path):
     paths, _ = pair(tmp_path, habit=(.5, .5), horizon=13)
     preview = {"goal": [2.]}
     for policy in ({}, {"on_failure": "hold", "initial_command": 1}):
-        agent = RollingAgent.from_gaussian_bundles(*paths, **policy)
+        agent = RollingAgent.from_bundles(*paths, **policy)
         first = agent.propose(preview)
         assert first.planner == "paired" and first.objective == "variational_free_energy"
         agent.observe(0, [1.2], tick=0)
@@ -477,32 +477,32 @@ def test_solver_budget_and_compatibility_checkpoint_are_explicit(tmp_path):
     preview = {"goal": [2.]}
     for options, reason in ((dict(planner="exact", max_paths=3), "path_budget"),
                             (dict(planner="paired", n_sweeps=1), "iteration_budget")):
-        agent = RollingAgent.from_gaussian_bundles(*paths, **options)
+        agent = RollingAgent.from_bundles(*paths, **options)
         with pytest.raises(InferenceError) as error:
             agent.propose(preview)
         assert error.value.result.status is RunStatus.BUDGET_EXHAUSTED
         assert error.value.result.failure.reason == reason and agent.tick == 0
-    legacy = RollingAgent.from_gaussian_bundles(*paths, planner="bp")
+    legacy = RollingAgent.from_bundles(*paths, planner="bp")
     decision = legacy.propose(preview)
     legacy.checkpoint(tmp_path / "old.npz")
     with np.load(tmp_path / "old.npz") as saved:
         assert json.loads(str(saved["metadata"]))["version"] == 2
-    other = RollingAgent.from_gaussian_bundles(*paths, planner="bp")
+    other = RollingAgent.from_bundles(*paths, planner="bp")
     other.restore(tmp_path / "old.npz")
     assert other.propose(preview).command == decision.command
-    current = RollingAgent.from_gaussian_bundles(*paths)
+    current = RollingAgent.from_bundles(*paths)
     with pytest.raises(ValueError, match="incompatible"):
         current.restore(tmp_path / "old.npz")
     current.propose(preview)
     current.checkpoint(tmp_path / "current.npz")
-    changed = RollingAgent.from_gaussian_bundles(*paths, max_paths=4)
+    changed = RollingAgent.from_bundles(*paths, max_paths=4)
     with pytest.raises(ValueError, match="incompatible"):
         changed.restore(tmp_path / "current.npz")
 
 
 def test_numerical_plan_failure_never_consumes_a_sample(tmp_path, monkeypatch):
     paths, _ = pair(tmp_path, habit=(.5, .5), learning=False)
-    agent = RollingAgent.from_gaussian_bundles(*paths, select="sample")
+    agent = RollingAgent.from_bundles(*paths, select="sample")
     preview = {"goal": [1.]}
     state = agent._prepared(agent.plan, agent._p, preview, {})
     plan = agent.plan.plan_hybrid(state)
@@ -520,7 +520,7 @@ def test_automatic_plan_provenance_and_explicit_budget_fallback(tmp_path):
     from cffg.vm.hybrid_goal_planning import PathLimitExceeded
 
     paths, _ = pair(tmp_path, habit=(.5, .5), horizon=2)
-    agent = RollingAgent.from_gaussian_bundles(*paths)
+    agent = RollingAgent.from_bundles(*paths)
     preview = {"goal": [2.]}
     state = agent._prepared(agent.plan, agent._p, preview, {})
     exact = agent.plan.plan(state, action_edges=["a0"])
@@ -529,7 +529,7 @@ def test_automatic_plan_provenance_and_explicit_budget_fallback(tmp_path):
     np.testing.assert_allclose(exact.action_marginals["a0"], decision.probabilities, rtol=1e-14)
     assert decision.solver_dispatch == exact.solver_dispatch
     agent.checkpoint(tmp_path / "pending.npz")
-    other = RollingAgent.from_gaussian_bundles(*paths)
+    other = RollingAgent.from_bundles(*paths)
     other.restore(tmp_path / "pending.npz")
     assert other.propose(preview).solver_dispatch == decision.solver_dispatch
     agent.observe(0, [1.2], tick=0)
@@ -574,7 +574,7 @@ def test_branching_hybrid_uses_message_passing_and_retains_dispatch(tmp_path):
     model.ports["extra"] = PortSpec("extra", "sensor2", PortRole.DATA)
     model.agent = replace(model.agent, preview_ports=("goal", "extra"))
     save_bundle(paths[0], model, arrays)
-    agent = RollingAgent.from_gaussian_bundles(*paths)
+    agent = RollingAgent.from_bundles(*paths)
     data = {"goal": [1.], "extra": None}
     expected = agent.plan.run(agent._prepared(agent.plan, agent._p, data, {}), 100, tol=1e-7)
     decision = agent.propose(data)
@@ -583,6 +583,6 @@ def test_branching_hybrid_uses_message_passing_and_retains_dispatch(tmp_path):
     np.testing.assert_allclose(decision.probabilities, agent.plan.marginals(expected.require_converged())["a0"])
     checkpoint = tmp_path / "branch.npz"
     agent.checkpoint(checkpoint)
-    other = RollingAgent.from_gaussian_bundles(*paths, planner="auto")
+    other = RollingAgent.from_bundles(*paths, planner="auto")
     other.restore(checkpoint)
     assert other.propose(data).solver_dispatch == decision.solver_dispatch

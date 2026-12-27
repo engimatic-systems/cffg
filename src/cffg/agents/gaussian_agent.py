@@ -3,19 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
-from functools import wraps
+from dataclasses import replace
 from hashlib import sha256
 import json
-from threading import RLock
 
 import jax
 import numpy as np
 
-from cffg.agents._rolling_clock import RollingClock, _NOT_GIVEN
+from cffg.agents.agent import RollingAgent
+from cffg.agents._rolling import RollingDecision, _Pending, _copy, _synchronized
 
 from cffg.agents._feedback import Bindings, _array, _reading, declarations
-from cffg.vm.bundle import load_bundle
 from cffg.compiler import compile_template
 from cffg.core import FactorAxisMap, GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
 from cffg.core.ir import ConstraintKind, GAUSSIAN_INTERVAL_TYPES
@@ -23,45 +21,8 @@ from cffg.kernels.ef import resolved_correlation
 from cffg.vm.engine import Engine
 from cffg.kernels.neural_artifacts import array_digest
 from cffg.vm.params import set_params
-from cffg.vm.runtime_types import SolverDispatch, fallback
+from cffg.vm.runtime_types import fallback
 from cffg.vm.runtime_types import FailureDiagnostic, InferenceError, RunResult, RunStatus, _replace
-
-
-@dataclass(frozen=True)
-class GaussianDecision:
-    """A proposal or marked hold at one outstanding controller tick."""
-
-    tick: int
-    command: np.ndarray | int
-    free_energy: float | None
-    status: RunStatus = RunStatus.CONVERGED
-    probabilities: np.ndarray | None = None
-    held: bool = False
-    failure: FailureDiagnostic | None = None
-    planner: str = "bp"
-    approximation: str | None = None
-    solver_dispatch: SolverDispatch | None = None
-
-    @property
-    def evidence_bound(self):
-        if self.held:
-            return None
-        return {"exact": "exact", "paired": "upper"}.get(self.planner)
-
-    @property
-    def objective(self):
-        """Identify the reported score, or None when a hold has no valid score."""
-        if self.held:
-            return None
-        return {"bp": "bfe", "exact": "negative_log_evidence",
-                "paired": "variational_free_energy"}[self.planner]
-
-
-@dataclass(frozen=True)
-class _Pending:
-    preview: str
-    decision: GaussianDecision
-    feedback: str | None = None
 
 
 def _moments(mean, cov, dim, dtype, *, exact=False):
@@ -113,19 +74,7 @@ def _validate_learning(plan, filt):
         raise ValueError("each filter learnable requires an observation-source factor")
 
 
-def _copy(value):
-    return value.copy() if isinstance(value, np.ndarray) else value
-
-
-def _synchronized(method):
-    @wraps(method)
-    def locked(self, *args, **kwargs):
-        with self._lock:
-            return method(self, *args, **kwargs)
-    return locked
-
-
-class GaussianRollingAgent(RollingClock):
+class _GaussianWindows(RollingAgent):
     """Carry a proper Gaussian across affine or known-selector hybrid windows.
 
     Selector chains re-evaluate their live path count and shared dynamics
@@ -139,7 +88,9 @@ class GaussianRollingAgent(RollingClock):
     the feedback for its actual command has been filtered successfully.
     """
 
-    def __init__(self, plan_path, filter_path, *, n_sweeps=100, tol=1e-7, select="map",
+    _legacy_draw = False
+
+    def __init__(self, plan, filt, *, n_sweeps=100, tol=1e-7, select="map",
                  seed=0, on_failure="raise", initial_command=None, bindings=None, goals=None,
                  monitors=None, planner=None, max_paths=None, allow_budget_fallback=False,
                  outer_solver="auto", fallback_solvers=()):
@@ -153,7 +104,6 @@ class GaussianRollingAgent(RollingClock):
             raise ValueError("hold policy requires an initial command")
         if on_failure == "raise" and initial_command is not None:
             raise ValueError("initial_command requires the hold policy")
-        plan, filt = load_bundle(plan_path), load_bundle(filter_path)
         self._p, self._f = plan.template.agent, filt.template.agent
         self._hybrid = isinstance(self._p, HybridPlanSpec)
         if not ((self._hybrid and isinstance(self._f, HybridFilterSpec))
@@ -301,21 +251,15 @@ class GaussianRollingAgent(RollingClock):
             self._offset = np.asarray(filt.arrays[offset_name], dtype=self._dtype)
             self._control = _array(filt.arrays[self._f.control_matrix],
                                    (len(self._offset), self._nu), self._dtype, "control matrix")
-        self._lock = RLock()
         self._start_clock({p: self._bindings.primary_name(p) if self._bindings else p for p in ports},
                           self._f.selector_port if self._hybrid else self._control_port)
         if self._hybrid and self._clock and self._clock.gate and len(self._clock.gate.durations) != self._nu:
             raise ValueError("the selector needs one duration per categorical action")
         if self._regime is not None and self._clock and self._clock.parameters:
             raise ValueError("hidden regimes require immediate online learning")
-        self._pending = None
         self._moments, self._applied = self._initial, None
 
-    @_synchronized
-    def reset_episode(self, *, baseline=None):
-        """Start from the declared initial belief and retain the learned posterior."""
-        if self._pending is not None:
-            raise ValueError("cannot reset with an outstanding decision")
+    def _reset(self, baseline):
         if self._bindings is not None:
             sample = None if baseline is None else self._bindings.baseline(baseline)[1]
             progress = self._progress.reset(baseline=sample)
@@ -331,24 +275,8 @@ class GaussianRollingAgent(RollingClock):
         self._cursor = self.cursor.reset()
         return self.belief
 
-    @_synchronized
-    def close_episode(self):
-        """Close committed goal records after the final applied action."""
-        if self._pending is not None:
-            raise ValueError("cannot close with an outstanding decision")
-        if self._progress is not None:
-            self._progress = self._progress.close()
-        return self.goal_records
-
-    @property
-    @_synchronized
-    def goal_records(self):
-        return {} if self._progress is None else self._progress.records
-
-    @property
-    @_synchronized
-    def last_episode_goal_records(self):
-        return {} if self._last_progress is None else self._last_progress.records
+    def _belief_result(self):
+        return self.belief
 
     @property
     @_synchronized
@@ -457,7 +385,7 @@ class GaussianRollingAgent(RollingClock):
             raise failure(RunStatus.DIVERGED, "invalid_action_readout", plan.mode, sweeps)
         q = q / mass
         command = int(np.argmax(q) if self._select == "map" else self._rng.choice(self._nu, p=q))
-        return GaussianDecision(self.tick, command, float(plan.free_energy),
+        return RollingDecision(self.tick, command, float(plan.free_energy),
                                 probabilities=q, planner=plan.mode, solver_dispatch=plan.solver_dispatch)
 
     def _new_decision(self, data):
@@ -487,14 +415,10 @@ class GaussianRollingAgent(RollingClock):
         if not valid:
             diagnostic = FailureDiagnostic("invalid_action_readout", None, "readout", result.iterations)
             raise InferenceError(replace(result, status=RunStatus.DIVERGED, failure=diagnostic))
-        return GaussianDecision(self.tick, command, float(energy), probabilities=q,
+        return RollingDecision(self.tick, command, float(energy), probabilities=q,
                                 solver_dispatch=result.solver_dispatch)
 
-    @_synchronized
-    def propose(self, preview):
-        """Stage a decision before physical execution, with selection at most once per tick."""
-        if self._progress is not None and self._progress.closed:
-            raise ValueError("reset the closed episode before planning")
+    def _preview(self, preview):
         if not isinstance(preview, Mapping) or set(preview) != set(self._p.preview_ports):
             raise ValueError("preview must name every declared planning DATA port")
         data = {}
@@ -502,48 +426,33 @@ class GaussianRollingAgent(RollingClock):
             dim = self.plan.arena.gauss_data[port][1]
             data[port] = _reading(value, dim, self._dtype, port, is_range=port in self._preview_ranges)
         key = array_digest({p: np.empty(0, self._dtype) if v is None else v for p, v in data.items()})
-        if self._pending is None and not self.decision_due:
-            self._pending = _Pending(key, GaussianDecision(
+        return key, data
+
+    def _choose(self, key, data):
+        if not self.decision_due:
+            return _Pending(key, RollingDecision(
                 self.tick, _copy(self._applied), None, held=True, planner=self.planner,
                 approximation=self.approximation, solver_dispatch=self._dispatch(),
             ))
-        if self._pending is None:
-            if self._bindings is not None:
-                self.plan = self._planning_engine(self._progress)
-            try:
-                decision = self._new_decision(data)
-            except InferenceError as error:
-                if self._on_failure == "raise":
-                    raise
-                result = error.result
-                command = self._initial_command if self._applied is None else self._applied
-                diagnostic = result.failure or FailureDiagnostic(
-                    result.status.value, None, "plan", result.iterations
-                )
-                decision = GaussianDecision(
-                    self.tick, command, None, result.status, held=True, failure=diagnostic,
-                    planner=self.planner, solver_dispatch=result.solver_dispatch,
-                )
-            self._pending = _Pending(key, replace(decision, approximation=self.approximation))
-        if self._pending.preview != key:
-            raise ValueError("preview changed for the outstanding decision")
-        decision = self._pending.decision
-        return replace(decision, command=_copy(decision.command), probabilities=_copy(decision.probabilities))
+        if self._bindings is not None:
+            self.plan = self._planning_engine(self._progress)
+        try:
+            decision = self._new_decision(data)
+        except InferenceError as error:
+            if self._on_failure == "raise":
+                raise
+            result = error.result
+            command = self._initial_command if self._applied is None else self._applied
+            diagnostic = result.failure or FailureDiagnostic(
+                result.status.value, None, "plan", result.iterations
+            )
+            decision = RollingDecision(
+                self.tick, command, None, result.status, held=True, failure=diagnostic,
+                planner=self.planner, solver_dispatch=result.solver_dispatch,
+            )
+        return _Pending(key, replace(decision, approximation=self.approximation))
 
-    @_synchronized
-    def observe(self, applied, observation=_NOT_GIVEN, *, tick, observations=_NOT_GIVEN, events=None):
-        """Commit an actual action and optional sensor/monitor feedback."""
-        if type(tick) is not int or (self._clock is None and
-                                    (tick != self.tick or self._pending is None)):
-            raise ValueError("feedback requires the outstanding decision tick")
-        request = self._pending.decision.command if self._pending else None
-        cursor, applied, observation, phases = self._stage_feedback(
-            applied, observation, observations, events, request
-        )
-        if cursor is None and tick == self.tick - 1:
-            return self.belief
-        if cursor is None or tick != self.tick or self._pending is None:
-            raise ValueError("feedback requires the outstanding decision tick")
+    def _condition(self, cursor, applied, observation, phases):
         applied = self._command(applied, "applied action")
         port = self._f.observation_port
         payload = {"action": self._command_array(applied)}
@@ -561,11 +470,6 @@ class GaussianRollingAgent(RollingClock):
             data, sample, missing_sources = self._bindings.feedback(applied, observation)
             payload["fields"] = np.asarray(json.dumps(sample, sort_keys=True, allow_nan=False))
             progress = progress.advance(sample, cursor=cursor)
-        if self._clock is not None:
-            payload["cursor"] = np.asarray(cursor.checkpoint(self._clock)["sha256"])
-        feedback = array_digest(payload)
-        if self._pending.feedback is not None and self._pending.feedback != feedback:
-            raise ValueError("feedback changed for the outstanding decision")
         updates = {}
         observed = any(value is not None for value in data.values())
         if self._hybrid:
@@ -578,7 +482,7 @@ class GaussianRollingAgent(RollingClock):
             if not np.isfinite(offset).all():
                 raise ValueError("applied action produces a nonfinite transition offset")
             updates[self._f.transition] = {"offset": offset}
-        self._pending = replace(self._pending, feedback=feedback)
+        self._lock_feedback(payload, cursor)
         if self._regime is not None:
             belief, learner, energy = self._regime.filter(self, data, updates, observed, missing_sources)
             moments = belief.moments()
@@ -594,20 +498,18 @@ class GaussianRollingAgent(RollingClock):
             if progress is not None:
                 progress = progress.at_boundary(cursor)
         self.filter_energy = energy
-        self._moments, self._applied, self._pending = moments, applied, None
+        self._moments, self._applied = moments, applied
         self._progress = progress
         self._cursor = cursor
         return self.belief
 
-    @_synchronized
-    def checkpoint(self, path):
+    def _save(self, path):
         """Atomically save a committed boundary or an outstanding decision."""
         from cffg.agents._gaussian_agent_checkpoint import save
 
         save(self, path)
 
-    @_synchronized
-    def restore(self, path):
+    def _load(self, path):
         """Validate the complete checkpoint before replacing live state."""
         from cffg.agents._gaussian_agent_checkpoint import restore
 

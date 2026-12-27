@@ -7,7 +7,8 @@ import json
 import numpy as np
 
 from cffg.agents._feedback import _array
-from cffg.agents.gaussian_agent import GaussianDecision, _Pending, _moments
+from cffg.agents._rolling import RollingDecision, _Pending
+from cffg.agents.gaussian_agent import _moments
 from cffg.kernels.neural_artifacts import array_digest, write_artifact
 from cffg.vm.failure_diagnostics import restore_diagnostic
 from cffg.vm.runtime_types import RunStatus, SolverDispatch
@@ -35,6 +36,8 @@ def save(agent, path):
         tick=agent.tick, episode_tick=agent.episode_tick,
         preview=pending.preview if pending else None, energy=decision.free_energy if decision else None,
     )
+    if pending and pending.execution is not None:
+        meta["execution"] = pending.execution
     if not agent._legacy or (pending and pending.feedback is not None):
         probabilities = None if decision is None else decision.probabilities
         arrays["probabilities"] = np.empty(0, np.float64) if probabilities is None else probabilities
@@ -128,6 +131,10 @@ def _validate_envelope(agent, meta, arrays):
     if version != current and (version, current) != (4, 7):
         raise ValueError(f"incompatible Gaussian agent checkpoint v{version}, expected v{current}")
     expected, fields = set(_BASE_ARRAYS), set(_BASE_META)
+    if "execution" in meta:
+        if meta.get("preview") is None or meta["execution"] is None:
+            raise ValueError("invalid pending execution")
+        fields.add("execution")
     compact = "mode" not in meta
     if compact:
         if not agent._legacy or version != 2:
@@ -220,8 +227,10 @@ def _stage_pending(agent, meta, arrays, *, legacy, cursor):
     status = RunStatus(status)
     command = agent._command(arrays["proposal"], "proposal", exact=True)
     failure = restore_diagnostic(failure, status)
+    scheduled = not cursor.can_renew(agent._clock)
+    if scheduled and not held:
+        raise ValueError("pending decision bypasses a scheduled hold")
     if held:
-        scheduled = not cursor.can_renew(agent._clock)
         if (energy is not None or (scheduled and (status is not RunStatus.CONVERGED or failure is not None))
                 or (not scheduled and (agent._on_failure != "hold"
                                        or status is RunStatus.CONVERGED or failure is None))):
@@ -242,9 +251,9 @@ def _stage_pending(agent, meta, arrays, *, legacy, cursor):
     else:
         q = _empty(probability_array, np.float64, "action probabilities")
     selected, dispatch = _pending_dispatch(agent, meta, held)
-    decision = GaussianDecision(meta["tick"], command, energy, status, q, held, failure, selected, agent.approximation,
+    decision = RollingDecision(meta["tick"], command, energy, status, q, held, failure, selected, agent.approximation,
                                 dispatch)
-    return _Pending(preview, decision, feedback)
+    return _Pending(preview, decision, feedback, meta.get("execution"))
 
 
 def restore(agent, path):

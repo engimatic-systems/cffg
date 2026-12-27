@@ -73,7 +73,7 @@ Runnable scripts: [examples/learning_bundle.py](../../examples/learning_bundle.p
 | Artifact | API | Stores | Omits |
 |---|---|---|---|
 | **Model bundle (`.cffgz`, schema `"2"`)** | `save_bundle` / `load_bundle` | `Template`, point arrays, structure hash, complete `Learnables` immutable priors & posteriors | Mid-solve messages, agent tick/RNG, Adam moments |
-| **Rolling checkpoint (`.npz`)** | `agent.checkpoint` / `agent.restore` | Carried boundary beliefs, learning state, tick cadence, tie/sampling RNG, `mu3` particle state | External environment state; still requires source templates/bundles |
+| **Rolling checkpoint (`.npz`)** | `agent.checkpoint` / `agent.restore` | Carried boundary beliefs, learning state, tick cadence, tie/sampling RNG, `mu3` particle state and [outstanding decisions](../architecture/runtime-and-agents.md#receding-horizon-rollingagent-cffgagentsagent) | Environment and retry payloads stay with the caller. Reopen with the same source windows. |
 | **Two-clock archive** | `Hierarchy.save_bundle` / `Hierarchy.load_bundle` | Parent & child templates/arrays, both clocks, joint boundary, staged child goal counts | External environment state |
 | **Live bundle learning** | `RollingAgent.from_bundles(plan, filter)`, `Colony.spawn_bundle(path)` | Restores shared filter history or per-member `Colony` posteriors (`colony.accumulate(iid)` after convergence, then `colony.save_bundle(iid, path)`) | Pending actions and agent clocks (use `.npz` agent checkpoints) |
 | **Optimizer / bank snapshots** | `MeanTrainer.save_checkpoint`, `FiniteHypotheses.save`, `StaticParameterParticles.save` | Parameters + Adam moments or particle/candidate weights & RNG cursor | General graph or rolling-agent state |

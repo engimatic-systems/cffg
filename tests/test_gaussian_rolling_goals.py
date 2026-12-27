@@ -92,8 +92,8 @@ def test_two_goals_share_one_plan_and_partial_inputs_match_kalman(tmp_path, use_
     with jax.enable_x64(use_x64):
         paths, bindings, (plan, filt) = _windows(tmp_path)
         preferences = _preferences()
-        agent = RollingAgent.from_gaussian_bundles(*paths, bindings=bindings, goals=preferences)
-        reversed_agent = RollingAgent.from_gaussian_bundles(
+        agent = RollingAgent.from_bundles(*paths, bindings=bindings, goals=preferences)
+        reversed_agent = RollingAgent.from_bundles(
             *paths, bindings=dict(reversed(tuple(bindings.items()))),
             goals=dict(reversed(tuple(preferences.items()))),
         )
@@ -138,7 +138,7 @@ def test_two_goals_share_one_plan_and_partial_inputs_match_kalman(tmp_path, use_
 
 def test_shared_mniw_pools_only_the_observed_sources(tmp_path, monkeypatch):
     paths, bindings, (_, filt) = _windows(tmp_path, learning=True)
-    agent = RollingAgent.from_gaussian_bundles(*paths, bindings=bindings, goals=_preferences())
+    agent = RollingAgent.from_bundles(*paths, bindings=bindings, goals=_preferences())
     selections = []
     accumulate = agent.learnables.accumulate
 
@@ -178,7 +178,7 @@ def test_shared_mniw_pools_only_the_observed_sources(tmp_path, monkeypatch):
         if tick == 2:
             path = tmp_path / "learned.npz"
             agent.checkpoint(path)
-            restored = RollingAgent.from_gaussian_bundles(*paths, bindings=bindings, goals=_preferences())
+            restored = RollingAgent.from_bundles(*paths, bindings=bindings, goals=_preferences())
             restored.restore(path)
         elif restored is not None:
             restored.propose({})
@@ -207,7 +207,7 @@ def test_hybrid_retry_and_checkpoint_keep_actual_action_and_missing_masks(tmp_pa
         "alarm_seen": g.var("alarm").at_least(1).allow().eventually(over=window),
     }
     options = dict(bindings=bindings, goals=preferences, monitors=monitors, select="sample")
-    agent = RollingAgent.from_gaussian_bundles(*paths, seed=23, **options)
+    agent = RollingAgent.from_bundles(*paths, seed=23, **options)
     proposal = agent.propose({})
     first_layout = agent.plan
     applied = 1 - proposal.command
@@ -230,7 +230,7 @@ def test_hybrid_retry_and_checkpoint_keep_actual_action_and_missing_masks(tmp_pa
     assert agent.goal_records == records
     path = tmp_path / "pending.npz"
     agent.checkpoint(path)
-    restored = RollingAgent.from_gaussian_bundles(*paths, seed=7, **options)
+    restored = RollingAgent.from_bundles(*paths, seed=7, **options)
     restored.restore(path)
     assert restored.propose({}).command == proposal.command
     with pytest.raises(ValueError, match="feedback changed"):
@@ -248,7 +248,7 @@ def test_hybrid_retry_and_checkpoint_keep_actual_action_and_missing_masks(tmp_pa
     restored.restore(path)
     changed = dict(bindings, a={**bindings["a"], "data": "second"},
                    b={**bindings["b"], "data": bindings["a"]["data"]})
-    other = RollingAgent.from_gaussian_bundles(*paths, **dict(options, bindings=changed))
+    other = RollingAgent.from_bundles(*paths, **dict(options, bindings=changed))
     with pytest.raises(ValueError, match="incompatible Gaussian agent checkpoint"):
         other.restore(path)
     next_decision, restored_decision = (runtime.propose({}) for runtime in (agent, restored))
@@ -278,7 +278,7 @@ def test_hybrid_retry_and_checkpoint_keep_actual_action_and_missing_masks(tmp_pa
 def test_additional_sensor_cannot_clamp_the_carried_gaussian(tmp_path):
     paths, _, _ = _windows(tmp_path)
     with pytest.raises(ValueError, match="named bindings are required"):
-        RollingAgent.from_gaussian_bundles(*paths)
+        RollingAgent.from_bundles(*paths)
     model, _ = affine_window(False)
     spec, model.agent = model.agent, None
     model, extra = observe_interior(model, "next")
@@ -291,4 +291,4 @@ def test_out_of_horizon_goal_is_checked_before_a_real_tick(tmp_path):
     paths, bindings, _ = _windows(tmp_path)
     goal = g.var("a").between(-1., 1.).allow(objective="bfe").at_step(2, over=g.episode())
     with pytest.raises(ValueError, match="Gaussian BFE supports symmetric quadratic"):
-        RollingAgent.from_gaussian_bundles(*paths, bindings=bindings, goals={"delayed_band": goal})
+        RollingAgent.from_bundles(*paths, bindings=bindings, goals={"delayed_band": goal})

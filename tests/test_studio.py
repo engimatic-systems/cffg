@@ -646,7 +646,7 @@ def test_rolling_wire_renames_replay_exported_windows(tmp_path, hybrid, x64):
 
     with jax.enable_x64(x64):
         paths = pair(tmp_path)[0] if hybrid else bundles(tmp_path)
-        original = RollingAgent.from_gaussian_bundles(*paths)
+        original = RollingAgent.from_bundles(*paths)
         for plan, path in zip((True, False), paths):
             doc = Document.load(path.read_bytes())
             doc.sync_anchors()
@@ -664,7 +664,7 @@ def test_rolling_wire_renames_replay_exported_windows(tmp_path, hybrid, x64):
             assert "signal" in {p.variable for p in saved.template.ports.values()}
             with pytest.raises(ValueError, match="Command 1.*already exists"):
                 apply_commands(doc, [dict(action="rename_variable", name="signal", to="decision")], "editor", "")
-        renamed = RollingAgent.from_gaussian_bundles(*paths)
+        renamed = RollingAgent.from_bundles(*paths)
         target = {"goal" if hybrid else "target": [1.]}
         a, b = original.propose(target), renamed.propose(target)
         assert a.status is b.status and a.free_energy == pytest.approx(b.free_energy)
@@ -757,7 +757,7 @@ def test_studio_hybrid_snapshot_after_applied_override(tmp_path):
     from test_hybrid_rolling_agent import pair
 
     paths, _ = pair(tmp_path, habit=(.5, .5), horizon=2)
-    agent = RollingAgent.from_gaussian_bundles(*paths)
+    agent = RollingAgent.from_bundles(*paths)
     preview = {"goal": [2.]}
     proposed = agent.propose(preview)
     agent.observe(1 - proposed.command, [.5], tick=0)
