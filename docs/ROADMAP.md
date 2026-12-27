@@ -76,7 +76,7 @@ An informative link must explain a change in a distant decision.
 | ✅ `cwp-184a` [independence and coupling](../notes/benchmarks/schedules-and-colony.md#4-composed-binary-sensors) | ✅ `cwp-ploz` [held decision comparison](../notes/benchmarks/schedules-and-colony.md#5-held-decisions-across-components) | Evidence, failure scope, delay, cost and restart in both topologies |
 | ✅ `cwp-sn63` [delayed credit](derivations/D16-two-timescale-filtering.md#4-bounded-conditional-statistics) | ✅ `cap-fffn` freezes period kernels and commits earned statistics | A forecast alone cannot train the next regime. Check the joint after evidence. |
 | ✅ `cwp-tw3w` solves live categorical preferences | ✅ `cff-03s5` [conditional planning](derivations/D16-two-timescale-filtering.md#7-one-step-conditional-planning) uses the realized joint | Reveal a cue, reverse a choice, verify every term against unrolling |
-| `cap-hn8q` publishes exact history fixtures and a prototype | `cap-wy3h` reviews separate FGBench `FGB-r3ai` evidence | Replicated benefit at matched cost, with tail and memory bounds |
+| ✅ `cap-hn8q` publishes [exact history fixtures and a prototype](derivations/D23-mode-banks.md) outside the wheel | `cap-wy3h` reviews separate FGBench `FGB-r3ai` evidence | Replicated benefit at matched cost, with tail and memory bounds |
 
 **Exit.** ✅ `cff-7i74` combines learning and holds for [observed endings](derivations/D26-action-intervals.md#observed-checks).
 ✅ `cap-d9ci` [replays the shared clock](../notes/benchmarks/schedules-and-colony.md#6-shared-time-exit) with coupled planning, both topologies and `cwp-723z`.
