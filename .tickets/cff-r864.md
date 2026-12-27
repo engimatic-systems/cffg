@@ -1,6 +1,6 @@
 ---
 id: cff-r864
-status: in_progress
+status: closed
 deps: [cff-5xmr]
 links: [cwp-f7sb, cwp-e76h]
 created: 2026-12-21T19:03:37Z
@@ -82,3 +82,7 @@ compatibility floor (`cff-1xig`) keeps `src/cffg/` faithful to `NORTH_STAR.md`.
 **2026-12-27T06:26:54Z**
 
 Pre-code design check — Learnable or checkpoint feature and public package facades. No IR, Arena or Engine extension. Move the existing AXIOM stack intact to tools/axiom/axiom_models, seven independent oracles and motif fixtures to tests/oracles, benchmarks to tools and the corridor environment to examples. Delete domain exports without shims. Keep generic model factories, proposal/score, bank and conjugate primitives. Validate current exact/compact v2 and legacy v1 checkpoint readers in-process and after restart. No new numerical rule. Host/JIT, flooding/scheduled and single/vmap inference N/A. Static audit at 217b0f2a found process-local import roots and candidate hashing in tools/axiom/{acted_smoke,evaluation_campaign,scene_replay,checkpoint_cost}. Update provenance alongside relocation, keep archive identifiers and parked status. High confidence from the import and checkpoint call sites.
+
+**2026-12-27T06:35:13Z**
+
+Extracted clients, fixtures and benchmark harnesses in b52b8834. No retired replay or changed wire formats. Keep the local tools until a pinned external replay is available. Generic bank, conjugate and structural primitives remain installed. Built the wheel with uv build --wheel and imported directly in isolated Python, checked manifest and both facades. uv run pytest tests/test_axiom_evaluation_checkpoint.py (3 passed) and -m slow (3 passed) cover v1 plus v2 exact/compact. 48 focused client tests and 10 hygiene/readme tests passed. uv run python tools/dashboard.py --run-suite passed all 3943 in 324s. Docs, cycles and whitespace clean. Next cwp-f7sb preserves these paths and prunes historical tools.
