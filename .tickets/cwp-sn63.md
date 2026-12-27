@@ -1,6 +1,6 @@
 ---
 id: cwp-sn63
-status: open
+status: in_progress
 deps: []
 links: [cwp-9w2u]
 created: 2026-12-23T20:50:50Z
@@ -50,3 +50,8 @@ confidence without data.
 **2026-12-23T20:52:12Z**
 
 When is an update earned? A rollover predicts T(r′|r)q(r) before new evidence. Endpoint-conditioned additive statistics permit delayed attribution with frozen kernels. See hierarchy_kernel.py rollover, D16 and Cappé §2.2 Prop. 1 (https://arxiv.org/abs/0908.2359). High confidence for the frozen model. An online parameter projection requires its own error check.
+
+**2026-12-27T09:51:09Z**
+
+Pre-code design check — Runtime numerical or status invariant and Learnable or checkpoint feature. Extend D16, testing its own child_message/parent_message reverse conditionals on applied kernels against exhaustive independent paths and a cold build_rollout, including auto/flood, eager/JIT, exact zeros, f32/f64, conflicting and missing cues and 100× ticks. No IR/Arena/Engine changes or second runtime. Single/vmap and current/legacy N/A to this derivation. Leave Hierarchy diagnostic accumulators unchanged and persistence to cap-fffn.
+Research — How does endpoint credit cross a slow prediction? Retain the fast coordinate through reverse rollover and test informativeness per owner before pooling. hierarchy_kernel.rollover and hierarchy.parent_statistics show prediction loses that conditional. Compare native tm axes [dest,source,action] as in test_b_learning plus the seven terms separately. Learnables._update and vm/ticks.stage_learning fold contributions before publication, so unresolved events need separate ownership, never an ordinary deferred count. High confidence from the three local probes and direct inspection. Fractional Beta projection underestimates the next two-success probability by 3/400.

@@ -4,7 +4,7 @@
 
 | Field | Summary |
 |---|---|
-| **Status** | **Shipped Runtime** |
+| **Status** | Exact filter shipped. Delayed credit derived and checked independently. |
 | **Target Factor / Surface** | `Hierarchy` two-clock categorical runtime |
 | **Objective / Bound Contract** | Exact two-rate Bayesian filtering and exact 7-term region-tree Bethe free energy ($F = -\log Z_t$) |
 | **Code & Test Anchors** | `tests/test_hierarchy.py` (`test_joint_every_term_entropies_and_correlation_across_periods`) |
@@ -63,8 +63,119 @@ $$
 
 For any missing reading $y_\tau$, its expected negative log emission in (4) cancels its conditional emission entropy inside (5) identically. Conditioning the accumulated path expectations from $t - 1$ on the new endpoint $x_t$ updates terms (2)–(5) recursively in closed form without enumerating $O(S^t)$ paths. Before committing updated clocks and sufficient statistics, the runtime verifies that the seven-term ledger sum matches the independent log-partition reduction $-\log Z_t$.
 
+### 3. Applied controls, later evidence and ownership
+
+Let the joint endpoint be $z=(r,x)$. Split a boundary into ordered transitions
+with normalized column kernels $K_s(v\mid u)$ and following likelihood $\ell_s(v)$.
+The indices $a_s,b_s$ are **applied** controls. A request or a hypothetical
+plan has no likelihood here. A singleton axis suffices for an uncontrolled row.
+
+| Transition | Kernel, zero off the indicated edges | Likelihood | Transition statistic |
+|---|---|---|---|
+| Fast $(r,i)\to(r,j)$ | $B_{r,a_s}(j,i)$ | $A(y_s,j)$ or 1 for a missing sensor | one at $(r,a_s,j,i)$ |
+| Slow $(r,j)\to(r',j)$ | $T_{b_s}(r',r)$ | 1 on prediction, or an owned destination reading | one at $(b_s,r',r)$ |
+
+Write $f_{s-1}(u)$ for the filtered joint before the transition. Integrate the
+preceding endpoint **before** assimilating the new likelihood.
+
+$$
+d_s(v)=\sum_u K_s(v\mid u) f_{s-1}(u),\quad
+R_s(u\mid v)=\frac{K_s(v\mid u) f_{s-1}(u)}{d_s(v)},\quad
+f_s(v)=\frac{d_s(v)\ell_s(v)}{\sum_w d_s(w)\ell_s(w)}.
+$$
+
+Set $R_s(\cdot\mid v)=0$ when $d_s(v)=0$. A zero normalizer means infeasible
+evidence, hence no posterior or publication. Nonfinite arithmetic is a
+numerical failure. Log-space contractions keep structural zeros exact. Slow
+reversal needs $j$ even when the requested readout later sums it out.
+The diagnostic `Hierarchy.parent_statistics` sums $T(r',r)q(r,j)$ over $j$
+at rollover. This is a prediction, with unit evidence and no earned slow count.
+
+For fixed transition and observation tables through cutoff $c$, later readings
+are conditionally independent of the past given the endpoint. Consequently
+
+$$
+q_{s\mid c}(u,a,v)=\mathbf 1[a=a_s]\,R_s(u\mid v)
+                    \,p(z_s=v\mid y_{1:c},a_{1:c}),\qquad c\ge s.
+$$
+
+Sum out any carried coordinates absent from the parameter. The fast owner keeps
+$(r,a,j,i)$ and the slow owner keeps $(b,r',r)$. A sensor contributes the actual
+one-hot observation times the smoothed destination marginal. Missing emissions
+contribute zero learning statistics even though their integrated costs appear
+in the entropy ledger. A copied or retried observation has no second owner.
+
+### 4. Bounded conditional statistics
+
+For any additive statistic $H_s=\sum_{k\le s} h_k(z_{k-1},z_k)$ let
+$C_s(v)=E[H_s\mid z_s=v,y_{1:s}]$. Initialize $C_0=0$. Conditioning on the
+preceding endpoint gives a forward recursion and its cutoff contraction
+
+$$
+ C_s(v)=\sum_u R_s(u\mid v)\{ C_{s-1}(u)+h_s(u,v)\},\qquad
+ E[H_c\mid y_{1:c}]=\sum_v f_c(v) C_c(v).
+$$
+
+For one pending event inject $h$ once, then transport it with zero increments.
+A cohort can share an accumulator only when owner, frozen versions, eligibility,
+cutoff and disposition agree. Summing before testing eligibility can hide
+opposite changes. The same recursion transports the costs in `2. The reverse
+conditional entropy contributes $E[\log R_s]$, with the conditional entropy of a
+missing emission subtracted once. A normalized slow prediction adds no evidence.
+Add completed period scores and the current prefix, or sum successive increments
+within each period. Summing cumulative prefix scores repeats evidence.
+
+| Quantity | Meaning |
+|---|---|
+| Filtered | $c=s$. A factual estimate of a transition can still be entirely predictive. |
+| Smoothed | $c>s$. A later, causally delivered cue can change that estimate. Out-of-order first delivery is a separate problem. |
+| Committed | An owner has accepted the statistic once at its declared cutoff. On failure retain the previous state. Later evidence cannot revise a finalized contribution. |
+
+For one event, let $m_{ji}$ be its smoothed joint count for a fixed action
+and context. If the extrinsic likelihood for a destination is constant across
+the admissible alternatives given source $i$, then
+$m_{ji}=K(j\mid i)\sum_k m_{ki}$. This follows by cancelling that likelihood
+in Bayes' rule. The row score in softmax coordinates is precisely the difference
+of those two sides. Changing source odds alone supplies no destination evidence.
+Keep unresolved predictions pending and censor at expiry. Known deterministic
+transitions can have path counts even when there is no free column to learn.
+A sensor can be informative for a fast state yet vacuous for a slow transition.
+
+With $N=RS$ endpoints and $D$ statistic coordinates, one cohort costs $O(ND)$
+storage. Retaining $L$ future ticks for individual events at a bounded arrival
+rate costs $O((L+1)ND)$, independent of lifetime. A one-tick lookahead covers the
+next example. Delay its cue by one extra copy and the same cutoff omits a
+$0.4$ responsibility change. There is no general decay guarantee under exact
+copying. A bounded summary of frozen-kernel responsibilities does not represent
+the full Bayesian distribution of unknown tables.
+
+### 5. A delayed binary observation and the projection error
+
+Start at 0. Request HOLD but apply PROBE with a fair destination, miss its
+reading, then apply COPY and see 1 with likelihood $(0.1,0.9)$. Evidence is
+$0.5$ and $F=\log 2$. PROBE's filtered probability of destination 1 is $0.5$,
+rising to $0.9$ at the second cutoff. COPY receives diagonal mass $(0.1,0.9)$.
+HOLD and the missing sensor receive zero. The prior-controlled transition is
+never multiplied by a proposal probability.
+
+For unknown success probability $\theta\sim\mathrm{Beta}(1,1)$ a missing
+destination integrates to $\theta+(1-\theta)=1$. Variance remains $1/12$.
+Adding the predicted half counts would instead give $1/16$. With the cue the
+likelihood is $0.1(1-\theta)+0.9\theta$, yielding this exact posterior
+
+$$
+0.9\,\mathrm{Beta}(2,1)+0.1\,\mathrm{Beta}(1,2).
+$$
+
+A single fractional-count projection gives $\mathrm{Beta}(1.9,1.1)$.
+Both predict one further success with probability $19/30$. For two successive
+successes use $E[\theta^2]$. The mixture gives $7/15$ and the projection
+$551/1200$, an error of $-3/400$. The variance shortfall is also $3/400$.
+This error is separate from any truncation at the evidence cutoff.
+
 ## Scope & Executable Anchors
 
 - **Hostile-input invariants:** Regimes with zero prior or zero emission likelihood retain exact zero posterior mass without `0 * (-inf)` NaNs; long periods with tiny emission likelihoods remain underflow-safe via log-space $\log L_{r,t}$ accumulation.
 - **Executable verification:**
+  - `tests/test_delayed_credit.py` checks the applied-action path law, sensor masks, rollover reversal, bounded statistics, prior variance and predictive projection error against enumeration and native unrolling.
   - `tests/test_hierarchy.py` — `test_joint_every_term_entropies_and_correlation_across_periods` verifies all seven individual ledger terms, joint rollover correlations, and missing emissions against exhaustive path enumeration across multiple slow periods in float32 and float64; sibling tests verify zero-support regimes, iteration budgets, and deep log-likelihood periods in float32.
