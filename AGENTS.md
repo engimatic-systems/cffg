@@ -243,6 +243,12 @@ against this contract.
   below f32's machine epsilon (numerically singular). Derive guards from
   `jnp.finfo(dtype)`, and comment which invariant each one protects — a guard
   whose purpose isn't stated can't be reviewed.
+- **Use active dimensions for numerical decisions.** When a rank cutoff,
+  stopping test or work limit depends on size, count only each member's
+  active coordinates or occupied history. Exclude spare storage. For padded
+  solvers, replay the same public input at tight and 10–100× reserve. Target
+  a case where counting padding would change the decision, or show why it
+  cannot. Compare work, certificates and outputs. Reorder batches if supported.
 - **Convergence claims are falsifiable.** Any iterative loop distinguishes
   converged / budget-exhausted / diverged, and a non-finite delta or FE is
   divergence — loud, never a returned state that looks like success. The
