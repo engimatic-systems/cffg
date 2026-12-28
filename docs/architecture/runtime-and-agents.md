@@ -80,7 +80,9 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
   messages as log ratios, Gaussians in fixed initial whitening, and minimal EF messages in
   fixed Fisher metrics (exact zeros omitted; dtype-derived scale frozen per solve).
   The host and compiled phases scale the gradient floor by the active dimension
-  of each member after support and gauge reduction. Reserved slots never count.
+  of each member after support and gauge reduction. The Anderson rank cutoff
+  uses that dimension and the number of occupied history differences.
+  Reserved slots never count.
   Multiple `DELTA` edges harden in deterministic sequential phases. Bounded damped/Anderson
   shadow sequences bypass Cauchy/reduction checks only if they pass the full undamped root,
   support, inner-solver, feasibility, and FE certificate; solvers always return the
