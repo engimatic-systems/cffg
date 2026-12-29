@@ -18,16 +18,20 @@ proof with three or more distinct rates and events supplied by the caller.
 
 ## Acceptance Criteria
 
-- Compare a 1/3/7-tick system with an explicit event trace, then introduce
-  an early termination and a late observation in the same interval.
-- Specify which events can be admitted, rejected or replayed. Establish
-  stable tie handling for simultaneous triggers and shared writes.
-- Verify held commands, posterior odds, FE ownership, counts and restart.
-  Include sparse impossible events, gaps, f32/f64, ten components and
-  100× horizons. Measure latency and memory relative to two-rate execution.
-- Demonstrate that memory does not require enumerating a full least common
-  multiple of large coprime periods. Report implementation costs even when
-  the result recommends retaining the simpler runtime.
+- **0-core-LOC qualification over shipped `ClockSpec`/`Rate` (`core/clock.py`,
+  `core/phases.py`):** Qualify `1/3/7` AND **large coprime periods** (e.g.
+  `13/17/19` or `101/103/107`, since `lcm(1,3,7)=21` barely tests non-LCM
+  allocation) with an explicit event trace and early termination.
+- Verify admitted vs. rejected events (confirming `TickCursor.stage` accepts
+  matching delayed copies while rejecting fresh stale readings — bounded
+  delayed-packet replay lives strictly in `cwp-9w2u`) and stable canonical
+  tie handling for simultaneous triggers and shared-write rejection.
+- Verify held commands, posterior odds, FE ownership, counts, and restart.
+  Include sparse impossible events, gaps, `f32`/`f64`, ten components, and
+  `100×` horizons. Measure latency and memory relative to two-rate execution.
+- Demonstrate $O(\text{components})$ memory without enumerating a joint LCM
+  cycle. Do **not** add new IR or runtime code unless qualification exposes a
+  concrete failure in `core/phases.py` or `core/clock.py`.
 
 ## Design & Guardrails
 

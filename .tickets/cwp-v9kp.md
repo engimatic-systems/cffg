@@ -56,5 +56,7 @@ a small reference for the conditions under which a summary is exact.
 
 When is a compact score exact? An ordinary calibrated tree preserves the
 boundary likelihood and its log scale. A predictive channel can depend
-nonlinearly on the cut belief. See D25 §§2–5, rules.gfe_energy_stats and
-ledger.py. High confidence within those assumptions. No generic loop claim.
+nonlinearly on the cut belief. See D25 §§2–5, `kernels/rules.py`
+(`gfe_energy_stats`), and `vm/ledger.py`. High confidence within those
+assumptions. No generic loop claim. Stays independent (`deps: []`) and
+separable as test-only D25 algebra even if Wave 2D is parked.

@@ -2,7 +2,7 @@
 id: cwp-mm2t
 status: open
 deps: [cff-464o, cff-m3xj, cwp-zxso]
-links: []
+links: [cwp-v9kp]
 created: 2026-12-23T20:57:11Z
 type: feature
 priority: 2

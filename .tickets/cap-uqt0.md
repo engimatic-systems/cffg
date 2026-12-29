@@ -28,11 +28,15 @@ Separate structural identity from data-dependent inference eligibility.
 - Preserve owner keys, compiler permissions and failure isolation. No stale
   masked evidence, leaked parameter update or cross-member state reuse.
   Include float32/64, exact zeros, impossible and missing readings.
-- Decide from measurements whether incremental recompilation would remove
-  meaningful work. Prototype the smallest safe invalidation boundary only
-  if justified. A clean rebuild must remain available as an oracle.
-- Reuse one eligibility explanation from cap-sflr. Consolidate competing
+- **Audit-only by default:** measure before mutating; do **not** introduce a
+  speculative incremental recompiler or new cache layer without a measured
+  bottleneck justifying its complexity. Prototype the smallest safe
+  invalidation boundary only if measurements show material work to remove.
+  A clean rebuild must remain available as an oracle.
+- Reuse one eligibility explanation from `cap-sflr`. Consolidate competing
   cache decisions or document why their invalidation semantics differ.
+  Own repeated retrace / invalidation benchmarking here (keeping `cwp-zxso`
+  focused on address stability and actual buffer sizing).
 - Audit registry revisions, observed_hubs masks, Colony spawn, alternate
   engines and outer derivative caches. Demonstrate invalidation after a
   registered implementation changes and reuse after a data-only bind.

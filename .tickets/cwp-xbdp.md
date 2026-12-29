@@ -18,10 +18,13 @@ rhythm of its work even with every region in memory.
 
 ## Acceptance Criteria
 
-- Serialize a finite menu of future periods, offsets and allowed phases per
-  component. A converged model result selects the next schedule through a
+- Serialize a finite menu of future periods, offsets, and allowed phases per
+  component. Hash the finite rate menu into `ClockSpec.identity` and
+  checkpoint the next effective selection and effective tick separately
+  (preserving `check_filter` single-use feedback and `_period` credit
+  boundaries). A converged model result selects the next schedule through a
   declared rule. Hold it fixed inside a solve. Specify ties, conflicting
-  requests, effective boundary, expiry, preemption, override and recovery.
+  requests, effective boundary, expiry, preemption, override, and recovery.
 - Vary sensing, inference, renewal and learning separately. Switch one role
   while siblings keep their clocks. Show a remote observation can change the
   next due time in a connected model. Check independent and neutral controls.

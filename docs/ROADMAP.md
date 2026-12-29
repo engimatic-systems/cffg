@@ -5,8 +5,8 @@ Active execution plan aligned to [NORTH_STAR.md](NORTH_STAR.md). Individual tick
 ## How to use the waves
 
 Waves order demonstrations. [Comparison holds](#experiment-comparisons)
-override `tk ready`. See the [tick contract](architecture/time.md#boundary-contract), `cwp-184a` or `cff-16sy` for time,
-topology or sparse control. Use `tk dep` for technical prerequisites.
+override `tk ready`. See the [tick contract](architecture/time.md#boundary-contract), `cap-sflr` or `cff-16sy` for time,
+dispatch or sparse control. Use `tk dep` for technical prerequisites.
 
 ```mermaid
 flowchart LR
@@ -91,25 +91,20 @@ carry (`cap-zgem`) and planning and learning (`cap-a5vd`). Require both.
 
 ## Wave 2 — Build, diagnose and revise a model
 
-`cwp-8nyk` lets a modeler find a failed prediction, inspect inference,
-edit the neighborhood and replay the decision in a clean CFFG process.
-Studio uses the same public data.
+Stacked atop Wave 1.5 (`cwp-4tox` → `cap-sflr`), core Wave 2 delivers two
+independent exits (`cwp-8nyk` workbench/edits/scoring + `cwp-vsda` hybrid
+switched control), followed by optional multi-parent/matching (2C) and
+time/segmentation (2D) tracks (keeping independent `tk` roots unblocked):
 
 | Work | Start or dependency | Proof |
 |---|---|---|
-| Explain `cap-sflr` (P1) then measure reuse `cap-uqt0` | Start with current models | Change a mask or learner, explain eligibility, compare with a cold rebuild |
-| Diagnose `cwp-a33l` | Ready on exact trees and forests | Distinguish one impossible observation from two incompatible readings and trace the implicated ports |
-| Address and size `cwp-zxso` then Studio `cff-1710` | Host work ready | Nested names, reserve costs, CLI and browser agree on policy status |
-| Edit `cff-m3xj` and predict `cwp-wdcz` | Independent roots | Preserve learned statistics, compare normalized predictions before updates, reject a bad edit atomically |
-| Switched control `cff-831g` (P1) and conditioning `cwp-b6s3` (P1) → `cwp-rvqi` | Independent roots (`cwp-b6s3` absorbs `cwp-029k` probe) | Change control authority by regime; preserve a shared discrete cause across continuous steps and separate ordinary evidence from planning |
-| Hybrid control loop `cwp-vsda` | `cap-d9ci`, `cwp-4tox`, `cff-831g`, `cwp-h6o0`, `cwp-rvqi`, `cwp-f4cu` | Revise a fast command during a slow commitment and restore learned statistics |
-| Hybrid sensing `cwp-h6o0`, transition learning `cwp-f4cu`, thresholds `cwp-0t4k` | Explanation, credit and existing interval rules respectively | Carry a probe into a rolling window, learn a switching law, qualify a discrete box event |
-| Preferences `cff-toie`, `cwp-rvqi`, `cwp-dd3u` | Facing pair before generalization. Learned sensors can start now. | One context drives continuous dynamics and preferences. Sensor and preference updates have distinct owners. |
-| Multi-parent effects `cpi-l6nv` then `cff-dft8` | General interior rule also needed for GFE | Explaining away, epistemic choices and bounded memory |
-| Time `cwp-9w2u`, `cwp-7sud`, `cap-a2pw` | Learning for bounded replay, observed stops for latent endings and wider clocks | Late packet, unobserved survival, three coprime periods |
-| Segmentation `cwp-wgcm` | After `cwp-7sud` | Infer overlapping starts, ends and returns within supplied processes. Later evidence revises a boundary while past actions stand. |
-| Contextual scheduling `cwp-xbdp` | `cwp-ploz` + `cff-7i74` | Change future sensing, inference, renewal and learning independently with every region in memory. |
-| `cff-6hy0` | Ready | Rank missing observations on a linear-Gaussian tree by conditional information |
+| **Base:** Explain `cap-sflr` (P1) | Start atop `cwp-4tox`; `<= 0` net LOC | Unify dispatch/eligibility predicates (preserving fallback consent) and explain method loss |
+| **2A:** Diagnose `cwp-a33l`, address `cwp-zxso`, audit `cap-uqt0`, interrupts `cff-464o` | Ready (`cap-uqt0` after `cap-sflr`; `cff-1710` parked `P3`) | Contradiction trace, scoped plate sizing, audit-only invalidation, versioned boundary digest + stale-revision rejection |
+| **2A:** Predict `cwp-wdcz` & edit `cff-m3xj` (3 atomic PRs) → **`cwp-8nyk`** | Independent roots + `cff-464o` | Pre-update NLL, fixed-count `+log(4/3)` BMR, `FactorAxisMap` edits, `Δη` migration, clean-process replay |
+| **2B:** Switched control `cff-831g` (P1), separator `cwp-b6s3` (P1), MI `cdr-d5zu` (P1) | Independent roots (`cwp-b6s3` absorbs `cwp-029k`) | Mode-specific control gains, shared discrete cause across continuous steps, enclosed 2-mode shared-cov MI |
+| **2B:** Hybrid sensing `cwp-h6o0`, learning `cwp-f4cu`, interior `cff-toie` → `cwp-rvqi` → **`cwp-vsda`** | Unified `RollingAgent` (`cwp-723z`) | Probe through rolling window, joint transition+MNIW learning, live-goal hybrid two-rate control |
+| **2C (optional):** Matching `cdr-x1ei` (P1), sensors `cwp-dd3u`, multi-parent `cpi-l6nv` → `cff-dft8`, `cwp-0t4k`, `cff-6hy0` | Ready (`cff-dft8` after `cff-toie`+`cpi-l6nv`) | Narrow-frontier `alldifferent`, learned-sensor lowering, multi-parent GFE, box threshold, LG-tree EIG |
+| **2D (optional after 2A+2B):** `cap-a2pw` (0-LOC test), `cwp-v9kp` (D25), `cwp-9w2u`, `cwp-7sud` → `cwp-wgcm`, `cwp-xbdp` | Ready (pending Cooper morning call: run vs. park `P3`) | Large-coprime clocks, D25 algebra, bounded late-packet replay, inferred endings/segmentation, resident contextual schedule |
 
 ## Wave 3 — Choose an experiment and infer another agent’s beliefs
 
@@ -133,7 +128,7 @@ Targeted capability and certificate extensions grounded in the December 2026 mat
 | Ticket | Derivation & Surface | Practical Decision / Modeling Unlock | Status |
 |---|---|---|---|
 | `cdr-d5zu` | **11-Term Gaussian-Softplus Hybrid GFE (`D05`/`D03`)** | Encloses two-regime shared-covariance mixture MI (`arXiv:2611.32270v3`) and local selector solves so costly probes aren't chosen on collapsed-Gaussian optimism | 🚧 Ready |
-| `cdr-9z9j` | **Two-Slope Destination-Softmax VMP (`D18`)** | Eliminates $>200\times$ strong-drive regime erasure across $K$-label, two-slope switching models with nonlinear Price-precision Gaussian updates | 🚧 Blocked on `cdr-d5zu` |
+| `cdr-9z9j` | **Two-Slope Destination-Softmax VMP (`D18`)** | Eliminates $>200\times$ strong-drive regime erasure across $K$-label, two-slope switching models with nonlinear Price-precision Gaussian updates | Parked (`P3`, blocked on `cdr-d5zu`) |
 | `cdr-x1ei` | **Exact Narrow-Frontier `alldifferent` DP** | Exact $O(n K 2^w)$ cofactor-minor DP (including zero-incoming cavities) and Hopcroft–Karp support checks for $24\times 24+$ gated track assignments | 🚧 Ready |
 
 ## Scope Firewall: CFFG, Aelfrice & FGBench
@@ -208,7 +203,7 @@ performance experiment under the four-tool rule, including synthetic tasks.
 | `cwp-e76h` | Freeze `Hierarchy` as compact D16 oracle and retire duplicated two-rate agent plumbing | ✅ Scheduled replay, one episode owner and shared checkpoint validation |
 | `cmw34-mxyy` | Studio support for exact interval observations (`interval_*`) and resource profiling views | 🚧 Ready |
 | `cff-26gs` | Bring cold-cache first-run `tools/dashboard.py --run-suite` wall time under 600 seconds | 🚧 Ready |
-| `chgr-jy7r`, `chgr-vm5m` | Research: long-horizon planning with action-dependent learned dynamics (`chgr-jy7r`) and cavity-tilted distinct-subspace mixtures (`chgr-vm5m`) | 🚧 Ready |
+| `chgr-jy7r`, `chgr-vm5m` | Research: long-horizon planning with action-dependent learned dynamics (`chgr-jy7r`) and cavity-tilted distinct-subspace mixtures (`chgr-vm5m`) | Parked (`P3`) |
 | `cff-2hf1` | Consolidated P3 doc & gate hygiene sweep (`DELETED_DOC_RE` sweep, Guide 04 receivers, `studio`/`dev` extras & Part II Figs. 8–9, `D05` Prop. 6 scope label, `engine-refinements.md` & `Ticket: none` closure) | 🚧 Ready (`P3`) |
 
 ## Cross-Wave Architectural Invariants
@@ -233,5 +228,5 @@ performance experiment under the four-tool rule, including synthetic tasks.
 | **Unrestricted asynchronous callbacks** | Aelfrice may coordinate external workers. CFFG qualifies logical time and deterministic replay through `cap-d9ci` and `cap-a2pw`. |
 | **Automatic structure proposal invention (`0.5`)** | Pure conjugate BMR scoring (`0.3`) is folded into `cff-m3xj` alongside `cwp-wdcz` prequential scoring; FSL/RGM/LLM proposal loops and open-ended discovery live downstream in relaxed Aelfrice (`aw-1vj9`, `aw-c8fw`). |
 | **Subexponential signed `#SAT` / weighted 3-CNF** | Impractical constants and exact-arithmetic signed cancellation requirements (`arXiv:2611.00517`); use small-separator elimination for discrete boundary checks. |
-| **Speculative zero-dependent leaves (`cdr-filg`, `cdr-or4y`, `cdr-091t`, `cdr-k4ny`, `cwp-uv2x`, `cwp-7fyc`, `cwp-cqpw`)** | Parked (`P3`) with explicit reopening criteria in each ticket until a real model hits a witness or Wave 2 rescoping (`cwp-4tox`) reopens them. |
+| **Speculative zero-dependent leaves (`cdr-{9z9j,filg,or4y,091t,k4ny}`, `cwp-{uv2x,7fyc,cqpw}`, `chgr-{jy7r,vm5m}`, `cff-1710`)** | Parked (`P3`) with explicit reopening criteria in each ticket until a real model hits a witness or upstream host APIs settle. |
 | **Simglucose continual controller (`cff-21ta`, `cff-cr8s`, `cff-t2g3`)** | Parked pending Cooper (`docs/todo-notes/glucose-cffg-agent.md`). Apply the four-tool rule if reopened. |

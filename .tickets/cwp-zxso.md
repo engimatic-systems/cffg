@@ -27,19 +27,20 @@ every sibling.
   additive_logit. Report active bytes, reserve padding and total persistent
   storage by dtype, independent of peak workspace. Compare with actual
   allocated buffers in f32/f64 through 100× plates.
-- Measure matched-capacity, dtype, schedule and kernel edits after warmup,
-  including reconstructed Engine. Verify zero extra traces where reuse is
-  claimed, overflow rollback and explicit rebuild for changed groups. Check
-  invalid masks, exact zeros, vacuous and missing ports.
+- Verify zero extra traces on matched-capacity rebinds after warmup
+  (including reconstructed `Engine`), overflow rollback, and explicit rebuild
+  for changed groups; leave broader repeated-retrace/invalidation benchmarking
+  to `cap-uqt0`. Check invalid masks, exact zeros, vacuous and missing ports.
 
 ## Design & Guardrails
 
 - Pre-code check: before coding, record in `tk` the smallest extension to
   existing IR/Arena/Engine primitives that passes the oracle and what existing
   code gets unified or deleted (`none` allowed with evidence).
-- New IR field and Learnable or checkpoint feature. Cover core/plates, edits,
-  validation, resolution, plate_storage and bundles. Test host/JIT and
-  current/legacy archives. Flooding/scheduled and single/vmap N/A for lookup.
-  Verify existing execution after rebinding.
-- cff-1710 consumes the host result in Studio. cap-uqt0 measures broader
-  invalidation.
+- New IR field and Learnable or checkpoint feature. Cover `core/plates.py`,
+  `core/edits.py`, `core/validate.py`, `compiler/resolution/`,
+  `vm/plate_storage.py`, and `vm/bundle.py`. Test host/JIT and current/legacy
+  archives. Flooding/scheduled and single/vmap N/A for lookup. Verify existing
+  execution after rebinding.
+- `cff-1710` (parked `P3`) consumes the host result in Studio. `cap-uqt0`
+  owns broader repeated-retrace and invalidation measurement.

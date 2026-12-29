@@ -7,7 +7,7 @@ created: 2026-12-23T21:01:26Z
 type: feature
 priority: 2
 assignee: coopwilliams
-tags: [topology, wave2]
+tags: [topology, wave4]
 ---
 # Pass prior-free evidence across a declared component boundary
 

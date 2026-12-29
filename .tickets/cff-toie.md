@@ -29,11 +29,12 @@ ordinary conditioning on a sensor.
   this correction again to an absorbed composite. With a coupled preference
   the downstream −H(y,w) leaves −H(w|y) after cancellation. Use consistent
   entropy approximations in all three terms.
-- Prove explicit and absorbed terminal parity for an equal N(±2,1) probe
-  versus N(0,1) idle with N(0,2/.66) preference. Preserve collapsed MI
-  .80471896 with [.52157084,.69314718] diagnostics and the cdr-d5zu
-  shared-covariance reference .63272019 where available. Keep exact, bounded
-  and surrogate rankings distinct.
+- Prove explicit and absorbed terminal parity **within each entropy
+  approximation** for an equal `N(±2,1)` probe versus `N(0,1)` idle with
+  `N(0,2/.66)` preference: retain both collapsed MI `0.80471896` (with
+  `[0.52157084, 0.69314718]` diagnostics) and the `cdr-d5zu` shared-covariance
+  reference `0.63272019` (required on the Wave 2B tip once `cdr-d5zu` lands).
+  Keep exact, bounded, and surrogate rankings distinct.
 - Test live Gaussian feedback with y predictive mean .5 and variance 1.75, w ~
   N(0,1), C=N(y|w,1). The factorized update gives w ~ N(.25,.5). Also vary a
   coupled parent, check selector odds and action by independent elimination

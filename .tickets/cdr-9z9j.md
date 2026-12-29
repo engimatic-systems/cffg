@@ -5,9 +5,9 @@ deps: [cdr-d5zu, cff-94mg]
 links: [cdr-091t]
 created: 2026-12-17T19:57:30Z
 type: feature
-priority: 2
+priority: 3
 assignee: coopwilliams
-tags: [derivation, hybrid, recurrence, vmp]
+tags: [derivation, hybrid, recurrence, vmp, parked]
 ---
 # Solve two-slope destination-softmax transitions via 11-term Gaussian softplus VMP
 
