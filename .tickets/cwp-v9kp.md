@@ -2,7 +2,7 @@
 id: cwp-v9kp
 status: open
 deps: []
-links: [cwp-wgcm]
+links: [cwp-wgcm, cwp-mm2t]
 created: 2026-12-26T06:02:08Z
 type: task
 priority: 2
