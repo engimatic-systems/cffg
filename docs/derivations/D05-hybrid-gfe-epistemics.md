@@ -141,6 +141,52 @@ $$\frac{\partial \hat{H}}{\partial \rho_s} = \frac{1}{2}\mathrm{tr}\!\Big(\bar{P
 - **Node GFE ledger:** $\hat{G}(\bar{\rho})$ evaluated directly from Proposition 1 with $\hat{H}$ (never the stationary Lagrangian value, which includes $-\bar{\rho}^\top \mu_e$).
 - **Exterior vs. interior $x$-edge:** In the exterior absorbed-goal composite, $x$ terminates at $\tilde{p}(x)$; an interior variant facing downstream $\mu_{\mathrm{down}}$ would send the collapsed Gaussian cavity $\mathrm{collapse}(q_w) \oslash \mu_{\mathrm{down}}$ in information form.
 
+### D05.2a Integrating a logistic Gaussian
+
+For $T\sim\mathcal N(\mu,v)$ let $B(\mu,v)=E\log(1+\exp T)$.
+[Li, Table 1 and Appendix E](https://arxiv.org/pdf/2611.32270v3)
+gives a positive mixture $S(x)=\sum_{i=1}^{11}w_i\Phi(s_i x)$ with
+$\|\sigma-S\|_\infty\le\delta=1.26\,10^{-11}$.
+The [decimal coefficients](https://raw.githubusercontent.com/li-ruijie/LogisNormIntegral/v0.3.3/inst/certs/minimax_k11.csv)
+are rounded once for `kernels/gaussian_softplus.py`.
+Integrate from zero and take the Gaussian expectation. With $h_i=1/s_i$,
+$r_i=\sqrt{v+h_i^2}$ and $a_i=|\mu|/r_i$,
+
+$$\tilde B=\log 2-\phi(0)\sum_iw_i h_i+\max(\mu,0)+
+\sum_i w_i[r_i\phi(a_i)-|\mu|\Phi(-a_i)].$$
+
+The constant is precomputed before rounding. Anchoring fixes the integration
+constant, giving $|B-\tilde B|\le\delta E|T|\le\delta\sqrt{\mu^2+v}$.
+Differentiation and the heat equation give
+$\tilde B_\mu=\sum_i w_i\Phi(\mu/r_i)$ and
+$\tilde B_{\mu\mu}=2\tilde B_v=\sum_iw_i\phi(\mu/r_i)/r_i$.
+For zero variance use softplus, sigmoid and its derivative directly.
+
+| Quantity | Real-arithmetic error | Additional arithmetic allowance for positive variance |
+| --- | --- | --- |
+| Value | $\delta\sqrt{\mu^2+v}$ | $\epsilon[64(1+\sqrt v)+8(1+\mu_+)]$ |
+| Slope | $\delta$ | $32\epsilon$ |
+| Curvature | $\min(3.55\,10^{-8},\delta\sqrt{2/(\pi v)})$ | $32\epsilon$ |
+
+For curvature, integration by parts against the Gaussian density gives
+the second bound. For small $v$ put $e=\sigma-S$. A centered difference bounds
+$|e'|$ by $\delta/h+Mh^2/6$ with $M=1/8+\phi(0)\sum w_i s_i^3<1/4$
+bounding $|e'''|$. Use $h=(3\delta/M)^{1/3}$ and average.
+
+The arithmetic columns are conservative allowances for the tested JAX CPU
+path, with $\epsilon$ the spacing at one. They are separate from the uniform
+approximation theorem. The tail inequality $|\mu|\Phi(-a_i)\le r_i\phi(a_i)$
+bounds the absolute error of the subtraction even when relative error is large.
+For the value summand $H$, $\partial_r H=\phi(a)$.
+For slope and curvature use $|\partial_{\log r}\Phi(\mu/r)|\le\phi(1)$
+and $|\partial_{1/r}[\phi(a)/r]|\le\phi(0)$.
+Summing coefficient perturbations in binary32 with these bounds costs at most
+$2.8\,10^{-8}+6.2\,10^{-9}\sqrt v$, $2.1\,10^{-8}$ and $8\,10^{-9}$
+respectively. The allowances also cover the eleven-term sum, tail evaluation
+and final addition. `tests/test_gaussian_softplus.py` checks f32 against f64
+on 20,100 pairs and both against independent quadrature. Verify transcendental
+rounding on a new backend before relying on the arithmetic columns there.
+
 ### D05.3 LGSSM Policy Independence and Parameter Novelty
 
 **Proposition 5 (LGSSM Policy-Independence Theorem — Koudahl et al., 2021).** Consider an additive-control LGSSM ($K = 1$) with $z_t = F z_{t-1} + B u_t + w_t$ ($w_t \sim \mathcal{N}(0, Q)$), $x_t = C z_t + e_t$ ($e_t \sim \mathcal{N}(0, R)$), prior $\mathcal{N}(m_0, S_0)$, and deterministic policy $u_{1:T}$. Because $S_t = F S_{t-1} F^\top + Q$ and $P_t = C S_t C^\top + R$ are independent of $u_{1:T}$, every slice has

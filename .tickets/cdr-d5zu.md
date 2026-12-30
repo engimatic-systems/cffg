@@ -1,6 +1,6 @@
 ---
 id: cdr-d5zu
-status: open
+status: in_progress
 deps: []
 links: [cff-toie, cap-hn8q]
 created: 2026-12-17T19:57:30Z
@@ -34,3 +34,17 @@ As a robotics or active-sensing engineer configuring a controller with a disrupt
 - Change-path rows: **New factor or rule family** and **Runtime numerical or status invariant** (`src/cffg/kernels/hybrid_gfe.py`, `src/cffg/kernels/mixg.py`, `src/cffg/vm/ledger_terms.py`, `docs/derivations/D05-hybrid-gfe-epistemics.md`, `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`).
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`, and `single-instance/vmap` (`Colony`); `current/legacy checkpoint` is `N/A` (template/blob schema unchanged).
 
+
+## Notes
+
+**2026-12-30T15:25:42Z**
+
+Pre-code design check — New factor or rule family and Runtime numerical or status invariant. Add one Gaussian softplus primitive and one shared two-component entropy/selector rule, using the existing D3 predictive components, D5 held-state moments, status vocabulary and signed lower ledger. Reuse centered collapse and fixed support. Select the tighter enclosure only on equal predictive covariance, use existing entropy sandwich and solver elsewhere. Keep the direct node energy free of incoming messages. Bound the selector error with a safeguarded scalar log-odds solve and expose undecided comparisons. No new IR, device carry, checkpoint or planning backend. Verify host/JIT, scheduled/flood, single/vmap including Colony, x32/x64, sparse and underflow support, tiny separation, invalid cavities, budget exhaustion, gradients and 100-dimensional channels. Legacy restart N/A.
+
+**2026-12-30T15:25:42Z**
+
+How tight is the integrated probit rule? The independent coefficient audit checked Li v3 Table 1 and Appendix E (https://arxiv.org/pdf/2611.32270v3) against the decimal table at https://raw.githubusercontent.com/li-ruijie/LogisNormIntegral/v0.3.3/inst/certs/minimax_k11.csv and Arb extrema. Uniform CDF error ≤1.26e-11 in real arithmetic with f64 coefficients. Anchor at 0 with displacement 3.70979266672626465e-11. Use an analytic tiny-variance curvature bound and separate arithmetic allowances. Independent quadrature at d=4 gives MI 0.6327201937368669 and root 0.34941653530834493. High confidence.
+
+**2026-12-30T15:25:42Z**
+
+How does the new rule enter the existing ledger? The local geometry audit (D05.1, kernels/hybrid_gfe.py, vm/readouts/energy.py, tests/oracles/hybrid_epistemics.py) found the log-odds root bracket [-Δ,−Δ/2] up to order. The slope lies in [1,2]. Use bounded tail differences for extreme odds, implicit root derivatives and a distinct central diagnostic with the MI upper endpoint in the lower-bound node ledger. Keep the D3 exterior message and collapsed ordinary BFE contract intact. High confidence.
