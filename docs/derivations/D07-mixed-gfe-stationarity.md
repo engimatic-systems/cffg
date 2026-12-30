@@ -78,6 +78,12 @@ Freezing $D$ keeps $\phi(y)$ invariant across steps. At iteration $k$, solve the
 
 $$\min_s \frac{1}{2}\|f_k + J_k s\|_2^2 \quad \text{subject to} \quad \|S_k s\|_2 \le \Delta_k \qquad \Big(\text{normal form: } (J_k^\top J_k + \lambda S_k^\top S_k)s = -J_k^\top f_k\Big)$$
 
+**Gradient stopping under reservation.** If $n$ is the number of active coordinates,
+the numerical stationarity test uses $\epsilon_{\mathrm{dtype}}\max(1,n)\max(1,\|f_k\|_2)$
+as its gradient floor. Appending zero coordinates to $f_k$ and zero directions to
+the step leaves the active objective and gradient unchanged. The compiled phase
+hands off at this same floor. The host separately certifies the undamped root.
+
 **Implicit Local Differentiation and Oscillation Bound.** Inner Corollary 1 / [D01](D01-dynamics-curiosity.md) Newton loops (`rules._gfe_solve_result`) are never differentiated by unrolling iterations: iterations stop before attaching a custom implicit JVP solve on the gauge-reduced local stationarity system (transposed by JAX for VJP, with supported incoming logits normalized prior to workspace guards so gauge shifts cannot perturb derivatives). For a strictly positive column-stochastic sensor $A$ ($z = \mathrm{softmax}$, $q = A z$), differentiating the logit stationarity system gives $I + M$ modulo constants with $M_{ij} = \sum_o A_{oi} A_{oj} z_j / q_o$. Since each row of $M$ sums to $1$ and dominates $\beta z^\top$ where $\beta = \min_o \min_i A_{oi}/\max_i A_{oi} > 0$, $M$ contracts oscillation by $(1 - \beta)$, bounding $\|(I + M)^{-1}\|$ on centered $k$-state coordinates by $k/\beta$ (while normalized sum-product rows contribute at most $2$ in $\ell_\infty$ per input role).
 
 **Theorem 2 (Globalization and Termination Contract).** *On a compact sublevel set inside $\mathcal{Y}_S$ where $J_f$ is bounded and Lipschitz and subproblem steps achieve Cauchy decrease, trust-region iteration drives $\|\nabla \phi(y_k)\|_2 \to 0$ (achieving fast local Gauss–Newton convergence near full-rank roots $R = 0$).*

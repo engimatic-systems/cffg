@@ -23,7 +23,7 @@ from cffg.vm.runtime_types import OuterTerminationReason as Reason
 def scalar_chart(monkeypatch):
     """Isolate controller decisions from chart geometry, tested separately."""
     chart = SimpleNamespace(
-        size=1, proper_reference=True,
+        size=1, active_size=1, proper_reference=True,
         support_changed=lambda _: False,
         residual_scale=jnp.ones_like,
     )

@@ -26,6 +26,13 @@ class OuterKernelPlan(NamedTuple):
     proposal: Callable | None = None
 
 
+def gradient_floor(chart, scaled_residual):
+    """Roundoff in the active chart is independent of reserved storage."""
+    dtype = scaled_residual.dtype
+    dimension = jnp.maximum(jnp.asarray(chart.active_size, dtype=dtype), 1)
+    return jnp.finfo(dtype).eps * dimension * jnp.maximum(jnp.linalg.norm(scaled_residual), 1.)
+
+
 def _make_root_diagnostics(
     residual_fn: Callable[[jax.Array], jax.Array],
 ):
@@ -81,7 +88,7 @@ def _make_trust_kernel(
         execution = getattr(context, "execution", None)
         if execution is not None and execution.chart.active is not None:
             # A padded zero direction cannot increase the Krylov dimension.
-            limit = jnp.minimum(limit, jnp.maximum(1, execution.chart.active.sum()))
+            limit = jnp.minimum(limit, jnp.maximum(1, execution.chart.active_size))
         residual, jvp = jax.linearize(scaled, coordinates)
         # Transpose the same linear map instead of differentiating its primal twice.
         pullback = jax.linear_transpose(jvp, jnp.zeros_like(coordinates))

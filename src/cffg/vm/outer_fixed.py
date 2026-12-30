@@ -8,6 +8,7 @@ import jax.numpy as jnp
 from cffg.compiler.compiled import NEG
 from cffg.vm.outer_candidate import array_delta, finite
 from cffg.vm.outer_chart import chart_arrays, chart_coordinates
+from cffg.vm.outer_trust import gradient_floor
 
 
 class Progress(NamedTuple):
@@ -157,8 +158,8 @@ def make_fixed_controller(program, trust, ledger, capacity):
                     scaled = base.residual / scale
                     merit = 0.5 * jnp.vdot(scaled, scaled).real
                     floor = eps * jnp.maximum(merit, jnp.finfo(dtype).tiny)
-                    gradient_floor = eps * max(chart.size, 1) * jnp.maximum(jnp.linalg.norm(scaled), 1.)
-                    ready = finite_step & (gradient > gradient_floor) & (prediction > floor)
+                    ready = (finite_step & (gradient > gradient_floor(chart, scaled))
+                             & (prediction > floor))
                     handoff = shadow_stop._replace(maps=shadow_stop.maps + 1,
                                                    linear=row.linear + values[10])
 

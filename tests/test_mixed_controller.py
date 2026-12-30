@@ -1,5 +1,6 @@
 """Mixed fixed-support phase grouping, trust carry, and public certification."""
 
+from functools import cache
 from types import SimpleNamespace
 
 import jax
@@ -82,11 +83,16 @@ def test_anderson_history_uses_only_occupied_singular_vectors(dtype):
 @pytest.mark.slow
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_public_colony_mixed_trust_freezes_members_and_preserves_support(monkeypatch, dtype):
-    observed = []
-    build = ChartKernel.build
+    from cffg.vm import outer_kernels
 
-    def record(operation):
-        kernel = build(operation)
+    observed = []
+    stage = outer_kernels._stage
+
+    # Observe dispatch even when a previous dtype already built this kernel.
+    # Preserve kernel identity within the run so members still batch together.
+    @cache
+    def record(capacity, trust):
+        kernel = stage(capacity, trust)
         def capture(fn, *args):
             result = fn(*args)
             if hasattr(result, "accepted"):
@@ -94,7 +100,7 @@ def test_public_colony_mixed_trust_freezes_members_and_preserves_support(monkeyp
             return result
         return ChartKernel(lambda *args: capture(kernel.one, *args),
                            lambda *args: capture(kernel.many, *args))
-    monkeypatch.setattr(ChartKernel, "build", record)
+    monkeypatch.setattr(outer_kernels, "_stage", record)
     with jax.enable_x64(dtype is np.float64):
         template, arrays = build_tmaze()
         colony = Colony()
@@ -136,3 +142,93 @@ def test_public_colony_mixed_trust_freezes_members_and_preserves_support(monkeyp
                                            atol=max(100*eps, 5e-9))
             np.testing.assert_allclose(engine.bfe(result.state), reference.bfe(other.state),
                                        atol=max(100*eps, 5e-9))
+
+
+def _warm_sensor(engine, state, case):
+    if case == "vacuous":
+        return state
+    eps = np.finfo(state.messages.dtype).eps
+    # The symmetric sensor sends a constant uniform message. In this
+    # gauge r=-x, scale=|x| and ||J_scaled.T @ r_scaled||=1/|x|.
+    value = {"step": -1 / (16 * eps), "stationary": -1 / eps,
+             "sparse": NEG, "nonfinite": np.inf}[case]
+    rows = engine.arena.message_indices(engine.arena.edges["z"].slot0, 2)
+    return _replace(state, messages=state.messages.at[rows].set(jnp.asarray([0., value])))
+
+
+def _sensor_result(engine, result):
+    from cffg.agents.rollout_planning import choose_map_action
+
+    rng = np.random.default_rng(35)
+    beliefs, action = None, None
+    if result.failure is None:
+        beliefs = engine.marginals(result.require_converged())
+        action = choose_map_action(beliefs["z"], rng)
+    return {
+        "termination": (result.status, result.termination_reason, result.failure),
+        "steps": (result.iterations, result.accepted_steps, result.rejected_steps),
+        "work": (result.outer_map_evaluations, result.trial_evaluations, result.linear_iterations),
+        "trace": (result.free_energies, result.message_deltas, result.outer_residual),
+        "beliefs": beliefs,
+        "action": action,
+        "rng": rng.bit_generator.state,
+    }
+
+
+@pytest.mark.parametrize("x64,schedule", [(False, "flood"), (True, "auto")])
+def test_active_gradient_floor_survives_reservation_and_reordering(tmp_path, x64, schedule):
+    from test_gfe import make_model
+
+    from cffg import load_bundle, save_bundle
+    from cffg.compiler import CapacitySpec
+    from cffg.vm.outer_chart import OuterArrays, build_outer_chart
+    from cffg.vm.runtime_types import OuterTerminationReason, RunStatus
+
+    with jax.enable_x64(x64):
+        arrays = dict(A=np.full((2, 2), .5), c=np.full(2, .5), d=np.full(2, .5))
+        template = make_model(**arrays)
+        path = tmp_path / "sensor.cffgz"
+        save_bundle(path, template, arrays)
+        model = load_bundle(path)
+        reference = Engine.from_template(template, arrays=arrays, schedule=schedule)
+        initial = _warm_sensor(reference, reference.init_state(), "step")
+        options = dict(tol=0., compute_root_gradient=True)
+        host = reference.run(initial, 1, outer_solver="trust_region", **options)
+        assert host.status is RunStatus.CONVERGED and host.accepted_steps == 1
+        assert host.linear_iterations == 1 and host.trial_evaluations > 0
+        assert host.outer_residual == 0. and np.isfinite(host.free_energies).all()
+        expected = _sensor_result(reference, host)
+        options["outer_solver"] = "compiled_trust_region"
+        # One iteration bypasses the candidate prefix. A premature handoff
+        # repeats the Krylov solve and three map evaluations on the host.
+        tight = reference.run(initial, 1, **options)
+        np.testing.assert_equal(_sensor_result(reference, tight), expected)
+        cases = ["step", "stationary", "vacuous", "sparse", "nonfinite"]
+        baseline = None
+        for capacity, order in ((None, cases), (128, cases[::-1]), (128, cases)):
+            reserve = CapacitySpec(outer_coordinates=capacity) if capacity else False
+            colony = Colony(schedule=schedule, reserve=reserve)
+            ids = {name: colony.spawn(model.template, model.arrays) for name in order}
+            engine, = colony.engines.values()
+            for name, iid in ids.items():
+                instance = colony.instances[iid]
+                instance.state = _warm_sensor(engine, instance.state, name)
+            state = colony.instances[ids["step"]].state
+            chart = build_outer_chart(engine.arena, OuterArrays(
+                state.messages, state.g_eta, state.g_lam, state.ef_eta,
+            ), engine._outer_eliminated)
+            assert chart.active_size == (3 if schedule == "auto" else 4)
+            assert chart.size == (capacity or chart.active_size)
+            assert int(chart.program.tables.active_size) == chart.active_size
+            if capacity:
+                assert chart.active_size < 16 < chart.size
+            results = colony.run(1, **options)
+            assert results[ids["nonfinite"]].status is RunStatus.DIVERGED
+            stalled = results[ids["stationary"]]
+            assert stalled.termination_reason is OuterTerminationReason.STATIONARY_NONROOT
+            assert stalled.status is RunStatus.BUDGET_EXHAUSTED
+            outcomes = {name: _sensor_result(engine, results[iid]) for name, iid in ids.items()}
+            np.testing.assert_equal(outcomes["step"], expected)
+            if baseline is not None:
+                np.testing.assert_equal(outcomes, baseline)
+            baseline = outcomes
