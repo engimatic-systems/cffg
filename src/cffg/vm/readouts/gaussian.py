@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from operator import attrgetter
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 
 from cffg.core.numeric import _cholesky, _resolved_correlation
-from cffg.kernels import mixg, observed_mixture
+from cffg.kernels import binary_mixture, mixg, observed_mixture
 from cffg.vm.execution.parameters import mixture_parameters
 from cffg.vm.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.vm.execution.transport import _gauss_rows, _obs_rows
@@ -219,7 +220,7 @@ def gaussian_node_stats(
 
 
 def gaussian_mixture_predictives(
-    view: MixtureView, state: State
+    view: MixtureView, state: State, *, entropy=False
 ) -> dict[str, dict[str, np.ndarray]]:
     """Factor-to-output cavity predictives for Gaussian-mixture nodes.
 
@@ -255,6 +256,10 @@ def gaussian_mixture_predictives(
                 state.params[g.name + ":m"],
                 w,
             )
+        if entropy:
+            enclosed, lower, upper = jax.vmap(binary_mixture.predictive_entropy)(
+                mu_e, predictive.component_mean, predictive.component_covariance, predictive.proper
+            )
         for i, name in enumerate(g.members):
             out[name] = {
                 "weight": np.asarray(predictive.weight[i]),
@@ -264,4 +269,7 @@ def gaussian_mixture_predictives(
                 "covariance": np.asarray(predictive.covariance[i]),
                 "proper": np.asarray(predictive.proper[i]),
             }
+            if entropy:
+                out[name].update(entropy_enclosed=np.asarray(enclosed[i]),
+                                 entropy_lower=np.asarray(lower[i]), entropy_upper=np.asarray(upper[i]))
     return out

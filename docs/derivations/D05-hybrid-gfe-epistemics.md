@@ -5,8 +5,8 @@
 | Field | Summary |
 | :--- | :--- |
 | **Target Factor / Solver** | Hybrid P-substituted observation composite (`src/cffg/kernels/hybrid_gfe.py`): $f(x \mid z, s) = \mathcal{N}(x; A_s z + b_s, V_s)$ facing an absorbed Gaussian goal $\tilde{p}(x) = \mathcal{N}(g, \Gamma)$. |
-| **Approximation / Exactness** | Exact per-regime state information $I(x; z \mid s)$ and exact quadratic goal cross-entropy $C(q_w, \tilde{p})$; moment-matched collapse surrogate $\hat{H} = \mathcal{N}H(\bar{P})$ for predictive mixture entropy $H[q_w]$. |
-| **Bound Direction** | Reported GFE is an **optimistic lower bound** ($\hat{G} \le G$) because $\hat{H} \ge H[q_w]$ overstates regime mutual information ($0 \le I(x; s) \le \hat{I}(x; s)$, tight iff components coincide; exact channel satisfies $I(x; s) \le H(\rho) \le \log K$). |
+| **Approximation / Exactness** | Exact conditional state information and quadratic risk. D05.2b encloses regime information for two live Gaussian modes with common covariance. Other mixtures retain the collapse bound. |
+| **Bound Direction** | The reported node GFE uses the upper information bound for the binary channel, or the Gaussian collapse entropy for the general case. Both give a lower bound at the held beliefs. |
 | **Categorical extension** | D05.1a uses exact entropy on a selected support face with `kernels/interior_gfe.py` and `tests/test_interior_gfe.py`. The Gaussian bound above applies only to the hybrid approximation. |
 | **Code & Test Anchors** | `src/cffg/kernels/hybrid_gfe.py`, `tests/oracles/hybrid_epistemics.py`, `tests/test_hybrid_epistemics.py` |
 
@@ -20,7 +20,9 @@ Continuous active exploration emerges as soon as uncertainty or control enters *
 2. **Conditional state epistemics $\sum_s \rho_s I(x; z \mid s)$:** Exact closed-form log-determinant ratios pricing continuous sensor precision within each regime (reducing to a policy-independent constant in the $K = 1$ additive-LGSSM limit).
 3. **Pragmatic goal cross-entropy $C(q_w, \tilde{p})$:** Exact closed-form quadratic risk plus variance penalty against the Gaussian goal $\mathcal{N}(g, \Gamma)$.
 
-Unlike transition curiosity ([D01](D01-dynamics-curiosity.md)), $x$ is the observed variable itself, so there is **no data-processing gap**. The sole approximation is scoring the non-elementary differential entropy $H[q_w]$ of the Gaussian predictive mixture via the moment-matched collapsed Gaussian $\mathcal{N}(\bar{\bar{x}}, \bar{P})$. Because a Gaussian maximizes entropy for given second moments, $\hat{I}(x; s) \ge I(x; s)$ and $\hat{G} \le G$ (optimistic lower bound), becoming exact ($0 = 0$) whenever regime predictions coincide.
+The substituted variable is the observation itself, so there is no data-processing gap.
+The Gaussian collapse can still overprice information. D05.2b resolves the binary
+common-covariance case by integrating a scalar Gaussian log ratio.
 
 ## Formal Derivation & Update Rules
 
@@ -186,6 +188,62 @@ respectively. The allowances also cover the eleven-term sum, tail evaluation
 and final addition. `tests/test_gaussian_softplus.py` checks f32 against f64
 on 20,100 pairs and both against independent quadrature. Verify transcendental
 rounding on a new backend before relying on the arithmetic columns there.
+
+### D05.2b Held binary channel and selector
+
+Drop exact log-zero modes first. One remaining component gives zero
+regime information. With two, require identical predictive covariance
+$\Sigma$ in the working dtype. Use the general stationary equation above
+for distinct covariances or more live modes, including barely unequal matrices.
+Let $p=\rho_1$, $t=\log(p/(1-p))$, $v=(m_1-m_2)^T\Sigma^{-1}(m_1-m_2)$.
+Under component 1 the log ratio of weighted density 2 to weighted density
+1 has distribution $\mathcal N(-t-v/2,v)$ by expanding both quadratics.
+The reverse ratio has mean $t-v/2$ under component 2. Therefore, writing
+$B_1=B(-t-v/2,v)$ and $B_2=B(t-v/2,v)$,
+
+$$D_i=D_{\rm KL}(f_i\Vert q_w)=-\log\rho_i-B_i,\qquad
+I=pD_1+(1-p)D_2=H(\rho)-pB_1-(1-p)B_2.$$
+
+Use the weighted radii for $B_i$ plus the final arithmetic allowance.
+Intersect with $[0,\min(H(\rho),\frac12\log(1+p(1-p)v))]$ using the
+determinant lemma. When a tiny weight would lose its contribution to
+cancellation, $I\ge\max(p(D_1-D_2),-(1-p)(D_1-D_2))$ follows from $D_i\ge0$.
+Evaluate the contrast with $L_i=B(-|\mu_i|,v)$ as
+$D_1-D_2=-\operatorname{clip}(t,-v/2,v/2)+L_2-L_1$.
+The one-dimensional enclosure conditions on the computed component moments
+and squared separation. It does not bound errors from ill-conditioned
+upstream linear solves.
+
+Let $a_i=c_i+h_i-H[q(z\mid i)]$ where $h_i$ here is the conditional
+noise entropy. The common predictive entropy cancels in the difference.
+Compute the risk contrast as $(m_1-m_2)^T\Gamma^{-1}[(m_1+m_2)/2-g]$.
+Put $\Delta=a_1-a_2-(\mu_e(1)-\mu_e(2))$.
+Differentiating $I$ with respect to $p$ gives $D_1-D_2$ since the mixture
+density integrates to one. Stationarity therefore requires
+
+$$R(t)=t+\Delta-D_1+D_2=2t+\Delta+B_1-B_2=0.$$
+
+As $B_\mu$ increases and $B_\mu(-t,v)=1-B_\mu(t,v)$, the log-odds slope
+$2-B_{\mu,1}-B_{\mu,2}$ lies in $[1,2]$. The probability slope is at least
+$1/(p(1-p))\ge4$. Since $R(0)=\Delta$, bracket the unique root between
+$-\Delta$ and $-\Delta/2$. Use safeguarded Newton steps and shrink a side
+only on a resolved residual sign. If the residual interval is $[l,u]$,
+the probability error is at most $\max(|l|,|u|)/4$ plus conversion rounding.
+The implicit tangent is
+$dt=-(d\Delta+(B_{\mu\mu,1}-B_{\mu,1}-B_{\mu\mu,2}+B_{\mu,2})dv/2)/R_t$.
+
+Send log odds $D_1-D_2-(a_1-a_2)$ to the selector. This subtracts the
+incoming odds without losing small contrasts. The node ledger uses the
+direct objective of D05.1 at the returned weights, substituting the upper
+information endpoint for a lower energy. Diagnostic sensitivities follow
+the central estimate. The scalar selector certificate is local and leaves
+the global graph's convergence and approximation labels in force.
+
+Compare two costs only when their intervals separate. At $v=16$ and equal
+weights, $I=0.632720193736867$ nats by quadrature. A $0.66$ cost favors
+idle by $0.0272798063$. The collapse gives $\frac12\log5$ and reverses the
+decision even after the $\log 2$ cap. At $\Delta=1.2$, $p^*=0.349416535308345$.
+See [the independent checks](../../tests/test_binary_mixture.py).
 
 ### D05.3 LGSSM Policy Independence and Parameter Novelty
 

@@ -1,22 +1,20 @@
 """P-substituted hybrid Gaussian-mixture GFE rules.
 
-The composite implements DERIVATIONS.md D5. A discrete selector carries the
-epistemic coordinate, Gaussian state messages retain the D3 assumed-density
-rules, and the substituted output is represented by its moment-matched
-Gaussian. The only approximation is the collapsed-mixture entropy: it upper
-bounds the true mixture entropy, so the reported node-local GFE lower-bounds
-the exact substituted objective.
+Two live modes with equal predictive covariance use the enclosed Gaussian
+channel. The general rule retains the moment-collapse entropy upper bound.
+Both report lower endpoints for the D05 node objective.
 """
 
 from __future__ import annotations
 
+import math
 from typing import NamedTuple
 
 import jax
 import jax.numpy as jnp
 from jax.scipy.special import logsumexp
 
-from cffg.kernels import gauss
+from cffg.kernels import binary_mixture, gauss, mixg
 from cffg.kernels.ef import NEG
 from cffg.kernels.rules import (
     GfeSolveResult,
@@ -25,7 +23,7 @@ from cffg.kernels.rules import (
 )
 
 
-_LOG2PI = jnp.log(2.0 * jnp.pi)
+_LOG2PI = math.log(2 * math.pi)
 
 
 class HybridGfeDiagnostics(NamedTuple):
@@ -40,6 +38,10 @@ class HybridGfeDiagnostics(NamedTuple):
     h_regime: jax.Array
     h_state: jax.Array
     goal_risk: jax.Array
+    mi_regime_estimate: jax.Array
+    gfe_upper: jax.Array
+    shared: jax.Array
+    probability_error: jax.Array
     residual: jax.Array
     status: jax.Array
 
@@ -73,20 +75,6 @@ def _discrete_entropy(probabilities: jax.Array) -> jax.Array:
     )
 
 
-def _collapse(
-    rho: jax.Array, component_means: jax.Array, component_covariances: jax.Array
-) -> tuple[jax.Array, jax.Array]:
-    mean = jnp.einsum("k,ki->i", rho, component_means)
-    second = jnp.einsum(
-        "k,kij->ij",
-        rho,
-        component_covariances
-        + jnp.einsum("ki,kj->kij", component_means, component_means),
-    )
-    covariance = second - jnp.outer(mean, mean)
-    return mean, 0.5 * (covariance + covariance.T)
-
-
 def _goal_costs(
     component_means: jax.Array,
     component_covariances: jax.Array,
@@ -108,18 +96,13 @@ def _log_potential(
     state_entropies: jax.Array,
     goal_costs: jax.Array,
 ) -> jax.Array:
-    mean, covariance = _collapse(
+    mean, covariance = mixg._collapsed_moments(
         rho, component_means, component_covariances
     )
     inverse = gauss._pd_inverse(covariance)
-    derivative = component_covariances + jnp.einsum(
-        "ki,kj->kij", component_means, component_means
-    )
-    derivative = (
-        derivative
-        - jnp.einsum("ki,j->kij", component_means, mean)
-        - jnp.einsum("i,kj->kij", mean, component_means)
-    )
+    centered = component_means - mean
+    # The omitted common outer product is a logit gauge.
+    derivative = component_covariances + jnp.einsum("ki,kj->kij", centered, centered)
     entropy_gradient = 0.5 * jnp.einsum("ij,kji->k", inverse, derivative)
     return (
         entropy_gradient
@@ -335,6 +318,47 @@ def _pairwise_entropy_lower(
     return -jnp.sum(jnp.where(active, rho * mixtures, 0.0))
 
 
+class _Choice(NamedTuple):
+    rho: jax.Array
+    potential: jax.Array
+    information: binary_mixture.Information
+    probability_error: jax.Array
+    residual: jax.Array
+    status: jax.Array
+
+
+def _selector(incoming, means, covariances, emission_h, state_h, costs, goal_mean, goal_precision):
+    ch = binary_mixture.channel(incoming, means, covariances)
+
+    def shared_face(_):
+        i, j = ch.first, ch.second
+        # Predictive entropy is common. Keep conditional noise entropy
+        # separate: equal predictive covariances need not mean equal noise.
+        midpoint = means[i]/2 + means[j]/2
+        risk_gap = (means[i]-means[j]) @ goal_precision @ (midpoint-goal_mean)
+        gap = risk_gap + (emission_h[i]-emission_h[j]) - (state_h[i]-state_h[j])
+        root = binary_mixture.solve(gap - (incoming[i]-incoming[j]), ch.squared_distance)
+        t = root.log_odds
+        first = jax.nn.one_hot(i, incoming.size, dtype=incoming.dtype)
+        second = jax.nn.one_hot(j, incoming.size, dtype=incoming.dtype)
+        rho = first*jax.nn.sigmoid(t) + second*jax.nn.sigmoid(-t)
+        # Algebraically t minus cavity odds. Do not subtract very large logits.
+        potential = first * (root.information.contrast-gap)
+        return _Choice(rho, potential, root.information,
+                       jnp.where(ch.single, 0., root.probability_error),
+                       jnp.where(ch.single, 0., root.residual), root.status)
+
+    def collapsed(_):
+        args = means, covariances, emission_h, state_h, costs
+        result = _solve(*args, incoming)
+        potential = _log_potential(result.solution, *args)
+        zero = jnp.zeros((), incoming.dtype)
+        return _Choice(result.solution, potential, binary_mixture.Information(*([zero]*4)),
+                       zero, result.residual, result.status)
+
+    return ch.shared, jax.lax.cond(ch.shared, shared_face, collapsed, operand=None)
+
+
 def _terms(
     rho,
     component_means,
@@ -344,9 +368,9 @@ def _terms(
     goal_mean,
     goal_precision,
     *,
-    include_bounds,
+    include_bounds, shared, choice,
 ):
-    _, collapse_covariance = _collapse(
+    _, collapse_covariance = mixg._collapsed_moments(
         rho, component_means, component_covariances
     )
     collapse_entropy = _entropy_covariance(collapse_covariance)
@@ -377,14 +401,11 @@ def _terms(
         mi_lower = jnp.maximum(pairwise - conditional_entropy, 0.0)
     else:
         mi_lower = jnp.asarray(0.0, dtype=rho.dtype)
-    mi_upper = jnp.minimum(mi_regime, regime_entropy)
-    total = (
-        -collapse_entropy
-        + emission_entropy
-        - regime_entropy
-        - state_entropy
-        + goal_risk
-    )
+    info = choice.information
+    mi_lower = jnp.where(shared, info.lower, mi_lower)
+    mi_upper = jnp.where(shared, info.upper, jnp.minimum(mi_regime, regime_entropy))
+    base = goal_risk - regime_entropy - state_entropy - mi_state
+    total = base - jnp.where(shared, info.upper, mi_regime)
     return (
         total,
         mi_regime,
@@ -394,6 +415,10 @@ def _terms(
         regime_entropy,
         state_entropy,
         goal_risk,
+        jnp.where(shared, info.value, mi_regime),
+        base - mi_lower,
+        shared,
+        choice.probability_error,
     )
 
 
@@ -447,31 +472,21 @@ def _evaluate(
     *,
     include_bounds=False,
 ):
+    live, components = mixg._active_components(
+        log_incoming, component_means, component_covariances, emission_entropies, state_entropies
+    )
+    log_incoming = jnp.where(live, log_incoming, NEG)
+    component_means, component_covariances, emission_entropies, state_entropies = components
     costs = _goal_costs(
         component_means,
         component_covariances,
         goal_mean,
         goal_precision,
     )
-    solved = _solve(
-        component_means,
-        component_covariances,
-        emission_entropies,
-        state_entropies,
-        costs,
-        log_incoming,
-    )
-    rho = solved.solution
-    potential = _log_potential(
-        rho,
-        component_means,
-        component_covariances,
-        emission_entropies,
-        state_entropies,
-        costs,
-    )
-    selector = jax.nn.log_softmax(potential)
-    out_mean, out_covariance = _collapse(
+    shared, solved = _selector(log_incoming, *components, costs, goal_mean, goal_precision)
+    rho = solved.rho
+    selector = jax.nn.log_softmax(solved.potential)
+    out_mean, out_covariance = mixg._collapsed_moments(
         rho, component_means, component_covariances
     )
     out_precision = gauss._pd_inverse(out_covariance)
@@ -484,10 +499,12 @@ def _evaluate(
         state_entropies,
         goal_mean,
         goal_precision,
-        include_bounds=include_bounds,
+        include_bounds=include_bounds, shared=shared, choice=solved,
     )
     finite = (
-        proper
+        proper & jnp.any(live)
+        & jnp.all(jnp.isfinite(log_incoming))
+        & jnp.all(jnp.isfinite(selector))
         & gauss._pd_ok(goal_precision)
         & jnp.all(gauss._pd_ok(component_covariances))
         & gauss._pd_ok(out_covariance)
@@ -628,7 +645,7 @@ def _linear_diagnostics(
 
 
 def linear_diagnostics(*args) -> HybridGfeDiagnostics:
-    """D5 terms plus the O(K²) exact-mixture entropy sandwich."""
+    """D5 terms with an enclosed binary channel or the general entropy sandwich."""
     return _linear_diagnostics(*args, include_bounds=True)
 
 
@@ -661,7 +678,7 @@ def _prior_diagnostics(
 
 
 def prior_diagnostics(*args) -> HybridGfeDiagnostics:
-    """D5 terms plus the O(K²) exact-mixture entropy sandwich."""
+    """D5 terms with an enclosed binary channel or the general entropy sandwich."""
     return _prior_diagnostics(*args, include_bounds=True)
 
 

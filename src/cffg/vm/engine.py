@@ -357,7 +357,7 @@ class Engine:
 
     def hybrid_gfe_diagnostics(
         self, state: State
-    ) -> dict[str, dict[str, np.ndarray | float | str]]:
+    ) -> dict[str, dict[str, np.ndarray | float | str | None]]:
         """D5 objective channels and exact-mixture entropy bounds by factor."""
         return _hybrid_readouts.hybrid_gfe_diagnostics(
             self.arena, state,
@@ -993,17 +993,19 @@ class Engine:
         )
 
     def gaussian_mixture_predictives(
-        self, state: State
+        self, state: State, *, entropy: bool = False
     ) -> dict[str, dict[str, np.ndarray]]:
         """Factor-to-output cavity predictives for Gaussian-mixture nodes.
 
         Each record exposes selector weights, component moments, collapsed
         moments, and ``proper``. The readout deliberately excludes the
         output-facing message and therefore remains suitable for one-step
-        prediction after an observation has updated that edge.
+        prediction after an observation has updated that edge. Request entropy
+        bounds on the retained modes with ``entropy=True``. Check
+        ``entropy_enclosed`` before using the lower and upper endpoints.
         """
         return _gaussian_readouts.gaussian_mixture_predictives(
-            self.arena, state,
+            self.arena, state, entropy=entropy,
         )
 
     def ef_marginals(self, state: State) -> dict[str, "EfMarginal"]:
