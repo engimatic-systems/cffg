@@ -249,6 +249,35 @@ def _proper_forward(e, l, a, b, w):
     return jnp.where(ok, eta, 0.), jnp.where(ok, precision, 0.)
 
 
+def _signed(precision):
+    """Distinguish a resolved negative likelihood from a rounded PSD site."""
+    diagonal = jnp.diag(precision)
+    scale = jnp.sqrt(jnp.where(diagonal > 0, diagonal, 1.))
+    return (diagonal < 0).any() | ~_psd_ok(precision / scale[:, None] / scale)
+
+
+def _signed_result(e, l, a, b, w, combined, eta, lam):
+    # Singular sites are allowed, singular conditional integrals are not.
+    ok = (_symmetry_ok(l) & _pd_ok(w) & _pd_ok(combined) & _resolved_precision(combined)
+          & jnp.isfinite(e).all() & jnp.isfinite(a).all() & jnp.isfinite(b).all())
+    return jnp.where(ok, eta, jnp.nan), jnp.where(ok, lam / 2 + lam.T / 2, jnp.nan)
+
+
+def conditional_curvature(a, l, w, gain):
+    """Unshifted Schur complement, retaining weak and signed curvature."""
+    residual = jnp.eye(a.shape[0], dtype=w.dtype) - a @ gain
+    curvature = residual.T @ w @ residual + gain.T @ l @ gain
+    return curvature / 2 + curvature.T / 2
+
+
+def _signed_forward(e, l, a, b, w):
+    cross = a.T @ w
+    combined = l + cross @ a
+    gain = _pd_solve(combined, cross)
+    lam = conditional_curvature(a, l, w, gain)
+    return _signed_result(e, l, a, b, w, combined, gain.T @ e + lam @ b, lam)
+
+
 def linear_forward(eta_i, lam_i, a, b, w):
     """gaussian_linear → out. Each member resolves its own source support."""
     def partial(e, l, a, b, w):
@@ -259,17 +288,28 @@ def linear_forward(eta_i, lam_i, a, b, w):
         return tuple(jnp.where(ok, jnp.where(result.valid, x, jnp.nan), 0.)
                      for x in (result.eta, result.precision))
 
+    def unresolved(e, l, a, b, w):
+        return jax.lax.cond(_signed(l), _signed_forward, partial, e, l, a, b, w)
+
     def one(e, l, a, b, w):
-        return jax.lax.cond(_resolved_precision(l), _proper_forward, partial, e, l, a, b, w)
+        return jax.lax.cond(_resolved_precision(l), _proper_forward, unresolved, e, l, a, b, w)
 
     return jax.vmap(one)(eta_i, lam_i, a, b, w)
 
 
+def _canonical_backward(e, l, a, b, w):
+    gain = _pd_solve(w + l, w).T
+    return a.T @ (gain @ (e - l @ b)), a.T @ gain @ l @ a
+
+
+def _signed_backward(e, l, a, b, w):
+    return _signed_result(e, l, a, b, w, w + l, *_canonical_backward(e, l, a, b, w))
+
+
 @jax.custom_jvp
 def linear_backward(eta_o, lam_o, a, b, w):
-    """gaussian_linear → in; invalid incoming precisions yield vacuous."""
-
-    def one(eo, lo, A, bb, W):
+    """gaussian_linear → in. Integrate signed sites on a proper conditional."""
+    def positive(eo, lo, A, bb, W):
         # Factor Λo = BᵀB in unit-scaled coordinates. A singular likelihood
         # contributes ordinary scalar observations on its supported directions.
         channel, target, flat = jax.lax.cond(
@@ -282,6 +322,9 @@ def linear_backward(eta_o, lam_o, a, b, w):
         ok = _valid_affine(eo, lo, A, bb, W)
         return jnp.where(ok, eta, 0.0), jnp.where(ok, lam, 0.0)
 
+    def one(e, l, a, b, w):
+        return jax.lax.cond(_signed(l), _signed_backward, positive, e, l, a, b, w)
+
     return jax.vmap(one)(eta_o, lam_o, a, b, w)
 
 
@@ -289,12 +332,7 @@ def linear_backward(eta_o, lam_o, a, b, w):
 # likelihood). Differentiate the basis-independent Gaussian integral.
 @linear_backward.defjvp
 def _backward_jvp(primals, tangents):
-    def canonical(e, l, a, b, w):
-        gain = _pd_solve(w + l, w).T
-        precision = gain @ l
-        return a.T @ (gain @ e - precision @ b), a.T @ precision @ a
-
-    return linear_backward(*primals), jax.jvp(jax.vmap(canonical), primals, tangents)[1]
+    return linear_backward(*primals), jax.jvp(jax.vmap(_canonical_backward), primals, tangents)[1]
 
 
 def linear_observed_backward(y, mask, a, b, w):

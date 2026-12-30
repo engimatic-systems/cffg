@@ -412,3 +412,52 @@ def test_affine_prediction_is_independent_of_a_singular_batch_neighbor(dtype, ga
                                           h[:1, :1], w[:1, :1, :1])
     np.testing.assert_array_equal(eta, 0.)
     np.testing.assert_array_equal(precision, 0.)
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_signed_sites_integrate_in_both_directions_only_on_proper_conditionals(x64):
+    import jax.numpy as jnp
+
+    with jax.enable_x64(x64):
+        n = 10
+        eye = jnp.eye(n)
+        # A small negative eigenvalue remains resolved in its own units.
+        values = jnp.array([-.25, 1e8, *([0.] * (n - 2))])
+        lam = jnp.stack((jnp.diag(values), eye, -eye, -2 * eye, jnp.zeros_like(eye)))
+        a = jnp.broadcast_to(eye, lam.shape)
+        eta = jnp.full(lam.shape[:-1], .5)
+        b = jnp.full_like(eta, .75)
+        tol = 64 * jnp.finfo(eye.dtype).eps
+        for rule, sign in ((gauss.linear_backward, -1), (gauss.linear_forward, 1)):
+            e, p = jax.jit(rule)(eta, lam, a, b, a)
+            assert e.dtype == eye.dtype
+            np.testing.assert_allclose(e[0], (.5 + sign * values * .75) / (1 + values), atol=tol)
+            np.testing.assert_allclose(p[0], np.diag(values / (1 + values)), atol=tol)
+            np.testing.assert_allclose(p[1], eye / 2, atol=tol)
+            np.testing.assert_allclose(e[4], .5, atol=tol)
+            np.testing.assert_array_equal(p[4], np.zeros((n, n)))
+            assert not np.isfinite(p[2:4]).any()
+
+        def send(site):
+            return gauss.linear_backward(eta[:1], site, a[:1], b[:1], a[:1])
+
+        _, (de, dp) = jax.jvp(send, (lam[:1],), (eye[None],))
+        np.testing.assert_allclose(de[0], -1.25 / (1 + values)**2, atol=tol)
+        np.testing.assert_allclose(dp[0], np.diag(1 / (1 + values)**2), atol=tol)
+
+
+def test_signed_rectangular_integral_and_invalid_precision():
+    import jax.numpy as jnp
+
+    a = jnp.array([[[2.], [-1.]]])
+    b = jnp.array([[.3, -.1]])
+    e = jnp.array([[.5, .75]])
+    l = jnp.array([[[-.25, .1], [.1, .5]]])
+    w = jnp.array([[[2., .3], [.3, 1.]]])
+    eta, lam = gauss.linear_backward(e, l, a, b, w)
+    gain = w[0] @ np.linalg.inv(l[0] + w[0])
+    np.testing.assert_allclose(eta[0], a[0].T @ gain @ (e[0] - l[0] @ b[0]))
+    np.testing.assert_allclose(lam[0], a[0].T @ gain @ l[0] @ a[0])
+    for bad_l, bad_w in ((l.at[0, 0, 1].set(.5), w), (l, -w)):
+        _, bad = gauss.linear_backward(e, bad_l, a, b, bad_w)
+        assert not np.isfinite(bad).any()
