@@ -1,6 +1,6 @@
 ---
 id: cff-464o
-status: in_progress
+status: closed
 deps: [cff-zndo, cff-94mg, cap-ttwq, cff-sq28, cpr-k1ou]
 links: [cwp-e76h]
 created: 2026-12-15T06:04:11Z
@@ -60,3 +60,17 @@ Pre-code design check — Runtime numerical or status invariant and Learnable or
 **2026-12-30T13:15:56Z**
 
 What invalidates advice? core/clock.py receipts can change at elapsed=0, and agents/_rolling.py feedback locks after a failed attempt without committing a cursor. Use one guard under the existing lock and persist its revision, also covering cancel/reproposal. What constitutes comparable evidence? Keep the current filter ledger with its own source mask, counts and bound, separately from planning and the joint period ledger. Source checks in vm/ticks.py, vm/readouts/energy.py, agents/_period.py, goals/timing.py and all three snapshot readers. High confidence from two code audits.
+
+**2026-12-30T13:32:15Z**
+
+Engine.boundary and RollingAgent.boundary expose a versioned receipt. Optional expected= guards the live revision and cutoff through same-tick evidence, outstanding feedback, overrides and restart. Signed owner rows stay local to the scored graph, filter or period. Unavailable marginals, missing observations and unproven infeasibility are explicit.
+
+One host guard and one rolling receipt extension across all three existing checkpoint formats replace separate window-specific acceptance checks. No parallel runtime, callbacks or threshold policy. The host keeps a bounded digest, one latest filter result for optional ledger readout and the existing source watermarks. No production fixture or domain vocabulary.
+
+Against `wave2/04-cap-uqt0`, `src/cffg/` has +445 / −22 lines (net +423). No file moves. Core totals 58412 nonblank, non-comment Python lines excluding Studio, below the 100k–120k soft ceiling.
+
+Runtime numerical or status invariant and Learnable or checkpoint feature. Engine.run_tick and locked RollingLifecycle share the check. Typed binders, JIT and eager solvers, automatic and flooding schedules, and current and legacy readers retain their responsibilities. The caller supplies the latest immutable Engine triple. Hierarchy and vmap are unchanged.
+
+Validation — `uv run python tools/dashboard.py --run-suite` passed with 4,228 passed, 3 skipped in 374.5 s. The focused slow checks exercised 10,000 two-rate ticks per dtype with mid-period reset and restart, v1 functional migration, and failed sibling replay. Focused same-tick, race, ties, goal progress and failed diagnostic checks passed. Docs, hygiene, dependency cycles and whitespace checked.
+
+The guard is opt-in. Older receipts cannot establish past evidence counts. Structural migration and policy for delayed workers remain separate.
