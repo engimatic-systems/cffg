@@ -348,7 +348,8 @@ class RollingLifecycle:
             self._receipt = self._receipt.advance()
         else:
             self._boundary_result = None
-            self._receipt = self._receipt.advance(evidence=None, applied=None, status=None, failure=None)
+            self._receipt = self._receipt.advance(
+                evidence=None, applied=None, primitive=None, status=None, failure=None)
         return result
 
     @_synchronized

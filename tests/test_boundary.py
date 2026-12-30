@@ -116,6 +116,16 @@ def test_guarded_replay_across_window_types(tmp_path, dtype, kind):
             assert not any(dict(facts.mask).values())
             assert sum(dict(facts.counts).values()) == int(kind == "period")
         assert item.boundary() == resumed.boundary()
+        if kind == "period":
+            item.observe(execution, events=[packet(source, 3, 1)])
+            previous = item.boundary()
+            item.reset_episode(expected=previous)
+            new = item.boundary()
+            assert (new.applied, new.primitive) == ("override", 0)
+            assert new.evidence == previous.evidence and new.episode == 1
+            item.checkpoint(path)
+            resumed.restore(path)
+            assert resumed.boundary() == new
 
 
 @pytest.mark.slow

@@ -17,6 +17,7 @@ class Receipt:
     generation: int = 0
     history: str | None = None
     applied: object = None
+    primitive: object = None
     evidence: Evidence | None = None
     complete: bool = False
     status: str | None = None
@@ -31,8 +32,9 @@ def commit(agent, applied, readings, result, phases):
     old = agent._receipt
     values = {port: _value(readings.get(port)) for port in sorted(agent._input_fields)}
     mask = tuple((k, v is not None) for k, v in values.items())
-    applied = _value(applied)
-    history = _digest((old.history, applied, values))
+    primitive = _value(applied)
+    option = agent.cursor.execution.applied if agent.cursor.execution else primitive
+    history = _digest((old.history, option, primitive, values))
     previous, rows, credits = {}, (), ()
     period = hasattr(agent, "_period")
     if period:
@@ -52,8 +54,8 @@ def commit(agent, applied, readings, result, phases):
         objective = "projected"
     evidence = Evidence("period" if period else "filter", objective, agent.filter_energy,
                         mask, counts, rows, phases.observed, credits)
-    agent._receipt = old.advance(history=history, applied=applied, evidence=evidence,
-                                 complete=period and result.period_complete,
+    agent._receipt = old.advance(history=history, applied=option, primitive=primitive,
+                                 evidence=evidence, complete=period and result.period_complete,
                                  status=RunStatus.CONVERGED.value, failure=None)
     # Materialize optional detailed rows only for inspection or checkpointing.
     agent._boundary_result = None if period else result
@@ -123,7 +125,8 @@ def inspect(agent):
     identity = (_identity(agent), receipt.generation, phase, goals, array_digest(params))
     return digest(agent.filter, cursor, identity=identity, cutoff=cutoff, beliefs=beliefs,
                   applied=cursor.execution.applied if cursor.execution else receipt.applied,
-                  primitive=receipt.applied, evidence=receipt.evidence, goals_due=goals,
+                  primitive=cursor.execution.primitive if cursor.execution else receipt.primitive,
+                  evidence=receipt.evidence, goals_due=goals,
                   planning_score=pending.decision.free_energy if pending else None,
                   held=bool(pending and pending.decision.held),
                   action_ties=ties, command=_value(agent._request), status=status, failure=failure)
@@ -160,6 +163,11 @@ def restore(agent, cursor, document):
         if fields["failure"] is not None:
             fields["failure"] = FailureDiagnostic(**fields["failure"])
         fields["applied"] = _value(fields["applied"])
+        fields["primitive"] = _value(fields["primitive"])
+        if cursor.execution and fields["evidence"] is not None and (
+                fields["applied"] != cursor.execution.applied
+                or fields["primitive"] != cursor.execution.primitive):
+            raise ValueError
         if fields["evidence"] is not None:
             data = {k: _value(v) for k, v in fields["evidence"].items()}
             evidence = Evidence(**data)

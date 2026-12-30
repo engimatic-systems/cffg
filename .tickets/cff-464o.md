@@ -78,3 +78,7 @@ The guard is opt-in. Older receipts cannot establish past evidence counts. Struc
 **2026-12-30T13:35:38Z**
 
 Review check — a one-category sensor lost its observed/missing mask despite the external slot retaining signed zero. An Engine.run_tick probe returned mask None on both bound zero and absent readings at both precisions. Reuse the sensing readout predicate across EIG and boundary evidence, and verify the mask and cutoff when a reading clears. Same execution surfaces as the original check.
+
+**2026-12-30T13:43:52Z**
+
+A second review probe used an overridden option where the primitive had a different value. A two-rate goal reset retained physical evidence but the applied option fell back to its primitive after cursor reset. Preserve both in the existing physical receipt and cover checkpoint replay across that boundary in both dtypes.
