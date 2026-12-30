@@ -2,6 +2,7 @@ import {createTourCamera} from './tour-camera.js';
 
 // The scene owns the Forney geometry. The template supplies the meaning of each mark.
 const NS = "http://www.w3.org/2000/svg";
+const DIRAC = "δ";
 const colors = {
   gaussian: "#79b9f4", discrete: "#b29aff", ef: "#72d3b6", mixed: "#e5a5cf",
   parameter: "#8b92a0", observed: "var(--observed, #8acfb5)",
@@ -23,6 +24,7 @@ const style = `
   .graph-item .wire-name { font-size: 11px; }
   .graph-item .param-name { font-size: 10px; }
   .graph-item .glyph-sub { font: 10px ui-monospace, monospace; }
+  .graph-item .data-symbol { fill: #332613; stroke: none; }
   .graph-item .frame { stroke: currentColor; stroke-dasharray: 6 4; fill: none; }
   .graph-item .focus-ring { display: none; stroke: var(--accent, #ffb18d); fill: none; stroke-width: 1.3; }
   .graph-item:is(.selected,.tour-target) .focus-ring { display: inline; }
@@ -298,7 +300,7 @@ function drawRecord(record, selected, hovered) {
         }
         add("circle", {cx:x, cy:y, r:item.ring_radius == null ? 5 : item.radius, stroke:"currentColor", "stroke-width":1.6,
           fill:item.kind === "data" ? "currentColor" : "#24272d"});
-        if (item.kind === "data") add("path", {d:`M${x-2.5} ${y}h5`, stroke:"#332613","stroke-width":1.5});
+        if (item.kind === "data") caption(x,y+3.2,DIRAC,"glyph-sub data-symbol");
       }
       placedCaption();
       break;
@@ -308,7 +310,7 @@ function drawRecord(record, selected, hovered) {
         fill:item.filled ? "currentColor" : "#24272d"};
       if (item.shape === "square") add("rect", {x:x-5,y:y-5,width:10,height:10,...attrs});
       else add("circle", {cx:x,cy:y,r:mark ? 5.8 : 4,...attrs});
-      if (item.symbol) caption(x,y+3.2,item.symbol === "delta" ? "δ" : item.symbol,"glyph-sub");
+      if (item.symbol) caption(x,y+3.2,item.symbol === "delta" ? DIRAC : item.symbol,"glyph-sub");
       break;
     }
     case "Dome": {

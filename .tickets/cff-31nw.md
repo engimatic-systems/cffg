@@ -1,6 +1,6 @@
 ---
 id: cff-31nw
-status: open
+status: closed
 deps: []
 links: [cff-2eif]
 created: 2026-12-21T19:03:37Z
@@ -47,3 +47,13 @@ restores mathematical notation parity with Part I/II and Studio.
   canvas rendering (`src/cffg/studio/static/graph.js`); `host/JIT`,
   `flooding/scheduled`, `single-instance/vmap`, and `current/legacy checkpoint`
   are `N/A`.
+
+## Notes
+
+**2026-12-27T07:51:59Z**
+
+Pre-code design check — Studio model editing & experiments / viz diagrams. Change the existing delta symbol and regenerate canonical SVGs. Browser beads already use δ, but DATA terminals draw a short horizontal stroke. Share the browser glyph there too, preserving dark contrast on filled terminals. Verify SVG control coordinates and filled terminals, Studio mark output and rendered docs. No IR, Arena, Engine or numerical change. Host/JIT, schedules, batching and current/legacy checkpoints N/A.
+
+**2026-12-27T07:58:34Z**
+
+SVGs and Studio use δ on both DELTA and DATA. Regenerated assets and goldens differ in exactly 18 glyphs across nine files. No partial-derivative bead remains in src, tests or docs. Node drawRecord check, 96 focused tests, docs check and all 3,970 dashboard tests passed (326 s). Next is cff-2eif.

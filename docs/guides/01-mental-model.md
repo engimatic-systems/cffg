@@ -24,9 +24,9 @@ flowchart LR
 | **Labeled wire (`z0`, `x1`, `ℝᵈ`)** | `VariableSpec` | Random variable edge carrying forward/backward log-space or natural messages |
 | **Open circle bead** | Default marginalization | Normalizes local variational belief $q_i$ on that edge |
 | **Square bead** | `ConstraintKind.P_SUBSTITUTION` | Substitutes $p(x \mid \text{rest})$ for $q(x)$, creating an epistemic GFE term |
-| **On-wire `∂` bead** | `ConstraintKind.DELTA` | Hardens discrete belief to argmax point mass during final sweeps |
+| **On-wire `δ` bead** | `ConstraintKind.DELTA` | Hardens discrete belief to argmax point mass during final sweeps |
 | **On-wire `𝔼` + dashed half-edge** | `ConstraintKind.MOMENT_MATCHING` | Projects continuous endpoint onto Gaussian first & second moments |
-| **Filled `∂` terminal** | `PortSpec(..., PortRole.DATA)` | Clamped runtime observation port (`bind_data`; pass `None` for missing) |
+| **Filled `δ` terminal** | `PortSpec(..., PortRole.DATA)` | Clamped runtime observation port (`bind_data`; pass `None` for missing) |
 | **Filled black square** | `FactorSpec.param_blobs` | Fixed model parameter array stored outside the template JSON |
 | **Three dots (`...`)** | `PortSpec(..., PortRole.GLUE)` | Open composition boundary for chaining or plate bonding |
 

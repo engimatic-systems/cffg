@@ -34,7 +34,7 @@ from cffg.viz.scene import (
 )
 
 _SERIF = "STIXGeneral, 'STIX Two Math', 'Cambria Math', 'Times New Roman', serif"
-_BEAD_SYMBOLS = {"delta": "∂", "E": "\U0001d53c"}  # ∂, 𝔼
+_BEAD_SYMBOLS = {"delta": "δ", "E": "\U0001d53c"}  # δ, 𝔼
 
 
 @dataclass(frozen=True)

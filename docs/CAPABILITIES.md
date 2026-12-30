@@ -65,7 +65,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 
 | Kind | Target | Diagram Bead | Effect |
 |---|---|---|---|
-| `delta` | Discrete variable | On-wire `∂` | Projects edge marginal to argmax point mass during hardening sweeps (MAP actions) |
+| `delta` | Discrete variable | On-wire `δ` | Projects edge marginal to argmax point mass during hardening sweeps (MAP actions) |
 | `mean_field` | Factor node | Per-edge circles | Factorizes $q_a$ into product of edge beliefs (selects VMP / Dirichlet-VMP) |
 | `p_substitution` | Factor + `substituted_role` | Square bead | Substitutes $p(x \mid \text{rest})$ for $q(x)$ locally, yielding epistemic GFE ([D1](derivations/D01-dynamics-curiosity.md), [D5](derivations/D05-hybrid-gfe-epistemics.md)) |
 | `moment_matching` | Factor + `(role, projection)` | `𝔼` + dashed wire | Projects continuous endpoint onto `gaussian_first_second` moments ([D13](derivations/D13-adaptive-nonlinear-gaussian.md)) |
