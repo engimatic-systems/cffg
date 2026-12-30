@@ -106,6 +106,8 @@ message blocks, keeping XLA compile cost $O(1)$ in chain length.
 [Logical time](time.md#boundary-contract) is host state. Give a filter template a
 `ClockSpec` covering its observation ports and any explicit motor DATA port.
 A plan uses the committed belief. The filter alone consumes feedback.
+The [edit and replay check](../../notes/benchmarks/edit-replay.md) combines
+compact owners, a held command and an independent clean-process restore.
 
 | Entry point | Committed boundary |
 |---|---|
@@ -115,6 +117,12 @@ A plan uses the committed belief. The filter alone consumes feedback.
 
 Use `events=()` for an interval with no packets. The latest receipt for each
 source survives restart. Checkpoints with no clock keep their existing formats.
+
+An explicit motor DATA binding gives the executed control its own connected
+component. A disconnected learner needs a fresh observation in its component
+to claim a sample. Tying a parameter across copies pools eligible statistics
+without connecting their observation paths. For direct `Learnables.accumulate`
+calls, the caller specifies unused factor sources with `exclude_sources`.
 
 ### Receding-Horizon `RollingAgent` (`cffg.agents.agent`)
 

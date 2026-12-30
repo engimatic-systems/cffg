@@ -1,7 +1,7 @@
 ---
 id: cwp-8nyk
-status: open
-deps: [cwp-zxso, cff-m3xj, cwp-wdcz, cap-uqt0, cwp-ploz, cwp-a33l, cff-464o]
+status: in_progress
+deps: [cwp-zxso, cff-m3xj, cwp-wdcz, cap-uqt0, cwp-ploz, cwp-a33l, cff-464o, cw-gz2g, cw-3qsv]
 links: [cff-wgf9, cff-4ya5, cwp-4tox]
 created: 2026-12-23T20:55:21Z
 type: epic
@@ -42,3 +42,13 @@ test.
   current/legacy restoration.
 - The caller supplies the proposed edit and experiment. No policy heuristics,
   Studio or downstream import required.
+
+## Notes
+
+**2026-12-30T15:03:14Z**
+
+Pre-code design check — Runtime numerical or status invariant and Learnable or checkpoint feature. Qualify the existing rolling windows, scoped plate declarations, event boundary, Learnables, propose_learned, compare_predictions and public bundles in tests only. Reuse the held decision and independent sensor oracle with a compact bank of 1/10 private copies. Keep choices, proposed good/bad edits and execution traces outside core. Compare exact tree probabilities, signed entries, rejection rollback, zero support, missingness, grouped/single and auto/flood. Test f32/f64 plus clean interpreter current restore. Reuse the legacy holding checkpoint test. No new inference code, JAX path, production schema, wrapper or dispatch.
+
+**2026-12-30T15:03:14Z**
+
+Which public surfaces are sufficient? The read-only audit identified test_connected_decisions.windows, test_component_topology.sensor, scoped addresses, support_witness, boundary(expected), signed FE and solver_dispatch. Export kernel versions separately because the bundle does not name each implementation. Compare the independent and informative links with a remote cue and a local plate copy. Confidence high from those tests plus test_boundary and test_reuse_audit.
