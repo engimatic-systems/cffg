@@ -35,6 +35,7 @@ from cffg.vm.outer_structure import OuterStructure
 from cffg.vm.outer_trust import (
     OuterKernelPlan as OuterKernelPlan,
     TrustStep as TrustStep,
+    anderson_rcond,
     gradient_floor,
     _boundary_distance as _boundary_distance,
     _make_root_diagnostics as _make_root_diagnostics,
@@ -733,14 +734,13 @@ def outer_phases(
             rs = np.stack(shadow_history_residuals)
             delta_y = np.diff(ys, axis=0).T
             delta_r = np.diff(rs, axis=0).T
-            scaled_delta_r = delta_r / np.asarray(residual_scale)[:, None]
-            rank_threshold = (
-                eps * max(scaled_delta_r.shape)
-            )
+            # Live coordinates form a prefix, including after a device handoff.
+            rows = chart.active_size
+            scale = np.asarray(residual_scale)[:rows]
             coefficients = np.linalg.lstsq(
-                scaled_delta_r,
-                shadow_residual / np.asarray(residual_scale),
-                rcond=rank_threshold,
+                delta_r[:rows] / scale[:, None],
+                shadow_residual[:rows] / scale,
+                rcond=anderson_rcond(rows, len(rs), scale.dtype, xp=np),
             )[0]
             shadow_step = (
                 shadow_residual

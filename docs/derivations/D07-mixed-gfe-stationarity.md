@@ -84,6 +84,34 @@ as its gradient floor. Appending zero coordinates to $f_k$ and zero directions t
 the step leaves the active objective and gradient unchanged. The compiled phase
 hands off at this same floor. The host separately certifies the undamped root.
 
+**Anderson rank under reservation.** For $h$ occupied history points,
+the least-squares matrix $M=D^{-1}\Delta R$ has $n$ active chart rows
+and $h-1$ difference columns. Both controllers retain singular directions
+with $\sigma_i>\epsilon_{\mathrm{dtype}}\max(n,h-1)\sigma_1$.
+Appending zero rows or unused columns preserves the nonzero singular values.
+It cannot justify raising the cutoff. The host solves on the active prefix.
+The compiled solver keeps fixed storage and counts dimensions per member.
+A trust trial still needs the same radius, predicted decrease and actual
+reduction checks. A shadow point can exit directly only with the full
+independent root certificate.
+
+The [binary regression](../../tests/test_mixed_controller.py) reaches this
+boundary with ordinary message updates. For a symmetric sensor of accuracy
+$3/4$ with uniform preferences, write the input log odds as $x$ and the
+predicted log odds as $H(x)$. By symmetry the backward log odds are
+$-H(x)/2$, giving $H(x)=\operatorname{logit}(1/4+\sigma(x-H(x)/2)/2)$
+with logistic function $\sigma$. Choose $x\approx4.73798403$ such that
+$4H(x/2)=3H(x)$. Starting from input $4x$ and prediction
+$6H(x)-2H(2x)-H(4x)$, two half steps yield input $x$ and prediction
+$3H(x)/2$. The next three shadow points have input coordinates $x,x/2,0$
+and the same prediction residual $-H(x)/2$. Thus their two residual
+differences coincide. Perturbing the initial prediction by $-68\epsilon$
+and preserving the backward ratio places the second singular value between
+the live threshold and the one obtained by counting 256 storage slots.
+To prepare these messages, the test first runs an identity channel.
+With incoming log odds $d$ and target log odds $c$, its prediction and
+backward message are $(d+c)/2$ and $(c-d)/2$, respectively.
+
 **Implicit Local Differentiation and Oscillation Bound.** Inner Corollary 1 / [D01](D01-dynamics-curiosity.md) Newton loops (`rules._gfe_solve_result`) are never differentiated by unrolling iterations: iterations stop before attaching a custom implicit JVP solve on the gauge-reduced local stationarity system (transposed by JAX for VJP, with supported incoming logits normalized prior to workspace guards so gauge shifts cannot perturb derivatives). For a strictly positive column-stochastic sensor $A$ ($z = \mathrm{softmax}$, $q = A z$), differentiating the logit stationarity system gives $I + M$ modulo constants with $M_{ij} = \sum_o A_{oi} A_{oj} z_j / q_o$. Since each row of $M$ sums to $1$ and dominates $\beta z^\top$ where $\beta = \min_o \min_i A_{oi}/\max_i A_{oi} > 0$, $M$ contracts oscillation by $(1 - \beta)$, bounding $\|(I + M)^{-1}\|$ on centered $k$-state coordinates by $k/\beta$ (while normalized sum-product rows contribute at most $2$ in $\ell_\infty$ per input role).
 
 **Theorem 2 (Globalization and Termination Contract).** *On a compact sublevel set inside $\mathcal{Y}_S$ where $J_f$ is bounded and Lipschitz and subproblem steps achieve Cauchy decrease, trust-region iteration drives $\|\nabla \phi(y_k)\|_2 \to 0$ (achieving fast local Gauss–Newton convergence near full-rank roots $R = 0$).*

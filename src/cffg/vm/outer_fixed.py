@@ -8,7 +8,7 @@ import jax.numpy as jnp
 from cffg.compiler.compiled import NEG
 from cffg.vm.outer_candidate import array_delta, finite
 from cffg.vm.outer_chart import chart_arrays, chart_coordinates
-from cffg.vm.outer_trust import gradient_floor
+from cffg.vm.outer_trust import anderson_rcond, gradient_floor
 
 
 class Progress(NamedTuple):
@@ -42,15 +42,17 @@ class Evaluation(NamedTuple):
     mapped_energy: jax.Array
 
 
-def _anderson(points, residuals, count, scale):
+def _anderson(points, residuals, count, scale, active_size):
     """Use the last six observations, with zero columns for unused differences."""
     delta_y = jnp.diff(points, axis=0).T
     delta_r = jnp.diff(residuals, axis=0).T
     active = jnp.arange(5) >= 6 - count
     matrix = jnp.where(active, delta_r / scale[:, None], 0.)
     u, singular, vt = jnp.linalg.svd(matrix, full_matrices=False)
-    cutoff = jnp.finfo(scale.dtype).eps * jnp.maximum(scale.size, count - 1) * singular[0]
-    present = singular > cutoff
+    cutoff = anderson_rcond(active_size, count, scale.dtype, xp=jnp) * singular[0]
+    # A padded thin SVD can return more vectors than the live rectangular system.
+    occupied = jnp.arange(singular.size) < jnp.minimum(active_size, count - 1)
+    present = occupied & (singular > cutoff)
     coefficients = vt.T @ jnp.where(present, (u.T @ (residuals[-1] / scale)) /
                                     jnp.where(present, singular, 1.), 0.)
     displacement = jnp.where(active, delta_y + delta_r, 0.) @ coefficients
@@ -146,7 +148,7 @@ def make_fixed_controller(program, trust, ledger, capacity):
                     residuals = jnp.roll(row.residuals, -1, axis=0).at[-1].set(shadow.residual)
                     count = jnp.minimum(row.history + 1, 6)
                     shadow_step = jax.lax.cond(
-                        count > 1, lambda: _anderson(points, residuals, count, scale),
+                        count > 1, lambda: _anderson(points, residuals, count, scale, chart.active_size),
                         lambda: .5 * shadow.residual,
                     )
                     following = row.shadow + shadow_step

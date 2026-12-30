@@ -26,6 +26,12 @@ class OuterKernelPlan(NamedTuple):
     proposal: Callable | None = None
 
 
+def anderson_rcond(active_size, history_length, dtype, *, xp):
+    """Relative singular-value cutoff for the occupied residual differences."""
+    dimension = xp.maximum(active_size, history_length - 1)
+    return xp.finfo(dtype).eps * xp.asarray(dimension, dtype=dtype)
+
+
 def gradient_floor(chart, scaled_residual):
     """Roundoff in the active chart is independent of reserved storage."""
     dtype = scaled_residual.dtype
