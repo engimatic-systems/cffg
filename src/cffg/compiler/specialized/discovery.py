@@ -518,8 +518,9 @@ def specialized_initializer_shape(t, factor, role, layouts, *, composite=False):
     elif factor.type == "gaussian_mixture":
         d, k = dims["out"], cards["selector"]
         declared = {"mean": (k, d), "cov": (k, d, d)}
-    elif factor.type == "gaussian_mixture_linear":
-        do, di, k = dims["out"], dims["in"], cards["selector"]
+    elif factor.type in ("gaussian_mixture_linear", "gaussian_switched_affine"):
+        do, k = dims["out"], cards["selector"]
+        di = dims["in"] if "in" in dims else dims["x0"] + dims["x1"]
         declared = {"matrix": (k, do, di), "offset": (k, do), "cov": (k, do, do)}
     elif factor.type == "recurrence_link":
         k, d = cards["out"], dims["drive"]

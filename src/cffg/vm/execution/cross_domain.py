@@ -3,7 +3,7 @@
 import jax
 import jax.numpy as jnp
 
-from cffg.kernels import gauss, mixg, observed_mixture, recurrence
+from cffg.kernels import gauss, mixg, observed_mixture, recurrence, switched_affine
 from cffg.compiler.compiled import MixGroupPlan, PrecGroupPlan, RecurrencePlan
 from cffg.kernels.contracts import (
     ExecutionDelta,
@@ -25,6 +25,12 @@ def execute_mixture(
     observation=None,
     mask=None,
 ) -> ExecutionDelta[HybridMessages]:
+    if plan.type == "gaussian_switched_affine":
+        to_selector, outgoing = switched_affine.messages(
+            plan.dims, plan.observed_role, selector, eta, precision, params, observation, mask
+        )
+        gaussian = tuple(GaussianMessage(*pair) for pair in outgoing)
+        return ExecutionDelta(HybridMessages(to_selector, gaussian))
     if plan.obs_rows is not None:
         to_selector, outgoing = observed_mixture.messages(
             selector, eta, precision, params, observation, mask

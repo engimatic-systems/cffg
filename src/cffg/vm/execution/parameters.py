@@ -63,7 +63,7 @@ def mixture_parameters(
     plan: MixGroupPlan | HybridGfePlan, values: Parameters
 ) -> MixtureParameters:
     precision = values[plan.name + ":W"]
-    if plan.type == "gaussian_mixture_linear":
+    if plan.type in ("gaussian_mixture_linear", "gaussian_switched_affine"):
         return MixtureParameters(
             precision, values[plan.name + ":A"], values[plan.name + ":b"]
         )

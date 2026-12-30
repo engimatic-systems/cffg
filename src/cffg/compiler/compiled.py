@@ -173,8 +173,9 @@ class MixGroupPlan(ImmutableRecord):
     two arenas: its out(/in) edges live in the Gaussian (eta, Lambda) arena
     (g_gather/g_scatter, read-opposite/write-own like GaussGroupPlan), its
     selector edge in the discrete log-probability arena (s_gather/s_scatter).
+    A switched affine group concatenates the two input columns in x0, x1 order.
 
-    Types: "gaussian_mixture" (roles out, selector; dims (do,)) and
+    Types include "gaussian_mixture" (roles out, selector; dims (do,)) and
     "gaussian_mixture_linear" (roles out, in, selector; dims (do, di)).
     Parameters are per-regime stacks keyed under f"{name}:W" [M, K, do, do]
     plus f"{name}:m" (mixture) or f"{name}:A"/f"{name}:b" (linear)."""
@@ -189,6 +190,11 @@ class MixGroupPlan(ImmutableRecord):
     s_gather: FrozenArray  # [M] selector discrete slot to read (opposite side)
     s_scatter: FrozenArray  # [M] selector discrete slot to write (own side)
     obs_rows: FrozenArray | None = None
+    observed_role: int | None = None
+
+    @property
+    def observed_dim(self):
+        return self.dims[self.observed_role] if self.observed_role is not None else 0
 
 
 @dataclass(frozen=True)

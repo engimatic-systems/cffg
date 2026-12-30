@@ -85,16 +85,16 @@ class ComponentMNIWFamily:
         )
 
     def check(self, learnable, ftype, shapes, roles) -> None:
-        if ftype != "gaussian_mixture_linear":
+        if ftype not in ("gaussian_mixture_linear", "gaussian_switched_affine"):
             raise ValueError(
                 f"learnable {learnable!r}: component MNIW does not support "
-                f"factor type {ftype!r}; supported pair is "
-                f"{self.name}/gaussian_mixture_linear"
+                f"factor type {ftype!r}; use {self.name}/gaussian_mixture_linear "
+                f"or {self.name}/gaussian_switched_affine"
             )
         if set(roles.values()) != {"matrix", "offset", "cov"}:
             raise ValueError(
                 f"learnable {learnable!r}: "
-                f"{self.name}/gaussian_mixture_linear requires matrix, "
+                f"{self.name}/{ftype} requires matrix, "
                 f"offset, and cov roles, got {sorted(roles.values())}"
             )
         by_role = {role: shapes[blob] for blob, role in roles.items()}

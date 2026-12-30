@@ -9,7 +9,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg.core.numeric import _cholesky, _resolved_correlation
-from cffg.kernels import binary_mixture, mixg, observed_mixture
+from cffg.kernels import binary_mixture, mixg, observed_mixture, switched_affine
 from cffg.vm.execution.parameters import mixture_parameters
 from cffg.vm.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.vm.execution.transport import _gauss_rows, _obs_rows
@@ -162,7 +162,14 @@ def gaussian_node_stats(
             g.dims,
         )
         w = state.params[g.name + ":W"]
-        if g.obs_rows is not None:
+        if g.type == "gaussian_switched_affine":
+            point, mask = _point(view, state, g)
+            stats = switched_affine.statistics(g.dims, g.observed_role, mu_e, inc_e, inc_l,
+                                               mixture_parameters(g, state.params), point, mask,
+                                               centered=centered)
+            for i, name in enumerate(g.members):
+                out[name] = {key: np.asarray(value[i]) for key, value in stats.items()}
+        elif g.obs_rows is not None:
             stats = observed_mixture.statistics(
                 mu_e, inc_e, inc_l, mixture_parameters(g, state.params),
                 _obs_rows(view, state.g_obs, g.obs_rows, g.dims[0]),
@@ -219,6 +226,13 @@ def gaussian_node_stats(
     return out
 
 
+def _point(view, state, group):
+    if group.obs_rows is None:
+        return None, None
+    return (_obs_rows(view, state.g_obs, group.obs_rows, group.observed_dim),
+            state.g_mask[jnp.asarray(group.obs_rows)])
+
+
 def gaussian_mixture_predictives(
     view: MixtureView, state: State, *, entropy=False
 ) -> dict[str, dict[str, np.ndarray]]:
@@ -233,7 +247,13 @@ def gaussian_mixture_predictives(
     for g in view.mix_groups:
         mu_e = state.messages[view.message_indices(g.s_gather, g.k_sel)]
         w = state.params[g.name + ":W"]
-        if g.type == "gaussian_mixture_linear":
+        if g.type == "gaussian_switched_affine":
+            e, p = _gauss_rows(view, state.g_eta, state.g_lam, g.g_gather, g.dims)
+            h, j, joint = switched_affine.inputs(
+                g.dims, g.observed_role, e, p, mixture_parameters(g, state.params), *_point(view, state, g)
+            )
+            predictive = mixg.mixlin_predictive(h, j, mu_e, joint.matrix, joint.offset, joint.precision)
+        elif g.type == "gaussian_mixture_linear":
             _, di = g.dims
             inc_e, inc_l = _gauss_rows(
                 view,

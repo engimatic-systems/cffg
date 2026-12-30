@@ -61,7 +61,7 @@ def _mix_sweep(arena, messages, g_eta, g_lam, g_obs, g_mask, params, failures):
         eta, precision = _gauss_rows(arena, g_eta, g_lam, g.g_gather, g.dims)
         y = mask = None
         if g.obs_rows is not None:
-            y = _obs_rows(arena, g_obs, g.obs_rows, g.dims[0])
+            y = _obs_rows(arena, g_obs, g.obs_rows, g.observed_dim)
             mask = g_mask[jnp.asarray(g.obs_rows)]
         delta = _cross_domain.execute_mixture(
             g, selector, eta, precision, _parameters.mixture_parameters(g, params), y, mask

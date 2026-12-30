@@ -7,7 +7,7 @@ import numpy as np
 
 from cffg.compiler.compiled import EfGroupPlan
 from cffg.kernels.packing import CompileError
-from cffg.compiler.resolution.gaussian_taps import resolve_mixture_outputs, resolve_taps
+from cffg.compiler.resolution.gaussian_taps import resolve_mixture_observations, resolve_taps
 from cffg.core.ir import Template
 from cffg.compiler.registered.contracts import EqualityReference, RegisteredPlanDrafts
 from cffg.compiler.registered.packing import pack_discrete, pack_ef, pack_gaussian
@@ -203,7 +203,7 @@ def resolve_compile_data(
         return replace(reuse, log_params=parameters, learn_plans=learn_plans)
 
     gauss_groups, tap_edges = resolve_taps(topology, gauss_groups, observations)
-    mix_groups = tuple(resolve_mixture_outputs(
+    mix_groups = tuple(resolve_mixture_observations(
         topology, specialized.mixtures, observations, tap_edges
     ))
     obs_lengths = observations.gaussian_lengths()

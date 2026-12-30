@@ -388,13 +388,13 @@ def _component_message(components, collapsed):
     )
 
 
-def mixlin_energy(eta_o, lam_o, eta_i, lam_i, log_mu_e, a, b, w):
+def mixlin_energy(eta_o, lam_o, eta_i, lam_i, log_mu_e, a, b, w, *, fixed_dimensions=None):
     """Node energy, exact for the held beliefs (D3): mixture belief over
     (y, x, s) with regime weights ρ_s ∝ μ_e(s)·Z_J(s); joint entropy by the
     chain rule; per-regime E[log f] via the linear_energy residual algebra.
-    Improper ⇒ +inf (loud)."""
+    Improper ⇒ +inf (loud). Identity-padded fixed inputs contribute no entropy."""
 
-    def one(eo, lo, ei, li, le, A, bb, W):
+    def one(eo, lo, ei, li, le, A, bb, W, fixed):
         eta_j, lam_j = _joint_blocks(eo, lo, ei, li, A, bb, W)
         ok = gauss._pd_ok(W).all() & gauss._pd_ok(lam_j).all()
         d = lam_j.shape[-1]
@@ -403,7 +403,7 @@ def mixlin_energy(eta_o, lam_o, eta_i, lam_i, log_mu_e, a, b, w):
         h_s = -(rho * jnp.log(jnp.where(rho > 0., rho, 1.))).sum()
         ok &= evidence.valid & selector_ok
         logdet_j = gauss._pd_logdet(lam_j)
-        h_gauss = 0.5 * d * (1.0 + _LOG2PI) - 0.5 * logdet_j  # [K]
+        h_gauss = 0.5 * (d - fixed) * (1.0 + _LOG2PI) - 0.5 * logdet_j  # [K]
 
         sig_j = gauss._pd_inverse(lam_j)
         m_j = jnp.einsum("kij,kj->ki", sig_j, eta_j)
@@ -420,7 +420,9 @@ def mixlin_energy(eta_o, lam_o, eta_i, lam_i, log_mu_e, a, b, w):
         f = -h_s - (rho * h_gauss).sum() - (rho * e_logf).sum()
         return jnp.where(ok, f, jnp.inf)
 
-    return jax.vmap(one)(eta_o, lam_o, eta_i, lam_i, log_mu_e, a, b, w)
+    if fixed_dimensions is None:
+        fixed_dimensions = jnp.zeros(eta_o.shape[0], dtype=eta_o.dtype)
+    return jax.vmap(one)(eta_o, lam_o, eta_i, lam_i, log_mu_e, a, b, w, fixed_dimensions)
 
 
 # --- gaussian_mixture (prior variant, f_s(y) = N(y; m_s, V_s)) -------------------

@@ -30,6 +30,10 @@ PARAMETER_AXES = {
         "matrix": ("selector", "out", "in"), "offset": ("selector", "out"),
         "cov": ("selector", "out", "out"),
     },
+    "gaussian_switched_affine": {
+        "matrix": ("selector", "out", "parents"), "offset": ("selector", "out"),
+        "cov": ("selector", "out", "out"),
+    },
     "gaussian_affine": {"matrix": ("out", "parents"), "offset": ("out",), "cov": ("out", "out")},
     "noisy_max": {"leak": ("out",), "causes": ("out", "parents")},
     "additive_logit": {"bias": ("out",), "weights": ("out", "parents")},
@@ -218,7 +222,8 @@ class FactorAxisMap:
                 blocks = []
                 for axis in axes:
                     if axis == "parents":
-                        blocks.append(tuple(factor.edges[f"x{i}"] for i in range(len(factor.edges) - 1)))
+                        count = len(factor.edges) - 1 - ("selector" in factor.edges)
+                        blocks.append(tuple(factor.edges[f"x{i}"] for i in range(count)))
                     else:
                         blocks.append((factor.edges[axis],))
                 self.readers[blob].add((factor.name, role))

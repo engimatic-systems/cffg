@@ -10,7 +10,7 @@ import jax.numpy as jnp
 from cffg.vm.execution.parameters import recurrence_parameters
 from cffg.vm.execution.composites import dirichlet_statistics
 from cffg.vm import csp
-from cffg.kernels import efrules, gauss, hybrid_gfe, interior_gfe, registry as kernels, mixg, observed_mixture, recurrence
+from cffg.kernels import efrules, gauss, hybrid_gfe, interior_gfe, registry as kernels, mixg, observed_mixture, recurrence, switched_affine
 from cffg.vm.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.compiler.compiled import Arena
 from cffg.vm.execution import parameters as _parameters
@@ -73,7 +73,14 @@ def mixture_energy(arena, messages, g_eta, g_lam, g_obs, g_mask, params, report=
         mu_e = messages[arena.message_indices(g.s_gather, g.k_sel)]
         inc_e, inc_l = _gauss_rows(arena, g_eta, g_lam, g.g_gather, g.dims)
         w = params[g.name + ":W"]
-        if g.obs_rows is not None:
+        if g.type == "gaussian_switched_affine":
+            point = mask = None
+            if g.obs_rows is not None:
+                point = _obs_rows(arena, g_obs, g.obs_rows, g.observed_dim)
+                mask = g_mask[jnp.asarray(g.obs_rows)]
+            values = switched_affine.energy(g.dims, g.observed_role, mu_e, inc_e, inc_l,
+                                             _parameters.mixture_parameters(g, params), point, mask)
+        elif g.obs_rows is not None:
             values = observed_mixture.energy(
                 mu_e, inc_e, inc_l, _parameters.mixture_parameters(g, params),
                 _obs_rows(arena, g_obs, g.obs_rows, g.dims[0]), g_mask[jnp.asarray(g.obs_rows)],

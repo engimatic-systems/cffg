@@ -150,7 +150,7 @@ class LearnableSpec:
     - joint family — an MNIW over a gaussian_linear node governs its
       `matrix`, `offset`, and `cov` blobs together, so all three name the
       same learnable. A component MNIW keeps the selector state as a leading
-      posterior axis for `gaussian_mixture_linear`; Pólya–Gamma recurrence
+      posterior axis for switched linear and affine laws. Pólya–Gamma recurrence
       learning likewise keeps source-regime and stick axes in one posterior.
 
     `family` keys cffg.vm.learn.FAMILIES; the per-factor-type sufficient
@@ -535,6 +535,14 @@ register_factor_type(
         family="hybrid",
     )
 )
+register_factor_type(
+    FactorType(
+        "gaussian_switched_affine",
+        edge_roles=("out", "x0", "x1", "selector"),
+        param_roles=("matrix", "offset", "cov"),
+        family="hybrid",
+    )
+)
 # `recurrence_link` couples consecutive regimes through source-specific
 # binary gate logits driven by a Gaussian state (DERIVATIONS.md D8.6 and D9).
 register_factor_type(
@@ -567,6 +575,8 @@ register_factor_type(
 HYBRID_EDGE_FAMILIES: dict[str, dict[str, str]] = {
     "gaussian_mixture": {"out": "gaussian", "selector": "discrete"},
     "gaussian_mixture_linear": {"out": "gaussian", "in": "gaussian", "selector": "discrete"},
+    "gaussian_switched_affine": {"out": "gaussian", "x0": "gaussian", "x1": "gaussian",
+                                 "selector": "discrete"},
     "recurrence_link": {"out": "discrete", "in": "discrete", "drive": "gaussian"},
     # out is a Gaussian edge, prec an EF edge (pinned to ef=gamma above).
     "gaussian_prec": {"out": "gaussian", "prec": "ef"},

@@ -96,6 +96,13 @@ def _cost(edges, groups):
     return SeparatorCost(axes, tuple(int(edges[names[0]].card) for names in axes))
 
 
+_CONDITIONAL_TYPES = {
+    "gaussian_mixture": ("gaussian", ("out",)),
+    "gaussian_mixture_linear": ("gaussian_linear", ("out", "in")),
+    "gaussian_switched_affine": ("gaussian_affine", ("out", "x0", "x1")),
+}
+
+
 def _ordinary(arena):
     if (arena is None or arena.semiring != "sum" or arena.ef_groups or arena.prec_groups or arena.recurrence_groups
             or arena.dirichlet_groups or arena.gfe_groups or arena.gfe_tm_groups or arena.hybrid_gfe_groups
@@ -107,19 +114,18 @@ def _ordinary(arena):
         if not any(group.kernel is BUILTIN_KERNELS[k]
                    for k in ("gaussian", "gaussian_linear", "gaussian_affine")):
             return False
-    return bool(arena.mix_groups) and all(g.type in ("gaussian_mixture", "gaussian_mixture_linear")
-                                          for g in arena.mix_groups)
+    return bool(arena.mix_groups) and all(g.type in _CONDITIONAL_TYPES for g in arena.mix_groups)
 
 
 def _as_gaussian(mix):
-    prior = mix.type == "gaussian_mixture"
-    kind = "gaussian" if prior else "gaussian_linear"
-    paths = tuple((key, f"{mix.name}:{key}") for key in (("m", "W") if prior else ("A", "b", "W")))
+    kind, roles = _CONDITIONAL_TYPES[mix.type]
+    keys = ("m", "W") if kind == "gaussian" else ("A", "b", "W")
+    paths = tuple((key, f"{mix.name}:{key}") for key in keys)
     return GaussGroupPlan(
-        mix.name, kind, ("out",) if prior else ("out", "in"), mix.dims, mix.members,
+        mix.name, kind, roles, mix.dims, mix.members,
         mix.g_gather, mix.g_scatter, obs_rows=mix.obs_rows,
         kernel=BUILTIN_KERNELS[kind], parameter_paths=paths,
-        observed_role=0 if mix.obs_rows is not None else None,
+        observed_role=mix.observed_role,
     )
 
 

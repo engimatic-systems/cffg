@@ -63,6 +63,7 @@ GLYPHS = {
     "gaussian_nonlinear": "𝒩g",
     "gaussian_mixture": "𝒩M",
     "gaussian_mixture_linear": "𝒩MA",
+    "gaussian_switched_affine": "𝒩SA",
     "recurrence_link": "Rσ",
     "gaussian_prec": "𝒩τ",
     "gamma": "Γ",

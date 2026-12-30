@@ -234,7 +234,7 @@ EPIC_FILES = {
     "M14 · Hybrid": [
         "test_mixg.py",
         "test_swkf_reference.py",
-        "test_hybrid_engine.py",
+        "test_hybrid_engine.py", "test_switched_affine.py",
         "test_hybrid_readouts.py",
         "test_switching_kf.py", "test_separator.py",
     ],
