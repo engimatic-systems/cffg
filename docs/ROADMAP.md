@@ -80,9 +80,7 @@ An informative link must explain a change in a distant decision.
 
 **Exit.** ✅ `cff-7i74` combines learning and holds for [observed endings](derivations/D26-action-intervals.md#observed-checks).
 ✅ `cap-d9ci` [replays the shared clock](../notes/benchmarks/schedules-and-colony.md#6-shared-time-exit) with coupled planning, both topologies and `cwp-723z`.
-After `cap-d9ci`, `cwp-4tox` prompts Cooper to convene a working group to
-rescope Wave 2–4 (including `cwp-wgcm`/`cwp-xbdp`/`cwp-1kt5`/`cwp-la1v`)
-against real Wave 1.5 APIs and the 100k–120k core LOC soft ceiling.
+✅ `cwp-4tox` rescoped Wave 2 (`Base + 2A + 2B + 2C`) against shipped Wave 1.5 APIs and the 100k–120k core LOC ceiling, parking Wave 2D at `P3`.
 
 Noumenal `5c381da3` reduced mean miss by 12.1 cm in 2,000 trials but the
 95% interval for capture gain crossed zero. Reassess on four-tool evidence
