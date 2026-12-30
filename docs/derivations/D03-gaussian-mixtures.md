@@ -387,7 +387,7 @@ and smoothing revises both. `tests/test_regime_learning.py` checks the three
 targets against complete trajectory conditioning with the same sequence of
 pre-reading parameters, and isolates early merging with a frozen plant.
 A publication clock stores the folded statistics until their deadline.
-It leaves the original pair weights fixed. `tests/test_switched_options.py`
+It leaves the original pair weights fixed. `tests/test_switched_replay.py`
 compares that boundary with full switching paths and replays a serialized event tape.
 
 ## Scope & Executable Anchors

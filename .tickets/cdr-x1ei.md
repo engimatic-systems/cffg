@@ -1,7 +1,7 @@
 ---
 id: cdr-x1ei
 status: in_progress
-deps: [cw-q75k]
+deps: [cw-q75k, cw-dklw]
 links: [cff-gftu, cw-q75k]
 created: 2026-12-17T19:57:30Z
 type: feature
