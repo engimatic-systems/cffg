@@ -269,8 +269,14 @@ boundary moments use the execution dtype.
 For a `gaussian_switched_affine` planner, the declared regime selects both
 the boundary mixture and the gain through equality. The agent conditions the
 existing BP solve once per live regime before averaging command means with
-normalized evidence weights. A declared interval participates in every solve.
-The score has no general evidence bound. Each proposal reports its dispatch.
+the normalized [planning weights](../derivations/D05-hybrid-gfe-epistemics.md#d051c-one-context-across-a-planning-horizon).
+The same selector can index any number of subsequent conditional dynamics
+and a projected goal parent. A declared interval participates in every solve.
+Each `last_conditional_plans` entry links the regime, log prior, log weight,
+command and conditional `RunResult`. These transient results take one state
+per supported regime. Only the requested command and its decision metadata
+persist across restart. A failed solve leaves no partial list.
+There is no general evidence bound. Each proposal reports its dispatch.
 
 The filter uses the destination regime for the switched law. `control_port`
 supplies `x1` in physical command order. The actual value enters its centered

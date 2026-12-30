@@ -12,6 +12,7 @@ from cffg.core.gaussian_agent import regime_transition_owner
 from cffg.kernels.changing_learning import check_count_representation, informative_counts
 from cffg.kernels.ef import NEG
 from cffg.kernels.families import FAMILIES
+from cffg.vm.runtime_types import RunResult
 
 
 def _mix(weights, means, covs, dtype):
@@ -67,6 +68,23 @@ def _pair_posterior(log_weights, log_transition, costs):
 
 
 _device_posterior = jax.jit(_pair_posterior)
+
+
+@dataclass(frozen=True)
+class ConditionalPlan:
+    """One supported branch of a switched proposal before command averaging."""
+
+    regime: int
+    log_prior: float
+    log_weight: float
+    command: tuple[float, ...]
+    result: RunResult
+
+    @property
+    def contribution(self) -> float:
+        """Weight the conditional ledger including the cost of tilting this regime."""
+        tilt = self.log_weight - self.log_prior
+        return float(np.exp(self.log_weight) * (self.result.free_energies[-1] + tilt))
 
 
 class RegimeFilter:
@@ -154,19 +172,28 @@ class RegimeFilter:
 
     def propose(self, agent, data):
         """Retain each live gain until its own goal and action bounds have been scored."""
-        rows = []
+        rows, solves = [], []
         live = np.flatnonzero(np.isfinite(self.current.log_weights))
         for j in live:
             point = np.zeros(self.k, dtype=self.dtype)
             point[j] = 1.
-            row = agent._message_decision(data, {agent._p.regime.prior: {"statistic": point}})
+            row, solve = agent._message_decision(data, {agent._p.regime.prior: {"statistic": point}})
             rows.append(row)
+            solves.append(solve)
         energies = np.array([row.free_energy for row in rows])
         # Remove a common evidence cost before adding log odds.
         shift = energies.min()
         centered = self.current.log_weights[live] - (energies - shift)
         normalizer = logsumexp(centered)
-        command = np.exp(centered - normalizer) @ np.stack([row.command for row in rows])
+        logs = centered - normalizer
+        command = np.exp(logs) @ np.stack([row.command for row in rows])
+        if not (np.isfinite(logs).all() and np.isfinite(command).all() and np.isfinite(shift - normalizer)):
+            raise ValueError("conditional proposal loses finite support")
+        agent._last_conditional_plans = tuple(
+            ConditionalPlan(int(j), float(self.current.log_weights[j]), float(log_weight),
+                            tuple(map(float, row.command)), solve)
+            for j, log_weight, row, solve in zip(live, logs, rows, solves, strict=True)
+        )
         return replace(rows[0], command=command.astype(self.dtype), free_energy=float(shift - normalizer),
                        solver_dispatch=rows[0].solver_dispatch or agent._dispatch())
 

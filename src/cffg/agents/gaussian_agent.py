@@ -116,7 +116,7 @@ class _GaussianWindows(RollingAgent):
         self._solver = outer_solver
         self._alternatives = tuple(fallback_solvers)
         self._damp = float(damp)
-        self._last_plan_result = None
+        self._clear_plan()
         functions = {}
         for bundle in (plan, filt):
             factors = {"gaussian", "gaussian_linear", "gaussian_affine", "equality",
@@ -287,7 +287,7 @@ class _GaussianWindows(RollingAgent):
         elif baseline is not None:
             raise ValueError("a reset baseline requires named bindings")
         self._moments = self._initial
-        self._last_plan_result = None
+        self._clear_plan()
         if self._regime is not None:
             self._regime.current = self._regime.initial
         self.filter_energy = None
@@ -315,6 +315,15 @@ class _GaussianWindows(RollingAgent):
     @property
     def approximation(self):
         return None if self._regime is None else self._regime.approximation
+
+    def _clear_plan(self):
+        self._last_plan_result = None
+        self._last_conditional_plans = ()
+
+    @property
+    def last_conditional_plans(self):
+        """Switched solves from this proposal. A hold, restore or reset has none."""
+        return self._last_conditional_plans
 
     @property
     def last_plan_result(self):
@@ -463,17 +472,15 @@ class _GaussianWindows(RollingAgent):
         return int(np.argmax(q) if self._select == "map" else self._rng.choice(self._nu, p=q)), q
 
     def _new_decision(self, data):
-        self._last_plan_result = None
         if self.planner != "bp":
             return self._chain_decision(data)
         if self._regime is not None and self._regime.switched:
             return self._regime.propose(self, data)
-        return self._message_decision(data, {})
+        decision, self._last_plan_result = self._message_decision(data, {})
+        return decision
 
     def _message_decision(self, data, updates):
         result = self._run(self.plan, self._p, data, updates)
-        if not updates:
-            self._last_plan_result = result
         energy = result.free_energies[-1] if result.free_energies else np.nan
         if not np.isfinite(energy):
             diagnostic = FailureDiagnostic("nonfinite_objective", None, "ledger", result.iterations)
@@ -498,7 +505,7 @@ class _GaussianWindows(RollingAgent):
             raise InferenceError(replace(result, status=RunStatus.DIVERGED, failure=diagnostic))
         return RollingDecision(self.tick, command, float(energy), probabilities=q,
                                 planner="gfe" if self.plan.has_gfe else "bp",
-                                solver_dispatch=result.solver_dispatch or self._dispatch())
+                                solver_dispatch=result.solver_dispatch or self._dispatch()), result
 
     def _preview(self, preview):
         if not isinstance(preview, Mapping) or set(preview) != set(self._p.preview_ports):
@@ -511,6 +518,7 @@ class _GaussianWindows(RollingAgent):
         return key, data
 
     def _choose(self, key, data):
+        self._clear_plan()
         if self._bindings is not None:
             self.plan = self._planning_engine(self._progress)
         if not self.decision_due:

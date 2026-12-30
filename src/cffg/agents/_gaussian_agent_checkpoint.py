@@ -320,7 +320,7 @@ def restore(agent, path):
     if agent._regime is not None:
         agent._regime.current = region
     agent.filter_energy = meta.get("filter_energy")
-    agent._last_plan_result = None
+    agent._clear_plan()
     agent._moments, agent._applied, agent._pending = moments, applied, pending
     agent.learnables, agent._rng = learner, rng
     agent.plan, agent._progress, agent._last_progress = plan, progress, last_progress

@@ -75,7 +75,17 @@ ledger = agent.plan.fe_breakdown(state)
 sensors = agent.plan.hybrid_gfe_diagnostics(state)
 ```
 
-A pending decision keeps its command, objective and score across restart.
+For a switched plan, use `agent.last_conditional_plans` instead. Tie the
+same categorical prior to the boundary, dynamics and preference parent
+through equality. Inspect the signed cost of each supported context.
+
+```python
+branches = agent.last_conditional_plans
+ledgers = {b.regime: agent.plan.fe_breakdown(b.result.state) for b in branches}
+score = sum(b.contribution for b in branches)  # includes the regime KL
+```
+
+An executed hold has no new score. A pending decision keeps its command, objective and score across restart.
 The diagnostic state is ephemeral. Missing readings contribute no observation
 to the next posterior.
 
