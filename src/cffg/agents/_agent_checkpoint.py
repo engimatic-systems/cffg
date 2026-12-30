@@ -137,9 +137,7 @@ def checkpoint_agent(agent: RollingAgent, path: str | Path) -> None:
             tol=1e-10,
             run_options=_planning_run_options(agent),
         )
-    if agent._pending is not None:
-        data["rolling:proposal"] = _proposal_record(agent._pending)
-        data["rolling:digest"] = np.asarray(array_digest(data))
+    _seal_proposal(agent, data)
     data["checkpoint_fields"] = np.asarray(
         json.dumps(sorted((*data, "checkpoint_fields")))
     )
@@ -151,11 +149,7 @@ def checkpoint_agent(agent: RollingAgent, path: str | Path) -> None:
 
 def restore_agent(agent: RollingAgent, path: str | Path) -> None:
     """Stage and validate every component before mutating ``agent``."""
-    with np.load(path, allow_pickle=False) as archive:
-        archive_fields = list(archive.files)
-        if len(archive_fields) != len(set(archive_fields)):
-            raise KeyError("checkpoint contains duplicate array names")
-        data = {key: archive[key].copy() for key in archive_fields}
+    data = _read_snapshot(path)
     fields = set(data)
     version = (
         None
@@ -240,12 +234,7 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
     request = record = energy = None
     if agent._clock is not None:
         record = _checkpoint_json(data.get("rolling:cursor"), "rolling:cursor")
-        request = _checkpoint_json(data.get("rolling:request"), "rolling:request")
-        energy = _checkpoint_json(data.get("rolling:energy"), "rolling:energy")
-        if energy is not None and (type(energy) is not float or not np.isfinite(energy)):
-            raise ValueError("invalid rolling filter energy")
-        if request is not None and (type(request) is not int or not 0 <= request < agent.n_ctrl):
-            raise ValueError("invalid staged rolling request")
+        request, energy = _restore_feedback(agent, data)
     cursor = agent._restore_cursor(staged_tick, staged_episode_tick, record)
     if agent._named_feedback and (
         agent._progress.ticks != staged_episode_tick
@@ -263,15 +252,7 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
         agent._progress = agent._progress.restored(program["progress"], cursor=cursor)
     staged_rng = agent.rng.bit_generator.state
     if "rng_state" in fields:
-        rng_state = _checkpoint_json(data["rng_state"], "rng_state")
-        candidate_rng = np.random.default_rng()
-        try:
-            candidate_rng.bit_generator.state = rng_state
-        except (KeyError, OverflowError, TypeError, ValueError) as error:
-            raise ValueError(
-                "checkpoint field 'rng_state' is not a valid bit-generator state"
-            ) from error
-        staged_rng = candidate_rng.bit_generator.state
+        staged_rng = _restore_rng(data).bit_generator.state
     elif agent.select != "map":
         raise KeyError("legacy checkpoint has no RNG state for stochastic selection")
 
@@ -324,6 +305,44 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
     agent._last_filter_result = None
 
 
+def _read_snapshot(path):
+    with np.load(path, allow_pickle=False) as archive:
+        archive_fields = list(archive.files)
+        if len(archive_fields) != len(set(archive_fields)):
+            raise KeyError("checkpoint contains duplicate array names")
+        data = {key: archive[key].copy() for key in archive_fields}
+    return data
+
+
+def _restore_rng(data):
+    rng_state = _checkpoint_json(data["rng_state"], "rng_state")
+    candidate_rng = np.random.default_rng(0)
+    try:
+        candidate_rng.bit_generator.state = rng_state
+    except (KeyError, OverflowError, TypeError, ValueError) as error:
+        raise ValueError(
+            "checkpoint field 'rng_state' is not a valid bit-generator state"
+        ) from error
+    return candidate_rng
+
+
+def _restore_feedback(agent, data):
+    request = _checkpoint_json(data.get("rolling:request"), "rolling:request")
+    energy = _checkpoint_json(data.get("rolling:energy"), "rolling:energy")
+    if energy is not None and (type(energy) is not float or not np.isfinite(energy)):
+        raise ValueError("invalid rolling filter energy")
+    if request is not None and (type(request) is not int or not 0 <= request < agent.n_ctrl):
+        raise ValueError("invalid staged rolling request")
+    return request, energy
+
+
+def _seal_proposal(agent, data, *, always=False):
+    if agent._pending is not None:
+        data["rolling:proposal"] = _proposal_record(agent._pending)
+    if agent._pending is not None or always:
+        data["rolling:digest"] = np.asarray(array_digest(data))
+
+
 def _proposal_record(pending):
     d = pending.decision
     q = d.probabilities
@@ -336,7 +355,15 @@ def _proposal_record(pending):
     return np.asarray(json.dumps(record, allow_nan=False))
 
 
+def _check_digest(data):
+    payload = {k: v for k, v in data.items() if k not in ("rolling:digest", "checkpoint_fields")}
+    if _checkpoint_string(data["rolling:digest"], "rolling:digest") != array_digest(payload):
+        raise ValueError("incompatible pending proposal digest")
+
+
 def _restore_proposal(agent, data, cursor, request):
+    if "rolling:digest" in data or "rolling:proposal" in data:
+        _check_digest(data)
     held = not cursor.can_renew(agent._clock)
     if held and request is not None:
         expected = (agent._clock.gate.index(cursor.execution.applied) if agent._clock.gate
@@ -348,9 +375,6 @@ def _restore_proposal(agent, data, cursor, request):
         if request is None:
             return None
         return _Pending("", RollingDecision(cursor.tick, request, None, held=held, planner="legacy"))
-    payload = {k: v for k, v in data.items() if k not in ("rolling:digest", "checkpoint_fields")}
-    if _checkpoint_string(data["rolling:digest"], "rolling:digest") != array_digest(payload):
-        raise ValueError("incompatible pending proposal digest")
     p = _checkpoint_json(data["rolling:proposal"], "rolling:proposal")
     if not isinstance(p, dict) or set(p) != {
         "tick", "command", "energy", "planner", "held", "probabilities",

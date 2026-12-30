@@ -112,13 +112,23 @@ class RollingAgent(RollingLifecycle):
         horizon=None,
         plan_spec=None,
         filter_spec=None,
+        slow=None,
         **options,
     ):
         """Create a rolling agent from two (Template, point arrays) windows.
 
         AgentSpec declarations identify the decision and carried beliefs. A custom
         window can supply an equivalent declaration explicitly as plan_spec or filter_spec.
+        For a controlled D16 pair pass slow=(spec, parent, arrays), the fast
+        filter and a single-step conditional preference window as plan.
         """
+        if slow is not None:
+            from cffg.agents._period_windows import _PeriodWindows
+
+            if (horizon not in (None, 1) or
+                    any(v is not None for v in (bindings, goals, monitors, plan_spec, filter_spec))):
+                raise ValueError("two-rate bindings and horizon are declared by the level templates")
+            return _PeriodWindows(plan, filter, slow, **options)
         windows = []
         for pair, supplied in ((plan, plan_spec), (filter, filter_spec)):
             template, points = pair
@@ -151,6 +161,26 @@ class RollingAgent(RollingLifecycle):
             monitors=monitors,
             **options,
         )
+
+    @staticmethod
+    def _preview(preview):
+        if not isinstance(preview, Mapping) or preview:
+            raise ValueError("categorical windows have no preview ports")
+        return "", None
+
+    def _choose(self, key, data):
+        if not self.decision_due:
+            action = (self._clock.gate.index(self.cursor.execution.applied) if self._clock.gate
+                      else int(self.cursor.execution.primitive))
+            return _Pending(key, RollingDecision(self.tick, action, None, held=True))
+        q, energy, planner, goals = self._score()
+        action = (choose_map_action(q, self.rng) if self.select == "map"
+                  else int(self.rng.choice(self.n_ctrl, p=q / q.sum())))
+        decision = RollingDecision(
+            self.tick, int(action), energy, probabilities=q.copy(),
+            planner=planner,
+        )
+        return _Pending(key, decision, goals=goals)
 
 
 class _CategoricalWindows(RollingAgent):
@@ -430,17 +460,7 @@ class _CategoricalWindows(RollingAgent):
 
     # -- the perception-action cycle --------------------------------------
 
-    @staticmethod
-    def _preview(preview):
-        if not isinstance(preview, Mapping) or preview:
-            raise ValueError("categorical windows have no preview ports")
-        return "", None
-
-    def _choose(self, key, data):
-        if not self.decision_due:
-            action = (self._clock.gate.index(self.cursor.execution.applied) if self._clock.gate
-                      else int(self.cursor.execution.primitive))
-            return _Pending(key, RollingDecision(self.tick, action, None, held=True))
+    def _score(self):
         if self._goals is not None:
             layout = self._goals.layout(self._progress)
             if self._layout != layout:
@@ -467,13 +487,7 @@ class _CategoricalWindows(RollingAgent):
             raise InferenceError(result)
         goals = self.plan.goal_prior_updates(st) if self.goal_priors else None
         q = np.asarray(self.plan.marginals(st)[self._plan_spec.action])
-        action = (choose_map_action(q, self.rng) if self.select == "map"
-                  else int(self.rng.choice(self.n_ctrl, p=q / q.sum())))
-        decision = RollingDecision(
-            self.tick, int(action), float(result.free_energies[-1]), probabilities=q.copy(),
-            planner="gfe" if not run_options else "bp",
-        )
-        return _Pending(key, decision, goals=goals)
+        return q, float(result.free_energies[-1]), "gfe" if not run_options else "bp", goals
 
     def _engine_for_progress(self, progress, layout):
         template, points = self._goals.lower(progress, layout)

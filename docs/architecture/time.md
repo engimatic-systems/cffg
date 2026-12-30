@@ -61,7 +61,9 @@ must be used on capture. Reusing the old clamp would create a new likelihood.
 statistic or command. A positive interval with control requires the primitive
 that actually ran. For multiple transitions, bind each separately. A rolling
 agent starts with a decision and can be preempted between renewals. A hold
-spends no selection key. `Hierarchy` uses `Rate(thickness)` for slow boundaries.
+spends no selection key. The controlled two-rate filter uses `Rate(thickness)` for slow boundaries.
+`RollingAgent.forecast()` reads the joint after any rollover and predicts
+one primitive. It never advances the clock or earns transition credit.
 
 ### Holding an applied option
 

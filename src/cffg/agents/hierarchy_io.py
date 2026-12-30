@@ -120,7 +120,7 @@ def _counts(data, key, shape):
     return value.copy()
 
 
-def restore(runtime, data):
+def restore(runtime, data, *, rolling=False):
     versions = (1, 2) if runtime._clock is None else (3,)
     learning = runtime._state.learning
     if learning:
@@ -142,7 +142,8 @@ def restore(runtime, data):
     ticks, periods = _integer(data, "ticks"), _integer(data, "periods")
     cursor = (TickCursor(ticks, ticks) if runtime._clock is None else
               TickCursor.restore(runtime._clock, json.loads(str(data["cursor"]))))
-    if (cursor.tick, cursor.episode_tick, cursor.episode) != (ticks, ticks, 0):
+    if (cursor.tick != ticks or (not rolling and (cursor.episode_tick, cursor.episode) != (ticks, 0))
+            or (rolling and bool(cursor.episode_tick) != (cursor.execution is not None))):
         raise ValueError("hierarchy checkpoint has inconsistent cursor")
     if ticks // runtime.spec.thickness != periods:
         raise ValueError("hierarchy checkpoint has inconsistent child/parent clocks")
@@ -227,6 +228,8 @@ def save(runtime, path):
     levels = {"parent": (runtime.parent_template, runtime._arrays[0]), "child": (runtime.child_template, runtime._arrays[1])}
     if runtime._goals is not None:
         levels["goals"] = runtime._goals.template, runtime._goals.arrays
+    if runtime.preference is not None:
+        levels["planning"] = runtime.preference.template, runtime.preference.arrays
     members = {"hierarchy.json": runtime.spec.to_json().encode()}
     buffer = io.BytesIO()
     np.savez(buffer, **checkpoint(runtime))
@@ -235,7 +238,7 @@ def save(runtime, path):
         for name, (template, arrays) in levels.items():
             file = Path(tmp) / (name+".cffgz")
             learning = runtime._state.learning
-            learner = learning.levels[int(name == "child")] if learning and name != "goals" else None
+            learner = learning.levels[int(name == "child")] if learning and name in ("parent", "child") else None
             save_bundle(file, template, arrays, learnables=learner)
             members[file.name] = file.read_bytes()
     hashes = {k: sha256(v).hexdigest() for k,v in members.items()}
@@ -262,7 +265,7 @@ def load(cls, path):
     with zipfile.ZipFile(path) as archive:
         names = set(archive.namelist())
         required = {"manifest.json","hierarchy.json","parent.cffgz","child.cffgz","checkpoint.npz"}
-        if names - {"goals.cffgz"} != required or len(names) != len(archive.namelist()):
+        if names - {"goals.cffgz", "planning.cffgz"} != required or len(names) != len(archive.namelist()):
             raise ValueError("invalid hierarchy bundle member inventory")
         manifest = json.loads(archive.read("manifest.json"))
         if type(manifest.get("version")) is not int or manifest["version"] != 1:
@@ -274,7 +277,7 @@ def load(cls, path):
 
     def level(name):
         model = load_bundle(io.BytesIO(raw[name+".cffgz"]))
-        if name != "goals" and model.learnables:
+        if name in ("parent", "child") and model.learnables:
             for k, values in model.learnables.initial_params.items():
                 priors[k] = values["alpha"]
                 saved_counts[k] = model.learnables.params[k]["alpha"]
@@ -282,7 +285,8 @@ def load(cls, path):
 
     spec = HierarchySpec.from_json(raw["hierarchy.json"])
     runtime = cls(spec, *level("parent"), *level("child"), priors=priors,
-                  goal_window=level("goals") if "goals.cffgz" in raw else None)
+                  goal_window=level("goals") if "goals.cffgz" in raw else None,
+                  planning=level("planning") if "planning.cffgz" in raw else None)
     if runtime.artifact_hash != manifest["artifact"]:
         raise ValueError("hierarchy bundle declaration and tables differ from the manifest")
     with np.load(io.BytesIO(raw["checkpoint.npz"]), allow_pickle=False) as saved:

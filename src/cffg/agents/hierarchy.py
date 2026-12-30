@@ -95,21 +95,17 @@ def _count(value, name):
     return value
 
 
-class Hierarchy:
-    """Deterministic exact elimination on categorical slow and fast levels.
+class PeriodFilter:
+    """Certified D16 boundary updates on already-staged observations."""
 
-    step() is one observed environment event. preview() solves the same event
-    without changing any clocks, messages or statistics. Each nonempty budget
-    permits the one certified exact pass on its level. No samples are drawn.
-    """
-
-    def __init__(self, spec: HierarchySpec, parent, parent_arrays, child, child_arrays, *, goal_window=None, priors=None):
+    def __init__(self, spec: HierarchySpec, parent, parent_arrays, child, child_arrays, *,
+                 goal_window=None, priors=None, planning=None):
         self._lock = RLock()
         self.spec = spec
         self.parent_template, self.child_template = copy.deepcopy((parent, child))
         self._arrays = tuple({k: np.array(v, copy=True) for k, v in a.items()}
                              for a in (parent_arrays, child_arrays))
-        p, t, d, b, a, levels = compile_hierarchy(
+        p, t, d, b, a, levels, self.child_arena = compile_hierarchy(
             spec, self.parent_template, self._arrays[0], self.child_template, self._arrays[1], priors or {})
         self._clock = self.child_template.clock
         self._period = Rate(spec.thickness)
@@ -145,24 +141,21 @@ class Hierarchy:
             from cffg.agents.hierarchy_goals import GoalWindow
             self._goals = GoalWindow(*goal_window)
             h.update(self._goals.identity.encode())
+        self.preference = None
+        if planning is not None:
+            from cffg.agents.hierarchy_goals import ConditionalPreference
+            self.preference = ConditionalPreference(*planning, regimes=p.size, emission=self._emission)
+            h.update(self.preference.identity.encode())
         self.artifact_hash = h.hexdigest()
 
-    @classmethod
-    def from_tables(cls, parent_prior, parent_transition, child_prior, child_transition, emission, *,
-                    thickness, goal_window=None, clock=None, priors=None, credit_lag=1):
-        """T[next,old], B[regime,(primitive),next,old], A[observed,next].
-
-        Optional Dirichlet priors keyed by T, B and A have the same shapes
-        and means as their tables. A controlled child uses a reading clock.
-        """
-        priors = dict(priors or {})
-        model = canonical_model(parent_prior, parent_transition, child_prior, child_transition, emission,
-                                thickness, learn=priors, credit_lag=credit_lag, clock=clock)
-        if "B" in priors and np.ndim(child_transition) == 4:
-            if np.shape(priors["B"]) != np.shape(child_transition):
-                raise ValueError("controlled prior shape must match the child transition")
-            priors["B"] = np.reshape(priors["B"], model[-1]["B"].shape)
-        return cls(*model, goal_window=goal_window, priors=priors)
+    def forecast(self):
+        """Evaluate each candidate with the period's frozen conditional kernels."""
+        with self._lock:
+            if self.preference is None:
+                raise ValueError("no conditional preference window declared")
+            state = self._state
+            _, b, a = self._kernels
+            return self.preference.evaluate(state.prior, state.cavity, state.frontier, b, a)
 
     @property
     def concentrations(self):
@@ -220,40 +213,24 @@ class Hierarchy:
         mass = weights[:, None] + np.asarray(state.frontier)
         return np.exp(mass - np.logaddexp.reduce(mass, axis=None))
 
-    def preview(self, observation=None, *, events=None, execution=None, child_budget=1, parent_budget=1, coupled_budget=1):
-        with self._lock:
-            return self._run(observation, events, execution, child_budget, parent_budget, coupled_budget, commit=False)
-
-    def step(self, observation=None, *, events=None, execution=None, child_budget=1, parent_budget=1, coupled_budget=1):
-        with self._lock:
-            return self._run(observation, events, execution, child_budget, parent_budget, coupled_budget, commit=True)
-
-    def _run(self, observation, events, execution, child_budget, parent_budget, coupled_budget, *, commit):
-        phases = Phases()
-        action = 0
-        if self._clock is None:
-            if events is not None or execution is not None:
-                raise ValueError("events need a child clock")
-            cursor = self.cursor.advance()
-        else:
-            if events is None or observation is not None:
-                raise ValueError("clocked hierarchy requires events")
-            delivery = self.cursor.stage(self._clock, events, execution=execution)
-            phases = delivery.phases
-            if delivery.retry:
-                return None
-            cursor = delivery.cursor
-            observation = delivery.writes.get(next(s.port for s in self._clock.sources if s.port))
-            if self._clock.action_port:
-                action = _count(execution.primitive, "applied primitive")
-                if action >= self._actions:
-                    raise ValueError("applied primitive outside the declared DATA cardinality")
+    def inputs(self, action, observation):
+        action = _count(action, "applied primitive")
+        if action >= self._actions:
+            raise ValueError("applied primitive outside the declared DATA cardinality")
         if observation is None:
             code = -1
         else:
             code = _count(observation, "child observation")
             if code >= self._emission.shape[0]:
                 raise ValueError("child observation outside the declared DATA cardinality")
+        return action, code
+
+    def condition(self, cursor, phases, inputs, *, complete, commit=True,
+                  child_budget=1, parent_budget=1, coupled_budget=1):
+        """Apply the fast kernel, certify the joint, then optionally roll the regime."""
+        if cursor.tick != self.child_ticks + 1:
+            raise ValueError("the conditional update requires one staged transition")
+        action, code = inputs
         cb, pb, outer = (_count(b, label) for b, label in
                          ((child_budget, "child budget"), (parent_budget, "parent budget"), (coupled_budget, "coupled budget")))
         ok, budget, diverged, infeasible = (RunStatus.CONVERGED, RunStatus.BUDGET_EXHAUSTED,
@@ -301,7 +278,6 @@ class Hierarchy:
             return HierarchyResult(diverged, ok, ok, ledger=ledger, residual=math.nan)
         if energy_residual > 128 * eps * energy_scale or prob_residual > 128 * eps:
             return HierarchyResult(diverged, ok, ok, ledger=ledger, residual=residual)
-        complete = self._period.due(cursor.tick)
         credit = ()
         if commit:
             learning = state.learning
@@ -340,6 +316,61 @@ class Hierarchy:
         """Roll one staged goal posterior. The environment and regime clocks continue."""
         with self._lock:
             return self._goals is not None and self._goals.finish()
+
+
+class Hierarchy(PeriodFilter):
+    """Exact D16 reference for the two-clock categorical schedule.
+
+    step() consumes one event. preview() solves it without publication.
+    Each nonempty budget permits one exact pass on the corresponding level.
+    """
+
+    @classmethod
+    def from_tables(cls, parent_prior, parent_transition, child_prior, child_transition, emission, *,
+                    thickness, goal_window=None, clock=None, priors=None, credit_lag=1, preference=None):
+        """T[next,old], B[regime,(primitive),next,old], A[observed,next].
+
+        Optional Dirichlet priors keyed by T, B and A have the same shapes
+        and means as their tables. A controlled child uses a reading clock.
+        """
+        priors = dict(priors or {})
+        model = canonical_model(parent_prior, parent_transition, child_prior, child_transition, emission,
+                                thickness, learn=priors, credit_lag=credit_lag, clock=clock)
+        planning = None
+        if preference is not None:
+            from cffg.agents.hierarchy_model import preference_window
+            planning = preference_window(emission, *preference)
+        return cls(*model, goal_window=goal_window, priors=priors, planning=planning)
+
+    def preview(self, observation=None, *, events=None, execution=None, child_budget=1, parent_budget=1, coupled_budget=1):
+        with self._lock:
+            return self._run(observation, events, execution, child_budget, parent_budget, coupled_budget, commit=False)
+
+    def step(self, observation=None, *, events=None, execution=None, child_budget=1, parent_budget=1, coupled_budget=1):
+        with self._lock:
+            return self._run(observation, events, execution, child_budget, parent_budget, coupled_budget, commit=True)
+
+    def _run(self, observation, events, execution, child_budget, parent_budget, coupled_budget, *, commit):
+        phases = Phases()
+        action = 0
+        if self._clock is None:
+            if events is not None or execution is not None:
+                raise ValueError("events need a child clock")
+            cursor = self.cursor.advance()
+        else:
+            if events is None or observation is not None:
+                raise ValueError("clocked hierarchy requires events")
+            delivery = self.cursor.stage(self._clock, events, execution=execution)
+            phases = delivery.phases
+            if delivery.retry:
+                return None
+            cursor = delivery.cursor
+            observation = delivery.writes.get(next(s.port for s in self._clock.sources if s.port))
+            if self._clock.action_port:
+                action = execution.primitive
+        return self.condition(cursor, phases, self.inputs(action, observation), complete=self._period.due(cursor.tick),
+                              commit=commit, child_budget=child_budget, parent_budget=parent_budget,
+                              coupled_budget=coupled_budget)
 
     def checkpoint(self):
         """Return independent arrays suitable for np.savez and pickle-free restoration."""

@@ -201,6 +201,31 @@ active period tables and exact `Learnables` state under a joint digest.
 The [D16 cutoff rule](../derivations/D16-two-timescale-filtering.md#6-realized-learning)
 specifies the projection and its limits.
 
+#### Controlled planning on a scheduled pair
+
+Use `canonical_model` and `preference_window` in `cffg.agents.hierarchy_model`.
+For a controlled fast level, the default clock fires the fast filter on every
+tick before any due slow rollover. Fast feedback is consumed once.
+
+```python
+levels = canonical_model(p, T, d, B, A, thickness, learn=priors, credit_lag=lag)
+agent = RollingAgent.from_templates(
+    slow=levels[:3], filter=levels[3:], plan=preference_window(A, C, E), priors=priors,
+)
+forecast = agent.forecast().require_converged()
+decision = agent.propose()
+joint = agent.observe(applied, events=readings)
+```
+
+The matrices are `C[outcome,parent]` and `E[parent,regime]`. The
+[conditional forecast](../derivations/D16-two-timescale-filtering.md#7-one-step-conditional-planning)
+uses a uniform action prior and a single future primitive. It returns signed
+terms per regime and command. The predictive regime distribution may differ
+by command. Only `observe` changes the physical joint and earned credit.
+`last_filter_result` contains the realized ledger before any rollover.
+`current_joint` includes that rollover. `checkpoint` and `restore` cover the
+pending proposal, selection state, clock, active tables and pending credit.
+
 ### Repository-only AXIOM checkpoint compatibility
 
 [AxiomAgent](../../tools/axiom/axiom_models/axiom_agent.py) manages observed object-slot scenes, tick/key-token-validated pending actions,
