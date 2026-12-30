@@ -236,7 +236,7 @@ EPIC_FILES = {
         "test_swkf_reference.py",
         "test_hybrid_engine.py",
         "test_hybrid_readouts.py",
-        "test_switching_kf.py",
+        "test_switching_kf.py", "test_separator.py",
     ],
     "R1 · Hybrid epistemics": [
         "test_hybrid_epistemics.py",

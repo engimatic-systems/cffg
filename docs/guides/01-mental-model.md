@@ -110,6 +110,23 @@ gains = engine.eig(state, query_edge="zm1", data_ports=["obs1"])
 
 ---
 
+### Conditioning a hybrid model
+
+A discrete label can feed several Gaussian factors through equality.
+Call `engine.separator_cost()` to see the equality classes and their joint size.
+For an ordinary sum-product model with Gaussian trees after conditioning, ask for exact evidence explicitly.
+
+```python
+result = engine.condition_discrete(state, max_assignments=64)
+if result.status.value == "converged":
+    print(result.free_energy, result.discrete_marginals, result.gaussian_marginals)
+else:
+    print(result.status, result.cost.assignments, result.reason)
+```
+
+`result.assignments` follows `result.cost.axes`. A zero-mass row has log weight $-\infty$ and no conditional.
+The [signed ledger](../derivations/D03-gaussian-mixtures.md#d037-bounded-discrete-conditioning) describes the joint evidence, while `engine.bfe(state)` continues to describe the original messages.
+
 ## Compose Fragments, Compact Plates & Safe Edits
 
 ![Plated sensor bank](../assets/plated-sensors.svg)

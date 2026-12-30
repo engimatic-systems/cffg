@@ -5,7 +5,7 @@
 | Field | Summary |
 | :--- | :--- |
 | **Target Factor / Solver** | `gaussian_mixture_linear(out, in, selector)` ($f_s(y \mid x) = \mathcal{N}(y; A_s x + b_s, V_s)$), `gaussian_mixture` prior, and hybrid affine goal-planning solvers (`Engine.plan_hybrid`). |
-| **Approximation / Exactness** | Exact discrete selector evidence; moment-matched Gaussian collapse on continuous edges; exact path pullback (`D03.4`) and structured $w$-clique variational families (`D03.5`–`D03.6`) for shared-dynamics planning. |
+| **Approximation / Exactness** | Ordinary BP moment-matches continuous mixtures. Shared dynamics admit exact path pullback (`D03.4`) and variational clique planning (`D03.5`–`D03.6`). Explicit bounded conditioning (`D03.7`) is exact on proper conditional forests. |
 | **Bound Direction** | Ordinary moment collapse has no general evidence bound. Shared-dynamics clique VFE bounds $-\log p(y)$ above by the global variational KL identity (D03.5–D03.6). |
 | **Code & Test Anchors** | `src/cffg/kernels/mixture_evidence.py`, `tests/test_mixg.py`, `tests/test_mixture_collapse.py`, `tests/test_mixture_evidence.py`, `tests/test_mixture_rank.py`, `tests/test_switching_kf.py`, `tests/test_hybrid_planning.py`, `tests/test_hybrid_goal_planning.py`, `tests/test_hybrid_goal_paired.py` |
 
@@ -208,6 +208,44 @@ $$F(q) = \mathbb{E}_q\!\left[-\log p(y \mid u) + \sum_{t=1}^T \log \frac{K_t(u_t
   $$\sum_k K_{t+1}(k \mid j)\!\left[V_{t+1,k}(D_t z + d_k) + \log \frac{K_{t+1}(k \mid j)}{\pi_{t+1}(k)}\right]$$
   Because $J_t$ is shared across histories, prefix covariance cancels in row normalization, giving the exact row best response $K_t(k \mid j) \propto \pi_t(k)\exp[-V_{tk}(\mu_j + d_k)]$ where $\mu_j = \mathbb{E}[D_{t-1} z_{t-1} \mid u_{t-1} = j]$ ($\mu = 0$ at $t = 1$).
 - **Delayed-coordination gap & width-$w$ cliques:** In a 3-step coordinate-swapping plant where observations induce $p(s_1, s_2, s_3 \mid y) \propto \exp(-\beta s_1 s_3)$ with $s_t \in \{\pm 1\}$ and $\beta = 9/11 < 1$, adjacent pairs are independent while endpoints oppose with probability $1/(1 + e^{-2\beta}) \approx 0.83704$. By Pinsker's inequality ($\sum_{i \in \{1,3\}} \frac{1}{2}m_i^2 + \beta m_1 m_3 \ge 0$ for $\beta < 1$), *every* first-order Markov approximation collapses to uniform ($0.5$ opposition, unavoidable gap $\log\cosh\beta \approx 0.30292$ nats). Generalizing the row index to a suffix $h$ of length $w - 1$ ($h' = \mathrm{suffix}_{w-1}(h, k)$, entropy $\sum_h q(h) H(K_t(\cdot \mid h))$) scales as $O(T K^w)$ and closes the 3-step swap gap completely at $w = 3$ ($0.8370395293$).
+
+### D03.7 Bounded discrete conditioning
+
+Let $s$ index the Cartesian product of discrete equality classes, including any
+other discrete variables. Its size is $\prod_j K_j$, independent of the number
+of legs carrying each cause. Charge each discrete factor once and apply hard
+evidence to obtain $p_s$. Exclude exact zeros before any Gaussian solve.
+
+With $s$ fixed, every mixture selects one Gaussian row. For ordinary affine
+forests with proper conditional beliefs, the two-pass owner totals sum to
+$F_s=-\log Z_s$. At fixed observed coordinates the density remains in the
+factor potential and the coordinate contributes no entropy. Normalizing in
+log space gives $q_s=p_s Z_s/\sum_t p_t Z_t$, hence
+
+$$
+-\log\sum_s p_s Z_s =
+\sum_{s:q_s>0} q_s\big[F_s-\log p_s+\log q_s\big].
+$$
+
+For a normalized prior the last two terms give $\mathrm{KL}(q\|p)$.
+For unnormalized potentials the identity still holds, including their scale.
+The signed account averages the conditional factor and edge rows, adds the
+discrete factor costs and charges $\sum q_s \log q_s$ **once**. Independent
+marginal entropies would discard dependence between causes.
+
+For each wire, $\bar m=\sum_s q_s m_s$ and
+$\bar V=\sum_s q_s[V_s+(m_s-\bar m)(m_s-\bar m)^T]$.
+The result retains the joint node statistics in each conditional, including
+$E_s[yx^T]$. An absent measurement integrates out. A point observation
+contributes its density and has zero posterior covariance.
+
+`Engine.condition_discrete` in `vm/separator.py` targets this partition
+function. Ordinary mixture BP can instead converge to a projected fixed point.
+A cap refusal occurs before enumerating rows. Empty discrete support gives
+infinite free energy. An unsupported topology or a failed conditional
+certificate yields no posterior. P-substituted planning and history reduction
+have distinct objectives. See `tests/test_separator.py` for independent
+integration, switching-model and signed-account checks.
 
 ## Scope & Executable Anchors
 

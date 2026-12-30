@@ -331,6 +331,24 @@ class Engine:
         return plan(self, state, action_edges, mode, max_paths, max_sweeps,
                     clique_width, n_iters, tol, allow_budget_fallback, run_options)
 
+    @cached_property
+    def _separator(self):
+        from cffg.vm.separator import SeparatorPlan
+
+        return SeparatorPlan(getattr(self, "_ledger", None))
+
+    def separator_cost(self):
+        """Count discrete assignments after identifying equality legs, before allocating rows."""
+        return self._separator.cost
+
+    def condition_discrete(self, state: State, *, max_assignments: int):
+        """Compute exact sum-product evidence and moments on conditional Gaussian forests.
+
+        The explicit cap applies to the full product, including zero masses.
+        No messages are replaced and no approximate solver is substituted.
+        """
+        return self._separator.condition(state, max_assignments)
+
     def plan_hybrid(
         self, state: State, *, mode: Literal["auto", "paired", "exact"] = "auto",
         max_paths: int | None = None,

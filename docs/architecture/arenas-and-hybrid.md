@@ -106,6 +106,19 @@ on either side of $-\log p(y)$ (`tests/test_mixg.py`, `tests/test_mixture_rank.p
   `Engine.gaussian_mixture_predictives` reads the factor-to-`out` cavity; both return
   `proper=False` with shape-preserving `NaN`s when unnormalized.
 
+### Exact conditional forests
+
+`Engine.separator_cost()` groups categorical equality legs before counting.
+`Engine.condition_discrete(state, max_assignments=...)` reads active potentials,
+clamps and DATA through the assignment ledger, independent of the current BP iterate.
+`vm/separator.py` selects mixture parameters at the supported joint labels and
+reuses a single derived two-pass program, vectorized over those labels.
+
+The derived arena preserves Gaussian addresses, tap rows and factor names.
+It has no serialized state. Conditioning does not change the schedule or
+allocation of a normal `run`. The [joint account](../derivations/D03-gaussian-mixtures.md#d037-bounded-discrete-conditioning)
+keeps conditional cross moments, signed owners, and one discrete entropy.
+
 ### Hybrid Chain Goal Planning (`Engine.plan`, `Engine.plan_hybrid`, [D3](../derivations/D03-gaussian-mixtures.md))
 
 `Engine.plan(state, action_edges=...)` and `RollingAgent` selector windows share live

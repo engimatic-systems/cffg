@@ -1,6 +1,6 @@
 ---
 id: cwp-b6s3
-status: open
+status: in_progress
 deps: []
 links: [cap-hn8q]
 created: 2026-12-24T18:47:21Z
@@ -61,3 +61,15 @@ same mechanism for any bounded separator that leaves proper Gaussian trees.
 **2026-12-24T18:47:31Z**
 
 Why implement this now? At bc4868af, on the four-step cwp-029k graph with y=1.85, Engine.plan_hybrid rejects the equality selector in auto and exact modes in f32 and f64. Verified directly against Aelfrice probes/shared_regime.py and hybrid_goal_chain._priors. High confidence for this admission gap. The exact model corrects ordinary evidence. It does not make a substituted preference an observation.
+
+**2026-12-30T15:50:21Z**
+
+Pre-code design check — Derived component coordinate and Runtime numerical or status invariant. Expose the preflight product of equality-identified discrete domains and one explicit bounded sum-product operation. Use the live discrete assignment ledger, lower each mixture group to native Gaussian rows, and batch one existing two-pass forest over supported assignments. Preserve DATA, clamps and active parameter addresses, recombine conditional signed rows plus one joint negative entropy in host log space. No scenario wrapper, silent projection, new persisted state or change to unrelated runs. Verify exact and independent elimination, automatic/flood comparison, JAX/vmap, changed bindings, both precisions, singular maps, zeros, missing inputs, invalid conditionals, 10× steps, exponential rejection before materialization and bundle restoration.
+
+**2026-12-30T15:50:21Z**
+
+What is the scalar oracle? Independent quadrature and the damped Engine probe confirm P(s=1|y=1.85)=0.266726618619 vs 0.465420127 projected, exact F=4.29161874110. At that observation E[x4]=2.2366172063 and E[x3 x4]=4.5918457486. Use one joint entropy and count both the Gaussian and discrete owners. High confidence from the closed-form conditional and independent integration of x3, D12, tests/test_switching_kf.py and tests/test_gaussian_tap_oracle.py.
+
+**2026-12-30T15:50:21Z**
+
+Which existing execution path suffices? The arena audit identified Gaussian slots independent of discrete slots, registered parameter paths, GaussianTapRole on observed mixtures, the fused exact unit and the same energy owner unpacker. Enforce tree admission and structural residuals on the derived Gaussian program. Direct equality taps incident to a hybrid factor need separate handling from noisy interior sensors. High confidence from compiler/compiled.py, vm/exact_strategy.py and vm/readouts/gaussian.py.
