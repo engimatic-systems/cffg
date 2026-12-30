@@ -5,9 +5,9 @@ deps: [cff-7i74]
 links: []
 created: 2026-12-23T20:50:50Z
 type: feature
-priority: 2
+priority: 3
 assignee: coopwilliams
-tags: [time, wave2]
+tags: [time, wave2, parked]
 ---
 # Infer unobserved option endings without turning a probability into an event
 

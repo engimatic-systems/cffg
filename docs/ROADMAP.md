@@ -91,10 +91,12 @@ carry (`cap-zgem`) and planning and learning (`cap-a5vd`). Require both.
 
 ## Wave 2 — Build, diagnose and revise a model
 
-Stacked atop Wave 1.5 (`cwp-4tox` → `cap-sflr`), core Wave 2 delivers two
+Stacked atop Wave 1.5 (`cwp-4tox` → `cap-sflr`), Wave 2 delivers two
 independent exits (`cwp-8nyk` workbench/edits/scoring + `cwp-vsda` hybrid
-switched control), followed by optional multi-parent/matching (2C) and
-time/segmentation (2D) tracks (keeping independent `tk` roots unblocked):
+switched control) plus Wave 2C (matching, learned-sensor lowering, and
+multi-parent GFE), keeping independent `tk` roots unblocked. Wave 2D
+(`cwp-{9w2u,7sud,wgcm,xbdp}`) is parked `P3` per Cooper (`cap-a2pw` and
+`cwp-v9kp` stay runnable separately as test-only leaves):
 
 | Work | Start or dependency | Proof |
 |---|---|---|
@@ -103,8 +105,8 @@ time/segmentation (2D) tracks (keeping independent `tk` roots unblocked):
 | **2A:** Predict `cwp-wdcz` & edit `cff-m3xj` (3 atomic PRs) → **`cwp-8nyk`** | Independent roots + `cff-464o` | Pre-update NLL, fixed-count `+log(4/3)` BMR, `FactorAxisMap` edits, `Δη` migration, clean-process replay |
 | **2B:** Switched control `cff-831g` (P1), separator `cwp-b6s3` (P1), MI `cdr-d5zu` (P1) | Independent roots (`cwp-b6s3` absorbs `cwp-029k`) | Mode-specific control gains, shared discrete cause across continuous steps, enclosed 2-mode shared-cov MI |
 | **2B:** Hybrid sensing `cwp-h6o0`, learning `cwp-f4cu`, interior `cff-toie` → `cwp-rvqi` → **`cwp-vsda`** | Unified `RollingAgent` (`cwp-723z`) | Probe through rolling window, joint transition+MNIW learning, live-goal hybrid two-rate control |
-| **2C (optional):** Matching `cdr-x1ei` (P1), sensors `cwp-dd3u`, multi-parent `cpi-l6nv` → `cff-dft8`, `cwp-0t4k`, `cff-6hy0` | Ready (`cff-dft8` after `cff-toie`+`cpi-l6nv`) | Narrow-frontier `alldifferent`, learned-sensor lowering, multi-parent GFE, box threshold, LG-tree EIG |
-| **2D (optional after 2A+2B):** `cap-a2pw` (0-LOC test), `cwp-v9kp` (D25), `cwp-9w2u`, `cwp-7sud` → `cwp-wgcm`, `cwp-xbdp` | Ready (pending Cooper morning call: run vs. park `P3`) | Large-coprime clocks, D25 algebra, bounded late-packet replay, inferred endings/segmentation, resident contextual schedule |
+| **2C:** Matching `cdr-x1ei` (P1), sensors `cwp-dd3u`, multi-parent `cpi-l6nv` → `cff-dft8`, `cwp-0t4k`, `cff-6hy0` | Ready (`cff-dft8` after `cff-toie`+`cpi-l6nv`) | Narrow-frontier `alldifferent`, learned-sensor lowering, multi-parent GFE, box threshold, LG-tree EIG |
+| **Test-only leaves:** `cap-a2pw` (0-LOC clocks), `cwp-v9kp` (D25 algebra) | Ready (non-blocking; `cwp-{9w2u,7sud,wgcm,xbdp}` parked `P3`) | Large-coprime non-LCM clocks and executable D25 region accounting identities |
 
 ## Wave 3 — Choose an experiment and infer another agent’s beliefs
 
@@ -133,14 +135,17 @@ Targeted capability and certificate extensions grounded in the December 2026 mat
 
 ## Scope Firewall: CFFG, Aelfrice & FGBench
 
-Three repositories keep math, relaxed agent exploration, and neutral refereeing
-apart. Hold CFFG to a standalone test: a modeler can reconstruct any `.cffgz`
-model and explain a decision without Aelfrice or FGBench.
+Three repositories separate the **Research Workbench** (`CFFG`), the **Tool
+layer** (`CFFG + Aelfrice`), and the **Neutral Referee** (`FGBench`); a later
+post-trained **Harness** repo consumes both. Hold CFFG to a standalone test: a
+modeler can reconstruct any `.cffgz` model and explain a decision without
+Aelfrice or FGBench. Tickets may cite motivating benchmarks, but single-domain
+math/APIs are a Red Flag (`AGENTS.md`).
 
-| CFFG owns (strict math) | Aelfrice owns (relaxed symbiont) | FGBench owns (neutral referee) |
+| CFFG owns (Research Workbench) | Aelfrice owns (Tool · `wind-up \| symbiont \| both`) | FGBench owns (Neutral Referee) |
 |---|---|---|
-| Factor-graph IR, sparse/hybrid rules, `cffg.goals`, generic structural edits & conjugate BMR | Optional horizontal affordances, discovered patterns, symbolic DSLs (`aw-il1i`), non-FE evaluators (`aw-78wq`, `aw-ne2m`) | Environments, challenges, literal per-environment adapters, diagnostic `probes/`, immutable run records (`FGB-3xsp`) |
-| Compiled execution, batching, invalidation, logical clocks, checkpoints & single-rule math tests | FSL/RGM proposers & LLM `.cffgz` edit-repair loops (`aw-1vj9`), delayed advice (`ael-wn37`), open-ended discovery (`aw-c8fw`) | Four-tool + `BOZO` comparisons (`FGB-o78m`), Rover → `CausalLatch-SL` → NetHack → Transfer milestones, `comparison-hold` |
+| Domain-agnostic factor-graph IR, sparse/hybrid rules, `cffg.goals`, generic structural edits & conjugate BMR | Composable **Templates** (`ael-9l16`) & **Scaffolds** (`aw-1vj9`, `aw-il1i`, `ael-wn37`; parked `aw-78wq`, `aw-ne2m`) | Environments, challenges, literal per-environment adapters, diagnostic `probes/`, immutable run records (`FGB-3xsp`) |
+| Compiled execution, batching, invalidation, logical clocks, checkpoints & single-rule math tests | Benchmark-forged **Scions** (triaging missing CFFG primitives) & searchable **Tomes** / antipatterns (`aw-c8fw`) | Four-tool + `BOZO` comparisons (`FGB-o78m`), `wind-up` vs. `symbiont` controls, Rover → `CausalLatch-SL` → NetHack → Transfer, `comparison-hold` |
 
 Literal adapters in FGBench bind observations, route declared outputs, apply
 commands, and record results—never fusing beliefs, ranking actions, updating
@@ -156,7 +161,7 @@ Every scored FGBench experiment compares `cffg-raw` (and optional packaged
 pre-registered `BOZO` rationale may skip an obviously uninformative rival
 unilaterally; milestone and transfer skips require Cooper sign-off. A miss,
 invalid or uncertain result pauses `CFFG` and `FGBench` under `comparison-hold`
-until Cooper gives direction (unscored horizontal prototyping in relaxed
+until Cooper gives direction (unscored horizontal prototyping in
 `Aelfrice` stays unblocked). After bootstrap and before work, stages or landing
 check the coordinator's `D=$HOME/.local/state/cffg-comparisons` (`cffg` and
 `fgbench` queues per `AGENTS.md`). Check fixed math references locally; task
@@ -199,7 +204,7 @@ performance experiment under the four-tool rule, including synthetic tasks.
 
 | Ticket | Scope | Status |
 |---|---|---|
-| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cwp-8nyk` and `cff-831g` |
+| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | Deferred pending DevOps setup (always pins first stable writer at release) |
 | `cwp-e76h` | Freeze `Hierarchy` as compact D16 oracle and retire duplicated two-rate agent plumbing | ✅ Scheduled replay, one episode owner and shared checkpoint validation |
 | `cmw34-mxyy` | Studio support for exact interval observations (`interval_*`) and resource profiling views | 🚧 Ready |
 | `cff-26gs` | Bring cold-cache first-run `tools/dashboard.py --run-suite` wall time under 600 seconds | 🚧 Ready |
@@ -226,7 +231,6 @@ performance experiment under the four-tool rule, including synthetic tasks.
 | **Cross-window ambiguous deadline carry** | Keep named refusal and recovery guide; revisit when an agent must act across window boundaries under ambiguous count progress. |
 | **Live interactive Studio episode stepping** | Keep safe structural edits, resource sizing, and one-shot planners; revisit if checkpoint diagnosis needs interactive tick stepping. |
 | **Unrestricted asynchronous callbacks** | Aelfrice may coordinate external workers. CFFG qualifies logical time and deterministic replay through `cap-d9ci` and `cap-a2pw`. |
-| **Automatic structure proposal invention (`0.5`)** | Pure conjugate BMR scoring (`0.3`) is folded into `cff-m3xj` alongside `cwp-wdcz` prequential scoring; FSL/RGM/LLM proposal loops and open-ended discovery live downstream in relaxed Aelfrice (`aw-1vj9`, `aw-c8fw`). |
+| **Automatic structure proposal invention (`0.5`)** | Pure conjugate BMR scoring (`0.3`) is folded into `cff-m3xj` alongside `cwp-wdcz` prequential scoring; FSL/RGM/LLM proposal Scaffolds (`aw-1vj9`) and Scion/Tome discovery (`aw-c8fw`) live downstream in Aelfrice. |
 | **Subexponential signed `#SAT` / weighted 3-CNF** | Impractical constants and exact-arithmetic signed cancellation requirements (`arXiv:2611.00517`); use small-separator elimination for discrete boundary checks. |
-| **Speculative zero-dependent leaves (`cdr-{9z9j,filg,or4y,091t,k4ny}`, `cwp-{uv2x,7fyc,cqpw}`, `chgr-{jy7r,vm5m}`, `cff-1710`)** | Parked (`P3`) until a real model hits a witness, path-cap pressure, or settled upstream host APIs. |
-| **Simglucose continual controller (`cff-21ta`, `cff-cr8s`, `cff-t2g3`)** | Parked pending Cooper (`docs/todo-notes/glucose-cffg-agent.md`). Apply the four-tool rule if reopened. |
+| **Wave 2D time/segmentation (`cwp-{9w2u,7sud,wgcm,xbdp}`) & speculative leaves (`cdr-{9z9j,filg,or4y,091t,k4ny}`, `cwp-{uv2x,7fyc,cqpw}`, `chgr-{jy7r,vm5m}`, `cff-1710`)** | Parked (`P3`) per Cooper (`cwp-4tox`) until a real benchmark hits a witness, path-cap pressure, or settled upstream host APIs (`cap-a2pw` and `cwp-v9kp` stay runnable separately as test-only leaves; Simglucose relocated to FGBench `FGB-vu0t` / Aelfrice `ael-d60q`). |

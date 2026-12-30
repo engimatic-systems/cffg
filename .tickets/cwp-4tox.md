@@ -1,6 +1,6 @@
 ---
 id: cwp-4tox
-status: in_progress
+status: closed
 deps: [cap-d9ci]
 links: [cap-wy3h, cwp-8nyk]
 created: 2026-12-26T07:57:06Z
@@ -75,3 +75,12 @@ Open Wave 2 dependency graph (`prerequisite --> dependent`, `*` ready in `tk`, k
       2B2  (4):  cwp-h6o0 --> cff-toie --> cwp-rvqi --> cwp-vsda
       2C  (opt): [*] cdr-x1ei, [*] cwp-dd3u, [*] cpi-l6nv --> [ ] cff-dft8, [*] cwp-0t4k, [*] cff-6hy0
       2D  (opt): [*] cap-a2pw (0-LOC test), [*] cwp-v9kp (D25), [*] cwp-9w2u, [*] cwp-7sud --> [ ] cwp-wgcm, [*] cwp-xbdp
+
+**2026-12-30T06:40:00Z**
+
+Closed on Cooper's explicit sign-off (`post-fork-transcript-2026-12-29.md`):
+- Rebased cleanly onto `main` (`39f2560a`, after merging `#361`–`#387`).
+- Writing-condition trial (`~/agent-share/writing-trial/report.md`, 16 distinct Wave 2–4 tickets, `fd-42qt` writer, `fd-c3q2` blind judge): **INCONCLUSIVE / FAILED** for a chat advantage (file 10 vs. chat 2 vs. 4 ties; nominalizations 8/8 dead even, paired t p=0.70/0.89). Proceeding business as usual (interactive blind HTML quiz ready at `~/agent-share/writing-trial/index.html` for Cooper).
+- Wave 2 execution scope locked to **Base (`cap-sflr`) + 2A (`cwp-8nyk`) + 2B (`cwp-vsda`) + 2C (`cdr-x1ei`, `cwp-dd3u`, `cpi-l6nv -> cff-dft8`, `cwp-0t4k`, `cff-6hy0`)**; **Wave 2D (`cwp-{9w2u,7sud,wgcm,xbdp}`) parked `P3`** (`cap-a2pw` and `cwp-v9kp` stay non-blocking test-only leaves); **1.0 / `cff-1xig` deferred** pending DevOps review.
+- Added Domain-Agnostic Math & Single-Domain Red Flag rule to `AGENTS.md` (keeping motivating benchmark names in public CFFG while banning single-domain math/APIs from `src/cffg/`). Relocated Simglucose (`cff-21ta`, `cff-cr8s`, `cff-t2g3`, `docs/todo-notes/glucose-cffg-agent.md`) to FGBench `FGB-vu0t` (`P3`) and Aelfrice `ael-d60q` (`P3`). Confirmed `cwp-0gu0` stays strictly generic information-set math.
+- Aligned all three repos on the **Research Workbench (`CFFG`) / Tool (`CFFG + Aelfrice`: `Templates`, `Scaffolds`, `Scions`, `Tomes` × `wind-up | symbiont | both`) / Neutral Referee (`FGBench`)** North Stars.

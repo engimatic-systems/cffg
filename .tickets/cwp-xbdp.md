@@ -5,9 +5,9 @@ deps: [cwp-ploz, cff-7i74]
 links: [cap-a2pw, cwp-c3cs]
 created: 2026-12-26T06:02:08Z
 type: feature
-priority: 2
+priority: 3
 assignee: coopwilliams
-tags: [wave2, time, scheduling]
+tags: [wave2, time, scheduling, parked]
 ---
 # Let accepted beliefs set the next component schedule while all regions stay resident
 

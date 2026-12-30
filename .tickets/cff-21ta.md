@@ -1,6 +1,6 @@
 ---
 id: cff-21ta
-status: open
+status: closed
 deps: [cff-t2g3, cff-cr8s]
 links: []
 created: 2026-07-05T23:57:38Z
@@ -35,3 +35,7 @@ Evaluates white-box, continual-learning CFFG basal insulin control in `simglucos
 **2026-07-05T23:57:38Z**
 
 24-hour 10-adult reference harness and `ReactiveController` (87.6% cohort TIR, 1.7% TBR) landed and green in `tests/test_glucose.py`; epic remains open for `cff-cr8s` -> `cff-t2g3`.
+
+**2026-12-30T06:40:00Z**
+
+Relocated out of CFFG per Cooper's Single-Domain Red Flag rule (`cwp-4tox`): 8-hour benchmark protocol moved to FGBench `FGB-vu0t` (`P3`, parked) and modular basal-only controller Scion candidate moved to Aelfrice `ael-d60q` (`P3`, parked). Deleted `docs/todo-notes/glucose-cffg-agent.md`.
