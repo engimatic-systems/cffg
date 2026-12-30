@@ -15,6 +15,7 @@ from cffg.kernels.runtime import (
 from cffg.kernels.runtime import (
     parameters as _kernel_params,
 )
+from cffg.vm.matching import has_injection
 from cffg.vm.runtime_types import State
 
 
@@ -93,14 +94,15 @@ class StateChecks:
                 return True
         for constraint in self.arena.constraint_groups:
             parameters = _parameters.constraint_parameters(constraint, state.params)
-            supports = [
-                np.flatnonzero(
-                    _np_log_support(
-                        messages[self.arena.message_indices(constraint.gather[i], card)]
-                    )
-                ).tolist()
-                for i, card in enumerate(constraint.cards)
+            allowed = [
+                _np_log_support(messages[self.arena.message_indices(slot, card)])
+                for slot, card in zip(constraint.gather, constraint.cards, strict=True)
             ]
+            if constraint.type == "alldifferent":
+                if not bool(has_injection(np.stack(allowed))):
+                    return True
+                continue
+            supports = [np.flatnonzero(row).tolist() for row in allowed]
             if any(not support for support in supports):
                 return True
             if constraint.type == "exactly_k":
@@ -119,17 +121,6 @@ class StateChecks:
                     all(int(row[i]) in supports[i] for i in range(len(supports)))
                     for row in np.asarray(parameters.table)
                 )
-            else:  # alldifferent, n/card <= 10 by compiler validation
-
-                def match(i: int, used: set[int], *, supports=supports) -> bool:
-                    if i == len(supports):
-                        return True
-                    return any(
-                        value not in used and match(i + 1, used | {value})
-                        for value in supports[i]
-                    )
-
-                feasible = match(0, set())
             if not feasible:
                 return True
         return False

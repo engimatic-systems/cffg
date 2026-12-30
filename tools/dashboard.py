@@ -230,7 +230,7 @@ EPIC_FILES = {
     "M16 · Plates": ["test_plates.py", "test_plate_grid.py", "test_plate_lowering.py",
                      "test_nested_plates.py", "test_nested_plate_bundle.py", "test_plate_storage.py", "test_plate_learning.py",
                      "test_plate_recurrence.py"],
-    "M17 · Constraints": ["test_csp.py"],
+    "M17 · Constraints": ["test_csp.py", "test_assignment_frontier.py"],
     "M14 · Hybrid": [
         "test_mixg.py",
         "test_swkf_reference.py",

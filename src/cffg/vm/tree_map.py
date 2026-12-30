@@ -9,6 +9,7 @@ import numpy as np
 
 from cffg.vm.execution.parameters import constraint_parameters
 from cffg.vm.execution.support import host_log_support
+from cffg.vm.matching import conditional_assignments
 from cffg.kernels.runtime import discrete_potential, parameters
 from cffg.vm.runtime_types import FailureDiagnostic, MapCertificate, RunStatus, SupportWitness, _replace
 
@@ -124,23 +125,18 @@ def _retain(best, key, cost, labels):
 
 
 def _structured(node, terms, parent):
-    """Minimize by used-label mask or running count. Never expand a joint table."""
-    distinct = node.kind == "alldifferent"
-    limit = None if distinct else int(np.asarray(node.payload.threshold))
+    """Minimize by matching or running count without expanding a joint table."""
+    if node.kind == "alldifferent":
+        return conditional_assignments(terms, node.edges.index(parent) if parent is not None else None)
+    limit = int(np.asarray(node.payload.threshold))
     rows = {(0, None): (0, ())}
     for edge, costs in zip(node.edges, terms, strict=True):
         following = {}
         for (used, key), (cost, path) in rows.items():
             for label, extra in costs.items():
-                if distinct:
-                    bit = 1 << label
-                    if used & bit:
-                        continue
-                    updated = used | bit
-                else:
-                    updated = used + label
-                    if updated > limit:
-                        continue
+                updated = used + label
+                if updated > limit:
+                    continue
                 index = updated, label if edge == parent else key
                 _retain(following, index, cost + extra, path + (label,))
         rows = following
