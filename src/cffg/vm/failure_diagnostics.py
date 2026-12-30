@@ -6,7 +6,22 @@ import numpy as np
 from cffg.vm.exact_strategy import ExactReason
 from cffg.kernels.failure_facts import FailurePhase, FailureReason
 from cffg.vm.iteration_types import IterationReason
-from cffg.vm.runtime_types import FailureDiagnostic, OuterTerminationReason
+from cffg.vm.runtime_types import FailureDiagnostic, OuterTerminationReason, RunStatus
+
+
+def restore_diagnostic(data, status: RunStatus) -> FailureDiagnostic | None:
+    """Decode the optional host diagnostic shared by rolling checkpoints."""
+    if data is None:
+        return None
+    if status is RunStatus.CONVERGED:
+        raise ValueError("checkpoint solver diagnostics contain a failure on convergence")
+    if (not isinstance(data, dict) or set(data) != {"reason", "factor", "phase", "iteration"}
+            or not isinstance(data["reason"], str) or not data["reason"].strip()
+            or not isinstance(data["phase"], str) or not data["phase"].strip()
+            or (data["factor"] is not None and not isinstance(data["factor"], str))
+            or type(data["iteration"]) is not int or data["iteration"] < 0):
+        raise ValueError("invalid checkpoint failure diagnostic")
+    return FailureDiagnostic(**data)
 
 
 def local_diagnostic(retained, names):

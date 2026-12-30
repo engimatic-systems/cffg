@@ -1,6 +1,6 @@
 ---
 id: cff-sq28
-status: open
+status: closed
 deps: []
 links: [cwp-723z]
 created: 2026-12-21T22:29:00Z
@@ -57,3 +57,13 @@ when cwp-723z consolidates rolling restore.
   must decode both legacy metadata without `"failure"` and current metadata with
   `"failure"`); `host/JIT`, `flooding/scheduled`, and `single-instance/vmap` are
   `N/A`.
+
+## Notes
+
+**2026-12-27T07:24:02Z**
+
+Pre-code design check — Learnable or checkpoint feature / Runtime numerical or status invariant. Extend the existing result metadata by one optional field and move Gaussian's private diagnostic decoder to vm/failure_diagnostics.py for both restore paths. Validate before publishing state. Legacy missing key maps to None. No new IR, Arena, device log or bundle schema. Current/legacy functional checkpoints and Gaussian held decisions are affected. Host/JIT, flood/scheduled and single/vmap solver math are unchanged (N/A). Test malformed payloads on a used agent plus exact particle, cursor and decision replay.
+
+**2026-12-27T07:37:45Z**
+
+The shared decoder restores optional provenance before state publication. Legacy omission stays unknown. Preserve it in cwp-723z. 34 diagnostic/functional checks, hybrid held-command tests and 23 slow restart/hold checks passed. Updated the old exclusion test and reran the dashboard, 3,968 passed in 326 s.

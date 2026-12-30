@@ -50,7 +50,7 @@ High-priority solver, compiler-parity, notation, and package-boundary tickets su
 |---|---|---|---|
 | `cwp-ga0j` | **Padded solver parity** | Compare active and reserved dimensions in trust-region stopping and host handoff | Ready to probe |
 | `cpr-k1ou` | **VMP Support vs. Infeasibility** | Separates variational `MEAN_FIELD` log-zero trajectory collapse from proven impossible evidence in `Engine.run` | ✅ Implemented |
-| `cff-sq28` | **Functional `mu3` Checkpoint Diagnostics** | Persists and validates optional `FailureDiagnostic` across `RollingAgent` functional-`mu3` checkpoint restarts | 🚧 Ready |
+| `cff-sq28` | **Functional `mu3` Checkpoint Diagnostics** | Persists and validates optional `FailureDiagnostic` across `RollingAgent` functional-`mu3` checkpoint restarts | ✅ Implemented |
 | `cff-5xmr` | **Categorical Tail Ledger & AXIOM Coupling** | Removes literal `1e-12` categorical energy/entropy cutoff and verifies dual-dtype `1e-8` AXIOM spatial coupling | ✅ Implemented |
 | `cff-va5z` | **In-Graph Dirichlet `equality` Tying (`D06a`)** | Compiles one `dirichlet` prior wired through `equality` trees across $N$ `MEAN_FIELD` likelihoods | ✅ Implemented |
 | `cff-r864` | **`NORTH_STAR` Scope Firewall Extraction** | AXIOM and benchmarks in `tools/`, motifs and reference models in `tests/oracles/`, corridor simulator in `examples/` | ✅ Implemented |
@@ -204,7 +204,7 @@ performance experiment under the four-tool rule, including synthetic tasks.
 
 | Ticket | Scope | Status |
 |---|---|---|
-| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cap-d9ci`, `cwp-8nyk`, `cff-831g`, `cff-sq28` |
+| `cff-1xig` | Pin immutable `.cffgz` golden compatibility fixtures at the 1.0 release cut | 🚧 After `cap-d9ci`, `cwp-8nyk`, `cff-831g` |
 | `cwp-e76h` | Freeze `Hierarchy` as compact D16 oracle and retire duplicated two-rate agent plumbing | 🚧 After `cwp-723z`, `cap-ttwq`, `cff-03s5` |
 | `cmw34-mxyy` | Studio support for exact interval observations (`interval_*`) and resource profiling views | 🚧 Ready |
 | `cff-26gs` | Bring cold-cache first-run `tools/dashboard.py --run-suite` wall time under 600 seconds | 🚧 Ready |
