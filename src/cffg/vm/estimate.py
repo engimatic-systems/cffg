@@ -24,6 +24,9 @@ from cffg.vm.plate_storage import estimate_plate_storage as estimate_plate_stora
 from cffg.vm.resource_analysis import executable_reports, state_storage
 
 
+_INVALID_CALIBRATION = (RunStatus.DIVERGED, RunStatus.INFEASIBLE, RunStatus.VARIATIONAL_COLLAPSE)
+
+
 @dataclass
 class Estimate:
     arena_bytes: dict[str, int]
@@ -60,10 +63,7 @@ class Estimate:
         """Predict seconds for n_iters completed prediction_unit iterations."""
         if n_iters < 0:
             raise ValueError("A prediction requires a nonnegative work count")
-        if self.calibration.get("unit") == "two_pass" or self.calibration_status in (
-            RunStatus.DIVERGED,
-            RunStatus.INFEASIBLE,
-        ):
+        if self.calibration.get("unit") == "two_pass" or self.calibration_status in _INVALID_CALIBRATION:
             return None
         if self.seconds_per_sweep is None:
             return None
@@ -160,7 +160,10 @@ def estimate(
                         else 0,
                     )
                     rows = [
-                        finalize_iteration(o, factor_names=engine._failure_names)
+                        engine._finalize_messages(
+                            finalize_iteration(o, factor_names=engine._failure_names),
+                            zero_budget=sample_iters == 0,
+                        )
                         for o in outcomes
                     ]
             jax.block_until_ready([r.state for r in rows])
@@ -175,7 +178,7 @@ def estimate(
             (
                 r.status
                 for r in rows
-                if r.status in (RunStatus.INFEASIBLE, RunStatus.DIVERGED)
+                if r.status in _INVALID_CALIBRATION
             ),
             rows[0].status,
         )
@@ -206,7 +209,7 @@ def estimate(
         if (
             not exact
             and count
-            and status not in (RunStatus.DIVERGED, RunStatus.INFEASIBLE)
+            and status not in _INVALID_CALIBRATION
         ):
             seconds = median(warm) / count
     return Estimate(

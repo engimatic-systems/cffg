@@ -164,6 +164,7 @@ class Engine:
         self.cut_observed_data = cut_observed_data
         self._failure_names = FailureIndex(arena).names
         self._state_lifecycle = StateLifecycle(arena)
+        self._has_mean_field = any(group.mode == "vmp" for group in arena.groups)
         for group in arena.groups:
             if group.kernel is not None and arena.semiring not in group.kernel.binding.semirings:
                 raise ValueError(f"kernel {group.kernel.impl_id!r} does not support {arena.semiring!r}")
@@ -638,12 +639,22 @@ class Engine:
             return refresh_support(self, state)
         return state
 
+    def _variational_collapse(self, state):
+        # An expectation of log zero can kill every label of a live factor.
+        # Only a fresh contradiction is evidence against the bound model.
+        return self._has_mean_field and not self._has_zero_support(
+            self._state_lifecycle.evidence_only(state)
+        )
+
     def _finalize_messages(self, result, *, zero_budget=False):
         if self.arena.semiring == "max":
             from cffg.vm.tree_map import certify_result
 
             return certify_result(self, result, zero_budget=zero_budget)
-        return run_results.check_mixtures(self.arena, result)
+        result = run_results.check_mixtures(self.arena, result)
+        if result.status is RunStatus.INFEASIBLE and self._variational_collapse(result.state):
+            return run_results.variational_collapse(result)
+        return result
 
     def _checked_objective(self, state):
         """Reject an inferior or inconsistent assignment at a stationary point."""
@@ -740,7 +751,7 @@ class Engine:
             mu3_log_normalizers=log_normalizers,
             mu3_statuses=mu3_statuses,
         )
-        return run_results.check_mixtures(self.arena, result)
+        return self._finalize_messages(result)
 
     def _run_exact(self, state: State, tol: float | None, *, unit=None) -> RunResult:
         outcome = ExactRunStrategy(
@@ -985,7 +996,7 @@ class Engine:
         except ValueError as exc:
             raise RuntimeError(str(exc)) from exc
         if self._has_zero_support(state):
-            return _energy_readout.infeasible()
+            return _energy_readout.empty_support(variational=self._variational_collapse(state))
         total, blocks = self._breakdown_kernel(
             state.messages, state.g_eta, state.g_lam, state.g_obs, state.g_mask,
             state.ef_eta, state.ef_obs, state.ef_mask, state.params,

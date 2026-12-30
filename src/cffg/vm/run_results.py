@@ -1,5 +1,7 @@
 """Public result construction from strategy-specific termination evidence."""
 
+from dataclasses import replace
+
 import numpy as np
 
 from cffg.vm.exact_strategy import ExactOutcome, ExactReason
@@ -208,12 +210,21 @@ def finalize_outer(
     )
 
 
+def variational_collapse(result: RunResult) -> RunResult:
+    """Keep local attribution and traces, withdraw the global impossibility claim."""
+    reason, failure = result.termination_reason, result.failure
+    if reason is OuterTerminationReason.INFEASIBLE:
+        reason = OuterTerminationReason.VARIATIONAL_COLLAPSE
+    if failure is not None and failure.reason in ("empty_support", "outer_infeasible"):
+        failure = replace(failure, reason="empty_variational_support")
+    return replace(result, status=RunStatus.VARIATIONAL_COLLAPSE, termination_reason=reason,
+                   failure=failure)
+
+
 def check_mixtures(arena, result):
     """Only a certified fixed point can establish persistent information loss."""
     if result.status is not RunStatus.CONVERGED or not arena.mix_groups:
         return result
-
-    from dataclasses import replace
 
     from cffg.vm.mixture_rank import BackwardStatus, backward_statuses
     from cffg.vm.runtime_types import FailureDiagnostic

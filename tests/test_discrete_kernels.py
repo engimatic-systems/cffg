@@ -500,6 +500,48 @@ def test_empty_support_and_nonfinite_callbacks(registered, schedule):
         assert eng.run(eng.init_state(), 10).status is RunStatus.DIVERGED
 
 
+@pytest.mark.parametrize("schedule", ["auto", "flood"])
+@pytest.mark.parametrize("x64", [False, True])
+def test_variational_support_uses_live_registered_domain(registered, schedule, x64):
+    from cffg.agents.colony import Colony
+
+    if x64:
+        kernels.unregister_kernel(CUSTOM)
+        binding = replace(registered.binding, potential=lambda p, k: exact_log(potential(p, k)))
+        kernels.register_kernel(replace(registered, binding=binding))
+    with jax.enable_x64(x64):
+        k = 32
+        template, arrays = model((k, k), mean_field=True)
+        for role in ROLES:
+            del template.factors[role]
+            template.ports[role] = PortSpec(role, role, PortRole.DATA)
+        arrays["support"] = np.eye(k)
+        arrays["spin_bias"][1] = -1200  # finite even when exp(log potential) underflows
+        observations = {
+            "free": {},
+            "live": {"spin": 1, "color": 1},
+            "conflict": {"spin": 1, "color": 2},
+            "invalid": {"spin": 1, "color": 2},
+        }
+        for order in (list(observations), list(reversed(observations))):
+            colony = Colony(schedule=schedule)
+            ids = {name: colony.spawn(template, arrays) for name in order}
+            engine, = colony.engines.values()
+            for name, iid in ids.items():
+                instance = colony.instances[iid]
+                state = engine.bind_data(instance.state, observations[name])
+                if name == "invalid":
+                    state = _replace(state, messages=state.messages.at[0].set(jnp.inf))
+                instance.state = state
+            results = colony.run(8, tol=1e-5)
+            assert results[ids["invalid"]].status is RunStatus.DIVERGED
+            assert results[ids["conflict"]].status is RunStatus.INFEASIBLE
+            assert results[ids["live"]].status is RunStatus.CONVERGED
+            failed = results[ids["free"]]
+            assert failed.status is RunStatus.VARIATIONAL_COLLAPSE
+            assert failed.failure.reason == "empty_variational_support"
+
+
 def test_declaration_and_packing_failures_leave_no_partial_registration(registered):
     kernels.unregister_kernel(CUSTOM)
     for binding in (

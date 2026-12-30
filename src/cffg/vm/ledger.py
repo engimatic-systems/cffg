@@ -141,8 +141,8 @@ class ObjectiveLedger:
             )
         require_ready(state)
         # NEG is a finite representation of log zero, so the local ledger can
-        # otherwise turn log Z = -inf into a huge finite sentinel score.  Empty
-        # exact edge support proves Z=0 and therefore F=+inf.
+        # otherwise turn an empty belief into a finite score. F=+inf here
+        # also covers failed variational support on a satisfiable model.
         if zero_support(state):
             return float("inf")
         return float(

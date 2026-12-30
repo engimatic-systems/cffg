@@ -308,7 +308,7 @@ class IntervalEngine(Engine):
     def fe_breakdown(self, state):
         factors, edges, value, code, _ = self._terms(state._replace(sources={}))
         if code == iv.IntervalStatus.INFEASIBLE:
-            return energy.infeasible()
+            return energy.empty_support(variational=False)
         if code != iv.IntervalStatus.OK:
             raise ValueError(
                 f"undefined interval ledger: {iv.IntervalStatus(int(code)).name}"
