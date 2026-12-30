@@ -1,6 +1,6 @@
 ---
 id: cw-azak
-status: in_progress
+status: closed
 deps: [cwp-h6o0]
 links: []
 created: 2026-12-30T19:36:14Z
@@ -46,3 +46,7 @@ Worker order and compilation — the standalone bounded reversal took 39s and th
 **2026-12-30T20:58:38Z**
 
 Design refinement after the measured 552s dynamic and 572s/433s stable-order runs (4,404 passed, three skips). Keep xdist loadfile scheduling, group whole files deterministically by repository path across the requested worker count only for cache-enabled full dashboard runs. No persisted timing data or path lists. Preserve per-worker receipts, parallel and serial node IDs, uncached and direct runs, failure gates and 2 GiB maximum. Add a two-seed subprocess comparison.
+
+**2026-12-30T21:15:41Z**
+
+Closed with full dashboard 4,405 passed, 3 skipped after the final edit. First run 574.8 s and unchanged repeat 421.1 s vs 552.2 s dynamic. The temporary scheduler used a measured table. The committed hook needs only a file path and worker count. 59 focused tooling tests passed, including repeated two-worker collection and owner receipts under distinct PYTHONHASHSEED values. Direct pytest, serial, partial and --no-jax-cache commands retain existing dispatch. Keep all tests and status gates. Recheck balance as new files are added.
