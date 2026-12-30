@@ -5,6 +5,7 @@ import numpy as np
 from cffg.core.ir import FACTOR_TYPES
 from cffg.core.metadata import BUILTIN_KERNELS
 from cffg.kernels.bindings import GaussianBinding, GaussianConditioning, ParameterSpec
+from cffg.kernels.gaussian_kernels import _compiled_statistics
 
 
 def _bounds(value, dtype, *, preference=False):
@@ -82,6 +83,7 @@ def _apply(matrix, vector):
     return (matrix @ vector[..., None])[..., 0]
 
 
+@_compiled_statistics
 def results(eta, precision, params, dims, observed_role, observation, mask):
     """Use the opposite-slot cavity, so a previous site never enters its own tilt.
 

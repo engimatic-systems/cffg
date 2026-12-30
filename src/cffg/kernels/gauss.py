@@ -364,8 +364,7 @@ def prior_energy(eta_i, lam_i, mean, w):
 
     def one(ei, li, m, W):
         eta_q, lam_q = GAUSSIAN.product((W @ m, W), (ei, li))
-        m_q = _pd_solve(lam_q, eta_q)
-        sig_q = _pd_inverse(lam_q)
+        m_q, sig_q = GAUSSIAN.from_natural((eta_q, lam_q))
         logdet_w = _pd_logdet(W)
         d = m - m_q
         e_logf = 0.5 * logdet_w - 0.5 * W.shape[0] * _LOG2PI - 0.5 * (
@@ -427,8 +426,8 @@ def linear_observed_energy(eta_i, lam_i, y, mask, a, b, w):
     def one(ei, li, yy, mk, A, bb, W):
         do, di = A.shape
         lam_q = mk * (A.T @ W @ A) + li
-        m_q = _pd_solve(lam_q, mk * (A.T @ (W @ (yy - bb))) + ei)
-        sig_q = _pd_inverse(lam_q)
+        eta_q = mk * (A.T @ (W @ (yy - bb))) + ei
+        m_q, sig_q = GAUSSIAN.from_natural((eta_q, lam_q))
         r = yy - A @ m_q - bb
         logdet_w = _pd_logdet(W)
         e_logf = 0.5 * logdet_w - 0.5 * do * _LOG2PI - 0.5 * (

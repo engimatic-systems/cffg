@@ -30,3 +30,11 @@ Seven warm cases under a fresh Python process (overlapping intervals, auto/flood
 **2026-12-30T19:47:16Z**
 
 The actual decorated kernels pass 324 related tests including slow variants, both schedules, bounded actions, partial rank, derivatives and f32/f64. First focused run 40.92 s, fresh-process repeat 31.54 s. Unchanged selection, same cache budget.
+
+**2026-12-30T20:10:26Z**
+
+Where is repeated work? Either form of Gaussian projection needed both mean and covariance and traced two independent guarded solves, and bounded actions reevaluated the same quadrature directly on each read. Reuse GAUSSIAN.from_natural and the lazy registered statistics adapter. Keep ledger and support checks. Sources gauss, mixture_evidence, mixg, gaussian_interval_kernels, IntervalSupport. High confidence. Local lower-level JIT probe took 30.05 s over the same 7 cases. No global state or command cache.
+
+**2026-12-30T20:16:06Z**
+
+Confirmed 415 related tests in 240 s including slow variants across extended exponential-family, mixture, bounded control, admission and import contracts. One guarded joint mean and covariance solve replaces separate calls. No tolerance or selection changes.

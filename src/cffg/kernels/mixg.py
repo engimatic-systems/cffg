@@ -288,8 +288,7 @@ def mixlin_predictive(eta_i, lam_i, log_mu_e, a, b, w):
             W,
             jnp.eye(W.shape[-1], dtype=W.dtype)[None],
         )
-        input_covariance = gauss._pd_inverse(safe_input_precision)
-        input_mean = gauss._pd_solve(safe_input_precision, ei)
+        input_mean, input_covariance = gauss.GAUSSIAN.from_natural((ei, safe_input_precision))
         component_mean = jnp.einsum("kij,j->ki", A, input_mean) + bb
         component_covariance = gauss._pd_inverse(safe_w)
         component_covariance += jnp.einsum(
