@@ -50,7 +50,8 @@ rhythm of its work even with every region in memory.
 - Keep all regions resident. This is independent of local solver skipping
   (cwp-c3cs) and inferred segments (cwp-wgcm). No external policy callback.
 - New IR field and Runtime numerical or status invariant. Cover Engine and
-  both rolling families, Hierarchy reference, host/JIT, flooding/scheduled,
-  single/vmap with different due sets and current/legacy checkpoints.
+  RollingAgent (categorical, Gaussian and scheduled two-rate), host/JIT,
+  flooding/scheduled, single/vmap with different due sets and current/legacy
+  checkpoints. Use frozen Hierarchy only for fixed-clock D16 comparisons.
   Require per-lane state and ledger isolation. Measure actual work instead
   of inferring savings from a lane mask.

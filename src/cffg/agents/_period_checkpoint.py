@@ -4,16 +4,15 @@ from dataclasses import replace
 from hashlib import sha256
 import io
 import json
-import os
-from pathlib import Path
-import tempfile
 import zipfile
 
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.kernels.neural_artifacts import array_digest
-from cffg.vm.bundle import load_bundle, save_bundle
+from cffg.kernels.neural_artifacts import array_digest, atomic_output
+from cffg.vm.bundle import bundle_bytes, load_bundle
+from cffg.agents._agent_checkpoint import _check_goal_counts
+from cffg.agents._rolling import GoalCounts
 from cffg.agents.hierarchy_credit import _Frame
 from cffg.agents.hierarchy_model import HierarchySpec
 from cffg.core.clock import TickCursor
@@ -31,8 +30,8 @@ def checkpoint(runtime):
     if runtime._clock is not None:
         data.update(version=np.array(3),
                     cursor=np.array(json.dumps(runtime.cursor.checkpoint(runtime._clock))))
-    goals = runtime._goals
-    if goals is not None:
+    goals = runtime._goal_counts
+    if goals.priors:
         data.update(goal_episodes=np.array(goals.episodes), goal_pending=np.array(goals.pending is not None))
         for i, name in enumerate(sorted(goals.priors)):
             data[f"goal_prior_{i}"] = goals.priors[name].copy()
@@ -112,14 +111,6 @@ def _integer(data, key):
     return int(item)
 
 
-def _counts(data, key, shape):
-    value = np.asarray(data[key])
-    if (value.shape != shape or value.dtype.kind not in "fiu" or
-            not np.isfinite(value).all() or np.any(value <= 0)):
-        raise ValueError(f"hierarchy checkpoint has invalid goal concentrations for {key}")
-    return value.copy()
-
-
 def restore(runtime, data, *, rolling=False):
     versions = (1, 2) if runtime._clock is None else (3,)
     learning = runtime._state.learning
@@ -187,8 +178,8 @@ def restore(runtime, data, *, rolling=False):
         raise ValueError("hierarchy checkpoint path costs disagree with the saved cavity")
     if ticks % runtime.spec.thickness == 0 and np.any(cavity != 0):
         raise ValueError("hierarchy checkpoint contains evidence from a completed period")
-    goals = runtime._goals
-    if goals is not None:
+    goals = runtime._goal_counts
+    if goals.priors:
         required.update(("goal_episodes", "goal_pending"))
         if not required.issubset(data):
             raise ValueError("hierarchy checkpoint is missing goal rollover state")
@@ -202,13 +193,13 @@ def restore(runtime, data, *, rolling=False):
             required.add(key)
             if key not in data:
                 raise ValueError("missing committed goal prior")
-            priors[name] = _counts(data, key, goals.priors[name].shape)
+            priors[name] = _check_goal_counts(data[key], key, goals.priors[name].shape)
             if staged:
                 key = f"goal_pending_{i}"
                 required.add(key)
                 if key not in data:
                     raise ValueError("missing staged goal posterior")
-                pending[name] = _counts(data, key, goals.priors[name].shape)
+                pending[name] = _check_goal_counts(data[key], key, goals.priors[name].shape)
     if learning:
         try:
             learning = _unpack_credit(runtime, data, ticks, periods)
@@ -219,8 +210,8 @@ def restore(runtime, data, *, rolling=False):
     if required != set(data):
         raise ValueError("hierarchy checkpoint has unknown or missing fields")
     state = replace(runtime._state, cursor=cursor, learning=learning, **{k: jnp.asarray(v) for k,v in arrays.items()})
-    if goals is not None:
-        goals.priors, goals.pending, goals.episodes = priors, pending if staged else None, episodes
+    if goals.priors:
+        runtime._goal_counts = GoalCounts(priors, pending if staged else None, episodes)
     runtime._state = state
 
 
@@ -234,31 +225,16 @@ def save(runtime, path):
     buffer = io.BytesIO()
     np.savez(buffer, **checkpoint(runtime))
     members["checkpoint.npz"] = buffer.getvalue()
-    with tempfile.TemporaryDirectory() as tmp:
-        for name, (template, arrays) in levels.items():
-            file = Path(tmp) / (name+".cffgz")
-            learning = runtime._state.learning
-            learner = learning.levels[int(name == "child")] if learning and name in ("parent", "child") else None
-            save_bundle(file, template, arrays, learnables=learner)
-            members[file.name] = file.read_bytes()
+    learning = runtime._state.learning
+    for name, (template, arrays) in levels.items():
+        learner = learning.levels[int(name == "child")] if learning and name in ("parent", "child") else None
+        members[name+".cffgz"] = bundle_bytes(template, arrays, learnables=learner)
     hashes = {k: sha256(v).hexdigest() for k,v in members.items()}
     members["manifest.json"] = json.dumps(dict(version=1, sha256=hashes, artifact=runtime.artifact_hash)).encode()
-    dest = Path(path)
-    sibling = None
-    try:
-        with tempfile.NamedTemporaryFile(dir=dest.parent, prefix=dest.name+".", delete=False) as f:
-            sibling = Path(f.name)
-            with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as archive:
-                for k, v in members.items():
-                    archive.writestr(k, v)
-            f.flush()
-            os.fsync(f.fileno())
-        # Inspect the exact outgoing bytes. A caller may have edited an exposed template.
-        load(type(runtime), sibling)
-        os.replace(sibling, dest)
-    finally:
-        if sibling is not None:
-            sibling.unlink(missing_ok=True)
+    with atomic_output(path, verify=lambda staged: load(type(runtime), staged)) as stream:
+        with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as archive:
+            for key, value in members.items():
+                archive.writestr(key, value)
 
 
 def load(cls, path):

@@ -13,9 +13,7 @@ import datetime
 import hashlib
 import io
 import json
-import os
 import stat
-import tempfile
 import zipfile
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -35,6 +33,7 @@ from cffg.core.serialize import (
     structure_hash,
     to_json,
 )
+from cffg.kernels.neural_artifacts import atomic_output
 from cffg.kernels.learning_schema import (
     encode_persistent_manifest, validate_learning_declarations,
     validate_persistent_manifest,
@@ -200,6 +199,13 @@ def save_bundle(
     Public learner operations are excluded during snapshot capture. Callers
     must synchronize direct edits to their template, arrays or learner mappings.
     """
+    raw = bundle_bytes(template, arrays, learnables=learnables)
+    with atomic_output(path) as output:
+        output.write(raw)
+
+
+def bundle_bytes(template, arrays, *, learnables=None):
+    """Encode and verify one native bundle, including when nested in another archive."""
     with learnables._lock if learnables is not None else nullcontext():
         template = copy.deepcopy(template)
         arrays = {name: np.asarray(value).copy() for name, value in arrays.items()}
@@ -242,18 +248,7 @@ def save_bundle(
             archive.writestr(name, raw)
     buffer.seek(0)
     load_bundle(buffer)
-    path = Path(path)
-    sibling = None
-    try:
-        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False) as output:
-            sibling = Path(output.name)
-            output.write(buffer.getvalue())
-            output.flush()
-            os.fsync(output.fileno())
-        os.replace(sibling, path)
-    finally:
-        if sibling is not None:
-            sibling.unlink(missing_ok=True)
+    return buffer.getvalue()
 
 
 def _json(raw):

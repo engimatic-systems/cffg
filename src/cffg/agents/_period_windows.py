@@ -6,22 +6,20 @@ import json
 
 import numpy as np
 
-from cffg.agents import hierarchy_io
+from cffg.agents import _period_checkpoint
 from cffg.agents._agent_checkpoint import (
     _read_snapshot, _restore_feedback, _restore_proposal, _restore_rng, _seal_proposal,
 )
 from cffg.agents._rolling import _synchronized
-from cffg.agents.agent import RollingAgent
-from cffg.agents.hierarchy import PeriodFilter, _count
+from cffg.agents.agent import _CategoricalPolicy
+from cffg.agents._period import PeriodFilter, _count
 from cffg.core.phases import Rate
 from cffg.kernels.neural_artifacts import write_snapshot
 from cffg.vm.engine import Engine
 
 
-class _PeriodWindows(RollingAgent):
+class _PeriodWindows(_CategoricalPolicy):
     """Use the shared rolling lifecycle, retaining the joint at the slow boundary."""
-
-    _legacy_draw = True
 
     def __init__(self, plan, filter, slow, *, priors=None, goal_window=None,
                  n_sweeps=400, select="map", seed=0):
@@ -70,16 +68,8 @@ class _PeriodWindows(RollingAgent):
         return self._period.credit_totals
 
     @property
-    def goal_priors(self):
-        return self._period.goal_priors
-
-    @property
-    def _pending_goal_priors(self):
-        return self._period._goals.pending if self._period._goals else None
-
-    @_pending_goal_priors.setter
-    def _pending_goal_priors(self, priors):
-        self._period._goals.pending = priors
+    def _goal_counts(self):
+        return self._period._goal_counts
 
     @_synchronized
     def forecast(self):
@@ -89,12 +79,11 @@ class _PeriodWindows(RollingAgent):
     def _score(self):
         self.last_plan_result = self.forecast()
         result = self.last_plan_result.require_converged()
-        goals = copy(self._period._goals)
-        if goals is not None:
-            # The episode window has its own objective. Publish its posterior
-            # only on actual feedback, through the ordinary pending proposal.
-            goals.plan(self.n_sweeps, None, None).require_converged()
-        return result.probabilities, result.free_energy, "gfe", goals.pending if goals else None
+        goals = None
+        if self._goal_counts.priors:
+            episode, goals = self._period.episode_proposal(self.n_sweeps)
+            episode.require_converged()
+        return result.probabilities, result.free_energy, "gfe", goals
 
     def _condition(self, cursor, action, observation, phases):
         inputs = self._period.inputs(action, observation[self._reading])
@@ -109,12 +98,12 @@ class _PeriodWindows(RollingAgent):
         if baseline is not None:
             raise ValueError("a goal episode preserves the physical joint and period")
         cursor = self.cursor.reset()
-        self._period.finish_episode()
+        self._goal_counts.finish()
         self._period._state = replace(self._period._state, cursor=cursor)
         return self._belief_result()
 
     def _save(self, path):
-        data = hierarchy_io.checkpoint(self._period)
+        data = _period_checkpoint.checkpoint(self._period)
         data.update({
             "rolling:request": np.asarray(json.dumps(self._request)),
             "rolling:energy": np.asarray(json.dumps(self.filter_energy, allow_nan=False)),
@@ -135,9 +124,8 @@ class _PeriodWindows(RollingAgent):
         if (request is not None) != ("rolling:proposal" in data):
             raise ValueError("inconsistent two-rate proposal")
         period = copy(self._period)
-        period._goals = copy(period._goals)
         fields.add("rolling:proposal")
-        hierarchy_io.restore(period, {k: v for k, v in data.items() if k not in fields}, rolling=True)
+        _period_checkpoint.restore(period, {k: v for k, v in data.items() if k not in fields}, rolling=True)
         if bool(period.child_ticks) != (energy is not None):
             raise ValueError("inconsistent two-rate filter energy")
         pending = _restore_proposal(self, data, period.cursor, request)

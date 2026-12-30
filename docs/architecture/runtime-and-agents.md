@@ -167,7 +167,12 @@ and the caller's feedback journal remain outside this transaction.
 
 ### Two-Clock Categorical Filtering (`cffg.agents.hierarchy.Hierarchy`, D16)
 
-`Hierarchy` compiles a slow categorical transition template and a regime-selected fast
+`Hierarchy` is the frozen D16 observer for numerical checks and legacy replay.
+Use `RollingAgent` and `Engine` for new scheduling, recovery and learning work.
+The observer and the scheduled implementation share the same numerical boundary.
+The independent unrolled reference lives in `tests/test_context_planning.py`.
+
+The D16 boundary compiles a slow categorical transition template and a regime-selected fast
 transition/emission template into an exact two-clock elimination schedule. Each fast tick
 predicts and updates the fast state per regime, returning the normalized
 `(regime, fast_state)` joint and per-regime child log likelihoods; at the declared period
@@ -225,6 +230,18 @@ by command. Only `observe` changes the physical joint and earned credit.
 `last_filter_result` contains the realized ledger before any rollover.
 `current_joint` includes that rollover. `checkpoint` and `restore` cover the
 pending proposal, selection state, clock, active tables and pending credit.
+
+An optional `goal_window=(template, arrays)` solves a separate native
+learned-goal problem on renewal. Each successful execution stages the latest
+posterior. A cancelled proposal leaves the earlier posterior untouched.
+`reset_episode()` rolls the staged counts once, preserving the physical
+joint and slow phase. The observer exposes that transfer as `finish_episode()`.
+
+The [shared codec](../../src/cffg/agents/_period_checkpoint.py) retains the
+observer's checkpoint versions 1–4 and nested bundle format. A rolling
+checkpoint also requires the selection and outstanding feedback fields.
+Keep each format with its entry point. `tests/test_period_replay.py` compares
+the two continuations across both a pending goal and a pending transition.
 
 ### Repository-only AXIOM checkpoint compatibility
 

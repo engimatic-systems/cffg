@@ -36,9 +36,10 @@ nobody observed whether the option finished.
 - Pre-code check: before coding, record in `tk` the smallest extension to
   existing IR/Arena/Engine primitives that passes the oracle and what existing
   code gets unified or deleted (`none` allowed with evidence).
-- New factor or rule family and Learnable or checkpoint feature. Use the D16
-  boundary, host/JIT, flooding/scheduled reference and current/legacy
-  restoration. Single/vmap N/A for host Hierarchy.
+- New factor or rule family and Learnable or checkpoint feature. Extend Engine
+  and scheduled RollingAgent. Compare fixed periods with frozen D16 Hierarchy.
+  Check host/JIT, flooding/scheduled, single/vmap for the rule and
+  current/legacy replay. Single/vmap N/A for the host coordinator.
 - External stop policy and task-specific termination predicates stay
   downstream.
 
