@@ -8,48 +8,12 @@ import numpy as np
 from jax.scipy import special as jax_special
 from scipy import special
 
+from cffg.kernels.bmr import column_log_bf
+
 
 class ChangeUpdate(NamedTuple):
     concentration: jax.Array
     valid: jax.Array
-
-
-def _log_rising(a, c, xp, functions):
-    """log Γ(a+c)/Γ(a), avoiding subtraction of log Γ at saturated counts."""
-
-    # Subtract Stirling expansions algebraically before either log Gamma is
-    # rounded. At a >= 16 the first omitted Bernoulli term is < 1e-17.
-    def remainder(x):
-        inv = 1 / x
-        z = inv * inv
-        polynomial = -691 / 360360
-        for coefficient in (1 / 1188, -1 / 1680, 1 / 1260, -1 / 360, 1 / 12):
-            polynomial = coefficient + z * polynomial
-        return inv * polynomial
-
-    x = xp.maximum(a, 16)
-    large = (
-        c * xp.log(x)
-        + ((x + c - 0.5) * xp.log1p(c / x) - c)
-        + (remainder(x + c) - remainder(x))
-    )
-    ratio = xp.where(a >= 16, large, functions.gammaln(a + c) - functions.gammaln(a))
-    return xp.where(c == 0, 0, xp.where(c == 1, xp.log(a), ratio))
-
-
-def _log_ratio(reset, retain, counts, xp, functions):
-    """Log Bayes factor per gamma ratio; cancel a common large count first."""
-    lo = xp.minimum(reset, retain)
-    delta = xp.abs(reset - retain)
-    direct = _log_rising(reset, counts, xp, functions) - _log_rising(
-        retain, counts, xp, functions
-    )
-    shifted = _log_rising(lo + counts, delta, xp, functions) - _log_rising(
-        lo, delta, xp, functions
-    )
-    return xp.where(
-        counts > xp.maximum(reset, retain), xp.sign(reset - retain) * shifted, direct
-    )
 
 
 def _trace(mean, xp):
@@ -98,16 +62,7 @@ def _project(prior, carry, counts, allowed, h, xp, functions):
         axis=(-2, -1),
     )
     means = updated / totals[..., None]
-    safe = xp.where(allowed[..., None, :], branches, 1)
-    log_bf = xp.sum(
-        _log_ratio(safe[..., 1, :], safe[..., 0, :], counts, xp, functions), axis=-1
-    ) - _log_ratio(
-        branch_totals[..., 1],
-        branch_totals[..., 0],
-        xp.sum(counts, axis=-1),
-        xp,
-        functions,
-    )
+    log_bf = column_log_bf(carry, prior, counts, allowed, xp, functions)
     log_odds = xp.log(h) - xp.log1p(-h) + log_bf
     # Separate logistic tails preserve a rare branch even when 1 - w rounds to zero.
     weights = xp.stack((functions.expit(-log_odds), functions.expit(log_odds)), axis=-1)
