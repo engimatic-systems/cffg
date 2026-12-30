@@ -679,10 +679,15 @@ class Engine:
         if self.arena.semiring == "max":
             from cffg.vm.tree_map import certify_result
 
-            return certify_result(self, result, zero_budget=zero_budget)
-        result = run_results.check_mixtures(self.arena, result)
-        if result.status is RunStatus.INFEASIBLE and self._variational_collapse(result.state):
-            return run_results.variational_collapse(result)
+            result = certify_result(self, result, zero_budget=zero_budget)
+        else:
+            result = run_results.check_mixtures(self.arena, result)
+            if result.status is RunStatus.INFEASIBLE and self._variational_collapse(result.state):
+                return run_results.variational_collapse(result)
+        if result.status is RunStatus.INFEASIBLE:
+            from cffg.vm.tree_map import explain_support
+
+            return explain_support(self.arena, result)
         return result
 
     def _checked_objective(self, state):

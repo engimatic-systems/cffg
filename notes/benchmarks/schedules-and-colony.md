@@ -60,12 +60,17 @@ Disconnected scopes agree with independent Engine states and one vmapped Colony
 batch. The tree has the same evidence and marginals at neutrality. A non-neutral
 tree has one joint ledger. Scoring its parts independently loses the dependence.
 
-An impossible measurement produced `INFEASIBLE` with `empty_support` at
-initialization, `factor=None` and infinite FE on auto and flood. The failed
-`run_tick` returned the previous cursor and state. `require_converged()` refused
-a posterior. Separate runs and Colony members retained valid results for the
-other sensors. Conflict localization remains in `cwp-a33l`.
+A single impossible measurement produced `INFEASIBLE` at initialization
+on auto and flood. `run_tick` retained the previous cursor and state.
+On 2026-12-30 the witness identified `bank/c1/read=1` and `bank/c1/sensor`.
+Conflicting identity sensors instead named both readings and their path.
+The remaining independent Colony members converged.
 
+`test_local_impossibility_in_large_forests` measured the host proof call
+alone in both precisions. Success made zero calls. Repeating the failure
+took 0.83–1.14 ms for 33 sensors (disjoint, neutral or informative links)
+and 9.49–9.77 ms for 330 disjoint sensors. The first calls took up to 33 ms
+including potential construction. These are single samples, not budgets.
 
 ## 5. Held decisions across components
 

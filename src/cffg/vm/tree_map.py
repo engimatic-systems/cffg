@@ -1,4 +1,4 @@
-"""Conditional max-sum traceback on discrete Forney forests (D21)."""
+"""Conditional max-sum traceback and support proofs on discrete Forney forests."""
 
 from collections import defaultdict, deque
 from dataclasses import dataclass, replace
@@ -7,11 +7,10 @@ from fractions import Fraction
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.vm.runtime_types import FailureDiagnostic, MapCertificate, RunStatus, _replace
-
 from cffg.vm.execution.parameters import constraint_parameters
 from cffg.vm.execution.support import host_log_support
 from cffg.kernels.runtime import discrete_potential, parameters
+from cffg.vm.runtime_types import FailureDiagnostic, MapCertificate, RunStatus, SupportWitness, _replace
 
 
 @dataclass(frozen=True)
@@ -27,6 +26,11 @@ class _Node:
     edges: tuple[str, ...]
     kind: str
     payload: object
+
+
+def _graph(arena, state):
+    slots = {s: name for name, edge in arena.edges.items() for s in (edge.slot0, edge.slot1)}
+    return slots, list(_nodes(arena, state, slots))
 
 
 def _nodes(arena, state, slots):
@@ -82,10 +86,10 @@ def _support(arena, state, slots, nodes):
     return allowed
 
 
-def _forest(nodes, allowed):
+def _forest(nodes, allowed=None):
     neighbors = defaultdict(list)
     for node in nodes:
-        active = [name for name in node.edges if allowed[name].sum() > 1]
+        active = node.edges if allowed is None else [name for name in node.edges if allowed[name].sum() > 1]
         if len(set(active)) != len(active):
             return None  # Two roles of this factor form a self-loop.
         for name in active:
@@ -147,7 +151,7 @@ def _structured(node, terms, parent):
     return best
 
 
-def _reduce(node, terms, parent):
+def _reduce(node, terms, parent, *, weighted=True):
     if node.kind == "dense":
         rows = zip(*np.nonzero(host_log_support(node.payload)))
     elif node.kind == "table":
@@ -163,10 +167,77 @@ def _reduce(node, terms, parent):
         if any(v not in costs for costs, v in zip(terms, labels, strict=True)):
             continue
         cost = sum(costs[v] for costs, v in zip(terms, labels, strict=True))
-        if node.kind == "dense":
+        if weighted and node.kind == "dense":
             cost -= Fraction.from_float(float(node.payload[labels]))
         _retain(best, None if index is None else labels[index], cost, labels)
     return best
+
+
+def _support_witness(arena, state):
+    # Restrict the proof to graphs fully represented by _nodes. Never
+    # materialize an exponential table for a compact kernel.
+    if (arena.n_gslots or arena.n_efslots or arena.dirichlet_groups or arena.gfe_groups
+            or arena.gfe_tm_groups or arena.hybrid_gfe_groups or len(arena.delta_pairs)
+            or np.any(state.clamp_mask)
+            or any(g.mode != "bp" or (g.kernel and g.kernel.binding.supported is not None)
+                   for g in arena.groups)):
+        return None
+    slots, nodes = _graph(arena, state)
+    forest = _forest(nodes)
+    if forest is None:
+        return None
+    order, parent = forest
+    allowed = _support(arena, state, slots, ())
+    observations = {}
+    for port, slot in arena.data_slots.items():
+        edge = slots[slot]
+        row = allowed[edge]
+        if row.all():
+            continue
+        if row.sum() != 1:
+            return None  # Not a valid DATA binding.
+        observations[edge] = port, int(row.argmax())
+
+    # A child matters only if it removes an otherwise allowed label.
+    # Keep backpointers so a deep tree needs no copied path prefixes.
+    bare = {k: dict.fromkeys(map(int, np.flatnonzero(row)), 0) for k, row in allowed.items()}
+    terms = bare.copy()
+    sources, children = {}, {}
+    for node in reversed(order):
+        edge = parent[node.name]
+        children[node.name] = [sources[k] for k in node.edges if k in sources]
+        live = _reduce(node, [terms[k] for k in node.edges], edge, weighted=False)
+        if not live:
+            pending, factors, data = [node], [], []
+            if children[node.name] and not _reduce(
+                node, [bare[k] for k in node.edges], None, weighted=False
+            ):
+                children[node.name] = []
+            while pending:
+                part = pending.pop()
+                factors.append(part.name)
+                data.extend(observations[k] for k in part.edges if k in observations)
+                pending.extend(children[part.name])
+            kind = "local" if len(factors) == 1 else "joint"
+            return SupportWitness(kind, tuple(sorted(factors)), tuple(sorted(data)))
+        if edge is not None and len(live) < len(bare[edge]):
+            sources[edge] = node
+            terms[edge] = dict.fromkeys(live, 0)
+    return SupportWitness("trajectory")
+
+
+def explain_support(arena, result):
+    """Keep termination evidence intact even when a proof is unavailable."""
+    if result.failure is None or result.failure.reason not in ("empty_support", "empty_tree_support"):
+        return result
+    try:
+        witness = _support_witness(arena, result.state)
+    except (ArithmeticError, KeyError, ValueError):
+        return result
+    failure = result.failure
+    if witness is not None and witness.kind == "local" and failure.factor is None:
+        failure = replace(failure, factor=witness.factors[0])
+    return replace(result, failure=failure, support_witness=witness)
 
 
 def traceback(arena, state) -> Trace | None:
@@ -178,8 +249,7 @@ def traceback(arena, state) -> Trace | None:
     """
     if arena.semiring != "max" or len(arena.delta_pairs):
         return None
-    slots = {s: name for name, edge in arena.edges.items() for s in (edge.slot0, edge.slot1)}
-    nodes = list(_nodes(arena, state, slots))
+    slots, nodes = _graph(arena, state)
     allowed = _support(arena, state, slots, nodes)
     forest = _forest(nodes, allowed)
     if forest is None:

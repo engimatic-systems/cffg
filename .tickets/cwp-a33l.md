@@ -1,6 +1,6 @@
 ---
 id: cwp-a33l
-status: open
+status: in_progress
 deps: []
 links: [cpr-k1ou, cwp-184a]
 created: 2026-12-23T21:16:22Z
@@ -57,3 +57,7 @@ individually valid measurements.
 **2026-12-23T21:16:22Z**
 
 What is missing? At bc4868af both examples reject correctly with INFEASIBLE and empty_support, but factor=None at initialization (one impossible channel) and propagation (conflicting copies). Reproduced on f32/f64. See Aelfrice aw-p8tf at 4d173ee, tests/test_topology.py. High confidence on these examples. No conclusion about all paths.
+
+**2026-12-30T12:39:46Z**
+
+Pre-code design check — Runtime numerical or status invariant. Extend the existing host tree traceback and RunResult finalizer with a failure-only check against declared factors and current DATA. Reuse support masks and reductions, keep ordinary success and device loops untouched. Single/Colony, eager/JIT and both schedules share finalization. Keep failure precedence and retry rollback. No new checkpoint state, objective, solver or domain adapter. Exercise direct vs joint contradictions, positive tails, missing/vacuous and invalid input, both dtypes, export/rebinding, and a 10× forest. Unsupported proof scopes stay unattributed.

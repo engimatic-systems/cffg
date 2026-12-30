@@ -78,8 +78,15 @@ Always call `result.require_converged()` or inspect `result.status` and `result.
 | `BUDGET_EXHAUSTED` | Ran out of sweeps or particle ESS before converging. | `iteration_budget`, `local_budget`, `functional_budget` |
 | `DIVERGED` | Non-finite value, improper cavity/noise, or failed startup. | `improper_cavity`, `improper_tilt`, `invalid_noise`, `nonfinite_state`, `undefined_objective`, `unrepresentable_sigma_points`, `functional_divergence` |
 | `VARIATIONAL_COLLAPSE` | Empty mean-field support without an independent proof of contradiction. | `empty_variational_support` |
-| `INFEASIBLE` | Observations or hard constraints leave zero valid assignments. | `empty_support`, `interval_capacity` |
+| `INFEASIBLE` | Support is empty in the current run. Check the witness before inferring a model contradiction. | `empty_support`, `interval_capacity` |
 
-An exact tree can reject contradictory observations with `empty_support` and
-`factor=None`. A disconnected Template still has one joint result. Independent
-calls can succeed separately. See `cwp-a33l` for locating the conflict.
+On tabular BP forests, inspect the optional run-local `result.support_witness` after `empty_support`.
+
+| Kind | What the evidence establishes |
+|---|---|
+| `local` | One named factor and its listed DATA bindings have no supported assignment. |
+| `joint` | The listed factors and observations conflict together. The subset can be nonminimal. |
+| `trajectory` | A fresh support check found a feasible model. Only the run lost support. |
+| No witness | Unknown, including structural cycles, commitments, compact kernels, mixed or variational models. |
+
+A disconnected Template has one joint result. Retry from the last valid state or use independent solves for isolation.
