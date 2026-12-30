@@ -44,6 +44,18 @@ class AddVariable:
 
 
 @dataclass(frozen=True)
+class ReplaceVariable:
+    """Change a domain while keeping all incident roles and port declarations."""
+
+    spec: VariableSpec
+
+    def apply(self, t: Template) -> None:
+        if self.spec.name not in t.variables:
+            raise EditError(f"variable {self.spec.name!r} does not exist")
+        t.variables[self.spec.name] = self.spec
+
+
+@dataclass(frozen=True)
 class AddFactor:
     spec: FactorSpec
 
@@ -272,6 +284,7 @@ EditAction = (
     | AddFactor
     | RemoveFactor
     | RemoveVariable
+    | ReplaceVariable
     | ReplaceFactor
     | AddConstraint
     | RemoveConstraint
@@ -294,21 +307,27 @@ def apply_edits(t: Template, actions: list[EditAction], *,
     Local actions change its schema for *every* copy of that plate. Use a
     private blob binding to change one copy's numerical payload instead.
     """
+    return apply_scoped_edits(t, [(declaration, actions)])
+
+
+def apply_scoped_edits(t: Template, groups) -> Template:
+    """Validate one transaction spanning the parent and any coupled fragments."""
     working = copy.deepcopy(t)
-    target = working
-    if declaration is not None:
-        try:
-            ScopedAddress.from_record(t, declaration.record())
-        except ValueError as exc:
-            raise EditError(str(exc)) from exc
-        for plate, _ in declaration.levels:
-            spec = target.plates[plate]
-            # Separate declarations can share a fragment object in memory.
-            child = copy.deepcopy(spec.fragment)
-            target.plates[plate] = dataclasses.replace(spec, fragment=child)
-            target = child
-    for action in actions:
-        action.apply(target)
+    for declaration, actions in groups:
+        target = working
+        if declaration is not None:
+            try:
+                ScopedAddress.from_record(t, declaration.record())
+            except ValueError as exc:
+                raise EditError(str(exc)) from exc
+            for plate, _ in declaration.levels:
+                spec = target.plates[plate]
+                # Two declarations can share one fragment object in memory.
+                child = copy.deepcopy(spec.fragment)
+                target.plates[plate] = dataclasses.replace(spec, fragment=child)
+                target = child
+        for action in actions:
+            action.apply(target)
     validate(working)
     return working
 
@@ -332,6 +351,7 @@ def check_edits(t: Template, actions: list[EditAction], *, declaration=None) -> 
 
 _ACTIONS: dict[str, type] = {
     "add_variable": AddVariable,
+    "replace_variable": ReplaceVariable,
     "add_factor": AddFactor,
     "remove_factor": RemoveFactor,
     "remove_variable": RemoveVariable,
@@ -427,7 +447,7 @@ def action_from_dict(d: dict) -> EditAction:
                 raise EditError(f"fan_out({d['target']!r}): branch_count must be a positive integer")
             return FanOut(d["target"], d["branch_count"])
         return ObserveInterior(d["target"])
-    if cls is AddVariable:
+    if cls in (AddVariable, ReplaceVariable):
         return cls(VS(**d["spec"]))
     if cls in (AddFactor, ReplaceFactor):
         from cffg.core.functions import FunctionSpec
