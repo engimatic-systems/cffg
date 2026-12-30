@@ -108,7 +108,7 @@ A plan uses the committed belief. The filter alone consumes feedback.
 | Entry point | Committed boundary |
 |---|---|
 | `engine.run_tick(state, cursor, n_iters, events=packets, execution=command)` | Keep the returned state and cursor together. An unsuccessful solve exposes its diagnostics alongside the unchanged boundary. |
-| `agent.observe(command, events=packets)` | A command may be a raw primitive or `Execution`. Gaussian feedback additionally names the proposal tick. Exact retries return the current belief. |
+| `agent.observe(command, events=packets)` | A command may be a raw primitive or `Execution`. Supply `tick=decision.tick` to check the proposal boundary. Exact retries return the current belief. |
 | `Hierarchy.from_tables(..., clock=clock)` | Declare the child `reading` port. `preview(events=packets)` leaves the cursor untouched. `step(events=packets)` commits once and returns `None` on an exact retry. |
 
 Use `events=()` for an interval with no packets. The latest receipt for each
