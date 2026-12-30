@@ -1,6 +1,6 @@
 ---
 id: cwp-a33l
-status: in_progress
+status: closed
 deps: []
 links: [cpr-k1ou, cwp-184a]
 created: 2026-12-23T21:16:22Z
@@ -61,3 +61,17 @@ What is missing? At bc4868af both examples reject correctly with INFEASIBLE and 
 **2026-12-30T12:39:46Z**
 
 Pre-code design check — Runtime numerical or status invariant. Extend the existing host tree traceback and RunResult finalizer with a failure-only check against declared factors and current DATA. Reuse support masks and reductions, keep ordinary success and device loops untouched. Single/Colony, eager/JIT and both schedules share finalization. Keep failure precedence and retry rollback. No new checkpoint state, objective, solver or domain adapter. Exercise direct vs joint contradictions, positive tails, missing/vacuous and invalid input, both dtypes, export/rebinding, and a 10× forest. Unsupported proof scopes stay unattributed.
+
+**2026-12-30T12:49:24Z**
+
+Attach a run-local support witness after exact categorical support loss. Distinguish a directly impossible observation, a joint conflict with named factors and bindings, and a feasible model whose messages lost support. Unknown proof scopes stay unassigned.
+
+Shared the existing max-sum graph extraction and reused its forest walk and reductions without weights. No second solver, device loop, or pattern-specific owner map. The success path never calls the proof.
+
+Against `wave2/01-cap-sflr`, `src/cffg/` has +104 / −13 lines (net +91). No file moves. Core totals 57868 nonblank, non-comment Python lines excluding Studio, below the 100k–120k soft ceiling.
+
+Runtime numerical or status invariant. Single and Colony results share finalization after non-finite, mixture, variational and MAP precedence. RunStatus still describes the run. Read support_witness before claiming model infeasibility. Studio reports it, and no checkpoint schema changed.
+
+Validation — 30 focused checks passed including both dtypes through 330 sensors, rollback, independent Colony members, stale messages, improper inputs, export and tiny likelihoods. Dashboard --run-suite passed 4,190 with 3 skips in 368 s. Docs and dependency checks passed. See notes/benchmarks/schedules-and-colony.md for timings.
+
+Next is cwp-zxso. Compact kernels, commitments, cycles and mixed models are outside this forest proof.
