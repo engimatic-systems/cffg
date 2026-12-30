@@ -8,8 +8,9 @@ from numbers import Integral
 
 import numpy as np
 
+from cffg.compiler.capacity import bucket, reservation
 from cffg.kernels import registry as kernels
-from cffg.core.ir import GAUSSIAN_INTERVAL_TYPES, Broadcast, Chain, ConstraintKind, PortRole
+from cffg.core.ir import FACTOR_TYPES, GAUSSIAN_INTERVAL_TYPES, Broadcast, Chain, ConstraintKind, PortRole
 from cffg.core.plate_grid import PlateGrid
 from cffg.core.plates import _with_shared_owners
 from cffg.core.validate import _copy_port, validate
@@ -19,6 +20,7 @@ from cffg.vm.resource_analysis import STATE_ARRAYS
 _FIXED_ROW_TYPES = frozenset({
     *GAUSSIAN_INTERVAL_TYPES,
     "categorical", "matrix_cat", "transition_mixture", "gaussian",
+    "gaussian_affine", "noisy_max", "additive_logit",
     "gaussian_linear", "gamma", "beta", "poisson_obs", "bernoulli_obs",
 })
 
@@ -39,13 +41,50 @@ def _dimension(value):
     return int(value)
 
 
-def _widths(variable):
+def _widths(variable, reserve):
     if variable.ef:
         return {"ef_eta": 4}  # two slots, two natural parameters each
     if variable.dim:
         dim = _dimension(variable.dim)
-        return {"g_eta": 2 * dim, "g_lam": 2 * dim * dim}
-    return {"messages": 2 * _dimension(variable.cardinality)}
+        return {"g_eta": 2 * dim, "g_lam": 2 * dim * dim, "gaussian_slots": 2}
+    card = _dimension(variable.cardinality)
+    width = reserve.domain(card) if reserve else card
+    return {"messages": 2 * card, "message_slots": 2, "padded_messages": 2 * width}
+
+
+def _reserved_arrays(active, spec):
+    bucket(active["message_slots"], spec.message_slots)
+    bucket(active["gaussian_slots"], spec.gaussian_slots)
+    obs = bucket(active["ef_obs"], spec.ef_observations)
+    return {
+        "messages": bucket(active["padded_messages"], spec.message_values),
+        "g_eta": bucket(active["g_eta"], spec.gaussian_eta_values),
+        "g_lam": bucket(active["g_lam"], spec.gaussian_precision_values),
+        "g_obs": bucket(active["g_obs"], spec.observation_values),
+        "g_mask": bucket(active["g_mask"], spec.observation_rows),
+        "ef_eta": 2 * bucket(active["ef_eta"] // 2, spec.ef_slots),
+        "ef_obs": obs, "ef_mask": obs,
+    }
+
+
+class _Parameters:
+    """Accumulate row counts before rounding merged parameter banks."""
+
+    def __init__(self, reserve):
+        self.reserve = reserve
+        self.active = Counter()
+        self.rows = Counter()
+
+    def add(self, group, path, count, width, *, bank=None):
+        self.active[path] += count * width
+        if self.reserve:
+            self.rows[bank or (group, path, width)] += count
+
+    def allocated(self):
+        if not self.reserve:
+            return self.active
+        return {path: width * self.reserve.row_capacity(group, count)
+                for (group, path, width), count in self.rows.items()}
 
 
 def _port_origin(fragment, path):
@@ -72,7 +111,7 @@ def _port_origin(fragment, path):
     raise ValueError(f"unknown boundary port {path!r}")
 
 
-def _wiring(spec, grid, parents, path, arenas, topology, consumed):
+def _wiring(spec, grid, parents, path, arenas, topology, consumed, reserve):
     """Count repeated Chain endpoint sets and balanced ternary trees."""
     used = {}
     hubs = set()
@@ -120,7 +159,7 @@ def _wiring(spec, grid, parents, path, arenas, topology, consumed):
         else:
             continue
         topology["edges"] += added_edges
-        for name, width in _widths(variable).items():
+        for name, width in _widths(variable, reserve).items():
             arenas[name] += width * added_edges
 
 
@@ -140,7 +179,8 @@ def _factor_rows(factor, fragment, n, data, mean_field, arenas, leaves):
         for name in factor.param_blobs.values():
             yield name, ()
         for key in kernel.param_keys:
-            leaves[f"ef:{factor.type}:{kernel.family}:{key}"] += 2 * n
+            group = f"ef:{factor.type}:{kernel.family}"
+            leaves.add(group, f"{group}:{key}", n, 2)
         if kernel.observed_out:
             if data.get(factor.edges["out"], 0) != n:
                 raise ValueError(f"observation factor {factor.name!r} needs a DATA output")
@@ -149,10 +189,16 @@ def _factor_rows(factor, fragment, n, data, mean_field, arenas, leaves):
         return
     binding = kernel.binding
     sizes = {r: _dimension(v.dim or v.cardinality) for r, v in variables.items()}
-    shape_id = "x".join(str(sizes[role]) for role in binding.roles)
+    roles = FACTOR_TYPES[factor.type].resolved_roles(factor.edges)
+    dims = tuple(sizes[role] for role in roles)
+    shape_id = "x".join(map(str, dims))
+    bank = None
     if kernel.arena == "discrete":
         mode = "vmp" if factor.name in mean_field else "bp"
         groups = {f"{mode}:{factor.type}:{shape_id}": n}
+        if leaves.reserve and binding.dense_log_parameter is not None:
+            padded = tuple(map(leaves.reserve.domain, dims))
+            bank = f"{mode}:{factor.type}:" + "x".join(map(str, padded))
     else:
         conditioned = 0
         groups = {}
@@ -161,6 +207,8 @@ def _factor_rows(factor, fragment, n, data, mean_field, arenas, leaves):
             if rows:
                 if binding.conditioning is None or not binding.conditioning.admits(role):
                     raise ValueError(f"unsupported Gaussian DATA on {factor.name}/{role}")
+                if conditioned:
+                    raise ValueError(f"{factor.name!r} supports only one conditioned Gaussian DATA role")
                 conditioned = rows
                 kind = binding.conditioning.plan_type or f"{factor.type}:observed:{role}"
                 groups[f"gauss:{kind}:{shape_id}"] = rows
@@ -174,14 +222,19 @@ def _factor_rows(factor, fragment, n, data, mean_field, arenas, leaves):
         widths = dict(axis=sizes["in"], bounds=2, intersection=2, log_height=1, combined=1)
         for group, rows in groups.items():
             for key, path in kernels.parameter_paths(kernel, group).items():
-                leaves[path] += rows * widths[key]
+                leaves.add(group, path, rows, widths[key])
         return
     for role, param in binding.parameters.items():
         shape = tuple(_dimension(s) for s in param.shape(sizes))
         yield factor.param_blobs[role], shape
         for group, rows in groups.items():
             paths = kernels.parameter_paths(kernel, group)
-            leaves[paths[param.key]] += rows * prod(shape)
+            packed = None
+            if bank is not None:
+                path = kernels.parameter_paths(kernel, bank)[param.key]
+                width = prod(padded) if binding.dense_log_parameter == param.key else prod(shape)
+                packed = bank, path, width
+            leaves.add(group, paths[param.key], rows, prod(shape), bank=packed)
 
 
 def _source_owner(name, scopes):
@@ -198,15 +251,16 @@ def _source_owner(name, scopes):
     return name, private, copies
 
 
-def estimate_plate_storage(template, *, dtype=None, source_dtype=np.float64, batch_size=1):
+def estimate_plate_storage(template, *, dtype=None, source_dtype=np.float64, batch_size=1, reserve=False):
     """Count array payload bytes without expanding plates or reading any parameters.
 
     `dtype` selects the model's f32/f64 execution precision (default: current
     JAX setting). Logical blob sizes use the declared common `source_dtype`;
     these are in-memory numerical payloads, excluding file headers. Batch size
     multiplies every initialized State leaf but does not duplicate source blobs.
-    Native discrete table factors, affine Gaussians, conjugate scalar EF and
-    equality use fixed packing. Other layouts raise UnknownStorageLayout.
+    Pass the compiler's reserve option to size padded persistent banks.
+    Active State bytes exclude padding. Neither count includes workspace,
+    executable caches or host copies of the compiled layout.
     """
     import jax
 
@@ -221,7 +275,8 @@ def estimate_plate_storage(template, *, dtype=None, source_dtype=np.float64, bat
     validate(template)
     _with_shared_owners(template)
     arenas = Counter({name: 0 for name in STATE_ARRAYS})
-    leaves = Counter()
+    reserve = reservation(reserve)
+    leaves = _Parameters(reserve)
     blobs = {}
     topology = dict(edges=0, factors=0, ports=0, chain_bonds=0, broadcast_equalities=0)
 
@@ -232,7 +287,7 @@ def estimate_plate_storage(template, *, dtype=None, source_dtype=np.float64, bat
         topology["factors"] += n * len(fragment.factors)
         topology["ports"] += n * len(fragment.ports)
         for variable in fragment.variables.values():
-            for name, width in _widths(variable).items():
+            for name, width in _widths(variable, reserve).items():
                 arenas[name] += n * width
         data = {}
         for name, port in fragment.ports.items():
@@ -264,7 +319,7 @@ def estimate_plate_storage(template, *, dtype=None, source_dtype=np.float64, bat
         for name, spec in fragment.plates.items():
             grid = PlateGrid(spec.dims)
             child_path = (*path, name)
-            _wiring(spec, grid, n, child_path, arenas, topology, consumed)
+            _wiring(spec, grid, n, child_path, arenas, topology, consumed, reserve)
             child_scopes = (*scopes, (name, spec, grid))
             fragment_counts(spec.fragment, n * grid.count, child_scopes, child_path)
 
@@ -272,17 +327,26 @@ def estimate_plate_storage(template, *, dtype=None, source_dtype=np.float64, bat
     for name, number in topology.items():
         _checked(number, name)
     multiplier = dtype.itemsize * batch_size
-    arrays = {name: _checked(count * multiplier, name) for name, count in arenas.items()}
-    for name in ("clamp_mask", "clamp_evidence"):
-        arrays[name] = _checked(arenas["messages"] * batch_size * np.dtype(bool).itemsize, name)
-    parameters = {f"[{name!r}]": _checked(count * multiplier, name)
-                  for name, count in leaves.items()}
+    def payload(counts):
+        result = {name: _checked(counts[name] * multiplier, name) for name in STATE_ARRAYS
+                  if not name.startswith("clamp_")}
+        for name in ("clamp_mask", "clamp_evidence"):
+            result[name] = _checked(counts["messages"] * batch_size * np.dtype(bool).itemsize, name)
+        return result
+
+    active = _checked(sum(payload(arenas).values()) + sum(leaves.active.values()) * multiplier,
+                      "active state bytes")
+    arrays = payload(_reserved_arrays(arenas, reserve) if reserve else arenas)
+    prefix = ".banks" if reserve else ""
+    parameters = {f"{prefix}[{name!r}]": _checked(count * multiplier, name)
+                  for name, count in leaves.allocated().items()}
     source_bytes = _checked(sum(blob["bytes"] for blob in blobs.values()), "source bytes")
     parameter_bytes = _checked(sum(parameters.values()), "parameter bytes")
+    total = _checked(sum(arrays.values()) + parameter_bytes, "state bytes")
     return {
         "dtype": dtype.name, "source_dtype": source_dtype.name, "batch_size": batch_size,
         "arenas": arrays, "parameter_leaves": parameters, "parameter_bytes": parameter_bytes,
-        "state_bytes": _checked(sum(arrays.values()) + parameter_bytes, "state bytes"),
+        "active_state_bytes": active, "padding_bytes": total - active, "state_bytes": total,
         "source_blobs": blobs, "source_bytes": source_bytes,
         "topology": topology,
     }

@@ -175,3 +175,45 @@ def test_huge_nested_owner_counts_visit_no_coordinates(monkeypatch):
     assert report["source_blobs"]["room/{index}/A"]["copies"] == 10**8
     assert report["source_blobs"]["room/{index}/sensor/{index}/d"]["copies"] == 2 * 10**8
     assert report["parameter_bytes"] == 2 * 10**8 * (K + M*K) * 4
+
+
+@pytest.mark.parametrize("family", ["gaussian_affine", "noisy_max", "additive_logit"])
+@pytest.mark.parametrize("x64", [False, True])
+@pytest.mark.parametrize("count", [1, 100])
+def test_reserved_variadic_inventory_is_the_allocated_state(family, x64, count):
+    from test_multiparent_discrete import model
+    from test_multiparent_gaussian import gaussian_tree
+
+    if family == "gaussian_affine":
+        leaf, arrays = gaussian_tree()
+    else:
+        leaf, arrays, _ = model(family)
+    template = Template("variadic", plates={"p": PlateSpec(leaf, (count,))})
+    with jax.enable_x64(x64):
+        for reserve in (False, True):
+            estimate = estimate_plate_storage(template, batch_size=2, reserve=reserve)
+            engine = Engine(compile_template(template, arrays=arrays, reserve=reserve), schedule="flood")
+            actual = state_storage(engine.init_state(), batch_size=2)
+            for key in actual:
+                assert estimate[key] == actual[key], key
+            if not reserve:
+                active = actual["state_bytes"]
+                assert estimate["padding_bytes"] == 0
+            assert estimate["active_state_bytes"] == active
+            assert estimate["padding_bytes"] == actual["state_bytes"] - active
+
+
+def test_exact_capacity_limits_and_overflow_leave_source_reusable():
+    from cffg.compiler import CapacitySpec
+
+    template = Template("grid", plates={"xy": PlateSpec(pixel_fragment(), (2, 2))})
+    original = estimate_plate_storage(template)
+    with pytest.raises(ValueError, match="smaller"):
+        estimate_plate_storage(template, reserve=CapacitySpec(message_slots=1))
+    spec = CapacitySpec(message_values=512, domain_buckets=False)
+    engine = Engine(compile_template(template, reserve=spec))
+    actual = state_storage(engine.init_state())
+    predicted = estimate_plate_storage(template, reserve=spec)
+    assert predicted["active_state_bytes"] == original["state_bytes"]
+    assert predicted["state_bytes"] == actual["state_bytes"]
+    assert predicted["padding_bytes"] > 0

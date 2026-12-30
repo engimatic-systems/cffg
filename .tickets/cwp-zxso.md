@@ -1,6 +1,6 @@
 ---
 id: cwp-zxso
-status: open
+status: in_progress
 deps: [cff-czln, cff-zndo, ct1r-ksai, ct1r-42zq]
 links: [cap-uqt0]
 created: 2026-12-23T20:55:21Z
@@ -44,3 +44,13 @@ every sibling.
   execution after rebinding.
 - `cff-1710` (parked `P3`) consumes the host result in Studio. `cap-uqt0`
   owns broader repeated-retrace and invalidation measurement.
+
+## Notes
+
+**2026-12-30T12:50:15Z**
+
+Pre-code design check — New IR field and Learnable or checkpoint feature. Keep existing v1 ScopedAddress records, resolve declared copies by namespace through PlateGrid and share lookup across wiring, validation, selector reload and transactional edits. Reuse grounded agent windows, avoid sibling enumeration on lookup. Extend the host estimator using registered parameter shapes and the compiler’s actual capacity buckets. No new mutable cache, Studio API, solver or checkpoint format. Compare allocated and predicted State leaves, active vs padded, in f32/f64 through 100 copies. Exercise both current and legacy readers and compiled reuse, missing and exact-zero bindings, failed edits and overflow. Schedules and vmap N/A for lookup, unchanged delivery on rebind.
+
+**2026-12-30T12:50:15Z**
+
+Scoped addressing question — can a single lookup avoid expansion? Walk v1 ScopedAddress by declared grid and namespace, reject ambiguous literal paths, consumed taps and stale suffixes. Retain enclosing copy IDs for owners. core/scoped_address.py, core/plates.py, core/validate.py, vm/plate_learning.py. Sizing question — what is allocated? Resolve variadic roles before ParameterSpec shapes, separate conditioned affine rows, count reserve bank and row padding against actual State leaves. compiler/registered/lowering.py, compiler/reserved_layout.py, vm/lifecycle.py, tests/test_capacity.py. High confidence from two independent source audits, verify with runtime tests.

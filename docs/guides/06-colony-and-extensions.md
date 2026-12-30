@@ -66,12 +66,12 @@ scheduled_svg = render_svg(template, overlay=overlay.select_step(0))  # Red arro
 ```python
 from cffg.vm.estimate import estimate, estimate_plate_storage
 
-plate_bytes = estimate_plate_storage(plated_template, dtype="float32", source_dtype="float64")
+plate_bytes = estimate_plate_storage(plated_template, dtype="float32", reserve=True)
 profile = estimate(engine)
-print(plate_bytes["state_bytes"], profile.prediction_unit)
+print(plate_bytes["active_state_bytes"], plate_bytes["padding_bytes"], plate_bytes["state_bytes"])
 ```
 
-- `estimate_plate_storage` computes persistent state and logical source bytes directly from compact plates without expanding copies.
+- `estimate_plate_storage` counts active and reserved State storage without expanding copies. Pass the same reserve option as compilation. Source blobs count separately, excluding peak workspace.
 - `estimate(engine)` inventories `State` leaves, queries XLA executable FLOP/buffer reports where available, and calibrates cold vs. warm run latency.
 
 ### Reproducible Experiment Checklist
