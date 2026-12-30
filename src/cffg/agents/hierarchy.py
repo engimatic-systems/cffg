@@ -18,6 +18,8 @@ from threading import RLock
 import jax.numpy as jnp
 import numpy as np
 
+from cffg.agents.hierarchy_credit import Credit, CreditState
+from cffg.kernels.neural_artifacts import array_digest
 from cffg.agents.hierarchy_kernel import child_message, initial_cost, parent_message, rollover
 from cffg.agents.hierarchy_model import HierarchySpec, canonical_model, compile_hierarchy
 from cffg.core.clock import TickCursor
@@ -55,6 +57,7 @@ class HierarchyResult:
     residual: float | None = None
     period_complete: bool = False
     phases: Phases = Phases()
+    credit: tuple[Credit, ...] = ()
 
     @property
     def free_energy(self):
@@ -77,6 +80,7 @@ class _Boundary:
     cost_error: object
     cavity_error: object
     cursor: TickCursor = TickCursor()
+    learning: CreditState | None = None
 
 
 def _count(value, name):
@@ -92,42 +96,50 @@ def _count(value, name):
 
 
 class Hierarchy:
-    """Deterministic exact elimination on fixed categorical slow and fast levels.
+    """Deterministic exact elimination on categorical slow and fast levels.
 
     step() is one observed environment event. preview() solves the same event
     without changing any clocks, messages or statistics. Each nonempty budget
     permits the one certified exact pass on its level. No samples are drawn.
     """
 
-    def __init__(self, spec: HierarchySpec, parent, parent_arrays, child, child_arrays, *, goal_window=None):
+    def __init__(self, spec: HierarchySpec, parent, parent_arrays, child, child_arrays, *, goal_window=None, priors=None):
         self._lock = RLock()
         self.spec = spec
         self.parent_template, self.child_template = copy.deepcopy((parent, child))
         self._arrays = tuple({k: np.array(v, copy=True) for k, v in a.items()}
                              for a in (parent_arrays, child_arrays))
-        p, t, d, b, a = compile_hierarchy(spec, self.parent_template, self._arrays[0],
-                                          self.child_template, self._arrays[1])
+        p, t, d, b, a, levels = compile_hierarchy(
+            spec, self.parent_template, self._arrays[0], self.child_template, self._arrays[1], priors or {})
         self._clock = self.child_template.clock
         self._period = Rate(spec.thickness)
         if self._clock:
             for component in self._clock.components:
                 component.check_filter()
+                if component.learn:
+                    raise ValueError("hierarchy credit uses the period and evidence cutoff")
                 if component.command or component.outputs:
                     raise ValueError("use the joint hierarchy result for readout")
-        if parent.clock or (self._clock and (self._clock.action_port or len(self._clock.ports) != 1)):
-            raise ValueError("hierarchy expects one child reading clock and no action")
+        if parent.clock or (self._clock and sum(bool(s.port) for s in self._clock.sources) != 1):
+            raise ValueError("hierarchy expects one child reading clock")
+        self._actions = b.shape[0] // p.size
         dtype = jnp.result_type(p, t, d, b, a)
         self._transition, self._child_transition, self._emission = (jnp.asarray(v, dtype) for v in (t, b, a))
+        learning = CreditState.initial(levels, {"B": self._child_transition, "T": self._transition,
+                                               "A": self._emission})
         start = jnp.broadcast_to(d.astype(dtype), (p.size, d.size))
-        self._state = _Boundary(p.astype(dtype), start, jnp.zeros_like(p, dtype=dtype), initial_cost(start), jnp.zeros_like(self._child_transition),
-                                jnp.zeros_like(self._transition), jnp.zeros_like(initial_cost(start)),
-                                jnp.zeros_like(p, dtype=dtype))
+        costs = initial_cost(start)
+        self._state = _Boundary(p.astype(dtype), start, jnp.zeros_like(p, dtype=dtype), costs,
+                                jnp.zeros_like(self._child_transition), jnp.zeros_like(self._transition),
+                                jnp.zeros_like(costs), jnp.zeros_like(p, dtype=dtype), learning=learning)
         self.structure_hash = spec.structure_hash(parent, child)
         h = sha256(self.structure_hash.encode())
         for value in (p, t, d, b, a):
             data = np.asarray(value)
             h.update(data.dtype.str.encode())
             h.update(data.tobytes())
+        if learning:
+            h.update(array_digest(learning.parameters(initial=True)).encode())
         self._goals = None
         if goal_window is not None:
             from cffg.agents.hierarchy_goals import GoalWindow
@@ -136,11 +148,40 @@ class Hierarchy:
         self.artifact_hash = h.hexdigest()
 
     @classmethod
-    def from_tables(cls, parent_prior, parent_transition, child_prior, child_transition, emission, *, thickness, goal_window=None, clock=None):
-        """Tables are indexed [next,old], [regime,next,old], and [observed,next]."""
-        model = canonical_model(parent_prior, parent_transition, child_prior, child_transition, emission, thickness)
-        spec, parent, arrays, child, values = model
-        return cls(spec, parent, arrays, replace(child, clock=clock), values, goal_window=goal_window)
+    def from_tables(cls, parent_prior, parent_transition, child_prior, child_transition, emission, *,
+                    thickness, goal_window=None, clock=None, priors=None, credit_lag=1):
+        """T[next,old], B[regime,(primitive),next,old], A[observed,next].
+
+        Optional Dirichlet priors keyed by T, B and A have the same shapes
+        and means as their tables. A controlled child uses a reading clock.
+        """
+        priors = dict(priors or {})
+        model = canonical_model(parent_prior, parent_transition, child_prior, child_transition, emission,
+                                thickness, learn=priors, credit_lag=credit_lag, clock=clock)
+        if "B" in priors and np.ndim(child_transition) == 4:
+            if np.shape(priors["B"]) != np.shape(child_transition):
+                raise ValueError("controlled prior shape must match the child transition")
+            priors["B"] = np.reshape(priors["B"], model[-1]["B"].shape)
+        return cls(*model, goal_window=goal_window, priors=priors)
+
+    @property
+    def concentrations(self):
+        """Earned posteriors in level blob layout (fast selector = regime * actions + primitive)."""
+        learning = self._state.learning
+        return learning.parameters() if learning else {}
+
+    @property
+    def credit_totals(self):
+        """Per owner, return (due, committed, censored). The remainder is pending."""
+        learning = self._state.learning
+        return learning.totals.copy() if learning else {}
+
+    @property
+    def _kernels(self):
+        learning = self._state.learning
+        active = learning.active if learning else {}
+        return (active.get("T", self._transition), active.get("B", self._child_transition),
+                active.get("A", self._emission))
 
     @property
     def cursor(self):
@@ -161,7 +202,7 @@ class Hierarchy:
 
     @property
     def parent_statistics(self):
-        """Sum of slow transition beliefs, one per completed period."""
+        """Sum of predictive slow beliefs, including boundaries with no earned count."""
         return np.array(self._state.parent_statistics)
 
     @property
@@ -189,6 +230,7 @@ class Hierarchy:
 
     def _run(self, observation, events, execution, child_budget, parent_budget, coupled_budget, *, commit):
         phases = Phases()
+        action = 0
         if self._clock is None:
             if events is not None or execution is not None:
                 raise ValueError("events need a child clock")
@@ -201,7 +243,11 @@ class Hierarchy:
             if delivery.retry:
                 return None
             cursor = delivery.cursor
-            observation = delivery.writes.get(self._clock.ports[0])
+            observation = delivery.writes.get(next(s.port for s in self._clock.sources if s.port))
+            if self._clock.action_port:
+                action = _count(execution.primitive, "applied primitive")
+                if action >= self._actions:
+                    raise ValueError("applied primitive outside the declared DATA cardinality")
         if observation is None:
             code = -1
         else:
@@ -217,8 +263,10 @@ class Hierarchy:
         if not cb:
             return HierarchyResult(budget, budget, None)
         state = self._state
+        t, bank, a = self._kernels
+        b = bank[action::self._actions]
         frontier, cost, reverse, cavity, cost_error, cavity_error, finite = child_message(
-            state.frontier, state.cavity, state.cost, self._child_transition, self._emission, code,
+            state.frontier, state.cavity, state.cost, b, a, code,
             state.cost_error, state.cavity_error)
         if not bool(finite):
             return HierarchyResult(diverged, diverged, None)
@@ -254,17 +302,26 @@ class Hierarchy:
         if energy_residual > 128 * eps * energy_scale or prob_residual > 128 * eps:
             return HierarchyResult(diverged, ok, ok, ledger=ledger, residual=residual)
         complete = self._period.due(cursor.tick)
+        credit = ()
         if commit:
+            learning = state.learning
+            if learning:
+                try:
+                    learning, credit = learning.stage(self.spec, cursor.tick, log_joint, reverse, b,
+                                                      t if complete else None, action, self._actions, code)
+                except (ValueError, FloatingPointError):
+                    return HierarchyResult(diverged, ok, ok, ledger=ledger, residual=residual)
+            stats = state.child_statistics.at[action::self._actions].add(stat)
             staged = replace(state, cursor=cursor, frontier=frontier, cavity=jnp.asarray(cavity), cost=cost,
                              cost_error=cost_error, cavity_error=cavity_error,
-                             child_statistics=state.child_statistics + stat)
+                             child_statistics=stats, learning=learning)
             if complete:
-                prior, frontier, cost, pstat = rollover(log_joint, self._transition)
+                prior, frontier, cost, pstat = rollover(log_joint, t)
                 staged = replace(staged, prior=prior, frontier=frontier, cavity=jnp.zeros_like(prior), cost=cost,
                                  cost_error=jnp.zeros_like(cost), cavity_error=jnp.zeros_like(prior),
                                  parent_statistics=state.parent_statistics + pstat)
             self._state = staged
-        return HierarchyResult(ok, ok, ok, joint.sum(axis=1), joint.sum(axis=0), joint, cavity, ledger, residual, complete, phases)
+        return HierarchyResult(ok, ok, ok, joint.sum(axis=1), joint.sum(axis=0), joint, cavity, ledger, residual, complete, phases, credit)
 
     @property
     def goal_priors(self):

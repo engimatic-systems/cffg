@@ -296,8 +296,7 @@ class Learnables:
             sources = tuple(s for s in plan.sources if s not in exclude_sources and s not in self.exclude_sources)
             if not sources and (plan.sources or plan.change_hazard is not None):
                 continue
-            base = self.initial_params[name] if replace else self.params[name]
-            candidate = {key: value.copy() for key, value in base.items()}
+            pooled = None
             if sources:
                 if family.readout not in READOUTS:
                     raise KeyError(
@@ -317,15 +316,22 @@ class Learnables:
                             f"learnable {name!r}, source {source!r}: {exc}"
                         ) from exc
                 pooled = family.pool(records)
-                if plan.change_hazard is None:
-                    candidate = family.fold(candidate, pooled)
-                else:
-                    candidate = projected(plan, self.initial_params[name], candidate, pooled["n"])
-            validate_learning_state(plan, family, candidate)
-            pending[name] = {
-                key: np.asarray(value).copy() for key, value in candidate.items()
-            }
+            pending[name] = self._fold(plan, pooled, replace=replace)
         self.params.update(pending)
+
+    def _fold(self, plan, pooled, *, replace=False):
+        """Stage one validated parameter from certified, pooled sufficient statistics."""
+        name = plan.name
+        family = FAMILIES[plan.family]
+        base = self.initial_params[name] if replace else self.params[name]
+        candidate = {key: value.copy() for key, value in base.items()}
+        if pooled is not None:
+            if plan.change_hazard is None:
+                candidate = family.fold(candidate, pooled)
+            else:
+                candidate = projected(plan, self.initial_params[name], candidate, pooled["n"])
+        validate_learning_state(plan, family, candidate)
+        return {key: np.asarray(value).copy() for key, value in candidate.items()}
 
     def _selected_plans(
         self, engine: "Engine", only: tuple[str, ...] | None

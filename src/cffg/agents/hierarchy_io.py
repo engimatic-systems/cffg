@@ -1,4 +1,4 @@
-"""Checkpoint v2/v3 and bundle format v1 for the deterministic categorical hierarchy."""
+"""Checkpoint v2–4 and bundle format v1 for the deterministic categorical hierarchy."""
 
 from dataclasses import replace
 from hashlib import sha256
@@ -12,7 +12,9 @@ import zipfile
 import jax.numpy as jnp
 import numpy as np
 
+from cffg.kernels.neural_artifacts import array_digest
 from cffg.vm.bundle import load_bundle, save_bundle
+from cffg.agents.hierarchy_credit import _Frame
 from cffg.agents.hierarchy_model import HierarchySpec
 from cffg.core.clock import TickCursor
 
@@ -36,7 +38,71 @@ def checkpoint(runtime):
             data[f"goal_prior_{i}"] = goals.priors[name].copy()
             if goals.pending is not None:
                 data[f"goal_pending_{i}"] = goals.pending[name].copy()
+    if state.learning:
+        data.update(version=np.array(4), **_pack_credit(state.learning))
+        data["digest"] = np.array(array_digest(data))
     return data
+
+
+def _pack_credit(learning):
+    data = {f"active:{name}": np.array(value) for name, value in learning.active.items()}
+    for level, learner in enumerate(learning.levels):
+        if learner:
+            data.update({f"level{level}:{k}": v for k, v in learner.state_dict().items()})
+    frames = []
+    for index, frame in enumerate(learning.frames):
+        frames.append((frame.owner, frame.tick, frame.action, frame.pending))
+        for name in ("reverse", "kernel", "filtered"):
+            data[f"frame{index}:{name}"] = getattr(frame, name).copy()
+    data["credit"] = np.array(json.dumps([learning.totals, frames], sort_keys=True))
+    return data
+
+
+def _unpack_credit(runtime, data, ticks, periods):
+    initial = runtime._state.learning
+    levels = tuple(level.copy() if level else None for level in initial.levels)
+    for i, learner in enumerate(levels):
+        if learner:
+            prefix = f"level{i}:"
+            learner.load_state_dict({k[len(prefix):]: v for k, v in data.items() if k.startswith(prefix)},
+                                    exact=True)
+    active = {}
+    for name, ref in initial.active.items():
+        value = np.asarray(data["active:" + name])
+        norm = np.logaddexp.reduce(value.astype(float), axis=-2)
+        if (value.shape != ref.shape or value.dtype != ref.dtype
+                or not np.array_equal(np.isneginf(value), np.isneginf(ref))
+                or not np.allclose(norm, 0, atol=32*np.finfo(value.dtype).eps)):
+            raise ValueError("invalid frozen hierarchy kernel")
+        active[name] = jnp.asarray(value)
+    totals, records = json.loads(str(data["credit"]))
+    frames = []
+    r, x = runtime._state.frontier.shape
+    order = [(t, owner) for t in range(max(1, ticks - runtime.spec.credit_lag + 1), ticks + 1)
+             for owner in (("B", "T") if t % runtime.spec.thickness == 0 else ("B",))]
+    if records and [(t, name) for name, t, _, _ in records] != order[-len(records):]:
+        raise ValueError("invalid reverse history")
+    for i, (owner, due, action, pending) in enumerate(records):
+        parent = owner == "T"
+        if (type(pending) is not bool or (i == 0 and not pending) or (pending and owner not in active)
+                or (parent and action is not None)
+                or (not parent and (type(action) is not int or not 0 <= action < runtime._actions))):
+            raise ValueError("invalid pending transition")
+        rev, kernel, filtered = (np.array(data[f"frame{i}:{k}"]) for k in ("reverse", "kernel", "filtered"))
+        shape = (r, r) if parent else (r, x, x)
+        if (rev.shape != ((x, r, r) if parent else shape) or kernel.shape != shape or filtered.shape != shape
+                or any(not np.isfinite(a).all() or (a < 0).any() for a in (rev, kernel, filtered))):
+            raise ValueError("invalid transition summary")
+        frames.append(_Frame(owner, due, action, rev, kernel, filtered, pending))
+    if totals.keys() != active.keys():
+        raise ValueError("inconsistent credit owners")
+    for name, (due, committed, lost) in totals.items():
+        pending = sum(f.owner == name and f.pending for f in frames)
+        if (any(type(v) is not int or v < 0 for v in (due, committed, lost))
+                or due != (periods if name == "T" else ticks) or due != committed + lost + pending):
+            raise ValueError("inconsistent hierarchy credit clocks")
+    return replace(initial, levels=levels, active=active, frames=tuple(frames),
+                   totals={k: tuple(v) for k, v in totals.items()})
 
 
 def _integer(data, key):
@@ -56,6 +122,11 @@ def _counts(data, key, shape):
 
 def restore(runtime, data):
     versions = (1, 2) if runtime._clock is None else (3,)
+    learning = runtime._state.learning
+    if learning:
+        versions = (4,)
+        if str(data.get("digest")) != array_digest({k: v for k, v in data.items() if k != "digest"}):
+            raise ValueError("hierarchy checkpoint digest mismatch")
     if "version" not in data or _integer(data, "version") not in versions:
         raise ValueError("unsupported or unversioned hierarchy checkpoint")
     if data["version"] == 1:
@@ -137,9 +208,16 @@ def restore(runtime, data):
                 if key not in data:
                     raise ValueError("missing staged goal posterior")
                 pending[name] = _counts(data, key, goals.priors[name].shape)
+    if learning:
+        try:
+            learning = _unpack_credit(runtime, data, ticks, periods)
+        except (KeyError, TypeError, IndexError, ValueError) as exc:
+            raise ValueError("invalid hierarchy credit state") from exc
+        required.update(_pack_credit(learning))
+        required.add("digest")
     if required != set(data):
         raise ValueError("hierarchy checkpoint has unknown or missing fields")
-    state = replace(runtime._state, cursor=cursor, **{k: jnp.asarray(v) for k,v in arrays.items()})
+    state = replace(runtime._state, cursor=cursor, learning=learning, **{k: jnp.asarray(v) for k,v in arrays.items()})
     if goals is not None:
         goals.priors, goals.pending, goals.episodes = priors, pending if staged else None, episodes
     runtime._state = state
@@ -156,7 +234,9 @@ def save(runtime, path):
     with tempfile.TemporaryDirectory() as tmp:
         for name, (template, arrays) in levels.items():
             file = Path(tmp) / (name+".cffgz")
-            save_bundle(file, template, arrays)
+            learning = runtime._state.learning
+            learner = learning.levels[int(name == "child")] if learning and name != "goals" else None
+            save_bundle(file, template, arrays, learnables=learner)
             members[file.name] = file.read_bytes()
     hashes = {k: sha256(v).hexdigest() for k,v in members.items()}
     members["manifest.json"] = json.dumps(dict(version=1, sha256=hashes, artifact=runtime.artifact_hash)).encode()
@@ -190,13 +270,23 @@ def load(cls, path):
         raw = {k: archive.read(k) for k in names - {"manifest.json"}}
     if manifest.get("sha256") != {k: sha256(v).hexdigest() for k,v in raw.items()}:
         raise ValueError("hierarchy bundle digest mismatch")
+    priors, saved_counts = {}, {}
+
     def level(name):
         model = load_bundle(io.BytesIO(raw[name+".cffgz"]))
+        if name != "goals" and model.learnables:
+            for k, values in model.learnables.initial_params.items():
+                priors[k] = values["alpha"]
+                saved_counts[k] = model.learnables.params[k]["alpha"]
         return model.template, model.arrays
+
     spec = HierarchySpec.from_json(raw["hierarchy.json"])
-    runtime = cls(spec, *level("parent"), *level("child"), goal_window=level("goals") if "goals.cffgz" in raw else None)
+    runtime = cls(spec, *level("parent"), *level("child"), priors=priors,
+                  goal_window=level("goals") if "goals.cffgz" in raw else None)
     if runtime.artifact_hash != manifest["artifact"]:
         raise ValueError("hierarchy bundle declaration and tables differ from the manifest")
     with np.load(io.BytesIO(raw["checkpoint.npz"]), allow_pickle=False) as saved:
         restore(runtime, saved)
+    if array_digest(saved_counts) != array_digest(runtime.concentrations):
+        raise ValueError("hierarchy checkpoint and level learning states disagree")
     return runtime

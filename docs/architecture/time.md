@@ -155,7 +155,7 @@ horizon and how the final interval is cut.
 | Observed stop | `cff-7i74` | An actual termination signal. Specify whether it is imposed or carries evidence. |
 | Inferred end | `cwp-7sud` | A posterior over when an option ended, including the possibility it continues. No command is retroactively changed. |
 | Segment boundary | `cwp-wgcm` | An inferred start, interruption, return or end within a supplied process. Segments may overlap across processes. |
-| Learning commit | `cap-fffn` | Incorporation of evidence into owned statistics. An earlier prediction, repeated solve or retry contributes no new sample. |
+| Learning commit | `HierarchyResult.credit` · `cap-fffn` | Incorporation of evidence into owned statistics. An earlier prediction, repeated solve or retry contributes no new sample. |
 | Restore time | `cwp-1kt5`, `cwp-la1v` | Distinguish the request boundary, the boundary at which state is available and wall time spent loading. A reload alone advances no model clock. |
 | Replay window | `cwp-9w2u` | Retained interval within which late evidence can revise inference. The record of applied decisions stays fixed. |
 
@@ -167,7 +167,7 @@ horizon and how the final interval is cut.
 | Clock phase · `cap-ttwq` | `Rate.due`, `TickResult.phases`, `period_complete` | Sensing, inference, learning and renewal are independent. `ScheduleProgram` orders messages within solves. |
 | Held action · `cap-t93p`, `cff-7i74` | `RollingAgent.observe` | A held command can span several feedback commits. A goal's `enter_and_hold` concerns satisfaction. |
 | Decision horizon · `cap-t93p` | `build_rollout(steps=…, past=…)`, `ContingentSearch.depth` | Convert path lengths to elapsed units before comparing durations. |
-| Delayed credit · `cap-fffn`, `cwp-9w2u` | `Hierarchy.parent_statistics`, [D16](../derivations/D16-two-timescale-filtering.md#4-bounded-conditional-statistics) | A rollover forecasts a transition. A later cue may revise the joint before a declared cutoff. A learner commits an earned statistic once. |
+| Delayed credit · `cap-fffn`, `cwp-9w2u` | `Hierarchy.parent_statistics` vs `Hierarchy.credit_totals`, [D16](../derivations/D16-two-timescale-filtering.md#4-bounded-conditional-statistics) | A rollover forecasts a transition. A later cue may revise the joint before a declared cutoff. A learner commits an earned statistic once. |
 | Inferred end · `cwp-7sud`, `cwp-wgcm` | Compare `HierarchyResult.period_complete` and `RollingAgent.close_episode()` | Neither is a posterior over a segment boundary. There is no current generic segmentation call. |
 | Next due time · `cwp-xbdp`, `cwp-la1v` | `Hierarchy.preview` versus `Hierarchy.step` | A preview predicts a boundary. Only an accepted update can change future due times. Loading a region in `cwp-1kt5` creates no tick. |
 

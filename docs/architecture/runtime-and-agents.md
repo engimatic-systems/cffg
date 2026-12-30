@@ -180,6 +180,27 @@ rounding remainders for both cost and cavity sums (v1 restores with zero remaind
 `restore` verifies every supported endpoint against its independently accumulated log mass at
 the joint ledger's dtype-scaled tolerance, including immediately prior to a slow transition.
 
+The optional `priors` mapping on `from_tables` declares Dirichlet counts matching
+the initial stochastic tables. A controlled child takes `B[regime,primitive,next,old]`.
+Supply `events=...` and `execution=Execution(...)` with each tick. The default
+source is `reading`. The deterministic selector joins regime and primitive in
+C order in the native template and in `concentrations["B"]`.
+
+| Owner | First eligible cutoff | Diagnostic |
+|---|---|---|
+| `A` | Current actual reading only | Missing data is censored immediately |
+| `B` | Applied move through `credit_lag` later ticks (default 1) | `child_statistics` sums filtered path counts including predictions |
+| `T` | First informative destination evidence within the same lag after rollover | `parent_statistics` sums predictions even when credit expires |
+
+`HierarchyResult.credit` reports the filtered and latest smoothed estimates,
+the contribution on the selected action slice, and the disposition for each
+unresolved or newly finalized event. `credit_totals` reports due, committed and
+censored counts. Declaring `credit_lag=0` disables later evidence, so a slow
+prediction always expires. Version 4 persists masks, reverse kernels, cursor,
+active period tables and exact `Learnables` state under a joint digest.
+The [D16 cutoff rule](../derivations/D16-two-timescale-filtering.md#6-realized-learning)
+specifies the projection and its limits.
+
 ### Repository-only AXIOM checkpoint compatibility
 
 [AxiomAgent](../../tools/axiom/axiom_models/axiom_agent.py) manages observed object-slot scenes, tick/key-token-validated pending actions,
