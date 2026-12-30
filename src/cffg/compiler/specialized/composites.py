@@ -108,7 +108,7 @@ def lower_gfe(
     t = claims.topology
     slot_of, opposite = t.slot_of, t.opposite
     gfe_buckets = {
-        (*claim.cards, claim.learned, claim.mu3, claim.goal_learned): claim.pairs
+        (*claim.cards, claim.learned, claim.mu3, claim.goal_learned, claim.parent_card): claim.pairs
         for claim in claims.gfe
     }
     gfe_goal_dirichlet = {
@@ -121,11 +121,13 @@ def lower_gfe(
     # Params keys owned by a GFE composite: write targets for a learnable, but
     # never stat sources (the composite owns its own update path).
     mu3_groups: list[Mu3Plan] = []
-    for (ko, ki, learned, mu3, goal_learned), pairs in sorted(gfe_buckets.items()):
+    for (ko, ki, learned, mu3, goal_learned, parent_card), pairs in sorted(gfe_buckets.items()):
         gname = (
             f"gfe{'L' if learned else ''}{'M' if mu3 else ''}"
             f"{'C' if goal_learned else ''}:{ko}x{ki}"
         )
+        if parent_card:
+            gname += f"_parent{parent_card}"
         obs_names = tuple(o for o, _ in pairs)
         param_blobs = tuple(t.factors[o].param_blobs["matrix"] for o, _ in pairs)
         goal_param_edges = (
@@ -167,7 +169,10 @@ def lower_gfe(
                 mu3=mu3,
                 param_blobs=param_blobs,
                 goal_learned=goal_learned,
-                goal_members=(tuple(goal for _, goal in pairs) if goal_learned else ()),
+                goal_members=tuple(goal for _, goal in pairs) if goal_learned or parent_card else (),
+                parent_card=parent_card,
+                gather_w=np.array([opposite[(g, "in")] for _, g in pairs if parent_card], dtype=np.int64),
+                scatter_w=np.array([slot_of[(g, "in")] for _, g in pairs if parent_card], dtype=np.int64),
                 goal_param_edges=goal_param_edges,
                 goal_priors=goal_priors,
                 goal_prior_blobs=goal_prior_blobs,
@@ -219,7 +224,7 @@ def lower_gfe(
                         member_requirements(
                             goals[gname],
                             {
-                                "statistic": ParameterRuntime(
+                                ("matrix" if parent_card else "statistic"): ParameterRuntime(
                                     c_key,
                                     "identity"
                                     if goal_learned

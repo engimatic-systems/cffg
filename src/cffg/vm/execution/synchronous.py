@@ -343,7 +343,8 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
             widths = getattr(arena, "gfe_latent_widths", ())
             width = widths[group_index] if widths else None
             delta = _composites.execute_gfe(
-                g, incoming, _parameters.gfe_parameters(g, params), goal_counts, widths=width
+                g, incoming, _parameters.gfe_parameters(g, params), goal_counts, widths=width,
+                parent=messages[arena.message_indices(g.gather_w, g.parent_card)] if g.parent_card else None,
             )
             failure = simultaneous_failure(failure, failures.delta(g, delta, "disc", discrete_dtype=messages.dtype))
             latent = delta.outgoing.latent
@@ -357,6 +358,8 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
             new = _set_disc_block(
                 arena, new, g.scatter_x, ko, delta.outgoing.log_prediction
             )
+            if g.parent_card:
+                new = _set_disc_block(arena, new, g.scatter_w, g.parent_card, delta.outgoing.parent)
             if g.goal_learned:
                 goal_predictions[g.name] = delta.outgoing.goal_prediction
                 new = _set_disc_block(

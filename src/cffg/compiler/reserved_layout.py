@@ -40,7 +40,7 @@ class ReservedLayout(ImmutableRecord):
             by_key = defaultdict(list)
             for index, plan in enumerate(plans):
                 if is_gfe:
-                    flexible = not (plan.learned or plan.goal_learned or plan.mu3)
+                    flexible = not (plan.learned or plan.goal_learned or plan.mu3 or plan.parent_card)
                 else:
                     flexible = (
                         plan.kernel is None
@@ -69,7 +69,7 @@ class ReservedLayout(ImmutableRecord):
                     ),
                 )
                 for key in (
-                    ("gather_z", "scatter_z", "scatter_x")
+                    ("gather_z", "scatter_z", "scatter_x", "gather_w", "scatter_w")
                     if is_gfe
                     else ("gather", "scatter", "gather_both")
                 ):
@@ -100,7 +100,7 @@ class ReservedLayout(ImmutableRecord):
                                 cards
                                 if suffix == ":A"
                                 else cards[:1]
-                                if suffix == ":c"
+                                if suffix == ":c" and not plan.parent_card
                                 else shape
                             )
                             owners.append(
@@ -135,7 +135,7 @@ class ReservedLayout(ImmutableRecord):
                 if (
                     is_gfe
                     and spec.domain_buckets
-                    and not (example.learned or example.goal_learned or example.mu3)
+                    and not (example.learned or example.goal_learned or example.mu3 or example.parent_card)
                 ):
                     latent_widths[name] = np.concatenate(
                         [np.full(len(p.members), p.cards[1]) for _, p in parts]

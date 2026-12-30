@@ -167,7 +167,8 @@ class Engine:
         self.cut_observed_data = cut_observed_data
         self._failure_names = FailureIndex(arena).names
         self._state_lifecycle = StateLifecycle(arena)
-        self._has_mean_field = any(group.mode == "vmp" for group in arena.groups)
+        self._has_mean_field = (any(group.mode == "vmp" for group in arena.groups)
+                                 or any(g.parent_card for g in arena.gfe_groups))
         for group in arena.groups:
             if group.kernel is not None and arena.semiring not in group.kernel.binding.semirings:
                 raise ValueError(f"kernel {group.kernel.impl_id!r} does not support {arena.semiring!r}")
@@ -661,7 +662,7 @@ class Engine:
         # An expectation of log zero can kill every label of a live factor.
         # Only a fresh contradiction is evidence against the bound model.
         return self._has_mean_field and not self._has_zero_support(
-            self._state_lifecycle.evidence_only(state)
+            self._state_lifecycle.evidence_only(state), model_only=True
         )
 
     def _finalize_messages(self, result, *, zero_budget=False):
@@ -782,12 +783,13 @@ class Engine:
     def _state_is_finite(state: State) -> bool:
         return state_is_finite(state)
 
-    def _has_zero_support(self, state: State) -> bool:
+    def _has_zero_support(self, state: State, *, model_only=False) -> bool:
         intervals = self._state_lifecycle.intervals
         if intervals and intervals.empty(self.arena, state):
             return True
-        return bool(iteration_support(self.tables, _replace(state, params=numeric_parameters(state.params))
-                                      if isinstance(state.params, ReservedParameters) else state))
+        if isinstance(state.params, ReservedParameters):
+            state = _replace(state, params=numeric_parameters(state.params))
+        return bool(iteration_support(self.tables, state, model_only=model_only))
 
     # -- readouts ---------------------------------------------------------
 

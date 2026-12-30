@@ -3,7 +3,7 @@
 import jax
 import jax.numpy as jnp
 
-from cffg.kernels import efrules, hybrid_gfe, rules
+from cffg.kernels import efrules, hybrid_gfe, interior_gfe, rules
 from cffg.compiler.compiled import NEG, DirichletGroupPlan, GfePlan, GfeTmPlan, HybridGfePlan
 from cffg.kernels.contracts import (
     DirichletMessages,
@@ -62,13 +62,19 @@ def execute_gfe(
     incoming: jax.Array,
     params: GfeParameters,
     goal_counts: jax.Array | None = None,
-    *, widths=None,
+    *, widths=None, parent=None,
 ) -> ExecutionDelta[GfeMessages]:
     """One composite's messages and fresh contribution to a shared goal.
 
     The caller pools contributions across all groups before damping. A local
     executor must not finalize a parameter shared with another composite.
     """
+    if plan.parent_card:
+        result = interior_gfe.batch_stats(params.channel, params.log_goal, incoming, parent)
+        return ExecutionDelta(
+            GfeMessages(result.to_state, result.prediction, None, None, result.to_parent),
+            result.solve.residual, result.solve.status,
+        )
     if plan.goal_learned:
         if plan.mu3:
             support = jnp.any(params.mean > 0, axis=2)

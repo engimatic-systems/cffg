@@ -92,13 +92,15 @@ def _synchronous(arena, groups, *, mixed):
     for g in arena.gfe_groups:
         yield from _writes(g.members, ("in",), g.scatter_z, "disc", gfe=True)
         yield from _writes(g.members, ("out",), g.scatter_x, "disc", gfe=True)
+        if g.parent_card:
+            yield from _writes(g.goal_members, ("in",), g.scatter_w, "disc", gfe=True)
         if g.goal_learned:
             yield from _writes(
                 g.goal_priors, ("out",), g.goal_prior_scatter, "disc", gfe=True
             )
     goal_owners = {
         int(slot): member
-        for g in arena.gfe_groups
+        for g in arena.gfe_groups if g.goal_learned
         for slot, member in zip(g.goal_count_scatter, g.goal_members, strict=True)
     }
     for plan in arena.goal_parameter_plans:

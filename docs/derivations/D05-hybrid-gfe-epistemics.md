@@ -7,6 +7,7 @@
 | **Target Factor / Solver** | Hybrid P-substituted observation composite (`src/cffg/kernels/hybrid_gfe.py`): $f(x \mid z, s) = \mathcal{N}(x; A_s z + b_s, V_s)$ facing an absorbed Gaussian goal $\tilde{p}(x) = \mathcal{N}(g, \Gamma)$. |
 | **Approximation / Exactness** | Exact per-regime state information $I(x; z \mid s)$ and exact quadratic goal cross-entropy $C(q_w, \tilde{p})$; moment-matched collapse surrogate $\hat{H} = \mathcal{N}H(\bar{P})$ for predictive mixture entropy $H[q_w]$. |
 | **Bound Direction** | Reported GFE is an **optimistic lower bound** ($\hat{G} \le G$) because $\hat{H} \ge H[q_w]$ overstates regime mutual information ($0 \le I(x; s) \le \hat{I}(x; s)$, tight iff components coincide; exact channel satisfies $I(x; s) \le H(\rho) \le \log K$). |
+| **Categorical extension** | D05.1a uses exact entropy on a selected support face with `kernels/interior_gfe.py` and `tests/test_interior_gfe.py`. The Gaussian bound above applies only to the hybrid approximation. |
 | **Code & Test Anchors** | `src/cffg/kernels/hybrid_gfe.py`, `tests/oracles/hybrid_epistemics.py`, `tests/test_hybrid_epistemics.py` |
 
 ## Plain-English Intuition
@@ -48,6 +49,71 @@ $$G[q] = -I_{\tilde{q}}(x; z, s) - H\big[q(z, s)\big] + C(q_w, \tilde{p}), \qqua
 $$I(x; z \mid s) = \frac{1}{2}\big(\log|P_s| - \log|V_s|\big) \quad \text{(exact)}, \qquad I(x; s) = H[q_w] - \sum_s \rho_s \mathcal{N}H(P_s)$$
 
 *Proof.* Substitute $I(x; z, s) = H[q_w] - \mathbb{E}_{q(z,s)}[H[f]] = H[q_w] - \sum_s \rho_s h_s$ into Proposition 1 and apply the mutual-information chain rule. $\square$
+
+### D05.1a Categorical prediction with a live preference parent
+
+Take a `matrix_cat` sensor $A(y\mid z)$ with expectation substitution on
+its output and a facing `matrix_cat` preference $C(y\mid w)$ with an explicit
+`MEAN_FIELD` constraint. Use separate parent beliefs $z,w$ in vector notation.
+The common edge marginal must be $r=Az$ because the sensor expectation
+uses $z_i A_{yi}$. The preference sees $r_y w_j$. The two agree on $r$.
+In the sensor logarithm the marginal remains $\log r$, as in Part II
+Eqs. 7–17. Write $h_i=H(A_{\cdot i})$ and $L=\log C$.
+
+| Owner | Signed term at consistent marginals |
+|---|---|
+| Sensor | $-H(z)+h^\top z-H(r)$ |
+| Preference | $-H(r)-H(w)-r^\top Lw$ |
+| Interior $y$ edge | $+H(r)$, absorbed in the composite |
+| Neighboring categorical priors $d,e$ | $\mathrm{KL}(z\Vert d)+\mathrm{KL}(w\Vert e)$ |
+| Interior $z,w$ edges | $+H(z)+H(w)$, retained by the ordinary ledger |
+
+The last two rows apply to the isolated prior example. In a larger graph
+use the ordinary neighboring nodes and edge terms. Adding another $H(r)$
+would eliminate the predictive derivative. Conditioning a joint on
+$A(y\mid z)C(y\mid w)$ changes the prediction and the objective.
+
+#### Directional derivatives and support
+
+With normalized incoming cavities $d,e$, the local optimization is
+$$J=\mathrm{KL}(z\Vert d)+\mathrm{KL}(w\Vert e)+h^\top z+r^\top\log r-r^\top Lw.$$
+Along simplex-tangent perturbations $dz,dw$ the constants from the normalization
+constraints vanish, since $\mathbf1^\top A dz=0$. Thus
+$$dJ=dz^\top(\log z-\log d-\rho_z)+dw^\top(\log w-\log e-\rho_w),\quad
+\rho_z=A^\top(Lw-\log r)-h,\qquad \rho_w=L^\top r.$$
+Each outgoing message is proportional to $\exp\rho$ on its support. A pinned
+$w$ gives the terminal preference column. Use the unnormalized $Lw$ in
+the objective even when normalizing messages. For a copied binary channel,
+$d_1=.75,e_1=.5$ and match probability $.9$, substituting $z_1=w_1=.75$
+zeros both tangent derivatives and gives $J=.497796623481$ nats. An extra
+edge correction would give $1.06013176810$.
+
+A feasible face has support $I\times J'$ inside the incoming supports.
+For every $i\in I,j\in J'$ and every $y$ reachable from $i$, $C_{yj}$
+must be positive or the cross energy is infinite. One compatible pair
+suffices for nonempty support. Close row and column seeds to maximal
+rectangles by taking all compatible partners and then all indices compatible
+with those partners. Inactive predictive rows contribute zero. Compute the
+predictive log mass by a masked log sum to retain tiny supported outcomes.
+
+#### Globalized stationarity
+
+Eliminate $w=\mathrm{softmax}(\log e+L^\top r)$ on the face. Its minimized
+contribution is $-\mathrm{LSE}(\log e+L^\top r)$, concave in $z$. The
+remaining nonlinear Bregman remainder for a move to $z'$ is
+$\mathrm{KL}(z'\Vert z)+\mathrm{KL}(Az'\Vert Az)\le2\mathrm{KL}(z'\Vert z)$
+by data processing. Minimizing the linearization plus twice the first KL
+therefore descends. In centered corrections $z=\mathrm{softmax}(\log d+u)$
+this is $u\gets (u+\mathrm{center}(\rho_z))/2$, recomputing $w$ exactly.
+Check the full undamped residual $u-\mathrm{center}(\rho_z)$ and finite
+energy. Implicit differentiation solves the Jacobian of this equation
+including the induced change in $w$. It assumes a regular stationary branch.
+
+Compare deterministic starts by energy. Nonconvexity permits multiple
+stationary points and these seeds need not cover every maximal rectangle.
+Convergence certifies stationarity on the selected face. No uniqueness,
+global minimum or derivative across branch switches is claimed.
+`tests/test_interior_gfe.py` checks gradients and signs independently.
 
 ### D05.2 Mixture-Entropy Sandwich and Regime-Simplex Stationarity
 

@@ -407,7 +407,7 @@ class LearnPlan(ImmutableRecord):
 @dataclass(frozen=True)
 class GfePlan(ImmutableRecord):
     """A P-substituted goal-observation composite (Part II §4): matrix_cat
-    observation node facing a categorical goal node across the x edge. The
+    observation facing a categorical goal or conditional preference across x. The
     composite owns both factors' updates and their joint FE term.
 
     `learned=True` (P-bead detail parameter_uncertainty=dirichlet): the matrix
@@ -436,6 +436,9 @@ class GfePlan(ImmutableRecord):
     goal_count_scatter: FrozenArray = field(
         default_factory=lambda: np.zeros(0, dtype=np.int64)
     )
+    parent_card: int = 0
+    gather_w: FrozenArray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    scatter_w: FrozenArray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
 
 
 @dataclass(frozen=True)

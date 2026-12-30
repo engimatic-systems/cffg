@@ -65,6 +65,7 @@ EPIC_FILES = {
     "M3 · VMP + GFE": [
         "test_vmp.py",
         "test_gfe.py",
+        "test_interior_gfe.py",
         "test_dirichlet_param_edges.py",
         "test_transition_change_derivation.py", "test_transition_change_update.py", "test_changing_transition_learning.py", "test_changing_corridor_score.py",
         "test_mu3_derivation.py",

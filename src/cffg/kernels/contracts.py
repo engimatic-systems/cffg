@@ -56,6 +56,7 @@ class GfeMessages(NamedTuple):
     log_prediction: jax.Array
     goal_prior: jax.Array | None
     goal_prediction: jax.Array | None
+    parent: jax.Array | None = None
 
 
 class TransitionMessages(NamedTuple):
