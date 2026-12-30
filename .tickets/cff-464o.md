@@ -1,6 +1,6 @@
 ---
 id: cff-464o
-status: open
+status: in_progress
 deps: [cff-zndo, cff-94mg, cap-ttwq, cff-sq28, cpr-k1ou]
 links: [cwp-e76h]
 created: 2026-12-15T06:04:11Z
@@ -50,3 +50,13 @@ observation.
   checkpoints. Single/vmap N/A for the coordinator.
 - cwp-mm2t handles changed structure. External workers and delay policy stay
   downstream. No LLM callbacks, threshold heuristic or network service.
+
+## Notes
+
+**2026-12-30T13:15:56Z**
+
+Pre-code design check — Runtime numerical or status invariant and Learnable or checkpoint feature. Attach one versioned host boundary with a shared revision and evidence check to Engine.run_tick and the locked RollingLifecycle. Preserve typed binders, filter ledgers and existing atomic readers, including direct and legacy retries. Check before selection, feedback or learning. Persist bounded facts, no external callbacks or new executor. Exercise eager/JIT, auto/flood, categorical, Gaussian and scheduled two-rate replay, exact zeros, missing evidence, both precisions, rollback and 10,000 ticks. Coordinator vmap N/A, no change to solver math or Hierarchy.
+
+**2026-12-30T13:15:56Z**
+
+What invalidates advice? core/clock.py receipts can change at elapsed=0, and agents/_rolling.py feedback locks after a failed attempt without committing a cursor. Use one guard under the existing lock and persist its revision, also covering cancel/reproposal. What constitutes comparable evidence? Keep the current filter ledger with its own source mask, counts and bound, separately from planning and the joint period ledger. Source checks in vm/ticks.py, vm/readouts/energy.py, agents/_period.py, goals/timing.py and all three snapshot readers. High confidence from two code audits.

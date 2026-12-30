@@ -500,7 +500,7 @@ class _GaussianWindows(RollingAgent):
         self._moments, self._applied = moments, applied
         self._progress = progress
         self._cursor = cursor
-        return self.belief
+        return self.belief, None if self._regime is not None else result, data
 
     def _save(self, path):
         """Atomically save a committed boundary or an outstanding decision."""

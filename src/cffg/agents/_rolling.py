@@ -6,8 +6,10 @@ from threading import RLock
 
 import numpy as np
 
+from cffg.agents import _boundary
 from cffg.kernels.neural_artifacts import array_digest
-from cffg.vm.runtime_types import FailureDiagnostic, RunStatus, SolverDispatch
+from cffg.vm.boundary import check, outcome
+from cffg.vm.runtime_types import FailureDiagnostic, InferenceError, RunStatus, SolverDispatch
 
 from cffg.core.clock import Event, Execution, TickCursor
 from cffg.core.phases import Phases
@@ -107,6 +109,8 @@ class RollingLifecycle:
 
     def _start_clock(self, ports, action):
         self._lock = RLock()
+        self._receipt = _boundary.Receipt()
+        self._boundary_result = None
         self._pending = None
         self._clock = self.filter.arena.clock
         self._input_fields = ports
@@ -121,6 +125,15 @@ class RollingLifecycle:
             owners = {source.port for source in self._clock.sources if source.port}
             if self._clock.action_port != action or owners != set(ports):
                 raise ValueError("clock must match the filter action and observation DATA ports")
+
+    @_synchronized
+    def boundary(self):
+        """Inspect the current window without drawing or executing a command."""
+        return _boundary.inspect(self)
+
+    def _accept(self, expected):
+        if expected is not None:
+            check(expected, self.boundary())
 
     @property
     def decision_due(self):
@@ -199,12 +212,19 @@ class RollingLifecycle:
             raise ValueError("reset the closed episode before planning")
 
     @_synchronized
-    def propose(self, preview=_NOT_GIVEN):
+    def propose(self, preview=_NOT_GIVEN, *, expected=None):
         """Stage at most one decision per outstanding tick, returning detached arrays."""
+        self._accept(expected)
         self._ensure_open()
         key, data = self._preview({} if preview is _NOT_GIVEN else preview)
         if self._pending is None:
-            self._pending = self._choose(key, data)
+            try:
+                self._pending = self._choose(key, data)
+            except InferenceError as exc:
+                status, failure = outcome(exc.result)
+                self._receipt = replace(self._receipt, status=status, failure=failure)
+                raise
+            self._receipt = self._receipt.advance()
         if self._pending.execution is not None:
             raise ValueError("reconcile execution before requesting another command")
         if self._pending.preview != key:
@@ -214,20 +234,21 @@ class RollingLifecycle:
                        probabilities=_copy(decision.probabilities))
 
     @_synchronized
-    def act(self, preview=_NOT_GIVEN):
+    def act(self, preview=_NOT_GIVEN, *, expected=None):
         """Return the command. Legacy unclocked categorical calls draw afresh."""
         if self._pending is not None and self._pending.feedback is not None:
             raise ValueError("retry applied feedback before requesting another command")
         fresh_draw = self._pending is None
-        decision = self.propose(preview)
+        decision = self.propose(preview, expected=expected)
         if self._legacy_draw and self._clock is None and fresh_draw:
             self._goal_counts.pending = self._pending.goals
             self._pending = None
         return decision.command
 
     @_synchronized
-    def abandon(self, *, executed=_NOT_GIVEN):
+    def abandon(self, *, executed=_NOT_GIVEN, expected=None):
         """Cancel an unexecuted request. Use executed=None when execution is unknown."""
+        self._accept(expected)
         pending = self._pending
         if pending is None:
             raise ValueError("no outstanding decision")
@@ -241,6 +262,7 @@ class RollingLifecycle:
         if pending.execution == "unknown" and executed is not False:
             raise ValueError("reconcile unknown execution with observe or executed=False")
         self._pending = None
+        self._receipt = self._receipt.advance()
 
     def _lock_feedback(self, payload, cursor):
         if self._pending is None:
@@ -254,8 +276,9 @@ class RollingLifecycle:
 
     @_synchronized
     def observe(self, applied=_NOT_GIVEN, readings=_NOT_GIVEN, *, tick=_NOT_GIVEN, events=None,
-                action=_NOT_GIVEN, observation=_NOT_GIVEN, observations=_NOT_GIVEN):
+                action=_NOT_GIVEN, observation=_NOT_GIVEN, observations=_NOT_GIVEN, expected=None):
         """Commit one applied command and its readings, including overrides and missing ports."""
+        self._accept(expected)
         if action is not _NOT_GIVEN:
             if applied is not _NOT_GIVEN:
                 raise TypeError("supply the applied command once")
@@ -286,18 +309,24 @@ class RollingLifecycle:
         if self._pending is not None and self._pending.feedback is None:
             # A caller reporting execution can correct malformed readings, never cancel it.
             self._pending = replace(self._pending, execution="applied")
-        result = self._condition(cursor, applied, readings, phases)
+        try:
+            result, run, data = self._condition(cursor, applied, readings, phases)
+        except InferenceError as exc:
+            status, failure = outcome(exc.result)
+            self._receipt = replace(self._receipt, status=status, failure=failure)
+            raise
+        _boundary.commit(self, applied, data, run, phases)
         if self._pending is not None and self._pending.goals is not None:
             self._goal_counts.pending = self._pending.goals
         self._pending = None
         return result
 
     @_synchronized
-    def step(self, env_step, preview=_NOT_GIVEN):
+    def step(self, env_step, preview=_NOT_GIVEN, *, expected=None):
         """Execute once. Reconcile a failed external call before any new actuation."""
         if self._pending is not None and self._pending.feedback is not None:
             raise ValueError("retry applied feedback before another step")
-        action = self.propose(preview).command
+        action = self.propose(preview, expected=expected).command
         self._pending = replace(self._pending, execution="unknown")
         readings = env_step(action)
         self._pending = replace(self._pending, execution="applied")
@@ -308,19 +337,29 @@ class RollingLifecycle:
         return action, readings
 
     @_synchronized
-    def reset_episode(self, *, baseline=None):
+    def reset_episode(self, *, baseline=None, expected=None):
         """Reset at a committed boundary, retaining the learned posterior."""
+        self._accept(expected)
         if self._pending is not None:
             raise ValueError("cannot reset with an outstanding decision")
-        return self._reset(baseline)
+        result = self._reset(baseline)
+        if hasattr(self, "_period"):
+            # Episode goals may reset in the middle of a physical period.
+            self._receipt = self._receipt.advance()
+        else:
+            self._boundary_result = None
+            self._receipt = self._receipt.advance(evidence=None, applied=None, status=None, failure=None)
+        return result
 
     @_synchronized
-    def close_episode(self):
+    def close_episode(self, *, expected=None):
         """Close committed goal records after the final applied action."""
+        self._accept(expected)
         if self._pending is not None:
             raise ValueError("cannot close with an outstanding decision")
-        if self._progress is not None:
+        if self._progress is not None and not self._progress.closed:
             self._progress = self._progress.close()
+            self._receipt = self._receipt.advance()
         return self.goal_records
 
     @property
@@ -339,8 +378,9 @@ class RollingLifecycle:
         self._save(path)
 
     @_synchronized
-    def restore(self, path):
-        """Validate the whole snapshot before publishing it to this agent."""
+    def restore(self, path, *, expected=None):
+        """Validate the snapshot and, if supplied, the current destination boundary."""
+        self._accept(expected)
         if self._pending and (self._pending.execution or self._pending.feedback):
             raise ValueError("reconcile applied feedback before replacing this agent")
         self._load(path)

@@ -209,11 +209,13 @@ def test_joint_goal_checkpoint_and_episode_boundary(tmp_path):
     a = make()
     a.observe(1, {"s0": 0})
     assert a.goal_records["action_cost"]["log_weight"] == -2
+    assert dict(a.boundary().goals_due) == {"action_cost": 3, "spot": 1, "visits": 2}
     a.act()
     path = tmp_path / "continue.npz"
     a.checkpoint(path)
     b = make()
     b.restore(path)
+    assert a.boundary() == b.boundary()
     assert a.goal_records == b.goal_records and a.act() == b.act()
     for action, obs in ((0, {}), (1, {"s0": 1, "s1": 1})):
         np.testing.assert_array_equal(a.observe(action, obs), b.observe(action, obs))

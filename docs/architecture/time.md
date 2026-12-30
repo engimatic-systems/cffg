@@ -65,6 +65,27 @@ spends no selection key. The controlled two-rate filter uses `Rate(thickness)` f
 `RollingAgent.forecast()` reads the joint after any rollover and predicts
 one primitive. It never advances the clock or earns transition credit.
 
+### Delayed decisions
+
+Use `token = agent.boundary()` before dispatching work, then
+`agent.propose(expected=token)`. Take a fresh token after the proposal for
+`observe(..., expected=...)`. The lock protects validation and commitment.
+A late `restore(path, expected=token)` checks the live destination before
+replacement. A caller using `engine.boundary(step)` passes that token to
+`run_tick` with the same committed state, cursor and learner.
+The caller owns this immutable triple and must supply its latest version.
+
+| Digest field | Interpretation |
+|---|---|
+| Revision and cutoff | Compare both even at the same tick. Selection, cancellation and progress can change a revision. New observations and locked feedback change the cutoff. Old archives without receipts have unknown prior evidence. |
+| Beliefs and execution | Engine exposes declared categorical outputs and commands, falling back to categorical ports. An unavailable marginal is null. Rolling windows expose their carried beliefs, actual option and primitive. Ties list exact maximizers. |
+| Evidence | One converged graph or committed filter score with signed owners where available. The mask describes the latest readings. Counts cover the scored window, including its period prefix when known. Compare like masks, counts, objective, scope and bounds. Missing input alone says nothing about surprise. |
+| Status | The latest attempt can fail while the previous committed filter evidence remains. Only an explicit witness establishes impossibility. Lost support, exhaustion and divergence carry no new evidence. A planning score stays separate. |
+
+A [boundary digest](../../src/cffg/vm/boundary.py) is detached inspection
+data. The native checkpoint retains continuation state. Without `expected`,
+the original local calls and their duplicate-delivery rules still apply.
+
 ### Holding an applied option
 
 A [termination gate](../derivations/D26-action-intervals.md) replaces a

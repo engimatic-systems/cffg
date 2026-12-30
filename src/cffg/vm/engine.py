@@ -425,14 +425,24 @@ class Engine:
     def _observation_sources(self):
         return ticks.observation_sources(self.arena)
 
+    def boundary(self, state, cursor=None, *, learner=None):
+        """Read a TickResult or a committed state, cursor and optional learner."""
+        from cffg.vm.boundary import boundary
+
+        return boundary(self, state, cursor, learner=learner)
+
     def run_tick(self, state, cursor: TickCursor, n_iters: int, *, events=(), execution=None,
-                 elapsed=1, learner=None, tol=1e-6, **options) -> TickResult:
+                 elapsed=1, learner=None, tol=1e-6, expected=None, **options) -> TickResult:
         """Publish one simultaneous solve, cursor and optional learner atomically.
 
         Retain the returned state, cursor and learner together. Command readouts
         renew on the right boundary. Failed attempts return the original boundary
         alongside their diagnostic RunResult. Retries spend no solver budget.
         """
+        if expected is not None:
+            from cffg.vm.boundary import check
+
+            check(expected, self.boundary(state, cursor, learner=learner))
         return ticks.run_tick(self, state, cursor, n_iters, events, execution, elapsed, learner,
                               dict(tol=tol, **options))
 

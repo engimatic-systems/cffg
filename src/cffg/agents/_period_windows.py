@@ -6,7 +6,7 @@ import json
 
 import numpy as np
 
-from cffg.agents import _period_checkpoint
+from cffg.agents import _boundary, _period_checkpoint
 from cffg.agents._agent_checkpoint import (
     _read_snapshot, _restore_feedback, _restore_proposal, _restore_rng, _seal_proposal,
 )
@@ -95,8 +95,11 @@ class _PeriodWindows(_CategoricalPolicy):
         self.last_filter_result = self._period.condition(
             cursor, phases, inputs, complete=self._period.spec.parent_template in phases.infer,
         )
+        if self.last_filter_result.free_energy is None:
+            status, _ = _boundary.outcome(self.last_filter_result)
+            self._receipt = replace(self._receipt, status=status, failure=None)
         self.filter_energy = self.last_filter_result.require_converged().free_energy
-        return self._belief_result()
+        return self._belief_result(), self.last_filter_result, observation
 
     def _reset(self, baseline):
         if baseline is not None:
@@ -130,11 +133,14 @@ class _PeriodWindows(_CategoricalPolicy):
         if (request is not None) != ("rolling:proposal" in data):
             raise ValueError("inconsistent two-rate proposal")
         period = copy(self._period)
-        fields.add("rolling:proposal")
+        fields.update(("rolling:proposal", "rolling:boundary"))
         _period_checkpoint.restore(period, {k: v for k, v in data.items() if k not in fields}, rolling=True)
         if bool(period.child_ticks) != (energy is not None):
             raise ValueError("inconsistent two-rate filter energy")
         pending = _restore_proposal(self, data, period.cursor, request)
+        record = json.loads(str(data["rolling:boundary"])) if "rolling:boundary" in data else None
+        _, receipt = _boundary.restore(self, period.cursor, record)
         rng = _restore_rng(data)
+        self._receipt, self._boundary_result = receipt, None
         self._period, self._pending, self.rng, self.filter_energy = period, pending, rng, energy
         self.last_filter_result = self.last_plan_result = None

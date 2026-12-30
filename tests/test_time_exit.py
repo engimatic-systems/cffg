@@ -283,17 +283,27 @@ def test_impossible_sibling_aborts_an_interruption_in_both_paths(dtype, tmp_path
         initial = engine.init_state()
         params = set_params(engine, initial.params, {"start": {"statistic": rolling.belief}})
         prior = replace(initial, params=params)
+        token = engine.boundary(prior, live.cursor, learner=live.learner)
         failed = engine.run_tick(prior, live.cursor, 60, events=events,
-                                 execution=action, learner=live.learner)
+                                 execution=action, learner=live.learner, expected=token)
+        assert engine.boundary(failed).revision == token.revision
         assert failed.cursor is live.cursor and failed.state is prior
         assert failed.learner is live.learner and failed.phases.ending is None
         before = rolling.belief.copy()
+        previous = rolling.boundary()
+        assert previous.held
         for replay in (False, True):
             if replay:
                 rolling = restart(rolling, pairs, tmp_path)
             with pytest.raises(InferenceError) as exc:
                 rolling.observe(action, events=events)
             assert exc.value.result.status is failed.result.status is RunStatus.INFEASIBLE
+            facts = rolling.boundary()
+            assert facts.cutoff != previous.cutoff and facts.evidence == previous.evidence
+            assert facts.failure == exc.value.result.failure
+            with pytest.raises(ValueError, match="stale"):
+                rolling.observe(action, events=events, expected=previous)
+            assert rolling.boundary() == facts
             np.testing.assert_array_equal(rolling.belief, before)
             assert rolling.cursor == live.cursor and rolling.cursor.remaining == 23
             assert not rolling.decision_due
