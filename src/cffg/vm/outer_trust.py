@@ -110,11 +110,8 @@ def _make_trust_kernel(
             i, step, linear_residual, direction, done, hit_boundary = carry
             image = gauss_product(direction)
             curvature = jnp.vdot(direction, image).real
-            curvature_floor = (
-                eps
-                * jnp.maximum(jnp.linalg.norm(direction), 1.0)
-                * jnp.maximum(jnp.linalg.norm(image), 1.0)
-            )
+            # Dot-product roundoff scales with both operands, even near a root.
+            curvature_floor = eps * jnp.linalg.norm(direction) * jnp.linalg.norm(image)
             rr = jnp.vdot(linear_residual, linear_residual).real
             alpha = rr / jnp.where(curvature != 0.0, curvature, 1.0)
             candidate = step + alpha * direction
@@ -150,7 +147,7 @@ def _make_trust_kernel(
             jnp.zeros_like(coordinates),
             -gradient,
             -gradient,
-            jnp.asarray(False),
+            gradient_norm == 0.0,
             jnp.asarray(False),
         )
         iterations, step, _, _, done, hit_boundary = jax.lax.while_loop(
@@ -171,9 +168,10 @@ def _make_trust_kernel(
         boundary_alpha = radius / jnp.where(
             gradient_norm != 0.0, gradient_norm, 1.0
         )
+        # ||Jg||² has no cancellation. Only a zero image forces a boundary step.
         alpha = jnp.where(
-            gbg > eps * jnp.maximum(gg, 1.0),
-            jnp.minimum(gg / gbg, boundary_alpha),
+            gbg > 0.0,
+            jnp.minimum(gg / jnp.where(gbg > 0.0, gbg, 1.0), boundary_alpha),
             boundary_alpha,
         )
         cauchy = -alpha * gradient

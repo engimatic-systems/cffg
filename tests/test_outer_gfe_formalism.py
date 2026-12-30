@@ -134,6 +134,35 @@ def test_packed_outer_residual_is_gauge_invariant_at_checked_fixed_points():
         assert np.max(np.abs(residual), initial=0.0) < 2e-10
 
 
+@pytest.mark.parametrize("x64", [False, True])
+@pytest.mark.parametrize("limit", [0, 2], ids=["cauchy", "cg"])
+def test_small_resolved_curvature_still_allows_an_interior_step(x64, limit):
+    with jax.enable_x64(x64):
+        dtype = jnp.float64 if x64 else jnp.float32
+        # J is orthogonal. The root step is -x at every magnitude, but
+        # advancing along the residual itself increases the merit.
+        magnitude = np.sqrt(np.finfo(dtype).eps) / 4
+        for size in (2, 200):
+            def rotation(x):
+                return jnp.zeros_like(x).at[0].set(-x[1]).at[1].set(x[0])
+
+            kernel = _make_trust_kernel(rotation, size, max_linear_iters=limit)
+
+            def solve(x):
+                return kernel(x, jnp.ones_like(x), 1., jnp.zeros_like(x), False)
+
+            x = jnp.zeros(size, dtype).at[0].set(magnitude)
+            single = solve(x)
+            mapped = jax.vmap(solve)(jnp.stack((x, -x, jnp.zeros_like(x))))
+            for index, value in enumerate((x, -x)):
+                np.testing.assert_allclose(mapped[0][index], -value, rtol=8*np.finfo(dtype).eps)
+                assert mapped[1][index] == pytest.approx(magnitude**2 / 2, rel=1.e-6, abs=0.)
+                assert not mapped[3][index] and mapped[5][index]
+            np.testing.assert_array_equal(single[0], mapped[0][0])
+            np.testing.assert_array_equal(mapped[0][2], 0.)
+            assert mapped[1][2] == 0. and mapped[5][2]
+
+
 def test_matrix_free_trust_kernel_has_single_and_vmap_parity():
     target = jnp.asarray([0.25, -0.5, 0.75])
     kernel = _make_trust_kernel(lambda value: jnp.tanh(value) - target, 3)
