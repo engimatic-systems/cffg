@@ -1,0 +1,32 @@
+---
+id: cw-azak
+status: in_progress
+deps: [cwp-h6o0]
+links: []
+created: 2026-12-30T19:36:14Z
+type: task
+priority: 2
+assignee: coopwilliams
+---
+# Recover the warm suite budget while preserving Gaussian control coverage
+
+The rolling sensing dashboard took 485 s. Adding conditional preferences and signed Gaussian projection brought a fresh run to 620 s and a repeat to 549 s (4404 pass). Study repeated work in the linear kernels and expensive control examples while retaining correctness checks.
+
+## Design
+
+Pre-code check — Runtime numerical or status invariant and tooling. Compare warm full dashboard and recurring focused timings, then reuse existing pure computations or remove redundant test variants where the same oracle and robustness contracts already run. Keep four workers, all hostile numerical checks, Studio selection, and strict suite exit. Check trace compatibility in JIT, vmap, both schedules, ordinary and bound active paths. No schema change.
+
+## Acceptance Criteria
+
+A complete passing dashboard meets the warm 500s target. No coverage trade or weakening assertions. Record any changed selection and measure affected kernels.
+
+
+## Notes
+
+**2026-12-30T19:41:56Z**
+
+Seven warm cases under a fresh Python process (overlapping intervals, auto/flood one bound, switched bounded reversal, Kalman smoother, fixed separator growth, signed upstream feedback) took 43.27 s. An isolated trial with jax.jit on ordinary linear and mixture rules reused the shape-local traces in 31.27 s. SQL cache reads <0.2 s in cProfile. Keep the cache and suite selection unchanged. Include the corresponding mixture-linear energy boundary for dispatch symmetry. Verify both derivative and primal paths.
+
+**2026-12-30T19:47:16Z**
+
+The actual decorated kernels pass 324 related tests including slow variants, both schedules, bounded actions, partial rank, derivatives and f32/f64. First focused run 40.92 s, fresh-process repeat 31.54 s. Unchanged selection, same cache budget.

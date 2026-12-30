@@ -321,6 +321,7 @@ def mixlin_predictive(eta_i, lam_i, log_mu_e, a, b, w):
     return jax.vmap(one)(eta_i, lam_i, log_mu_e, a, b, w)
 
 
+@jax.jit
 def mixlin_to_selector(eta_o, lam_o, eta_i, lam_i, a, b, w):
     """→ selector, exact: log μ(s) = log Z(η_J, Λ_J) + node const (D3).
     Any improper joint ⇒ uniform (zeros: log-messages are shift-free)."""
@@ -335,6 +336,7 @@ def mixlin_to_selector(eta_o, lam_o, eta_i, lam_i, a, b, w):
     return jax.vmap(one)(eta_o, lam_o, eta_i, lam_i, a, b, w)
 
 
+@jax.jit
 def mixlin_forward(eta_i, lam_i, log_mu_e, a, b, w):
     """→ out: collapse of per-regime forward predictives; weights are the
     incoming selector message alone (component masses are s-independent)."""
@@ -350,6 +352,7 @@ def mixlin_forward(eta_i, lam_i, log_mu_e, a, b, w):
     return jax.vmap(one)(eta_i, lam_i, log_mu_e, a, b, w)
 
 
+@jax.jit
 def mixlin_backward(eta_o, lam_o, log_mu_e, a, b, w):
     """→ in: collapse of per-regime backward messages with the D3 weights
     w̃_s ∝ μ_e(s) · c̃_s · Z(η_b, Λ_b) — the scale factors the scale-free
@@ -388,6 +391,7 @@ def _component_message(components, collapsed):
     )
 
 
+@jax.jit
 def mixlin_energy(eta_o, lam_o, eta_i, lam_i, log_mu_e, a, b, w, *, fixed_dimensions=None):
     """Node energy, exact for the held beliefs (D3): mixture belief over
     (y, x, s) with regime weights ρ_s ∝ μ_e(s)·Z_J(s); joint entropy by the
@@ -527,6 +531,7 @@ def mix_predictive(log_mu_e, mean, w):
     return jax.vmap(one)(log_mu_e, mean, w)
 
 
+@jax.jit
 def mix_to_selector(eta_o, lam_o, mean, w):
     """→ selector, exact when every W_s and W_s + Λ_o is proper."""
 
@@ -539,6 +544,7 @@ def mix_to_selector(eta_o, lam_o, mean, w):
     return jax.vmap(one)(eta_o, lam_o, mean, w)
 
 
+@jax.jit
 def mix_forward(log_mu_e, mean, w):
     """→ out: collapse of the component priors N(m_s, V_s) with selector
     weights (masses are all 1 — no trap in this direction)."""
@@ -552,6 +558,7 @@ def mix_forward(log_mu_e, mean, w):
     return jax.vmap(one)(log_mu_e, mean, w)
 
 
+@jax.jit
 def mix_energy(eta_o, lam_o, log_mu_e, mean, w):
     """Node energy of the prior mixture: same chain-rule structure as
     mixlin_energy with the joint being just y."""

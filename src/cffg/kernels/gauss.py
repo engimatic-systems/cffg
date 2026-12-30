@@ -278,6 +278,7 @@ def _signed_forward(e, l, a, b, w):
     return _signed_result(e, l, a, b, w, combined, gain.T @ e + lam @ b, lam)
 
 
+@jax.jit
 def linear_forward(eta_i, lam_i, a, b, w):
     """gaussian_linear → out. Each member resolves its own source support."""
     def partial(e, l, a, b, w):
@@ -307,6 +308,7 @@ def _signed_backward(e, l, a, b, w):
 
 
 @jax.custom_jvp
+@jax.jit
 def linear_backward(eta_o, lam_o, a, b, w):
     """gaussian_linear → in. Integrate signed sites on a proper conditional."""
     def positive(eo, lo, A, bb, W):
@@ -356,6 +358,7 @@ def equality_messages(eta, lam):
 # --- Node energies F[q_a] ----------------------------------------------------
 
 
+@jax.jit
 def prior_energy(eta_i, lam_i, mean, w):
     """gaussian node: q ∝ N(m,V)·mu_in with (η_q, Λ_q) = (Wm+η_i, W+Λ_i)."""
 
@@ -375,6 +378,7 @@ def prior_energy(eta_i, lam_i, mean, w):
     return jax.vmap(one)(eta_i, lam_i, mean, w)
 
 
+@jax.jit
 def linear_energy(eta_o, lam_o, eta_i, lam_i, a, b, w):
     """gaussian_linear (unobserved): joint belief over (out, in)."""
 
@@ -411,6 +415,7 @@ def linear_energy(eta_o, lam_o, eta_i, lam_i, a, b, w):
     )
 
 
+@jax.jit
 def linear_observed_energy(eta_i, lam_i, y, mask, a, b, w):
     """Observed gaussian_linear: q(x) ∝ N(y*; Ax+b, V)·mu_in(x); the energy is
     the node's likelihood contribution to −log p(y*). When the observation is
