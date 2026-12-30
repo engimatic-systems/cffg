@@ -100,7 +100,13 @@ def test_twenty_prunes_on_twenty_labels_preserve_native_scores_and_ties():
 
 
 @pytest.mark.slow
-def test_native_d5_sampling_and_ordinary_structure_comparison():
+def test_native_d5_sampling_and_held_out_prediction():
+    from scipy.special import logsumexp
+    from scipy.stats import norm
+
+    from cffg.agents.structure_scoring import compare_predictions
+    from cffg.core import ClockSpec, EventSource
+    from test_prequential import DISTANCE, sequence
     from test_hybrid_gfe import _probe_template, _run
 
     energies, risks = {}, {}
@@ -130,21 +136,27 @@ def test_native_d5_sampling_and_ordinary_structure_comparison():
             models = {"sensor": model}
             growth = AddRegime("z", train[0], np.array([[.0625]]), 1., -1.)
             report = search_round("sensor", models, [growth], fit, heldout)
-            assert report.reason == "selected_challenger" and not report.failures
-            rows = [report.scores[report.incumbent_id], report.scores[report.selected_id]]
-            totals.append([row.total_bfe for row in rows])
-            for row in rows:
-                assert row.dtype == np.dtype(dtype).name
-                assert row.fit_artifacts == ("training-101",) and row.evaluation_artifacts == ("evaluation-202",)
-                assert row.total_bfe == math.fsum(event.energies[-1] for event in row.evaluation_events)
-                assert len(row.evaluation_events) == len(eval_data)
-            # Both incumbent regimes have mean -1, so even the marginal mixture
-            # is one ordinary Gaussian with process and sensor variances added.
-            variance = float(model[1]["V"][0, 0, 0] + model[1]["R"][0, 0])
-            exact = math.fsum(
-                .5 * (math.log(2 * math.pi * variance) + (float(y[0]) + 1) ** 2 / variance)
-                for y in eval_data
-            )
-            assert rows[0].total_bfe == pytest.approx(exact, rel=2e-6)
-            assert rows[1].total_bfe < rows[0].total_bfe
+            assert report.reason == "no_ranked_model" and not report.failures
+            assert len(report.scores) == 2
+            assert all(row.rank is None and "no evidence bound" in row.error
+                       for row in report.scores.values())
+            candidates = []
+            for key, proposal in report.candidates.items():
+                replay = replay_proposal(proposal.record, models, inputs=proposal.inputs)
+                candidates.append(Candidate(key, *replay, measurements={"sensor": DISTANCE}))
+            clock = ClockSpec((EventSource("sample", "sensor"),))
+            scores = compare_predictions(candidates, sequence(eval_data), clock=clock, adapt=False)
+            for candidate in candidates:
+                row = scores[candidate.candidate_id]
+                assert row.status == "converged", row.error
+                a = candidate.arrays
+                assert a["w"].dtype == dtype
+                sigma = np.sqrt(a["V"][:, 0, 0] + a["R"][0, 0])
+                exact = [-logsumexp(np.log(a["w"]) + norm.logpdf(y, a["mu"][:, 0], sigma))
+                         for y in eval_data]
+                np.testing.assert_allclose([term.nll for term in row.terms], exact, rtol=2e-6)
+            incumbent = scores.pop(report.incumbent_id)
+            challenger, = scores.values()
+            totals.append([incumbent.total_nll, challenger.total_nll])
+            assert challenger.total_nll < incumbent.total_nll
     np.testing.assert_allclose(*totals, rtol=2e-6)
