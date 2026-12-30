@@ -1,6 +1,6 @@
 ---
 id: cwp-rvqi
-status: in_progress
+status: closed
 deps: [cff-03s5, cff-toie, cff-0a1g, cwp-b6s3, cw-r4lp]
 links: []
 created: 2026-12-23T20:50:50Z
@@ -58,3 +58,17 @@ Where can dependence reverse action? A two-mode prior (.8,.2), desired offsets (
 **2026-12-30T21:28:43Z**
 
 The independent simplex and conditional optimizers give F=1.90102870 both ways. Marginalizing the two labels independently changes the command from +0.08883033 to −0.01037275. Even ordinary exact conditioning at reading .6 exposes a fourth-moment gap of 2.858e−6 in the projected action. D05.1c explains why no general error bound follows. The transient receipt separates predictive tilting from physical assimilation. Solving exposed cw-r4lp, now repaired. 75 focused checks including all slow cases passed before the additional failed-proposal regression.
+
+**2026-12-30T21:37:07Z**
+
+A public planning Template carries one regime through the boundary, every switched transition and a Gaussian goal parent. The rolling decision exposes conditional RunResults, log prior, log weight, command and signed contribution. Independent optimization gives the same objective 1.90102870 yet commands +0.08883033 and −0.01037275 when the dependence is removed. D05.1c distinguishes this simplex objective from ordinary evidence.
+
+Reuse the existing equality fan, separator, hybrid composite and conditioned rolling solve. One diagnostic reset and the same command readout cover both single and conditional results. No new model primitive, hierarchy, persistent state or scenario in src. Separate fix cw-r4lp keeps the categorical support limit while letting Gaussian precision reach distant coordinates before whitening.
+
+Against `wave2/16-cff-toie`, `src/cffg/` has +56 / −14 lines (net +42). No file moves. Core totals 60617 nonblank, non-comment Python lines excluding Studio, within the 68,000-line limit through 2B.
+
+Derived component coordinate, learnable/checkpoint feature, runtime numerical invariant. Existing host controller and JIT kernels handle fixed context and conditional branches. Ordinary evidence uses mapped conditional forests and separate one-hot replays, scheduled and flooded. Receipt storage is bounded by the number of live regimes for one proposal, absent after failed solves, holds, resets and restore. Current and legacy v5 boundary recovery exercised. IMM moment projection has no general error bound.
+
+Validation — 75 focused checks with slow cases, then 35 related checks including failed-branch rollback and locked feedback. Independent signed objective, posterior moments, selector odds and sufficient statistics, unidentifiable directions, sparse support, partial/missing evidence, f32/f64, 2 and 20 steps, mid-hold restart. Full `uv run python tools/dashboard.py --run-suite` passed 4,413 with 3 skips in 447 s. Documentation, hygiene, README, dependency and whitespace checks.
+
+Next, cwp-vsda combines switched learning, bounded feedback and slow commitments under one clock. No scored experiment.
