@@ -17,7 +17,7 @@ K = np.array([[.8, .3], [.2, .7]])
 PREVIEW = {"reading": [1.]}
 
 
-def _open(folder, *, kernel=K, alpha=None, initial=4., variance=.2, plant=True, own=True,
+def _open(folder, *, kernel=K, alpha=None, initial=4., variance=.2, plant=True, own=True, hazard=None,
           masses=(.5, .5), gains=(1., -1.)):
     paths = folder / "look.cffgz", folder / "read.cffgz"
     for plan, path in zip((True, False), paths, strict=True):
@@ -29,7 +29,7 @@ def _open(folder, *, kernel=K, alpha=None, initial=4., variance=.2, plant=True, 
         elif own:
             sparse = (kernel == 0).any()
             t.learnables["markov"] = LearnableSpec(
-                "markov", "dirichlet", ("jump/matrix",), change_hazard=0. if sparse else None
+                "markov", "dirichlet", ("jump/matrix",), change_hazard=0. if sparse else hazard
             )
             hyper["markov"] = 10 * kernel if alpha is None else alpha
         bank = Learnables(Engine.from_template(t, arrays=arrays), priors=hyper) if hyper else None
@@ -183,6 +183,23 @@ def test_only_the_informative_column_updates_on_a_sparse_face(tmp_path):
     np.testing.assert_array_equal(increment[:, 1], 0.)
     assert joint[:, 1].sum() > .3
     np.testing.assert_allclose(agent.learnables.params["dynamics"]["nu"] - 4., joint.sum(1))
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_reset_clock_distinguishes_zero_score_and_missing_observation(tmp_path, x64):
+    with jax.enable_x64(x64):
+        agent = _open(tmp_path, plant=False, hazard=.2)
+        _tick(agent, .2, 0.)
+        table = agent.learnables.params["markov"]["alpha"].copy()
+        forecast = agent.learnables.predicted_transition_counts("markov")
+        assert abs(forecast - table).max() > .01
+        _tick(agent, .1, None)
+        np.testing.assert_array_equal(agent.learnables.params["markov"]["alpha"], table)
+        np.testing.assert_array_equal(agent.learnables.predicted_transition_counts("markov"), forecast)
+        # A zero applied control removes the only difference between the
+        # conditional sensors given the previous state.
+        _tick(agent, 0., .7)
+        np.testing.assert_array_equal(agent.learnables.params["markov"]["alpha"], forecast)
 
 
 def test_source_only_reading_and_dropout_do_not_teach_transition(tmp_path):

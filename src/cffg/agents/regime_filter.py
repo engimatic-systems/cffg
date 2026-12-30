@@ -227,7 +227,7 @@ class RegimeFilter:
                 source, = plan.sources
                 if source not in skip:
                     counts = informative_counts(mass, kernel, np.finfo(self.log_dtype).eps)
-                    if counts.any():
+                    if counts.any() or plan.change_hazard:
                         learner.params[name] = learner._fold(plan, {"n": counts})
                 continue
             family = FAMILIES[plan.family]

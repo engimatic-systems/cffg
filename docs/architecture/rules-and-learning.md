@@ -232,6 +232,9 @@ and stages the informative counts and centered plant statistics on one
 learner copy. Both must succeed before the carried state advances.
 A retry after a failed solve or fold must use the same applied feedback.
 A missing reading advances the boundary without adding either statistic.
+For positive `change_hazard`, each eligible observation advances the
+reset clock for all columns, including a reading with zero transition
+credit. Dropouts, exclusions and repeated forecasts do not advance it.
 
 Learned transitions normalize path log weights on device and persist them in
 the execution dtype (float32 or float64). Frozen transitions retain host
