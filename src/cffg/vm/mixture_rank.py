@@ -100,7 +100,8 @@ def backward_statuses(arena, state):
                     group.dims, target, h, p, selector, joint
                 )
                 status = _classify_rows(py, selector, a, observed, active, w, y)
-                status = jnp.where(ready, status, BackwardStatus.DROPPED_INFORMATION)
-                codes = jnp.maximum(codes, jnp.where(valid, status, BackwardStatus.INVALID_RANK))
+                usable = valid & (ready | (status == BackwardStatus.VACUOUS))
+                issue = jnp.where(valid, BackwardStatus.DROPPED_INFORMATION, BackwardStatus.INVALID_RANK)
+                codes = jnp.maximum(codes, jnp.where(usable, status, jnp.maximum(status, issue)))
         for name, code in zip(group.members, np.asarray(codes), strict=True):
             yield name, BackwardStatus(int(code))

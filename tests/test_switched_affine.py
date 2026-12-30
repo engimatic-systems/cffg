@@ -67,6 +67,33 @@ def _parents(gains=(1., -1.), masses=(.8, .2), measured=None, dim=1):
     return t, a
 
 
+def test_backward_scan_preserves_vacuity_until_an_output_is_present():
+    from cffg.vm.mixture_rank import BackwardStatus, backward_statuses
+
+    t, a = _parents(dim=2, gains=(1., 0.), measured="next")
+    e = Engine.from_template(t, arrays=a)
+    initial = e.init_state()
+    # A free input projects to only part of the output. There is no
+    # information to drop until the measurement appears.
+    assert dict(backward_statuses(e.arena, initial))["step"] is BackwardStatus.VACUOUS
+    observed = e.bind_data(initial, {"point": [.1, .3]})
+    assert dict(backward_statuses(e.arena, observed))["step"] is BackwardStatus.DROPPED_INFORMATION
+
+
+def test_incomplete_parent_does_not_hide_an_invalid_likelihood():
+    from cffg.vm.mixture_rank import BackwardStatus, backward_statuses
+    from cffg.vm.runtime_types import _replace
+
+    t, a = _parents(dim=2)
+    a["step/matrix"][:, :, 1] = 0.
+    e = Engine.from_template(t, arrays=a)
+    initial = e.init_state()
+    group, = e.arena.mix_groups
+    output = e.arena.g_lam_indices(group.g_gather[:, 0], 2)
+    bad = _replace(initial, g_lam=initial.g_lam.at[output].set(-jnp.eye(2)))
+    assert dict(backward_statuses(e.arena, bad))["step"] is BackwardStatus.INVALID_RANK
+
+
 def test_different_joint_row_spaces_share_one_input_subspace():
     t, a = _parents()
     e = Engine.from_template(t, arrays=a)
