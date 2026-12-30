@@ -221,6 +221,10 @@ def register_kernel(k: FactorKernel) -> FactorKernel:
             problems.append("discrete roles must be nonempty and unique")
         if b.supported is not None and not callable(b.supported):
             problems.append("discrete compact support must be callable when declared")
+        if b.variational_log_joint is not None and (
+            not callable(b.variational_log_joint) or b.semirings != {"sum"}
+        ):
+            problems.append("variational joint requires a callable and the sum semiring")
         if b.assignment is not None and not callable(b.assignment):
             problems.append("discrete assignment must be callable when declared")
         if not callable(b.potential):

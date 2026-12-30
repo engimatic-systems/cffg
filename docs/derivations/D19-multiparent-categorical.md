@@ -6,15 +6,15 @@
 |---|---|
 | **Status** | **Shipped Runtime** |
 | **Target Factor / Surface** | `noisy_max` (ordinal Noisy-MAX / Noisy-OR), `additive_logit` (multi-parent softmax) |
-| **Objective / Bound Contract** | `noisy_max`: exact sum-product & BFE ($-\log Z$) on trees; `additive_logit`: Hölder upper bound ($-\log\tilde{Z} \ge -\log Z$) on trees |
-| **Code & Test Anchors** | `tests/test_multiparent_discrete.py` |
+| **Objective / Bound Contract** | `noisy_max`: exact sum-product & BFE ($-\log Z$) on trees; `additive_logit`: shifted Jensen upper bound on local energy and on calibrated tree negative log evidence |
+| **Code & Test Anchors** | `tests/test_multiparent_discrete.py`, `kernels/logit_tilt.py`, `tests/test_logit_bound.py` |
 
 ## Plain-English Intuition
 
-A dense conditional probability table $p(y \mid x_1, \dots, x_m)$ over child cardinality $C$ and $m$ categorical parents of cardinalities $K_1, \dots, K_m$ requires $O\!\left(C\prod_{j=1}^m K_j\right)$ entries and contractions, scaling exponentially with parent count. `D19` provides two structured multi-parent factors that assign each parent its own graph edge and contract in linear $O\!\left(C\sum_{j=1}^m K_j\right)$ time:
+A dense conditional probability table $p(y \mid x_1, \dots, x_m)$ over child cardinality $C$ and $m$ categorical parents of cardinalities $K_1, \dots, K_m$ requires $O\!\left(C\prod_{j=1}^m K_j\right)$ entries and contractions, scaling exponentially with parent count. These factors contract separate parent messages without building that table.
 
-1. **Ordinal Noisy-MAX (`noisy_max`):** Models a child severity $Y = \max(L, Z_1, \dots, Z_m)$ as the maximum of a baseline leak $L$ and independent parent-triggered severities $Z_j$ (reducing to Noisy-OR at $C = 2$). Tracking the distribution of the running maximum forward — and pulling likelihoods back by splitting whether a parent caused the maximum or was overtaken by a larger sibling — computes **exact** sum-product messages without enumerating joint parent tuples.
-2. **Additive Categorical Logits (`additive_logit`):** Models $p(y \mid x) = \operatorname{softmax}_y\!\big(b(y) + \sum_{j=1}^m W_j(y, x_j)\big)$. Allocating a $1/m$ share of the log-partition normalizer to each parent via Hölder's inequality produces a factored, pointwise subnormalized potential $\tilde{f}(y, x) \le p(y \mid x)$ that preserves linear message complexity and guarantees a rigorous upper bound $-\log\tilde{Z} \ge -\log Z$ on acyclic graphs.
+1. **Ordinal Noisy-MAX (`noisy_max`)** combines independent maxima with prefix and suffix distributions in $O(C\sum_j K_j)$ work.
+2. **Additive logits (`additive_logit`)** adjusts a distribution over each parent for every possible child. Evidence for one cause changes how much of the observation the other causes need to explain. Each iteration costs $O(C^2 m\max_j K_j)$ per member with rectangular padding.
 
 ## Formal Derivation & Update Rules
 
@@ -35,40 +35,87 @@ Let $Y = \max(L, Z_1, \dots, Z_m) \in \{0, \dots, C-1\}$, where the leak $L \sim
 
 All mass additions execute in log space, preserving exact structural zeros (`-inf` log mass) and **never dividing by cumulative probabilities** (so zero-support prefixes never trigger `0 / 0`).
 
-### 2. Additive Categorical Logits via Hölder Factorization (`additive_logit`)
+For incoming messages $d_i$, the exact local distribution is $Q=p\prod_i d_i/Z_a$.
+Its Bethe contribution $-H(Q)-E_Q\log p=\sum_i E_{Q_i}\log d_i-\log Z_a$ follows from the above contractions.
 
-For physical conditional $p(y \mid x) = \operatorname{softmax}_y\!\left(b(y) + \sum_{j=1}^m W_j(y, x_j)\right)$, assign equal shares $a_j = 1 / m$ ($\sum_{j=1}^m a_j = 1$) and define per-parent log factors
+### 2. Conditional shifted Jensen bound (`additive_logit`)
 
-$$
-h_j(y, x_j) = a_j \log \operatorname{softmax}_y\!\left(b + \frac{W_j(:, x_j)}{a_j}\right), \qquad
-\tilde{f}(y, x) = \exp\!\left(\sum_{j=1}^m h_j(y, x_j)\right).
-$$
-
-Writing $u_j(y) = \exp\!\big(b(y) + W_j(y, x_j) / a_j\big)$, Hölder's inequality on the denominator gives
+Write $p_y(x)=\operatorname{softmax}_y(b+\sum_j W_j(:,x_j))$. Normalize the parent cavities $d_j$ on their support, put $d(x)=\prod_j d_j(x_j)$ and let $d_0$ be the child cavity. Restrict the node belief to
+$Q(y,x)=s_y q(x\mid y)$, with $q(x\mid y)=\prod_j q_{jy}(x_j)$.
+For each $y$ suppress the label on $q_j$ and introduce $T(x)=\sum_j u_j(x_j)$. Jensen gives
 
 $$
-\sum_{y=0}^{C-1} \prod_{j=1}^m u_j(y)^{a_j} \le \prod_{j=1}^m \left(\sum_{y=0}^{C-1} u_j(y)\right)^{a_j}
-\implies \tilde{f}(y, x) \le p(y \mid x) \quad \forall\,(y, x),
+-E_q\log p_y=E_q\log(e^T/p_y)-E_q T
+\le \log E_q(e^T/p_y)-E_q T .
 $$
 
-with equality iff the normalized component distributions $\operatorname{softmax}_y(b + m W_j(:, x_j))$ agree across all parents $j$. Because $\tilde{f}(y, x)$ may be strictly subnormalized ($\sum_y \tilde{f}(y, x) < 1$), **it must never be renormalized per parent tuple** — doing so would both break the $O(C\sum_j K_j)$ factorization and destroy the partition inequality.
+Add $-H(Q)$ and average the cost over $s$. This defines the node upper bound $F_a^+$ before any cavity or edge terms. For the message update subtract $E_Q\log(d_0d)$, the linear term enforcing consistency with neighboring edges.
 
-Each parent $j$ contracts its own states into a child log-summary $\ell_j(y) = \log\sum_{x_j} \exp\!\big(h_j(y, x_j)\big)\,m_{\mathrm{in}, j}(x_j)$. Summing $\sum_{j=1}^m \ell_j(y)$ yields the child log-message, while combining exclusive prefix/suffix sums $\sum_{r \ne j} \ell_r(y)$ with the child cavity and contracting over $y$ yields each parent message in $O\!\left(C\sum_{j=1}^m K_j\right)$ total work.
+#### Stationarity and outgoing messages
 
-### 3. Bethe Node Free Energy and Evidence Bounds
-
-For either executable potential $f \in \{f_{\mathrm{noisy\_max}},\, \tilde{f}\}$ facing incoming edge messages $d_i$, the tilted node belief $q_a = f\prod_i d_i / Z_a$ yields the node Bethe contribution
+Set $r\propto q e^T/p_y$. The derivative in $u_j$ vanishes exactly when $r_j=q_j$. On active levels the derivative of $\log E_q(e^T/p_y)$ in $q_j$ is then $r_j/q_j=1$, constant under normalization. The entropy, shift and cavity terms therefore give $q_j=d_j e^{u_j}$ in the gauge $\sum_x d_j(x)e^{u_j(x)}=1$. Substitution yields the conditional cost
 
 $$
-F_a = -H(q_a) - \mathbb{E}_{q_a}[\log f] = \sum_i \mathbb{E}_{q_i}[\log d_i] - \log Z_a,
+G_y = \log\sum_x d(x)e^{2T(x)}/p_y(x)
+    = \log\sum_{x:d(x)>0}\frac{q(x\mid y)^2}{d(x)p_y(x)}.
 $$
 
-evaluated directly from the linear-time forward/reverse marginals $q_i$ and local log-partition $\log Z_a$, paired with standard $+H(q_e)$ interior Forney edge entropies. On acyclic graphs:
-- **`noisy_max`** satisfies $F = -\log Z$ **exactly**.
-- **`additive_logit`** satisfies $\tilde{Z} \le Z$ and therefore upper-bounds true negative log-evidence: $F = -\log\tilde{Z} \ge -\log Z$ (whereas loopy Bethe stationary points carry no global inequality direction).
+Equivalently this is order-two Rényi divergence to the normalized $dp_y$ minus $\log E_d p_y$. In particular $e^{-G_y}\le E_d p_y$ by Cauchy–Schwarz. The gradient in free log shifts (normalizing at evaluation) is $2(r_j-q_j)$, so the reduced problem has precisely the required active stationarity equations. Optimizing the remaining child simplex gives
 
-## Scope & Executable Anchors
+$$
+s_y\propto d_0(y)e^{-G_y},\qquad
+m_{a\to y}(y)\propto e^{-G_y},\qquad
+m_{a\to j}(x_j)\propto\sum_y s_y e^{u_{jy}(x_j)}.
+$$
 
-- **Approximation trade-off for `additive_logit`:** Exact when component logit columns match; strongly opposing parent columns produce subnormalization slack that conservatively raises $-\log\tilde{Z}$ and shifts approximate marginals relative to the dense softmax CPT.
-- **Executable verification:**
-  - `tests/test_multiparent_discrete.py` — verifies exact `noisy_max` parity and `additive_logit` upper-bound direction against brute-force joint parent-tuple enumeration on trees and shared-parent two-child loopy graphs, including sparse zero-mass cavities and float32/float64 precision checks.
+The parent message is the conditional mixture marginal with its cavity removed. Re-evaluation with the same cavities gives the executable node term
+
+$$
+F_a^+=\sum_y s_y\left(\log s_y+G_y+\sum_j E_{q_{jy}}\log d_j\right).
+$$
+
+For both D19 factors add $+H(Q_e)$ once per internal Forney edge. With consistent marginals on a sum-product tree, local beliefs induce a global joint with exactly the Bethe entropy. Thus the bound survives summation and upper-bounds physical negative log evidence. A tree of exact updates alone gives equality. On loops or before calibration the ledger asserts only the local direction.
+
+#### Compact coordinate solve
+
+For each competing child label $z$ let $A_{jz}(x)=W_j(z,x)-W_j(y,x)$ and $\operatorname{LSE}$ denote log-sum-exp. Expanding the reciprocal softmax gives
+
+$$
+M_{jz}=\operatorname{LSE}_x(\log d_j(x)+2u_j(x)+A_{jz}(x)),\quad
+h_z=b_z-b_y+\sum_j M_{jz},\quad G_y=\operatorname{LSE}_z h_z.
+$$
+
+With other coordinates fixed the unlogged objective is a sum of positive coefficients times $q_j(x)^2/d_j(x)$. Its exact conditional minimum has log tilt
+$v_j(x)=-\operatorname{LSE}_z(h_z-M_{jz}+A_{jz}(x))$ plus the gauge constant.
+This formula extends to a zero-cavity level without division. Its probability remains exactly zero. Discard padding and pin inactive shift coordinates to zero in the solve.
+
+For $\Delta_j=v_j-u_j$, $r_j=q_j e^{-\Delta_j}/E_{q_j}e^{-\Delta_j}$. The directional derivative is minus twice the sum of the two directed KL divergences between each $q_j$ and $r_j$. The parallel step $\alpha=1/(2m)$ has a descent guarantee. Renormalizing the trial tilts gives
+
+$$
+G(u+\alpha\Delta)-G(u)=
+\log E_r e^{\sum_j\Delta_j/m}
+-2\sum_j\log E_{q_j} e^{\Delta_j/(2m)}
+\le -\frac1m\sum_j\log E_{q_j} e^{-\Delta_j}
+-2\sum_j\log E_{q_j} e^{\Delta_j/(2m)}\le0.
+$$
+
+The first inequality uses Hölder and $E_{r_j}e^{\Delta_j}=1/E_{q_j}e^{-\Delta_j}$. Jensen gives the second. A secant trial capped at $1/\sqrt{\epsilon}$ backtracks to this safe step. Score comparisons allow $4\epsilon(m+|G|)$ for summation roundoff. The fit requires $\|\Delta\|_\infty\le64\epsilon(1+\|u\|_\infty)$ on active levels. Nonfinite arithmetic and exhausted budgets propagate separately through the registered execution result.
+
+The old static minorant $f=\prod_j\operatorname{softmax}_y(b+mW_j)^{1/m}\le p_y$ supplies the initial $q=df/E_d f$. Then $e^G=E_d(f^2/p_y)/(E_df)^2\le1/E_d f$. This compares costs for fixed cavities. It gives no universal guarantee of smaller marginal errors or a unique optimum. At isolated regular roots, autodiff solves the gauge-fixed residual linearization per child (a dense system of order $m\max_j K_j$ only for derivatives).
+
+## Scope & executable checks
+
+A clamped child still has a product conditional belief. Its marginal **response** to changing another parent is coupled through $h_z$. The explicit joint readout expands that belief on request. Assignment scoring uses the physical selected logits. Ordinary updates and energy never construct the joint table.
+
+The following are competing-cause probabilities and negative log evidences (nats) from `tests/test_logit_bound.py`. Each triple is **exact / static Hölder / adaptive**. The asymmetric case enumerates $2\times3\times4$ inputs and three outputs. The sixteen binary inputs have prior $0.1$ and response $\sigma(2k-4)$ at count $k$. The independent test control uses the 17 coefficients of $\prod_i(1-p_i+p_i z)$.
+
+| Inputs | First cause | Competing marginal | Negative log evidence |
+|---|---|---|---|
+| Asymmetric | Free | .36209 / .39906 / .37660 | 1.72570 / 2.41800 / 1.83887 |
+| Asymmetric | Confirmed | .29340 / .39906 / .29312 | .51078 / 1.55545 / .52113 |
+| Asymmetric | Ruled out | .43231 / .39906 / .43351 | 2.26741 / 2.69458 / 2.27140 |
+| Sixteen | Free | .16444 / .12498 / .16736 | .98702 / 3.56778 / 1.38802 |
+| Sixteen | Confirmed | .13679 / .12498 / .13992 | .48965 / 3.34479 / .65698 |
+| Sixteen | Ruled out | .16988 / .12498 / .17154 | 1.06131 / 3.59592 / 1.45929 |
+
+`tests/test_multiparent_discrete.py` checks independent tree and loopy contractions, physical assignment scores, sparse inputs and a wide child. `tests/test_logit_bound.py` also checks stationary marginals of $r$, derivatives, float32 and float64, host/device replay, reserved growth and explicit exhaustion.

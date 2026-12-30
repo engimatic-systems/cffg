@@ -302,8 +302,11 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
             local = (g, inc, _kernel_params(g, params), op)
             delta = (_execute_discrete(*local) if discrete_executor is None else discrete_executor(*local))
             failure = simultaneous_failure(failure, failures.delta(g, delta, "disc", discrete_dtype=messages.dtype))
-            out = delta.outgoing
-            new = _set_disc_rows(arena, new, g.scatter, g.cards, out)
+            if delta.residual is not None:
+                inner_residual = jnp.maximum(inner_residual, _row_max(g, delta.residual))
+            if delta.status is not None:
+                inner_status = jnp.maximum(inner_status, _row_max(g, delta.status))
+            new = _set_disc_rows(arena, new, g.scatter, g.cards, delta.outgoing)
         parameter_rows = {}
         for g, inc2, counts, _, _ in _composites.dirichlet_statistics(arena, messages):
             delta = _composites.execute_dirichlet(

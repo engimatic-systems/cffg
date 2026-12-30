@@ -107,6 +107,17 @@ def test_tree_and_loopy_evidence(family, x64, loopy):
         qerr = max(np.max(abs(q[name] - physical_q[name.split("/")[0]])) for name in q)
         if loopy:
             assert np.isfinite(energy) and qerr < .35
+        elif family == "additive_logit":
+            assert e.schedule.kind == "mixed"
+            old_err = max(np.max(abs(approx_q[n] - v)) for n, v in physical_q.items())
+            assert qerr < .01 < old_err and physical_fe <= energy < approx_fe
+            ledger = e.fe_breakdown(root.state)
+            assert sum(r.total for r in ledger.entries) == pytest.approx(energy, abs=10*tol)
+            assert {r.owner_name for r in ledger.entries if r.bound_direction} == {"y_factor", "z_factor"}
+            for name, joint in e.node_beliefs(root.state).items():
+                for axis, variable in enumerate(t.factors[name].edges.values()):
+                    other = tuple(i for i in range(joint.ndim) if i != axis)
+                    np.testing.assert_allclose(joint.sum(axis=other), q[variable], atol=10*tol, rtol=0)
         else:
             assert energy == pytest.approx(approx_fe, abs=10 * tol)
             for n, v in q.items():
@@ -172,8 +183,8 @@ def test_wide_assignment_never_requests_joint_table(family, n):
             cdf = params["leak"].cumsum() * params["causes"][:, columns].cumsum(axis=0).prod(axis=1)
             expected = -np.log(cdf[47] - cdf[46])
         else:
-            logits = params["bias"][:, None] + n * params["weights"][:, columns]
-            expected = -log_softmax(logits, axis=0)[47].mean()
+            logits = params["bias"] + params["weights"][:, columns].sum(axis=1)
+            expected = -log_softmax(logits)[47]
         score = engine.score_assignment(engine.init_state(), labels)
         assert score.factor_energies["y_factor"] == pytest.approx(expected, rel=2e-6)
         assert np.isfinite(score.energy)

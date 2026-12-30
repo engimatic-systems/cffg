@@ -65,7 +65,7 @@ class GroupPlan(ImmutableRecord):
     members: tuple[str, ...]  # factor names, defines the stacking order
     gather: FrozenArray  # [n_members, n_roles] slot to read (opposite side)
     scatter: FrozenArray  # [n_members, n_roles] slot to write (own side)
-    mode: str = "bp"  # "bp" (sum-product) | "vmp" (mean-field bead)
+    mode: str = "bp"  # bp, vmp, or variational (adaptive cavity update)
     gather_both: FrozenArray | None = None  # [M, R, 2] both slots (vmp: marginals)
     kernel: kernels.FactorKernel | None = None
     parameter_paths: tuple[tuple[str, str], ...] = ()

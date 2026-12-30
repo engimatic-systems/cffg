@@ -76,6 +76,9 @@ def node_beliefs(view: NodeView, state: State) -> dict[str, np.ndarray]:
         if g.type == "equality":
             k = g.cards[0]
             q = norm_exp(ef.CATEGORICAL.product_axis(inc[:, :, :k], axis=1))
+        elif g.mode == "variational":
+            joint = g.kernel.binding.variational_log_joint(inc, _kernel_params(g, state.params), g.cards)
+            q = np.exp(np.asarray(joint))
         elif g.mode == "vmp":
             both = np.asarray(_disc_both(view, state.messages, g.gather_both, g.cards))
             q = None

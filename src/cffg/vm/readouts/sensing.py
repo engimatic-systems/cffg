@@ -128,6 +128,16 @@ class _PathBeliefs:
                 key = role if predecessor[0] else name
                 children[predecessor][key] = live
 
+    def variational_pair(self, group, row, incoming, left, right):
+        # Convert the fitted marginal back to a transfer on active levels.
+        rows = np.full((1, len(incoming), max(group.cards)), NEG, dtype=self.messages.dtype)
+        for i, value in enumerate(incoming):
+            rows[0, i, :len(value)] = value
+        params = parameters(group, self.params, slice(row, row+1))
+        joint = group.kernel.binding.variational_log_joint(rows, params, group.cards, (left, right))
+        cavity = incoming[left][:, None] + incoming[right]
+        return np.asarray(joint[0]) - np.where(np.isfinite(cavity), cavity, 0.)
+
     def joint(self, path):
         joint = None
         for factor, incoming_role, outgoing_role in path:
@@ -135,7 +145,7 @@ class _PathBeliefs:
                 kind = self.unsupported.get(factor, "unsupported factor")
                 raise ValueError(f"path crosses {kind} {factor!r}")
             group, row = self.members[factor]
-            if group.mode != "bp":
+            if group.mode == "vmp":
                 raise ValueError(f"path crosses VMP factor {factor!r}")
             left, right = group.roles.index(incoming_role), group.roles.index(outgoing_role)
             if group.name not in self.gathers:
@@ -164,17 +174,20 @@ class _PathBeliefs:
                 else:
                     joint += weight
             else:
-                pair = _log_values(self.potential(group, row))
-                if np.any(np.isnan(pair) | np.isposinf(pair)):
-                    raise ValueError(f"invalid potential at {factor!r}")
-                for i, message in enumerate(incoming):
-                    if i not in (left, right):
-                        shape = [1] * pair.ndim
-                        shape[i] = len(message)
-                        pair += message.reshape(shape)
-                pair = np.moveaxis(pair, (left, right), (0, 1))
-                if pair.ndim > 2:
-                    pair = np.logaddexp.reduce(pair, axis=tuple(range(2, pair.ndim)))
+                if group.mode == "variational":
+                    pair = self.variational_pair(group, row, incoming, left, right)
+                else:
+                    pair = _log_values(self.potential(group, row))
+                    if np.any(np.isnan(pair) | np.isposinf(pair)):
+                        raise ValueError(f"invalid potential at {factor!r}")
+                    for i, message in enumerate(incoming):
+                        if i not in (left, right):
+                            shape = [1] * pair.ndim
+                            shape[i] = len(message)
+                            pair += message.reshape(shape)
+                    pair = np.moveaxis(pair, (left, right), (0, 1))
+                    if pair.ndim > 2:
+                        pair = np.logaddexp.reduce(pair, axis=tuple(range(2, pair.ndim)))
                 if joint is None:
                     joint = incoming[left][:, None] + pair
                 else:

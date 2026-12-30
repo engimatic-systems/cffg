@@ -270,6 +270,8 @@ def _iterative_structures(arena: Arena) -> list[str]:
     reasons = []
     if any(g.mode == "vmp" for g in arena.groups):
         reasons.append("mean-field (vmp) groups")
+    if any(g.mode == "variational" for g in arena.groups):
+        reasons.append("adaptive discrete groups")
     if arena.dirichlet_groups:
         reasons.append("Dirichlet parameter-edge VMP groups")
     if arena.constraint_groups:
