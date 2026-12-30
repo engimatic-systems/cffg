@@ -1,6 +1,6 @@
 ---
 id: cwp-f4cu
-status: in_progress
+status: closed
 deps: [cwp-sn63, cff-0a1g, cw-aqlj]
 links: [cap-a5vd]
 created: 2026-12-23T20:54:11Z
@@ -62,3 +62,21 @@ Change paths — Learnable or checkpoint feature and Derived component coordinat
 **2026-12-30T16:32:08Z**
 
 Independent probes — where to bind and which oracle distinguishes the update? Core dynamic inputs and compiler addresses permit a dedicated transition without exposing it to set_params. D16 §§4,6 stage normalized predictive columns, while Learnables.write uses expected log potential. NumPy enumeration of the two-regime fixture found joint-versus-product gap 0.19462, and eight ambiguous ticks followed by a cue gave immediate mass 4 vs pending 7.99979 on the first component. Compare augmented MNIW second moments with a full Gaussian trajectory conditional. High confidence in source audit and scalar witnesses. Production dtype and restart still require tests.
+
+**2026-12-30T17:01:13Z**
+
+A Gaussian rolling filter can assign a dedicated matrix_cat to a Dirichlet learner alongside centered MNIW dynamics. The forecast integrates one categorical draw using the pre-reading concentrations. Each supported path contributes its conditional evidence and applied-input moments once. The filter stages both owners together and skips transition columns that received no conditional information.
+
+The update is an immediate fractional projection. D03.9 separates its error from early history merging and delayed evidence. A late cue shifts the first regime's eight-tick mass from 4 to about 7.9998 under delayed weighting. Full smoothing changes the within-regime cross moments as well.
+
+The core window check admits the existing transition declaration and the compiler locks the owned member. VM conditioning reuses its resolved matrix address. The agents use one copy of Learnables and the existing RollingAgent checkpoint and retry lock. The same kernel now applies the informative-column test for both two-rate and Gaussian credit. No second runtime, IR field, or serialized state.
+
+Against `wave2/13-cff-831g`, `src/cffg/` has +170 / −58 lines (net +112). No file moves. Core totals 60370 nonblank, non-comment Python lines excluding Studio, within the 68,000-line limit through 2B.
+
+Learnable or checkpoint feature and Derived component coordinate. Learned log weights normalize on device at window precision. Frozen checkpoints retain host float64 log weights. Centered host accumulation preserves rare contributions to second moments. Conditional solves reuse the same rules and the single host lifecycle. No MU3 or solver changes.
+
+The separate cw-aqlj commit fixes a reproducible next-proposal failure in both frozen and learned controllers. A free input mapped into the output certifies an unbounded forward image before Schur cancellation. Invalid rows still fail. Eager, JIT, vmap, flood and scheduled tests cover the shared kernel.
+
+Validation — `uv run python tools/dashboard.py --run-suite` passed twice with 4,360 passed and 3 skipped. Initial wall time 505s, warm repeat 427s with unchanged coverage. All ten regime-learning cases passed including the 100-tick runs in f32 and f64. The broader focused selection passed 35 rolling, credit and adaptive cases, including the slow nonlinear and bounded controller tests. All 60 mixture-rank and switched-affine cases including slow sweeps passed. Docs, hygiene, readme, dependency cycle and diff checks passed.
+
+Next up is the four-PR Zipper 3 review. The filter retains one Gaussian per regime or global moments and carries no pending smoother.
