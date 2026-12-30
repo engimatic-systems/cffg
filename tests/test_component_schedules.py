@@ -305,3 +305,42 @@ def test_scaling_live_inputs_use_one_engine_and_bounded_carry(n):
     assert max(sizes) - min(sizes) < 10 * n
     print("components, build and warm seconds, steady ms/tick, peak bytes",
           n, warm - start, 1000 * (time.perf_counter() - warm) / 198, max(sizes))
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_absent_terminal_is_vacuous_while_tied_live_sensor_uses_expected_logs(x64):
+    from scipy.special import digamma
+    from cffg.core import LearnableSpec, PortRole, PortSpec
+    from cffg.core.compose import merge
+    from test_goal_lowering import chain
+
+    t, _ = chain(prewired=False)
+    t.ports = {"see": PortSpec("see", "y", PortRole.DATA)}
+    pair = merge(scoped(t, "left"), scoped(t, "right"), "pair")
+    pair.factors["right/sensor"].param_blobs["matrix"] = "left/A"
+    del pair.blobs["right/A"]
+    pair.learnables["lens"] = LearnableSpec("lens", "dirichlet", ("left/A",))
+    pair.clock = ClockSpec(
+        (EventSource("x", "left/see"), EventSource("y", "right/see")),
+        components=(Component("view", ("x", "y"), learn=Rate(), parameters=("lens",)),),
+    )
+    arrays = {"left/A": np.full((2, 2), .5), "left/d": np.full(2, .5), "right/d": np.full(2, .5)}
+    with jax.enable_x64(x64):
+        engine = Engine(compile_template(pair, arrays=arrays, reserve=not x64), schedule="flood")
+        counts = np.array([[1., 30.], [1., 30.]])
+        learner = Learnables(engine, priors={"lens": counts})
+        state, cursor = engine.init_state(), TickCursor()
+        for tick, (x, y) in enumerate(((None, 0), (1, None)), 1):
+            step = engine.run_tick(state, cursor, 12, learner=learner, tol=1.e-9,
+                                   events=[packet("x", tick, x), packet("y", tick, y)])
+            assert step.result.status is RunStatus.CONVERGED
+            state, cursor, learner = step.state, step.cursor, step.learner
+            marginals = engine.marginals(state)
+            blank, live, row = ("left", "right", y) if x is None else ("right", "left", x)
+            likelihood = np.exp(digamma(counts[row])-digamma(counts.sum(0)))
+            posterior = likelihood / likelihood.sum()
+            np.testing.assert_allclose(marginals[blank+"/u"], [.5, .5], atol=1.e-6)
+            np.testing.assert_allclose(marginals[live+"/u"], posterior, atol=1.e-6)
+            assert engine.bfe(state) == pytest.approx(-np.log(likelihood.mean()), abs=1.e-5)
+            counts[row] += posterior
+            np.testing.assert_allclose(learner.params["lens"]["alpha"], counts, atol=1.e-6)

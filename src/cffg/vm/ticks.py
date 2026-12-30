@@ -178,7 +178,8 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
     if solve:
         candidate = state
         if learner is not None:
-            params = learner.write(engine, state.params, only=clock.parameters)
+            missing = (port for port, value in delivery.writes.items() if value is None)
+            params = learner.write(engine, state.params, only=clock.parameters, missing_ports=missing)
             candidate = _replace(state, params=params)
         if delivery.writes:
             candidate = engine.bind_data(candidate, delivery.writes)

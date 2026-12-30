@@ -447,9 +447,9 @@ class _CategoricalWindows(_CategoricalPolicy):
 
     # -- per-window parameter updates ------------------------------------
 
-    def _with_params(self, engine: Engine) -> State:
+    def _with_params(self, engine: Engine, *, missing_ports=()) -> State:
         st = engine.init_state()
-        params = self.learnables.write(engine, dict(st.params))
+        params = self.learnables.write(engine, dict(st.params), missing_ports=missing_ports)
         bindings = (
             self._plan_bindings if engine is self.plan else self._filter_bindings
         )
@@ -517,7 +517,8 @@ class _CategoricalWindows(_CategoricalPolicy):
             sample = {}
         else:
             writes, sample, excluded = self._feedback.feedback(action, observation)
-        st = self.filter.bind_data(self._with_params(self.filter), writes)
+        missing = (port for port, value in writes.items() if value is None)
+        st = self.filter.bind_data(self._with_params(self.filter, missing_ports=missing), writes)
         progress = self._progress.advance(sample, cursor=cursor) if self._progress is not None else None
         if self._pending is not None:
             payload = {f"port:{k}": np.asarray(v) for k, v in writes.items() if v is not None}
