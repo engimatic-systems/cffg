@@ -5,7 +5,7 @@ Active execution plan aligned to [NORTH_STAR.md](NORTH_STAR.md). Individual tick
 ## How to use the waves
 
 Waves order demonstrations. [Comparison holds](#experiment-comparisons)
-override `tk ready`. Start with `cap-toqt`, `cwp-184a` or `cff-16sy` for time,
+override `tk ready`. See the [tick contract](architecture/time.md#boundary-contract), `cwp-184a` or `cff-16sy` for time,
 topology or sparse control. Use `tk dep` for technical prerequisites.
 
 ```mermaid

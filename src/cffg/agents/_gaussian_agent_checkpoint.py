@@ -60,6 +60,9 @@ def save(agent, path):
         meta["last_progress"] = (
             None if agent._last_progress is None else agent._last_progress.state_dict()
         )
+    if agent._clock is not None:
+        meta["cursor"] = agent.cursor.checkpoint(agent._clock)
+        meta["filter_energy"] = agent.filter_energy
     meta["digest"] = _digest(meta, arrays)
     write_artifact(path, meta, arrays)
 
@@ -176,6 +179,11 @@ def restore(agent, path):
         raise ValueError("incompatible Gaussian agent checkpoint")
     legacy = "mode" not in meta
     metadata = set(_BASE_META)
+    if agent._clock is not None:
+        metadata.update({"cursor", "filter_energy"})
+        energy = meta.get("filter_energy")
+        if energy is not None and (type(energy) is not float or not np.isfinite(energy)):
+            raise ValueError("invalid rolling filter energy")
     if version == 6:
         metadata.add("solver_dispatch")
         dispatch = agent._dispatch()
@@ -220,10 +228,15 @@ def restore(agent, path):
     dtype = np.dtype(np.int64) if agent._hybrid else agent._dtype
     applied = (agent._command(applied_array, "previous action", exact=True) if episode
                else _empty(applied_array, dtype, "previous action"))
+    cursor = agent._restore_cursor(tick, episode, meta.get("cursor"))
+    if cursor.execution is not None and not np.array_equal(
+        agent._command(cursor.execution.primitive, "previous primitive"), applied
+    ):
+        raise ValueError("previous primitive differs from applied command")
     pending = _stage_pending(agent, meta, arrays, legacy=legacy)
     progress, last_progress = agent._progress, None
     if named:
-        progress = progress.restored(meta["progress"])
+        progress = progress.restored(meta["progress"], cursor=cursor)
         if progress.ticks != episode or (progress.closed and pending is not None):
             raise ValueError("incompatible Gaussian goal progress cadence")
         if meta["last_progress"] is not None:
@@ -244,4 +257,4 @@ def restore(agent, path):
     agent._moments, agent._applied, agent._pending = moments, applied, pending
     agent.learnables, agent._rng = learner, rng
     agent.plan, agent._progress, agent._last_progress = plan, progress, last_progress
-    agent.tick, agent.episode_tick = tick, episode
+    agent._cursor = cursor

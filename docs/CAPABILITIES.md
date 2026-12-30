@@ -12,6 +12,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 | **Multi-parent discrete (`noisy_max`, `additive_logit`)** | ✅ | ✅ | 🚧 fixed blobs | ✅ BFE / 🚧 GFE (`cff-dft8`) | ✅ | ✅ | `noisy_max` exact on trees; `additive_logit` Hölder upper bound ([D19](derivations/D19-multiparent-categorical.md)) |
 | **Discrete CSP & MAP (`semiring="max"`)** | ✅ | ⛔ | ⛔ | ✅ BFE / MAP | ✅ sum-product | ✅ sum-product | Exact tree $-\log Z$, certified joint max-product forest assignments in Engine, persistent CSP evidence. |
 | **Contingent policy trees** | ✅ (`ContingentPlanner`; 🚧 factored `cpi-wew1`) | 〰️ lookup / replan | ⛔ | ✅ expected loss | ⛔ | 🚧 (`cff-1710`) | Exact causal policy-tree preference loss ([D17](derivations/D17-contingent-policy-trees.md)) |
+| **[Logical time](architecture/time.md)** | ✅ `run_tick` | ✅ explicit deliveries | 〰️ rolling commit | ✅ relative windows | ⛔ caller-owned cursor | ⛔ | One likelihood per owner. Solver attempts never consume time. |
 | **Two-clock discrete `Hierarchy`** | ✅ (`Hierarchy`) | ✅ two-rate | 🚧 (`cap-fffn`) | 〰️ child goal stage (🚧 coupling `cff-03s5`) | ⛔ | ⛔ | Exact two-rate joint boundary filter ([D16](derivations/D16-two-timescale-filtering.md)) |
 | **Linear-Gaussian (`gaussian`, `gaussian_linear`, `gaussian_affine`)** | ✅ | ✅ named motor DATA, aligned shared parameters | ✅ NIW / MNIW including affine | ✅ BFE including permuted full command edges (⛔ GFE: [D5](derivations/D05-hybrid-gfe-epistemics.md)) | ✅ | ✅ | Exact Kalman/RTS moments & $-\log p(y)$ on trees |
 | **Affine selector effects (`gaussian_affine_mixture`)** | ✅ | ⛔ | ✅ central MNIW / square-root MNIW | 〰️ projected BFE | ✅ BP | 〰️ bundle round trip | Central regression uses [D20](derivations/D20-multiparent-gaussian-affine.md) projected moments |
@@ -109,10 +110,10 @@ the discrete example. [Model fragments](../tests/oracles/structure_fragments.py)
 </details>
 
 <details>
-<summary><code>cffg.core</code> — graph IR, plates, edits, and lint (43)</summary>
+<summary><code>cffg.core</code> — graph IR, plates, edits, and lint (50)</summary>
 
 <!-- facade-core:start -->
-`FACTOR_TYPES`, `AgentSpec`, `BeliefBinding`, `BlobRef`, `BoundaryFactorization`, `Broadcast`, `Chain`, `ConstraintKind`, `ConstraintSpec`, `Expose`, `FactorAxisMap`, `FactorSpec`, `FactorType`, `FanOut`, `ObserveInterior`, `FunctionSpec`, `GaussianFilterSpec`, `GaussianPlanSpec`, `GoalSpec`, `HybridFilterSpec`, `HybridPlanSpec`, `LearnableSpec`, `LintFinding`, `ModelError`, `MomentMatchingEndpoint`, `MomentProjection`, `PlateSpec`, `RegimeSpec`, `ScopedAddress`, `PortRole`, `PortSpec`, `Template`, `VariableSpec`, `expand_plates`, `fan_out`, `lint`, `observe_interior`, `plate_observations`, `migrate_moment_matching`, `moment_matching`, `moment_matching_endpoint`, `register_factor_type`, `validate`
+`FACTOR_TYPES`, `ClockSpec`, `Delivery`, `Event`, `EventId`, `EventSource`, `Execution`, `TickCursor`, `AgentSpec`, `BeliefBinding`, `BlobRef`, `BoundaryFactorization`, `Broadcast`, `Chain`, `ConstraintKind`, `ConstraintSpec`, `Expose`, `FactorAxisMap`, `FactorSpec`, `FactorType`, `FanOut`, `ObserveInterior`, `FunctionSpec`, `GaussianFilterSpec`, `GaussianPlanSpec`, `GoalSpec`, `HybridFilterSpec`, `HybridPlanSpec`, `LearnableSpec`, `LintFinding`, `ModelError`, `MomentMatchingEndpoint`, `MomentProjection`, `PlateSpec`, `RegimeSpec`, `ScopedAddress`, `PortRole`, `PortSpec`, `Template`, `VariableSpec`, `expand_plates`, `fan_out`, `lint`, `observe_interior`, `plate_observations`, `migrate_moment_matching`, `moment_matching`, `moment_matching_endpoint`, `register_factor_type`, `validate`
 <!-- facade-core:end -->
 
 </details>

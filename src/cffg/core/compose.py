@@ -122,6 +122,7 @@ def scoped(template: Template, prefix: str) -> Template:
             for ln in template.learnables.values()
         },
         agent=_scope_agent(template.agent, s),
+        clock=template.clock.scoped(s) if template.clock else None,
         schema_version=template.schema_version,
     )
 
@@ -155,6 +156,8 @@ def _check_union(a: Template, b: Template) -> bool:
 def merge(a: Template, b: Template, name: str) -> Template:
     """Disjoint union; caller is responsible for prior scoping."""
     overlap = _check_union(a, b)
+    if a.clock is not None and b.clock is not None:
+        raise ComposeError("declare one joint clock on the complete model")
     if a.agent is not None and b.agent is not None:
         raise ComposeError(
             "cannot merge two AgentSpec declarations; compose one complete "
@@ -170,6 +173,7 @@ def merge(a: Template, b: Template, name: str) -> Template:
         plates={**a.plates, **b.plates},
         learnables={**a.learnables, **b.learnables},
         agent=a.agent if a.agent is not None else b.agent,
+        clock=a.clock or b.clock,
     )
     if out.plates:
         validate(out)
@@ -192,6 +196,8 @@ def bond(t: Template, port_a: str, port_b: str) -> Template:
                     f"no declared port {name!r}; call expand_plates before bonding a generated plate port"
                 )
             raise ComposeError(f"no port {name!r}")
+    if t.clock and {port_a, port_b}.intersection(t.clock.ports):
+        raise ComposeError("cannot consume a declared clock port")
     if port_a == port_b:
         raise ComposeError(f"cannot bond port {port_a!r} to itself")
     pa, pb = t.ports[port_a], t.ports[port_b]

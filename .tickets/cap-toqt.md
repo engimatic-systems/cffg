@@ -1,6 +1,6 @@
 ---
 id: cap-toqt
-status: open
+status: closed
 deps: []
 links: [cwp-9w2u, cap-a5vd, cwp-huea]
 created: 2026-12-23T20:09:47Z
@@ -57,3 +57,15 @@ when a forecast spans multiple base ticks.
   message-order change.
 - New IR field and Learnable or checkpoint feature (`AGENTS.md` standing
   surfaces; check validation, JSON/hash, edits, bindings, and replication).
+
+## Notes
+
+**2026-12-27T08:14:26Z**
+
+Pre-code design check — New IR field / Learnable or checkpoint feature. Add an optional frozen clock declaration on Template carried through Arena. Use a single immutable host tick cursor for Engine, both rolling agents, Hierarchy and GoalProgress. Replace their independent increments. Validate one atomic delivery before binding DATA, keep source watermarks and explicit evidence origin, publish only with a successful solve. Keep payload checks in existing binders. No new solver, wall clock or executable callbacks.
+Probe — Which duplicated paths? core/{serialize,validate,compose}, compact plate lowering and bundle rewrites must retain clock identity. Legacy default hashes and checkpoint manifests can stay unchanged. Stage cursor in agents/{_agent_checkpoint,_gaussian_agent_checkpoint,hierarchy_io}. Keep D16 pre-rollover result, relative goal time and current/legacy readers. High confidence from source trace. Host only above unchanged JIT, single/vmap and flood/scheduled inference. Check both dtypes, stale and sparse failures, gaps, rollback and bounded long replay.
+
+**2026-12-27T08:36:45Z**
+
+Implemented shared TickCursor, model clock and atomic delivery in Engine, both rolling families, D16 and relative goal windows. A copy needs its retained source. Out-of-order first deliveries await cwp-9w2u. Host ownership precedes unchanged numerical dispatch. No rate declarations required for legacy calls. Next cap-ttwq schedules phases and cwp-723z unifies persistence.
+Focused 212 IR/goal and 121 agent checks. Full gate caught an imported compiler record. Reused the IR type through the existing module and verified 92 focused cases. Final uv run python tools/dashboard.py --run-suite 3,985 passed in 323s, exit 0 with a JAX teardown callback warning. No missed cases. Checked docs, DAG and whitespace.

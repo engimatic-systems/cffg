@@ -19,6 +19,7 @@ from typing import Any
 
 from cffg.core.constraint_details import p_substitution_conflicts
 from cffg.core import gaussian_agent, metadata
+from cffg.core.clock import ClockSpec
 from cffg.core.ir import (
     AgentSpec,
     BeliefBinding,
@@ -199,6 +200,8 @@ def _template_to_dict(t: Template, ancestors: frozenset[int]) -> dict[str, Any]:
     # Additive (cff-nhxf): the serialized model/runtime interface. These are
     # structural names and variational-family declarations, so changing any
     # binding changes the structure hash.
+    if t.clock is not None:
+        d["clock"] = t.clock.document()
     if isinstance(t.agent, gaussian_agent.GAUSSIAN_WINDOW_SPECS):
         d["agent"] = gaussian_agent.to_document(t.agent)
     elif t.agent is not None:
@@ -365,6 +368,7 @@ def from_dict(d: dict[str, Any]) -> Template:
             for name, spec in d.get("learnables", {}).items()
         },
         agent=_load_agent(d.get("agent")),
+        clock=ClockSpec.from_document(d["clock"]) if "clock" in d else None,
     )
 
 

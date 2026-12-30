@@ -1,4 +1,4 @@
-"""Checkpoint v2 and bundle format v1 for the deterministic categorical hierarchy."""
+"""Checkpoint v2/v3 and bundle format v1 for the deterministic categorical hierarchy."""
 
 from dataclasses import replace
 from hashlib import sha256
@@ -14,6 +14,7 @@ import numpy as np
 
 from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.agents.hierarchy_model import HierarchySpec
+from cffg.core.clock import TickCursor
 
 
 _ARRAYS = ("prior", "frontier", "cavity", "cost", "child_statistics", "parent_statistics",
@@ -24,7 +25,10 @@ def checkpoint(runtime):
     state = runtime._state
     data = {k: np.array(getattr(state, k)) for k in _ARRAYS}
     data.update(version=np.array(2), artifact=np.array(runtime.artifact_hash),
-                ticks=np.array(state.ticks), periods=np.array(state.periods))
+                ticks=np.array(runtime.child_ticks), periods=np.array(runtime.parent_periods))
+    if runtime._clock is not None:
+        data.update(version=np.array(3),
+                    cursor=np.array(json.dumps(runtime.cursor.checkpoint(runtime._clock))))
     goals = runtime._goals
     if goals is not None:
         data.update(goal_episodes=np.array(goals.episodes), goal_pending=np.array(goals.pending is not None))
@@ -51,7 +55,8 @@ def _counts(data, key, shape):
 
 
 def restore(runtime, data):
-    if "version" not in data or _integer(data, "version") not in (1, 2):
+    versions = (1, 2) if runtime._clock is None else (3,)
+    if "version" not in data or _integer(data, "version") not in versions:
         raise ValueError("unsupported or unversioned hierarchy checkpoint")
     if data["version"] == 1:
         if "cost_error" in data or "cavity_error" in data:
@@ -59,9 +64,15 @@ def restore(runtime, data):
         data = dict(data, cost_error=np.zeros_like(runtime._state.cost),
                     cavity_error=np.zeros_like(runtime._state.cavity))
     required = set(_ARRAYS) | {"version", "artifact", "ticks", "periods"}
+    if runtime._clock is not None:
+        required.add("cursor")
     if not required.issubset(data) or np.asarray(data["artifact"]).shape != () or str(data["artifact"]) != runtime.artifact_hash:
         raise ValueError("hierarchy checkpoint is incomplete or belongs to a different artifact")
     ticks, periods = _integer(data, "ticks"), _integer(data, "periods")
+    cursor = (TickCursor(ticks, ticks) if runtime._clock is None else
+              TickCursor.restore(runtime._clock, json.loads(str(data["cursor"]))))
+    if (cursor.tick, cursor.episode_tick, cursor.episode) != (ticks, ticks, 0):
+        raise ValueError("hierarchy checkpoint has inconsistent cursor")
     if ticks // runtime.spec.thickness != periods:
         raise ValueError("hierarchy checkpoint has inconsistent child/parent clocks")
     arrays = {}
@@ -128,7 +139,7 @@ def restore(runtime, data):
                 pending[name] = _counts(data, key, goals.priors[name].shape)
     if required != set(data):
         raise ValueError("hierarchy checkpoint has unknown or missing fields")
-    state = replace(runtime._state, ticks=ticks, periods=periods, **{k: jnp.asarray(v) for k,v in arrays.items()})
+    state = replace(runtime._state, cursor=cursor, **{k: jnp.asarray(v) for k,v in arrays.items()})
     if goals is not None:
         goals.priors, goals.pending, goals.episodes = priors, pending if staged else None, episodes
     runtime._state = state

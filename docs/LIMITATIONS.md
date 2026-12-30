@@ -50,6 +50,7 @@
 
 | Area | Current Behavior | Remedy / Active Ticket |
 |---|---|---|
+| **Timed feedback** | One watermark per source. An expired identity or late first reading is rejected. A delayed copy needs the retained original. | [Clock contract](architecture/time.md#boundary-contract). Historical replay is tracked by `cwp-9w2u`. |
 | **Between-trial EM rollover** | `Learnables` (`NIW`, `MNIW`, `PG`) passes expected point parameters to the next solve rather than full parameter-uncertainty inflation (unlike in-graph `dirichlet`, `gamma`/`beta`, and `gaussian_prec`). | Applied-input `gaussian_affine` conditions on one deterministic control vector; draw joint samples via `NIW.sample` / `MNIW.sample` when uncertainty spread matters. |
 | **In-graph Dirichlet tying (`D06a`)** | One prior can feed matching `MEAN_FIELD` tables via an acyclic equality tree. Cycles, multiple roots, mixed layouts and exact BP on latent parameters fail compilation. | Share through graph wiring. Reusing a counts blob across independent priors leaves them independent. Learned GFE goals use [D6c](derivations/D06c-learned-goal-mu1.md). |
 | **Package Scope Firewall** | AXIOM, test oracles, benchmarks and simulators live outside the wheel. See [source checkout paths](CAPABILITIES.md#5-package-facade-exports). | The [tools index](architecture/tooling-and-studio.md#active-tools) limits new scripts. Use [layered imports](architecture/README.md#architecture-map) and keyword-only builder arguments. The compatibility freeze remains tracked by 🚧 `cff-1xig`. |

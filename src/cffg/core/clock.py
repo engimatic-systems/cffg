@@ -1,0 +1,354 @@
+"""Portable time declarations and immutable, bounded feedback ownership.
+
+Times are integer boundaries. The world advances over [t, t + elapsed).
+Delivery and one joint conditioning step happen at the right boundary.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, replace
+from hashlib import sha256
+import json
+import math
+from operator import index
+
+
+def count(value, label="tick"):
+    """A portable nonnegative signed 64-bit count, excluding booleans."""
+    if isinstance(value, bool) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
+        raise ValueError(f"invalid {label}")
+    try:
+        value = index(value)
+    except TypeError as exc:
+        raise ValueError(f"invalid {label}") from exc
+    if not 0 <= value < 2**63:
+        raise ValueError(f"invalid {label}")
+    return value
+
+
+def _name(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("expected a nonempty clock identifier")
+    return value
+
+
+def _value(value):
+    if hasattr(value, "tolist"):
+        value = value.tolist()
+    if isinstance(value, (list, tuple)):
+        return tuple(map(_value, value))
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("nonfinite event value")
+    if value is not None and type(value) not in (bool, int, float, str):
+        raise ValueError("expected scalar or array event value")
+    return value
+
+
+def _digest(value):
+    return sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class EventSource:
+    """A likelihood owner, stop signal, or declared copy of another source."""
+
+    name: str
+    port: str | None = None
+    kind: str = "observation"
+    copy_of: str | None = None
+    after: tuple[str, ...] = ()
+
+    def __post_init__(self):
+        _name(self.name)
+        if self.port is not None:
+            _name(self.port)
+        if self.kind not in ("observation", "stop"):
+            raise ValueError("unknown event kind")
+        if self.copy_of is not None:
+            _name(self.copy_of)
+            if self.port is not None:
+                raise ValueError("a copy cannot own a second likelihood")
+        elif self.kind == "observation" and self.port is None:
+            raise ValueError("an observation needs a DATA port")
+        if not isinstance(self.after, (tuple, list)):
+            raise ValueError("expected a sequence of predecessor names")
+        object.__setattr__(self, "after", tuple(sorted(_name(name) for name in self.after)))
+
+
+@dataclass(frozen=True)
+class ClockSpec:
+    """One host interface. Independent sources bind different physical ports."""
+
+    sources: tuple[EventSource, ...] = ()
+    action_port: str | None = None
+
+    def __post_init__(self):
+        if self.action_port is not None:
+            _name(self.action_port)
+        if not isinstance(self.sources, (tuple, list)) or not all(
+            isinstance(source, EventSource) for source in self.sources
+        ):
+            raise ValueError("invalid clock sources")
+        names = {s.name: s for s in self.sources}
+        if len(names) != len(self.sources) or len(set(self.ports)) != len(self.ports):
+            raise ValueError("conflicting source names or simultaneous DATA writers")
+        pending = {}
+        for s in self.sources:
+            deps = set(s.after)
+            if s.copy_of is not None:
+                owner = names.get(s.copy_of)
+                if owner is None or owner.port is None:
+                    raise ValueError("a copy must name an independent evidence source")
+                deps.add(owner.name)
+            if not deps <= names.keys():
+                raise ValueError("unknown source predecessor")
+            pending[s.name] = deps
+        # Equal-phase deliveries form a set. Sorting affects only serialization.
+        order = []
+        while pending:
+            ready = sorted(name for name, deps in pending.items() if not deps & pending.keys())
+            if not ready:
+                raise ValueError("same-tick causal cycle between sources")
+            for name in ready:
+                order.append(names[name])
+                del pending[name]
+        object.__setattr__(self, "sources", tuple(order))
+
+    @property
+    def ports(self):
+        return tuple(p for p in (self.action_port, *(s.port for s in self.sources)) if p is not None)
+
+    def scoped(self, scope):
+        return replace(self, sources=tuple(replace(s, port=scope(s.port)) if s.port else s
+                                          for s in self.sources),
+                       action_port=scope(self.action_port) if self.action_port else None)
+
+    def document(self):
+        return {"version": 1, "action_port": self.action_port,
+                "sources": [dict(asdict(s), after=list(s.after)) for s in self.sources]}
+
+    @classmethod
+    def from_document(cls, data):
+        if (not isinstance(data, dict) or set(data) != {"version", "action_port", "sources"}
+                or type(data["version"]) is not int or data["version"] != 1
+                or not isinstance(data["sources"], list)):
+            raise ValueError("invalid clock declaration")
+        try:
+            return cls(tuple(EventSource(**s) for s in data["sources"]), data["action_port"])
+        except TypeError as exc:
+            raise ValueError("invalid clock source") from exc
+
+
+@dataclass(frozen=True, order=True)
+class EventId:
+    source: str
+    episode: int
+    sequence: int
+
+    def __post_init__(self):
+        _name(self.source)
+        for key in ("episode", "sequence"):
+            object.__setattr__(self, key, count(getattr(self, key), key))
+
+
+@dataclass(frozen=True)
+class Event:
+    id: EventId
+    capture: int
+    delivery: int
+    value: object
+    origin: EventId | None = None
+
+    def __post_init__(self):
+        if not isinstance(self.id, EventId) or (
+                self.origin is not None and not isinstance(self.origin, EventId)):
+            raise ValueError("invalid event identity")
+        for key in ("capture", "delivery"):
+            object.__setattr__(self, key, count(getattr(self, key), key))
+        if self.capture > self.delivery:
+            raise ValueError("capture follows delivery")
+        object.__setattr__(self, "value", _value(self.value))
+
+
+@dataclass(frozen=True)
+class Execution:
+    """The applied option and actual primitive can both differ from the request."""
+
+    applied: object
+    primitive: object
+    requested: object = None
+
+    def __post_init__(self):
+        for key in ("requested", "applied", "primitive"):
+            object.__setattr__(self, key, _value(getattr(self, key)))
+        if self.applied is None or self.primitive is None:
+            raise ValueError("unknown execution requires a latent action model")
+
+
+@dataclass(frozen=True)
+class _Receipt:
+    id: EventId
+    capture: int
+    delivery: int
+    origin: EventId | None
+    payload: str
+    command: str
+
+
+@dataclass(frozen=True)
+class Delivery:
+    """Staged successor. Publish it only with the successful model update."""
+
+    cursor: TickCursor
+    writes: dict
+    events: tuple[Event, ...]
+    repeated: tuple[EventId, ...]
+    elapsed: int
+
+    @property
+    def retry(self):
+        return bool(self.repeated) and not self.events
+
+
+@dataclass(frozen=True)
+class TickCursor:
+    """Committed world boundary with one high-water receipt per source."""
+
+    tick: int = 0
+    episode_tick: int = 0
+    episode: int = 0
+    receipts: tuple[_Receipt, ...] = ()
+    execution: Execution | None = None
+    clock_id: str | None = None
+
+    def __post_init__(self):
+        for key in ("tick", "episode_tick", "episode"):
+            object.__setattr__(self, key, count(getattr(self, key), key))
+        if self.episode_tick > self.tick:
+            raise ValueError("episode tick exceeds lifetime tick")
+        if (not isinstance(self.receipts, tuple)
+                or any(not isinstance(r, _Receipt) for r in self.receipts)
+                or len({r.id.source for r in self.receipts}) != len(self.receipts)):
+            raise ValueError("invalid clock receipts")
+        if self.execution is not None and not isinstance(self.execution, Execution):
+            raise ValueError("invalid execution")
+
+    def reset(self):
+        return TickCursor(self.tick, 0, self.episode + 1, clock_id=self.clock_id)
+
+    def advance(self, elapsed=1):
+        elapsed = count(elapsed, "elapsed")
+        return replace(self, tick=self.tick + elapsed, episode_tick=self.episode_tick + elapsed)
+
+    def stage(self, clock: ClockSpec, events=(), *, elapsed=1, execution=None) -> Delivery:
+        """Validate one simultaneous delivery without mutating state or consuming keys."""
+        if not isinstance(clock, ClockSpec):
+            raise ValueError("events require a declared clock")
+        identity = _digest(clock.document())
+        if self.clock_id is not None and self.clock_id != identity:
+            raise ValueError("cursor belongs to a different clock")
+        elapsed = count(elapsed, "elapsed")
+        if execution is not None and not isinstance(execution, Execution):
+            raise ValueError("invalid execution")
+        if clock.action_port and elapsed and execution is None:
+            raise ValueError("missing applied primitive")
+        if execution is not None and elapsed != 1:
+            raise ValueError("one applied primitive requires one transition")
+        batch = {}
+        for item in events:
+            if not isinstance(item, Event) or item.id.episode != self.episode:
+                raise ValueError("invalid or expired event episode")
+            if item.id.source in batch and _digest(asdict(batch[item.id.source])) != _digest(asdict(item)):
+                raise ValueError("conflicting simultaneous writes")
+            batch[item.id.source] = item
+        history = {r.id.source: r for r in self.receipts}
+        command = _digest(asdict(execution) if execution else None)
+        writes, fresh, repeats = {}, [], []
+        for source in clock.sources:
+            item = batch.pop(source.name, None)
+            if source.port:
+                writes[source.port] = None
+            if item is None:
+                continue
+            previous = history.get(source.name)
+            receipt = _Receipt(item.id, item.capture, item.delivery, item.origin,
+                               _digest(item.value), command)
+            if previous is not None and previous.id.sequence >= item.id.sequence:
+                if previous.id != item.id:
+                    raise ValueError("expired or out-of-order sequence")
+                if previous != receipt:
+                    raise ValueError("conflicting duplicate delivery")
+                repeats.append(item.id)
+                continue
+            if item.delivery != self.tick + elapsed:
+                raise ValueError("delivery outside this tick")
+            if source.kind == "stop" and (type(item.value) not in (int, bool)
+                                          or item.value not in (0, 1)):
+                raise ValueError("a stop must be an observed binary event")
+            if source.copy_of is not None:
+                owner = history.get(source.copy_of)
+                if (owner is None or item.origin != owner.id or item.capture != owner.capture
+                        or receipt.payload != owner.payload):
+                    raise ValueError("unmatched or expired evidence lineage")
+            elif item.origin is not None:
+                raise ValueError("undeclared evidence coupling")
+            elif item.capture != item.delivery:
+                raise ValueError("stale reading needs delayed inference")
+            history[source.name] = receipt
+            fresh.append(item)
+            if source.port:
+                writes[source.port] = int(item.value) if source.kind == "stop" else item.value
+        if batch:
+            raise ValueError(f"undeclared event sources {sorted(batch)}")
+        if repeats and not fresh:
+            return Delivery(self, {}, (), tuple(repeats), 0)
+        if clock.action_port and execution is not None:
+            writes[clock.action_port] = execution.primitive
+        cursor = replace(self.advance(elapsed), clock_id=identity, receipts=tuple(sorted(history.values(), key=lambda r: r.id)),
+                         execution=execution if elapsed else self.execution)
+        return Delivery(cursor, writes, tuple(fresh), tuple(repeats), elapsed)
+
+    def checkpoint(self, clock):
+        identity = _digest(clock.document())
+        if self.clock_id not in (None, identity):
+            raise ValueError("cursor belongs to a different clock")
+        data = dict(version=1, clock=identity, **asdict(self))
+        return dict(data, sha256=_digest(data))
+
+    @classmethod
+    def restore(cls, clock, checkpoint):
+        """Check model identity, watermarks and counts before publishing a restart."""
+        try:
+            data = dict(checkpoint)
+            checksum = data.pop("sha256")
+            if (_digest(data) != checksum or data.pop("clock") != _digest(clock.document())
+                    or type(data["version"]) is not int or data.pop("version") != 1):
+                raise ValueError("clock checkpoint identity or digest mismatch")
+            if set(data) != {"tick", "episode_tick", "episode", "execution", "receipts", "clock_id"}:
+                raise ValueError("invalid clock checkpoint fields")
+            if data["clock_id"] not in (None, _digest(clock.document())) or (
+                    data["clock_id"] is None and data["receipts"]):
+                raise ValueError("incompatible clock identity")
+            sources = {s.name: s for s in clock.sources}
+            receipts = []
+            if not isinstance(data["receipts"], (list, tuple)):
+                raise ValueError("invalid clock checkpoint receipts")
+            for row in data.pop("receipts"):
+                receipt = _Receipt(**{**row, "id": EventId(**row["id"]),
+                                      "origin": EventId(**row["origin"]) if row["origin"] is not None else None})
+                source = sources.pop(receipt.id.source)
+                if (receipt.id.episode != data["episode"]
+                        or not data["tick"] - data["episode_tick"] <= count(receipt.capture)
+                        <= count(receipt.delivery) <= data["tick"]
+                        or (receipt.origin.source if receipt.origin else None) != source.copy_of
+                        or (receipt.origin and receipt.origin.episode != data["episode"])
+                        or (receipt.origin is None and receipt.capture != receipt.delivery)
+                        or any(len(h) != 64 or len(bytes.fromhex(h)) != 32
+                               for h in (receipt.payload, receipt.command))):
+                    raise ValueError("invalid clock checkpoint receipt")
+                receipts.append(receipt)
+            execution = data.pop("execution")
+            return cls(**data, receipts=tuple(receipts),
+                       execution=Execution(**execution) if execution is not None else None)
+        except (KeyError, TypeError, AttributeError) as exc:
+            raise ValueError("invalid clock checkpoint") from exc

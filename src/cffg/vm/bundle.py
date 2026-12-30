@@ -142,6 +142,7 @@ def _rewrite_blob_paths(
         plates=plates,
         learnables=dict(template.learnables),
         agent=template.agent,
+        clock=template.clock,
         schema_version=template.schema_version,
     )
 

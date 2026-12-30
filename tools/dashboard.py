@@ -135,7 +135,7 @@ EPIC_FILES = {
         "test_colony_failures.py",
         "test_constraint_data.py",
         "test_constraint_reconstruction.py",
-        "test_agent.py",
+        "test_agent.py", "test_clock_agents.py",
         "test_action_selection.py",
         "test_agent_mu3.py",
         "test_agent_spec.py",
@@ -146,7 +146,7 @@ EPIC_FILES = {
         "test_structure_scoring.py",
         "test_structure_search.py",
         "test_public_api.py",
-        "test_runtime_status.py",
+        "test_runtime_status.py", "test_clock.py",
     ],
     "M6 · Tooling": [
         "test_bundle.py",

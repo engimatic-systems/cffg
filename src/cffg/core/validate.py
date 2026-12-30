@@ -14,6 +14,7 @@ from cffg.core.moment_matching import moment_matching_problems
 from cffg.core.functions import FunctionSpec
 from cffg.core.plate_grid import PlateGrid
 from cffg.core import gaussian_agent
+from cffg.core.clock import ClockSpec
 from cffg.core.ir import (
     EDGE_CONSTRAINTS,
     EF_EDGE_FAMILIES,
@@ -54,7 +55,17 @@ def _model_problems(t: Template, ancestors: frozenset[int], copies: int) -> list
         *_check_plates(t, ancestors, copies),
         *_check_learnables(t),
         *_check_agent(t),
+        *_check_clock(t),
     ]
+
+
+def _check_clock(t: Template) -> list[str]:
+    if t.clock is None:
+        return []
+    if not isinstance(t.clock, ClockSpec):
+        return ["clock must be a ClockSpec"]
+    return [f"clock requires a DATA port {name!r}" for name in t.clock.ports
+            if _fragment_port(t, name)[0] != PortRole.DATA]
 
 
 def _check_factors(t: Template) -> list[str]:
@@ -284,6 +295,8 @@ def _check_plates(t: Template, ancestors: frozenset[int], copies: int) -> list[s
                 f"plate {name!r} fragment: {problem}"
                 for problem in _model_problems(frag, ancestors | {id(frag)}, min(combined, copy_limit + 1))
             )
+        if frag.clock is not None:
+            problems.append(f"plate {name!r}: declare the clock on the host Template")
         if frag.agent is not None:
             problems.append(
                 f"plate {name!r}: fragment declares an AgentSpec; the runtime "

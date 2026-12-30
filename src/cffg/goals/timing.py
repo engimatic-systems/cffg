@@ -10,6 +10,8 @@ from operator import index
 
 import numpy as np
 
+from cffg.core.clock import TickCursor
+
 
 def _positive(value, field):
     if isinstance(value, (bool, np.bool_)):
@@ -293,10 +295,9 @@ def _verdict(goal, record, *, ended):
     return replace(record, status=status, log_weight=weight, closed=ended)
 
 
-def _advance(goal, record, sample, previous):
+def _advance(goal, record, sample, previous, tick):
     if record.closed:
         return record
-    tick = record.ticks + 1
     ended = tick == goal.over.length
     method = goal.method
     record = replace(record, ticks=tick)
@@ -490,7 +491,7 @@ def _check_restored(goal, record, ticks, closed):
 class GoalProgress:
     """Execution evidence for named windows. Updates return independent successors."""
 
-    def __init__(self, declarations, *, baseline=None):
+    def __init__(self, declarations, *, baseline=None, cursor=None):
         if not isinstance(declarations, Mapping) or not all(
             isinstance(key, str) and key and isinstance(goal, TimedGoal)
             for key, goal in declarations.items()
@@ -505,7 +506,8 @@ class GoalProgress:
         self._records = {
             k: _start(goal, self._previous) for k, goal in declarations.items()
         }
-        self._ticks = 0
+        self._cursor = cursor or TickCursor()
+        self._activation = self._cursor.tick
         self._closed = False
 
     def _sample(self, sample):
@@ -520,7 +522,11 @@ class GoalProgress:
     @property
     def ticks(self):
         """Number of committed successor samples in this episode."""
-        return self._ticks
+        return self._cursor.tick - self._activation
+
+    @property
+    def cursor(self):
+        return self._cursor
 
     @property
     def closed(self):
@@ -545,31 +551,36 @@ class GoalProgress:
             attainable=tuple(sorted(record.attainable, key=repr)),
         )
 
-    def _successor(self, ticks, previous, records, closed):
+    def _successor(self, cursor, previous, records, closed):
         other = object.__new__(type(self))
         other._goals, other._names, other._identity = (
             self._goals,
             self._names,
             self._identity,
         )
-        other._ticks, other._previous, other._records, other._closed = (
-            ticks,
+        other._activation = self._activation
+        other._cursor, other._previous, other._records, other._closed = (
+            cursor,
             previous,
             records,
             closed,
         )
         return other
 
-    def advance(self, sample):
+    def advance(self, sample, *, cursor=None):
         """Commit one real successor, including a tick with all readings missing."""
         if self._closed:
             raise ValueError("reset the closed episode before advancing goal progress")
+        cursor = self._cursor.advance() if cursor is None else cursor
+        if (cursor.tick != self._cursor.tick + 1 or cursor.episode != self._cursor.episode
+                or cursor.episode_tick != self._cursor.episode_tick + 1):
+            raise ValueError("goal sample must describe the next committed tick")
         current = self._sample(sample)
         records = {
-            name: _advance(goal, self._records[name], current, self._previous)
+            name: _advance(goal, self._records[name], current, self._previous, cursor.tick - self._activation)
             for name, goal in self._goals.items()
         }
-        return self._successor(self.ticks + 1, current, records, False)
+        return self._successor(cursor, current, records, False)
 
     def close(self):
         """Close the episode. A fixed deadline beyond this boundary is censored."""
@@ -595,11 +606,11 @@ class GoalProgress:
                 )
             else:
                 records[name] = _verdict(goal, record, ended=True)
-        return self._successor(self.ticks, self._previous, records, True)
+        return self._successor(self._cursor, self._previous, records, True)
 
     def reset(self, baseline=None):
         """Open a fresh episode. A supplied boundary reading can establish an entry."""
-        return type(self)(self._goals, baseline=baseline)
+        return type(self)(self._goals, baseline=baseline, cursor=self._cursor.reset())
 
     def state_dict(self):
         records = {}
@@ -619,7 +630,7 @@ class GoalProgress:
         )
         return dict(data, sha256=_digest(data))
 
-    def restored(self, state):
+    def restored(self, state, *, cursor=None):
         """Validate declaration identity and restore the last committed sample atomically."""
         if not isinstance(state, Mapping):
             raise ValueError("invalid goal progress checkpoint")
@@ -669,4 +680,9 @@ class GoalProgress:
             or not data["previous"].keys() <= self._names
         ):
             raise ValueError("invalid previous feedback fields")
-        return self._successor(ticks, self._sample(data["previous"]), records, closed)
+        cursor = TickCursor(ticks, ticks) if cursor is None else cursor
+        if ticks > cursor.tick:
+            raise ValueError("goal activation predates the clock origin")
+        other = self._successor(cursor, self._sample(data["previous"]), records, closed)
+        other._activation = cursor.tick - ticks
+        return other
