@@ -1,6 +1,6 @@
 ---
 id: cap-sflr
-status: in_progress
+status: closed
 deps: []
 links: [cwp-184a, cwp-ga0j]
 created: 2026-12-23T20:09:47Z
@@ -68,3 +68,17 @@ and its score without knowing how an arena stores that factor.
 
 Pre-code design check — Runtime numerical or status invariant + Studio model editing & experiments. Keep IR/Arena unchanged. Extend existing planning result and SolverDispatch reasons with live path count, schedule, and failed shortcut. Engine owns outer eligibility. Remove repeated Colony/estimator/rolling GFE, damping and fallback checks. Preserve explicit budget vs solver consent, structured four-string checkpoint dispatch and slim root exports. Test host/JIT, exact/flood, single/vmap, rolling replay and worker. No new solver or legacy schema. Verify impossible/zero support, missing labels, both dtypes and larger counts against existing reference paths.
 Research: where can eligibility be shared? Engine.run and Colony.run share outer validation, rolling checkpoint repeats categorical selection, Studio reports a static schedule. Existing public oracles in tests/test_component_topology.py, test_observed_hubs.py and test_hybrid_rolling_agent.py cover ledger, rebinding and motor path loss. Source inspection at 983c657f, high confidence.
+
+**2026-12-30T12:36:59Z**
+
+Follow a declared sensor to its bound schedule and signed ledger, replay an explicit flood request, and inspect why an updated motor loses paired planning. Path counts include supported sequences beyond the enumeration cap. BP after budget exhaustion still requires explicit consent.
+
+The VM owns outer eligibility, chain explanations and schedule selection. Colony and rolling adapters reuse the checks. Studio reports the bound schedule. Removed duplicate damping, GFE and paired-budget paths. No parallel runtime, new wrapper, or root export.
+
+Against `wave2/00-rescope`, `src/cffg/` has +133 / −138 lines (net -5). No file moves. Core totals 57794 nonblank, non-comment Python lines excluding Studio, below the 100k–120k soft ceiling.
+
+Runtime numerical or status invariant and Studio model editing & experiments. Checked host/JIT, scheduled/flood, single/batch, current rolling restarts and legacy reader compatibility. The checkpoint schema is unchanged. Colony excludes Picard, Studio's explicit chain job stays chain-only.
+
+Validation — `uv run pytest` on the observed hubs, hybrid planning, Studio, estimator and CSP regression cases. `uv run python tools/check_docs.py` and `tk dep cycle` passed. `uv run python tools/dashboard.py --run-suite` passed with 4,178 tests, 3 skips and 0 failures in 371.61 s after fixing a stale estimator variable. Both dtypes, sparse and impossible inputs, 8,192 paths, and explicit fallback refusal covered.
+
+Next, localize exact categorical contradictions in `cwp-a33l`. Compiled reuse accounting remains in `cap-uqt0`.
