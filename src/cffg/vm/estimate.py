@@ -131,7 +131,11 @@ def estimate(
 
         harden_last = sample_iters // 2 if len(engine.arena.delta_pairs) else 0
         exact = engine._can_run_exact(sample_iters, 0.0, harden_last)
-        sequential = exact or engine.requires_outer
+        cuts = ([engine._conditioned_exact(x) is not None for x in members or [state]]
+                if engine._observed_hubs else [])
+        mixed = any(cuts) and not all(cuts)
+        exact = exact or (bool(cuts) and all(cuts))
+        sequential = exact or mixed or engine.requires_outer
 
         def measure():
             start = time.perf_counter()
@@ -178,7 +182,9 @@ def estimate(
         )
         count = max(r.iterations for r in rows)
         unit = (
-            "two_pass"
+            "mixed_schedules"
+            if mixed
+            else "two_pass"
             if exact
             else "trust_region_iteration"
             if engine.requires_outer
@@ -201,7 +207,7 @@ def estimate(
             "status": status.value,
         }
         if (
-            not exact
+            not (exact or mixed)
             and count
             and status not in _INVALID_CALIBRATION
         ):

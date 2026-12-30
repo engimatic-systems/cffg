@@ -45,7 +45,7 @@ def interval_summary(engine, spec, result):
 
 def hybrid_plan(engine, state, spec):
     """Run the explicit chain solver. Failed solves have no recommendation."""
-    from cffg.vm.hybrid_goal_planning import PathLimitExceeded
+    from cffg.vm.hybrid_goal_planning import PathLimitExceeded, chain_dispatch
 
     mode = spec.get("mode", "auto")
     try:
@@ -68,7 +68,8 @@ def hybrid_plan(engine, state, spec):
                 "reason": "Invalid planner objective or action law"}
     first = next(iter(laws))
     detail = {
-        "status": status, "mode": plan.mode, "first_edge": first,
+        "status": status, "mode": plan.mode, "first_edge": first, "path_count": plan.path_count,
+        "solver_dispatch": asdict(chain_dispatch(mode, plan)),
         "objective": "negative_log_evidence" if exact else "variational_free_energy",
         "score": float(plan.free_energy), "evidence_bound": "exact" if exact else "upper",
         "action_probabilities": {k: v.tolist() for k, v in laws.items()},
@@ -76,7 +77,7 @@ def hybrid_plan(engine, state, spec):
         "action": int(laws[first].argmax()) if status == "converged" else None,
     }
     if exact:
-        detail.update(path_count=plan.path_count, log_evidence=float(plan.log_evidence))
+        detail.update(log_evidence=float(plan.log_evidence))
     else:
         detail.update(iterations=plan.sweeps, clique_width=plan.clique_width, free_energies=trace)
     return detail
@@ -182,7 +183,7 @@ def work(folder):
             "CFFG_STUDIO_ENGINE_REVISION", "development checkout"
         ),
         "dtype": str(state.messages.dtype),
-        "schedule": engine.schedule.kind,
+        "schedule": engine.schedule_for(state).kind,
         "seed": spec["seed"],
         "cache": "fresh process, persistent compilation cache disabled",
     }

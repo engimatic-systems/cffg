@@ -53,6 +53,39 @@ print(engine.bfe(state), engine.objective_contract)
 - **Pre-reserve capacity for online graph edits:** `engine = Engine.from_template(template, arrays=arrays, reserve=True)` (or pass an explicit `CapacitySpec`) buckets message/factor tables geometrically to avoid XLA retracing across small structural edits.
 - **Undamped returned-state verification:** Iterative runs (`0 <= damp < 1`) always verify an undamped sweep at the candidate state before reporting `RunStatus.CONVERGED`.
 
+### Explaining a decision
+
+Start with `template.ports[name].variable`. Find the factor roles sharing that
+variable in `template.factors[key].edges` and follow `param_blobs` into the
+supplied arrays. Validate and `lint` the model before compiling.
+
+Run this after the example above. Store the request with the template and bound data so a fresh engine can replay it.
+
+```python
+from dataclasses import asdict
+
+request = dict(action_edges=["zm1"], mode="bp", n_iters=100, tol=1e-6)
+choice = engine.plan(state, **request)
+print(asdict(choice.solver_dispatch), choice.objective, choice.evidence_bound)
+print(choice.status, choice.free_energy, choice.result.iterations)
+print(engine.schedule_for(state).describe())
+```
+
+| Decision | What changes | Reproduction and limits |
+|---|---|---|
+| Shared categorical DATA | A hard observation can cut a loop into a two-pass forest. Clear it with `None` and the schedule can return to colored sweeps. | [Run the public composition test](../../tests/test_observed_hubs.py). Compare one certified pass with `schedule="flood"` on the same observation, including signed ledger and iteration cost. Explicit `two_pass` requires a structural forest. |
+| Switching-chain planning | `choice.path_count` counts paths with finite prior support. Auto enumerates through 64 within budget. Above that cutoff or budget, paired inference requires equal live matrices and covariances within each stage. | Exact gives negative log evidence. Paired returns a variational upper bound. A [motor update](../../tests/test_hybrid_rolling_agent.py) can force exact enumeration again. Exceeding the cap raises `PathLimitExceeded` unless auto has explicit `allow_budget_fallback=True`. |
+| Message passing | Outside chain topology auto selects BP. Inspect `choice.result.solver_dispatch` for a second, outer-solver decision. | `mode="bp"` accepts run options. Only explicit `fallback_solvers` permits adaptive solver substitution. It never authorizes changing the planning objective. |
+
+`SolverDispatch` lives in `cffg.vm.runtime_types`. Inspect the status before
+using any action. Ordinary BP carries the declared ledger with no general
+evidence bound.
+
+Colony groups compatible lanes, applies outer options only to outer solves,
+and rejects Picard. Rolling bundles bind planner requirements into checkpoint
+identity. Studio reports the bound schedule for inference and keeps its
+explicit chain job strict on unsupported topology.
+
 ### Interpreting `bfe(state)`, `fe_breakdown(state)` & `eig(...)`
 
 `engine.bfe(state)` evaluates the graph's variational free energy; `engine.objective_contract` and `engine.objective_metadata` describe whether that value is exact or approximate:

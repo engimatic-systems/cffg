@@ -454,6 +454,8 @@ def test_live_thirteen_step_dispatch_exposes_path_budget_and_hold(tmp_path):
         agent = RollingAgent.from_bundles(*paths, **policy)
         first = agent.propose(preview)
         assert first.planner == "paired" and first.objective == "variational_free_energy"
+        assert "8192 supported action paths" in first.solver_dispatch.reason
+        assert "share A and Q" in first.solver_dispatch.reason
         agent.observe(0, [1.2], tick=0)
         for name in ("matrix", "cov"):
             a, b = agent.learnables.rollover("motion", name)
@@ -467,7 +469,8 @@ def test_live_thirteen_step_dispatch_exposes_path_budget_and_hold(tmp_path):
             with pytest.raises(InferenceError) as limited:
                 agent.propose(preview)
             assert limited.value.result.failure.reason == "path_budget"
-            assert "4096" in str(limited.value.__cause__)
+            error = limited.value.__cause__
+            assert error.path_count == 8192 and "4096" in str(error) and "shared A and Q" in str(error)
         assert agent.tick == 1
         assert_payload_equal(before, agent.learnables.state_dict())
 
@@ -538,7 +541,14 @@ def test_automatic_plan_provenance_and_explicit_budget_fallback(tmp_path):
         agent.plan.plan(state, action_edges=["a0"], max_paths=3)
     fallback = agent.plan.plan(state, action_edges=["a0"], max_paths=3, allow_budget_fallback=True)
     assert fallback.mode == "bp" and fallback.evidence_bound is None
+    assert fallback.path_count == exact.path_count == 4
     assert "path budget" in fallback.solver_dispatch.reason
+    assert "shared A and Q" in fallback.solver_dispatch.reason
+    for options in ({"mode": "paired"}, {"mode": "exact"}, {"mode": "bp"}):
+        with pytest.raises(ValueError, match="allow_budget_fallback"):
+            agent.plan.plan(state, action_edges=["a0"], allow_budget_fallback=True, **options)
+        with pytest.raises(ValueError, match="allow_budget_fallback"):
+            RollingAgent.from_bundles(*paths, planner=options["mode"], allow_budget_fallback=True)
     direct = agent.plan.run(state, 100, tol=1e-7)
     assert fallback.status is direct.status
     if direct.status is RunStatus.CONVERGED:

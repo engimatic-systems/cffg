@@ -151,9 +151,9 @@ def test_exact_first_cutoff_and_method_specific_auto_budgets(n_actions):
             assert engine.plan_hybrid(state, max_sweeps=0).mode == "exact"
             limited = engine.plan_hybrid(state, max_paths=63, max_sweeps=0)
             assert limited.mode == "paired" and limited.status.value == "budget_exhausted"
-            assert limited.sweeps == 0
+            assert limited.sweeps == 0 and limited.path_count == n_actions
         else:
-            assert auto.mode == "paired" and auto.converged
+            assert auto.mode == "paired" and auto.converged and auto.path_count == n_actions
             assert engine.plan_hybrid(state, max_paths=65).mode == "paired"
 
 
@@ -176,8 +176,12 @@ def test_switching_selects_exact_above_64_within_the_path_budget(key):
             first, energy = _terminal_reference(7, -2.)
             np.testing.assert_allclose(result.action_probabilities["z0"], first, atol=1e-10, rtol=0)
             assert result.free_energy == pytest.approx(energy, abs=1e-10, rel=0)
+        decision = engine.plan(state, action_edges="z0")
+        assert decision.path_count == 128 and "differ in A or Q" in decision.solver_dispatch.reason
         with pytest.raises(ValueError, match="max_paths"):
             engine.plan_hybrid(state, max_paths=127)
+        with pytest.raises(ValueError, match="only to bp"):
+            engine.plan(state, mode="exact", action_edges="z0", schedule="flood")
         with pytest.raises(ValueError, match="shared"):
             engine.plan_hybrid(state, mode="paired")
 

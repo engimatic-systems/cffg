@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-import operator
 
 import numpy as np
 from scipy.special import softmax, xlogy
@@ -313,16 +312,8 @@ class PairedGoalScore:
 
 
 @np.errstate(over="raise", invalid="raise", divide="raise", under="ignore")
-def solve_paired(chain, max_sweeps, clique_width=2):
+def solve_paired(chain, budget, clique_width, path_count):
     """Optimize the Markov action law, returning the last evaluated iterate."""
-    if isinstance(max_sweeps, (bool, np.bool_)):
-        raise ValueError("max_sweeps must be a nonnegative integer")
-    try:
-        budget = operator.index(max_sweeps)
-    except TypeError as error:
-        raise ValueError("max_sweeps must be a nonnegative integer") from error
-    if budget < 0:
-        raise ValueError("max_sweeps must be a nonnegative integer")
     if clique_width == 2:
         model = PairedGoalScore(chain)
     else:
@@ -357,6 +348,7 @@ def solve_paired(chain, max_sweeps, clique_width=2):
     else:
         probabilities, logs, pairs, cliques = model.readouts(kernels)
     return PairedHybridGoalPlan(
+        path_count=path_count,
         action_probabilities=probabilities,
         action_log_probabilities=logs,
         pair_probabilities=pairs,

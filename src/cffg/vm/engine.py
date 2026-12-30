@@ -436,6 +436,19 @@ class Engine:
         return ticks.run_tick(self, state, cursor, n_iters, events, execution, elapsed, learner,
                               dict(tol=tol, **options))
 
+    def _scheduled(self, schedule):
+        if schedule is not None and schedule != self._schedule_selection:
+            if schedule not in ("auto", "flood", "two_pass"):
+                raise ValueError(f"unknown schedule {schedule!r}")
+            if schedule not in self._alternate_engines:
+                self._alternate_engines[schedule] = Engine(
+                    self.arena, schedule, cut_observed_data=self.cut_observed_data,
+                    stage_unroll_limit=self.stage_unroll_limit, mu3_samples=self.mu3_samples,
+                    mu3_min_ess_fraction=self.mu3_min_ess_fraction,
+                )
+            return self._alternate_engines[schedule]
+        return self
+
     def _conditioned_exact(self, state):
         if self._observed_hubs is not None:
             return self._observed_hubs.for_mask(self._observed_hubs.mask(state))
@@ -577,16 +590,9 @@ class Engine:
                                   outer_solver=dispatch.effective_mode, schedule=schedule,
                                   compute_root_gradient=compute_root_gradient, lint=lint)
                 return replace(result, solver_dispatch=dispatch)
-        if schedule is not None and schedule != self._schedule_selection:
-            if schedule not in ("auto", "flood", "two_pass"):
-                raise ValueError(f"unknown schedule {schedule!r}")
-            if schedule not in self._alternate_engines:
-                self._alternate_engines[schedule] = Engine(
-                    self.arena, schedule, cut_observed_data=self.cut_observed_data,
-                    stage_unroll_limit=self.stage_unroll_limit, mu3_samples=self.mu3_samples,
-                    mu3_min_ess_fraction=self.mu3_min_ess_fraction,
-                )
-            return self._alternate_engines[schedule].run(
+        selected = self._scheduled(schedule)
+        if selected is not self:
+            return selected.run(
                 state, n_iters, tol=tol, damp=damp, harden_last=harden_last,
                 outer_solver=outer_solver, compute_root_gradient=compute_root_gradient, lint=lint,
             )

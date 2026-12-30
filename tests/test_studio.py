@@ -616,6 +616,15 @@ def run_worker(folder, doc, kind, **options):
     return json.loads((folder / "result.json").read_text())
 
 
+def test_worker_reports_the_bound_schedule(tmp_path):
+    from test_observed_hubs import shared_sensor
+
+    doc = Document(*shared_sensor([[.9, .3], [.1, .7]], [[.8, .4], [.2, .6]])[:2])
+    for value, kind in [(0, "two_pass"), (None, "colored")]:
+        result = run_worker(tmp_path / kind, doc, "run", observations={"a/X": value})
+        assert result["schedule"] == kind
+
+
 def test_worker_delta_policy_and_soft_trace(tmp_path):
     from test_agent_spec import _two_block_builder
     from cffg import Engine, compile_template
@@ -743,6 +752,7 @@ def test_studio_hybrid_goal_replay_and_budget(tmp_path, dtype):
             assert result["revision"] == name and result["action"] == choice
             assert result["path_count"] == 9 and result["mode"] == "exact"
             assert result["score"] == pytest.approx(-direct.log_evidence)
+            assert "9 supported action paths" in result["solver_dispatch"]["reason"]
             for edge, marginal in direct.action_probabilities.items():
                 np.testing.assert_allclose(result["action_probabilities"][edge], marginal)
         data = {k: v.tolist() for k, v in goals.items()}

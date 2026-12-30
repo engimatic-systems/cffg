@@ -24,6 +24,11 @@ class SolverDispatch:
     reason: str
 
 
+def validate_budget_fallback(mode, consent):
+    if type(consent) is not bool or (consent and mode != "auto"):
+        raise ValueError("allow_budget_fallback requires auto mode")
+
+
 def fallback(engine, requested, alternatives):
     """Negotiate capability before execution. Numerical failures remain failures."""
     modes = ("trust_region", "compiled_trust_region", "picard")
