@@ -1,6 +1,6 @@
 ---
 id: cwp-f4cu
-status: in_progress
+status: closed
 deps: [cwp-sn63, cff-0a1g, cw-aqlj, cw-2uau, cw-9ahp]
 links: [cap-a5vd]
 created: 2026-12-23T20:54:11Z
@@ -84,3 +84,7 @@ Next up is the four-PR Zipper 3 review. The filter retains one Gaussian per regi
 **2026-12-30T17:22:44Z**
 
 Review found that the shared cw-aqlj kernel still let rotated rank-one inputs and a partially informed parent diverge in float32. Reopened while that prerequisite is repaired. Transition ownership, staged updates and restart passed independent review.
+
+**2026-12-30T17:48:19Z**
+
+Zipper 3 review — closed cw-aqlj, cw-2uau and cw-9ahp in this PR. Shared the ordinary and mixture Gaussian elimination and derivative, removed the coordinate-only guard, corrected reset timing and preserved direct status severity. Against wave2/13-cff-831g the final source delta is +246 / −94 (net +152), no moves, 60,398 core lines. All 148 Gaussian and 34 transition cases including slow tests passed. Full suite 4,372 passed, 3 skipped twice, 568s then 463s warm. Immediate fractional projection and one-history carry remain explicit. Next is re-review.
