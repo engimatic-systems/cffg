@@ -18,8 +18,7 @@ from cffg import kernels
 from cffg.core.ir import VariableDomain
 from cffg._immutable import FrozenArray, ImmutableRecord
 from cffg.core import ir as _ir
-
-NEG = -1.0e30  # Reserved log-space zero sentinel.
+from cffg.ef import NEG as NEG
 
 
 @dataclass(frozen=True)

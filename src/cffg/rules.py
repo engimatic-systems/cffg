@@ -303,9 +303,7 @@ def _dirichlet_log_beta(alpha, output_axis):
 def _state_negative_entropy(qs):
     total = jnp.zeros(qs[0][0].shape[0], dtype=qs[0][0].dtype)
     for q, lq in qs:
-        total = total + efrules.CATEGORICAL.negative_entropy_from_moments(
-            q, lq, cutoff=0.0
-        )
+        total = total + _neg_entropy(q, lq)
     return total
 
 
@@ -976,11 +974,7 @@ def mu3_importance_update(particles, zbars, logcs, abar):
 def _tm_fixed_stats(log_b):
     """(B̄, ĥ) for a known stack log B [U, K', K]: ĥ = per-(z,u) column entropy."""
     b = jnp.exp(log_b)
-    # Only exact zeros are omitted from 0*log(0); a fixed numeric threshold
-    # would silently erase valid small probabilities in a dtype-dependent way.
-    h = -efrules.CATEGORICAL.negative_entropy_from_moments(
-        b, log_b, axis=1, cutoff=0.0
-    )
+    h = -efrules.CATEGORICAL.negative_entropy_from_moments(b, log_b, axis=1)
     return b, h
 
 

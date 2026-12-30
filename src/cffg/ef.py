@@ -50,6 +50,14 @@ import math
 
 import numpy as np
 
+NEG = -1.0e30  # Reserved categorical log-zero sentinel.
+
+
+def log_support(values):
+    """Compare stored log weights to the sentinel in their original dtype."""
+    return values != values.dtype.type(NEG)
+
+
 # jax.scipy would drag JAX into cffg.core-adjacent code; math.lgamma is
 # scalar-only. Vectorize the two special functions we need — accuracy is
 # ample at parameter-scale arguments, and tests cross-check against JAX.

@@ -1,13 +1,17 @@
 """CSP tier: on tree graphs, BP marginals match exhaustive enumeration
 exactly and the BFE equals -log Z. The 'true BFE' invariant, tier one."""
 
+import jax
+import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from cffg.compiled import NEG
 from cffg.compiler import CompileError, compile_template
 from cffg.core import FactorSpec, PortRole, PortSpec, Template, VariableSpec
 from cffg.core.ir import BlobRef
 from cffg.engine import Engine
+from cffg.efrules import CATEGORICAL
 
 K, MA, MB = 3, 2, 4
 rng = np.random.default_rng(7)
@@ -66,6 +70,45 @@ def run_tree(observations):
 def joint():
     # joint[z, xa, xb] = d[z] * A[xa, z] * Bm[xb, z]
     return np.einsum("z,az,bz->zab", D, A, BM)
+
+
+@pytest.mark.parametrize("schedule", ["two_pass", "flood"])
+def test_tree_tail_evidence(schedule):
+    # P(xa=0) = (1 + tail)/2. The third state is structurally impossible.
+    for tail in (1e-12, 1e-13, 1e-20):
+        likelihood = np.array([1.0, tail, 1.0])
+        arrays = dict(ARRAYS, d=np.array([.5, .5, 0.0]),
+                      A=np.stack([likelihood, 1 - likelihood]))
+        engine = Engine(compile_template(make_tree(), arrays=arrays), schedule=schedule)
+        initial = engine.bind_data(engine.init_state(), {"pa": 0, "pb": None})
+        state = engine.run(initial, 16, tol=1e-14).require_converged()
+        q = engine.marginals(state)["z0"]
+        np.testing.assert_allclose(q, [1 / (1 + tail), tail / (1 + tail), 0], rtol=2e-14)
+        expected = np.log(2) - np.log1p(tail)
+        np.testing.assert_allclose(
+            [engine.bfe(state), engine.fe_breakdown(state).total], expected,
+            rtol=0, atol=16 * np.finfo(float).eps,
+        )
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_categorical_tail_terms_in_isolation(dtype):
+    # Isolate the tiny term before adding anything of order one.
+    with jax.enable_x64(dtype is np.float64):
+        p = np.geomspace(1e-20, 1e-12, 100).astype(dtype)
+        logs = np.full((100, 300), NEG, dtype=dtype)
+        logs[:, 0] = 0
+        logs[:, 1] = np.log(p)
+        logs[:, -1] = -np.inf
+        q, lq = CATEGORICAL.moments(jnp.asarray(logs))
+        tol = 64 * np.finfo(dtype).eps
+        tail = p / (1 + p)
+        for entropy in (CATEGORICAL.negative_entropy_from_moments,
+                        jax.jit(jax.vmap(CATEGORICAL.negative_entropy_from_moments))):
+            np.testing.assert_allclose(entropy(q[:, 1:], lq[:, 1:]), tail * np.log(tail), rtol=tol)
+        factor = lq.at[:, 1].add(-1)
+        np.testing.assert_allclose(CATEGORICAL.energy(jnp.asarray(logs), factor), tail, rtol=tol)
+        np.testing.assert_allclose(CATEGORICAL.entropy(jnp.zeros_like(lq)), np.log(300), rtol=tol)
 
 
 def test_fully_observed_marginals_and_bfe():

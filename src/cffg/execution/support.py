@@ -4,7 +4,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.compiled import NEG, ConstraintPlan, GroupPlan
+from cffg.compiled import ConstraintPlan, GroupPlan
+from cffg.ef import log_support
 from cffg.execution.parameters import ConstraintParameters
 from cffg.kernel_runtime import discrete_potential
 
@@ -12,12 +13,7 @@ from cffg.kernel_runtime import discrete_potential
 def host_log_support(values: np.ndarray) -> np.ndarray:
     """Recognize the sentinel before widening or summing native log values."""
     values = np.asarray(values)
-    return (values != np.asarray(NEG, dtype=values.dtype)) & ~np.isneginf(values)
-
-
-def log_support(values: jax.Array) -> jax.Array:
-    """Message storage uses the finite sentinel. Finiteness is checked separately."""
-    return values != jnp.asarray(NEG, dtype=values.dtype)
+    return log_support(values) & ~np.isneginf(values)
 
 
 def discrete_zero_support(
