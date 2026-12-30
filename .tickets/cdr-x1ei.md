@@ -1,8 +1,8 @@
 ---
 id: cdr-x1ei
 status: in_progress
-deps: []
-links: [cff-gftu]
+deps: [cw-q75k]
+links: [cff-gftu, cw-q75k]
 created: 2026-12-17T19:57:30Z
 type: feature
 priority: 1

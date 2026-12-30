@@ -269,3 +269,32 @@ def test_signed_node_derivative_on_a_fixed_sparse_face():
     reference = np.einsum("p,pij->ij", q * (energy - q @ energy), flags)
     actual = jax.grad(lambda x: csp.alldifferent_energy(x, (3,)*3))(jnp.asarray(logs))
     np.testing.assert_allclose(actual, reference, atol=2.e-13)
+
+
+@pytest.mark.parametrize("n,semiring", [(3, "sum"), (15, "max")])
+def test_data_swap_forgets_only_derived_cofactors(n, semiring):
+    e = _constraint_engine("alldifferent", (n,)*n, None, semiring=semiring)
+    first = {f"x{i}": i for i in range(n)}
+    state = e.run(e.bind_data(e.init_state(), first), 6, tol=1.e-8).require_converged()
+    swapped = e.bind_data(state, {"x0": 1, "x1": 0})
+    assert e.run(swapped, 6, tol=1.e-8).status is RunStatus.CONVERGED
+    assert e.run(e.bind_data(state, {"x0": 1}), 6).status is RunStatus.INFEASIBLE
+    np.testing.assert_array_equal(e.bind_data(state, first).messages, state.messages)
+    assert e.run(state, 6, tol=1.e-8).status is RunStatus.CONVERGED
+
+
+def test_data_swap_in_one_member_keeps_neighbors():
+    from cffg.core import PortRole, PortSpec
+
+    n = 15
+    t, _ = _star(_band(n))
+    t.factors = {"c": t.factors["c"]}
+    t.blobs.clear()
+    t.ports = {v: PortSpec(v, v, PortRole.DATA) for v in t.variables}
+    identity = {f"x{i}": i for i in range(n)}
+    colony = Colony()
+    a, b = (colony.spawn(t, {}, observations=identity) for _ in range(2))
+    assert all(r.status is RunStatus.CONVERGED for r in colony.run(6, tol=1.e-7).values())
+    colony.bind(a, {"x0": 1, "x1": 0})
+    assert all(r.status is RunStatus.CONVERGED for r in colony.run(6, tol=1.e-7).values())
+    assert colony.marginals(a)["x0"][1] == colony.marginals(b)["x0"][0] == 1.

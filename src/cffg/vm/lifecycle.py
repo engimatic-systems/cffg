@@ -83,15 +83,15 @@ class StateLifecycle:
     gaussian_segments: Mapping[str, range] = field(init=False, repr=False)
     gaussian_validators: Mapping[str, Callable] = field(init=False, repr=False)
 
-    wide_constraints: tuple = field(init=False, repr=False)
+    assignments: tuple = field(init=False, repr=False)
     parameter_rows: tuple = field(init=False, repr=False)
     changing_count_errors: tuple[tuple[str, str, str], ...] = field(init=False, repr=False)
 
     def __post_init__(self):
         a = self.arena
         object.__setattr__(self, "intervals", IntervalSupport.build(a))
-        object.__setattr__(self, "wide_constraints", tuple(
-            c for c in a.constraint_groups if c.type == "alldifferent" and c.cards[0] > 10
+        object.__setattr__(self, "assignments", tuple(
+            c for c in a.constraint_groups if c.type == "alldifferent"
         ))
         from cffg.vm.reserved_parameters import parameter_layout
         object.__setattr__(self, "parameter_rows", parameter_layout(a))
@@ -170,7 +170,7 @@ class StateLifecycle:
         messages = self.uniform_messages()
         facing = {int(slot) for plan in self.arena.gfe_groups if plan.parent_card
                   for slot in (*plan.gather_z, *plan.gather_w)}
-        facing.update(int(slot) for c in self.wide_constraints for slot in c.gather)
+        facing.update(int(slot) for c in self.assignments if c.cards[0] > 10 for slot in c.gather)
         return self._seed_unary(messages, params, facing)
 
     def _seed_unary(self, messages, params, facing):
@@ -186,17 +186,17 @@ class StateLifecycle:
                 messages = messages.at[idx].set(potentials[rows])
         return messages
 
-    def refresh_assignments(self, state):
-        """A new unary face invalidates old cofactors, never commitments or DATA."""
-        if not self.wide_constraints:
+    def refresh_assignments(self, state, *, before=None):
+        """A new DATA or unary face invalidates derived cofactors, never commitments."""
+        if not self.assignments:
             return state
-        previous = state.messages
-        facing = {int(slot) for c in self.wide_constraints for slot in c.gather}
-        seeded = self._seed_unary(previous, state.params, facing)
-        seeded = jnp.where(state.clamp_mask, previous, seeded)
-        changed = log_support(seeded) != log_support(previous)
-        messages = previous
-        for plan in self.wide_constraints:
+        current = state.messages
+        facing = {int(slot) for c in self.assignments for slot in c.gather}
+        seeded = self._seed_unary(current, state.params, facing)
+        seeded = jnp.where(state.clamp_mask, current, seeded)
+        changed = log_support(seeded) != log_support(current if before is None else before)
+        messages = current
+        for plan in self.assignments:
             k = plan.cards[0]
             inputs = self.arena.message_indices(plan.gather, k)
             outputs = self.arena.message_indices(plan.scatter, k)
@@ -295,6 +295,7 @@ class StateLifecycle:
                 bound.messages, state.clamp_mask, state.clamp_evidence, external, internal, missing
             )
             bound = _replace(bound, messages=messages, clamp_mask=mask)
+            bound = self.refresh_assignments(bound, before=state.messages)
         return self.intervals.refresh(self.arena, bound) if self.intervals else bound
 
     def with_goal_priors(self, state: State, priors: dict[str, np.ndarray]) -> State:

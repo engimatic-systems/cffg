@@ -792,7 +792,7 @@ class Engine:
 
     def _run_outer_batch(self, states, n_iters, *, tol, harden_last, compiled=True, compute_root_gradient=False):
         from cffg.vm.outer_batch import run_phases
-        if n_iters and self._state_lifecycle.wide_constraints:
+        if n_iters and self._state_lifecycle.assignments:
             states = [self._state_lifecycle.refresh_assignments(s) for s in states]
         strategy = OuterTrustRegionStrategy(
             structure=OuterStructure.from_arena(self.arena),
