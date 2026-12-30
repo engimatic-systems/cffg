@@ -194,3 +194,57 @@ In its delayed binary example the two-success probability has bias −3/400.
 The one-step GFE solve certifies local stationarity. It gives no global optimum
 guarantee. Hidden stopping hazards remain outside the proof. Observation BFE,
 planning GFE and any downstream task score stay separate.
+
+## 7. Reuse and invalidation
+
+Measured on 2026-12-30 with `JAX_ENABLE_COMPILATION_CACHE=0 uv run pytest -qs -m "slow or not slow" tests/test_reuse_audit.py`.
+The persistent JAX cache was off. Each row follows the preceding row in the
+same process. The first sample can already share work with the independent
+oracles. RSS is the process total from `ps` after the row, including the test
+runner and previous compilations. Setup and solve times are per repetition.
+Trace and XLA counts are totals from JAX logs. The final 100 repetitions also
+run under `jax.no_tracing()`.
+
+| Dtype | Path | Runs | Setup ms | Solve ms | Traces | XLA builds | RSS MiB |
+|---|---|---:|---:|---:|---:|---:|---:|
+| f32 | build | 1 | 37.040 | 377.133 | 9 | 11 | 541.5 |
+| f32 | build | 16 | 5.083 | 0.490 | 0 | 0 | 541.7 |
+| f32 | build | 100 | 2.849 | 0.451 | 0 | 0 | 542.2 |
+| f32 | bind | 1 | 0.779 | 1.095 | 0 | 0 | 542.2 |
+| f32 | bind | 16 | 0.108 | 0.432 | 0 | 0 | 542.2 |
+| f32 | bind | 100 | 0.088 | 0.409 | 0 | 0 | 542.2 |
+| f32 | mixed | 1 | 14.069 | 1191.936 | 13 | 13 | 641.9 |
+| f32 | mixed | 16 | 6.082 | 2.725 | 0 | 0 | 641.9 |
+| f32 | mixed | 100 | 5.727 | 2.279 | 0 | 0 | 642.2 |
+| f64 | build | 1 | 40.234 | 360.520 | 7 | 9 | 741.8 |
+| f64 | build | 16 | 2.993 | 0.512 | 0 | 0 | 742.0 |
+| f64 | build | 100 | 2.825 | 0.460 | 0 | 0 | 742.7 |
+| f64 | bind | 1 | 0.747 | 1.126 | 0 | 0 | 742.7 |
+| f64 | bind | 16 | 0.112 | 0.455 | 0 | 0 | 742.7 |
+| f64 | bind | 100 | 0.087 | 0.410 | 0 | 0 | 742.7 |
+| f64 | mixed | 1 | 13.637 | 1239.829 | 13 | 13 | 843.7 |
+| f64 | mixed | 16 | 5.899 | 2.463 | 0 | 0 | 843.7 |
+| f64 | mixed | 100 | 5.767 | 2.264 | 0 | 0 | 844.3 |
+
+| Path | What repeats | What stays live |
+|---|---|---|
+| Build | Parse JSON, compile, initialize and bind a six-copy model | Process-local kernels for the same shapes |
+| Bind | Change or clear a reading on the previous solution | One Engine with the same schedule and capacity |
+| Mixed | Spawn five members, run and release them | Three Colony engines. Two tied array variants and an impossible member share a batch. A seventh copy fits the reserve. An added equality changes the groups. |
+
+Mixed setup includes spawning. Releasing members, checking each result, and
+building the independent unreserved flood oracles are outside the timing.
+Comparisons cover learning plans, all marginals and free energy or a local
+contradiction witness. Sparse priors keep exact zeros. Matching shapes let a
+new Engine reuse machine code even when host setup repeats. These observations
+justify keeping live engines for repeated binds. They do not establish
+performance for a new family, a different batch width or an unbounded graph.
+
+| Change | Reuse boundary | Witness |
+|---|---|---|
+| New arrays or DATA | Repack and validate values. Check learning targets and structural transition support. | `test_colony_spawn.py`, `test_reuse_audit.py` |
+| Different schedule, cutting policy or capacity | Recheck admission on the next spawn. Existing members keep their engines. A cached cyclic graph previously bypassed explicit two-pass rejection. | `test_cached_spawn_rechecks_schedule_cut_policy_and_reservation` |
+| Registry replacement | Object identity invalidates spawn even for the same advertised version. Existing engines retain the captured implementation. | Same-version packer and numerical callback tests |
+| Observed hub or override | `Engine.plan(...).solver_dispatch.reason` reports the bound schedule. The hard-port set keys the local 16-entry cache, including negative decisions. Labels can share a plan. Schedule overrides use a separate engine over the same arena. | `test_bound_masks_and_schedule_overrides_have_distinct_lifetimes` |
+| Changed outer support | Coordinate programs depend on exact positions and dtype. Same-size charts can share derivative functions with fresh tables. `solver_compilations` counts local plan misses, not XLA builds. | `test_outer_kernel_cache_keys_exact_support_and_dtype`, `test_benign_candidate_path_keeps_the_full_root_certificate` |
+| Restore | Reconstruct from declarations and arrays. A path-based bundle load validates by compiling before spawn. No executable is read from the archive. Unsupported schema-1 bundles remain refused. | `test_bundle.py`, `test_bundle_learning.py`, `test_agent_mu3.py` |

@@ -6,7 +6,11 @@
 
 ## 1. Batched Population Execution (`Colony`) & CPU Thread Pools
 
-`cffg.agents.colony.Colony` caches one compiled `Engine` per `structure_hash` and `jax.vmap`s matching ordinary iterative runs while preserving per-member stopping criteria, statuses, and traces:
+`Colony` uses `structure_hash` to find candidate engines. It checks declarations,
+registered implementations, precision, learning schema and execution settings
+before reuse. Matching ordinary iterative runs share `jax.vmap` and keep
+per-member stopping criteria, statuses and traces. See the
+[reuse measurements](../../notes/benchmarks/schedules-and-colony.md#7-reuse-and-invalidation).
 
 ```python
 import jax

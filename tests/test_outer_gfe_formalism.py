@@ -238,7 +238,7 @@ def test_outer_kernel_cache_keys_exact_support_and_dtype():
     assert engine._outer_kernel_plan(full, state, []).compiled
     assert not engine._outer_kernel_plan(full, state, []).compiled
 
-    block = next(item for item in full.categorical if item.coordinates.size)
+    block = next(item for item in full.categorical if item.coordinates.size > 1)
     sparse = _replace(
         state,
         messages=state.messages.at[int(block.coordinates[-1])].set(NEG),
@@ -246,7 +246,14 @@ def test_outer_kernel_cache_keys_exact_support_and_dtype():
     sparse_chart = chart(sparse)
     assert full.support_changed(sparse.messages)
     assert outer_chart_signature(sparse_chart) != outer_chart_signature(full)
-    assert engine._outer_kernel_plan(sparse_chart, sparse, []).compiled
+    first = engine._outer_kernel_plan(sparse_chart, sparse, [])
+    assert first.compiled
+    shifted = _replace(state, messages=state.messages.at[int(block.coordinates[0])].set(NEG))
+    other = chart(shifted)
+    assert outer_chart_signature(other) != outer_chart_signature(sparse_chart)
+    second = engine._outer_kernel_plan(other, shifted, [])
+    assert second.trust is first.trust and second.root_diagnostics is first.root_diagnostics
+    assert other.program is not sparse_chart.program
 
     float32 = jax.tree_util.tree_map(
         lambda value: (
