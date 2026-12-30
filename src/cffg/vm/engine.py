@@ -134,6 +134,9 @@ class Engine:
     :class:`~cffg.vm.schedule.Schedule` is validated against this arena's
     structure fingerprint and rejected on mismatch."""
 
+    _observed_hubs = None
+    has_gfe = False
+
     def __new__(cls, *args, **kwargs):
         from cffg.compiler.interval_plan import IntervalForest
 
@@ -198,7 +201,7 @@ class Engine:
         )
         self._schedule_program = program
         self.schedule = program.schedule
-        self._observed_hubs = None
+        self.has_gfe = bool(arena.gfe_groups or arena.gfe_tm_groups or arena.hybrid_gfe_groups)
         if cut_observed_data and schedule == "auto" and self.schedule.kind == "colored" and arena.data_slots:
             hubs = ObservedHubs(arena, self.tables, program.step, self._bfe, stage_unroll_limit)
             if hubs.ports:
@@ -283,6 +286,24 @@ class Engine:
             g.kernel is not None and g.kernel.binding.iterative
             for g in self.arena.gauss_groups
         )
+
+    @property
+    def requires_outer(self):
+        """Whether default inference needs a globalized outer solve."""
+        return self.has_gfe or self.has_adaptive_gaussian
+
+    def _use_trust_region(self, solver, damp):
+        if solver == "compiled_trust_region" and (
+                not self.has_gfe or self.has_adaptive_gaussian or self.arena.mu3_groups):
+            raise ValueError("compiled_trust_region requires deterministic GFE without adaptive Gaussian updates")
+        if solver == "picard" and self.has_adaptive_gaussian:
+            raise ValueError("adaptive Gaussian inference requires residual globalization")
+        if solver == "trust_region" and not self.requires_outer:
+            raise ValueError("outer_solver='trust_region' requires a GFE or adaptive Gaussian plan")
+        enabled = solver != "picard" and self.requires_outer
+        if enabled and damp:
+            raise ValueError("damp does not apply to mixed-GFE or adaptive trust-region inference")
+        return enabled
 
     @property
     def objective_metadata(self):
@@ -594,24 +615,7 @@ class Engine:
             selected = self._conditioned_exact(state)
             if selected is not None:
                 return self._run_exact(state, tol, unit=selected[1])
-        has_gfe = bool(
-            self.arena.gfe_groups
-            or self.arena.gfe_tm_groups
-            or self.arena.hybrid_gfe_groups
-        )
-        adaptive = self.has_adaptive_gaussian
-        if outer_solver == "compiled_trust_region" and (not has_gfe or adaptive or self.arena.mu3_groups):
-            raise ValueError("compiled_trust_region requires deterministic GFE without adaptive Gaussian updates")
-        if adaptive and outer_solver == "picard":
-            raise ValueError("adaptive Gaussian inference requires residual globalization")
-        use_trust_region = (has_gfe or adaptive) and outer_solver != "picard"
-        if outer_solver == "trust_region" and not (has_gfe or adaptive):
-            raise ValueError("outer_solver='trust_region' requires a GFE or adaptive Gaussian plan")
-        if use_trust_region:
-            if damp != 0.0:
-                raise ValueError(
-                    "damp does not apply to trust-region inference; omit it"
-                )
+        if self._use_trust_region(outer_solver, damp):
             if (self._directed is not None and outer_solver == "auto" and n_iters > 0
                     and tol is not None and isfinite(tol) and tol >= 0
                     and self._directed.admits(state)):
@@ -644,7 +648,7 @@ class Engine:
         result = run_results.finalize_iteration(
             outcome,
             factor_names=self._failure_names,
-            legacy_picard=has_gfe,
+            legacy_picard=self.has_gfe,
             mu3_ess=ess,
             mu3_log_normalizers=log_normalizers,
             mu3_statuses=mu3_statuses,

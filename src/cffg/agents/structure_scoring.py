@@ -186,8 +186,7 @@ def compare_candidates(candidates: Sequence[Candidate], fit: Partition, heldout:
                     "Moment-collapsed Gaussian mixtures have no evidence bound. "
                     "Use causal prequential predictive scoring instead of batch BFE."
                 )
-            if (engine.has_adaptive_gaussian or engine.arena.gfe_groups
-                    or engine.arena.gfe_tm_groups or engine.arena.hybrid_gfe_groups):
+            if engine.requires_outer:
                 raise ValueError("adaptive surrogate and generalized energies are ineligible for Bethe evidence")
             row.data_domains = {p.name: flat.variables[p.variable].domain_key
                                 for p in flat.ports.values() if p.role is PortRole.DATA}

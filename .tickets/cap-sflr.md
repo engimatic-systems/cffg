@@ -1,6 +1,6 @@
 ---
 id: cap-sflr
-status: open
+status: in_progress
 deps: []
 links: [cwp-184a, cwp-ga0j]
 created: 2026-12-23T20:09:47Z
@@ -61,3 +61,10 @@ and its score without knowing how an arena stores that factor.
   Verify host/JIT, flooding/scheduled, single/vmap. Current/legacy schema
   change N/A for explanations. Check restored decisions under existing I/O.
 - cff-6lri owns vectorization. Avoid duplicating its throughput criteria.
+
+## Notes
+
+**2026-12-30T12:18:21Z**
+
+Pre-code design check — Runtime numerical or status invariant + Studio model editing & experiments. Keep IR/Arena unchanged. Extend existing planning result and SolverDispatch reasons with live path count, schedule, and failed shortcut. Engine owns outer eligibility. Remove repeated Colony/estimator/rolling GFE, damping and fallback checks. Preserve explicit budget vs solver consent, structured four-string checkpoint dispatch and slim root exports. Test host/JIT, exact/flood, single/vmap, rolling replay and worker. No new solver or legacy schema. Verify impossible/zero support, missing labels, both dtypes and larger counts against existing reference paths.
+Research: where can eligibility be shared? Engine.run and Colony.run share outer validation, rolling checkpoint repeats categorical selection, Studio reports a static schedule. Existing public oracles in tests/test_component_topology.py, test_observed_hubs.py and test_hybrid_rolling_agent.py cover ledger, rebinding and motor path loss. Source inspection at 983c657f, high confidence.

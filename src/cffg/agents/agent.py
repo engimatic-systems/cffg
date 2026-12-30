@@ -471,6 +471,9 @@ class _CategoricalWindows(_CategoricalPolicy):
 
     # -- the perception-action cycle --------------------------------------
 
+    def _planning_run_options(self):
+        return {} if self.plan.has_gfe else {"damp": self.damp}
+
     def _score(self):
         if self._goals is not None:
             layout = self._goals.layout(self._progress)
@@ -481,11 +484,7 @@ class _CategoricalWindows(_CategoricalPolicy):
                 self._planning.refresh()
             self._plan_progress = self._progress
         st = self._with_params(self.plan)
-        run_options = (
-            {}
-            if self.plan.arena.gfe_groups or self.plan.arena.gfe_tm_groups
-            else {"damp": self.damp}
-        )
+        run_options = self._planning_run_options()
         result = self._planning.run(
             self.plan,
             st,

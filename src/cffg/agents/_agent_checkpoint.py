@@ -135,7 +135,7 @@ def checkpoint_agent(agent: RollingAgent, path: str | Path) -> None:
             agent._planning,
             n_iters=agent.n_sweeps,
             tol=1e-10,
-            run_options=_planning_run_options(agent),
+            run_options=agent._planning_run_options(),
         )
     _seal_proposal(agent, data)
     data["checkpoint_fields"] = np.asarray(
@@ -392,8 +392,7 @@ def _restore_proposal(agent, data, cursor, request):
                 or p["dtype"] is not None or p["probabilities"] is not None or p["goals"] != {}):
             raise ValueError("invalid score on a held or legacy command")
     else:
-        arena = agent.plan.arena
-        expected = "gfe" if arena.gfe_groups or arena.gfe_tm_groups else "bp"
+        expected = "gfe" if agent.plan.has_gfe else "bp"
         if (planner != expected or type(energy) is not float or not np.isfinite(energy)
                 or p["dtype"] not in ("float32", "float64")):
             raise ValueError("invalid categorical proposal objective")
@@ -601,7 +600,7 @@ def _validate_versioned_envelope(
         agent.plan,
         n_iters=agent.n_sweeps,
         tol=1e-10,
-        run_options=_planning_run_options(agent),
+        run_options=agent._planning_run_options(),
         refresh_policy=agent._planning.refresh_policy,
     )
     expected_mu3: dict[str, np.ndarray] = {}
@@ -611,7 +610,7 @@ def _validate_versioned_envelope(
         runtime,
         n_iters=agent.n_sweeps,
         tol=1e-10,
-        run_options=_planning_run_options(agent),
+        run_options=agent._planning_run_options(),
     )
     actual_mu3_fields = {field for field in fields if field.startswith("mu3:")}
     if runtime.result is not None:
@@ -677,7 +676,7 @@ def _validate_agent_v1_envelope(
         agent.plan,
         n_iters=agent.n_sweeps,
         tol=1e-10,
-        run_options=_planning_run_options(agent),
+        run_options=agent._planning_run_options(),
         refresh_policy=agent._planning.refresh_policy,
     )
 
@@ -831,12 +830,6 @@ def _planning_inputs(
         )
     state = _replace(state, params=params)
     return agent.plan.with_goal_priors(state, goals) if goals else state
-
-
-def _planning_run_options(agent: RollingAgent) -> dict:
-    if agent.plan.arena.gfe_groups or agent.plan.arena.gfe_tm_groups:
-        return {}
-    return {"damp": agent.damp}
 
 
 def _agent_mode(agent: RollingAgent) -> str:

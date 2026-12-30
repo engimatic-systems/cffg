@@ -131,13 +131,7 @@ def estimate(
 
         harden_last = sample_iters // 2 if len(engine.arena.delta_pairs) else 0
         exact = engine._can_run_exact(sample_iters, 0.0, harden_last)
-        trust_region = bool(
-            engine.arena.gfe_groups
-            or engine.arena.gfe_tm_groups
-            or engine.arena.hybrid_gfe_groups
-            or engine.has_adaptive_gaussian
-        )
-        sequential = exact or trust_region
+        sequential = exact or engine.requires_outer
 
         def measure():
             start = time.perf_counter()
@@ -187,7 +181,7 @@ def estimate(
             "two_pass"
             if exact
             else "trust_region_iteration"
-            if trust_region
+            if engine.requires_outer
             else "flooding_step"
             if engine.schedule.kind in ("flood", "two_pass")
             else engine.schedule.kind
