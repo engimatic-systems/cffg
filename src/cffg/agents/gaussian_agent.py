@@ -274,8 +274,6 @@ class _GaussianWindows(RollingAgent):
                           self._f.selector_port if self._hybrid else self._control_port)
         if self._hybrid and self._clock and self._clock.gate and len(self._clock.gate.durations) != self._nu:
             raise ValueError("the selector needs one duration per categorical action")
-        if self._regime is not None and self._clock and self._clock.parameters:
-            raise ValueError("hidden regimes require immediate online learning")
         self._moments, self._applied = self._initial, None
 
     def _reset(self, baseline):
@@ -574,8 +572,12 @@ class _GaussianWindows(RollingAgent):
             updates[self._f.transition] = {"offset": offset}
         self._lock_feedback(payload, cursor)
         if self._regime is not None:
-            belief, learner, energy = self._regime.filter(self, data, updates, observed, missing_sources)
+            belief, learner, energy, cursor = self._regime.filter(
+                self, data, updates, observed, missing_sources, cursor, phases
+            )
             moments = belief.moments()
+            if progress is not None:
+                progress = progress.at_boundary(cursor)
             self._regime.current, self.learnables = belief, learner
         else:
             result = self._run(self.filter, self._f, data, updates)

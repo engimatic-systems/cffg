@@ -8,20 +8,24 @@ import numpy as np
 import pytest
 
 from cffg import Engine, RollingAgent, save_bundle, set_params
-from cffg.core import LearnableSpec
+from cffg.core import ClockSpec, Component, EventSource, LearnableSpec, Rate
 from cffg.vm.learn import Learnables
 from cffg.vm.runtime_types import RunStatus
+from cffg.vm.ticks import resume_learning
 from switched_affine_fixture import windows
+from test_clock import packet
 
 K = np.array([[.8, .3], [.2, .7]])
 PREVIEW = {"reading": [1.]}
 
 
 def _open(folder, *, kernel=K, alpha=None, initial=4., variance=.2, plant=True, own=True, hazard=None,
-          masses=(.5, .5), gains=(1., -1.)):
+          masses=(.5, .5), gains=(1., -1.), clock=None):
     paths = folder / "look.cffgz", folder / "read.cffgz"
     for plan, path in zip((True, False), paths, strict=True):
         t, arrays, priors = windows(plan, masses=masses, gains=gains, learn=plant, transition=kernel)
+        if not plan:
+            t.clock = clock
         hyper = {"dynamics": priors} if plant else {}
         if plan:
             arrays["prior/mean"] = np.array([[-initial], [initial]])
@@ -327,3 +331,35 @@ def test_late_context_cue_separates_immediate_pending_and_smoothing(tmp_path):
     # revises earlier state/control cross moments within a regime.
     np.testing.assert_allclose([m[0, 0, 2] for m in (immediate, delayed, smoothed)],
                                [.10167539, .20334540, .16681807], atol=1e-7)
+
+
+@pytest.mark.parametrize("x64", [False, pytest.param(True, marks=pytest.mark.slow)])
+def test_independent_delayed_owners_publish_at_missing_boundaries(tmp_path, x64):
+    clock = ClockSpec((EventSource("measurement", "reading"),), "applied", (
+        Component("sense", ("measurement",)),
+        Component("transition", parameters=("markov",), learn=Rate(2)),
+        Component("plant", parameters=("dynamics",), learn=Rate(3)),
+    ))
+    with jax.enable_x64(x64):
+        agent = _open(tmp_path, clock=clock)
+        tol = 1.e-8 if x64 else 2.e-5
+        _, joint, stats, _ = _enumerate(INITIAL, K, .2, 0.)
+        baseline = _augmented(agent.learnables.params["dynamics"])
+        for tick in range(1, 4):
+            events = [packet("measurement", 1, [0.])] if tick == 1 else []
+            agent.propose(PREVIEW)
+            agent.observe([.2], events=events)
+            if events:
+                agent.observe([.2], events=events)
+            carry = resume_learning(agent.learnables, agent.cursor)
+            np.testing.assert_allclose(carry.params["markov"]["alpha"], 10*K + joint, atol=tol)
+            np.testing.assert_allclose(_augmented(carry.params["dynamics"]), baseline + stats, atol=tol)
+            deployed = agent.learnables.params
+            np.testing.assert_allclose(deployed["markov"]["alpha"], 10*K + (tick >= 2)*joint, atol=tol)
+            np.testing.assert_allclose(_augmented(deployed["dynamics"]), baseline + (tick >= 3)*stats,
+                                       atol=tol)
+            path = tmp_path / "staged.npz"
+            agent.checkpoint(path)
+            agent = _open(tmp_path, clock=clock)
+            agent.restore(path)
+        assert not agent.cursor.phase.deferred

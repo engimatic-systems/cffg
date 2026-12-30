@@ -311,9 +311,13 @@ def restore(agent, path):
             key.removeprefix("learn:"): value for key, value in arrays.items() if key.startswith("learn:")
         }, exact=True)
         rng = _rng(meta["rng"])
+    if agent._regime is not None:
+        agent._regime.validate_learning(agent, learner)
     if cursor.phase.deferred:
         from cffg.vm.ticks import resume_learning
-        resume_learning(learner, cursor)
+        candidate = resume_learning(learner, cursor)
+        if agent._regime is not None:
+            agent._regime.validate_learning(agent, candidate)
     region = agent._regime.restored(arrays, moments) if agent._regime is not None else None
     plan = agent._planning_engine(progress) if named else agent.plan
     pending = _stage_pending(agent, meta, arrays, legacy=legacy, cursor=cursor, plan=plan)

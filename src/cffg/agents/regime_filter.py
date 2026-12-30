@@ -13,6 +13,7 @@ from cffg.kernels.changing_learning import check_count_representation, informati
 from cffg.kernels.ef import NEG
 from cffg.kernels.families import FAMILIES
 from cffg.vm.runtime_types import RunResult
+from cffg.vm.ticks import publish_learning, resume_learning, unobserved
 
 
 def _mix(weights, means, covs, dtype):
@@ -197,7 +198,14 @@ class RegimeFilter:
         return replace(rows[0], command=command.astype(self.dtype), free_energy=float(shift - normalizer),
                        solver_dispatch=rows[0].solver_dispatch or agent._dispatch())
 
-    def filter(self, agent, data, updates, learn, excluded):
+    def validate_learning(self, agent, learner):
+        """Every published or deferred bank must be deployable on both windows."""
+        if learner.plans:
+            for engine in (agent.filter, agent.plan):
+                learner.write(engine, engine.init_state().params)
+            self._kernel(learner)
+
+    def filter(self, agent, data, updates, learn, excluded, cursor, phases):
         """Integrate out each conditional graph and pool one weighted learning event."""
         spec = agent._f
         previous = self.current
@@ -236,13 +244,22 @@ class RegimeFilter:
             means[j], covs[j] = _mix(weights, np.stack(m), np.stack(c), self.dtype)
         belief = self.validate(self.project(RegimeBelief(logs, means, covs)))
         learner = agent.learnables
-        if learn and learner.plans:
-            learner = self._stage(agent, branches, joint, kernel, excluded)
-        return belief, learner, float(evidence)
+        clock = agent.filter.arena.clock
+        scheduled = clock is not None and clock.parameters
+        if learner.plans and (learn or scheduled):
+            candidate = resume_learning(learner, cursor)
+            if learn:
+                if clock is not None:
+                    excluded = set(excluded) | unobserved(agent.filter, clock, phases)
+                self._stage(agent, candidate, branches, joint, kernel, excluded)
+            self.validate_learning(agent, candidate)
+            if scheduled:
+                candidate, cursor = publish_learning(learner, candidate, clock, cursor, phases)
+            learner = candidate
+        return belief, learner, float(evidence), cursor
 
-    def _stage(self, agent, branches, joint, kernel, excluded):
+    def _stage(self, agent, learner, branches, joint, kernel, excluded):
         """Fold a single event after every supported conditional has succeeded."""
-        learner = agent.learnables.copy()
         skip = set(excluded).union(learner.exclude_sources)
         mass = np.exp(joint.astype(float))
         weighted = []
@@ -268,8 +285,3 @@ class RegimeFilter:
                     records.append(record)
             if records:
                 learner.params[name] = learner._fold(plan, family.pool(records))
-        if self.owner is not None:
-            # Both updated owners must still be deployable before either commits.
-            learner.write(agent.filter, agent.filter.init_state().params)
-            self._kernel(learner)
-        return learner

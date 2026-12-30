@@ -125,15 +125,18 @@ def resume_learning(learner, cursor):
 
 def stage_learning(learner, engine, result, cursor, phases, *, only, exclude_sources):
     """Accumulate once at inference, publish selected owners at their own boundaries."""
-    clock = engine.arena.clock
-    pending = dict(cursor.phase.deferred)
     candidate = resume_learning(learner, cursor)
     if result is not None and (only is None or only):
         candidate.accumulate(engine, result, only=only, exclude_sources=exclude_sources)
+    return publish_learning(learner, candidate, engine.arena.clock, cursor, phases)
+
+
+def publish_learning(learner, candidate, clock, cursor, phases):
+    """Install due owners and carry the rest relative to their frozen versions."""
+    pending = {}
     for c in clock.components:
         for name in c.parameters:
             if c.name in phases.learn:
-                pending.pop(name, None)
                 continue
             base, updated = learner.params[name], candidate.params[name]
             if _identity(base) != _identity(updated):
