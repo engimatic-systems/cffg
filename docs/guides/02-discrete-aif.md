@@ -23,11 +23,13 @@ Runnable scripts: [examples/discrete_rollout.py](../../examples/discrete_rollout
 
 ### Epistemic Channels at a Glance
 
+The first three rows assume `gfe=True`. For state $k$, the expected information about its sensor column from one observation is $H(\mathbb{E}[A_{\cdot k}])-\mathbb{E}[H(A_{\cdot k})]$. The two entropies coincide for a known column.
+
 | Switch | What the Agent Seeks | Mathematical Contract |
 |---|---|---|
 | `gfe=True` (fixed `A`) | Observations that disambiguate hidden states while matching goal prior `c` | Exact Part II Fig. 5 local GFE composite |
-| `learned_a=True, mu3=False` | State disambiguation under expected Dirichlet sensor moments | Analytic Dirichlet-moment approximation |
-| `learned_a=True, mu3=True` | Novelty about uncertain sensor columns (`A`) via `cffg.mu3_is.v1` | Fixed-particle importance sampling ([D6b](../derivations/D06b-functional-mu3.md)); pass explicit JAX keys & check ESS (`score_mu3_epochs` averages epochs) |
+| `learned_a=True, mu3=False` | State disambiguation and closed-form single-slice novelty about `A` | Part II Appendix C.1, Eq. (24) requires expected column entropy. At held Dirichlet $q_0(A)$, `DIRICHLET.expected_probability_log_probability` computes the exact moment $\mathbb{E}_{q_0(A)}[A\log A]$. |
+| `learned_a=True, mu3=True` | Adds a backward functional message $\mu_3(A)$ that tilts the sensor belief across future slices (Part II Appendix C.6, Eq. (26)) | `cffg.mu3_is.v1` uses self-normalized importance sampling from $q_0(A)$, pooling slice scores on shared particles and charging one KL per shared matrix ([D6b](../derivations/D06b-functional-mu3.md)). Pass explicit JAX keys and check ESS. `score_mu3_epochs` averages epochs. |
 | `epistemic_b=True` | Transitions that resolve uncertain Dirichlet `B` columns | Exact next-step Dirichlet KL priced as if $z_{t+1}$ were observed ([D1](../derivations/D01-dynamics-curiosity.md), optimistic under sensor noise) |
 | `transition_hazards={name: h}` | Continual adaptation under per-column reset hazard $h \in (0, 1)$ | Single-Beta reset-history projection ([D1a](../derivations/D01-dynamics-curiosity.md)); read `predicted_transition_counts(name)` |
 | `noisy_max` / `additive_logit` | Multi-parent discrete causes without $\prod K_i$ CPTs | `FactorSpec(..., "noisy_max" \| "additive_logit", edges={"out": y, "x0": p0, ...})` ([D19](../derivations/D19-multiparent-categorical.md)) |
