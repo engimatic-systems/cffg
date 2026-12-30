@@ -23,6 +23,35 @@ Property invariants apply across all tiers: interior edge entropies are never
 double-counted, log-space messages remain normalized, tree BP is exact, and tree VMP
 decreases BFE monotonically.
 
+## Active tools
+
+Each row lists exact filenames relative to `tools/`. Add a tool here with its live
+consumer or verification purpose. Keep one-off measurements in the corresponding
+study checkout. The AXIOM sources stay together for archive and replay compatibility
+until a pinned external replay can replace them.
+
+| Consumer or purpose | Directory | Files |
+|---|---|---|
+| Test runner and history | `.` | `dashboard.py`, `suite_cache.py`, `suite_selection.py`, `test-suite-runtimes.json` |
+| Documentation and diagrams | `.` | `check_docs.py`, `render_doc_diagrams.py` |
+| Studio installation and checks | `.` | `install_studio.py`, `check_studio_help.py`, `check_studio_tour_motion.py` |
+| Studio container build | `studio-simulator` | `Dockerfile`, `requirements.txt` |
+| Runtime scheduling and sparse transitions | `.` | `benchmark_ordinary_iteration.py`, `probe_sparse_transition.py` |
+| Regression scoring | `.` | `changing_corridor_score.py`, `rslds_topology_scores.py` |
+| D03 goal comparisons | `.` | `compact_goal_score.py`, `paired_goal_score.py`, `paired_goal_score_check.py`, `partial_goal_comparison.py`, `partial_goal_comparison_check.py` |
+| D13 reactor fixtures and archived window replay | `.` | `benchmark_cstr_chain.py`, `cstr_runtime_fixture.py`, `pcgym_followup.py` |
+| D15 bounded action oracles | `.` | `cstr_bounded_comparison.py`, `cstr_box_moments.py`, `cstr_box_oracle.py` |
+| D17 contingent planning | `hierarchy` | `benchmark_contingent.py`, `compare_contingent_search.py` |
+| Glucose and scheduling tests | `benchmarks` | `__init__.py`, `glucose.py`, `glucose_scoring.py`, `scheduling.py` |
+| AXIOM actor and archive compatibility | `axiom/axiom_models` | `__init__.py`, `axiom_agent.py`, `axiom_checkpoint.py`, `axiom_cached_plan.py`, `axiom_planning.py`, `axiom_rollout.py` |
+| AXIOM observation and motion | `axiom/axiom_models` | `axiom_observation.py`, `axiom_motion.py`, `axiom_slots.py`, `axiom_spatial.py`, `axiom_tracking.py`, `axiom_prediction.py`, `frame_regression.py` |
+| AXIOM mixture and reduction | `axiom/axiom_models` | `axiom_banks.py`, `axiom_evidence.py`, `axiom_interaction.py`, `axiom_mixture.py`, `axiom_reduction.py`, `axiom_reduction_schedule.py`, `_axiom_reduction_scores.py` |
+| AXIOM archive and campaign | `axiom` | `checkpoint_cost.py`, `evaluation_actor.py`, `evaluation_checkpoint.py`, `evaluation_campaign.py`, `evaluation_campaign_check.py`, `evaluation_episode.py`, `evaluation_game.py`, `evaluation_game_check.py` |
+| AXIOM planning and reporting | `axiom` | `evaluation_planning.py`, `evaluation_planning_check.py`, `evaluation_reduction.py`, `evaluation_reduction_check.py`, `evaluation_report.py`, `explode_report.py`, `explode_report_check.py` |
+| AXIOM reference inputs and checks | `axiom` | `reference_cases.json`, `reference_intermediates.py`, `reference_protocol.json`, `reference_protocol.py`, `reference_protocol_check.py` |
+| AXIOM perception and replay | `axiom` | `acted_smoke.py`, `frame_continuation.py`, `frame_regression_probe.py`, `gameworld_replay.py`, `gameworld_replay_check.py`, `scene_replay.py`, `slot_replay.py` |
+| AXIOM numerical probes | `axiom` | `mixed_learning_speed.py`, `mixed_probe.py`, `mixed_streaming_probe.py`, `moment_probe.py`, `moment_timing.py`, `online_precision_probe.py`, `online_precision_scale.py`, `online_precision_timing.py`, `precision_report.py` |
+
 ## Dashboard compilation cache
 
 `uv run python tools/dashboard.py --run-suite` caches compiled JAX programs

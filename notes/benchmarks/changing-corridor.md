@@ -26,5 +26,5 @@ On tick 126 of seed 19511, the probe stayed at the left endpoint (an $8\%$ event
 **Takeaway:** Compressing all possible reset times into one Beta mixture sharpens rare-event novelty spikes ($0.147$ vs. $0.082\text{ nat}$), though even the exact reset-history learner crossed the $0.08\text{ nat}$ ceiling on that outlier draw.
 
 ## Reproducers
-- Exact replay script: [changing_corridor_exact_replay.py](../../tools/changing_corridor_exact_replay.py)
+- Exact replay script: [changing_corridor_exact_replay.py](https://github.com/engimatic-systems/cffg/blob/bc4868af9bf35e0521b7f39972894a383214920b/tools/changing_corridor_exact_replay.py)
 - Stored 128-step forecast tape: [exact-replay-19511.json](../changing-corridor-readiness/v2/exact-replay-19511.json)

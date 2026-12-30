@@ -22,5 +22,5 @@
 - **Actuator box evaluation (`BoundedChainRegion`):** Conditioning the certified `H2` Taylor trajectory on $[295, 302]\text{ K}$ coolant bounds shifts the first command by $+0.672\text{ K}$ and changes one-step concentration tracking error by $+0.00106$ (`tools/cstr_bounded_comparison.py`).
 
 ## Reproducers
-- Runtime benchmark: `uv run python tools/benchmark_adaptive_runtime.py --output /tmp/cstr-runtime.json`
+- Runtime benchmark at [revision bc4868af](https://github.com/engimatic-systems/cffg/blob/bc4868af9bf35e0521b7f39972894a383214920b/tools/benchmark_adaptive_runtime.py) uses `uv run python tools/benchmark_adaptive_runtime.py --output /tmp/cstr-runtime.json`
 - Bounded comparison: `uv run python tools/cstr_bounded_comparison.py`

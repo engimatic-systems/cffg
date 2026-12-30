@@ -28,5 +28,5 @@ Starting at count $2^{22}$ (`float32`) or $2^{51}$ (`float64`), four weight-$\tf
 ## AXIOM Pilot & Navigation / Movement-History Studies
 
 - **AXIOM 10,000-step Explode pilot:** At action 9,500 (339 / 5,000 live interaction rows), public exact vs. compact checkpoints occupied `1,227,185` vs. `1,183,171` bytes with warm restore medians of `87.4` vs. `79.7` ms (`tools/axiom/checkpoint_cost.py`, `tools/axiom/explode_report.py`).
-- **Learned-place navigation pilot:** `tools/navigation/study.py` and `tools/navigation/audit.py`.
-- **Movement-history transfer study:** `tools/navigation/history_study.py` (4,128 exploration actions evaluated on two unseen layouts: mean endpoint surprise `1.857` nats with history, `1.842` appearance-only, `0.761` observed tile map).
+- **Learned-place navigation pilot:** [`tools/navigation/study.py`](https://github.com/engimatic-systems/cffg/blob/bc4868af9bf35e0521b7f39972894a383214920b/tools/navigation/study.py) and [`tools/navigation/audit.py`](https://github.com/engimatic-systems/cffg/blob/bc4868af9bf35e0521b7f39972894a383214920b/tools/navigation/audit.py).
+- **Movement-history transfer study:** [`tools/navigation/history_study.py`](https://github.com/engimatic-systems/cffg/blob/bc4868af9bf35e0521b7f39972894a383214920b/tools/navigation/history_study.py) (4,128 exploration actions evaluated on two unseen layouts: mean endpoint surprise `1.857` nats with history, `1.842` appearance-only, `0.761` observed tile map).

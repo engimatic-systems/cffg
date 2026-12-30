@@ -22,7 +22,7 @@ All timings below were measured on an Apple M2 Max CPU (`float64`, JAX 0.10.2).
 
 ## 3. Two-Pass Schedules & Fused HMM Scan (`T = 256, K = 2`)
 
-Replacing flooding ($1{,}400\text{–}6{,}500\times$ slower than a specialized smoother) with two-pass tree schedules and fused scan lowering (`tools/benchmark_hmm_scan.py`):
+Replacing flooding ($1{,}400\text{–}6{,}500\times$ slower than a specialized smoother) with two-pass tree schedules and fused scan lowering ([`tools/benchmark_hmm_scan.py`](https://github.com/engimatic-systems/cffg/blob/bc4868af9bf35e0521b7f39972894a383214920b/tools/benchmark_hmm_scan.py)):
 
 | Executor | Median Warm Time (`T=256, K=2`) | Output Scope |
 |---|---:|---|
