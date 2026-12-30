@@ -221,51 +221,57 @@ def _mixlin_stats(eta_o, lam_o, eta_i, lam_i, log_mu_e, a, b, w, *, centered):
         covariance = gauss._pd_inverse(safe_lam)
         mean = jnp.einsum("kij,kj->ki", covariance, eta_j)
         out_dim = bb.shape[-1]
-        if centered:
-            proper &= jnp.all(jnp.isfinite(mean)) & jnp.all(jnp.isfinite(covariance))
-            mean = _nan_unless(proper, mean)
-            covariance = _nan_unless(proper, covariance)
-            return CenteredLinearStats(
-                _nan_unless(proper, responsibility), mean, covariance[:, :out_dim, :out_dim],
-                covariance[:, :out_dim, out_dim:], covariance[:, out_dim:, out_dim:], proper,
-            )
-        out_mean = mean[:, :out_dim]
-        in_mean = mean[:, out_dim:]
-        syy = covariance[:, :out_dim, :out_dim]
-        syy += jnp.einsum("ki,kj->kij", out_mean, out_mean)
-        syx = covariance[:, :out_dim, out_dim:]
-        syx += jnp.einsum("ki,kj->kij", out_mean, in_mean)
-        syx = jnp.concatenate([syx, out_mean[..., None]], axis=-1)
-        sxx = covariance[:, out_dim:, out_dim:]
-        sxx += jnp.einsum("ki,kj->kij", in_mean, in_mean)
-        augmented_dim = in_mean.shape[-1] + 1
-        augmented = jnp.zeros(
-            (in_mean.shape[0], augmented_dim, augmented_dim), dtype=mean.dtype
+        proper &= jnp.all(jnp.isfinite(mean)) & jnp.all(jnp.isfinite(covariance))
+        mean = _nan_unless(proper, mean)
+        covariance = _nan_unless(proper, covariance)
+        stats = CenteredLinearStats(
+            _nan_unless(proper, responsibility), mean, covariance[:, :out_dim, :out_dim],
+            covariance[:, :out_dim, out_dim:], covariance[:, out_dim:, out_dim:], proper,
         )
-        augmented = augmented.at[:, :-1, :-1].set(sxx)
-        augmented = augmented.at[:, :-1, -1].set(in_mean)
-        augmented = augmented.at[:, -1, :-1].set(in_mean)
-        augmented = augmented.at[:, -1, -1].set(1.0)
-
-        syy *= responsibility[:, None, None]
-        syx *= responsibility[:, None, None]
-        augmented *= responsibility[:, None, None]
-        finite = (
-            jnp.all(jnp.isfinite(responsibility))
-            & jnp.all(jnp.isfinite(syy))
-            & jnp.all(jnp.isfinite(syx))
-            & jnp.all(jnp.isfinite(augmented))
-        )
-        proper &= finite
-        return LinearMixtureStats(
-            _nan_unless(proper, responsibility),
-            _nan_unless(proper, syy),
-            _nan_unless(proper, syx),
-            _nan_unless(proper, augmented),
-            proper,
-        )
+        return stats if centered else weighted_regression(stats)
 
     return jax.vmap(one)(eta_o, lam_o, eta_i, lam_i, log_mu_e, a, b, w)
+
+
+def weighted_regression(stats):
+    """Component-weighted raw moments in augmented regression coordinates."""
+    responsibility, mean, proper = stats.responsibility, stats.mean, stats.proper
+    out_dim = stats.cov_yy.shape[-1]
+    out_mean = mean[:, :out_dim]
+    in_mean = mean[:, out_dim:]
+    syy = stats.cov_yy
+    syy += jnp.einsum("ki,kj->kij", out_mean, out_mean)
+    syx = stats.cov_yx
+    syx += jnp.einsum("ki,kj->kij", out_mean, in_mean)
+    syx = jnp.concatenate([syx, out_mean[..., None]], axis=-1)
+    sxx = stats.cov_xx
+    sxx += jnp.einsum("ki,kj->kij", in_mean, in_mean)
+    augmented_dim = in_mean.shape[-1] + 1
+    augmented = jnp.zeros(
+        (in_mean.shape[0], augmented_dim, augmented_dim), dtype=mean.dtype
+    )
+    augmented = augmented.at[:, :-1, :-1].set(sxx)
+    augmented = augmented.at[:, :-1, -1].set(in_mean)
+    augmented = augmented.at[:, -1, :-1].set(in_mean)
+    augmented = augmented.at[:, -1, -1].set(1.0)
+
+    syy *= responsibility[:, None, None]
+    syx *= responsibility[:, None, None]
+    augmented *= responsibility[:, None, None]
+    finite = (
+        jnp.all(jnp.isfinite(responsibility))
+        & jnp.all(jnp.isfinite(syy))
+        & jnp.all(jnp.isfinite(syx))
+        & jnp.all(jnp.isfinite(augmented))
+    )
+    proper &= finite
+    return LinearMixtureStats(
+        _nan_unless(proper, responsibility),
+        _nan_unless(proper, syy),
+        _nan_unless(proper, syx),
+        _nan_unless(proper, augmented),
+        proper,
+    )
 
 
 def mixlin_predictive(eta_i, lam_i, log_mu_e, a, b, w):
