@@ -1,6 +1,6 @@
 ---
 id: cwp-zxso
-status: in_progress
+status: closed
 deps: [cff-czln, cff-zndo, ct1r-ksai, ct1r-42zq]
 links: [cap-uqt0]
 created: 2026-12-23T20:55:21Z
@@ -54,3 +54,17 @@ Pre-code design check — New IR field and Learnable or checkpoint feature. Keep
 **2026-12-30T12:50:15Z**
 
 Scoped addressing question — can a single lookup avoid expansion? Walk v1 ScopedAddress by declared grid and namespace, reject ambiguous literal paths, consumed taps and stale suffixes. Retain enclosing copy IDs for owners. core/scoped_address.py, core/plates.py, core/validate.py, vm/plate_learning.py. Sizing question — what is allocated? Resolve variadic roles before ParameterSpec shapes, separate conditioned affine rows, count reserve bank and row padding against actual State leaves. compiler/registered/lowering.py, compiler/reserved_layout.py, vm/lifecycle.py, tests/test_capacity.py. High confidence from two independent source audits, verify with runtime tests.
+
+**2026-12-30T13:03:27Z**
+
+Check typed copy paths against live declarations, consuming bonds, hubs and tied owners. Reuse the addresses in compact window validation, edit bundles, learning manifests and sizing. Predict actual active and reserved State leaves for multi-parent affine and discrete factors.
+
+Replaced separate port parsers in validation and sizing. Reused the existing row buckets, parameter shapes, copy installation and grounded rolling windows. A declaration edit changes the schema for every copy of the selected fragment. Private numerical bindings remain per copy. No copy-specific schema or new cache.
+
+Against `wave2/02-cwp-a33l`, `src/cffg/` has +392 / −186 lines (net +206). No file moves. Core totals 58040 nonblank, non-comment Python lines excluding Studio, below the 100k–120k soft ceiling.
+
+New IR field and Learnable or checkpoint feature. Unchanged v1 records, model schema and legacy archive inputs. Pre-bind rejection covers stale plate arrays and masked learners. Host-only lookup, no extra JAX traces for matched capacity. New equality groups rebuild separately. Studio remains parked.
+
+Validation — 160 related checks including legacy bundles passed, as did 6 focused rechecks and reserved growth tests. f32/f64 inventories agreed for 1 and 100 copies with and without reserve. Editing a 100-million-copy source forbade enumeration. Dashboard --run-suite passed 4,211 with 3 skips in 372 s. Docs and dependency checks passed.
+
+Next is cap-uqt0 for repeated invalidation and reuse measurements.
