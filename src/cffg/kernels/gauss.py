@@ -166,6 +166,51 @@ def _likelihood_axes(eta, precision):
     return roots, axes, scale, natural
 
 
+class _ImageChannels(NamedTuple):
+    basis: jax.Array
+    finite: jax.Array
+    unscaled_free: jax.Array
+    norms: jax.Array
+    target: jax.Array
+    tilt: jax.Array
+    active: jax.Array
+    logdet: jax.Array
+
+    @property
+    def free(self):
+        return self.unscaled_free / self.norms
+
+
+def _image_channels(eta, precision, design):
+    """Whiten informed coordinates and normalize each mapped free column."""
+    roots, axes, scale, natural = _likelihood_axes(eta, precision)
+    image = (design / scale) @ axes
+    cutoff = len(eta) * jnp.finfo(eta.dtype).eps * (roots.max() ** 2)
+    active = roots**2 > cutoff
+    # The eigensolve and dot product can leave cancellation noise on a
+    # numerically flat axis even when the corresponding root is positive.
+    error = 8 * len(eta) * jnp.finfo(eta.dtype).eps * (abs(axes.T) @ abs(eta / scale))
+    natural = jnp.where(~active & (abs(natural) <= error), 0, natural)
+    reciprocal = jnp.where(active, 1 / jnp.where(active, roots, 1), 0)
+    finite = image * reciprocal
+    # Suppress dot-product cancellation before normalizing a null direction.
+    error = 8 * len(eta) * jnp.finfo(eta.dtype).eps * (abs(design / scale) @ abs(axes))
+    flat = jnp.where(active | (abs(image) <= error), 0, image)
+    # Only the span of each free direction matters. Normalization prevents
+    # a large transform column from masking an independent small one.
+    norms = abs(flat).max(axis=0)
+    norms = jnp.where(norms > 0, norms, 1.)
+    rhs = jnp.where(active, 0, natural) / norms
+    logdet = 2 * (
+        jnp.log(scale).sum()
+        + jnp.log(jnp.where(active, roots, 1)).sum()
+        + jnp.log(jnp.where((~active) & (norms > 0), norms, 1)).sum()
+    )
+    divisor = jnp.where(active, roots, norms)
+    basis = axes / scale[:, None] / divisor
+    return _ImageChannels(basis, finite, flat, norms, reciprocal * natural, rhs, active, logdet)
+
+
 def _resolved_precision(l):
     # The source-dtype correlation guard selects a factorization. The matrix
     # entering the calculation is always unshifted.
@@ -271,18 +316,6 @@ def _proper_forward(e, l, a, b, w):
     return jnp.where(ok, eta, 0.), jnp.where(ok, precision, 0.)
 
 
-def _eliminate_input(model, channel):
-    """Balance the input columns, then certify rank before forming a Gram matrix."""
-    joint = jnp.vstack((model, channel))
-    norms = jnp.max(abs(joint), axis=0)
-    norms = jnp.where(norms > 0, norms, 1.)
-    left, singular, right = jnp.linalg.svd(joint / norms, full_matrices=True)
-    retained = singular > max(joint.shape) * jnp.finfo(model.dtype).eps * singular[0]
-    null = jnp.concatenate((~retained, jnp.ones(model.shape[0], dtype=bool)))
-    reciprocal = jnp.where(retained, 1 / jnp.where(retained, singular, 1.), 0.)
-    return left, right, null, reciprocal, norms
-
-
 @jax.custom_jvp
 def linear_forward(eta_i, lam_i, a, b, w):
     """gaussian_linear → out. [M,·] batched; see module docstring."""
@@ -293,10 +326,16 @@ def linear_forward(eta_i, lam_i, a, b, w):
         model = noise @ ((A / scale) @ axes)
         # In the joint least-squares system the input design has orthogonal
         # likelihood rows. Balance its columns before eliminating the input.
-        left, right, null, reciprocal, norms = _eliminate_input(model, jnp.diag(roots))
+        joint = jnp.vstack((model, jnp.diag(roots)))
+        norms = jnp.max(abs(joint), axis=0)
+        norms = jnp.where(norms > 0, norms, 1.)
+        left, singular, right = jnp.linalg.svd(joint / norms, full_matrices=True)
+        retained = singular > max(joint.shape) * jnp.finfo(ei.dtype).eps * singular[0]
+        null = jnp.concatenate((~retained, jnp.ones(len(bb), dtype=bool)))
         # The rows left orthogonal to the input give an output square root.
         residual = (left[:len(bb)].T @ noise) * null[:, None]
         lam = residual.T @ residual
+        reciprocal = jnp.where(retained, 1 / jnp.where(retained, singular, 1.), 0.)
         inverse = (right.T * reciprocal**2) @ right
         gain = (model / norms) @ inverse
         eta = lam @ bb + noise.T @ (gain @ (natural / norms))
@@ -344,22 +383,21 @@ def linear_backward(eta_o, lam_o, a, b, w):
 
 # The eigenvector, QR and SVD bases are nonunique (e.g. an isotropic
 # likelihood). Differentiate the basis-independent Gaussian integral.
-def _canonical_forward(e, l, a, b, w):
-    cross = w @ a
-    system = cross.T @ a + l
-    # Apply the fixed-rank derivative in local units so independent
-    # coordinates survive even when their raw precisions span many decades.
-    scale = jnp.sqrt(jnp.where(jnp.diag(system) > 0, jnp.diag(system), 1.))
-    normalized = (system / scale[:, None]) / scale[None, :]
-    inverse = (_psd_pinv(normalized) / scale[:, None]) / scale[None, :]
-    gain = cross @ inverse
-    precision = w - gain @ cross.T
-    return gain @ e + precision @ b, precision
-
-
 @linear_forward.defjvp
 def _forward_jvp(primals, tangents):
-    return linear_forward(*primals), jax.jvp(jax.vmap(_canonical_forward), primals, tangents)[1]
+    def canonical(e, l, a, b, w):
+        cross = w @ a
+        system = cross.T @ a + l
+        # Apply the fixed-rank derivative in local units so independent
+        # coordinates survive even when their raw precisions span many decades.
+        scale = jnp.sqrt(jnp.where(jnp.diag(system) > 0, jnp.diag(system), 1.))
+        normalized = (system / scale[:, None]) / scale[None, :]
+        inverse = (_psd_pinv(normalized) / scale[:, None]) / scale[None, :]
+        gain = cross @ inverse
+        precision = w - gain @ cross.T
+        return gain @ e + precision @ b, precision
+
+    return linear_forward(*primals), jax.jvp(jax.vmap(canonical), primals, tangents)[1]
 
 
 @linear_backward.defjvp

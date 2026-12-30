@@ -56,23 +56,34 @@ $\mathbb R^{d_y}$ for a Gaussian mixture collapse. Otherwise emit a
 vacuous forward message. With proper input compute
 $C_s=V_s+A_s\Lambda_i^{-1}A_s^\top$ directly.
 
-For a singular input write $\Lambda_i=B^\top B$, $\eta_i=B^\top t+f$,
-where $f$ carries any remaining linear tilt. Choose $L^\top L=W_s$.
-Define $J=[L A_s; B]$ and $Y=[L;0]$ by vertical stacking.
-Let $N$ have orthonormal columns spanning the left null space of $J$.
-Eliminating the input leaves the residual
-$N^\top(Y(y-b_s)+[0;t])$. Its precision is $(N^\top Y)^\top(N^\top Y)$.
-The number of missing output directions is
-$\operatorname{rank}(J)-\operatorname{rank}(B)$, the dimension of the
-image of $\ker B$ under $A_s$. Determine both ranks before forming a
-Gram matrix. When all directions are missing the residual root is zero.
+For a singular input, first resolve its support in correlation coordinates.
+Choose source coordinates $v,z$ so the incoming density is proportional to
+$\exp(-\|v-g\|^2/2+h^\top z)$ and $A_s x=D v+F z$. Here $v$ denotes
+the informed coordinates within one fixed component and $z$ its free ones.
+Only $\operatorname{rank}(F)$ output directions are unbounded. Combining
+$F$ and the finite gain in a single rank test can hide a free direction
+when the source is broad or a finite gain is large.
 
-For a nonzero tilt the linear term becomes
-$\Lambda_f b_s + Y^\top (J^+)^\top\eta_i$. A tilt along $\ker J$ has no
-finite integral. Balancing input columns before the SVD requires applying
-the same coordinate change to $\eta_i$. The fixed-rank derivative uses the
-Gaussian integral in the original coordinates, avoiding derivatives of
-arbitrary orthogonal bases.
+Let $R$ have orthonormal rows spanning $\ker F^\top$. Determine the rank
+with the free columns and rows equilibrated, then use the unscaled output
+coordinates for $R$. A tilt requires $F^\top t=h$. If no such $t$ exists,
+the integral diverges along an invisible direction. Otherwise substitute
+$h^\top z=t^\top(y-b_s-Dv-\epsilon)$ before integrating out $z$ and apply
+the Gaussian tilt to the remaining sources. With $C=V_s+D D^\top$ the
+output is proportional to
+
+$$
+\exp(t^\top y)\,\mathcal N\big(Ry;\ R(b_s+Dg-Ct),\ R C R^\top\big).
+$$
+
+Thus $\Lambda_f=R^\top(R C R^\top)^{-1}R$ and
+$\eta_f=t+\Lambda_f(b_s+Dg-Ct)$. Project the two covariance roots before
+QR to avoid a large squared term in a discarded direction. Because
+$RF=0$, removing a fitted multiple of $F$ from the gain with compensated
+products before applying $R$ protects small perpendicular components.
+Empty $R$ gives zero precision but may retain a linear tilt. The fixed-rank
+derivative evaluates the quadratic at the conditional mode, avoiding
+derivatives of a nonunique null-space basis.
 
 **3. Collapsed Backward Message to `in` ($x$).** Let $(\eta_b(s), \Lambda_b(s))$ be the scale-free `linear_backward` message for regime $s$. Reconstruct the omitted output-integration constant:
 

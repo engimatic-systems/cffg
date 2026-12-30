@@ -6,6 +6,7 @@ import jax
 import jax.numpy as jnp
 
 from cffg.kernels import gauss
+from cffg.kernels.arithmetic import subtract_product
 
 
 class GaussianComponent(NamedTuple):
@@ -115,44 +116,83 @@ def backward_evidence(precision, matrix, proper, noise_precision=None):
     return backward_projection(eta, precision, matrix, noise_precision, proper)[2]
 
 
+def _free_image(free, tilt):
+    """Certify rank in local units, but keep the residual basis orthogonal."""
+    rank = _rank_evidence(free, jnp.isfinite(free).all())
+    left, singular, right = jnp.linalg.svd(free, full_matrices=True)
+    active = jnp.arange(len(singular)) < rank.rank
+    reciprocal = jnp.where(active, 1. / jnp.where(active, singular, 1.), 0.)
+    pinv = (right[:len(singular)].T * reciprocal) @ left[:, :len(singular)].T
+    # An invisible tilt in the free input has no finite integral.
+    null = jnp.arange(len(tilt)) >= rank.rank
+    error = 16 * len(tilt) * jnp.finfo(tilt.dtype).eps * (abs(right) @ abs(tilt))
+    visible = (~null | (abs(right @ tilt) <= error)).all()
+    valid = visible & rank.valid & rank.resolved & jnp.isfinite(reciprocal).all()
+    projected = jnp.arange(len(free)) >= rank.rank
+    return jnp.where(projected[:, None], left.T, 0.), pinv, projected, valid
+
+
+def _forward_projection(eta, precision, matrix, noise):
+    """Remove the free image before any finite gain sets a numerical scale."""
+    image = gauss._image_channels(eta, precision, matrix)
+    rows, pinv, projected, valid = _free_image(image.free, image.tilt)
+    pinv = jnp.where(image.active[:, None], 0., pinv)
+    tilt = pinv.T @ image.tilt
+    # Project both noise roots first. Unit padding on eliminated rows adds
+    # no information because their design and right-hand side are zero.
+    chol = jnp.linalg.cholesky(noise)
+    rhs = jnp.column_stack((rows.T, tilt))
+    solved = jax.lax.linalg.triangular_solve(chol, rhs, left_side=True, lower=True)
+    process, shift = solved[:, :-1], solved[:, -1]
+    residual = image.finite
+    if min(matrix.shape) > 1:
+        # Subtract a multiple of the free image before applying the rounded
+        # annihilator. Its last-bit error can otherwise multiply a huge gain.
+        fit = (pinv @ matrix) / image.norms[:, None]
+        adjusted = subtract_product(matrix, image.unscaled_free, fit)
+        residual = adjusted @ jnp.where(image.active, image.basis, 0.)
+    source = rows @ residual
+    pad = jnp.diag((~projected).astype(eta.dtype))
+    root = jnp.linalg.qr(jnp.vstack((process, source.T, pad)), mode="r")
+    center = image.target - image.finite.T @ tilt
+    target = source @ center - process.T @ shift
+    whitened = jax.lax.linalg.triangular_solve(
+        root, jnp.column_stack((rows, target)), left_side=True, transpose_a=True,
+    )
+    design = whitened[:, :-1]
+    correction = design.T @ whitened[:, -1]
+    linear = tilt + correction
+    valid &= jnp.isfinite(root).all() & jnp.isfinite(image.free).all()
+    component = GaussianComponent(linear, design.T @ design, projected.all(), valid)
+    return component, image, pinv, residual, center, correction
+
+
 @jax.custom_jvp
 def _partial_forward(eta, precision, matrix, offset, noise):
-    """Eliminate an improper source in whitened coordinates without subtraction."""
-    channel, target, flat, rank, valid = _source_channels(eta, precision, False)
-    root = jnp.linalg.cholesky(noise).T
-    model = root @ matrix
-    left, right, null, reciprocal, norms = gauss._eliminate_input(model, channel)
-    # The extra rank beyond the source likelihood counts output directions
-    # reached by its null space. A full-row image is exactly unbounded.
-    d = len(offset)
-    lost = (reciprocal > 0).sum() - rank
-    residual = jnp.where((null & (lost < d))[:, None], left[:d].T @ root, 0.)
-    out_precision = residual.T @ residual
-    linear = residual.T @ (residual @ offset - left[d:].T @ target)
-
-    # A tilt along a free direction can survive even a zero output precision.
-    # Solve the transposed least squares problem in the same input units.
-    natural = eta / norms
-    coordinates = right @ natural
-    tilt = (root.T @ left[:d, :len(eta)]) @ (reciprocal * coordinates)
-    tilted = (flat != 0).any()
-    linear = jnp.where(tilted, out_precision @ offset + tilt, linear)
-    # An unbounded tilt invisible to the model has no finite integral.
-    error = 16 * len(eta) * jnp.finfo(eta.dtype).eps * (abs(right) @ abs(natural))
-    visible = ((reciprocal > 0) | (abs(coordinates) <= error)).all()
-    valid &= (lost >= 0) & (lost <= d) & (~tilted | visible) & jnp.isfinite(norms).all()
-    return GaussianComponent(linear, out_precision, lost == 0, valid)
+    component, *_ = _forward_projection(eta, precision, matrix, noise)
+    return component._replace(eta=component.eta + component.precision @ offset)
 
 
 @_partial_forward.defjvp
 def _partial_forward_jvp(primals, tangents):
-    # The null-space basis is not unique. Use the fixed-rank integral derivative.
-    result = _partial_forward(*primals)
-
-    def canonical(*args):
-        return GaussianComponent(*gauss._canonical_forward(*args), result.normalizable, result.valid)
-
-    return result, jax.jvp(canonical, primals, tangents)[1]
+    # Differentiate the integral at the conditional mode m+B(y-offset).
+    # Its free part solves the residual equation in the same output units.
+    eta, precision, matrix, offset, noise = primals
+    de, dp, da, db, dw = tangents
+    component, image, pinv, residual, center, correction = _forward_projection(eta, precision, matrix, noise)
+    h, p = component.eta, component.precision
+    solution = gauss._pd_solve(noise, jnp.column_stack((h, p)))
+    v, c = solution[:, 0], solution[:, 1:]
+    m = center - residual.T @ correction
+    gain = residual.T @ p
+    m = image.basis @ (m + pinv @ (v - image.finite @ m))
+    gain = image.basis @ (gain + pinv @ (jnp.eye(len(h), dtype=h.dtype) - c - image.finite @ gain))
+    cross = p @ da @ gain
+    dg = c.T @ dw @ c + gain.T @ dp @ gain - cross - cross.T
+    dh = c.T @ dw @ v + p @ da @ m + gain.T @ (de - dp @ m - da.T @ h)
+    zero = jnp.zeros((), dtype=jax.dtypes.float0)
+    tangent = GaussianComponent(dh + dg @ offset + p @ db, dg, zero, zero)
+    return component._replace(eta=h + p @ offset), tangent
 
 
 def forward_component(eta_i, precision_i, matrix, offset, noise_precision):

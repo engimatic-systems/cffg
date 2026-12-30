@@ -38,3 +38,19 @@ Independent side probes — how to certify a vacuous image without a rounded Sch
 **2026-12-30T17:30:46Z**
 
 Resolved at the shared kernel. The two caller paths now use the same balanced design SVD and fixed-rank derivative as ordinary Gaussian elimination. Removed the axis-only shortcut. Five regressions failed before the correction, including staggered flood and rotated inputs. Orthogonal projection preserved the correct status on all 512 fully free maps and 1,800 rotated rank-one maps per dtype. All 148 Gaussian, mixture and affine checks passed including slow tests. D03.1 records the rank and tilt identities.
+
+**2026-12-30T17:55:13Z**
+
+Second review pre-code check — joint design rank can fall below the sum of independently resolved source and free-image ranks at extreme relative gains. Compute the rank of the equilibrated mapped free source before any stochastic covariance or noise weighting. Integrate the finite part and noise after projection by QR, reuse the affine source-image decomposition, and differentiate the fixed-rank Gaussian integral at its conditional mode. No new user choice, storage, IR or dispatcher. Verify gain and prior ratios through 1e17, anisotropic noise, tilts, zero maps, AD, ordinary multi-parent parity and both precisions.
+
+**2026-12-30T17:55:13Z**
+
+Independent math check — which order protects the rank? In the unwhitened quotient, the null-space constraints act on the mean, while covariance is the sum of projected input and process noise roots. A free linear tilt also shifts that process noise. Source audit of multiparent_gaussian._image plus direct probes gives high confidence. The old implementation silently returned full rank starting at ratios around 1e7 (f32) or 1e15 (f64).
+
+**2026-12-30T17:59:22Z**
+
+Additional hostile-input check before implementation — rotating the output basis of the large-gain example exposed cancellation in the dot product with the residual basis. Reuse the device bank’s existing split product and compensated addition in kernels/arithmetic.py to remove a multiple of the free image before a second orthogonal projection. Check against the actual stored coefficients using a higher-precision determinant. Bank arithmetic stays identical, validate both consumers.
+
+**2026-12-30T18:04:59Z**
+
+Rank now comes from the free image alone. The remaining coordinates integrate process noise and informed input by covariance-root QR (D03.1), with the conditional-mode derivative and a compensated residual for nearly parallel gains. A raw multiply barrier alone still allowed contraction on this CPU. Canonicalizing signed zero forced the required rounding. Over 120 rotated maps each, trace error against exact fractional arithmetic stayed below 3.8e-7 f32 and 5.6e-16 f64. All 1,800 rank-one rotations per dtype preserved status. Independent checks of 180 bank products per dtype recovered every exact product. Ordinary linear factors had a separate affected path, tracked by cw-2qno.
