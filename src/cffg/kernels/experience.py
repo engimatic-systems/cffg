@@ -87,6 +87,14 @@ def _cast(base, values):
     return result
 
 
+def add_counts(prior, increment):
+    """Install one nonnegative increment without silently saturating a count."""
+    if prior.shape != increment.shape:
+        raise ValueError("count migration requires an exact destination shape")
+    values = _increase(prior.astype(np.float64), increment)
+    return _cast({"alpha": prior}, {"alpha": values})["alpha"]
+
+
 def rebase(base, pieces, *, keep=None):
     """Pool signed natural-coordinate differences, adding the new prior once."""
     if not pieces:

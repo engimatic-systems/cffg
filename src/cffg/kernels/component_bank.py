@@ -286,6 +286,14 @@ class ComponentBank:
         return (isinstance(ref, ComponentRef) and isinstance(ref.slot, (int, np.integer))
                 and 0 <= ref.slot < len(self.logical_ids) and self.reference(ref.slot) == ref)
 
+    def evidence_pair(self, ref: ComponentRef):
+        """Return reset and posterior rows as exact host values, including both words."""
+        if not self._live(ref) or any(isinstance(x, (bool, np.bool_)) or
+                                      not isinstance(x, (int, np.integer)) for x in ref):
+            raise ValueError("stale or inactive component reference")
+        return tuple(_values(jax.tree.map(lambda a: a[ref.slot], bank))
+                     for bank in (self.reset_prior, self.posterior))
+
     def birth(self) -> SlotResult:
         """Activate the first free slot at its immutable per-slot prior."""
         try:
