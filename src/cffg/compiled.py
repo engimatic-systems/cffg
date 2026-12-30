@@ -75,8 +75,8 @@ class GroupPlan(ImmutableRecord):
 class DirichletGroupPlan(ImmutableRecord):
     """Mean-field categorical likelihoods with an in-graph Dirichlet table.
 
-    One member consumes a structural likelihood factor and its facing
-    ``dirichlet`` prior.  Structural edges remain categorical log messages;
+    One member consumes a structural likelihood factor and reads a row
+    of the distinct priors. Structural edges remain categorical log messages;
     the parameter edge's two packed slots carry the prior concentrations
     ``alpha0`` and the likelihood's fractional counts.  Their sum is the
     proper posterior concentration.  Packing concentrations rather than
@@ -89,7 +89,8 @@ class DirichletGroupPlan(ImmutableRecord):
     roles: tuple[str, ...]
     cards: tuple[int, ...]
     members: tuple[str, ...]  # likelihood factor names
-    priors: tuple[str, ...]  # facing dirichlet factor names
+    priors: tuple[str, ...]  # prior factor per reader
+    prior_rows: FrozenArray  # [M] index into packed distinct concentrations
     gather_both: FrozenArray  # [M, R, 2] both structural slots
     scatter: FrozenArray  # [M, R] likelihood-owned structural slots
     prior_scatter: FrozenArray  # [M] prior-owned parameter slots
@@ -438,19 +439,25 @@ class GfePlan(ImmutableRecord):
 
 
 @dataclass(frozen=True)
-class GoalParameterPlan(ImmutableRecord):
-    """One learned goal shared by blob identity, independent of shape batches.
+class ParameterPool(ImmutableRecord):
+    """One conjugate parameter shared independently of shape batches.
 
-    Group rows select each composite's prediction exactly once. The first
+    Group rows select each composite's contribution exactly once. The first
     prior/count slot is canonical; all slots on that side carry the same value.
     """
 
-    prior_blob: str
     cardinality: int
     group_rows: tuple[tuple[str, tuple[int, ...]], ...]
     parameter_edges: tuple[str, ...]
     prior_scatter: FrozenArray
     count_scatter: FrozenArray
+
+
+@dataclass(frozen=True)
+class GoalParameterPlan(ParameterPool):
+    """A learned goal shared by blob identity."""
+
+    prior_blob: str
 
 
 @dataclass(frozen=True)
@@ -484,6 +491,7 @@ class Arena(ImmutableRecord):
     data_slots: Mapping[str, int]  # DATA port name -> external slot
     semiring: str = "sum"  # "sum" (sum-product / BFE) | "max" (min-sum / MAP)
     dirichlet_groups: tuple[DirichletGroupPlan, ...] = field(default_factory=tuple)
+    dirichlet_ties: tuple[ParameterPool, ...] = ()
     constraint_groups: tuple[ConstraintPlan, ...] = field(default_factory=tuple)
     log_params: Mapping[str, FrozenArray] = field(default_factory=dict)  # group -> [M, ...]
     # Gaussian arena (cff-4e5z): eta and Lambda are separate flat arrays.

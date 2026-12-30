@@ -136,8 +136,16 @@ class StateLifecycle:
     def init_state(self, params: dict[str, jax.Array]) -> State:
         """Install supplied initial parameters and representation-specific arrays."""
         a = self.arena
+        messages = self.uniform_messages()
+        if a.dirichlet_ties:
+            groups = {g.name: g for g in a.dirichlet_groups}
+            for pool in a.dirichlet_ties:
+                name, rows = pool.group_rows[0]
+                row = groups[name].prior_rows[rows[0]]
+                prior = params[name + ":alpha0"][row].ravel()
+                messages = messages.at[a.message_indices(pool.prior_scatter, pool.cardinality)].set(prior)
         state = State(
-            messages=self.uniform_messages(),
+            messages=messages,
             params=params,
             g_eta=jnp.zeros(a.n_g_eta_values),  # zeros = vacuous
             g_lam=jnp.zeros(a.n_g_lam_values),

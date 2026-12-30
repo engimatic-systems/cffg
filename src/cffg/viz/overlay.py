@@ -71,12 +71,24 @@ def _synchronous(arena, groups, *, mixed):
     for g in arena.constraint_groups:
         roles = tuple(f"x{i}" for i in range(len(g.cards)))
         yield from _writes(g.members, roles, g.scatter, "disc")
+    pooled_slots = set()
+    for pool in arena.dirichlet_ties:
+        for name in pool.parameter_edges:
+            edge = arena.edges[name]
+            for slot, (factor, role) in zip(
+                (edge.slot0, edge.slot1), arena.endpoints[name], strict=True
+            ):
+                pooled_slots.add(slot)
+                yield "disc", slot, factor, role, False
     for g in arena.dirichlet_groups:
         yield from _writes(g.members, g.roles, g.scatter, "disc")
-        yield from _writes(g.priors, ("out",), g.prior_scatter, "disc")
-        yield from _writes(
-            g.members, FACTOR_TYPES[g.type].param_roles, g.count_scatter, "disc"
-        )
+        for members, roles, slots in (
+            (g.priors, ("out",), g.prior_scatter),
+            (g.members, FACTOR_TYPES[g.type].param_roles, g.count_scatter),
+        ):
+            for write in _writes(members, roles, slots, "disc"):
+                if write[1] not in pooled_slots:
+                    yield write
     for g in arena.gfe_groups:
         yield from _writes(g.members, ("in",), g.scatter_z, "disc", gfe=True)
         yield from _writes(g.members, ("out",), g.scatter_x, "disc", gfe=True)

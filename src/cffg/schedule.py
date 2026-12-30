@@ -182,9 +182,10 @@ def _arena_signature(arena: Arena) -> str:
             g.goal_count_scatter,
         ):
             h.update(np.ascontiguousarray(rows).tobytes())
-    for plan in arena.goal_parameter_plans:
+    for plan in (*arena.goal_parameter_plans, *arena.dirichlet_ties):
+        owner = f"goal|{plan.prior_blob}" if hasattr(plan, "prior_blob") else "dirichlet"
         h.update(
-            f"goal|{plan.prior_blob}|{plan.cardinality}|{plan.group_rows}|"
+            f"{owner}|{plan.cardinality}|{plan.group_rows}|"
             f"{plan.parameter_edges}".encode()
         )
         for slots in (plan.prior_scatter, plan.count_scatter):

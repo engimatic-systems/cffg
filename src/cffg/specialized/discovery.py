@@ -9,6 +9,7 @@ is missing from the declared model.
 import numpy as np
 
 from cffg import ef
+from cffg.core.equality_tree import dirichlet_trees
 from cffg.core.ir import FACTOR_TYPES, ConstraintKind, Template
 from cffg.core.moment_matching import moment_matching_endpoint
 from cffg.registered.capabilities import (
@@ -116,14 +117,14 @@ def _admission(t, constraints, registry):
 
 def _parameter_layouts(t):
     problems = []
-    param_specs: dict[str, tuple[tuple[int, ...], int, str]] = {}
+    param_specs: dict[str, ParameterLayout] = {}
     for f in t.factors.values():
         for var in f.param_edges.values():
             shape, axis = dirichlet_shape(t, f.name)
             if var in param_specs:
                 problems.append(
                     f"parameter edge {var!r}: more than one likelihood endpoint; "
-                    "insert a supported parameter-tying structure (not available in D6a)"
+                    "branch one Dirichlet prior through an equality tree"
                 )
             else:
                 param_specs[var] = ParameterLayout(shape, axis, f.name)
@@ -136,7 +137,25 @@ def _parameter_layouts(t):
                     f"{v.family} cardinality {v.cardinality}"
                 )
 
-    return param_specs, tuple(problems)
+    try:
+        trees = {p: tree for p, tree in dirichlet_trees(t.factors) if len(tree) > 1}
+    except ValueError as error:
+        return {}, {}, (str(error),)
+    for prior, tree in trees.items():
+        layouts = []
+        for var, parent, role in tree:
+            targets = [end for end in t.endpoints[var] if end != (parent, role)]
+            if len(targets) == 1:
+                name, port = targets[0]
+                if t.factors[name].type == "equality":
+                    continue
+                if t.factors[name].param_edges.get(port) == var:
+                    layouts.append(param_specs[var])
+                    continue
+            problems.append(f"parameter edge {var!r}: every branch must end at a VMP parameter")
+        if len({(layout.shape, layout.axis) for layout in layouts}) != 1:
+            problems.append(f"Dirichlet prior {prior!r}: incompatible table shapes or output axes")
+    return param_specs, trees, tuple(problems)
 
 
 def dirichlet_shape(
@@ -156,7 +175,7 @@ def dirichlet_shape(
     )
 
 
-def _parameter_claims(t, layouts, psub):
+def _parameter_claims(t, layouts, psub, trees):
     endpoints = t.endpoints
     gfe_goal_names: set[str] = set()
     for obs_name in psub:
@@ -172,12 +191,17 @@ def _parameter_claims(t, layouts, psub):
             gfe_goal_names.add(facing[0])
 
     claims = []
+    owners = {var: prior for prior, tree in trees.items() for var, _, _ in tree}
     for variable, layout in sorted(layouts.items()):
         ends = endpoints[variable]
         other = [(name, role) for name, role in ends if name != layout.likelihood]
         prior_name = None
         problem = None
-        if len(other) != 1:
+        if variable in owners:
+            prior_name = owners[variable]
+            if layout.likelihood in gfe_goal_names:
+                problem = "learned GFE goals require a direct prior, outside VMP equality trees"
+        elif len(other) != 1:
             problem = (
                 f"parameter edge {variable!r}: requires exactly one facing Dirichlet prior, "
                 f"got endpoints {list(ends)}"
@@ -454,7 +478,7 @@ def _remaining(t, consumed):
     return mix, recurrence, tuple(precision), tuple(constraints), equalities, problems
 
 
-def specialized_initializer_shape(t, factor, role, layouts=None, *, composite=False):
+def specialized_initializer_shape(t, factor, role, layouts, *, composite=False):
     """Family declarations without executing an ordinary kernel's callbacks.
 
     Built-in shapes belong to their composite when used there. The compatibility
@@ -477,14 +501,8 @@ def specialized_initializer_shape(t, factor, role, layouts=None, *, composite=Fa
         declared = {"mean": (d,), "cov": (d, d)}
     elif factor.type == "dirichlet":
         variable = factor.edges["out"]
-        layout = layouts.get(variable) if layouts is not None else None
-        shape = layout.shape if layout else None
-        if layouts is None:
-            for likelihood in t.factors.values():
-                if variable in likelihood.param_edges.values():
-                    shape = dirichlet_shape(t, likelihood.name)[0]
-                    break
-        declared = {"counts": shape or (cards["out"],)}
+        layout = layouts.get(variable)
+        declared = {"counts": layout.shape if layout else (cards["out"],)}
     elif factor.type == "gaussian_mixture":
         d, k = dims["out"], cards["selector"]
         declared = {"mean": (k, d), "cov": (k, d, d)}
@@ -514,6 +532,13 @@ def _initializer_shapes(t, layouts, consumed):
 
 def initializer_fallbacks(t, layouts=None):
     """Historical fallback shapes, distinct from canonical composite shapes."""
+    if layouts is None:
+        layouts = {}
+        leaves = {v: f.name for f in t.factors.values() for v in f.param_edges.values()}
+        for _, tree in dirichlet_trees(t.factors):
+            name = next((leaves[v] for v, _, _ in tree if v in leaves), None)
+            if name is not None:
+                layouts[tree[0][0]] = ParameterLayout(*dirichlet_shape(t, name), name)
     return {
         (factor.name, role): shape
         for _, factor in sorted(t.factors.items())
@@ -536,11 +561,11 @@ def discover_specialized(
     """
     registry = snapshot_registry() if registry is None else registry
     mean_field, psub, admission = _admission(topology, template.constraints, registry)
-    layouts, layout_problems = ({}, ()) if admission else _parameter_layouts(topology)
+    layouts, trees, layout_problems = ({}, {}, ()) if admission else _parameter_layouts(topology)
     parameters = (
         ()
         if admission or layout_problems
-        else _parameter_claims(topology, layouts, psub)
+        else _parameter_claims(topology, layouts, psub, trees)
     )
     if admission or layout_problems:
         gfe, transition, hybrid, consumed, excluded, composite_problems = (
@@ -570,6 +595,11 @@ def discover_specialized(
             if claim.prior is not None
             for name in (claim.layout.likelihood, claim.prior)
         )
+        for prior, tree in trees.items():
+            layout = next(layouts[var] for var, _, _ in tree if var in layouts)
+            for var, parent, _ in tree:
+                layouts.setdefault(var, layout)
+                consumed.add(parent)
         mix, recurrence, precision, constraints, equalities, grouping_problems = (
             _remaining(topology, consumed)
         )
@@ -591,6 +621,7 @@ def discover_specialized(
         semiring=semiring,
         mean_field=mean_field,
         parameter_layouts=layouts,
+        parameter_trees=trees,
         parameters=parameters,
         gfe=gfe,
         transition_gfe=transition,

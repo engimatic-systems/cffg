@@ -8,6 +8,7 @@ import jax
 import jax.numpy as jnp
 
 from cffg.execution.parameters import recurrence_parameters
+from cffg.execution.composites import dirichlet_statistics
 from cffg import csp, efrules, gauss, hybrid_gfe, kernels, mixg, observed_mixture, recurrence
 from cffg.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.compiled import Arena
@@ -202,14 +203,15 @@ def ef_energy(arena, ef_eta, ef_obs, ef_mask, params, report=None):
 def add_dirichlet_terms(
     total: jax.Array, arena: Arena, messages: jax.Array, params: Parameters, report=None
 ) -> jax.Array:
-    for g in arena.dirichlet_groups:
-        inc = _disc_both(arena, messages, g.gather_both, g.cards)
+    for g, _, counts, beliefs, owner in dirichlet_statistics(arena, messages):
         packed_alpha = (
             messages[arena.message_indices(g.prior_scatter, g.param_size)]
             + messages[arena.message_indices(g.count_scatter, g.param_size)]
         )
         alpha = packed_alpha.reshape((len(g.members), *g.param_shape))
-        values = dirichlet_vmp_energy(g.type, inc, alpha, params[f"{g.name}:alpha0"], g.cards)
+        values = dirichlet_vmp_energy(
+            alpha, _parameters.dirichlet_prior(g, params), counts, beliefs, g.output_axis, owner
+        )
         total = total + sum_nodes(g, values, report, kind="dirichlet_region")
     return total
 

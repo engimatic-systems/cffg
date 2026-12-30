@@ -5,6 +5,7 @@ from cffg.goal_parameters import build_goal_parameter_plans
 
 from .composites import (
     lower_dirichlet,
+    lower_dirichlet_ties,
     lower_gfe,
     lower_hybrid_gfe,
     lower_transition_gfe,
@@ -86,14 +87,27 @@ def _ownership(
             )
         )
 
+    seen_priors = set()
     for draft in dirichlet:
         plan = draft.plan
+        absorbed, carriers = [], []
+        for member, prior in zip(plan.members, plan.priors, strict=True):
+            if prior in seen_priors:
+                continue
+            seen_priors.add(prior)
+            tree = claims.parameter_trees.get(prior)
+            if tree:
+                absorbed.extend(dict.fromkeys(parent for _, parent, _ in tree))
+                carriers.extend(var for var, _, _ in tree)
+            else:
+                absorbed.append(prior)
+                carriers.append(parameter_of[member])
         add(
             plan.name,
             plan.members,
-            plan.priors,
+            absorbed,
             owners=(plan.name,),
-            parameter_edges=tuple(parameter_of[m] for m in plan.members),
+            parameter_edges=carriers,
         )
     for draft in gfe:
         plan = draft.plan
@@ -186,6 +200,7 @@ def complete_specialized(
             claims.topology, claims.parameter_layouts
         ),
         dirichlet=dirichlet,
+        dirichlet_ties=tuple(lower_dirichlet_ties(claims, dirichlet)),
         gfe=gfe,
         gfe_goals=goals,
         transition_gfe=transition,

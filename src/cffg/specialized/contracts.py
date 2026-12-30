@@ -19,6 +19,7 @@ from cffg.compiled import (
     HybridGfePlan,
     MixGroupPlan,
     Mu3Plan,
+    ParameterPool,
     PrecGroupPlan,
     RecurrenceComponentPlan,
     RecurrencePlan,
@@ -93,6 +94,7 @@ class SpecializedClaims(ImmutableRecord):
     semiring: str
     mean_field: frozenset[str]
     parameter_layouts: Mapping[str, ParameterLayout]
+    parameter_trees: Mapping[str, tuple[tuple[str, str, str], ...]]
     parameters: tuple[ParameterClaim, ...]
     gfe: tuple[GfeClaim, ...]
     transition_gfe: tuple[TransitionGfeClaim, ...]
@@ -155,6 +157,7 @@ class SpecializedPlanDrafts(ImmutableRecord):
     excluded_edges: frozenset[str]
     initializer_fallbacks: Mapping[tuple[str, str], tuple[int, ...]]
     dirichlet: tuple[PlanDraft[DirichletGroupPlan], ...]
+    dirichlet_ties: tuple[ParameterPool, ...]
     gfe: tuple[PlanDraft[GfePlan], ...]
     gfe_goals: Mapping[str, tuple[str, ...]]
     transition_gfe: tuple[PlanDraft[GfeTmPlan], ...]

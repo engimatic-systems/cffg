@@ -301,11 +301,12 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
             failure = simultaneous_failure(failure, failures.delta(g, delta, "disc", discrete_dtype=messages.dtype))
             out = delta.outgoing
             new = _set_disc_rows(arena, new, g.scatter, g.cards, out)
-        for g in arena.dirichlet_groups:
-            inc2 = _disc_both(arena, messages, g.gather_both, g.cards)
+        parameter_rows = {}
+        for g, inc2, counts, _, _ in _composites.dirichlet_statistics(arena, messages):
             delta = _composites.execute_dirichlet(
-                g, inc2, _parameters.dirichlet_prior(g, params)
+                g, inc2, _parameters.dirichlet_prior(g, params), counts
             )
+            parameter_rows[g.name] = delta.outgoing
             failure = simultaneous_failure(failure, failures.delta(g, delta, "disc", discrete_dtype=messages.dtype))
             new = _set_disc_rows(
                 arena, new, g.scatter, g.cards, delta.outgoing.structural
@@ -474,6 +475,18 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
         # composites (their local solves are exact, but synchronous flooding
         # between them can limit-cycle — the outer face of Part II §4.5).
         new = damp_messages(messages, new, damp)
+        # Keep the prior fixed and damp one count coordinate per parameter tree.
+        for pool in arena.dirichlet_ties:
+            name, rows = pool.group_rows[0]
+            outgoing = parameter_rows[name]
+            width = pool.cardinality
+            prior = outgoing.prior[rows[0]].ravel()
+            proposal = outgoing.counts[rows[0]].ravel()
+            old = messages[arena.message_indices(pool.count_scatter[0], width)]
+            new = _set_disc_block(arena, new, pool.prior_scatter, width, prior)
+            new = _set_disc_block(
+                arena, new, pool.count_scatter, width, damp * old + (1.0 - damp) * proposal
+            )
         # Floor at NEG: exact log-zeros compound additively through chains
         # (NEG + NEG + ...), and unchecked they overflow to -inf and NaN once
         # δ-hardened controls make states truly impossible. exp(NEG) == 0

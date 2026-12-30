@@ -44,7 +44,7 @@ def fixed_point_error(tables, before, proposal):
     # Only concentration and count slots lack a categorical gauge. Include
     # every alias of a shared goal, ignoring reserved discard addresses.
     parameters = [(g, g.param_size) for g in arena.dirichlet_groups]
-    parameters.extend((p, p.cardinality) for p in arena.goal_parameter_plans)
+    parameters.extend((p, p.cardinality) for p in (*arena.goal_parameter_plans, *arena.dirichlet_ties))
     for plan, width in parameters:
         for slots in (plan.prior_scatter, plan.count_scatter):
             indices = arena.message_indices(slots, width)

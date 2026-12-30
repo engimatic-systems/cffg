@@ -25,12 +25,15 @@ def declared_parameters(requirement, packed):
 
 def parameter_priors(template, drafts, resolved):
     """Keep failed concentration claims and the combined orphan diagnostic."""
-    concentrations, goals, problems, consumed = {}, {}, [], set()
+    concentrations, goals, problems, checked = {}, {}, [], set()
     for claim in drafts.parameters:
         shape, prior_name = claim.layout.shape, claim.prior
         if claim.problem:
             problems.append(claim.problem)
             continue
+        if prior_name in checked:
+            continue
+        checked.add(prior_name)
         prior = template.factors[prior_name]
         alpha0 = resolved[prior.param_blobs["counts"]]
         if alpha0.shape != shape:
@@ -44,12 +47,10 @@ def parameter_priors(template, drafts, resolved):
                 f"Dirichlet prior {prior_name!r}: concentrations must be finite and > 0"
             )
             continue
-        likelihood = claim.layout.likelihood
-        concentrations[likelihood] = alpha0
-        consumed.update((likelihood, prior_name))
+        concentrations[prior_name] = alpha0
         if claim.is_goal:
-            goals[likelihood] = alpha0
-    orphan_priors = [name for name in drafts.prior_names if name not in consumed]
+            goals[claim.layout.likelihood] = alpha0
+    orphan_priors = [name for name in drafts.prior_names if name not in concentrations]
     if orphan_priors:
         problems.append(
             "dirichlet factors are parameter priors and must face a supported "
@@ -61,7 +62,7 @@ def parameter_priors(template, drafts, resolved):
 def pack_dirichlet(draft, concentrations):
     return {
         draft.arrays.destinations[0].name: np.stack(
-            [concentrations[member] for member in draft.plan.members]
+            [concentrations[prior] for prior in dict.fromkeys(draft.plan.priors)]
         )
     }
 
