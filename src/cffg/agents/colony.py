@@ -20,6 +20,7 @@ import numpy as np
 
 from cffg.vm import run_results
 from cffg.vm.bundle import LoadedBundle, load_bundle, save_bundle
+from cffg.compiler.capacity import reservation
 from cffg.compiler.compile import _CompilationPlan, _IntervalCompilationPlan, _prepare_compilation
 from cffg.compiler.plate_lowering import PlateInputs
 from cffg.core.ir import Template
@@ -101,13 +102,13 @@ class _SpawnStructure:
     expanded: Template | PlateInputs
     plan: _CompilationPlan | _IntervalCompilationPlan
     resolved: ResolvedCompileData | IntervalForest
-    x64: bool
+    execution: tuple
 
-    def matches(self, declarations, providers):
+    def matches(self, declarations, providers, execution):
         return (
             len(self.providers) == len(providers)
             and all(a == b and x is y for (a, x), (b, y) in zip(self.providers, providers))
-            and self.x64 == jax.config.x64_enabled
+            and self.execution == execution
             and declarations == self.declarations
         )
 
@@ -177,10 +178,11 @@ class Colony:
         """Spawn a member, preparing its fixed μ3 particles from its explicit key."""
         fingerprint = structure_hash(template)
         declarations, providers = _declarations(template), _providers()
+        execution = (jax.config.x64_enabled, self.schedule, self.cut_observed_data, reservation(self.reserve))
         bucket = self._spawn_structures.get(fingerprint, ())
         matching = [
             entry for entry in bucket
-            if entry.key in self.engines and entry.matches(declarations, providers)
+            if entry.key in self.engines and entry.matches(declarations, providers, execution)
         ]
         cached = matching[0] if matching else None
         new = None
@@ -192,7 +194,7 @@ class Colony:
             key = fingerprint if not bucket else f"{fingerprint}:{len(bucket)}"
             new = _SpawnStructure(
                 key, deepcopy(declarations), providers, deepcopy(expanded),
-                plan, data, jax.config.x64_enabled,
+                plan, data, execution,
             )
             engine = Engine(arena, schedule=self.schedule, cut_observed_data=self.cut_observed_data)
         else:
@@ -205,7 +207,7 @@ class Colony:
                 # Learning schemas are part of the executable even when a
                 # custom packer admits another valid numeric source shape.
                 key = f"{fingerprint}:{len(bucket)}"
-                new = replace(cached, key=key, resolved=data, x64=jax.config.x64_enabled)
+                new = replace(cached, key=key, resolved=data)
                 engine = Engine(cached.plan.assemble(data, reserve=self.reserve), schedule=self.schedule, cut_observed_data=self.cut_observed_data)
             else:
                 key, engine = compatible.key, self.engines[compatible.key]
