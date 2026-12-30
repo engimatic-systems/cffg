@@ -297,6 +297,54 @@ of a discretized action density may have a different magnitude.
 `tests/test_switched_affine.py` and `tests/test_switched_control.py` check
 these identities against conditional integration, a grid, and restart.
 
+### D03.9 Joint transition and regression credit
+
+Let $\alpha_{ji}$ be the pre-reading concentration for destination $j$
+given source $i$, $N_i=\sum_j\alpha_{ji}$ and $T_{ji}=\alpha_{ji}/N_i$.
+For one transition, integrating over its Dirichlet column gives $T_{ji}$.
+The ordinary variational factor consumes $E[\log T_{ji}]$. These generally
+give different weights even in the absence of evidence.
+
+For each possible pair, clamp its source and replace that conditional
+column by a point at $j$. The resulting score $F_{ji}$ excludes the prior
+cost of that pair. The forecast and filtered responsibilities are
+
+$$
+Z=\sum_{ji} q_i T_{ji}\exp(-F_{ji}),\qquad
+J_{ji}=q_i T_{ji}\exp(-F_{ji})/Z.
+$$
+
+Record $-\log Z$ before updating any parameter. It is a predictive log
+loss when the conditional scores are exact negative log likelihoods.
+The same approximation as the branch solves applies otherwise. Merge
+only after conditioning. If $z=[x',x,u,1]^\top$, the increment of the
+augmented MNIW moment matrix for $j$ is
+$\sum_i J_{ji} E[zz^\top\mid i,j,y,u]$. The applied input
+is constant in that expectation. The incremental sample mass is
+$\sum_i J_{ji}$. Centered updates realize these identities without
+subtracting two large uncentered moments.
+
+With $h_i=\sum_j J_{ji}$ the conditional score on column logits is
+$J_{:i}-h_i T_{:i}$. Withhold the transition count on a zero score,
+including a deterministic column or evidence about the source alone.
+Withhold both updates on a missing reading. For an informative stationary
+column, adding $J_{:i}$ to $\alpha_{:i}$ is a fractional projection.
+The exact posterior is a mixture of the unchanged column (weight
+$1-h_i$) and single-count posteriors (weights $J_{ji}$). Its mean and
+the projected mean are respectively
+
+$$
+T_{:i}+\frac{J_{:i}-h_iT_{:i}}{N_i+1},\qquad
+T_{:i}+\frac{J_{:i}-h_iT_{:i}}{N_i+h_i}.
+$$
+
+This discrepancy is separate from merging Gaussian histories. Future cues
+can change path responsibilities and conditional moments. Immediate
+learning freezes both, delayed reweighting revises only responsibilities,
+and smoothing revises both. `tests/test_regime_learning.py` checks the three
+targets against complete trajectory conditioning with the same sequence of
+pre-reading parameters, and isolates early merging with a frozen plant.
+
 ## Scope & Executable Anchors
 
 - **Mixture Collapse & Rank Guards:** `tests/test_mixg.py` (quadrature moments/energy, backward weight-trap regression, entropy correction sign), `tests/test_mixture_collapse.py` (multidimensional collapse, overflow, zero-support masking), `tests/test_mixture_evidence.py` (anchored relative evidence, nullspace linear terms, indefinite $\Lambda_o$, improper-input Jacobians), `tests/test_mixture_rank.py` (equilibrated subspace rank in `float32`/`float64`), `tests/test_switching_kf.py` (exact path enumeration & IMM smoother parity).

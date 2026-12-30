@@ -1,7 +1,7 @@
 ---
 id: cwp-f4cu
-status: open
-deps: [cwp-sn63, cff-0a1g]
+status: in_progress
+deps: [cwp-sn63, cff-0a1g, cw-aqlj]
 links: [cap-a5vd]
 created: 2026-12-23T20:54:11Z
 type: feature
@@ -50,3 +50,15 @@ learner owner.
   flooding/scheduled on oracle and single/vmap where supported.
 - Use current one-per-regime carry first. Check compatibility with cap-a5vd if
   promoted.
+
+## Notes
+
+**2026-12-30T16:32:08Z**
+
+Pre-code design check — Extend the existing RegimeSpec filter transition with one dedicated matrix_cat Dirichlet LearnableSpec. Keep the single-reader, control and prior collision checks and remove public writes to this owned member. Condition each branch privately at its resolved address after ordinary Learnables.write. One pre-event normalized forecast feeds evidence, the joint and both staged owners. Share D16's informative-column test, preserve one Gaussian per destination and reuse the ordinary RollingAgent locked-feedback checkpoint without a second learner, IR, arena or smoother.
+
+Change paths — Learnable or checkpoint feature and Derived component coordinate. Host rolling orchestration, JAX device log normalization for learned transitions and the same underlying Gaussian rules. Preserve frozen legacy carry and ordinary versus MU3 separation. No new flood/scheduled, single/vmap rule or solver, so compare those paths where supported. Check exact zeros, absent or uninformative evidence, invalid bindings, f32 tail revival and f64 path enumeration, 100× ticks, pending restart and failed sibling rollback.
+
+**2026-12-30T16:32:08Z**
+
+Independent probes — where to bind and which oracle distinguishes the update? Core dynamic inputs and compiler addresses permit a dedicated transition without exposing it to set_params. D16 §§4,6 stage normalized predictive columns, while Learnables.write uses expected log potential. NumPy enumeration of the two-regime fixture found joint-versus-product gap 0.19462, and eight ambiguous ticks followed by a cue gave immediate mass 4 vs pending 7.99979 on the first component. Compare augmented MNIW second moments with a full Gaussian trajectory conditional. High confidence in source audit and scalar witnesses. Production dtype and restart still require tests.

@@ -238,6 +238,25 @@ def _regime_parameters(t, spec, prior):
     return dynamic
 
 
+def regime_transition_owner(t: Template) -> str | None:
+    """A runtime-conditioned column may belong to exactly one filter learner."""
+    spec = t.agent
+    if not isinstance(spec, GaussianFilterSpec) or not isinstance(spec.regime, RegimeSpec):
+        return None
+    name = spec.regime.transition
+    factor = t.factors.get(name) if isinstance(name, str) else None
+    if factor is None or factor.type != "matrix_cat":
+        return None
+    blob = factor.param_blobs.get("matrix")
+    owners = [n for n, plan in t.learnables.items() if blob in plan.blobs]
+    if len(owners) == 1:
+        owner = t.learnables[owners[0]]
+        if (owner.family == "dirichlet" and owner.blobs == (blob,)
+                and owner.sources in (None, (name,))):
+            return owners[0]
+    return None
+
+
 def validate_window(t: Template, spec) -> list[str]:
     from cffg.core.ir import PortRole
 
@@ -347,7 +366,9 @@ def validate_window(t: Template, spec) -> list[str]:
         errors.append("Gaussian agent effective offset and boundary prior need dedicated blobs")
     if isinstance(spec, GaussianFilterSpec) and spec.control_matrix in dynamic:
         errors.append("control matrix must be independent of dynamic boundary and offset blobs")
-    if any(set(dynamic).intersection(spec.blobs) for spec in t.learnables.values()):
+    transition_owner = regime_transition_owner(t)
+    if any(set(dynamic).intersection(owner.blobs) for name, owner in t.learnables.items()
+           if name != transition_owner):
         errors.append("Gaussian agent runtime inputs overlap a learnable")
     return errors
 

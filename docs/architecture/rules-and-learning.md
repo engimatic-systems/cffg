@@ -223,6 +223,25 @@ updates once per observed tick. `JOINT` merges histories ending in regime $j$ vi
 total-covariance IMM, whereas `MEAN_FIELD` collapses all regime conditionals to global
 moments (persisted with log weights and pending proposals in v5 checkpoints).
 
+A filter may declare a dedicated Dirichlet learnable for that `matrix_cat`
+matrix with that transition as its sole source. The compiled member rejects
+external `set_params` writes. Use `change_hazard=0` to declare stationary
+structural zeros with matching zero concentrations. The [joint event](../derivations/D03-gaussian-mixtures.md#d039-joint-transition-and-regression-credit)
+uses the normalized predicted column, holds its pre-reading score fixed,
+and stages the informative counts and centered plant statistics on one
+learner copy. Both must succeed before the carried state advances.
+A retry after a failed solve or fold must use the same applied feedback.
+A missing reading advances the boundary without adding either statistic.
+
+Learned transitions normalize path log weights on device and persist them in
+the execution dtype (float32 or float64). Frozen transitions retain host
+float64 weights for checkpoint compatibility. Finite log weights retain
+support even when exponentiation underflows. Mixture moments, centered accumulation and
+Dirichlet counts use host float64. Component MNIW means and dense precision
+and scale arrays keep their stored dtype when narrowing preserves the
+update. Square-root precision updates retain working precision. Gaussian
+boundary moments use the execution dtype.
+
 For a `gaussian_switched_affine` planner, the declared regime selects both
 the boundary mixture and the gain through equality. The agent conditions the
 existing BP solve once per live regime before averaging command means with

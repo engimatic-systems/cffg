@@ -1,10 +1,16 @@
 """Conditioned Gaussian filtering with an explicit finite regime boundary."""
 
 from dataclasses import dataclass, replace
+
+import jax
+import jax.numpy as jnp
 import numpy as np
 from scipy.special import logsumexp
 
 from cffg.core import BoundaryFactorization
+from cffg.core.gaussian_agent import regime_transition_owner
+from cffg.kernels.changing_learning import check_count_representation, informative_counts
+from cffg.kernels.ef import NEG
 from cffg.kernels.families import FAMILIES
 
 
@@ -26,7 +32,10 @@ class RegimeBelief:
         return np.exp(self.log_weights)
 
     def moments(self):
-        return _mix(self.probabilities, self.means, self.covariances, self.means.dtype)
+        # A probability can underflow in the window dtype while its weighted
+        # contribution to a large second moment is still representable.
+        weights = np.exp(self.log_weights.astype(float))
+        return _mix(weights, self.means, self.covariances, self.means.dtype)
 
     def copy(self):
         return RegimeBelief(self.log_weights.copy(), self.means.copy(), self.covariances.copy())
@@ -42,6 +51,22 @@ def _log_mass(value):
 
 def _read(bundle, factor, role):
     return np.asarray(bundle.arrays[bundle.template.factors[factor].param_blobs[role]])
+
+
+def _pair_posterior(log_weights, log_transition, costs):
+    """One frozen forecast, with [destination, source] axes and +inf for absent paths."""
+    reduce = logsumexp if isinstance(costs, np.ndarray) else jax.scipy.special.logsumexp
+    shift = costs.min()
+    joint = log_weights[None, :] + log_transition - (costs - shift)
+    # Center twice. A rare source may have the best likelihood but negligible mass.
+    peak = joint.max()
+    joint = joint - peak
+    rows = reduce(joint, axis=1)
+    total = reduce(rows)
+    return joint - total, rows - total, shift - (peak + total)
+
+
+_device_posterior = jax.jit(_pair_posterior)
 
 
 class RegimeFilter:
@@ -63,9 +88,14 @@ class RegimeFilter:
         self.switched = any(factor.type == "gaussian_switched_affine"
                             for factor in plan.template.factors.values())
         families = ("mniw", "sqrt_mniw", "component_mniw", "component_sqrt_mniw")
-        if any(owner.family not in families for owner in agent.learnables.plans.values()):
-            raise ValueError("regime-weighted learning requires centered MNIW owners")
-        log_weights = _log_mass(probabilities)
+        self.owner = regime_transition_owner(filt.template)
+        if any(plan.family not in families for name, plan in agent.learnables.plans.items()
+               if name != self.owner):
+            raise ValueError("regime-weighted learning requires centered MNIW or the regime transition")
+        # Frozen-transition checkpoints store host double weights, even for f32 windows.
+        self.log_dtype = self.dtype if self.owner is not None else np.dtype(float)
+        self._kernel(agent.learnables)
+        log_weights = _log_mass(probabilities).astype(self.log_dtype)
         self.initial = self.project(RegimeBelief(
             log_weights - logsumexp(log_weights),
             _read(plan, agent._p.prior, "mean").astype(self.dtype),
@@ -73,6 +103,17 @@ class RegimeFilter:
         ))
         self.validate(self.initial)
         self.current = self.initial
+
+    def _kernel(self, learner):
+        if self.owner is None:
+            return self.transition
+        # The predictive probability of a single draw integrates the Dirichlet.
+        # Conditional graphs below have unit transition mass, so E log T is absent.
+        alpha = learner.predicted_transition_counts(self.owner)
+        if not np.array_equal(alpha > 0, self.transition > 0):
+            raise ValueError("regime transition concentrations must preserve serialized support")
+        check_count_representation(self.owner, alpha, self.transition > 0, 0)
+        return alpha / alpha.sum(axis=0)
 
     def project(self, belief):
         if not self.factored:
@@ -84,8 +125,8 @@ class RegimeFilter:
     def validate(self, belief):
         from cffg.agents.gaussian_agent import _moments
         logs, means, covs = belief.log_weights, belief.means, belief.covariances
-        if (logs.shape != (self.k,) or logs.dtype != np.float64 or not np.isfinite(logsumexp(logs))
-                or abs(logsumexp(logs)) > 64 * self.k * np.finfo(float).eps
+        if (logs.shape != (self.k,) or logs.dtype != self.log_dtype or not np.isfinite(logsumexp(logs))
+                or abs(logsumexp(logs)) > 64 * self.k * np.finfo(self.log_dtype).eps
                 or means.shape != (self.k, self.dim) or covs.shape != (self.k, self.dim, self.dim)):
             raise ValueError("invalid hidden regime state")
         for m, c in zip(means, covs):
@@ -103,15 +144,13 @@ class RegimeFilter:
             raise ValueError("checkpoint marginal does not match the regime mixture")
         return belief
 
-    def plan_updates(self, spec, *, conditioned=False):
-        q = self.current
-        priors = {spec.prior: {"mean": q.means, "cov": q.covariances}}
-        if conditioned:
-            return priors
-        probabilities = q.probabilities
-        if np.any(np.isfinite(q.log_weights) & (probabilities == 0)):
-            raise ValueError("regime mass underflow would change planning support")
-        return {**priors, spec.regime.prior: {"statistic": probabilities}}
+    def plan_logs(self):
+        logs = self.current.log_weights
+        with np.errstate(over="ignore"):
+            values = logs.astype(self.dtype)
+        if np.any(np.isfinite(logs) & (~np.isfinite(values) | (values == NEG))):
+            raise ValueError("regime log weights lose planning support")
+        return np.where(np.isfinite(logs), values, NEG)
 
     def propose(self, agent, data):
         """Retain each live gain until its own goal and action bounds have been scored."""
@@ -135,55 +174,75 @@ class RegimeFilter:
         """Integrate out each conditional graph and pool one weighted learning event."""
         spec = agent._f
         previous = self.current
-        log_prior = _log_mass(self.transition) + previous.log_weights[None, :]
+        kernel = self._kernel(agent.learnables)
         identity = np.eye(self.k, dtype=self.dtype)
-        log_joint = np.full_like(log_prior, -np.inf)
+        costs = np.full(kernel.shape, np.inf, dtype=self.log_dtype)
+        live = (kernel > 0) & np.isfinite(previous.log_weights)[None, :]
         branches = []
-        for j, i in zip(*np.where(np.isfinite(log_prior))):
+        for j, i in zip(*np.where(live)):
             # A conditional graph has unit mass on the chosen transition.
             # Its original prior mass occurs exactly once in the outer sum.
-            conditional = self.transition.copy()
+            conditional = kernel.copy()
             conditional[:, i] = identity[j]
             result = agent._run(agent.filter, spec, data, {
                 **updates, spec.prior: {"mean": previous.means[i], "cov": previous.covariances[i]},
                 spec.regime.prior: {"statistic": identity[i]},
-                spec.regime.transition: {"matrix": conditional},
-            })
+            }, conditional=conditional)
             energy = float(result.free_energies[-1])
             if not np.isfinite(energy):
                 raise ValueError("non-finite conditional free energy")
-            log_joint[j, i] = log_prior[j, i] - energy
+            costs[j, i] = energy
             moments = agent.filter.gaussian_marginal(result.state, spec.posterior)
             branches.append((j, i, result, moments))
-        # Center before normalizing so a large common energy never erases
-        # the log normalizer of equally likely supported paths.
-        shift = np.max(log_joint)
-        log_joint -= shift
-        normalizer = logsumexp(log_joint)
-        logs = logsumexp(log_joint, axis=1)
+        normalize = _pair_posterior if self.owner is None else _device_posterior
+        joint, logs, evidence = map(np.asarray, normalize(
+            previous.log_weights, _log_mass(kernel).astype(self.log_dtype), costs
+        ))
+        if not np.isfinite(evidence) or not np.isfinite(joint[live]).all():
+            raise ValueError("conditional regime evidence loses finite support")
         means, covs = previous.means.copy(), previous.covariances.copy()
         for j in np.flatnonzero(np.isfinite(logs)):
             rows = [(i, pair) for dest, i, _, pair in branches if dest == j]
-            weights = np.exp(log_joint[j, [i for i, _ in rows]] - logs[j])
+            local = joint[j, [i for i, _ in rows]].astype(float)
+            weights = np.exp(local - logsumexp(local))
             m, c = zip(*(pair for _, pair in rows))
             means[j], covs[j] = _mix(weights, np.stack(m), np.stack(c), self.dtype)
-        belief = self.validate(self.project(RegimeBelief(logs - logsumexp(logs), means, covs)))
+        belief = self.validate(self.project(RegimeBelief(logs, means, covs)))
         learner = agent.learnables
         if learn and learner.plans:
-            learner = learner.copy()
-            weighted = [(np.exp(log_joint[j, i] - normalizer),
-                         agent.filter.gaussian_node_stats(result.state, centered=True))
+            learner = self._stage(agent, branches, joint, kernel, excluded)
+        return belief, learner, float(evidence)
+
+    def _stage(self, agent, branches, joint, kernel, excluded):
+        """Fold a single event after every supported conditional has succeeded."""
+        learner = agent.learnables.copy()
+        skip = set(excluded).union(learner.exclude_sources)
+        mass = np.exp(joint.astype(float))
+        weighted = []
+        if learner.plans.keys() - {self.owner}:
+            weighted = [(mass[j, i], agent.filter.gaussian_node_stats(result.state, centered=True))
                         for j, i, result, _ in branches]
-            for name, plan in learner.plans.items():
-                family = FAMILIES[plan.family]
-                records = []
-                for source in plan.sources:
-                    if source in excluded or source in learner.exclude_sources:
-                        continue
-                    for weight, stats in weighted:
-                        record = family.stats(plan.ftype, stats[source])
-                        record["weight"] = weight * record["weight"]
-                        records.append(record)
-                if records:
-                    learner.params[name] = learner._fold(plan, family.pool(records))
-        return belief, learner, -float(normalizer + shift)
+        for name, plan in learner.plans.items():
+            if name == self.owner:
+                source, = plan.sources
+                if source not in skip:
+                    counts = informative_counts(mass, kernel, np.finfo(self.log_dtype).eps)
+                    if counts.any():
+                        learner.params[name] = learner._fold(plan, {"n": counts})
+                continue
+            family = FAMILIES[plan.family]
+            records = []
+            for source in plan.sources:
+                if source in skip:
+                    continue
+                for weight, stats in weighted:
+                    record = family.stats(plan.ftype, stats[source])
+                    record["weight"] = weight * record["weight"]
+                    records.append(record)
+            if records:
+                learner.params[name] = learner._fold(plan, family.pool(records))
+        if self.owner is not None:
+            # Both updated owners must still be deployable before either commits.
+            learner.write(agent.filter, agent.filter.init_state().params)
+            self._kernel(learner)
+        return learner

@@ -68,6 +68,14 @@ def initial_count_errors(arena):
     return tuple(errors)
 
 
+def informative_counts(joint, kernel, eps):
+    """Test each destination|source score before pooling realized transitions."""
+    mass = joint.sum(axis=-2, keepdims=True)
+    # Ignore arithmetic drift in a predicted column, even for a rare source.
+    changed = np.any(np.abs(joint - kernel * mass) > 64 * eps * mass, axis=-2, keepdims=True)
+    return np.where(changed, joint, 0.)
+
+
 def projected(plan, initial, committed, counts):
     """Pool one physical event before applying its hazard to each column."""
     from cffg.kernels.transition_change import host_columns
