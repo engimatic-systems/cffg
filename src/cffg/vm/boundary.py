@@ -7,6 +7,7 @@ import numpy as np
 
 from cffg.core.clock import ClockSpec, _digest, _value
 from cffg.kernels.neural_artifacts import array_digest
+from cffg.vm.readouts.discrete import missing_category
 from cffg.vm.runtime_types import FailureDiagnostic, RunStatus, TickResult
 
 
@@ -107,10 +108,7 @@ def _data(engine, state):
         if port != action:
             start = rows.start
             row = messages[start:rows.stop]
-            if len(row) == 1:
-                values[port] = "unknown"
-            else:
-                values[port] = None if clamped[start] or np.all(row == row[0]) else int(np.argmax(row))
+            values[port] = None if clamped[start] or missing_category(row) else int(np.argmax(row))
     for port, rows in engine._state_lifecycle.gaussian_segments.items():
         if port != action:
             i = arena.gauss_data[port][0]

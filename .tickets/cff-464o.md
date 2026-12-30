@@ -1,6 +1,6 @@
 ---
 id: cff-464o
-status: closed
+status: in_progress
 deps: [cff-zndo, cff-94mg, cap-ttwq, cff-sq28, cpr-k1ou]
 links: [cwp-e76h]
 created: 2026-12-15T06:04:11Z
@@ -74,3 +74,7 @@ Runtime numerical or status invariant and Learnable or checkpoint feature. Engin
 Validation — `uv run python tools/dashboard.py --run-suite` passed with 4,228 passed, 3 skipped in 374.5 s. The focused slow checks exercised 10,000 two-rate ticks per dtype with mid-period reset and restart, v1 functional migration, and failed sibling replay. Focused same-tick, race, ties, goal progress and failed diagnostic checks passed. Docs, hygiene, dependency cycles and whitespace checked.
 
 The guard is opt-in. Older receipts cannot establish past evidence counts. Structural migration and policy for delayed workers remain separate.
+
+**2026-12-30T13:35:38Z**
+
+Review check — a one-category sensor lost its observed/missing mask despite the external slot retaining signed zero. An Engine.run_tick probe returned mask None on both bound zero and absent readings at both precisions. Reuse the sensing readout predicate across EIG and boundary evidence, and verify the mask and cutoff when a reading clears. Same execution surfaces as the original check.

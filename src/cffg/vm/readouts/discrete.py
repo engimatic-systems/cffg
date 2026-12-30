@@ -24,6 +24,15 @@ def _card(edge):
     return 0 if edge.dim or edge.ef or edge.param_shape else edge.card
 
 
+def missing_category(message):
+    """Read a DATA segment, preserving the sign of zero for one-category ports."""
+    if len(message) == 1:
+        return message[0] == 0 and np.signbit(message[0])
+    # Damping can shift a uniform boundary by a common rounding offset.
+    return (np.isfinite(message[0]) and message[0] != message.dtype.type(NEG)
+            and np.all(message == message[0]))
+
+
 def marginals(view: DiscreteView, state: State, edges: EdgeSelection = None) -> dict[str, np.ndarray]:
     selected = selected_edges(view, edges, "categorical", _card)
     if not selected:

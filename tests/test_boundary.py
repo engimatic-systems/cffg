@@ -277,3 +277,25 @@ def test_tied_control_exposes_each_maximizer_without_an_extra_draw():
     receipt = engine.boundary(tick)
     assert receipt.action_ties == ((command, (0, 1)),)
     assert dict(receipt.command) == tick.commands == {command: 0}
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_singleton_receipt_tracks_disappearance_and_reappearance(x64):
+    from test_sensing_information import add_channel, make_engine, prior_model
+    from cffg.core import PortRole
+
+    with jax.enable_x64(x64):
+        template, arrays = prior_model([.4, .6])
+        add_channel(template, arrays, "sole", "query", np.ones((1, 2)), port_role=PortRole.DATA)
+        engine = make_engine(template, arrays, np.float64 if x64 else np.float32)
+        cursor, state = TickCursor(), engine.init_state()
+        previous = None
+        for value in (None, 0, None):
+            state = engine.bind_data(state, {"sole": value})
+            step = engine.run_tick(state, cursor, 8)
+            facts = engine.boundary(step)
+            assert dict(facts.evidence.mask)["sole"] is (value is not None)
+            assert dict(facts.evidence.counts)["sole"] == int(value is not None)
+            assert facts.cutoff != previous
+            previous = facts.cutoff
+            state, cursor = step.state, step.cursor
