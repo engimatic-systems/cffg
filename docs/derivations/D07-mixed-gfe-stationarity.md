@@ -123,6 +123,16 @@ Because $\nabla \phi = J_f^\top f = 0$ admits non-roots $f \in \ker(J_f^\top) \s
 
 ## Scope & Executable Anchors
 
+Before freezing a chart, a structural support change spends a categorical
+restart. On a stable face a Gaussian edge can still have an improper
+reference while forward information travels from a distant prior. Discovery
+allows a separate propagation per directed Gaussian slot, including the
+forest reconstructed for each map. This suffices for a simple path and
+bounds work on loops. It never certifies a root. These calls count in
+`outer_map_evaluations`, outside the fixed-chart trust iterations. Exhaustion
+without a finite ledger reports divergence. Adaptive sites keep their
+separate, budgeted startup.
+
 - **Runtime Execution Details (`src/cffg/vm/outer.py`):** `Engine.run` selects `OuterTrustRegionStrategy` automatically on GFE graphs (rejecting `damp != 0` unless `outer_solver="picard"` is requested explicitly). Non-$\mu_3$ plans may run up to $128$ half-damped Picard warm-start steps (at most half the caller's budget), accepting a candidate *only* if it passes the full undamped residual, derivative-finiteness, and ledger certificate. Fixed-particle $\mu_3$ moments alternate as exact outer blocks between trust solves; multiple hard-$\delta$ constraints freeze sequentially; safeguarded Anderson/Picard shadow candidates enter solely under Cauchy/actual-reduction checks; and compiled Steihaug/JVP/VJP kernels batch cleanly under `vmap` keyed by `(support, dtype, chart_metric, phase)`.
 - **Executable Tests (`tests/test_outer_gfe_formalism.py`, `tests/test_outer_failures.py`):**
   - `test_packed_outer_residual_is_gauge_invariant_at_checked_fixed_points` verifies gauge invariance and $R = 0$ at analytical T-maze and [D01](D01-dynamics-curiosity.md) roots.
