@@ -48,7 +48,6 @@ from operator import index
 from typing import Callable
 
 import jax
-import jax.numpy as jnp
 import numpy as np
 
 from cffg.agents._rolling import GoalCounts, RollingLifecycle, RollingDecision, _Pending, _synchronized
@@ -70,6 +69,7 @@ from cffg.core.serialize import legacy_learning_structure_hash, structure_hash
 from cffg.core.validate import validate
 from cffg.vm.engine import Engine, InferenceError, RunResult, RunStatus, State, _replace
 from cffg.vm.learn import Learnables
+from cffg.vm.params import with_log_priors
 
 
 Builder = Callable[..., tuple]  # build_rollout-style: (past, steps) -> (Template, arrays)
@@ -453,18 +453,8 @@ class _CategoricalWindows(_CategoricalPolicy):
         bindings = (
             self._plan_bindings if engine is self.plan else self._filter_bindings
         )
-        # Boundary prior slots are written LAST and win over learnable writes:
-        # within an episode they carry the current filtered beliefs. An
-        # episode learnable only re-anchors its declared binding at reset.
-        for name, binding in bindings.items():
-            address = engine.arena.member_of[binding.prior].parameter("statistic")
-            # Exact-zero entries stay semantically zero (NEG, the engine's
-            # finite log-zero) rather than passing through log(0).
-            log_belief = _log_of(np.asarray(self.beliefs[name]))
-            params[address.key] = params[address.key].at[address.index].set(
-                jnp.asarray(log_belief)
-            )
-        st = _replace(st, params=params)
+        priors = {b.prior: _log_of(np.asarray(self.beliefs[k])) for k, b in bindings.items()}
+        st = _replace(st, params=with_log_priors(engine, params, priors))
         if engine is self.plan and self.goal_priors:
             st = engine.with_goal_priors(st, self.goal_priors)
         return st

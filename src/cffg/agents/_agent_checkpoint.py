@@ -8,7 +8,6 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import jax.numpy as jnp
 import numpy as np
 
 from cffg.agents import _boundary
@@ -26,6 +25,7 @@ from cffg.kernels.neural_artifacts import array_digest, write_snapshot
 from cffg.core.ir import AgentSpec, Template
 from cffg.vm.engine import _replace
 from cffg.vm.learn import Learnables
+from cffg.vm.params import with_log_priors
 from cffg.vm.ticks import resume_learning
 from cffg.vm.learning_checkpoint import CHECKPOINT_MANIFEST_KEY
 from cffg.kernels.learning_schema import PERSISTENT_MANIFEST_KEY
@@ -831,12 +831,8 @@ def _planning_inputs(
 ):
     state = agent.plan.init_state()
     params = learnables.write(agent.plan, dict(state.params))
-    for name, binding in agent._plan_bindings.items():
-        address = agent.plan.arena.member_of[binding.prior].parameter("statistic")
-        params[address.key] = params[address.key].at[address.index].set(
-            jnp.asarray(_log_of(beliefs[name]))
-        )
-    state = _replace(state, params=params)
+    priors = {b.prior: _log_of(beliefs[k]) for k, b in agent._plan_bindings.items()}
+    state = _replace(state, params=with_log_priors(agent.plan, params, priors))
     return agent.plan.with_goal_priors(state, goals) if goals else state
 
 
