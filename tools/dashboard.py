@@ -163,7 +163,7 @@ EPIC_FILES = {
         "test_ticket_dashboard.py",
     ],
     "M7 · Hierarchies": [
-        "test_hierarchy.py",
+        "test_hierarchy.py", "test_delayed_credit.py",
         "test_hierarchy_checkpoint.py",
         "test_contingent_policy.py",
         "test_contingent_search.py",

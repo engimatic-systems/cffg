@@ -167,7 +167,7 @@ horizon and how the final interval is cut.
 | Clock phase · `cap-ttwq` | `Rate.due`, `TickResult.phases`, `period_complete` | Sensing, inference, learning and renewal are independent. `ScheduleProgram` orders messages within solves. |
 | Held action · `cap-t93p`, `cff-7i74` | `RollingAgent.observe` | A held command can span several feedback commits. A goal's `enter_and_hold` concerns satisfaction. |
 | Decision horizon · `cap-t93p` | `build_rollout(steps=…, past=…)`, `ContingentSearch.depth` | Convert path lengths to elapsed units before comparing durations. |
-| Delayed credit · `cap-fffn`, `cwp-9w2u` | `RollingAgent.observe`, `Hierarchy.finish_episode` | Separate binding the reading, revising past uncertainty and finalizing owned learning. An episode boundary alone says little about receipt. |
+| Delayed credit · `cap-fffn`, `cwp-9w2u` | `Hierarchy.parent_statistics`, [D16](../derivations/D16-two-timescale-filtering.md#4-bounded-conditional-statistics) | A rollover forecasts a transition. A later cue may revise the joint before a declared cutoff. A learner commits an earned statistic once. |
 | Inferred end · `cwp-7sud`, `cwp-wgcm` | Compare `HierarchyResult.period_complete` and `RollingAgent.close_episode()` | Neither is a posterior over a segment boundary. There is no current generic segmentation call. |
 | Next due time · `cwp-xbdp`, `cwp-la1v` | `Hierarchy.preview` versus `Hierarchy.step` | A preview predicts a boundary. Only an accepted update can change future due times. Loading a region in `cwp-1kt5` creates no tick. |
 
