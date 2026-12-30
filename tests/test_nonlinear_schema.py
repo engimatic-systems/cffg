@@ -7,15 +7,15 @@ import numpy as np
 import pytest
 from nonlinear_fixture import model
 
-from cffg.bundle import BundleError, load_bundle, save_bundle
+from cffg.vm.bundle import BundleError, load_bundle, save_bundle
 from cffg.compiler import CompileError, compile_template
 from cffg.core import BlobRef, FunctionSpec, validate
 from cffg.core.compose import merge, scoped
 from cffg.core.edits import AddFactor, action_from_dict, action_to_dict
 from cffg.core.serialize import from_json, structure_hash, to_json
-from cffg.engine import Engine
-from cffg.estimate import estimate
-from cffg.mean_functions import (
+from cffg.vm.engine import Engine
+from cffg.vm.estimate import estimate
+from cffg.kernels.mean_functions import (
     MEAN_IMPLEMENTATIONS, MeanVersionError, MissingMeanImplementationError,
 )
 
@@ -107,11 +107,12 @@ def test_persistent_storage_accounts_for_every_array():
 
 
 def test_configured_shape_file_initializer_and_named_writes(tmp_path):
-    from cffg import inits, set_params
-    from cffg.compiler import _blob_shape
+    from cffg.compiler import inits
+    from cffg import set_params
+    from cffg.compiler.resolution.sources import blob_shape
 
     template, arrays = model(affine=True)
-    assert _blob_shape(template, "theta") == (2,)
+    assert blob_shape(template, "theta") == (2,)
     template.blobs["theta"] = BlobRef("theta", "theta.npy", inits.spec("zeros"))
     other_arrays = {k: v for k, v in arrays.items() if k != "theta"}
     initialized = compile_template(template, arrays=other_arrays)

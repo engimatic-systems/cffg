@@ -6,7 +6,7 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import conj
+from cffg.kernels import conj
 from cffg.compiler import CompileError, compile_template
 from cffg.core import (
     BlobRef,
@@ -17,8 +17,8 @@ from cffg.core import (
     Template,
     VariableSpec,
 )
-from cffg.engine import Engine, InferenceError, RunStatus, _replace
-from cffg.learn import Learnables
+from cffg.vm.engine import Engine, InferenceError, RunStatus, _replace
+from cffg.vm.learn import Learnables
 from cffg.core.serialize import from_json, structure_hash, to_dict, to_json
 
 
@@ -599,7 +599,7 @@ def test_observed_centered_regression_retains_input_spread_and_skips_missing():
 
 def test_centered_linear_callback_matches_eager_singletons_across_batch():
     import jax.numpy as jnp
-    from cffg.gaussian_kernels import centered_linear_statistics
+    from cffg.kernels.gaussian_kernels import centered_linear_statistics
 
     dims = (1, 2)
     eta = jnp.array([[[.2, 0.], [-1., .5]], [[-.3, 0.], [1., -.25]]])

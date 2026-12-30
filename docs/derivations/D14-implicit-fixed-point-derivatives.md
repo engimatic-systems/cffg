@@ -5,7 +5,7 @@
 | Field | Summary |
 |---|---|
 | **Status** | **Shipped Runtime** |
-| **Target Factor / Surface** | `FixedPointDifferentiator` (`implicit.py`), `RootProgram` (`fixed_point.py`), `NeuralParameters` / `MeanTrainer` (`trainable.py`), `GaussianAmortizer` |
+| **Target Factor / Surface** | `FixedPointDifferentiator` (`vm/implicit.py`), `RootProgram` (`vm/fixed_point.py`), `NeuralParameters` / `MeanTrainer` (`vm/trainable.py`), `GaussianAmortizer` |
 | **Objective / Bound Contract** | Exact total implicit derivative $\frac{dE}{d\theta}$ of the converged surrogate ledger at a certified isolated root |
 | **Code & Test Anchors** | `tests/test_fixed_point_gradients.py`, `tests/test_neural_training.py`, `tests/test_neural_gfe.py`, `tests/test_hybrid_gfe.py`, `tests/test_amortization.py` |
 
@@ -34,7 +34,7 @@ where $E_u = (\partial_u E)^\top$ and $E_\theta = (\partial_\theta E)^\top$. Fix
 
 **Architectural and numerical invariants:**
 - **Single-source composition:** `fixed_point.RootProgram` supplies the identical belief reconstruction, message map $T(u, \theta)$, and ledger $E(u, \theta)$ to both the inference solver and the implicit differentiator. `trainable.NeuralParameters` routes each unique weight blob into all packed readers so reverse-mode VJPs automatically sum tied-parameter gradients.
-- **Matrix-free adjoint certification:** `implicit.py` verifies a fresh root residual and surrogate-stability certificate (`D13` §5, rejecting stale states after weight or data binds), solves $R_u^\top \lambda = E_u$ via JAX VJPs and restarted GMRES, recomputes the unpreconditioned transposed residual $\|R_u^\top \lambda - E_u\|$, and rejects non-finite iterates, exhausted Krylov budgets, or adjoint amplification exceeding working dtype resolution.
+- **Matrix-free adjoint certification:** `vm/implicit.py` verifies a fresh root residual and surrogate-stability certificate (`D13` §5, rejecting stale states after weight or data binds), solves $R_u^\top \lambda = E_u$ via JAX VJPs and restarted GMRES, recomputes the unpreconditioned transposed residual $\|R_u^\top \lambda - E_u\|$, and rejects non-finite iterates, exhausted Krylov budgets, or adjoint amplification exceeding working dtype resolution.
 
 ### 2. Qualification Benchmarks: Learning, Hybrid GFE, and Amortization
 

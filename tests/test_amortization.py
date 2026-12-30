@@ -9,10 +9,10 @@ import numpy as np
 import pytest
 
 from cffg import neural_mean
-from cffg.amortization import GaussianAmortizer, PolynomialFeatures
-from cffg.compiled import NEG
+from cffg.vm.amortization import GaussianAmortizer, PolynomialFeatures
+from cffg.compiler.compiled import NEG
 from cffg.core import BlobRef, FactorSpec, PortRole, PortSpec, VariableSpec
-from cffg.runtime_types import _replace
+from cffg.vm.runtime_types import _replace
 from neural_training_fixture import key
 from nonlinear_fixture import adaptive_pair
 from test_neural import neural_model

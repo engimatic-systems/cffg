@@ -78,15 +78,20 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 |---|---|---|
 | **Discrete & LAIF** | `marginals`, `node_beliefs`, `eig`, `fe_breakdown`, `dirichlet_marginals`, `goal_marginals`, `goal_prior_updates` | [discrete_agent.py](../examples/discrete_agent.py), [discrete_rollout.py](../examples/discrete_rollout.py) |
 | **CSP & MAP** | `marginals`, `bfe` (sum); `decode`, `objective`, `score_assignment`, `RunResult.map_certificate` (max) | [hard_constraint.py](../examples/hard_constraint.py) |
-| **Linear & Controlled Gaussian** | `gaussian_marginals`, `gaussian_marginal`, `gaussian_node_stats`, `interval_command`, 🚧 `eig` (`cff-6hy0`) | [linear_gaussian.py](../examples/linear_gaussian.py), [continuous_control.py](../examples/continuous_control.py), [bounded_coolant.py](../examples/bounded_coolant.py), [gaussian_interval.py](../examples/gaussian_interval.py), [rolling_interval.py](../examples/rolling_interval.py) |
+| **Linear & Controlled Gaussian** | `gaussian_marginals`, `gaussian_marginal`, `gaussian_node_stats`, `interval_command`, 🚧 `eig` (`cff-6hy0`) | [linear_gaussian.py](../examples/linear_gaussian.py), [continuous_control.py](../examples/continuous_control.py), [bounded_coolant.py](../examples/bounded_coolant.py), [kernels/gaussian_interval.py](../examples/gaussian_interval.py), [rolling_interval.py](../examples/rolling_interval.py) |
 | **Exponential Family** | `ef_marginals` (check `.proper`), `bfe` | [exponential_family.py](../examples/exponential_family.py) |
 | **Hybrid & rSLDS** | `marginals`, `gaussian_marginals`, `plan`, `plan_hybrid`, `gaussian_mixture_predictives`, `recurrence_pair_beliefs`, `recurrence_weight_stats`, `hybrid_gfe_diagnostics` | [hybrid_rslds.py](../examples/hybrid_rslds.py), [hybrid_control.py](../examples/hybrid_control.py), [adaptive_robot.py](../examples/adaptive_robot.py) |
 | **Nonlinear & Neural** | `gaussian_marginals`, `objective_contract`, `objective_metadata` | [nonlinear_gaussian.py](../examples/nonlinear_gaussian.py), [cstr_planning.py](../examples/cstr_planning.py), [physical_mean_training.py](../examples/physical_mean_training.py) |
-| **Learning & Parameter Banks** | `Learnables`, `NIW`/`MNIW.sample`, `FiniteHypotheses`, `StaticParameterParticles` | [learning_bundle.py](../examples/learning_bundle.py), [joint_gaussian_draws.py](../examples/joint_gaussian_draws.py), [finite_hypotheses.py](../examples/finite_hypotheses.py), [static_parameter_particles.py](../examples/static_parameter_particles.py) |
+| **Learning & Parameter Banks** | `Learnables`, `NIW`/`MNIW.sample`, `FiniteHypotheses`, `StaticParameterParticles` | [learning_bundle.py](../examples/learning_bundle.py), [joint_gaussian_draws.py](../examples/joint_gaussian_draws.py), [kernels/finite_hypotheses.py](../examples/finite_hypotheses.py), [kernels/static_parameter_particles.py](../examples/static_parameter_particles.py) |
 
 ---
 
 ## 5. Package Facade Exports
+
+Use `cffg.compiler.CapacitySpec` for reservations, `cffg.vm.implicit` for
+fixed-point gradients, `cffg.vm.amortization` for recognition training and
+`cffg.vm.planning.PlanResult` for plan diagnostics. [Named observation goals](../examples/observation_goal.py)
+show how an edge name binds a logical variable to an existing likelihood.
 
 The wheel provides the inference and modeling primitives. In a source checkout,
 [AXIOM](../tools/axiom/axiom_models/axiom_agent.py) and [benchmark harnesses](../tools/benchmarks/scheduling.py)
@@ -95,10 +100,10 @@ the discrete example. [Model fragments](../tests/oracles/structure_fragments.py)
 [independent calculations](../tests/oracles/recurrence_smoothing.py) are test fixtures.
 
 <details>
-<summary><code>cffg</code> — top-level runtime and extension exports (43)</summary>
+<summary><code>cffg</code> — everyday modeling and inference (18)</summary>
 
 <!-- facade-cffg:start -->
-`CapacitySpec`, `DiscreteBinding`, `DiscreteMode`, `EFBinding`, `Engine`, `FactorKernel`, `FailureDiagnostic`, `FixedPointDifferentiator`, `FixedPointGradient`, `FunctionSpec`, `GaussianAmortizer`, `GaussianBinding`, `GaussianConditioning`, `GradientStatus`, `HostileInputs`, `LoadedBundle`, `MNIW`, `SquareRootMNIW`, `MeanImplementation`, `MeanTrainer`, `NIW`, `NeuralTrainer`, `ParameterSpec`, `PersistentArray`, `PersistentParameter`, `PersistentStateDescriptor`, `PersistentTarget`, `PlanResult`, `PolynomialFeatures`, `RollingAgent`, `RunStatus`, `TrainingConfig`, `build_gridworld`, `compile_template`, `fixed_point_gradient`, `initialize_neural_parameters`, `load_bundle`, `neural_mean`, `save_bundle`, `register_kernel`, `register_mean_function`, `resolve_persistent_state`, `set_params`
+`Colony`, `Engine`, `FailureDiagnostic`, `FunctionSpec`, `Learnables`, `LoadedBundle`, `MeanTrainer`, `NeuralTrainer`, `RollingAgent`, `RunStatus`, `Template`, `TrainingConfig`, `build_gridworld`, `compile_template`, `load_bundle`, `neural_mean`, `save_bundle`, `set_params`
 <!-- facade-cffg:end -->
 
 </details>
@@ -109,6 +114,24 @@ the discrete example. [Model fragments](../tests/oracles/structure_fragments.py)
 <!-- facade-core:start -->
 `FACTOR_TYPES`, `AgentSpec`, `BeliefBinding`, `BlobRef`, `BoundaryFactorization`, `Broadcast`, `Chain`, `ConstraintKind`, `ConstraintSpec`, `Expose`, `FactorAxisMap`, `FactorSpec`, `FactorType`, `FanOut`, `ObserveInterior`, `FunctionSpec`, `GaussianFilterSpec`, `GaussianPlanSpec`, `GoalSpec`, `HybridFilterSpec`, `HybridPlanSpec`, `LearnableSpec`, `LintFinding`, `ModelError`, `MomentMatchingEndpoint`, `MomentProjection`, `PlateSpec`, `RegimeSpec`, `ScopedAddress`, `PortRole`, `PortSpec`, `Template`, `VariableSpec`, `expand_plates`, `fan_out`, `lint`, `observe_interior`, `plate_observations`, `migrate_moment_matching`, `moment_matching`, `moment_matching_endpoint`, `register_factor_type`, `validate`
 <!-- facade-core:end -->
+
+</details>
+
+<details>
+<summary><code>cffg.goals</code> — goal authoring and lowering (9)</summary>
+
+<!-- facade-goals:start -->
+`CategoricalRule`, `NumericRule`, `all_of`, `any_of`, `episode`, `lower`, `next_steps`, `var`, `vector`
+<!-- facade-goals:end -->
+
+</details>
+
+<details>
+<summary><code>cffg.kernels</code> — extension and parameter contracts (24)</summary>
+
+<!-- facade-kernels:start -->
+`BUILTIN_KERNELS`, `DiscreteBinding`, `DiscreteMode`, `EFBinding`, `FactorKernel`, `GaussianBinding`, `GaussianConditioning`, `HostileInputs`, `KERNELS`, `MNIW`, `MeanImplementation`, `NIW`, `ParameterSpec`, `PersistentArray`, `PersistentParameter`, `PersistentStateDescriptor`, `PersistentTarget`, `SquareRootMNIW`, `initialize_neural_parameters`, `kernel_for`, `register_kernel`, `register_mean_function`, `resolve_persistent_state`, `unregister_kernel`
+<!-- facade-kernels:end -->
 
 </details>
 

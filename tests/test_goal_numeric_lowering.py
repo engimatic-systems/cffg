@@ -213,6 +213,10 @@ def test_mixture_output_default_absorbs_one_normalized_goal(tmp_path, linear):
     bind = {"reading": {"edge": "x", "role": "predicted_observation", "generator": (owner, "out")}}
     rules = {"left": x.near(-1).prefer(sd=1), "right": x.near(1).prefer(sd=1)}
     lower, arrays = g.lower(t, a, bindings=bind, goals=rules, dtype=np.float64)
+    inferred, points = g.lower(t, a, bindings={"reading": "x"}, goals=rules, dtype=np.float64)
+    assert inferred == lower and points.keys() == arrays.keys()
+    for key in arrays:
+        np.testing.assert_array_equal(points[key], arrays[key])
     assert len(lower.constraints) == 1 and lower.constraints[0].target == owner
     bundle = tmp_path / "composite.cffgz"
     save_bundle(bundle, lower, arrays)
@@ -242,9 +246,10 @@ def test_pooling_exactly_resolves_a_weak_distant_target_and_opposing_targets():
     np.testing.assert_allclose(engine.gaussian_marginal(state, "x")[0], [(1 + .25) / 3])
 
 
-def test_whole_interval_goal_preserves_uniform_base():
+@pytest.mark.parametrize("binding", ["x", {"edge": "x", "role": "state"}])
+def test_whole_interval_goal_preserves_uniform_base(binding):
     t, a = interval_prior()
-    lower, points = g.lower(t, a, bindings={"x": {"edge": "x", "role": "state"}},
+    lower, points = g.lower(t, a, bindings={"x": binding},
                             goals={"admit": g.var("x").allow()}, dtype=np.float64)
     engine, state = solved(lower, points, np.float64)
     np.testing.assert_allclose(engine.bfe(state), 0, atol=1e-12)

@@ -7,12 +7,13 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import compile_template, Engine, fixed_point_gradient, neural_mean
-from cffg import hybrid_gfe
-from cffg.compiled import NEG
+from cffg import compile_template, Engine, neural_mean
+from cffg.vm.implicit import fixed_point_gradient
+from cffg.kernels import hybrid_gfe
+from cffg.compiler.compiled import NEG
 from cffg.core import BlobRef, FactorSpec, MomentProjection, VariableSpec, moment_matching
-from cffg.runtime_types import _replace
-from cffg.rules import gfe_tm_update
+from cffg.vm.runtime_types import _replace
+from cffg.kernels.rules import gfe_tm_update
 from test_hybrid_gfe import _linear_template
 
 

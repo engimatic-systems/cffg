@@ -5,12 +5,12 @@ import numpy as np
 import pytest
 from scipy.special import logit
 
-from cffg.bundle import load_bundle, save_bundle
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import compile_template
 from cffg.core.recurrence_tree import Gate, RecurrenceOwners, RecurrenceTree
 from cffg.core.serialize import from_json, structure_hash, to_json
-from cffg.engine import Engine, RunStatus
-from cffg.learn import Learnables
+from cffg.vm.engine import Engine, RunStatus
+from cffg.vm.learn import Learnables
 from cffg.models import PCAARHMMInitializer, fit_rslds, rslds, vague_rslds_fit_priors
 from test_rslds_fit import _observations
 

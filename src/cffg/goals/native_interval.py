@@ -6,7 +6,7 @@ from math import fsum, inf, isfinite
 import numpy as np
 
 from cffg.core.ir import FactorSpec
-from cffg.interval_plan import source_message
+from cffg.core.intervals import source_message
 
 from .native import add_blobs, goal_branch
 from .numeric import NumericRegion

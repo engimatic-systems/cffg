@@ -185,7 +185,7 @@ def test_connected_chain(n, dtype):
 @pytest.mark.slow
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_mixed_colony_with_impossible_and_rare_readings(dtype):
-    from cffg.colony import Colony
+    from cffg.agents.colony import Colony
     from test_gaussian_interval import interval_model
 
     with jax.enable_x64(dtype == np.float64):
@@ -229,9 +229,9 @@ def test_mixed_colony_with_impossible_and_rare_readings(dtype):
 @pytest.mark.slow
 @pytest.mark.parametrize("method", ["linearization", "sigma_point"])
 def test_adaptive_relinearization_and_two_sensor_learning(method):
-    from cffg import conj
+    from cffg.kernels import conj
     from cffg.core import LearnableSpec
-    from cffg.learn import Learnables
+    from cffg.vm.learn import Learnables
     from nonlinear_fixture import adaptive_pair
 
     template, arrays = adaptive_pair(method)
@@ -278,7 +278,7 @@ def test_switching_dynamics_receive_box_evidence():
 @pytest.mark.parametrize("n", [50, 500])
 def test_long_connected_chain_against_markov_integration(n):
     from time import perf_counter
-    from cffg.resource_analysis import state_storage
+    from cffg.vm.resource_analysis import state_storage
     from test_gaussian_interval_derivation import integrate_chain
 
     reference = integrate_chain(n, .6, 32)

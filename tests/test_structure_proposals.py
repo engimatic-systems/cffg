@@ -19,7 +19,7 @@ from cffg.core.edits import (
     RemoveFactor,
 )
 from cffg.core.serialize import load, save, structure_hash, to_json
-from cffg.structure_proposals import (
+from cffg.agents.structure_proposals import (
     ProposalError,
     compose_step,
     edit_step,

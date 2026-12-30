@@ -1,6 +1,6 @@
 ---
 id: cwp-wath
-status: open
+status: closed
 deps: [cff-r864]
 links: []
 created: 2026-12-26T07:57:06Z
@@ -55,3 +55,13 @@ LOC codebase reason like six ~15k LOC packages.
   from LOC deletions in PR summary.
 - Change-path rows: public package facades and `tests/test_hygiene.py`.
   Duplicated execution surfaces: `N/A` (zero numerical behavior change).
+
+## Notes
+
+**2026-12-27T06:45:09Z**
+
+Pre-code design check — Public facades and hygiene. No numerical IR/Arena/Engine changes or duplicated execution surfaces. Cut upward edges with shared built-in metadata plus live registry lookup, host covariance and interval checks, common parameter packing and learning-family definitions. Move modules and genuine small companions to one owner without old-path shims. Only then narrow root exports, infer role bindings from topology and require keywords. Side probes at 217b0f2a and 4f096ecf found extra core/serialize kernel imports, confirmed live unregister and mean version semantics in tests/test_{kernels,nonlinear_schema,physical_mean_training}.py and existing past/steps semantics in agent.py. Use a cold import oracle and AST checks including deferred imports. High confidence on dependency cuts and time meanings, discretion on the exact everyday export set.
+
+**2026-12-27T07:10:34Z**
+
+12af8ecb separates executable registrations from portable metadata, 144eab05 moves modules without forwarding shims, df5ba811 updates the facade and builders. The 18-name modeler API has separate cffg.kernels extension exports. Use steps/past for windows and n_steps for LGSSM states, by keyword. Shorthand matches explicit goal wiring, including Gaussian mixtures and interval admission. Mapped 14 open tickets to moved files. The interim suite caught the old example namespace check. Fixed it, then 9 slow examples, 19 hygiene/import/README checks, isolated wheel inference and uv run python tools/dashboard.py --run-suite all passed (3960 in 323s). Docs, diagram regeneration, cycles and whitespace clean. Next cpr-k1ou uses vm/engine.py and the shared run-result path.

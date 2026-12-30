@@ -7,7 +7,7 @@
 | **Status** | **Shipped Runtime** (`gaussian_interval`, `gaussian_box`, `gaussian_range`, `Engine.interval_command`) |
 | **Target Factor / Surface** | Scalar coordinate bounds, normalized box preferences, and range-sensor `DATA` ports under `MomentProjection.GAUSSIAN` |
 | **Objective / Bound Contract** | Exact evidence ($-\log Z_G - \log Z_1$) for a single scalar site; moment-consistent Bethe/EP ledger across coupled sites (no general evidence bound) |
-| **Code & Test Anchors** | `src/cffg/gaussian_interval_kernels.py`, `tests/test_gaussian_interval_derivation.py`, `tests/test_gaussian_interval.py`, `tests/test_coupled_intervals.py`, `tests/test_rolling_interval.py`, `examples/gaussian_interval.py`, `examples/rolling_interval.py`, `notes/benchmarks/interval-ep.md` |
+| **Code & Test Anchors** | `src/cffg/kernels/gaussian_interval_kernels.py`, `tests/test_gaussian_interval_derivation.py`, `tests/test_gaussian_interval.py`, `tests/test_coupled_intervals.py`, `tests/test_rolling_interval.py`, `examples/gaussian_interval.py`, `examples/rolling_interval.py`, `notes/benchmarks/interval-ep.md` |
 
 ## Plain-English Intuition
 

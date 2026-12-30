@@ -12,7 +12,7 @@ from test_compiler_contracts import model as contract_model
 from cffg import Engine, compile_template
 from cffg.core import BlobRef, FactorSpec, LearnableSpec, PortRole, PortSpec, Template, VariableSpec
 from cffg.core.serialize import structure_hash
-from cffg.structure_scoring import Candidate, Partition, compare_candidates
+from cffg.agents.structure_scoring import Candidate, Partition, compare_candidates
 
 
 EMPTY = Partition("train", {})

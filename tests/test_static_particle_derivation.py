@@ -188,7 +188,7 @@ def test_prior_predictive_calibration():
 def test_nonlinear_observed_gaussian_likelihood_against_quadrature(dtype):
     from scipy.special import roots_jacobi
 
-    from cffg.finite_hypotheses import FiniteHypotheses
+    from cffg.kernels.finite_hypotheses import FiniteHypotheses
 
     nodes, weights = roots_jacobi(64, 1, 1)
     theta = ((nodes + 1) / 2)[:, None]

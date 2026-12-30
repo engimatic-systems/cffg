@@ -6,9 +6,10 @@ import numpy as np
 import pytest
 from test_hybrid_engine import mixlin_template
 
-from cffg import Engine, RunStatus, compile_template, mixg
-from cffg.colony import Colony
-from cffg.compiled import NEG
+from cffg import Engine, RunStatus, compile_template
+from cffg.kernels import mixg
+from cffg.agents.colony import Colony
+from cffg.compiler.compiled import NEG
 
 
 @pytest.mark.parametrize("dtype", [np.float32, pytest.param(np.float64, marks=pytest.mark.slow)])

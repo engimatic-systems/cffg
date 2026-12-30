@@ -5,13 +5,13 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import component_bank_device as device
-from cffg.component_bank import ComponentBank, SlotStatus
+from cffg.kernels import component_bank_device as device
+from cffg.kernels.component_bank import ComponentBank, SlotStatus
 from axiom_models.axiom_interaction import (
     InteractionConfig, interaction_batch, learn_interactions, score_context,
 )
 from axiom_models.axiom_mixture import AssignmentStatus as S, learn_frame, learn_observation
-from cffg.mixed_learning import MixedBank, MixedBatch, score
+from cffg.kernels.mixed_learning import MixedBank, MixedBatch, score
 
 
 def bank(active, *, d=1, heads=(), dtype=jnp.float64):

@@ -7,7 +7,7 @@ import numpy as np
 from cffg.core.gaussian_agent import range_ports
 from cffg.core.ir import PortRole
 from cffg.core.plates import expand_plates
-from cffg.gaussian_interval_kernels import validate_range
+from cffg.kernels.gaussian_interval_kernels import validate_range
 
 
 def contract(template):

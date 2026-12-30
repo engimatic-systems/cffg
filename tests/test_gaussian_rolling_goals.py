@@ -6,13 +6,14 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import Engine, RollingAgent, conj, goals as g, save_bundle
+from cffg import Engine, RollingAgent, goals as g, save_bundle
+from cffg.kernels import conj
 from cffg.compiler import compile_template
 from cffg.core import (
     BlobRef, FactorSpec, LearnableSpec, ModelError, PortRole, PortSpec, VariableSpec,
     fan_out, observe_interior, validate,
 )
-from cffg.learn import Learnables
+from cffg.vm.learn import Learnables
 from test_gaussian_agent import window as affine_window
 from test_hybrid_rolling_agent import window as hybrid_window
 

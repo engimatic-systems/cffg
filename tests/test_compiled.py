@@ -14,10 +14,12 @@ import numpy as np
 import pytest
 from test_compiler_contracts import IDENTITIES, model
 
-from cffg import compiled, compiler, kernels, set_params
-from cffg._immutable import FrozenArray, FrozenMap, ImmutableRecord, freeze
-from cffg.compiled import Arena, EdgeInfo, GroupPlan
-from cffg.engine import Engine
+from cffg.compiler import compiled
+from cffg import compiler, set_params
+from cffg.kernels import registry as kernels
+from cffg.kernels._immutable import FrozenArray, FrozenMap, ImmutableRecord, freeze
+from cffg.compiler.compiled import Arena, EdgeInfo, GroupPlan
+from cffg.vm.engine import Engine
 
 
 def test_compatibility_exports_have_one_owner():
@@ -29,7 +31,7 @@ def test_compatibility_exports_have_one_owner():
     assert records.keys() <= set(compiler.__all__)
     for name, value in records.items():
         assert getattr(compiler, name) is value
-        assert value.__module__ == "cffg.compiled"
+        assert value.__module__ == "cffg.compiler.compiled"
         assert issubclass(value, ImmutableRecord)
         assert value.__dataclass_params__.frozen
     assert compiler.NEG == compiled.NEG
@@ -46,9 +48,9 @@ import types
 
 class NoRuntime(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path, target=None):
-        forbidden = ('jax', 'equinox', 'cffg.compiler', 'cffg.engine',
-                     'cffg.schedule', 'cffg.outer', 'cffg.learn', 'cffg.params',
-                     'cffg.agent', 'cffg.models', 'cffg.estimator')
+        forbidden = ('jax', 'equinox', 'cffg.compiler.compile', 'cffg.vm.engine',
+                     'cffg.vm.schedule', 'cffg.vm.outer', 'cffg.vm.learn', 'cffg.vm.params',
+                     'cffg.agents.agent', 'cffg.models', 'cffg.estimator')
         if any(fullname == name or fullname.startswith(name + '.') for name in forbidden):
             raise AssertionError('compiled values import ' + fullname)
 
@@ -56,11 +58,11 @@ package = types.ModuleType('cffg')
 package.__path__ = [sys.argv[1]]
 sys.modules['cffg'] = package
 sys.meta_path.insert(0, NoRuntime())
-values = importlib.import_module('cffg.compiled')
-assert values.Arena.__module__ == 'cffg.compiled'
+values = importlib.import_module('cffg.compiler.compiled')
+assert values.Arena.__module__ == 'cffg.compiler.compiled'
 """
     subprocess.run(
-        [sys.executable, "-c", source, str(Path(compiled.__file__).parent)],
+        [sys.executable, "-c", source, str(Path(compiled.__file__).parents[1])],
         check=True, capture_output=True, text=True,
     )
 

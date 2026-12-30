@@ -14,8 +14,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg import mixed_learning
-from cffg.mixed_learning import MixedBank, MixedBatch, score, update
+from cffg.kernels import mixed_learning
+from cffg.kernels.mixed_learning import MixedBank, MixedBatch, score, update
 
 FIELDS = ("mu", "kappa", "psi", "nu", "alpha", "active")
 UPDATE = jax.jit(update)

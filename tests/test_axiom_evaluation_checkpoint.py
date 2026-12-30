@@ -16,10 +16,10 @@ import pytest
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/axiom"))
 
-from cffg.component_bank_device import birth
+from cffg.kernels.component_bank_device import birth
 from axiom_models.axiom_banks import BankSettings
 from axiom_models.axiom_observation import SceneSettings
-from cffg.neural_artifacts import write_artifact
+from cffg.kernels.neural_artifacts import write_artifact
 
 
 @contextmanager
@@ -229,8 +229,8 @@ def test_public_schema_checked_before_installing(tmp_path):
 @pytest.mark.slow
 @pytest.mark.parametrize("exact", (True, False), ids=("exact", "compact"))
 def test_installed_actor_restart_matches_lifecycle_oracle_in_fresh_python(tmp_path, exact):
-    from cffg.component_bank import ComponentBank
-    from cffg.component_bank_device import from_host, to_host
+    from cffg.kernels.component_bank import ComponentBank
+    from cffg.kernels.component_bank_device import from_host, to_host
 
     with jax.enable_x64(False):
         original = small_public()

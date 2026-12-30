@@ -206,7 +206,7 @@ def test_discrete_observe_matches_product_and_unbound_model(dtype):
     import numpy as np
     from cffg.compiler import compile_template
     from cffg.core import observe_interior
-    from cffg.engine import Engine
+    from cffg.vm.engine import Engine
 
     t, target, arrays = _product_latent()
     transformed, port = observe_interior(t, target)
@@ -235,7 +235,7 @@ def test_fanout_vacuous_branches_preserve_gaussian_product(dtype):
     import numpy as np
     from cffg.compiler import compile_template
     from cffg.core import fan_out
-    from cffg.engine import Engine
+    from cffg.vm.engine import Engine
 
     original, target, arrays = _product_latent(dim=2)
     branched, ports = fan_out(original, target, 3)
@@ -265,7 +265,7 @@ def test_64_branch_cardinality_32_flooding():
     import numpy as np
     from cffg.compiler import compile_template
     from cffg.core import fan_out
-    from cffg.engine import Engine
+    from cffg.vm.engine import Engine
 
     t, target, arrays = _product_latent(k=32)
     t, ports = fan_out(t, target, 64)

@@ -5,7 +5,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import intervals as iv
+from cffg.kernels import intervals as iv
 from test_neural_delta_derivation import Unit, interval_tree
 
 

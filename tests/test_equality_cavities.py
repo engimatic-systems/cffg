@@ -5,7 +5,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import efrules, gauss
+from cffg.kernels import efrules, gauss
 
 
 def excluding_each(values):

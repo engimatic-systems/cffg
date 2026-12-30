@@ -9,7 +9,7 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import gauss
+from cffg.kernels import gauss
 
 RNG = np.random.default_rng(7)
 

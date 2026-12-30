@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import pytest
 
-from cffg import inits
+from cffg.compiler import inits
 from cffg.compiler import compile_template
 from cffg.core import (
     BlobRef,
@@ -32,7 +32,7 @@ from cffg.core import (
 from cffg.core.compose import compose
 from cffg.core.edits import SetPlateDims, apply_edits, bundle_from_json, bundle_to_json
 from cffg.core.serialize import from_json, structure_hash, to_dict, to_json
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 from cffg.viz import render_svg
 
 K, M = 3, 2  # latent / observation cardinalities
@@ -652,8 +652,8 @@ def test_balanced_gaussian_broadcast_matches_information_sum(dtype):
 def test_frozen_broadcast_json_and_bundle(tmp_path):
     import json
 
-    from cffg.bundle import save_bundle, load_bundle
-    from cffg.schedule import ScanStage, build_schedule
+    from cffg.vm.bundle import save_bundle, load_bundle
+    from cffg.vm.schedule import ScanStage, build_schedule
     from collections import Counter
 
     # The pre-balancing schema-1 compact template and its canonical structure hash.
@@ -732,7 +732,7 @@ def test_balanced_forest_mixed_schedule():
 
 
 def test_balanced_broadcast_reports_support_failure():
-    from cffg.engine import RunStatus, _replace
+    from cffg.vm.engine import RunStatus, _replace
 
     t = Template(
         "bank",
@@ -779,7 +779,7 @@ def test_variable_alias_preserves_same_named_factor_constraint(hmm_slice, rule, 
     assert ConstraintSpec(ConstraintKind.MEAN_FIELD, f"p/{copy}/z_in") in flat.constraints
     assert ConstraintSpec(ConstraintKind.DELTA, kept) in flat.constraints
 
-    from cffg.plate_lowering import lower_plates
+    from cffg.compiler.plate_lowering import lower_plates
 
     _, layout = lower_plates(model)
     assert [(c.kind, c.target) for c in layout.constraints] == [

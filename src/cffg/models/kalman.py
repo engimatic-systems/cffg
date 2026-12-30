@@ -9,7 +9,7 @@ with equality nodes branching each interior state to its emission —
 
 The last state needs no equality (transition-in + emission = degree 2).
 Observation edges are Gaussian DATA ports, compiled to *conditioning*
-(cffg.gauss): bind vectors with `engine.bind_data(state, {"y0": np.array([...])})`,
+(cffg.kernels.gauss): bind vectors with `engine.bind_data(state, {"y0": np.array([...])})`,
 or None for a missing observation. This is the Kalman-parity test tier's
 model and the base template for switching extensions (cff-pksr).
 """
@@ -22,6 +22,7 @@ from cffg.core.ir import BlobRef, FactorSpec, PortRole, PortSpec, Template, Vari
 
 
 def lgssm(
+    *,
     n_steps: int,
     f: np.ndarray,  # [n, n] transition matrix
     q: np.ndarray,  # [n, n] process noise covariance

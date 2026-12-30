@@ -18,13 +18,13 @@ from test_shared_goals import mixed_goals
 
 from cffg import Engine, compile_template
 from cffg.core import BlobRef, FactorSpec, PortRole, PortSpec, Template, VariableSpec
-from cffg.execution.contracts import DirichletMessages, ExecutionDelta
-from cffg.execution.failures import FailureIndex, pooled_goal_failure
-from cffg.execution.owners import SCHEDULED_EXECUTORS
-from cffg.execution.synchronous import make_sweep
-from cffg.failure_facts import FailurePhase, FailureReason
-from cffg.schedule import BatchStage, ScanElem, ScanStage
-from cffg.schedule_program import make_exact_unit, make_propagate
+from cffg.kernels.contracts import DirichletMessages, ExecutionDelta
+from cffg.vm.execution.failures import FailureIndex, pooled_goal_failure
+from cffg.vm.execution.owners import SCHEDULED_EXECUTORS
+from cffg.vm.execution.synchronous import make_sweep
+from cffg.kernels.failure_facts import FailurePhase, FailureReason
+from cffg.vm.schedule import BatchStage, ScanElem, ScanStage
+from cffg.vm.schedule_program import make_exact_unit, make_propagate
 
 
 def propagation_args(state):
@@ -65,7 +65,7 @@ def test_ordered_updates_keep_first_cause_despite_finite_messages(dtype, mode):
     else:
         stages = (ScanStage(40, (ScanElem("disc", 0, rows),)),)
     if mode == "flat":
-        from cffg.schedule_program import _flat_scan_fn
+        from cffg.vm.schedule_program import _flat_scan_fn
         from jax.scipy.special import logsumexp
         run = _flat_scan_fn(arena, stages[0], logsumexp, marked_executors())
     else:
@@ -175,7 +175,7 @@ def test_constraint_singleton_and_categorical_padding_only_check_written_coordin
 
 
 def test_synchronous_selection_is_global_rank_not_group_execution_order(monkeypatch):
-    from cffg.execution import synchronous
+    from cffg.vm.execution import synchronous
     arena = program_arena("mixed")
     engine = Engine(arena, schedule="flood")
     index = FailureIndex(arena)
@@ -195,7 +195,7 @@ def test_synchronous_selection_is_global_rank_not_group_execution_order(monkeypa
 
 @pytest.mark.parametrize("mode", ["flood", "batch", "registerized", "flat"])
 def test_finite_ef_update_overflowing_float32_storage_keeps_its_owner(mode):
-    from cffg.schedule_program import _flat_scan_fn
+    from cffg.vm.schedule_program import _flat_scan_fn
     from jax.scipy.special import logsumexp
     template, arrays = gamma_poisson(1)
     arena = compile_template(template, arrays=arrays)
@@ -259,9 +259,9 @@ def test_origin_survives_dependent_nonfinite_update_with_lower_factor_rank():
 
 
 def test_real_hybrid_nonfinite_output_has_owner_without_local_status():
-    from cffg.execution.cross_domain import execute_mixture
-    from cffg.execution.parameters import mixture_parameters
-    from cffg.execution.transport import _gauss_rows
+    from cffg.vm.execution.cross_domain import execute_mixture
+    from cffg.vm.execution.parameters import mixture_parameters
+    from cffg.vm.execution.transport import _gauss_rows
     template, arrays = mixlin_template()
     arena = compile_template(template, arrays=arrays)
     engine = Engine(arena, schedule="flood")

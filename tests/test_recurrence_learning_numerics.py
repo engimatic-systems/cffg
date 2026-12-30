@@ -2,8 +2,8 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import recurrence
-from cffg.hybrid_learning import PGWeightsFamily
+from cffg.kernels import recurrence
+from cffg.kernels.hybrid_learning import PGWeightsFamily
 
 
 def _row(stats, index=0):

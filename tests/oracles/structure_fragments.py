@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from cffg.array_identity import json_digest
+from cffg.core.serialize import json_digest
 from cffg.core import (
     BlobRef,
     FactorSpec,
@@ -19,8 +19,8 @@ from cffg.core import (
     expand_plates,
 )
 from cffg.core.serialize import from_dict, to_dict
-from cffg.neural_artifacts import write_artifact
-from cffg.structure_proposals import compose_step, model_identity
+from cffg.kernels.neural_artifacts import write_artifact
+from cffg.agents.structure_proposals import compose_step, model_identity
 
 
 @dataclass(frozen=True)

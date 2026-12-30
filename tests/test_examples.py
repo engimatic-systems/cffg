@@ -24,9 +24,10 @@ EXPECTED_OUTPUT = {
     "hard_constraint.py": "hard constraint: marginal modes =",
     "nonlinear_gaussian.py": "nonlinear Gaussian: x mean =",
     "learning_bundle.py": "learning bundle: posterior counts =",
+    "observation_goal.py": "Action posterior (left, stay, right)",
     "hybrid_rslds.py": "hybrid rSLDS: z1 =",
 }
-PUBLIC_MODULES = {"cffg", "cffg.core", "cffg.models", "cffg.learn"}
+PUBLIC_MODULES = {"cffg", "cffg.core", "cffg.models", "cffg.kernels", "cffg.goals"}
 
 
 @pytest.mark.parametrize("filename", sorted(EXPECTED_OUTPUT))

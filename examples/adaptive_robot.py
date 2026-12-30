@@ -4,11 +4,11 @@ from pathlib import Path
 
 import numpy as np
 
-from cffg import Engine, RollingAgent, compile_template, conj, save_bundle
+from cffg import Engine, Learnables, RollingAgent, compile_template, save_bundle
+from cffg.kernels import conj
 from cffg.core import (BlobRef, BoundaryFactorization, FactorSpec, GaussianFilterSpec,
                        GaussianPlanSpec, LearnableSpec, MomentProjection, PortRole,
                        PortSpec, RegimeSpec, Template, VariableSpec, moment_matching)
-from cffg.learn import Learnables
 
 
 def window(planning):

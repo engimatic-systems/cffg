@@ -5,10 +5,10 @@ import numpy as np
 import pytest
 from scipy.linalg import block_diag
 
-from cffg.bundle import load_bundle, save_bundle
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import compile_template
 from cffg.core import observe_interior
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 from cffg.models.kalman import lgssm
 
 
@@ -59,10 +59,10 @@ def fixture(steps, dtype):
     units = np.diag([8., .25])
     inv_units = np.diag(1. / units.diagonal())
     template, arrays = lgssm(
-        steps, units @ [[.75, .125], [-.25, .875]] @ inv_units,
-        units @ [[.25, -.0625], [-.0625, .3125]] @ units,
-        np.array([[.5, -.75]]) @ inv_units, np.array([[.375]]),
-        units @ [.5, -.25], units @ [[1.25, .375], [.375, .75]] @ units,
+        n_steps=steps, f=units @ [[.75, .125], [-.25, .875]] @ inv_units,
+        q=units @ [[.25, -.0625], [-.0625, .3125]] @ units,
+        h=np.array([[.5, -.75]]) @ inv_units, r=np.array([[.375]]),
+        m0=units @ [.5, -.25], p0=units @ [[1.25, .375], [.375, .75]] @ units,
     )
     arrays.update(zn=units @ [.125, .25], zm=np.array([-.25]))
     return template, {key: value.astype(dtype) for key, value in arrays.items()}

@@ -26,7 +26,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from cffg import inits
+from cffg.compiler import inits
 from cffg.core.ir import FACTOR_TYPES
 from .access import Access
 from .discovery import Discovery, file_digest

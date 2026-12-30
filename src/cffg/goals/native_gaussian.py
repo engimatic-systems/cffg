@@ -6,8 +6,8 @@ from fractions import Fraction
 import numpy as np
 
 from cffg.core.ir import FactorSpec, VariableSpec
-from cffg.kernels import BUILTIN_KERNELS, kernel_for
-from cffg.readouts.gaussian import _resolved_correlation
+from cffg.kernels.registry import BUILTIN_KERNELS, kernel_for
+from cffg.core.numeric import _resolved_correlation
 
 from .native import add_blobs, goal_branch
 

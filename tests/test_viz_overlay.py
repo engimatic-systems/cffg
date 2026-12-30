@@ -19,7 +19,7 @@ from cffg.core import (
     VariableSpec,
 )
 from cffg.models.tmaze import build_tmaze
-from cffg.schedule import ScanStage
+from cffg.vm.schedule import ScanStage
 from cffg.viz import MessageArrow, build_scene, derive_schedule_overlay, render_svg
 
 
@@ -30,7 +30,7 @@ def overlay_for(model, schedule="auto"):
 
 
 def test_events_match_actual_batch_scatter_calls(monkeypatch):
-    import cffg.schedule_program as program
+    import cffg.vm.schedule_program as program
 
     t, engine, overlay = overlay_for((hmm_template(2), hmm_arrays(2)))
     assert overlay.kind == "two_pass"
@@ -97,7 +97,7 @@ def test_scans_expand_by_tick_and_element_at_scale():
 
 
 def test_synchronous_writes_match_runtime_transport(monkeypatch):
-    from cffg.execution import synchronous
+    from cffg.vm.execution import synchronous
 
     t, engine, mixed = overlay_for(build_tmaze(steps=2))
     calls = []
@@ -143,7 +143,7 @@ def test_synchronous_writes_match_runtime_transport(monkeypatch):
 
 
 def test_directed_arrows_and_base_scene_at_all_compression_levels():
-    for model in ((hmm_template(2), hmm_arrays(2)), build_tmaze(2)):
+    for model in ((hmm_template(2), hmm_arrays(2)), build_tmaze(steps=2)):
         t, _, o = overlay_for(model)
         for level in range(5):
             base = build_scene(t, level=level)
@@ -181,7 +181,7 @@ def test_directed_arrows_and_base_scene_at_all_compression_levels():
 
 
 def test_seal_and_role_mismatches_rejected():
-    t, e, o = overlay_for(build_tmaze(1))
+    t, e, o = overlay_for(build_tmaze(steps=1))
     wrong = deepcopy(t)
     # Swapping two same-sized variables preserves the set of edges.
     f = wrong.factors["obs1"]
@@ -340,7 +340,7 @@ def test_gaussian_schedule_clears_the_rendered_domain_captions_and_rings():
     from cffg.viz.scene import Terminal
 
     state = np.eye(4)
-    model = lgssm(3, state, .1 * state, state[[0, 2]], np.eye(2), np.zeros(4), state)
+    model = lgssm(n_steps=3, f=state, q=.1 * state, h=state[[0, 2]], r=np.eye(2), m0=np.zeros(4), p0=state)
     template, _, overlay = overlay_for(model)
     style = SvgStyle(label_size=14, tiny_size=15, bead_r=9)
     scene = build_scene(template, overlay=overlay, svg_style=style)

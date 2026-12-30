@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from cffg.core.edits import _attach_branches
 from cffg.core.ir import BlobRef, ConstraintKind, ConstraintSpec, PortRole
-from cffg.kernels import BUILTIN_KERNELS, kernel_for
+from cffg.kernels.registry import BUILTIN_KERNELS, kernel_for
 
 from .numeric import validate_numeric_units
 

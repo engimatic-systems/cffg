@@ -9,14 +9,15 @@ import numpy as np
 import pytest
 from nonlinear_fixture import model
 
-from cffg import initialize_neural_parameters, neural_mean
-from cffg.bundle import load_bundle, save_bundle
+from cffg.kernels import initialize_neural_parameters
+from cffg import neural_mean
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import CompileError, compile_template
 from cffg.core.serialize import from_json, structure_hash, to_json
-from cffg.engine import Engine
-from cffg.estimate import estimate
-from cffg.neural import neural_value
-from cffg.neural_schema import neural_architecture
+from cffg.vm.engine import Engine
+from cffg.vm.estimate import estimate
+from cffg.kernels.neural import neural_value
+from cffg.kernels.neural import neural_architecture
 
 
 def neural_model(method="linearization", *, width=2):

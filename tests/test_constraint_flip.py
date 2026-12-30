@@ -14,12 +14,13 @@ import jax
 import numpy as np
 import pytest
 
-import cffg.agent as agent_module
-from cffg import rules
-from cffg.agent import RollingAgent
-from cffg.compiler import _log_of, compile_template
+import cffg.agents.agent as agent_module
+from cffg.kernels import rules
+from cffg.agents.agent import RollingAgent
+from cffg.kernels.packing import _log_of
+from cffg.compiler import compile_template
 from cffg.core.ir import ConstraintKind, PortRole
-from cffg.engine import Engine, InferenceError, RunStatus
+from cffg.vm.engine import Engine, InferenceError, RunStatus
 from cffg.models.rollout import build_rollout
 
 

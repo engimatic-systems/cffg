@@ -163,7 +163,7 @@ def test_every_factor_type_has_a_short_glyph():
 def test_gaussian_boxes_use_script_n():
     from cffg.models.kalman import lgssm
 
-    t, _ = lgssm(2, np.eye(1), np.eye(1), np.eye(1), np.eye(1), np.zeros(1), np.eye(1))
+    t, _ = lgssm(n_steps=2, f=np.eye(1), q=np.eye(1), h=np.eye(1), r=np.eye(1), m0=np.zeros(1), p0=np.eye(1))
     d = derive(t)
     assert d.nodes["prior"].glyph == "𝒩"
     assert d.nodes["emis0"].glyph == "𝒩A"

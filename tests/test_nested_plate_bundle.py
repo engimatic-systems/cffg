@@ -8,11 +8,11 @@ import numpy as np
 import pytest
 
 from cffg import Engine, compile_template
-from cffg.bundle import BundleError, load_bundle, save_bundle
+from cffg.vm.bundle import BundleError, load_bundle, save_bundle
 from cffg.core import BlobRef, Expose, FactorSpec, LearnableSpec, PlateSpec, PortRole, PortSpec, Template, VariableSpec
 from cffg.core.plates import expand_plates
 from cffg.core.serialize import structure_hash
-from cffg.learn import Learnables
+from cffg.vm.learn import Learnables
 
 
 def rooms(owner="implicit", *, learned=False):

@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from cffg.hybrid_goal_chain import GaussianGoal, HybridGoalChain, HybridGoalStage
-from cffg.hybrid_goal_paired import PairedGoalScore as _PairedGoalScore, solve_paired
+from cffg.vm.hybrid_goal_chain import GaussianGoal, HybridGoalChain, HybridGoalStage
+from cffg.vm.hybrid_goal_paired import PairedGoalScore as _PairedGoalScore, solve_paired
 
 
 def _chain(data, goals):

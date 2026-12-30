@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from jax.scipy.special import gammaln
 
-from cffg.bundle import load_bundle, save_bundle
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import CompileError, compile_template
 from cffg.core import (
     BlobRef,
@@ -19,9 +19,9 @@ from cffg.core import (
     VariableSpec,
 )
 from cffg.core.serialize import from_json, structure_hash, to_json
-from cffg.engine import Engine, RunStatus, _disc_both
-from cffg.learn import Dirichlet
-from cffg.rules import dirichlet_vmp_energy_parts
+from cffg.vm.engine import Engine, RunStatus, _disc_both
+from cffg.vm.learn import Dirichlet
+from cffg.kernels.rules import dirichlet_vmp_energy_parts
 
 
 FAMILY = Dirichlet()
@@ -352,7 +352,7 @@ def _tied_categorical(n, card):
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_shared_parameter_many_readers_and_colony(dtype):
-    from cffg.colony import Colony
+    from cffg.agents.colony import Colony
 
     with jax.enable_x64(dtype is np.float64):
         template = _tied_categorical(32, 30)
@@ -442,9 +442,9 @@ def _check_literal_tree_ledger(engine, state, alpha0):
 @pytest.mark.parametrize("kind", ["matrix_cat", "transition_mixture"])
 @pytest.mark.parametrize("schedule", ["flood", "auto"])
 def test_shared_hmm_and_rollout_counts_and_off_coordinate_ledger(kind, schedule):
-    from cffg.outer import OuterArrays, build_outer_chart
-    from cffg.outer_structure import OuterStructure
-    from cffg.runtime_types import _replace
+    from cffg.vm.outer import OuterArrays, build_outer_chart
+    from cffg.vm.outer_structure import OuterStructure
+    from cffg.vm.runtime_types import _replace
     from cffg.viz.overlay import derive_schedule_overlay
 
     model, arrays, data = _tied_sequence(kind)
@@ -554,7 +554,7 @@ def test_expanded_broadcast_bonds_one_prior_across_all_copies():
 
 def test_pooling_uses_raw_rows_across_execution_groups():
     from dataclasses import replace
-    from cffg.execution.composites import dirichlet_statistics
+    from cffg.vm.execution.composites import dirichlet_statistics
 
     model = _tied_categorical(4, 3)
     engine = Engine(compile_template(model, arrays={"alpha0": np.ones(3)}))

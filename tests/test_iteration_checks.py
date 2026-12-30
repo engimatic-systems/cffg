@@ -7,7 +7,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.compiled import NEG
+from cffg.compiler.compiled import NEG
 from cffg.compiler import compile_template
 from cffg.core import (
     BlobRef,
@@ -19,9 +19,9 @@ from cffg.core import (
     Template,
     VariableSpec,
 )
-from cffg.engine import Engine, RunStatus
-from cffg.iteration_checks import make_iteration_support
-from cffg.runtime_types import _replace
+from cffg.vm.engine import Engine, RunStatus
+from cffg.vm.iteration_checks import make_iteration_support
+from cffg.vm.runtime_types import _replace
 
 
 def _constraint_engine(kind, cards, payload, *, semiring="sum", harden=False):
@@ -181,7 +181,7 @@ def test_max_stationarity_certifies_the_host_probability_tie(harden):
 
 
 def test_assignment_separates_clamps_from_invalid_and_conflicting_data():
-    from cffg.csp import clamp_edge
+    from cffg.vm.csp import clamp_edge
 
     engine = _constraint_engine("exactly_k", (2, 2), 1, semiring="max")
     state = clamp_edge(engine, engine.init_state(), "x0", 0)
@@ -250,7 +250,7 @@ def test_candidate_rejection_and_contradictory_data_match_mapped_support(kind, p
 @pytest.mark.parametrize("diagonal", [.1, 0.])
 def test_tree_certificate_rejects_injected_assignment(monkeypatch, schedule, diagonal):
     from test_csp import opposing_tree
-    from cffg.runtime_types import InferenceError
+    from cffg.vm.runtime_types import InferenceError
 
     engine = opposing_tree(diagonal, schedule=schedule)
     reference = engine.run(engine.init_state(), 20, tol=1e-7)
@@ -298,7 +298,7 @@ def test_tree_certificate_rechecks_rebound_data_and_distinguishes_empty_support(
 def test_rebound_tree_zero_budget_preserves_messages_and_certificate(x64):
     from test_constraint_data import constraint_model
     from test_engine_contracts import assert_state_equal
-    from cffg.runtime_types import InferenceError
+    from cffg.vm.runtime_types import InferenceError
 
     with jax.enable_x64(x64):
         template, arrays = constraint_model("table", [(0, 1), (1, 0)])
@@ -323,7 +323,7 @@ def test_rebound_tree_zero_budget_preserves_messages_and_certificate(x64):
 def test_batched_max_tree_rebind_matches_scalar_per_member(x64, monkeypatch):
     from test_constraint_data import constraint_model
     from test_engine_contracts import assert_result_equal, record_compiled_batches
-    from cffg.colony import Colony
+    from cffg.agents.colony import Colony
 
     with jax.enable_x64(x64):
         template, arrays = constraint_model("table", [(0, 1), (1, 0)])

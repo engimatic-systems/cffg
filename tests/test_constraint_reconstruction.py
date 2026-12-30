@@ -10,12 +10,12 @@ from test_agent_mu3 import ALPHA0, assert_restored_result, binary_builder
 from test_agent_spec import _two_block_builder
 from test_constraint_data import constraint_model, examples
 
-from cffg._agent_checkpoint import _planning_inputs
-from cffg.agent import RollingAgent
-from cffg.bundle import load_bundle, save_bundle
+from cffg.agents._agent_checkpoint import _planning_inputs
+from cffg.agents.agent import RollingAgent
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import compile_template
 from cffg.core.serialize import structure_hash
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 
 
 def constrained_builder(*, kind, value, builder=_two_block_builder, **kwargs):

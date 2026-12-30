@@ -2,14 +2,14 @@
 
 # Message Rules, Learnables, Plates, and Rolling Boundaries
 
-`cffg.rules` and `cffg.learn` implement the variational message/energy library and
+`cffg.kernels.rules` and `cffg.vm.learn` implement the variational message/energy library and
 declarative blob-addressed parameter learning across discrete, Gaussian, and hybrid factor
 families. Compact plate grounding (`PlateSpec`), logical rolling-window contracts
 (`AgentSpec` and `agent.version = 2`), and factored rollout lowering
 (`cffg.models.factored`) construct multi-slice temporal and multi-entity models directly
 over these primitives.
 
-## 1. Message and Local Free-Energy Rule Library (`cffg.rules`)
+## 1. Message and Local Free-Energy Rule Library (`cffg.kernels.rules`)
 
 Every message update pairs with a matching node-local energy and entropy function;
 `ledger.make_belief_energy` sums those local terms with arena-derived interior
@@ -24,7 +24,7 @@ Lagrangian.
 | Hybrid GFE (D5) | P-substitution on `gaussian_mixture(_linear)` facing a Gaussian goal solves the selector fixed point, retains D3 continuous messages, and reports the collapse-entropy bound plus on-demand exact-channel sandwich diagnostics. |
 | Structured recurrence (D9) | Source-specific stick-breaking transitions coupled to a Gaussian drive via coordinate-optimal Pólya–Gamma / Jaakkola–Jordan `(source, destination)` pair potentials under flooding or mixed schedules. |
 
-## 2. Declared Learnables and Parameter Addressing (`cffg.learn`)
+## 2. Declared Learnables and Parameter Addressing (`cffg.vm.learn`)
 
 ```mermaid
 flowchart LR
@@ -34,15 +34,15 @@ flowchart LR
 ```
 
 Parameter learning is declared in `Template.learnables`, resolved by
-`resolution/addresses.py:resolve_learnables` into `LearnTarget` and `LearnPlan` records,
-and managed at runtime by `cffg.learn.Learnables` (`tests/test_learnables.py`):
+`compiler/resolution/addresses.py:resolve_learnables` into `LearnTarget` and `LearnPlan` records,
+and managed at runtime by `cffg.vm.learn.Learnables` (`tests/test_learnables.py`):
 
 1. **Blob-set unit of learning**: `Arena.member_of[factor_name] -> MemberAddress` maps each
    grounded factor's blob-backed roles to `ParameterAddress(role, blob, key, index, transform)`
    where `transform` is `identity`, `probability_to_log`, or `covariance_to_precision`.
    `cffg.set_params` validates serialized values, fans a blob/role write out to every tied
    runtime row, and updates each stacked array once.
-2. **Typed `Family` protocol (`cffg.learn.FAMILIES`)**: Each registered `Family` declares
+2. **Typed `Family` protocol (`cffg.vm.learn.FAMILIES`)**: Each registered `Family` declares
    nine operations—`check` (compile-time admissibility), `stats` (engine readout $\to$
    statistic), `fold` (statistic $\to$ posterior), `rollover` (posterior $\to$ inference
    parameters), `raw` (posterior $\to$ raw counts target), `mean` (reporting readout),
@@ -55,11 +55,11 @@ and managed at runtime by `cffg.learn.Learnables` (`tests/test_learnables.py`):
    and exact-zero mixture components contribute exact zero evidence.
 4. **Hazard-discounted transitions (`LearnableSpec.change_hazard`, D1a)**: Compilation and
    `set_params` enforce matching positive-support faces across planning and filtering
-   windows. `changing_learning.py` decays counts toward the immutable reset prior once per
-   physical update (including unobserved columns), `transition_change.py` projects mean and
+   windows. `kernels/changing_learning.py` decays counts toward the immutable reset prior once per
+   physical update (including unobserved columns), `kernels/transition_change.py` projects mean and
    total-variance columns on host and JAX, and planning GFE-TM slices read zero-count
    forecast concentrations. Checkpoints bind the hazard and reset-prior digest.
-5. **Atomic cadence & persistence (`Learnables`, `learning_schema.py`)**: `accumulate` adds
+5. **Atomic cadence & persistence (`Learnables`, `kernels/learning_schema.py`)**: `accumulate` adds
    a distinct trial to current posteriors; `replace` recomputes from immutable priors;
    `write` installs point rollovers atomically (`hyperparameter_snapshot()` provides
    diagnostic views). `Learnables.persistent_descriptors()` emits
@@ -70,7 +70,7 @@ and managed at runtime by `cffg.learn.Learnables` (`tests/test_learnables.py`):
    manifests (`RollingAgent.checkpoint` namespaces and delegates this manifest); `.cffgz`
    schema `"2"` restores both priors and posteriors via `Learnables.from_persistent_state`.
 
-### Registered Conjugate & Semi-Conjugate Families (`cffg.learn.FAMILIES`)
+### Registered Conjugate & Semi-Conjugate Families (`cffg.vm.learn.FAMILIES`)
 
 | Family & `semantic_identity` | Target factors & `READOUTS` | Sufficient statistics & inference rollover |
 |---|---|---|
@@ -91,10 +91,10 @@ the runtime reads statistics from the central `gaussian_affine` node.
 
 | Module | Parameter estimation contract |
 |---|---|
-| `mixed_learning.py` | Batched mixed Gaussian + multi-head categorical bank updates (`MixedBank` compensated v3 vs. `RoundedBank` 7-field v2 via `as_rounded()` / `as_compensated()`; component lifecycle v1/v2 envelopes). Supports receiver-centered device merges with `NUMERICAL_RANGE` host rational-arithmetic fallback. |
+| `kernels/mixed_learning.py` | Batched mixed Gaussian + multi-head categorical bank updates (`MixedBank` compensated v3 vs. `RoundedBank` 7-field v2 via `as_rounded()` / `as_compensated()`; component lifecycle v1/v2 envelopes). Supports receiver-centered device merges with `NUMERICAL_RANGE` host rational-arithmetic fallback. |
 | `finite_hypotheses.FiniteHypotheses` | Exact log-space Bayes weight updates (`w + l - logsumexp(w + l)`) over fixed candidate parameter vectors scored via normalized Gaussian `DATA` equality-tap densities, with versioned numeric checkpoints. |
 | `static_parameter_particles.StaticParameterParticles` | Bounded continuous beta–Gaussian SMC (D6d): vmapped registered mean evaluations, host stratified resampling, and fixed Metropolis kernels replaying chronological history inside geometrically growing buffers. |
-| `rollout_planning.py` | `sample_action_sequences` executes immutable parameter snapshots across action sequences with stable per-(policy, sample, step) keys. |
+| `agents/rollout_planning.py` | `sample_action_sequences` executes immutable parameter snapshots across action sequences with stable per-(policy, sample, step) keys. |
 | [AXIOM tools](../../tools/axiom/axiom_models/frame_regression.py) | The source checkout adds frame regression and object-centric learning with `axiom_spatial.py` & `axiom_slots.py` (pixel-slot assignment, Gaussian position updates, worst-pixel birth), `axiom_evidence.release_view` & `axiom_reduction.reduce_interactions` (shared covariance repair and 500-action synthetic merge scoring), `axiom_observation.py` & `axiom_tracking.py` (foreground/visibility-masked updates and read-only `Scene.identity_beliefs()`). |
 
 ## 3. Compact Plates and Scoped Grounding (`PlateSpec`, `PlateGrid`)

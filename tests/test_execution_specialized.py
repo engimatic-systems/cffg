@@ -14,11 +14,11 @@ from test_gauss_vmp import gamma_gauss_prec
 from test_hybrid_gfe import _prior_template
 from test_shared_goals import mixed_goals
 
-from cffg.compiled import NEG
+from cffg.compiler.compiled import NEG
 from cffg.compiler import compile_template
-from cffg.execution import ExecutionDelta, composites, cross_domain, functional
-from cffg.execution.constraints import execute_constraint
-from cffg.execution.parameters import (
+from cffg.vm.execution import ExecutionDelta, composites, cross_domain, functional
+from cffg.vm.execution.constraints import execute_constraint
+from cffg.vm.execution.parameters import (
     ConstraintParameters,
     dirichlet_prior,
     gfe_parameters,

@@ -16,7 +16,7 @@ tags: [gaussian, sensing, readouts]
 Continuous estimation workflows need to rank unobserved `DATA` sensors by
 conditional mutual information $I(X_q; Y_p \mid \mathcal{D}_{\text{obs}}) =
 \frac{1}{2}\log\frac{\det\Sigma_{pp}}{\det\Sigma_{p \mid q}}$ in nats.
-`Engine.eig` (`src/cffg/readouts/sensing.py`) currently supports categorical
+`Engine.eig` (`src/cffg/vm/readouts/sensing.py`) currently supports categorical
 sum-product trees only and rejects all continuous edges.
 
 ## Acceptance Criteria

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from cffg import Engine, compile_template, neural_mean
-from cffg.bundle import load_bundle, save_bundle
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import CompileError
 from cffg.core import BlobRef, FactorSpec, MomentProjection, Template, VariableSpec, moment_matching
 

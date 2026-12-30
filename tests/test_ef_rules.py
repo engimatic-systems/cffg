@@ -1,4 +1,4 @@
-"""JAX EF rules (cffg.efrules): parity with the NumPy contract (cffg.ef),
+"""JAX EF rules (cffg.kernels.efrules): parity with the NumPy contract (cffg.kernels.ef),
 the closed Bethe ledger at conjugate fixed points, propriety loudness, and
 the float32 case the robustness contract requires."""
 
@@ -6,7 +6,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import ef, efrules
+from cffg.kernels import ef, efrules
 
 GRID = np.array(
     [  # proper (α, β) / (a, b) pairs, from harsh-but-legal corners

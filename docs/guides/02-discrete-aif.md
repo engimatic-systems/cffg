@@ -46,13 +46,20 @@ world, points = build_gridworld(k=3, start=1, steps=1, acc=1.0, utility=0)
 pos = g.var("position", labels={"left": 0, "middle": 1, "right": 2})
 plan, arrays = g.lower(
     world, points,
-    bindings={"position": {"role": "predicted_observation", "edge": "x1", "generator": ("obs1", "out")}},
+    bindings={"position": "x1"},
     goals={"reach_right": pos.prefer_values({"right": 3.0}, otherwise=0.0)},
 )
 engine = Engine(compile_template(plan, arrays=arrays))
 state = engine.run(engine.init_state(), 100, tol=1e-5).require_converged()
 print(engine.marginals(state)["u1"])
 ```
+
+The [runnable example](../../examples/observation_goal.py) uses edge names.
+Here `"x1"` selects the unique `matrix_cat.out` facing a preference, equivalent to
+`{"role": "predicted_observation", "edge": "x1", "generator": ("obs1", "out")}`.
+Supported Gaussian mixture outputs follow the same rule. An ordinary prior on a
+`GOAL` port stays a state goal. Use explicit records for alternative roles, label
+maps, units and ambiguous wiring.
 
 - **Hard & soft rules:** `.allow()` assigns uniform weight on selected labels (exact zero outside); `.penalize(nats=...)` and `.prefer(miss_cost=...)` apply finite log-odds penalties; `.prefer_bands(...)` bins ordered levels.
 - **Objective choice:** Predicted observations default to `objective="gfe"` on fixed `matrix_cat` outputs; pass `objective="bfe"` for KL-control conditioning.
@@ -95,7 +102,7 @@ agent.observe(action, {"dock": 1})
 
 | Workflow | Entry Point | When to Use |
 |---|---|---|
-| **Two-timescale filtering** | `cffg.hierarchy.Hierarchy.from_tables(..., thickness=K)` | A slow discrete regime governs `K` fast state transitions (`step(reading)`, `preview(reading)`, `save_bundle` / `load_bundle`; [D16](../derivations/D16-two-timescale-filtering.md)). |
-| **Branching policy trees (1–2 readings)** | `cffg.contingent.ContingentPlanner` + `build_contingent_rollout` | Precommit conditional actions (*"buy cue, then go left if cue says left"*) on an exact native tree ([D17](../derivations/D17-contingent-policy-trees.md)). |
-| **Deep causal policy search (up to 6 readings)** | `cffg.contingent_search.ContingentSearch` | Pruned host branch-and-bound (`prune_prob_tol`, `max_nodes`, `replan_from` on unexpanded branches). |
-| **Sampled sequences & RGB object tracking** | `cffg.rollout_planning.sample_action_sequences` / [repository-only AXIOM client](../../tools/axiom/axiom_models/axiom_agent.py) | Object-centric slot tracking and sampled rollout search (`propose()`, `observe_applied()`, exact vs. compact checkpoints). |
+| **Two-timescale filtering** | `cffg.agents.hierarchy.Hierarchy.from_tables(..., thickness=K)` | A slow discrete regime governs `K` fast state transitions (`step(reading)`, `preview(reading)`, `save_bundle` / `load_bundle`; [D16](../derivations/D16-two-timescale-filtering.md)). |
+| **Branching policy trees (1–2 readings)** | `cffg.agents.contingent.ContingentPlanner` + `build_contingent_rollout` | Precommit conditional actions (*"buy cue, then go left if cue says left"*) on an exact native tree ([D17](../derivations/D17-contingent-policy-trees.md)). |
+| **Deep causal policy search (up to 6 readings)** | `cffg.agents.contingent_search.ContingentSearch` | Pruned host branch-and-bound (`prune_prob_tol`, `max_nodes`, `replan_from` on unexpanded branches). |
+| **Sampled sequences & RGB object tracking** | `cffg.agents.rollout_planning.sample_action_sequences` / [repository-only AXIOM client](../../tools/axiom/axiom_models/axiom_agent.py) | Object-centric slot tracking and sampled rollout search (`propose()`, `observe_applied()`, exact vs. compact checkpoints). |

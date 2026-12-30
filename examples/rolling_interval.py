@@ -6,13 +6,13 @@ from pathlib import Path
 
 import numpy as np
 
-from cffg import Engine, RollingAgent, compile_template, conj, save_bundle
+from cffg import Engine, Learnables, RollingAgent, compile_template, save_bundle
+from cffg.kernels import conj
 from cffg.core import (
     BlobRef, FactorSpec, GaussianFilterSpec, GaussianPlanSpec, LearnableSpec,
     MomentProjection, PortRole, PortSpec, VariableSpec, moment_matching,
 )
 from cffg.core.equality_tree import plan_equality_tree
-from cffg.learn import Learnables
 from gaussian_interval import interval_model
 
 

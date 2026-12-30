@@ -27,16 +27,16 @@ from benchmark_ordinary_iteration import (
     profile,
     results_record,
 )
-from cffg.colony import Colony
-from cffg.compiled import NEG
-from cffg.compiled_iteration import CompiledIteration, controller_for
+from cffg.agents.colony import Colony
+from cffg.compiler.compiled import NEG
+from cffg.vm.compiled_iteration import CompiledIteration, controller_for
 from cffg.compiler import compile_template
 from cffg.core import BlobRef, Broadcast, FactorSpec, PlateSpec, PortRole, PortSpec, Template, VariableSpec
 from cffg.core.serialize import structure_hash
-from cffg.engine import Engine
-from cffg.iteration_tolerance import tolerance
+from cffg.vm.engine import Engine
+from cffg.vm.iteration_tolerance import tolerance
 from cffg.models.rollout import build_rollout
-from cffg.runtime_types import _replace
+from cffg.vm.runtime_types import _replace
 
 
 @dataclass(frozen=True)

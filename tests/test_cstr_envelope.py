@@ -13,9 +13,9 @@ import pytest
 from scipy.integrate import solve_ivp
 
 from cffg import Engine, compile_template, load_bundle, save_bundle, set_params
-from cffg import outer
-from cffg.outer_chart import OuterArrays, build_outer_chart, chart_coordinates
-from cffg.runtime_types import _replace
+from cffg.vm import outer
+from cffg.vm.outer_chart import OuterArrays, build_outer_chart, chart_coordinates
+from cffg.vm.runtime_types import _replace
 from cstr_planning_fixture import CONFIGURATION, NOMINAL_PARAMETERS, cstr_rk4, planning_fixture, planning_model
 from test_cstr_planning import affine_reference, cavity
 

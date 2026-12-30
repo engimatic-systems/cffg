@@ -11,8 +11,9 @@ from test_discrete_kernels import CUSTOM, declaration
 from test_discrete_kernels import model as discrete_model
 from test_ef_engine import gamma_poisson
 
-from cffg import compiler, kernels
-from cffg.array_requirements import ArrayRecipe
+from cffg.compiler import compile as compiler
+from cffg.kernels import registry as kernels
+from cffg.compiler.array_requirements import ArrayRecipe
 from cffg.core import (
     BlobRef,
     ConstraintKind,
@@ -26,15 +27,15 @@ from cffg.core import (
 from cffg.core.plates import expand_plates
 from cffg.core.serialize import from_json, to_json
 from cffg.core.validate import validate
-from cffg.registered.capabilities import snapshot_registry
-from cffg.registered.contracts import EqualityReference
-from cffg.registered.lowering import lower_registered
-from cffg.specialized import (
+from cffg.compiler.registered.capabilities import snapshot_registry
+from cffg.compiler.registered.contracts import EqualityReference
+from cffg.compiler.registered.lowering import lower_registered
+from cffg.compiler.specialized import (
     OrdinaryMembership,
     complete_specialized,
     discover_specialized,
 )
-from cffg.topology import build_topology
+from cffg.compiler.topology import build_topology
 
 
 def stages(template, registry=None):

@@ -13,7 +13,7 @@ tags: [benchmark, glucose]
 
 ## Why / Capability
 
-Evaluates white-box, continual-learning CFFG basal insulin control in `simglucose` against Cooper's VERSES-era 8-hour adult-and-adolescent unannounced-meal benchmark (**67% TIR, 0 critical episodes**), alongside the repository's existing 10-adult 24-hour reactive reference harness (`src/cffg/benchmarks/glucose.py`, `tests/test_glucose.py`).
+Evaluates white-box, continual-learning CFFG basal insulin control in `simglucose` against Cooper's VERSES-era 8-hour adult-and-adolescent unannounced-meal benchmark (**67% TIR, 0 critical episodes**), alongside the repository's existing 10-adult 24-hour reactive reference harness (`tools/benchmarks/glucose.py`, `tests/test_glucose.py`).
 
 ## Acceptance Criteria
 

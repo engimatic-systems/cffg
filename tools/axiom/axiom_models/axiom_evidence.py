@@ -3,8 +3,8 @@
 import jax
 import jax.numpy as jnp
 
-from cffg import _compensated
-from cffg.mixed_state import MixedBank
+from cffg.kernels import arithmetic as _compensated
+from cffg.kernels.mixed_state import MixedBank
 
 
 def _project_scale(bank):

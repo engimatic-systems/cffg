@@ -28,7 +28,7 @@ Under `H1`, loopy BP on hard pairwise-exclusion conflict graphs (`at_most_k(k=1)
 
 ## Design & Guardrails
 
-- Change-path row: **Runtime numerical or status invariant** (`src/cffg/csp.py` or conflict-certificate helper, `docs/derivations/`, `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`). Keep scope explicit: certifies single-variable physical hard-core marginals without claiming general loopy BP convergence.
+- Change-path row: **Runtime numerical or status invariant** (`src/cffg/vm/csp.py` or conflict-certificate helper, `docs/derivations/`, `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`). Keep scope explicit: certifies single-variable physical hard-core marginals without claiming general loopy BP convergence.
 - Duplicated execution surfaces: verify `host/JIT` and `single-instance/vmap` (`Colony` member unary-odds sweeps) parity; `flooding/scheduled` and `current/legacy checkpoint` are `N/A` for BP-free partition bounds.
 
 ## Notes

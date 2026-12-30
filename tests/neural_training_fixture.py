@@ -4,10 +4,11 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg import initialize_neural_parameters, neural_mean
+from cffg.kernels import initialize_neural_parameters
+from cffg import neural_mean
 from cffg.core import BlobRef, FactorSpec, MomentProjection, PortRole, PortSpec, Template, VariableSpec, moment_matching
-from cffg.neural import neural_value
-from cffg.neural_schema import neural_architecture
+from cffg.kernels.neural import neural_value
+from cffg.kernels.neural import neural_architecture
 
 
 def key(seed):

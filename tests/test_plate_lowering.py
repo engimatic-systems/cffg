@@ -7,16 +7,17 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import Engine, compile_template, kernels
-from cffg.colony import Colony
-from cffg._immutable import FrozenArray
+from cffg import Engine, compile_template
+from cffg.kernels import registry as kernels
+from cffg.agents.colony import Colony
+from cffg.kernels._immutable import FrozenArray
 from cffg.core import (
     Broadcast, Chain, ConstraintKind, ConstraintSpec, Expose, FactorSpec, LearnableSpec,
     PlateSpec, PortSpec, Template, VariableSpec, expand_plates,
 )
 from cffg.core.serialize import to_dict
-from cffg.kernels import FactorKernel
-from cffg.engine import RunStatus
+from cffg.kernels.registry import FactorKernel
+from cffg.vm.engine import RunStatus
 from test_discrete_kernels import declaration, model
 from test_engine_contracts import assert_result_equal
 from test_plates import pixel_fragment, selector_fragment, sensor_fragment
@@ -103,7 +104,7 @@ def test_no_copied_ir_at_cold_compile_and_cached_spawn(monkeypatch):
 
     for cls in (VariableSpec, FactorSpec, PortSpec, ConstraintSpec):
         monkeypatch.setattr(cls, "__init__", forbidden)
-    monkeypatch.setattr("cffg.compiler.expand_plates", forbidden)
+    monkeypatch.setattr("cffg.compiler.compile.expand_plates", forbidden)
     monkeypatch.setattr("cffg.core.plates._scope_copy", forbidden)
     colony = Colony()
     ids = [colony.spawn(t, a, observations=y) for _ in range(2)]
@@ -143,8 +144,8 @@ def test_registered_callback_receives_concrete_source_records():
 
 @pytest.mark.parametrize("fault", ["negative", "past_end", "different_port", "gather", "edge"])
 def test_compile_rejects_invalid_generated_slot(monkeypatch, fault):
-    from cffg import plate_lowering
-    from cffg.compiler_errors import CompileError
+    from cffg.compiler import plate_lowering
+    from cffg.kernels.packing import CompileError
 
     real_layout = plate_lowering.layout_addresses
 

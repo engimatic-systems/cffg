@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 
 from cffg import RunStatus
-from cffg.fixed_point import RootProgram, root_context
-from cffg.outer_chart import OuterArrays, build_outer_chart, chart_coordinates
+from cffg.vm.fixed_point import RootProgram, root_context
+from cffg.vm.outer_chart import OuterArrays, build_outer_chart, chart_coordinates
 
 spec = importlib.util.spec_from_file_location(
     "recent_cstr_fixture", Path(__file__).parents[1] / "tools" / "cstr_runtime_fixture.py")

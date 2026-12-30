@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 from jax.scipy.special import logsumexp
 
-from cffg import rules
+from cffg.kernels import rules
 
 NEG = -1.0e30
 
@@ -202,7 +202,7 @@ def test_two_composite_chain_matches_constrained_objective():
         Template,
         VariableSpec,
     )
-    from cffg.engine import Engine
+    from cffg.vm.engine import Engine
 
     k, u = 2, 2
     b1 = np.array([
@@ -529,7 +529,7 @@ def corridor_arrays(unknown_action=1, known_strength=60.0):
 
 def build_curiosity_engine(epistemic: bool):
     from cffg.compiler import compile_template
-    from cffg.engine import Engine
+    from cffg.vm.engine import Engine
     from cffg.models.rollout import build_rollout
 
     a, counts = corridor_arrays()
@@ -564,7 +564,7 @@ def test_agent_curiosity_decays_with_experience():
     novelty channel separates them: the planner's q(u1 = unknown action)
     starts elevated and must decay toward 0.5 as counts accumulate. The
     ablation (no composite) is flat at 0.5 throughout."""
-    from cffg.agent import RollingAgent
+    from cffg.agents.agent import RollingAgent
     from cffg.models.rollout import build_rollout
 
     acc = 0.9

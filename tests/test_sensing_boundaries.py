@@ -9,7 +9,7 @@ from test_constraint_data import constraint_model
 from test_dirichlet_param_edges import _make_template
 from test_gaussian_tap_execution import chain
 from test_gfe import K, M, make_model
-from cffg.runtime_types import _replace
+from cffg.vm.runtime_types import _replace
 from test_sensing_information import make_engine, rejection_model
 from test_vmp import A, D, make_conjugate
 

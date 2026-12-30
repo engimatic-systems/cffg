@@ -8,10 +8,10 @@ import numpy as np
 import pytest
 
 from cffg.core import BlobRef, FactorSpec
-from cffg.runtime_types import RunStatus
+from cffg.vm.runtime_types import RunStatus
 from cffg.compiler import compile_template
-from cffg.hierarchy import Hierarchy
-from cffg.hierarchy_model import HierarchySpec, canonical_model
+from cffg.agents.hierarchy import Hierarchy
+from cffg.agents.hierarchy_model import HierarchySpec, canonical_model
 
 
 def tables(dtype=np.float64):
@@ -80,7 +80,7 @@ def test_joint_every_term_entropies_and_correlation_across_periods(dtype):
 
 
 def test_one_clock_native_flooding_and_scheduled_ledger():
-    from cffg.engine import Engine
+    from cffg.vm.engine import Engine
     p,t,d,b,a = tables()
     spec,parent,pa,child,ca = canonical_model(p,t,d,b,a,1)
     h = Hierarchy(spec,parent,pa,child,ca)
@@ -167,7 +167,7 @@ def test_declaration_rejects_unsupported_semantics_and_invalid_inputs():
 
 
 def test_child_failure_gates_parent_and_nonfinite_joint_never_commits(monkeypatch):
-    import cffg.hierarchy as module
+    import cffg.agents.hierarchy as module
 
     h = Hierarchy.from_tables(*tables(), thickness=1)
     original_child, original_parent = module.child_message, module.parent_message
@@ -196,7 +196,7 @@ def test_child_failure_gates_parent_and_nonfinite_joint_never_commits(monkeypatc
 
 def test_vmap_child_eliminates_independent_observations():
     import jax.numpy as jnp
-    from cffg.hierarchy_kernel import child_message, initial_cost
+    from cffg.agents.hierarchy_kernel import child_message, initial_cost
 
     p, _, d, b, a = tables()
     frontier = jnp.log(jnp.broadcast_to(d, (len(p), len(d))))

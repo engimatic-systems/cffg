@@ -15,7 +15,7 @@ import jax
 import numpy as np
 
 from cffg import Engine, compile_template
-from cffg.iteration_tolerance import resolve_hardening
+from cffg.vm.iteration_tolerance import resolve_hardening
 from cffg.core.gaussian_agent import GaussianPlanSpec, HybridPlanSpec
 from .observations import contract, portable_observations, random_observations, validate_tape
 from .jobs import write
@@ -45,7 +45,7 @@ def interval_summary(engine, spec, result):
 
 def hybrid_plan(engine, state, spec):
     """Run the explicit chain solver. Failed solves have no recommendation."""
-    from cffg.hybrid_goal_planning import PathLimitExceeded
+    from cffg.vm.hybrid_goal_planning import PathLimitExceeded
 
     mode = spec.get("mode", "auto")
     try:
@@ -142,9 +142,9 @@ def work(folder):
     engine = Engine(compile_template(doc.template, arrays=doc.arrays))
     state = engine.init_state()
     if (engine.has_interval_sites or kind == "plan_hybrid") and doc.learning is not None:
-        from cffg.runtime_types import _replace
+        from dataclasses import replace
 
-        state = _replace(state, params=doc.learning.write(engine, state.params))
+        state = replace(state, params=doc.learning.write(engine, state.params))
     if engine.arena.mu3_groups:
         state, _ = engine.prepare_mu3(state, jax.random.key(spec["seed"]))
     setup = (time.perf_counter() - start) * 1000
@@ -304,7 +304,7 @@ def work(folder):
             "variance": [finite(x) for x in np.diag(cov)],
         }
     if kind == "profile":
-        from cffg.resource_analysis import executable_reports, state_storage
+        from cffg.vm.resource_analysis import executable_reports, state_storage
 
         detail["executables"] = executable_reports(engine, state)
         detail["storage"] = state_storage(state)

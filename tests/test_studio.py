@@ -414,8 +414,8 @@ def test_interval_storage_counts_message_cells_host_endpoints_and_parameters():
     from test_interval_forest import fixture
 
     from cffg import Engine, compile_template
-    from cffg.estimate import estimate
-    from cffg.resource_analysis import state_storage
+    from cffg.vm.estimate import estimate
+    from cffg.vm.resource_analysis import state_storage
 
     template, arrays, _ = fixture(dtype=np.float32)
     engine = Engine(compile_template(template, arrays=arrays))
@@ -544,8 +544,9 @@ def test_permute_one_middle_parent_slice_and_reload(family):
 
 
 def test_permutation_moves_data_and_learning_with_both_gaussian_axes():
-    from cffg import Engine, compile_template, conj
-    from cffg.learn import Learnables
+    from cffg import Engine, compile_template
+    from cffg.kernels import conj
+    from cffg.vm.learn import Learnables
     from test_gaussian_learnables import _learning_template
 
     template, arrays = _learning_template(3)
@@ -571,7 +572,7 @@ def test_permutation_moves_data_and_learning_with_both_gaussian_axes():
 
 def test_discrete_agent_axis_mapping_and_unknown_factor_are_atomic():
     from cffg import Engine, compile_template
-    from cffg.learn import Learnables
+    from cffg.vm.learn import Learnables
     from cffg.models.gridworld import build_gridworld
 
     t, arrays = build_gridworld(k=3, past=1, steps=1, learn=("A", "B"))

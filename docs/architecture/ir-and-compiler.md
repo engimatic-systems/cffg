@@ -10,10 +10,13 @@ blueprints (or `IntervalForest` plans for interval-only graphs).
 
 ## 1. JAX-Free Core IR (`src/cffg/core/`)
 
-Importing `cffg.core` never imports JAX or Equinox. The top-level `cffg` facade resolves
-its public surface—`Engine`, `RollingAgent`, `RunStatus`,
-`build_gridworld`, `compile_template`, `load_bundle`, `save_bundle`, and `set_params`—lazily
-on first attribute access so template validation and editing stay dependency-light.
+Importing `cffg.core` never imports JAX or Equinox. The top-level `cffg` facade
+uses `__getattr__` to resolve `_EXPORTS` from their owning module on first access
+and loads `_SUBPACKAGES` lazily. The [checked facade inventory](../CAPABILITIES.md#5-package-facade-exports)
+lists the supported names and their extension namespaces.
+`core/metadata.py` supplies built-in identities during cold loads. Kernel and
+mean registries provide live lookups once loaded, including removals and version changes.
+Host array checks for goals and compilation live in `core/numeric.py` and `core/intervals.py`.
 
 | IR component / module | Architectural contract |
 |---|---|
@@ -25,7 +28,7 @@ on first attribute access so template validation and editing stay dependency-lig
 | Recurrence destination trees (`FactorSpec.recurrence_tree`, `recurrence_owners`) | Schema `1.3` serializes gate IDs, ordered children, destination leaf labels, and a source-by-preorder-gate owner index map (migrating `1.2` trees and earlier decision lists after hash verification). Preorder log-score accumulation and reverse subtree-mass passes use $O(K^2)$ scratch and two `int32` child indices per gate with zero extra message slots or Bethe edge entropies. Parameter banks deduplicate shared named blobs (never by numeric equality) and pool float64 gate statistics by owner. |
 | Goal utilities & model lint (`core/goals.py`, `core/model_lint.py`) | `core/goals.py` translates outcome utilities into fixed categorical parameter blobs without JAX. `core/model_lint.py` audits factor roles, parameter edges, `DATA` ports, and fixed categorical preference scale/support on P-substituted channels (`Engine.run` emits the disabled-`DELTA`-hardening warning once sweep count is resolved). |
 | Atomic graph edits (`core/edits.py`) | `check_edits` validates and `apply_edits` atomically commits typed action sequences (`AddVariable`, `AddFactor`, `RemoveFactor`, `RemoveVariable`, `ReplaceFactor`, `AddConstraint`, `RemoveConstraint`, `DeclarePort`, `RemovePort`, `AddBlob`, `RebindBlobPath`, `SetPlateDims`), serialized via `bundle_to_json` / `bundle_from_json` alongside template-level `compose`. |
-| Structure proposals (`cffg.structure_proposals`, `structure_operators.py`) | Replays ordered edit bundles and typed-port compositions with scoped factor arrays. Candidate IDs hash the full recipe; relocatable blob digests cover named shapes, dtypes, and exact C-order bytes (requiring explicit values for added/rebound blobs). Operators resize hidden selectors alongside paired categorical/Gaussian emissions and retire orphaned priors/blobs. The [test fragments](../../tests/oracles/structure_fragments.py) illustrate how `.npz` archives bundle a `Template`, observation meanings, re-verified ports, sorted numbered blobs, and exogenous contact/agency metadata. |
+| Structure proposals (`cffg.agents.structure_proposals`, `agents/structure_operators.py`) | Replays ordered edit bundles and typed-port compositions with scoped factor arrays. Candidate IDs hash the full recipe; relocatable blob digests cover named shapes, dtypes, and exact C-order bytes (requiring explicit values for added/rebound blobs). Operators resize hidden selectors alongside paired categorical/Gaussian emissions and retire orphaned priors/blobs. The [test fragments](../../tests/oracles/structure_fragments.py) illustrate how `.npz` archives bundle a `Template`, observation meanings, re-verified ports, sorted numbered blobs, and exogenous contact/agency metadata. |
 
 ## 2. Serialization, Initializers, and Portable Bundles
 
@@ -36,7 +39,7 @@ any compiled arena is reconstructible from its template plus array data
 | Format / mechanism | Contents & invariants |
 |---|---|
 | Template JSON (`model.json`) | Versioned structural schema (`1`, `1.1` for scoped plates, `1.3` for recurrence trees). References external `.npy` or `.safetensors` files by relative path. `structure_hash` hashes topology, constraints, `AgentSpec`, and learning identities while ignoring blob paths and initializer specs. |
-| Initializer specs (`BlobRef` + `cffg.inits`) | Canonical warm-start specs (`uniform`, `one-hot`, `sticky`, `banded`, `shift`, `seeded-random`, Gaussian `eye`/`SPD`, plus a `strength` multiplier turning probability templates into Dirichlet counts). Resolution order: **explicit array override > existing blob file > init spec**. |
+| Initializer specs (`BlobRef` + `cffg.compiler.inits`) | Canonical warm-start specs (`uniform`, `one-hot`, `sticky`, `banded`, `shift`, `seeded-random`, Gaussian `eye`/`SPD`, plus a `strength` multiplier turning probability templates into Dirichlet counts). Resolution order: **explicit array override > existing blob file > init spec**. |
 | Portable bundle (`.cffgz`, schema `"2"`) | Atomic ZIP containing `model.json` (plates kept compact), `blobs/` (reversible per-segment encoding), `learning/<%owner>/<prior\|posterior>/<%key>.npy` (independently percent-encoded), and `manifest.json` (complete point/learning inventories, NPY hashes, exact shape/dtype/byte digests; e.g., the 22-array rSLDS learning archive). |
 | Agent runtime checkpoint (`.npz`) | Reserved for `RollingAgent` runtime state (many small arrays not needing `np.load` memory mapping): versioned manifest, window structure and static-parameter hashes, solver/action/precision settings, named belief shapes, cadence, NumPy RNG, `Learnables`, and learned-goal state. Stages validation before committing and supports explicit legacy analytic migration. |
 
@@ -50,7 +53,7 @@ verifies parity across all families, float32, tied sources, sparse statistics, a
 scoped plate owners). Older alpha bundle schemas fail explicitly without synthesizing
 missing posterior provenance.
 
-## 3. Exact Interval Forests (`cffg.intervals`)
+## 3. Exact Interval Forests (`cffg.kernels.intervals`)
 
 Models declared exclusively over bounded interval domains compile to `IntervalForest`,
 selected by `Engine` at construction and stackable in `Colony` across matching numerical
@@ -69,9 +72,9 @@ order. Complete propagation checks `DATA` unary likelihood terms plus one positi
 correction per edge minus each deterministic activation's graph-chart input entropy against
 one normalizer per connected component.
 
-## 4. Immutable Compiled Blueprints (`cffg.compiled`)
+## 4. Immutable Compiled Blueprints (`cffg.compiler.compiled`)
 
-`cffg.compiled` is the leaf owner of `Arena`, compiled plan/address records, `FrozenArray`,
+`cffg.compiler.compiled` is the leaf owner of `Arena`, compiled plan/address records, `FrozenArray`,
 and the `NEG` log-space zero sentinel (`cffg.compiler` re-exports them for compatibility).
 It depends only on NumPy and host kernel declarations, importing neither compiler
 orchestration, runtime code, nor JAX at module load (`tests/test_compiled.py`).
@@ -99,34 +102,34 @@ flowchart LR
     ASM --> A["Immutable Arena"]
 ```
 
-`compiler.py:compile_template` checks the semiring argument, grounds plates, runs
+`compiler/compile.py:compile_template` checks the semiring argument, grounds plates, runs
 `core.validate` (`ModelError`), captures a single `RegistrySnapshot`, and sequences five
-lowering stages. `CompileError` (defined in `compiler_errors.py`) and
+lowering stages. `CompileError` (defined in `kernels/packing.py`) and
 `specialized.validate_admission` preserve exact diagnostic precedence across admission,
 parameter layout, conditioning, composite/registered packing, constraints, semiring/DELTA,
 and learning checkpoints.
 
 | Stage | Module owner | Input → Output | Core responsibility & test authority |
 |---|---|---|---|
-| 1. Topology | `cffg.topology` | Expanded `Template` → `TopologyLayout` | Linear $O(V + I + P)$ pass snapshotting read-only `FactorDeclaration`s, degrees, sorted endpoints, ports, own/opposite slots across the 3 independent slot domains (discrete, Gaussian, EF), segment lengths, and `DATA` candidates without reading blobs (`tests/test_topology.py`). |
-| 2. Specialized discovery & completion | `src/cffg/specialized/` | `TopologyLayout` → `SpecializedClaims` → `SpecializedPlanDrafts` | `discover_specialized` claims multi-arena, composite, parameter-edge, equality, and hard-constraint factors before ordinary grouping; `complete_specialized(claims, OrdinaryMembership)` completes recurrence components using ordinary BP membership (`tests/test_specialized.py`). |
-| 3. Registered lowering | `src/cffg/registered/` | `TopologyLayout` + `SpecializedClaims` → `RegisteredPlanDrafts` | `lower_registered` groups remaining discrete (`GroupPlan`), Gaussian, and EF factors by numeric shape key and frozen kernel handle; records `ArrayRequirement`s and unresolved observation intent without reading blobs (`tests/test_registered.py`). |
-| 4. Data & learning resolution | `src/cffg/resolution/` | Drafts + array sources → `ResolvedCompileData` | `resolve_compile_data` resolves override → file → init sources (`sources.py`), checks source-dtype covariances before float64 packing, assigns Gaussian/EF observation rows (`observations.py`), computes `int64` slot prefixes (`prefix_offsets`), and resolves `MemberAddress`es and `LearnPlan`s (`addresses.py`; `tests/test_resolution.py`). |
-| 5. Arena assembly | `assembly.py`, `assembly_checks.py` | Drafts + `ResolvedCompileData` → `Arena` | `assemble_arena` verifies cross-stage joins in one indexed pass, merges parameter-edge tags with topology, groups Gaussian/EF interior-edge entropy pairs, and publishes `Arena` with zero file, packer, or registry access (`tests/test_assembly.py`, `tests/test_compiler_contracts.py`). |
+| 1. Topology | `cffg.compiler.topology` | Expanded `Template` → `TopologyLayout` | Linear $O(V + I + P)$ pass snapshotting read-only `FactorDeclaration`s, degrees, sorted endpoints, ports, own/opposite slots across the 3 independent slot domains (discrete, Gaussian, EF), segment lengths, and `DATA` candidates without reading blobs (`tests/test_topology.py`). |
+| 2. Specialized discovery & completion | `src/cffg/compiler/specialized/` | `TopologyLayout` → `SpecializedClaims` → `SpecializedPlanDrafts` | `discover_specialized` claims multi-arena, composite, parameter-edge, equality, and hard-constraint factors before ordinary grouping; `complete_specialized(claims, OrdinaryMembership)` completes recurrence components using ordinary BP membership (`tests/test_specialized.py`). |
+| 3. Registered lowering | `src/cffg/compiler/registered/` | `TopologyLayout` + `SpecializedClaims` → `RegisteredPlanDrafts` | `lower_registered` groups remaining discrete (`GroupPlan`), Gaussian, and EF factors by numeric shape key and frozen kernel handle; records `ArrayRequirement`s and unresolved observation intent without reading blobs (`tests/test_registered.py`). |
+| 4. Data & learning resolution | `src/cffg/compiler/resolution/` | Drafts + array sources → `ResolvedCompileData` | `resolve_compile_data` resolves override → file → init sources (`sources.py`), checks source-dtype covariances before float64 packing, assigns Gaussian/EF observation rows (`observations.py`), computes `int64` slot prefixes (`prefix_offsets`), and resolves `MemberAddress`es and `LearnPlan`s (`addresses.py`; `tests/test_resolution.py`). |
+| 5. Arena assembly | `compiler/assembly.py`, `compiler/assembly_checks.py` | Drafts + `ResolvedCompileData` → `Arena` | `assemble_arena` verifies cross-stage joins in one indexed pass, merges parameter-edge tags with topology, groups Gaussian/EF interior-edge entropy pairs, and publishes `Arena` with zero file, packer, or registry access (`tests/test_assembly.py`, `tests/test_compiler_contracts.py`). |
 
-### Specialized Submodule Owners (`src/cffg/specialized/`)
+### Specialized Submodule Owners (`src/cffg/compiler/specialized/`)
 
 Specialized claimed factors and ordinary registered factors form a **disjoint, exhaustive
 partition** of every factor in the grounded `Template`:
 
 | Submodule | Lowering responsibility |
 |---|---|
-| `specialized/discovery.py` | Admission traversal, parameter-edge shape/axis tags, composite claims, domain routing, and specialized initializer shapes (delegating registered capability checks to `registered/capabilities.py`). |
-| `specialized/composites.py` | Named `lower_*` builders for Dirichlet parameter paths, categorical/transition GFE, hybrid GFE, and functional `mu3` metadata. |
-| `specialized/mixed.py` & `recurrence_topology.py` | Named `lower_*` builders for Gaussian mixtures, structured recurrence, and `gaussian_prec` plans. |
-| `specialized/constraints.py` & `structural.py` | Hard-constraint `ConstraintDraft`s (deferring `k`/table resolution to family validators), equality plans, edge `DELTA` bindings, and semiring gates. |
-| `goal_parameters.py` & `specialized/packing.py` | `build_goal_parameter_plans` global goal pooling and family-owned array packers using named `ArrayRequirement` recipe IDs. |
-| `specialized/__init__.py` & `contracts.py` | `CompositeOwnership` map linking every original factor/constraint to its execution owner, absorbed priors/goals (explicit even when `GfePlan.goal_members` is empty for fixed goals), entropy exclusions, and `mu3` / shared-goal overlays. |
+| `compiler/specialized/discovery.py` | Admission traversal, parameter-edge shape/axis tags, composite claims, domain routing, and specialized initializer shapes (delegating registered capability checks to `compiler/registered/capabilities.py`). |
+| `compiler/specialized/composites.py` | Named `lower_*` builders for Dirichlet parameter paths, categorical/transition GFE, hybrid GFE, and functional `mu3` metadata. |
+| `compiler/specialized/mixed.py` & `compiler/recurrence_topology.py` | Named `lower_*` builders for Gaussian mixtures, structured recurrence, and `gaussian_prec` plans. |
+| `compiler/specialized/constraints.py` & `structural.py` | Hard-constraint `ConstraintDraft`s (deferring `k`/table resolution to family validators), equality plans, edge `DELTA` bindings, and semiring gates. |
+| `compiler/goal_parameters.py` & `compiler/specialized/packing.py` | `build_goal_parameter_plans` global goal pooling and family-owned array packers using named `ArrayRequirement` recipe IDs. |
+| `compiler/specialized/__init__.py` & `contracts.py` | `CompositeOwnership` map linking every original factor/constraint to its execution owner, absorbed priors/goals (explicit even when `GfePlan.goal_members` is empty for fixed goals), entropy exclusions, and `mu3` / shared-goal overlays. |
 
 Transition GFE absorbs no facing factor and retains output edge entropy, whereas
 categorical and hybrid observation GFE exclude only the substituted output; Dirichlet
@@ -134,15 +137,15 @@ parameter carriers are excluded separately via their parameter tags.
 
 ### Registered Requirements, Scaling, and XLA Executable Reuse
 
-`array_requirements.py` defines `ShapeRequirement` (wrapping `ParameterSpec`),
-`SourceRequirement`, `MemberRequirement`, and `ParameterRuntime` so `resolution/addresses.py`
+`compiler/array_requirements.py` defines `ShapeRequirement` (wrapping `ParameterSpec`),
+`SourceRequirement`, `MemberRequirement`, and `ParameterRuntime` so `compiler/resolution/addresses.py`
 binds transforms and learning layouts declaratively without parsing runtime key suffixes.
 External shape callbacks run strictly at initializer or packing checkpoints via
-`registered/packing.py`, followed by abstract JAX shape checks in `kernel_runtime.py`.
+`compiler/registered/packing.py`, followed by abstract JAX shape checks in `kernels/runtime.py`.
 
 Because topology indexing runs in $O(V + I + P)$ without rescanning the template per
 variable, repeated temporal slices (such as rSLDS horizons) lower `recurrence_link`,
 `gaussian_mixture_linear`, `gaussian_linear`, and `equality` factors into a constant number
-of shape-batched JAX operation bodies. `cffg.schedule` consumes `Arena` addresses directly;
+of shape-batched JAX operation bodies. `cffg.vm.schedule` consumes `Arena` addresses directly;
 static XLA executables specialize on template topology, schedule fingerprint, factor
 shapes, and dtype, while observations and all `State.params` remain dynamic runtime inputs.

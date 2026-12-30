@@ -18,10 +18,10 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from cffg.action_selection import choose_map_action, map_indices
+from cffg.agents.rollout_planning import choose_map_action, map_indices
 from cffg.compiler import compile_template
 from cffg.core import Template
-from cffg.engine import Engine, RunStatus
+from cffg.vm.engine import Engine, RunStatus
 from cffg.models.rollout import build_rollout
 
 # Positions.  The latent state is position x binary reward context.

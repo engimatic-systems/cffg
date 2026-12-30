@@ -20,15 +20,15 @@ from scipy.integrate import quad
 from scipy.special import logsumexp, ndtr
 
 import cstr_runtime_fixture as reactor
-from cffg import Engine, FunctionSpec, MeanImplementation, RollingAgent, compile_template
-from cffg import register_mean_function, save_bundle
-from cffg.bounded_actions import BoundStatus
-from cffg.bounded_chain import BoundedChainRegion, BoundedCoordinate
-from cffg.colony import Colony
+from cffg import Engine, FunctionSpec, RollingAgent, compile_template, save_bundle
+from cffg.kernels import MeanImplementation, register_mean_function
+from cffg.agents.bounded_actions import BoundStatus
+from cffg.agents.bounded_chain import BoundedChainRegion, BoundedCoordinate
+from cffg.agents.colony import Colony
 from cffg.core import BlobRef, FactorSpec, GaussianFilterSpec, GaussianPlanSpec
 from cffg.core import PortRole, PortSpec, Template, VariableSpec
-from cffg.finite_hypotheses import FiniteHypotheses
-from cffg.static_parameter_particles import StaticParameterParticles
+from cffg.kernels.finite_hypotheses import FiniteHypotheses
+from cffg.kernels.static_parameter_particles import StaticParameterParticles
 
 
 HORIZON = 2

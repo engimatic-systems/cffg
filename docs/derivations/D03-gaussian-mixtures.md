@@ -7,7 +7,7 @@
 | **Target Factor / Solver** | `gaussian_mixture_linear(out, in, selector)` ($f_s(y \mid x) = \mathcal{N}(y; A_s x + b_s, V_s)$), `gaussian_mixture` prior, and hybrid affine goal-planning solvers (`Engine.plan_hybrid`). |
 | **Approximation / Exactness** | Exact discrete selector evidence; moment-matched Gaussian collapse on continuous edges; exact path pullback (`D03.4`) and structured $w$-clique variational families (`D03.5`–`D03.6`) for shared-dynamics planning. |
 | **Bound Direction** | Ordinary moment collapse has no general evidence bound. Shared-dynamics clique VFE bounds $-\log p(y)$ above by the global variational KL identity (D03.5–D03.6). |
-| **Code & Test Anchors** | `src/cffg/mixture_evidence.py`, `tests/test_mixg.py`, `tests/test_mixture_collapse.py`, `tests/test_mixture_evidence.py`, `tests/test_mixture_rank.py`, `tests/test_switching_kf.py`, `tests/test_hybrid_planning.py`, `tests/test_hybrid_goal_planning.py`, `tests/test_hybrid_goal_paired.py` |
+| **Code & Test Anchors** | `src/cffg/kernels/mixture_evidence.py`, `tests/test_mixg.py`, `tests/test_mixture_collapse.py`, `tests/test_mixture_evidence.py`, `tests/test_mixture_rank.py`, `tests/test_switching_kf.py`, `tests/test_hybrid_planning.py`, `tests/test_hybrid_goal_planning.py`, `tests/test_hybrid_goal_paired.py` |
 
 ## Plain-English Intuition
 
@@ -31,7 +31,7 @@ $$\log \mu_{\to \mathrm{sel}}(s) = \log Z\big(\eta_J(s), \Lambda_J(s)\big) - \fr
 
 (For the prior-mixture factor $f_s(y) = \mathcal{N}(y; m_s, V_s)$, $\Lambda_J(s) = W_s + \Lambda_o \succ 0$ and $\log \mu_{\to\mathrm{sel}}(s) = \log Z(W_s m_s + \eta_o, W_s + \Lambda_o) - \frac{1}{2}m_s^\top W_s m_s + \frac{1}{2}\log|W_s| - \frac{d}{2}\log(2\pi)$.) If any supported $\Lambda_J(s) \not\succ 0$, emit a uniform message during transient flooding.
 
-*Anchored Relative Evidence (`src/cffg/mixture_evidence.py`):* When $\Lambda_i \succ 0$, the input log-partition cancels across regimes. Form the normalized predictive $\mathcal{N}(m_s, C_s)$ with $m_s = A_s \Lambda_i^{-1}\eta_i + b_s$ and $C_s = V_s + A_s \Lambda_i^{-1} A_s^\top = L_s L_s^\top$ (or $(m_s, V_s)$ directly for prior mixtures). Choose a common finite stop-gradient anchor $a$ (the output pseudomode clipped to the bounding box of $\{m_s\}$), and set $r = \eta_o - \Lambda_o a$, $\delta_s = m_s - a$, and $G_s = I + L_s^\top \Lambda_o L_s$:
+*Anchored Relative Evidence (`src/cffg/kernels/mixture_evidence.py`):* When $\Lambda_i \succ 0$, the input log-partition cancels across regimes. Form the normalized predictive $\mathcal{N}(m_s, C_s)$ with $m_s = A_s \Lambda_i^{-1}\eta_i + b_s$ and $C_s = V_s + A_s \Lambda_i^{-1} A_s^\top = L_s L_s^\top$ (or $(m_s, V_s)$ directly for prior mixtures). Choose a common finite stop-gradient anchor $a$ (the output pseudomode clipped to the bounding box of $\{m_s\}$), and set $r = \eta_o - \Lambda_o a$, $\delta_s = m_s - a$, and $G_s = I + L_s^\top \Lambda_o L_s$:
 
 $$u_s = G_s^{-1}\big(L_s^{-1}\delta_s + L_s^\top r\big), \qquad p_s = L_s u_s, \qquad \mathrm{score}_s = \frac{1}{2}r^\top p_s + \frac{1}{2}r^\top \delta_s - \frac{1}{2}\delta_s^\top \Lambda_o p_s - \frac{1}{2}\log|G_s|$$
 

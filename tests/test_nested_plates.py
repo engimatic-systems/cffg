@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from cffg import Engine, compile_template
-from cffg.colony import Colony
+from cffg.agents.colony import Colony
 from cffg.core import (
     BlobRef, Broadcast, Chain, Expose, FactorSpec, PlateSpec, PortRole, PortSpec,
     Template, VariableSpec, expand_plates,

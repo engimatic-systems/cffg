@@ -19,7 +19,7 @@ from oracles.structure_fragments import (
     object_persistence,
     save_fragment,
 )
-from cffg.structure_proposals import record_proposal, replay_proposal
+from cffg.agents.structure_proposals import record_proposal, replay_proposal
 
 
 def initial(card=2):

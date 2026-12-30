@@ -5,8 +5,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import gauss
-from cffg.nonlinear import NonlinearFailure, _sigma_geometry, approximation, local_result
+from cffg.kernels import gauss
+from cffg.kernels.nonlinear import NonlinearFailure, _sigma_geometry, approximation, local_result
 
 
 @pytest.mark.parametrize("method", ["linearization", "sigma_point"])

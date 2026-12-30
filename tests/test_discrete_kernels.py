@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 from jax.scipy.special import logsumexp
 
-from cffg import kernels
+from cffg.kernels import registry as kernels
 from cffg.compiler import NEG, CompileError, compile_template
 from cffg.core import (
     BlobRef,
@@ -30,11 +30,11 @@ from cffg.core import (
     VariableSpec,
 )
 from cffg.core.serialize import from_json, structure_hash, to_json
-from cffg.engine import Engine, RunStatus, _disc_both, _disc_rows, _replace
-from cffg.estimate import estimate
-from cffg.kernel_bindings import DiscreteBinding, DiscreteMode, ParameterSpec
-from cffg.kernel_runtime import discrete_energy, parameters
-from cffg.kernels import FactorKernel, HostileInputs
+from cffg.vm.engine import Engine, RunStatus, _disc_both, _disc_rows, _replace
+from cffg.vm.estimate import estimate
+from cffg.kernels.bindings import DiscreteBinding, DiscreteMode, ParameterSpec
+from cffg.kernels.runtime import discrete_energy, parameters
+from cffg.kernels.registry import FactorKernel, HostileInputs
 
 CUSTOM = "bilinear_spin_color"
 IMPL = "cffgtests.bilinear_spin_color"
@@ -375,8 +375,8 @@ def test_two_uncertain_neighbors_use_mode_specific_inputs(registered):
 def test_reconstruction_identity_sources_and_parameter_replacement(
     registered, tmp_path
 ):
-    from cffg.bundle import load_bundle, save_bundle
-    from cffg.params import set_params
+    from cffg.vm.bundle import load_bundle, save_bundle
+    from cffg.vm.params import set_params
 
     t, arrays = model()
     text = to_json(t)
@@ -538,7 +538,7 @@ def test_declaration_and_packing_failures_leave_no_partial_registration(register
 def test_custom_names_require_no_central_dispatch_edits(registered):
     import importlib
 
-    for name in ("cffg.compiler", "cffg.engine", "cffg.core.validate"):
+    for name in ("cffg.compiler.compile", "cffg.vm.engine", "cffg.core.validate"):
         text = Path(importlib.import_module(name).__file__).read_text()
         assert CUSTOM not in text
         assert "spin_tilt" not in text
@@ -599,7 +599,7 @@ def test_vmp_ledger_and_zero_probability_expectations(registered):
 
 
 def test_initializer_shape_metadata_and_override_precedence(registered, tmp_path):
-    from cffg import inits
+    from cffg.compiler import inits
 
     t, arrays = model()
     for key in KEYS:
@@ -650,8 +650,8 @@ def chain_model(n=32):
 
 
 def test_external_chain_scans_and_parameter_changes_reuse_trace(registered):
-    from cffg.schedule import ScanStage
-    from cffg.schedule_program import _flat_scan_fn
+    from cffg.vm.schedule import ScanStage
+    from cffg.vm.schedule_program import _flat_scan_fn
 
     traces = []
 
@@ -696,7 +696,7 @@ def test_external_chain_scans_and_parameter_changes_reuse_trace(registered):
         initial.params,
     )
     current = args[:4]
-    from cffg.schedule_program import _batch_stage_fn
+    from cffg.vm.schedule_program import _batch_stage_fn
 
     for stage in eng.schedule.stages:
         fn = (

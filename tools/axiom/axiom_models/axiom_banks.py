@@ -6,10 +6,10 @@ import math
 import jax
 import jax.numpy as jnp
 
-from cffg.component_bank import ComponentBank
-from cffg.component_bank_device import from_host
+from cffg.kernels.component_bank import ComponentBank
+from cffg.kernels.component_bank_device import from_host
 from .axiom_evidence import release_view
-from cffg.mixed_learning import MixedBank, MixedBatch, score
+from cffg.kernels.mixed_learning import MixedBank, MixedBatch, score
 
 
 @dataclass(frozen=True)

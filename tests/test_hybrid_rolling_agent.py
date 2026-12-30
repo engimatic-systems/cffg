@@ -12,16 +12,17 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import Engine, FailureDiagnostic, RollingAgent, RunStatus, compile_template, conj, save_bundle
+from cffg import Engine, FailureDiagnostic, RollingAgent, RunStatus, compile_template, save_bundle
+from cffg.kernels import conj
 from cffg.core import (
     BlobRef, FactorSpec, HybridFilterSpec, HybridPlanSpec, LearnableSpec, ModelError,
     PortRole, PortSpec, Template, VariableSpec, validate,
 )
 from cffg.core.compose import scoped
 from cffg.core.serialize import from_json, structure_hash, to_json
-from cffg.learn import Learnables
-from cffg.params import set_params
-from cffg.runtime_types import InferenceError, RunResult
+from cffg.vm.learn import Learnables
+from cffg.vm.params import set_params
+from cffg.vm.runtime_types import InferenceError, RunResult
 
 
 INITIAL_COV = np.array([[1., .6], [.6, 1.]])
@@ -380,7 +381,7 @@ def test_affine_filter_sensor_learns_one_concurrent_feedback_and_restores(tmp_pa
 
 
 def test_checkpoint_rejects_other_priors_and_altered_rng_before_commit(tmp_path):
-    from cffg._gaussian_agent_checkpoint import _digest
+    from cffg.agents._gaussian_agent_checkpoint import _digest
 
     paths, _ = pair(tmp_path, habit=(.5, .5))
     other_root = tmp_path / "other"
@@ -516,7 +517,7 @@ def test_numerical_plan_failure_never_consumes_a_sample(tmp_path, monkeypatch):
 
 
 def test_automatic_plan_provenance_and_explicit_budget_fallback(tmp_path):
-    from cffg.hybrid_goal_planning import PathLimitExceeded
+    from cffg.vm.hybrid_goal_planning import PathLimitExceeded
 
     paths, _ = pair(tmp_path, habit=(.5, .5), horizon=2)
     agent = RollingAgent.from_gaussian_bundles(*paths)

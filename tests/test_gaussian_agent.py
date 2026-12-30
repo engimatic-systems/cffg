@@ -12,7 +12,7 @@ from cffg.core import (BlobRef, FactorSpec, GaussianFilterSpec, GaussianPlanSpec
                        fan_out, observe_interior, validate)
 from cffg.core.compose import scoped
 from cffg.core.serialize import from_json, structure_hash, to_json
-from cffg.runtime_types import InferenceError, RunResult
+from cffg.vm.runtime_types import InferenceError, RunResult
 
 
 def window(plan, *, horizon=1):

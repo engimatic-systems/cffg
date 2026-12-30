@@ -10,12 +10,12 @@ from test_engine_contracts import (
     record_compiled_batches,
 )
 
-from cffg.colony import Colony
+from cffg.agents.colony import Colony
 from cffg.compiler import CompileError, compile_template
 from cffg.core import BlobRef, FactorSpec, PortRole, PortSpec, Template, VariableSpec
 from cffg.core.serialize import structure_hash
-from cffg.engine import Engine, RunStatus, _replace
-from cffg.resolution import resolve as resolution
+from cffg.vm.engine import Engine, RunStatus, _replace
+from cffg.compiler.resolution import resolve as resolution
 
 
 def constraint_model(kind, value, cardinality=2):

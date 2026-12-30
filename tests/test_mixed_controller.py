@@ -8,14 +8,14 @@ import numpy as np
 import pytest
 
 from cffg import Engine, compile_template
-from cffg.colony import Colony
-from cffg.compiled import NEG
+from cffg.agents.colony import Colony
+from cffg.compiler.compiled import NEG
 from cffg.models.tmaze import build_tmaze
-from cffg import outer
-from cffg.outer_candidate import Candidate
-from cffg.outer_batch import ChartCall, ChartKernel, run_phases
-from cffg.outer_fixed import _anderson
-from cffg.runtime_types import _replace
+from cffg.vm import outer
+from cffg.vm.outer_candidate import Candidate
+from cffg.vm.outer_batch import ChartCall, ChartKernel, run_phases
+from cffg.vm.outer_fixed import _anderson
+from cffg.vm.runtime_types import _replace
 from test_outer_failures import scalar_arrays, scalar_chart, plan  # noqa: F401
 
 

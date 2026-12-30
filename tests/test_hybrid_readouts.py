@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from numpy.polynomial.hermite import hermgauss
 
-from cffg import conj, gauss, mixg
+from cffg.kernels import conj, gauss, mixg
 from cffg.compiler import NEG, compile_template
 from cffg.core.ir import (
     BlobRef,
@@ -16,7 +16,7 @@ from cffg.core.ir import (
     Template,
     VariableSpec,
 )
-from cffg.engine import Engine, _replace
+from cffg.vm.engine import Engine, _replace
 
 jax.config.update("jax_enable_x64", True)
 

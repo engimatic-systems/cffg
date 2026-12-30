@@ -11,7 +11,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.mixed_learning import MixedBank, MixedBatch, score, update
+from cffg.kernels.mixed_learning import MixedBank, MixedBatch, score, update
 
 
 def digest(data):

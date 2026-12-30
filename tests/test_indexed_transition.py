@@ -5,13 +5,13 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.colony import Colony
-from cffg.compiled import NEG
-from cffg.compiled_iteration import CompiledIteration, controller_for
-from cffg.execution.indexed_transition import _IndexedTransition
+from cffg.agents.colony import Colony
+from cffg.compiler.compiled import NEG
+from cffg.vm.compiled_iteration import CompiledIteration, controller_for
+from cffg.vm.execution.indexed_transition import _IndexedTransition
 from cffg.models.rollout import build_rollout
-from cffg.rules import bp_transition_mixture, energy_transition_mixture
-from cffg.runtime_types import RunStatus, _replace
+from cffg.kernels.rules import bp_transition_mixture, energy_transition_mixture
+from cffg.vm.runtime_types import RunStatus, _replace
 
 
 def _colony(density=1):

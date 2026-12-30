@@ -6,14 +6,14 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from cffg.bundle import BundleError, load_bundle, save_bundle
-from cffg.colony import Colony
+from cffg.vm.bundle import BundleError, load_bundle, save_bundle
+from cffg.agents.colony import Colony
 from cffg.compiler import CompileError, compile_template
 from cffg.core import PlateSpec, Template
 from cffg.core.recurrence_tree import RecurrenceTree
 from cffg.core.serialize import document_structure_hash, structure_hash
-from cffg.engine import Engine
-from cffg.learn import Learnables
+from cffg.vm.engine import Engine
+from cffg.vm.learn import Learnables
 from cffg.models.rslds_fit import vague_rslds_fit_priors
 from test_bundle import _representative_rslds, _write_zip, _zip_contents
 from test_recurrence_link import _template

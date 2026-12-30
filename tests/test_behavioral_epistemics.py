@@ -11,7 +11,7 @@ import jax
 import numpy as np
 import pytest
 
-from cffg.engine import RunStatus
+from cffg.vm.engine import RunStatus
 from oracles.behavioral_epistemics import (
     CHECK_CUE,
     CHECK_DISTRACTOR,

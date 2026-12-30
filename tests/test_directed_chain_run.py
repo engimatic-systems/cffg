@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 
 from cffg import Engine, compile_template, set_params
-from cffg.colony import Colony
-from cffg.runtime_types import OuterTerminationReason, RunResult, RunStatus, _replace
+from cffg.agents.colony import Colony
+from cffg.vm.runtime_types import OuterTerminationReason, RunResult, RunStatus, _replace
 from cstr_planning_fixture import planning_fixture
 from test_cstr_planning import affine_reference
 from test_directed_chain_plan import small_chain
@@ -107,7 +107,7 @@ def test_invalid_factor_data_and_undefined_taylor_evaluation_report_owner():
 
 
 def test_dispatch_respects_explicit_schedules_budgets_and_failed_certificate(monkeypatch):
-    from cffg import directed_chain_certificate as cert
+    from cffg.vm import directed_chain_certificate as cert
 
     template, arrays = small_chain()
     arena = compile_template(template, arrays=arrays)

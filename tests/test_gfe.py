@@ -11,7 +11,7 @@ import pytest
 import numpy as np
 from scipy.special import logsumexp
 
-from cffg import rules
+from cffg.kernels import rules
 from cffg.compiler import compile_template
 from cffg.core import (
     ConstraintKind,
@@ -21,7 +21,7 @@ from cffg.core import (
     VariableSpec,
 )
 from cffg.core.ir import BlobRef
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 
 K = 2
 M = 2
@@ -348,7 +348,7 @@ def test_run_reports_nonfinite_messages_as_diverged():
     convergence or ordinary budget exhaustion."""
     import jax.numpy as jnp
 
-    from cffg.engine import _replace
+    from cffg.vm.engine import _replace
 
     engine, state = solve(A_EPI, UNIF, UNIF)
     poisoned = _replace(state, messages=state.messages.at[0].set(jnp.inf))

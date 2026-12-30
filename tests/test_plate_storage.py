@@ -6,13 +6,13 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import kernels
+from cffg.kernels import registry as kernels
 from cffg.compiler import compile_template
 from cffg.core import Broadcast, Chain, PlateSpec, Template
 from cffg.core.plate_grid import PlateGrid
-from cffg.engine import Engine
-from cffg.estimate import UnknownStorageLayout, estimate_plate_storage
-from cffg.resource_analysis import state_storage
+from cffg.vm.engine import Engine
+from cffg.vm.estimate import UnknownStorageLayout, estimate_plate_storage
+from cffg.vm.resource_analysis import state_storage
 from test_ef_engine import gamma_poisson
 from test_plates import K, M, pixel_fragment, selector_fragment, sensor_fragment
 

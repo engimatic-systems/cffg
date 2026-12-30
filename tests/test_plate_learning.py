@@ -6,10 +6,11 @@ import json
 import numpy as np
 import pytest
 
-from cffg import Engine, compile_template, conj, load_bundle, save_bundle
+from cffg import Engine, compile_template, load_bundle, save_bundle
+from cffg.kernels import conj
 from cffg.core import PlateSpec, ScopedAddress, Template
 from cffg.core.plates import expanded_blob_refs
-from cffg.learn import Learnables
+from cffg.vm.learn import Learnables
 from test_gaussian_learnables import _tied_emissions
 from test_learning_schema import _categorical
 

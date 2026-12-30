@@ -11,11 +11,11 @@ from scipy.stats import norm
 
 from cffg import Engine, compile_template
 from cffg.core import BlobRef, ConstraintKind, ConstraintSpec, FactorSpec, PortRole, PortSpec, Template, VariableSpec
-from cffg.structure_operators import (
+from cffg.agents.structure_operators import (
     AddRegime, MergeStates, PruneGaussianInput, PruneState, RejectedEdit,
     SplitState, StructuralCandidate, propose_operator,
 )
-from cffg.structure_proposals import ProposalError, replay_proposal
+from cffg.agents.structure_proposals import ProposalError, replay_proposal
 from test_gaussian_learnables import _learning_template
 
 

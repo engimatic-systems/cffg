@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from cffg import Engine, RollingAgent, RunStatus, compile_template, save_bundle
-from cffg.runtime_types import InferenceError
+from cffg.vm.runtime_types import InferenceError
 
 
 @pytest.fixture
@@ -124,7 +124,7 @@ def test_studio_bounded_revision_and_isolated_jobs(tmp_path, example, monkeypatc
 
     from cffg.studio.models import Document
     from cffg.studio.server import create_app
-    from cffg.resource_analysis import state_storage
+    from cffg.vm.resource_analysis import state_storage
 
     monkeypatch.setenv("JAX_ENABLE_X64", "true")
     plan, _ = example["windows"](tmp_path)

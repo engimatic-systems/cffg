@@ -18,7 +18,7 @@ from cffg.core import (
     Template,
     VariableSpec,
 )
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 
 
 def _blob(name: str) -> BlobRef:

@@ -118,8 +118,8 @@ def test_tree_and_loopy_evidence(family, x64, loopy):
 @pytest.mark.parametrize("family", ["noisy_max", "additive_logit"])
 @pytest.mark.parametrize("x64", [False, True])
 def test_assignment_matches_joint_readout_with_live_parent_columns(family, x64):
-    from cffg.kernel_runtime import discrete_potential, parameters
-    from cffg.params import set_params
+    from cffg.kernels.runtime import discrete_potential, parameters
+    from cffg.vm.params import set_params
 
     with jax.enable_x64(x64):
         for loopy in (False, True):
@@ -235,7 +235,7 @@ def test_runtime_nonfinite_parameters_diverge(family):
 @pytest.mark.parametrize("family", ["noisy_max", "additive_logit"])
 def test_parent_edit_bundle_and_plate(family, tmp_path):
     from dataclasses import replace
-    from cffg.bundle import save_bundle, load_bundle
+    from cffg.vm.bundle import save_bundle, load_bundle
     from cffg.core.ir import FactorSpec, VariableSpec, Template, PlateSpec
     from cffg.core.edits import AddVariable, AddFactor, ReplaceFactor, action_to_dict, apply_edits
     from cffg.core.serialize import from_json, to_json
@@ -273,7 +273,7 @@ def test_parent_edit_bundle_and_plate(family, tmp_path):
 
 @pytest.mark.parametrize("family", ["noisy_max", "additive_logit"])
 def test_batched_loopy_updates_match_member_specific_priors(family):
-    from cffg.colony import Colony
+    from cffg.agents.colony import Colony
     t, a, _ = model(family, loopy=True)
     colony = Colony(schedule="flood")
     expected = {}

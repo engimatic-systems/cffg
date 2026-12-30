@@ -7,13 +7,14 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import conj, load_bundle, save_bundle
+from cffg.kernels import conj
+from cffg import load_bundle, save_bundle
 from cffg.compiler import compile_template
 from cffg.core import BlobRef, FactorSpec, LearnableSpec, PlateSpec, Template
 from cffg.core.plates import expand_plates
 from cffg.core.serialize import from_json, to_json
-from cffg.engine import Engine
-from cffg.learn import Learnables
+from cffg.vm.engine import Engine
+from cffg.vm.learn import Learnables
 from test_hybrid_readouts import _prior_mixture_template
 
 

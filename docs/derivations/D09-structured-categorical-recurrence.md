@@ -4,10 +4,10 @@
 
 | Field | Summary |
 | :--- | :--- |
-| **Target Factor / Solver** | Time-local hybrid sum-product `recurrence_link` factors (`src/cffg/recurrence.py`, `src/cffg/models/rslds.py`) maintaining structured joint regime-path beliefs $q_Z(z_{0:N})$. |
+| **Target Factor / Solver** | Time-local hybrid sum-product `recurrence_link` factors (`src/cffg/kernels/recurrence.py`, `src/cffg/models/rslds.py`) maintaining structured joint regime-path beliefs $q_Z(z_{0:N})$. |
 | **Approximation / Exactness** | Exact forward-backward categorical chain smoothing and exact consecutive-regime pair marginals $\rho_t(i, j) = q_Z(z_t = i, z_{t+1} = j)$ for the Jaakkola–Jordan bounded transition potentials $\ell_t(i, j)$ on acyclic recurrence chains (exact HMM smoothing when drives $x_t$ are fixed). |
 | **Bound Direction** | **Conservative upper bound** on the exact-transition structured variational free energy ($F_Z^{\mathrm{JJ}}[q_Z] \ge F_Z^{\mathrm{exact}}[q_Z]$ and $\min_{q_Z} F_Z^{\mathrm{JJ}} = -\log Z_{\mathrm{JJ}} \ge \min_{q_Z} F_Z^{\mathrm{exact}}$ at held $q_G$). |
-| **Code & Test Anchors** | `src/cffg/recurrence.py`, `src/cffg/models/rslds.py`, `tests/test_structured_recurrence.py`, `tests/test_structured_recurrence_rule.py`, `tests/test_structured_recurrence_learning.py`, `tests/test_structured_recurrence_engine.py` |
+| **Code & Test Anchors** | `src/cffg/kernels/recurrence.py`, `src/cffg/models/rslds.py`, `tests/test_structured_recurrence.py`, `tests/test_structured_recurrence_rule.py`, `tests/test_structured_recurrence_learning.py`, `tests/test_structured_recurrence_engine.py` |
 
 ## Plain-English Intuition
 
@@ -84,7 +84,7 @@ This matches CFFG's standard node-plus-edge Bethe ledger with **zero special-cas
 
 ## Scope & Executable Anchors
 
-- **Ownership & GFE Boundary (`src/cffg/recurrence.py`, `src/cffg/models/rslds.py`):** Time-local hybrid sum-product `recurrence_link` factors own pair potentials, messages, $\rho_t$ beliefs, learning readouts, and node energies (eliminating any need for a duplicate monolithic chain super-region, while rejecting pre-D09 singleton-fallback checkpoints). Recurrence factors contribute ordinary bounded BFE terms and coexist with GFE composites elsewhere in a mixed graph, whereas attaching P-substitution directly to a `recurrence_link` factor or role is rejected at compile time.
+- **Ownership & GFE Boundary (`src/cffg/kernels/recurrence.py`, `src/cffg/models/rslds.py`):** Time-local hybrid sum-product `recurrence_link` factors own pair potentials, messages, $\rho_t$ beliefs, learning readouts, and node energies (eliminating any need for a duplicate monolithic chain super-region, while rejecting pre-D09 singleton-fallback checkpoints). Recurrence factors contribute ordinary bounded BFE terms and coexist with GFE composites elsewhere in a mixed graph, whereas attaching P-substitution directly to a `recurrence_link` factor or role is rejected at compile time.
 - **Executable Tests:**
   - `tests/test_structured_recurrence.py` (independent NumPy dynamic-programming authority for $K \in \{2, 3\}$, marginal consistency, junction-tree pair/separator entropy identity, JJ bound separation, exact log-zero masking, `float32`, and $O(T K^2)$ scaling at $K = 8, T = 100$).
   - `tests/test_structured_recurrence_rule.py` (`test_fixed_drive_rules_match_exact_chain_oracle`, `test_pair_node_and_separator_energy_equal_negative_log_normalizer`, `test_pair_masses_and_gaussian_message_use_joint_responsibility`, plus hostile-input and JAX transform checks).

@@ -7,8 +7,8 @@ import jax.numpy as jnp
 from jax.scipy.linalg import solve_triangular
 from jax.scipy.special import digamma
 
-from cffg.efrules import LOG2PI
-from cffg.mixed_scoring import _array, _matrix_valid
+from cffg.kernels.efrules import LOG2PI
+from cffg.kernels.mixed_scoring import _array, _matrix_valid
 
 
 class Regression(NamedTuple):

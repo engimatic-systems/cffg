@@ -6,8 +6,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import hybrid_gfe
-from cffg.compiled import NEG
+from cffg.kernels import hybrid_gfe
+from cffg.compiler.compiled import NEG
 from cffg.compiler import CompileError, compile_template
 from cffg.core.ir import (
     BlobRef,
@@ -19,7 +19,7 @@ from cffg.core.ir import (
     Template,
     VariableSpec,
 )
-from cffg.engine import Engine, RunStatus, _replace
+from cffg.vm.engine import Engine, RunStatus, _replace
 from oracles.hybrid_epistemics import (
     ProbeWorld,
     collapse,

@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from cffg.bundle import BUNDLE_SCHEMA_VERSION, BundleError, load_bundle, save_bundle
+from cffg.vm.bundle import BUNDLE_SCHEMA_VERSION, BundleError, load_bundle, save_bundle
 from cffg.compiler import compile_template
 from cffg.core import (
     BlobRef,
@@ -22,11 +22,11 @@ from cffg.core import (
     VariableSpec,
 )
 from cffg.core.serialize import SCHEMA_VERSION, structure_hash, to_dict, to_json
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 from cffg.models.gridworld import build_gridworld
 from cffg.models.rslds import rslds
 from cffg.models.rslds_fit import vague_rslds_fit_priors
-from cffg.learn import Learnables
+from cffg.vm.learn import Learnables
 from cffg.models.tmaze import build_tmaze
 
 

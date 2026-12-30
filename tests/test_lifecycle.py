@@ -7,12 +7,12 @@ import numpy as np
 import pytest
 from test_compiler_contracts import model
 
-from cffg import engine as engine_module
-from cffg import outer, runtime_types
-from cffg.compiled import NEG
+from cffg.vm import engine as engine_module
+from cffg.vm import outer, runtime_types
+from cffg.compiler.compiled import NEG
 from cffg.compiler import compile_template
-from cffg.engine import Engine, RunResult, RunStatus
-from cffg.mu3_lifecycle import Mu3Lifecycle, Mu3StateView
+from cffg.vm.engine import Engine, RunResult, RunStatus
+from cffg.vm.mu3_lifecycle import Mu3Lifecycle, Mu3StateView
 
 
 def make_engine(name, **options):
@@ -288,10 +288,10 @@ def mixed_observation_model():
     template, arrays = tile_observations(4)
     for prefix, (other, other_arrays) in (
         ("counts", gamma_poisson(2)),
-        ("scalar", lgssm(2, np.eye(2), np.eye(2), np.ones((1, 2)),
-                         np.eye(1), np.zeros(2), np.eye(2))),
-        ("vector", lgssm(2, np.eye(3), np.eye(3), np.eye(3), np.eye(3),
-                         np.zeros(3), np.eye(3))),
+        ("scalar", lgssm(n_steps=2, f=np.eye(2), q=np.eye(2), h=np.ones((1, 2)),
+                         r=np.eye(1), m0=np.zeros(2), p0=np.eye(2))),
+        ("vector", lgssm(n_steps=2, f=np.eye(3), q=np.eye(3), h=np.eye(3), r=np.eye(3),
+                         m0=np.zeros(3), p0=np.eye(3))),
     ):
         template = merge(template, scoped(other, prefix), name="mixed_data")
         arrays.update({f"{prefix}/{name}": value for name, value in other_arrays.items()})
@@ -336,8 +336,8 @@ def test_mixed_grouped_bind_matches_scalar_binds_and_preserves_masked_caches(ena
 
 
 def test_colony_mixed_partial_bind_validates_entire_batch_before_device_writes(monkeypatch):
-    from cffg import lifecycle
-    from cffg.colony import Colony
+    from cffg.vm import lifecycle
+    from cffg.agents.colony import Colony
 
     template, arrays = mixed_observation_model()
     colony = Colony()
@@ -375,7 +375,7 @@ def test_partial_bind_reuses_compilation_when_small_batch_size_and_missingness_c
     from cffg.models.kalman import lgssm
 
     eye = np.eye(2)
-    t, arrays = lgssm(20, eye, eye, eye, eye, np.zeros(2), eye)
+    t, arrays = lgssm(n_steps=20, f=eye, q=eye, h=eye, r=eye, m0=np.zeros(2), p0=eye)
     engine = Engine(compile_template(t, arrays=arrays))
     bound = engine.bind_data(engine.init_state(), {"y0": [2., -3.]})
     with jax.no_tracing():

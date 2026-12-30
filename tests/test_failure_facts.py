@@ -9,10 +9,10 @@ import pytest
 from nonlinear_fixture import model
 
 from cffg import compile_template
-from cffg.compiled import NEG
-from cffg.execution.contracts import ExecutionDelta
-from cffg.execution.registered import execute_gaussian
-from cffg.failure_facts import (
+from cffg.compiler.compiled import NEG
+from cffg.kernels.contracts import ExecutionDelta
+from cffg.vm.execution.registered import execute_gaussian
+from cffg.kernels.failure_facts import (
     FailureFact,
     FailurePhase,
     FailureReason,
@@ -22,7 +22,7 @@ from cffg.failure_facts import (
     local_failure,
     nonfinite_rows,
 )
-from cffg.kernel_runtime import parameters
+from cffg.kernels.runtime import parameters
 
 
 def assert_fact(fact, factor, reason, phase=FailurePhase.NONE):

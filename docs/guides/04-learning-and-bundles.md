@@ -8,7 +8,7 @@ CFFG separates immutable graph declarations (`Template`) from accumulated Bayesi
 
 ## 1. Declared Conjugate & Empirical-Bayes Learning (`Learnables`)
 
-Attach `LearnableSpec(name, family, blobs, sources=...)` to a `Template`, initialize `cffg.learn.Learnables` with immutable priors, and update *only* from converged runs:
+Attach `LearnableSpec(name, family, blobs, sources=...)` to a `Template`, initialize `cffg.vm.learn.Learnables` with immutable priors, and update *only* from converged runs:
 
 | Method | Cadence Semantics |
 |---|---|
@@ -26,7 +26,7 @@ Attach `LearnableSpec(name, family, blobs, sources=...)` to a `Template`, initia
 | `sqrt_mniw` / `component_sqrt_mniw` | Same targets as `mniw` / `component_mniw` | `SquareRootMNIW` preserves column-precision contrasts on large/collinear offsets |
 | `pg_weights` | `recurrence_link` | Gaussian posterior over `[weight; offset]` gate owners via Pólya–Gamma moments ([D8](../derivations/D08-polya-gamma-recurrence.md), [D9](../derivations/D09-structured-categorical-recurrence.md)) |
 
-For mixed continuous + categorical object banks outside a factor graph, `cffg.mixed_learning` provides `MixedBank` (two-word compensated updates, `state_dict(exact=True)`) and `RoundedBank` (single-word fast updates).
+For mixed continuous + categorical object banks outside a factor graph, `cffg.kernels.mixed_learning` provides `MixedBank` (two-word compensated updates, `state_dict(exact=True)`) and `RoundedBank` (single-word fast updates).
 
 ---
 
@@ -36,8 +36,8 @@ For mixed continuous + categorical object banks outside a factor graph, `cffg.mi
 |---|---|---|
 | **Streaming point updates** | `initial_online_state(key=...)`, `step_online(state, readings, tick=state.tick)` | Supply every `DATA` port and carry the returned state (masked ticks advance only clock/PRNG; failed steps leave state unchanged; persist via `save_online_checkpoint` / `load_online_checkpoint`). |
 | **Differentiable physical or MLP constants** | `MeanTrainer` / `NeuralTrainer` + `TrainingConfig` | Full-batch deterministic Adam through certified adaptive roots (`step(state).require_applied()`); `GaussianAmortizer` warm-starts Gaussian messages over `PolynomialFeatures` ([D14](../derivations/D14-implicit-fixed-point-derivatives.md)). |
-| **Exact discrete parameter candidates** | `cffg.finite_hypotheses.FiniteHypotheses` | Exact posterior weights and cumulative `log_evidence` over `[K, P]` candidate parameter rows under Gaussian or custom log-likelihoods. |
-| **Continuous nonlinear static parameters** | `cffg.static_parameter_particles.StaticParameterParticles` | SMC + Metropolis rejuvenation over bounded Beta priors feeding a registered `FunctionSpec` ([D6d](../derivations/D06d-static-parameter-particles.md)). |
+| **Exact discrete parameter candidates** | `cffg.kernels.finite_hypotheses.FiniteHypotheses` | Exact posterior weights and cumulative `log_evidence` over `[K, P]` candidate parameter rows under Gaussian or custom log-likelihoods. |
+| **Continuous nonlinear static parameters** | `cffg.kernels.static_parameter_particles.StaticParameterParticles` | SMC + Metropolis rejuvenation over bounded Beta priors feeding a registered `FunctionSpec` ([D6d](../derivations/D06d-static-parameter-particles.md)). |
 
 Runnable scripts: [examples/learning_bundle.py](../../examples/learning_bundle.py) · [examples/joint_gaussian_draws.py](../../examples/joint_gaussian_draws.py) · [examples/physical_mean_training.py](../../examples/physical_mean_training.py) · [examples/finite_hypotheses.py](../../examples/finite_hypotheses.py) · [examples/static_parameter_particles.py](../../examples/static_parameter_particles.py).
 
@@ -60,9 +60,9 @@ Runnable scripts: [examples/learning_bundle.py](../../examples/learning_bundle.p
 Propose auditable JSON edit records, compose templates through typed ports, and rank candidate structures by held-out Bethe free energy:
 
 ```python
-from cffg.structure_operators import PruneState
-from cffg.structure_scoring import Partition
-from cffg.structure_search import ProposalTrigger, search_round
+from cffg.agents.structure_operators import PruneState
+from cffg.agents.structure_scoring import Partition
+from cffg.agents.structure_search import ProposalTrigger, search_round
 
 fit = Partition("train", {"ep1": [{"sensor": 0}, {"sensor": 1}]})
 heldout = Partition("test", {"ep2": [{"sensor": 1}]})
@@ -70,6 +70,6 @@ round_result = search_round("rooms", {"rooms": (template, fitted_arrays)}, [Prun
 print(round_result.selected_id, round_result.reason)
 ```
 
-- **Built-in operators (`cffg.structure_operators`):** `MergeStates`, `SplitState`, `PruneState`, `AddRegime`, `PruneGaussianInput` (replayable via `cffg.structure_proposals.replay_proposal`).
+- **Built-in operators (`cffg.agents.structure_operators`):** `MergeStates`, `SplitState`, `PruneState`, `AddRegime`, `PruneGaussianInput` (replayable via `cffg.agents.structure_proposals.replay_proposal`).
 - **[Repository test fragments](../../tests/oracles/structure_fragments.py)** include `object_persistence()`, `contact_causality()`, and `agency()` with label-checked `GLUE` ports.
 - **Surprise tripwire:** `ProposalTrigger(threshold=3.0, consecutive=2)` fires after repeated high-BFE monitoring windows.

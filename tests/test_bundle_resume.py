@@ -10,14 +10,15 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import conj, load_bundle, save_bundle
-from cffg.bundle import BundleError
+from cffg.kernels import conj
+from cffg import load_bundle, save_bundle
+from cffg.vm.bundle import BundleError
 from cffg.compiler import compile_template
 from cffg.core import LearnableSpec, PlateSpec, PortRole, PortSpec, Template
 from cffg.core.compose import scoped
 from cffg.core.plates import expand_plates
-from cffg.engine import Engine
-from cffg.learn import FAMILIES, Learnables
+from cffg.vm.engine import Engine
+from cffg.vm.learn import FAMILIES, Learnables
 from cffg.models.rslds_fit import vague_rslds_fit_priors
 
 from test_bundle import _write_zip, _zip_contents

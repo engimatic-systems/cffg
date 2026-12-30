@@ -10,14 +10,14 @@ import zipfile
 import numpy as np
 import pytest
 
-from cffg.bundle import BundleError, load_bundle, save_bundle
+from cffg.vm.bundle import BundleError, load_bundle, save_bundle
 from cffg.compiler import compile_template
 from cffg.core.recurrence_tree import Gate, RecurrenceOwners, RecurrenceTree
 from cffg.core.serialize import structure_hash, to_json
-from cffg.engine import Engine, RunStatus
-from cffg.learn import Learnables
-from cffg.learning_schema import PERSISTENT_MANIFEST_KEY
-from cffg.learning_checkpoint import (
+from cffg.vm.engine import Engine, RunStatus
+from cffg.vm.learn import Learnables
+from cffg.kernels.learning_schema import PERSISTENT_MANIFEST_KEY
+from cffg.vm.learning_checkpoint import (
     CHECKPOINT_MANIFEST_KEY,
     encode_manifest,
     RECURRENCE_CHECKPOINT_VERSION,

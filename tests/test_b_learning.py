@@ -9,10 +9,10 @@ integrating those pairs must then recover a known stochastic B from data.
 import numpy as np
 import pytest
 
-from cffg.agent import RollingAgent
+from cffg.agents.agent import RollingAgent
 from cffg.compiler import compile_template
 from cffg.core.ir import ConstraintKind, ConstraintSpec
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 from cffg.models.rollout import build_rollout
 
 RNG = np.random.default_rng(11)

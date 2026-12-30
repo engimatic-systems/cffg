@@ -11,10 +11,10 @@ from test_neural import neural_model
 
 from cffg import neural_mean, set_params
 from cffg.compiler import compile_template
-from cffg.engine import Engine, RunStatus
-from cffg.implicit import GradientStatus, fixed_point_gradient
-from cffg.runtime_types import _replace
-from cffg.trainable import NeuralParameters, WeightBlob
+from cffg.vm.engine import Engine, RunStatus
+from cffg.vm.implicit import GradientStatus, fixed_point_gradient
+from cffg.vm.runtime_types import _replace
+from cffg.vm.trainable import NeuralParameters, WeightBlob
 
 
 def coupled_neural_model(method):

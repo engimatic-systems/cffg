@@ -172,7 +172,7 @@ def test_bead_on_ef_node_rejected():
 
 from math import lgamma, log
 
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 
 
 def _gamma_poisson_log_evidence(a0, b0, counts):

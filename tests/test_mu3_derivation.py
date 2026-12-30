@@ -7,7 +7,7 @@ import pytest
 from jax.scipy.special import logsumexp, xlogy
 from scipy.special import betaln, roots_legendre
 
-from cffg import rules
+from cffg.kernels import rules
 
 
 MC_TOL = 1.5e-2  # preregistered binary-oracle tolerance at 2**15 particles
@@ -334,8 +334,8 @@ def test_mu3_hostile_support_weight_collapse_float32_and_scale():
 @pytest.mark.slow
 def test_rolling_agent_two_plans_match_binary_quadrature_and_parameter_ledger():
     """The trial lifecycle's two functional plans retain the D6b oracle."""
-    from cffg.agent import RollingAgent
-    from cffg.engine import _replace
+    from cffg.agents.agent import RollingAgent
+    from cffg.vm.engine import _replace
     from cffg.models.rollout import build_rollout
 
     alpha0 = np.array([[2.2, 1.5], [1.8, 2.5]])

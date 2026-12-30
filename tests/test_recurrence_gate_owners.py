@@ -7,14 +7,14 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import conj, recurrence, structured_recurrence as rule
+from cffg.kernels import conj, recurrence, structured_recurrence as rule
 from cffg.compiler import compile_template
 from cffg.core.edits import ReplaceFactor, action_from_dict, action_to_dict
 from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
 from cffg.core.serialize import from_dict, structure_hash, to_dict
-from cffg.engine import Engine
-from cffg.execution.parameters import recurrence_parameters
-from cffg.learn import Learnables
+from cffg.vm.engine import Engine
+from cffg.vm.execution.parameters import recurrence_parameters
+from cffg.vm.learn import Learnables
 from test_hybrid_learnables import _recurrence_template
 
 

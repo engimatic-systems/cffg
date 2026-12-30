@@ -7,8 +7,8 @@ import jax
 import numpy as np
 
 import cstr_runtime_fixture as reactor
-from cffg.bounded_actions import BoundStatus
-from cffg.bounded_chain import BoundedChainRegion, BoundedCoordinate
+from cffg.agents.bounded_actions import BoundStatus
+from cffg.agents.bounded_chain import BoundedChainRegion, BoundedCoordinate
 
 
 def declaration(horizon):

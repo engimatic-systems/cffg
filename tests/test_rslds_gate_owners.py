@@ -8,7 +8,7 @@ import pytest
 from scipy.special import expit
 
 from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
-from cffg.engine import RunStatus
+from cffg.vm.engine import RunStatus
 from cffg.models import (
     PCAARHMMInitializer,
     RSLDSInitialization,

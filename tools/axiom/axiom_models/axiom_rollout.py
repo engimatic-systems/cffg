@@ -12,11 +12,11 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg import mixed_scoring
+from cffg.kernels import mixed_scoring
 from .axiom_evidence import release_view
 from .axiom_interaction import interaction_batch
 from .axiom_prediction import ObjectDynamics, ObjectPrediction, predict_objects
-from cffg.mixed_state import MixedBank
+from cffg.kernels.mixed_state import MixedBank
 
 
 class WorldStatus(IntEnum):

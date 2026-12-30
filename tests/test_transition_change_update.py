@@ -7,7 +7,7 @@ import pytest
 from scipy.integrate import quad
 from scipy.special import digamma
 
-from cffg.transition_change import host_columns, update_column
+from cffg.kernels.transition_change import host_columns, update_column
 from test_transition_change_derivation import update
 
 

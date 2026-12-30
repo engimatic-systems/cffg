@@ -11,7 +11,7 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import engine as engine_mod
+from cffg.vm import engine as engine_mod
 from cffg.compiler import compile_template
 from cffg.core import (
     BlobRef,
@@ -25,11 +25,11 @@ from cffg.core import (
 )
 from cffg.core.compose import compose, unroll
 from cffg.core.serialize import from_json, to_json
-from cffg.engine import Engine, RunStatus, _replace
-from cffg.execution.synchronous import make_sweep
+from cffg.vm.engine import Engine, RunStatus, _replace
+from cffg.vm.execution.synchronous import make_sweep
 from cffg.models.kalman import kalman_smoother, lgssm
-from cffg.schedule import BatchStage, ScanStage, build_schedule
-from cffg.schedule_program import make_exact_unit, make_propagate
+from cffg.vm.schedule import BatchStage, ScanStage, build_schedule
+from cffg.vm.schedule_program import make_exact_unit, make_propagate
 from conftest import K, M, make_hmm_slice
 from test_compose import make_state_prior
 
@@ -182,7 +182,7 @@ def test_two_pass_lgssm_matches_rts_smoother():
     ys = [np.array([v]) for v in rng.normal(size=n)]
     ys[n // 2] = None  # missing observation stays conditioned correctly
 
-    t, arrays = lgssm(n, f, q, h, r, m0, p0)
+    t, arrays = lgssm(n_steps=n, f=f, q=q, h=h, r=r, m0=m0, p0=p0)
     engine = Engine(compile_template(t, arrays=arrays))
     assert engine.schedule.kind == "two_pass"
     assert any(isinstance(s, ScanStage) for s in engine.schedule.stages)

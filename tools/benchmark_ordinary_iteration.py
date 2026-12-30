@@ -167,10 +167,10 @@ def inputs_fingerprint(arrays, priors):
 
 def make_runner(arm):
     import jax
-    from cffg.colony import Colony
+    from cffg.agents.colony import Colony
     from cffg.compiler import compile_template
     from cffg.core.serialize import structure_hash
-    from cffg.engine import Engine, _replace
+    from cffg.vm.engine import Engine, _replace
 
     template, arrays, priors = hallway()
     member_arrays = [{**arrays, "d": row} for row in priors]

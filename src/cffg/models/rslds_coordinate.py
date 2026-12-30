@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
-from cffg.learn import Learnables
+from cffg.vm.learn import Learnables
 from cffg.models.coordinate_fit import CoordinateResidual, coordinate_residual
 from cffg.models.rslds import (
     INITIAL_REGIME_LEARNABLE,

@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from cffg.core.ir import ConstraintKind, FactorSpec, VariableSpec
 from cffg.core.plate_grid import PlateGrid
-from cffg.core.plates import _prefix, _scoped
+from cffg.core.plates import plate_prefix, _scoped
 
 
 def has_affine_mixtures(t):
@@ -77,6 +77,6 @@ def lower_affine_mixtures(t):
         fragment, local = lower_affine_mixtures(plate.fragment)
         plates[name] = replace(plate, fragment=fragment)
         for index in PlateGrid(plate.dims):
-            prefix = _prefix(name, index)
+            prefix = plate_prefix(name, index)
             centers.update(_scoped(prefix, factor) for factor in local)
     return replace(t, variables=variables, factors=factors, plates=plates), frozenset(centers)

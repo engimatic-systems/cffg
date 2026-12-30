@@ -259,7 +259,7 @@ def test_zero_logit_and_invalid_inputs():
 def test_decision_list_matches_current_d9_pair_and_drive_rule():
     import jax
 
-    from cffg.structured_recurrence import (
+    from cffg.kernels.structured_recurrence import (
         structured_gaussian_message,
         structured_pair_belief,
         structured_pair_potential,

@@ -9,12 +9,12 @@ import pytest
 
 from cffg import Engine, RunStatus, compile_template
 from cffg.core import BlobRef, FactorSpec, FunctionSpec, PortRole, PortSpec, VariableSpec
-from cffg.execution.transport import _set_gauss_block
-from cffg.execution.startup import make_startup_program
-from cffg.execution.synchronous import make_sweep
-from cffg.failure_facts import FailureReason
-from cffg.mean_functions import MEAN_IMPLEMENTATIONS, MeanImplementation
-from cffg.runtime_types import _replace
+from cffg.vm.execution.transport import _set_gauss_block
+from cffg.vm.execution.startup import make_startup_program
+from cffg.vm.execution.synchronous import make_sweep
+from cffg.kernels.failure_facts import FailureReason
+from cffg.kernels.mean_functions import MEAN_IMPLEMENTATIONS, MeanImplementation
+from cffg.vm.runtime_types import _replace
 from nonlinear_fixture import model
 
 
@@ -141,7 +141,7 @@ def test_unrelated_nonfinite_state_does_not_invent_an_adaptive_origin(monkeypatc
 
 
 def test_indefinite_output_potentials_and_conditioning_keep_the_declared_tilt_contract(monkeypatch):
-    from cffg.kernel_runtime import parameters
+    from cffg.kernels.runtime import parameters
 
     engine, group, calls = counter_model(monkeypatch)
     state = engine.init_state()
@@ -189,9 +189,9 @@ def test_failed_admitted_function_and_required_sigma_geometry_remain_failures(mo
 
 
 def test_functional_failure_after_startup_retains_consumed_work(monkeypatch):
-    from cffg.outer_strategy import OuterServices, OuterTrustRegionStrategy
-    from cffg.outer_structure import OuterStructure
-    from cffg import run_results
+    from cffg.vm.outer_strategy import OuterServices, OuterTrustRegionStrategy
+    from cffg.vm.outer_structure import OuterStructure
+    from cffg.vm import run_results
 
     engine, _, calls = counter_model(monkeypatch)
     strategy = OuterTrustRegionStrategy(

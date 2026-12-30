@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+from importlib.util import resolve_name
 from pathlib import Path
 import re
 import subprocess
@@ -165,3 +166,124 @@ def test_tools_match_the_active_tools_index():
     )
     files = {Path(name) for name in checkout.split("\0") if name and (REPO / name).is_file()}
     assert files == set(indexed), "Update the active tools table with the live consumer of each file"
+
+
+# An edge points from an importer to a package it may depend on.
+_DEPENDENCIES = {
+    "core": set(),
+    "kernels": {"core"},
+    "compiler": {"core", "kernels"},
+    "vm": {"core", "kernels", "compiler"},
+    "goals": {"core", "kernels"},
+    "models": {"core", "kernels", "compiler", "vm"},
+    "agents": {"core", "kernels", "compiler", "vm", "models", "goals"},
+    "viz": {"core", "compiler", "vm"},
+    "studio": {"core", "kernels", "compiler", "vm", "models", "goals", "agents", "viz"},
+}
+
+
+def _imports(tree, package):
+    """Include deferred, type-only, relative and literal dynamic imports."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for item in node.names:
+                yield node.lineno, item.name
+        elif isinstance(node, ast.ImportFrom):
+            base = resolve_name("." * node.level + (node.module or ""), package)
+            for item in node.names:
+                yield node.lineno, f"{base}.{item.name}"
+        elif isinstance(node, ast.Call):
+            call = node.func
+            name = call.attr if isinstance(call, ast.Attribute) else getattr(call, "id", "")
+            if name in {"__import__", "import_module"} and node.args:
+                value = node.args[0]
+                if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    yield node.lineno, resolve_name(value.value, package)
+
+
+def _layer_violations(relative, source, exports):
+    owner = relative.parts[0]
+    package = ".".join(("cffg", *relative.parent.parts))
+    for line, name in _imports(ast.parse(source), package):
+        top, _, rest = name.partition(".")
+        if owner == "core" and top in {"jax", "jaxlib", "equinox"}:
+            yield line, name
+        if top != "cffg":
+            continue
+        target = rest.partition(".")[0]
+        if owner == "studio" and target != owner:
+            if rest in exports:
+                continue
+            if any(part.startswith("_") or part == "*" for part in rest.split(".")):
+                yield line, name
+                continue
+        if target != owner and target not in _DEPENDENCIES[owner]:
+            yield line, name
+        if owner == "goals" and target == "kernels" and rest not in {
+            "kernels.registry.kernel_for", "kernels.registry.BUILTIN_KERNELS",
+        }:
+            yield line, name
+
+
+def test_library_imports_follow_the_layer_dependencies():
+    from graphlib import TopologicalSorter
+    import cffg
+
+    tuple(TopologicalSorter(_DEPENDENCIES).static_order())
+    root = REPO / "src/cffg"
+    assert {p.name for p in root.glob("*.py")} == {"__init__.py"}
+    assert {p.parent.name for p in root.glob("*/__init__.py")} == set(_DEPENDENCIES)
+    violations = []
+    for path in root.glob("*/**/*.py"):
+        relative = path.relative_to(root)
+        for line, name in _layer_violations(relative, path.read_text(), cffg.__all__):
+            violations.append(f"{relative}:{line} imports {name}")
+    assert not violations, "\n".join(violations)
+
+
+def test_layer_check_resolves_indirect_dependencies():
+    def violations(path, source):
+        return [name for _, name in _layer_violations(Path(path), source, {"Engine"})]
+
+    assert violations("core/example.py", "def late():\n    from .. import vm") == ["cffg.vm"]
+    assert violations("vm/op.py", "import cffg.studio.cli") == ["cffg.studio.cli"]
+    assert violations("kernels/op.py", 'import_module("cffg.compiler")') == ["cffg.compiler"]
+    assert violations("studio/ui.py", "from cffg.vm import _secret") == ["cffg.vm._secret"]
+    assert not violations("studio/ui.py", "from cffg import Engine")
+
+
+def test_model_authoring_and_rendering_start_without_jax():
+    subprocess.run([sys.executable, "-c", """
+import sys
+import cffg
+import cffg.core
+import cffg.goals
+import cffg.viz
+assert not {"jax", "jaxlib", "equinox"} & sys.modules.keys()
+"""], check=True)
+
+
+def test_readme_entry_points_distinguish_types_imports_and_keywords():
+    readme = (REPO / "README.md").read_text()
+    assert check_docs.check_entry_points(readme) == []
+    for valid, invalid in [
+        ("cffg.models.lgssm", "lgssm"),
+        ("cffg.Engine.plan", "cffg.Engine.missing"),
+        ('"gaussian_affine"', '"not_a_factor"'),
+        ('"gaussian_affine"', "gaussian_affine"),
+        ('semiring="max"', 'semiring="bogus"'),
+    ]:
+        errors = check_docs.check_entry_points(readme.replace(valid, invalid))
+        assert any(invalid in error for error in errors)
+
+
+def test_goal_facade_inventory_and_count_are_checked(tmp_path):
+    (tmp_path / "README.md").write_text((REPO / "README.md").read_text())
+    (tmp_path / "docs").mkdir()
+    cap = (REPO / "docs/CAPABILITIES.md").read_text()
+    text = cap.replace("goal authoring and lowering (9)", "goal authoring and lowering (8)")
+    text = text.replace("`CategoricalRule`, `NumericRule`", "`NumericRule`")
+    (tmp_path / "docs/CAPABILITIES.md").write_text(text)
+    errors = check_docs.check_quickstart_and_vocabularies(tmp_path)
+    assert any("facade-goals mismatch" in error for error in errors)
+    assert any("cffg.goals" in error and "count" in error for error in errors)

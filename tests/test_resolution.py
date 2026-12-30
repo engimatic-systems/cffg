@@ -8,9 +8,11 @@ from test_compiler_contracts import IDENTITIES, assert_same, model
 from test_ef_engine import gamma_poisson
 from test_registered import stages
 
-from cffg import compiler, kernels
-from cffg._immutable import FrozenArray, FrozenMap
-from cffg.compiler import CompileError, _resolve_arrays, compile_template
+from cffg.compiler import compile as compiler
+from cffg.kernels import registry as kernels
+from cffg.kernels._immutable import FrozenArray, FrozenMap
+from cffg.compiler.resolution.sources import resolve_arrays
+from cffg.compiler import CompileError, compile_template
 from cffg.core import (
     BlobRef,
     FactorSpec,
@@ -21,10 +23,10 @@ from cffg.core import (
     VariableSpec,
 )
 from cffg.core.plates import expand_plates
-from cffg.registered.contracts import EqualityReference
-from cffg.resolution.addresses import AddressBuilder, resolve_learnables
-from cffg.resolution.resolve import resolve_compile_data
-from cffg.specialized import OrdinaryMembership, complete_specialized
+from cffg.compiler.registered.contracts import EqualityReference
+from cffg.compiler.resolution.addresses import AddressBuilder, resolve_learnables
+from cffg.compiler.resolution.resolve import resolve_compile_data
+from cffg.compiler.specialized import OrdinaryMembership, complete_specialized
 
 
 def invalid_unused_learnable(template):
@@ -105,7 +107,7 @@ def test_declared_addresses_and_learning_match_existing_compiler(name):
     arena = compile_template(template, arrays=arrays)
     assert_same(builder.member_of, arena.member_of)
     assert builder.writable_members == arena.writable_members
-    resolved = _resolve_arrays(template, arrays, None)
+    resolved = resolve_arrays(template, arrays, None)
     assert_same(
         tuple(resolve_learnables(template, resolved, builder)), arena.learn_plans
     )

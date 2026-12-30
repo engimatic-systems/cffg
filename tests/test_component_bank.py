@@ -7,9 +7,9 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.component_bank import ComponentBank, SlotStatus
-from cffg.mixed_learning import MixedBank, MixedBatch, score
-from cffg.mixed_state import MixedCarry
+from cffg.kernels.component_bank import ComponentBank, SlotStatus
+from cffg.kernels.mixed_learning import MixedBank, MixedBatch, score
+from cffg.kernels.mixed_state import MixedCarry
 
 
 def prior(dtype=np.float32, active=(True, True, False)):

@@ -70,7 +70,7 @@ class VariableSpec(VariableDomain):
     Messages, arenas, and rules dispatch on the family — a discrete edge
     lives in the log-probability arena, a Gaussian edge in the
     information-form (eta, Lambda) arena (cff-4e5z), an EF edge in the
-    natural-parameter arena. EF names come in two kinds (cffg.ef): message
+    natural-parameter arena. EF names come in two kinds (cffg.kernels.ef): message
     families (gamma, beta) whose edges carry natural-parameter messages,
     and observation families (poisson, bernoulli) whose edges are
     conditioned DATA ports only — their predictives leave the family, so
@@ -118,7 +118,7 @@ class BlobRef:
     """Named reference to an array stored outside the template (never inline).
 
     `init` (cff-wx28) is an optional canonical-initializer spec (see
-    cffg.inits.spec): when the file is absent at compile time, the array is
+    cffg.compiler.inits.spec): when the file is absent at compile time, the array is
     materialized from the spec — templates with warm-start parameters are
     self-contained, and a checkpoint written to `path` overrides the warm
     start on reload."""
@@ -152,7 +152,7 @@ class LearnableSpec:
       posterior axis for `gaussian_mixture_linear`; Pólya–Gamma recurrence
       learning likewise keeps source-regime and stick axes in one posterior.
 
-    `family` keys cffg.learn.FAMILIES; the per-factor-type sufficient
+    `family` keys cffg.vm.learn.FAMILIES; the per-factor-type sufficient
     statistic comes from the factor type. `semantic_identity` versions both
     that statistic and the posterior update. New Python declarations default
     to the family's current identity; serialized legacy declarations migrate
@@ -171,7 +171,7 @@ class LearnableSpec:
     """
 
     name: str
-    family: str  # "dirichlet" | ... (key into cffg.learn.FAMILIES)
+    family: str  # "dirichlet" | ... (key into cffg.vm.learn.FAMILIES)
     blobs: tuple[str, ...]  # every blob this posterior writes
     sources: tuple[str, ...] | None = None  # stat suppliers; None = all readers
     semantic_identity: str | None = None
@@ -347,8 +347,8 @@ class PortSpec:
 
 @dataclass(frozen=True)
 class FactorType:
-    """Structural signature of a factor kind. Math lives in cffg.rules (M2+)
-    and cffg.gauss (Gaussian family, cff-4e5z).
+    """Structural signature of a factor kind. Math lives in cffg.kernels.rules (M2+)
+    and cffg.kernels.gauss (Gaussian family, cff-4e5z).
 
     `family` constrains the structural edges' domains: "discrete",
     "gaussian", and "ef" require every edge in that family ("ef" types
@@ -438,7 +438,7 @@ register_factor_type(
 # indicator factors (log-potential entries in {0, NEG}) — exempt from the
 # column-stochastic check (unnormalized by design), carrying structural metadata
 # only (no dense potential tensor is ever materialized). Their combinatorial
-# message and node-energy functions live in cffg.csp. `variadic` edges are
+# message and node-energy functions live in cffg.vm.csp. `variadic` edges are
 # validated to be the contiguous roles x0..x{n-1}; per-type cardinality rules
 # (alldifferent: shared K >= n; exactly/at_most: binary; table: enumerated) are
 # checked at compile.
@@ -517,7 +517,7 @@ EF_EDGE_FAMILIES: dict[str, dict[str, str]] = {
 # priors leaf N(out; m_s, V_s); `gaussian_mixture_linear` is the switching
 # conditional N(out; A_s in + b_s, V_s) — the continuous sibling of
 # transition_mixture. Messages on the Gaussian edges are moment-matched
-# collapses; the selector message is exact (cffg.mixg, DERIVATIONS.md D3).
+# collapses; the selector message is exact (cffg.kernels.mixg, DERIVATIONS.md D3).
 register_factor_type(
     FactorType(
         "gaussian_mixture",
@@ -549,7 +549,7 @@ register_factor_type(
 # precision lives on an ef:gamma edge. `gaussian_prec` is f(x; m, τ) =
 # N(x; m, τ⁻¹) — the EF abstraction's first mixed client, joining the
 # information-form (out) and natural-parameter (prec) arenas under a
-# mean-field q(x)q(τ) VMP bead. Messages are closed-form (cffg.gauss,
+# mean-field q(x)q(τ) VMP bead. Messages are closed-form (cffg.kernels.gauss,
 # DERIVATIONS.md D4); the free energy is the exact mean-field VFE.
 register_factor_type(
     FactorType(

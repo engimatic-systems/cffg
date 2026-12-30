@@ -104,7 +104,7 @@ def test_multilayer_posterior_and_ledger(x64, schedule):
 
 @pytest.mark.parametrize("x64", [True, False])
 def test_vacuous_parent_only_erases_its_image(x64):
-    from cffg.multiparent_gaussian import messages
+    from cffg.kernels.multiparent_gaussian import messages
 
     with jax.enable_x64(x64):
         p = dict(A=jnp.eye(2)[None], b=jnp.zeros((1, 2)), W=jnp.eye(2)[None])
@@ -227,8 +227,8 @@ def test_hybrid_messages_and_energy_match_factored_projection(x64):
 
 @pytest.mark.parametrize("hybrid", [False, True])
 def test_schema_bundles_replicas_and_colony(hybrid, tmp_path):
-    from cffg.bundle import load_bundle, save_bundle
-    from cffg.colony import Colony
+    from cffg.vm.bundle import load_bundle, save_bundle
+    from cffg.agents.colony import Colony
     from cffg.core.ir import Expose, PlateSpec
     from cffg.core.serialize import from_json, to_json
 
@@ -288,7 +288,7 @@ def test_improper_joint_and_empty_selector_support_are_loud():
     bad = engine.run(engine.init_state(), 30, tol=1e-8)
     assert bad.status is not RunStatus.CONVERGED and engine.bfe(bad.state) == np.inf
 
-    from cffg.compiled import NEG
+    from cffg.compiler.compiled import NEG
 
     t, a = hybrid_case()
     engine = Engine(compile_template(t, arrays=a))
@@ -379,7 +379,7 @@ def test_many_selectors_keep_only_the_sum_of_component_counts():
 
 
 def test_float32_resolves_nearly_parallel_free_directions():
-    from cffg.multiparent_gaussian import energy, messages
+    from cffg.kernels.multiparent_gaussian import energy, messages
 
     with jax.enable_x64(False):
         delta = 1e-4
@@ -394,7 +394,7 @@ def test_float32_resolves_nearly_parallel_free_directions():
 
 
 def test_annihilated_null_direction_cannot_normalize_the_joint():
-    from cffg.multiparent_gaussian import energy, messages
+    from cffg.kernels.multiparent_gaussian import energy, messages
 
     with jax.enable_x64(True):
         h = jnp.array([[1.0, 1.0, 0.0], [0.0, 1.0, 1.0]])
@@ -411,7 +411,7 @@ def test_annihilated_null_direction_cannot_normalize_the_joint():
 
 @pytest.mark.parametrize("x64", [True, False])
 def test_rank_one_goal_and_flat_linear_tilt_are_differentiable(x64):
-    from cffg.multiparent_gaussian import messages, energy
+    from cffg.kernels.multiparent_gaussian import messages, energy
 
     with jax.enable_x64(x64):
         # Repeated targets in one direction leave the perpendicular fully flat.

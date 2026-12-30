@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from cffg.core.constraint_details import p_substitution_conflicts
-from cffg.core import gaussian_agent
+from cffg.core import gaussian_agent, metadata
 from cffg.core.ir import (
     AgentSpec,
     BeliefBinding,
@@ -238,9 +238,7 @@ def _template_to_dict(t: Template, ancestors: frozenset[int]) -> dict[str, Any]:
     # FactorKernels (cff-ri8m), so loading without them fails loudly and
     # names what to install. Built-in (cffg.) kernels ship with the package
     # and are omitted — existing template JSON stays byte-identical.
-    from cffg import kernels  # deferred: cffg.kernels imports cffg.core.ir
-
-    required = kernels.manifest(f.type for f in t.factors.values())
+    required = metadata.manifest(f.type for f in t.factors.values())
     if required:
         d["kernels"] = required
     return d
@@ -272,7 +270,6 @@ def _load_agent(record):
 
 def from_dict(d: dict[str, Any]) -> Template:
     from cffg.core.functions import FunctionSpec
-    from cffg.mean_functions import resolve_mean_function
 
     from cffg.core.learning_identity import declaration_identity
 
@@ -304,7 +301,7 @@ def from_dict(d: dict[str, Any]) -> Template:
         if ("recurrence_tree" in factor) != explicit:
             raise ValueError(f"factor {name!r}: explicit recurrence trees require schema 1.2 and recurrence_link")
         if "function" in factor:
-            resolve_mean_function(FunctionSpec.from_dict(factor["function"]))
+            metadata.require_mean(FunctionSpec.from_dict(factor["function"]))
     _check_kernel_requirements(d)
     variables = {
         name: VariableSpec(
@@ -380,10 +377,8 @@ def _check_kernel_requirements(d: dict[str, Any]) -> None:
     registry entry is not evidence the implementation is installed. A
     registered kernel must match the recorded impl identity and MAJOR
     version — MINOR/PATCH drift is compatible by the policy in
-    cffg.kernels."""
+    cffg.kernels.registry."""
     from cffg.core.ir import FACTOR_TYPES  # local: avoid confusion with module import list
-    from cffg import kernels
-
     required = d.get("kernels", {})
     used_types = {spec["type"] for spec in d.get("factors", {}).values()}
     for name, spec in d.get("factors", {}).items():
@@ -402,7 +397,7 @@ def _check_kernel_requirements(d: dict[str, Any]) -> None:
             "register its FactorKernel before loading"
         )
     for ftype, need in required.items():
-        k = kernels.kernel_for(ftype)
+        k = metadata.kernel_identity(ftype)
         if k is None:
             if ftype in used_types:
                 raise ValueError(
@@ -481,3 +476,18 @@ def legacy_learning_structure_hash(t: Template) -> str | None:
 
 def _sorted(mapping: dict[str, Any]) -> list[Any]:
     return [mapping[k] for k in sorted(mapping)]
+
+
+def array_descriptor(value):
+    """Identify the exact shape, dtype and logical C-order bytes of an array."""
+    return {
+        "shape": list(value.shape),
+        "dtype": value.dtype.str,
+        "sha256": hashlib.sha256(value.tobytes(order="C")).hexdigest(),
+    }
+
+
+def json_digest(value):
+    """Hash canonical JSON records, preserving sequence order."""
+    data = json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":"))
+    return hashlib.sha256(data.encode()).hexdigest()

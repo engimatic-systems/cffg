@@ -15,12 +15,12 @@ from gaussian_kernel_fixture import (
 )
 from jax.scipy.special import logsumexp
 
-from cffg import kernels
-from cffg.colony import Colony
+from cffg.kernels import registry as kernels
+from cffg.agents.colony import Colony
 from cffg.compiler import compile_template
-from cffg.engine import Engine
-from cffg.schedule import ScanStage
-from cffg.schedule_program import _batch_stage_fn, _flat_scan_fn
+from cffg.vm.engine import Engine
+from cffg.vm.schedule import ScanStage
+from cffg.vm.schedule_program import _batch_stage_fn, _flat_scan_fn
 
 
 @pytest.fixture

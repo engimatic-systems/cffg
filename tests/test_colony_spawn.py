@@ -7,12 +7,13 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import compiler, inits, kernels
-from cffg.colony import Colony
+from cffg.compiler import compile as compiler, inits
+from cffg.kernels import registry as kernels
+from cffg.agents.colony import Colony
 from cffg.core import BlobRef, Expose, PlateSpec, Template
 from cffg.core.serialize import structure_hash
-from cffg.engine import Engine, RunStatus
-from cffg.kernel_runtime import validate_gaussian_shapes
+from cffg.vm.engine import Engine, RunStatus
+from cffg.kernels.runtime import validate_gaussian_shapes
 
 from test_compiler_contracts import model
 from test_engine_contracts import assert_result_equal
@@ -46,7 +47,7 @@ def test_reuses_gaussian_plan_and_abstract_checks_without_skipping_numeric_valid
 
         for name in ("expand_plates", "build_topology", "assemble_arena", "snapshot_registry"):
             monkeypatch.setattr(compiler, name, forbidden)
-        monkeypatch.setattr("cffg.kernel_runtime.validate_gaussian_shapes", forbidden)
+        monkeypatch.setattr("cffg.kernels.runtime.validate_gaussian_shapes", forbidden)
         with pytest.raises(compiler.CompileError) as reused_error:
             colony.spawn(template, invalid, observations=observations)
         assert str(reused_error.value) == str(fresh_error.value)
@@ -141,7 +142,7 @@ def test_shape_validation_is_repeated_in_a_different_precision_context(monkeypat
         seen.append(jax.config.x64_enabled)
         return validate_gaussian_shapes(plan, packed)
 
-    monkeypatch.setattr("cffg.kernel_runtime.validate_gaussian_shapes", capture)
+    monkeypatch.setattr("cffg.kernels.runtime.validate_gaussian_shapes", capture)
     with jax.enable_x64(False):
         first = colony.spawn(template, arrays)
     with jax.enable_x64(True):
@@ -234,7 +235,7 @@ def test_shared_plate_scope_rebinds_current_initializers_without_relowering(monk
     def unexpected_lowering(*args, **kwargs):
         pytest.fail("cached plate spawn repeated structural lowering")
 
-    monkeypatch.setattr("cffg.colony._prepare_compilation", unexpected_lowering)
+    monkeypatch.setattr("cffg.agents.colony._prepare_compilation", unexpected_lowering)
     incoming = from_json(to_json(model(23)))
     arrays = {"view/eye/right/1/d": np.array([0.0, 0.75, 0.25])}
     obs = {"view/eye/left/0/x": 1}

@@ -10,7 +10,7 @@ import jax.numpy as jnp
 import numpy as np
 from jax.scipy.linalg import block_diag
 
-from cffg import gauss
+from cffg.kernels import gauss
 from cffg.core import (
     BlobRef,
     FactorSpec,
@@ -20,8 +20,8 @@ from cffg.core import (
     Template,
     VariableSpec,
 )
-from cffg.kernel_bindings import GaussianBinding, GaussianConditioning, ParameterSpec
-from cffg.kernels import FactorKernel, HostileInputs
+from cffg.kernels.bindings import GaussianBinding, GaussianConditioning, ParameterSpec
+from cffg.kernels.registry import FactorKernel, HostileInputs
 
 CUSTOM = "joint_field_sensor_offset"
 IMPL = "cffgtests.joint_field_sensor_offset"

@@ -7,12 +7,13 @@ import numpy as np
 import pytest
 from scipy.stats import multivariate_normal
 
-from cffg import Engine, RollingAgent, compile_template, conj, goals as g, save_bundle
-from cffg.colony import Colony
+from cffg import Engine, RollingAgent, compile_template, goals as g, save_bundle
+from cffg.kernels import conj
+from cffg.agents.colony import Colony
 from cffg.core import (FactorAxisMap, GaussianFilterSpec, GaussianPlanSpec, LearnableSpec,
                        PortRole, PortSpec, Template, VariableSpec, fan_out)
 from cffg.core.serialize import structure_hash
-from cffg.learn import Learnables
+from cffg.vm.learn import Learnables
 from test_multiparent_gaussian import factor
 
 

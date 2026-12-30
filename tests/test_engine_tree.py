@@ -6,12 +6,12 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.compiled import NEG
+from cffg.compiler.compiled import NEG
 from cffg.compiler import CompileError, compile_template
 from cffg.core import FactorSpec, PortRole, PortSpec, Template, VariableSpec
 from cffg.core.ir import BlobRef
-from cffg.engine import Engine
-from cffg.efrules import CATEGORICAL
+from cffg.vm.engine import Engine
+from cffg.kernels.efrules import CATEGORICAL
 
 K, MA, MB = 3, 2, 4
 rng = np.random.default_rng(7)

@@ -8,13 +8,24 @@ and agent engine. For product direction and active execution waves, see
 
 ```mermaid
 flowchart TB
-    L5["5. Agent & Colony Runtime — RollingAgent, Hierarchy, Colony, ContingentPlanner"]
-    L4["4. Inference VM — Two-pass, colored & mixed schedules, D7 trust-region GFE, ObjectiveLedger"]
-    L3["3. Rule & Kernel Library — BP / VMP / EP / P-substitution rules, Learnables, FactorKernel"]
-    L2["2. Compiler & Arenas — Grounding, compact plates, specialized/registered lowering, Arena tables"]
-    L1["1. Core IR (JAX-free) — Template, VariableSpec, FactorSpec, ConstraintSpec, .cffgz bundles"]
-    L5 --> L4 --> L3 --> L2 --> L1
+    A["agents · RollingAgent, Hierarchy, Colony"] --> VM
+    A --> M["models · model builders"] --> VM
+    A --> G["goals · host authoring"] --> C
+    G --> K
+    VM["vm · Engine, Learnables, objective ledger"] --> B
+    B["compiler · topology, lowering, Arena"] --> K
+    K["kernels · rule families and registration"] --> C["core · IR, metadata, serialization"]
+    V["viz · diagrams"] --> VM
+    S["studio · optional workstation"] --> V
+    S --> A
 ```
+
+Arrows point to prerequisites. A layer may also use lower layers directly.
+`core` has no JAX dependencies. `goals` reads only registration metadata from
+`kernels`. Importing `cffg`, `core`, `goals` or `viz` keeps the runtime unloaded.
+`studio` consumes public names from the library. No library layer imports
+Studio. [Hygiene tests](../../tests/test_hygiene.py) enforce these boundaries
+including local imports inside functions.
 
 | Subsystem Document | Scope |
 |---|---|
@@ -35,18 +46,18 @@ that must stay aligned.
 | Change shape | Authority | Derived surfaces that must agree | Canonical focused tests | Durable documentation |
 |---|---|---|---|---|
 | Derived component coordinate | Serialized region/constraint semantics; [D12](../derivations/D12-hybrid-separators.md) | IR validation/JSON/hash/scoping/edits/composition; topology & ownership; compiler slots/packing/resolution/assembly/`Arena`; schedule stages; host/JIT support & status; ledger ownership; readouts & `Learnables.replace`; bundle/checkpoint identity; estimator & exports | `tests/test_hybrid_separator_derivation.py`, plus affected IR, compiler, kernel, ledger, runtime, learnable, and bundle suites | `docs/derivations/`; ownership in `docs/architecture/`; matrix rows in [CAPABILITIES.md](../CAPABILITIES.md) & [LIMITATIONS.md](../LIMITATIONS.md) |
-| New IR field | `src/cffg/core/ir.py` (`Template` or spec dataclass) | `validate.py`; `serialize.py` (`to_dict`, `from_dict`, `structure_hash`); `plates.py`; `compose.py` & `edits.py`; `topology.py`, `specialized/`, `registered/`, `resolution/`, `assembly.py`, `compiled.py`; bundle & agent checkpoints | `tests/test_ir.py`, `tests/test_serialize.py`, `tests/test_plates.py`, `tests/test_topology.py`, `tests/test_registered.py`, `tests/test_resolution.py`, `tests/test_assembly.py` | [ir-and-compiler.md](ir-and-compiler.md); `docs/guides/`; [LIMITATIONS.md](../LIMITATIONS.md) |
-| New factor or rule family | `src/cffg/kernels.py:FactorKernel`, `kernel_bindings.py`, `FactorType`, family rule module | `topology.py`; `specialized/` or `registered/`; `array_requirements.py`; packing & `resolution/`; `assembly.py` & `Arena`; `execution/` & `kernel_runtime.py`; `ledger.py` & `ledger_terms.py`; `synchronous.py`, `transport.py`, `schedule_program.py`; `lifecycle.py`, `readouts/`, manifest, estimator, exports | `tests/test_kernels.py`, `tests/test_execution.py`, `tests/test_registered.py`, `tests/test_ledger.py`, `tests/test_readout_owners.py`, `tests/test_schedule*.py`, plus sparse-support, float32, and scale tests | `docs/derivations/Dxx-*.md`; [factor-kernels.md](factor-kernels.md); [CAPABILITIES.md](../CAPABILITIES.md) |
+| New IR field | `src/cffg/core/ir.py` (`Template` or spec dataclass) | `validate.py`; `serialize.py` (`to_dict`, `from_dict`, `structure_hash`); `plates.py`; `compose.py` & `edits.py`; `compiler/topology.py`, `specialized/`, `registered/`, `resolution/`, `compiler/assembly.py`, `compiler/compiled.py`; bundle & agent checkpoints | `tests/test_ir.py`, `tests/test_serialize.py`, `tests/test_plates.py`, `tests/test_topology.py`, `tests/test_registered.py`, `tests/test_resolution.py`, `tests/test_assembly.py` | [ir-and-compiler.md](ir-and-compiler.md); `docs/guides/`; [LIMITATIONS.md](../LIMITATIONS.md) |
+| New factor or rule family | `src/cffg/kernels/registry.py:FactorKernel`, `kernels/bindings.py`, `FactorType`, family rule module | `compiler/topology.py`; `specialized/` or `registered/`; `compiler/array_requirements.py`; packing & `resolution/`; `compiler/assembly.py` & `Arena`; `execution/` & `kernels/runtime.py`; `vm/ledger.py` & `vm/ledger_terms.py`; `synchronous.py`, `transport.py`, `vm/schedule_program.py`; `vm/lifecycle.py`, `readouts/`, manifest, estimator, exports | `tests/test_kernels.py`, `tests/test_execution.py`, `tests/test_registered.py`, `tests/test_ledger.py`, `tests/test_readout_owners.py`, `tests/test_schedule*.py`, plus sparse-support, float32, and scale tests | `docs/derivations/Dxx-*.md`; [factor-kernels.md](factor-kernels.md); [CAPABILITIES.md](../CAPABILITIES.md) |
 | Studio model editing & experiments | Native template, bundle, learning-state, and engine contracts | Browser and agent CLI share compiler admission, revision checks, stable anchors, and Git history; inspector separates planned bytes from process RSS | `tests/test_studio.py`, `tests/test_estimate.py`, `tests/test_edit_codec.py`, `tests/test_viz_layout.py` | [tooling-and-studio.md](tooling-and-studio.md#studio-model-workstation) and [07-studio.md](../guides/07-studio.md) |
-| Runtime numerical or status invariant | Numerical robustness contract, `runtime_types.py`, `compiled_iteration.py`, `iteration.py`, `exact_strategy.py`, `outer_strategy.py`, `ledger*.py` | Flooding, colored/mixed, and exact schedules; `StateChecks` & `make_support_check`; `ScheduleProgram`; `StateLifecycle` / `Mu3Lifecycle`; `RollingAgent`, `Colony`, estimator, and dashboard consumers | `tests/test_runtime_status.py`, `tests/test_schedule*.py`, `tests/test_engine_contracts.py`, `tests/test_iteration*.py`, `tests/test_ledger.py`, `tests/test_run_strategies.py`, `tests/test_colony*.py` | [runtime-and-agents.md](runtime-and-agents.md) and [LIMITATIONS.md](../LIMITATIONS.md) |
-| Learnable or checkpoint feature | `LearnableSpec`, `AgentSpec`, `BeliefBinding`, `src/cffg/learn.py`, `training.py`, `amortization.py` | Validation, JSON/hash, plate scoping, `resolve_learnables`, `Arena.learn_plans`, `StateLifecycle`, `Mu3Lifecycle`, `readouts/`, agent cadence, checkpoint encode/decode & legacy migration, `.cffgz` bundles | `tests/test_learnables.py`, `tests/test_readout_owners.py`, `tests/test_lifecycle.py`, `tests/test_agent*.py`, `tests/test_bundle.py` | [rules-and-learning.md](rules-and-learning.md), [04-learning-and-bundles.md](../guides/04-learning-and-bundles.md), [CAPABILITIES.md](../CAPABILITIES.md) |
+| Runtime numerical or status invariant | Numerical robustness contract, `vm/runtime_types.py`, `vm/compiled_iteration.py`, `vm/iteration.py`, `vm/exact_strategy.py`, `vm/outer_strategy.py`, `ledger*.py` | Flooding, colored/mixed, and exact schedules; `StateChecks` & `make_support_check`; `ScheduleProgram`; `StateLifecycle` / `Mu3Lifecycle`; `RollingAgent`, `Colony`, estimator, and dashboard consumers | `tests/test_runtime_status.py`, `tests/test_schedule*.py`, `tests/test_engine_contracts.py`, `tests/test_iteration*.py`, `tests/test_ledger.py`, `tests/test_run_strategies.py`, `tests/test_colony*.py` | [runtime-and-agents.md](runtime-and-agents.md) and [LIMITATIONS.md](../LIMITATIONS.md) |
+| Learnable or checkpoint feature | `LearnableSpec`, `AgentSpec`, `BeliefBinding`, `src/cffg/vm/learn.py`, `vm/training.py`, `vm/amortization.py` | Validation, JSON/hash, plate scoping, `resolve_learnables`, `Arena.learn_plans`, `StateLifecycle`, `Mu3Lifecycle`, `readouts/`, agent cadence, checkpoint encode/decode & legacy migration, `.cffgz` bundles | `tests/test_learnables.py`, `tests/test_readout_owners.py`, `tests/test_lifecycle.py`, `tests/test_agent*.py`, `tests/test_bundle.py` | [rules-and-learning.md](rules-and-learning.md), [04-learning-and-bundles.md](../guides/04-learning-and-bundles.md), [CAPABILITIES.md](../CAPABILITIES.md) |
 
 ### Duplicated Execution Surfaces
 
 Four paired execution surfaces are reviewed together whenever either side changes:
 
-1. **Host vs. JIT**: `iteration.py` and host checks vs. `compiled_iteration.py` and XLA device loops.
-2. **Flooding vs. Scheduled**: `execution/synchronous.py` vs. `ScheduleProgram` stages and `lax.scan` chains.
+1. **Host vs. JIT**: `vm/iteration.py` and host checks vs. `vm/compiled_iteration.py` and XLA device loops.
+2. **Flooding vs. Scheduled**: `vm/execution/synchronous.py` vs. `ScheduleProgram` stages and `lax.scan` chains.
 3. **Single-instance vs. Batched**: `Engine.run` vs. `Colony` `jax.vmap` and grouped controllers.
 4. **Current vs. Legacy Checkpoints**: schema-versioned `.npz` / learning manifests vs. migration decoders.
 
@@ -97,7 +108,7 @@ cyclic graphs).
 |---|---|---|---|
 | Normalization (Part I §2.1, Part II Eq. 2a) | Implicit invariant; all plans emit normalized beliefs | Exact for all registered families | `_norm_pad` & `NATURAL_FAMILIES` normalizers; `ledger.make_belief_energy`; `test_fully_observed_marginals_and_bfe`, `test_bfe_equals_negative_loglikelihood` |
 | Marginalization (Part I Eq. 9c, Part II Eq. 2b) | Implicit paired edge slots, gather/scatter maps, and interior-edge entropy corrections | Exact density consistency at fixed points (except D3 mixtures) | BP/VMP reductions + `ledger.make_belief_energy`; `tests/test_engine_hmm.py`, `tests/test_engine_tree.py` |
-| Gaussian-mixture projection ([D3](../derivations/D03-gaussian-mixtures.md)) | `gaussian_mixture(_linear)` collapses Gaussian-edge mixtures to matching mean/covariance | Moment matching gives an approximate BFE with no general evidence bound | `mixg.py`, `ledger.make_belief_energy` (collapsed Gaussian edge entropy); `tests/test_mixg.py` |
+| Gaussian-mixture projection ([D3](../derivations/D03-gaussian-mixtures.md)) | `gaussian_mixture(_linear)` collapses Gaussian-edge mixtures to matching mean/covariance | Moment matching gives an approximate BFE with no general evidence bound | `kernels/mixg.py`, `ledger.make_belief_energy` (collapsed Gaussian edge entropy); `tests/test_mixg.py` |
 | Joint node factorization (Part I §5.1) | Default (`GroupPlan.mode="bp"` when no factorization bead is attached) | Exact BP on trees; Bethe approximation on loopy graphs | `BP_UPDATES`, `NODE_ENERGIES`; `tests/test_engine_tree.py`, `tests/test_engine_hmm.py` |
 | Naive mean field (Part I Eq. 26, Part II Eq. 7) | `ConstraintKind.MEAN_FIELD` on a factor selects VMP or Dirichlet-VMP | Mean-field / VMP approximation | `VMP_UPDATES`, `VMP_ENERGIES`, Dirichlet VMP rules; `test_vmp_exact_in_conjugate_case`, `test_vmp_differs_from_bp_with_two_free_edges` |
 | Structured mean field (Part I Eq. 27) | No role-partition bead (`BoundaryFactorization` is rolling-window metadata only) | Unsupported | Absent from `ConstraintKind` |

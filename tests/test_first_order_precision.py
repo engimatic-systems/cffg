@@ -5,9 +5,10 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import Engine, RunStatus, compile_template, gauss, set_params
-from cffg.colony import Colony
-from cffg.runtime_types import _replace
+from cffg import Engine, RunStatus, compile_template, set_params
+from cffg.kernels import gauss
+from cffg.agents.colony import Colony
+from cffg.vm.runtime_types import _replace
 from first_order_fixture import CANDIDATES, dense_reference, first_order_model
 
 

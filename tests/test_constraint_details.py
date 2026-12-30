@@ -7,7 +7,7 @@ import pytest
 from test_bundle import _write_zip, _zip_contents
 from test_mu3 import _arrays, _model
 
-from cffg.bundle import load_bundle, save_bundle
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import compile_template
 from cffg.core import ConstraintKind, ConstraintSpec, ModelError, validate
 from cffg.core.serialize import (
@@ -229,7 +229,7 @@ def test_loaded_bundle_rejects_conflicting_structure(tmp_path, matching_hash):
 ])
 def test_planning_options_checked_before_consuming_composites(tmp_path, target, key, value):
     import numpy as np
-    from cffg.colony import Colony
+    from cffg.agents.colony import Colony
     from cffg.models.rollout import build_rollout
 
     template, arrays = build_rollout(

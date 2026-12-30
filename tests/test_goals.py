@@ -176,7 +176,7 @@ def test_bundle_preserves_hard_zero_in_native_fixed_goal(tmp_path):
     import jax
 
     from cffg import Engine, compile_template, load_bundle, save_bundle
-    from cffg.compiled import NEG
+    from cffg.compiler.compiled import NEG
     from test_gfe import make_model
 
     c = GoalSpec.from_utilities([0.0, 1.0]).hard_avoid([1]).probabilities()

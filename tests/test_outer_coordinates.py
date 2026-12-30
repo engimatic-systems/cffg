@@ -7,14 +7,14 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.compiled import EdgeInfo
-from cffg.outer_structure import OuterStructure
-from cffg.outer_chart import (
+from cffg.compiler.compiled import EdgeInfo
+from cffg.vm.outer_structure import OuterStructure
+from cffg.vm.outer_chart import (
     OuterArrays, OuterChart, _CategoricalBlock, _PrecisionBlock, _VectorBlock, build_outer_chart,
 )
-from cffg.outer_coordinates import structural_signature
-from cffg.outer_kernels import OuterKernelProvider
-from cffg.runtime_types import State
+from cffg.vm.outer_coordinates import structural_signature
+from cffg.vm.outer_kernels import OuterKernelProvider
+from cffg.vm.runtime_types import State
 
 
 def reference_pack(chart, arrays):

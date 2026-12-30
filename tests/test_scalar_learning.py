@@ -6,8 +6,8 @@ import pytest
 
 from cffg import Engine, compile_template, load_bundle, save_bundle
 from cffg.core import LearnableSpec
-from cffg.learn import Learnables
-from cffg.runtime_types import _replace
+from cffg.vm.learn import Learnables
+from cffg.vm.runtime_types import _replace
 from test_ef_engine import beta_bernoulli, gamma_poisson
 from test_gauss_vmp import gamma_gauss_prec
 

@@ -5,9 +5,9 @@ import numpy as np
 import pytest
 
 from cffg import Engine, RollingAgent, compile_template, load_bundle, save_bundle
-from cffg.colony import Colony, _batch_signature
-from cffg.learn import Learnables
-from cffg.runtime_types import InferenceError, _replace
+from cffg.agents.colony import Colony, _batch_signature
+from cffg.vm.learn import Learnables
+from cffg.vm.runtime_types import InferenceError, _replace
 from test_agent import K, builder
 from test_changing_transition_learning import model, OWNER
 from test_learning_schema import _categorical
@@ -99,7 +99,7 @@ def test_colony_gfe_uses_sparse_counts_at_original_concentration(tmp_path):
 
 def test_permuted_members_refuse_nonconverged_learning(tmp_path):
     from cffg import RunStatus
-    from cffg.compiled import NEG
+    from cffg.compiler.compiled import NEG
     import jax.numpy as jnp
 
     t, a = _categorical()

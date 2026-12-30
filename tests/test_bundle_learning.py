@@ -11,15 +11,16 @@ import zipfile
 import numpy as np
 import pytest
 
-from cffg import LoadedBundle, conj
-from cffg.bundle import BUNDLE_SCHEMA_VERSION, BundleError, load_bundle, save_bundle
+from cffg import LoadedBundle
+from cffg.kernels import conj
+from cffg.vm.bundle import BUNDLE_SCHEMA_VERSION, BundleError, load_bundle, save_bundle
 from cffg.compiler import compile_template
 from cffg.core import PlateSpec, Template
 from cffg.core.compose import merge, scoped
 from cffg.core.plates import expand_plates
 from cffg.core.serialize import structure_hash
-from cffg.engine import Engine
-from cffg.learn import FAMILIES, Learnables
+from cffg.vm.engine import Engine
+from cffg.vm.learn import FAMILIES, Learnables
 
 from test_bundle import _write_zip, _zip_contents
 from test_gaussian_learnables import _learning_template
@@ -290,7 +291,7 @@ def test_public_update_and_save_observe_one_committed_boundary(tmp_path, monkeyp
 
 
 def test_replace_failure_preserves_destination_and_removes_sibling(tmp_path, monkeypatch):
-    import cffg.bundle as bundle
+    import cffg.vm.bundle as bundle
 
     template, arrays, learning = _learner()
     path = tmp_path / "state.cffgz"

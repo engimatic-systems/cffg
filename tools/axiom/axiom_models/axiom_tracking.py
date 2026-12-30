@@ -8,7 +8,7 @@ import jax
 import jax.numpy as jnp
 
 from .axiom_motion import MotionSettings, observed_state
-from cffg.mixed_scoring import _array, _matrix_valid
+from cffg.kernels.mixed_scoring import _array, _matrix_valid
 
 
 @dataclass(frozen=True)

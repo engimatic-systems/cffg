@@ -17,7 +17,7 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from cffg.compiler import _has_interval_variables
+from cffg.compiler.compile import has_interval_variables
 from cffg.core.serialize import from_json
 
 from .library import identifier
@@ -97,7 +97,7 @@ class Jobs:
             bundle = self.library.bundle(spec["model"], revision)
             with ZipFile(BytesIO(bundle)) as archive:
                 template = from_json(archive.read("model.json"))
-            if _has_interval_variables(template):
+            if has_interval_variables(template):
                 raise ValueError(
                     f"Studio {spec['kind']} jobs do not support interval forests. "
                     "Use the native Engine for interval observations and beliefs."

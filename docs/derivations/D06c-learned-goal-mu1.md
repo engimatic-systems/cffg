@@ -4,10 +4,10 @@
 
 | Field | Summary |
 | :--- | :--- |
-| **Target Factor / Solver** | P-substituted observation composites facing a Dirichlet-uncertain categorical goal prior (`goal_uncertainty=dirichlet`, `GoalParameterPlan` in `src/cffg/goal_parameters.py`). |
+| **Target Factor / Solver** | P-substituted observation composites facing a Dirichlet-uncertain categorical goal prior (`goal_uncertainty=dirichlet`, `GoalParameterPlan` in `src/cffg/compiler/goal_parameters.py`). |
 | **Approximation / Exactness** | Exact coordinate-ascent VMP Dirichlet update pooling soft predicted observation counts $n_t = \bar{A}_t \bar{z}_t$ across all composites tied to the same serialized prior blob. |
 | **Bound Direction** | Exact parameter VFE ledger contribution $\mathrm{KL}[\mathrm{Dir}(\alpha) \parallel \mathrm{Dir}(\alpha_0)] - n^\top \ell$ (cancelling digamma terms identically at the coordinate optimum $\alpha = \alpha_0 + n$). |
-| **Code & Test Anchors** | `src/cffg/goal_parameters.py`, `tests/test_shared_goals.py`, `test_mu1_shared_goal_posterior_and_complete_fe_match_direct_algebra`, `test_sweeps_replace_mu1_and_explicit_rollover_adds_one_new_trial`, `test_float32_sparse_zero_mass_and_uncomfortable_observation_scale` |
+| **Code & Test Anchors** | `src/cffg/compiler/goal_parameters.py`, `tests/test_shared_goals.py`, `test_mu1_shared_goal_posterior_and_complete_fe_match_direct_algebra`, `test_sweeps_replace_mu1_and_explicit_rollover_adds_one_new_trial`, `test_float32_sparse_zero_mass_and_uncomfortable_observation_scale` |
 
 ## Plain-English Intuition
 
@@ -31,7 +31,7 @@ $$n := \sum_{t=1}^T n_t, \qquad q(c) = \mathrm{Dir}(\alpha), \qquad \alpha = \al
 
 $$\ell := \psi(\alpha) - \psi\!\left(\sum_x \alpha_x\right), \qquad \rho_t = \bar{A}_t^\top\big[\ell - \log(\bar{A}_t \bar{z}_t)\big] - \bar{h}_t$$
 
-*Serialization & pooling invariants (`src/cffg/goal_parameters.py`):*
+*Serialization & pooling invariants (`src/cffg/compiler/goal_parameters.py`):*
 - Each uncertain categorical goal connects its `statistic` role via a parameter edge to a Dirichlet prior, carries an explicit mean-field bead, and faces a P-substitution composite declaring `goal_uncertainty=dirichlet`.
 - Tying is determined strictly by **shared prior blob name** (pooling across composites even when differing hidden-state cardinalities place them in separate execution shape groups; equal numeric arrays under distinct blob names remain independent).
 - Within a sweep, every local composite solve reads the pre-sweep shared coordinate; `GoalParameterPlan` pools raw predictive counts after all local solves and before damping, and assigns one reduced coordinate per shared goal side in the [D07](D07-mixed-gfe-stationarity.md) trust-region chart (broadcasting to all carrier aliases in trial states).

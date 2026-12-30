@@ -11,44 +11,44 @@ import cffg
 
 ROOT = Path(cffg.__file__).parent
 OWNER_PACKAGES = (
-    "specialized",
-    "registered",
-    "resolution",
-    "execution",
-    "readouts",
+    "compiler/specialized",
+    "compiler/registered",
+    "compiler/resolution",
+    "vm/execution",
+    "vm/readouts",
 )
 OWNER_FILES = (
-    "compiled.py",
-    "topology.py",
-    "assembly.py",
-    "assembly_checks.py",
-    "array_requirements.py",
-    "compiler_errors.py",
-    "kernel_bindings.py",
-    "kernel_runtime.py",
-    "schedule.py",
-    "schedule_contracts.py",
-    "schedule_program.py",
-    "lifecycle.py",
-    "mu3_lifecycle.py",
-    "ledger.py",
-    "ledger_terms.py",
-    "runtime_types.py",
-    "runtime_checks.py",
-    "iteration.py",
-    "iteration_types.py",
-    "exact_strategy.py",
-    "outer_strategy.py",
-    "outer_structure.py",
-    "outer_kernels.py",
-    "outer_outcome.py",
-    "run_results.py",
+    "compiler/compiled.py",
+    "compiler/topology.py",
+    "compiler/assembly.py",
+    "compiler/assembly_checks.py",
+    "compiler/array_requirements.py",
+    "kernels/packing.py",
+    "kernels/bindings.py",
+    "kernels/runtime.py",
+    "vm/schedule.py",
+    "vm/schedule_contracts.py",
+    "vm/schedule_program.py",
+    "vm/lifecycle.py",
+    "vm/mu3_lifecycle.py",
+    "vm/ledger.py",
+    "vm/ledger_terms.py",
+    "vm/runtime_types.py",
+    "vm/runtime_checks.py",
+    "vm/iteration.py",
+    "vm/iteration_types.py",
+    "vm/exact_strategy.py",
+    "vm/outer_strategy.py",
+    "vm/outer_structure.py",
+    "vm/outer_kernels.py",
+    "vm/outer_evidence.py",
+    "vm/run_results.py",
 )
 ORCHESTRATION = (
-    "compiler.py",
-    "engine.py",
-    "schedule_program.py",
-    "execution/synchronous.py",
+    "compiler/compile.py",
+    "vm/engine.py",
+    "vm/schedule_program.py",
+    "vm/execution/synchronous.py",
 )
 
 
@@ -65,7 +65,7 @@ def tree(path):
 def owner_paths():
     return sorted(
         set(OWNER_FILES)
-        | {path for path in sources() if path.split("/")[0] in OWNER_PACKAGES}
+        | {path for path in sources() if path.startswith(tuple(pkg + "/" for pkg in OWNER_PACKAGES))}
     )
 
 
@@ -193,16 +193,16 @@ def test_orchestration_never_interprets_original_factor_types(path):
 @pytest.mark.parametrize(
     "path",
     (
-        "kernel_runtime.py",
-        "execution/registered.py",
-        "registered/packing.py",
-        "lifecycle.py",
-        "ledger.py",
-        "ledger_terms.py",
-        "readouts/registered.py",
-        "readouts/discrete.py",
-        "readouts/gaussian.py",
-        "readouts/exponential_family.py",
+        "kernels/runtime.py",
+        "vm/execution/registered.py",
+        "compiler/registered/packing.py",
+        "vm/lifecycle.py",
+        "vm/ledger.py",
+        "vm/ledger_terms.py",
+        "vm/readouts/registered.py",
+        "vm/readouts/discrete.py",
+        "vm/readouts/gaussian.py",
+        "vm/readouts/exponential_family.py",
     ),
 )
 def test_same_arena_builtins_have_no_second_type_selected_numerics(path):
@@ -224,7 +224,7 @@ def test_same_arena_builtins_have_no_second_type_selected_numerics(path):
 
 
 def test_lower_owners_do_not_import_public_orchestration():
-    forbidden = {"cffg.compiler", "cffg.engine", "cffg.colony"}
+    forbidden = {"cffg.compiler.compile", "cffg.vm.engine", "cffg.agents.colony"}
     for path in owner_paths():
         assert not imported_modules(path) & forbidden, path
 
@@ -250,12 +250,12 @@ def test_extracted_owner_dependencies_are_acyclic():
 @pytest.mark.parametrize(
     "callee,owner",
     (
-        ("cffg.recurrence.structured_recurrence_update", "execution/cross_domain.py"),
-        ("cffg.hybrid_gfe.linear_update", "execution/composites.py"),
-        ("cffg.hybrid_gfe.prior_update", "execution/composites.py"),
-        ("cffg.recurrence.structured_recurrence_energy", "ledger_terms.py"),
-        ("cffg.hybrid_gfe.linear_energy", "ledger_terms.py"),
-        ("cffg.hybrid_gfe.prior_energy", "ledger_terms.py"),
+        ("cffg.kernels.recurrence.structured_recurrence_update", "vm/execution/cross_domain.py"),
+        ("cffg.kernels.hybrid_gfe.linear_update", "vm/execution/composites.py"),
+        ("cffg.kernels.hybrid_gfe.prior_update", "vm/execution/composites.py"),
+        ("cffg.kernels.recurrence.structured_recurrence_energy", "vm/ledger_terms.py"),
+        ("cffg.kernels.hybrid_gfe.linear_energy", "vm/ledger_terms.py"),
+        ("cffg.kernels.hybrid_gfe.prior_energy", "vm/ledger_terms.py"),
     ),
 )
 def test_specialized_rules_have_one_runtime_or_objective_adapter(callee, owner):
@@ -265,8 +265,8 @@ def test_specialized_rules_have_one_runtime_or_objective_adapter(callee, owner):
 
 def test_constraint_rule_tables_have_separate_execution_and_objective_owners():
     for table, expected in (
-        ("CONSTRAINT_MESSAGES", "execution/constraints.py"),
-        ("CONSTRAINT_ENERGIES", "ledger_terms.py"),
+        ("CONSTRAINT_MESSAGES", "vm/execution/constraints.py"),
+        ("CONSTRAINT_ENERGIES", "vm/ledger_terms.py"),
     ):
         callers = {
             path
@@ -282,18 +282,18 @@ def test_constraint_rule_tables_have_separate_execution_and_objective_owners():
 @pytest.mark.parametrize(
     "callee",
     (
-        "cffg.specialized.mixed.lower_recurrence",
-        "cffg.specialized.composites.lower_hybrid_gfe",
-        "cffg.specialized.constraints.lower_constraints",
+        "cffg.compiler.specialized.mixed.lower_recurrence",
+        "cffg.compiler.specialized.composites.lower_hybrid_gfe",
+        "cffg.compiler.specialized.constraints.lower_constraints",
     ),
 )
 def test_specialized_completion_calls_each_declared_lowerer_once(callee):
     callers = {path for path in sources() if callee in called_names(path)}
-    assert callers == {"specialized/__init__.py"}
+    assert callers == {"compiler/specialized/__init__.py"}
     name = callee.rsplit(".", 1)[-1]
     calls = [
         n
-        for n in ast.walk(tree("specialized/__init__.py"))
+        for n in ast.walk(tree("compiler/specialized/__init__.py"))
         if isinstance(n, ast.Call)
         and isinstance(n.func, ast.Name)
         and n.func.id == name
@@ -307,7 +307,7 @@ def test_recurrence_classification_has_one_discovery_owner():
         for path in owner_paths()
         if "recurrence_link" in factor_type_literals(path)
     }
-    assert classifiers == {"specialized/discovery.py"}
+    assert classifiers == {"compiler/specialized/discovery.py"}
 
 
 def test_specialized_classification_does_not_return_to_shared_orchestration():
@@ -322,9 +322,9 @@ def test_specialized_classification_does_not_return_to_shared_orchestration():
     }
     for path in (
         *ORCHESTRATION,
-        "schedule.py",
-        "resolution/resolve.py",
-        "resolution/sources.py",
+        "vm/schedule.py",
+        "compiler/resolution/resolve.py",
+        "compiler/resolution/sources.py",
     ):
         assert not factor_type_literals(path) & names, path
         # Support transport's "table" tag is not a constraint classification.
@@ -332,16 +332,16 @@ def test_specialized_classification_does_not_return_to_shared_orchestration():
 
 
 def test_scheduled_and_flat_registered_updates_share_the_same_callables():
-    from cffg.execution import registered, synchronous
-    from cffg.execution.owners import SCHEDULED_EXECUTORS
+    from cffg.vm.execution import registered, synchronous
+    from cffg.vm.execution.owners import SCHEDULED_EXECUTORS
 
     assert SCHEDULED_EXECUTORS.discrete is registered.execute_discrete
     assert SCHEDULED_EXECUTORS.gaussian is registered.execute_gaussian
     assert SCHEDULED_EXECUTORS.exponential_family is registered.execute_ef
-    calls = called_names("execution/synchronous.py")
+    calls = called_names("vm/execution/synchronous.py")
     for function in ("execute_discrete", "execute_ef"):
-        assert f"cffg.execution.registered.{function}" in calls
+        assert f"cffg.vm.execution.registered.{function}" in calls
     assert inspect.signature(synchronous._gauss_sweep).parameters["execute"].default is registered.execute_gaussian
     assert inspect.signature(synchronous.make_sweep).parameters["_gaussian_executor"].default is registered.execute_gaussian
-    assert "cffg.execution.registered.execute_gaussian" in called_names("execution/startup.py")
-    assert synchronous.make_sweep.__module__ == "cffg.execution.synchronous"
+    assert "cffg.vm.execution.registered.execute_gaussian" in called_names("vm/execution/startup.py")
+    assert synchronous.make_sweep.__module__ == "cffg.vm.execution.synchronous"

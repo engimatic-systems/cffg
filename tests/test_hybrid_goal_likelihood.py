@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from cffg.hybrid_goal_likelihood import log_integral, observe, pullback, unit
+from cffg.vm.hybrid_goal_likelihood import log_integral, observe, pullback, unit
 
 
 def log_density(error, covariance):

@@ -8,14 +8,14 @@ import jax
 import numpy as np
 import pytest
 
-from cffg.agent import RollingAgent
-from cffg.bundle import load_bundle, save_bundle
+from cffg.agents.agent import RollingAgent
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import compile_template
 from cffg.core.ir import BoundaryFactorization
 from cffg.core.serialize import from_json, structure_hash, to_json
 from cffg.core.validate import validate
-from cffg.engine import Engine
-from cffg.learn import Learnables
+from cffg.vm.engine import Engine
+from cffg.vm.learn import Learnables
 from cffg.models.factored import (
     CouplingSpec,
     ObservationSpec,

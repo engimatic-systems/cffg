@@ -11,12 +11,12 @@ import pytest
 from test_compiler_contracts import model
 from test_engine_contracts import ordinary_case, record_compiled_batches
 
-from cffg import iteration, iteration_types, run_results
-from cffg.colony import Colony
-from cffg.compiled import NEG
+from cffg.vm import iteration, iteration_types, run_results
+from cffg.agents.colony import Colony
+from cffg.compiler.compiled import NEG
 from cffg.compiler import compile_template
-from cffg.engine import Engine, OuterTerminationReason, RunStatus, _replace
-from cffg.iteration_types import IterationOutcome, IterationReason
+from cffg.vm.engine import Engine, OuterTerminationReason, RunStatus, _replace
+from cffg.vm.iteration_types import IterationOutcome, IterationReason
 
 
 def make_engine(name="hmm"):
@@ -191,13 +191,13 @@ def test_iteration_owners_do_not_import_the_facade_or_factor_rules(module):
     }
     assert not imports.intersection(
         {
-            "cffg.engine",
-            "cffg.compiler",
-            "cffg.compiled",
-            "cffg.rules",
-            "cffg.gauss",
-            "cffg.efrules",
-            "cffg.recurrence",
+            "cffg.vm.engine",
+            "cffg.compiler.compile",
+            "cffg.compiler.compiled",
+            "cffg.kernels.rules",
+            "cffg.kernels.gauss",
+            "cffg.kernels.efrules",
+            "cffg.kernels.recurrence",
         }
     )
     names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}

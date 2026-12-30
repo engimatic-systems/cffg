@@ -10,9 +10,10 @@ import pytest
 from scipy.special import expit, log_expit, logsumexp
 from scipy.stats import multivariate_normal, norm
 
-from cffg import Engine, FunctionSpec, MeanImplementation, compile_template, register_mean_function
-from cffg.finite_hypotheses import FiniteHypotheses, _digest
-from cffg.static_parameter_particles import ParticleSupportError, StaticParameterParticles, _weight_update
+from cffg import Engine, FunctionSpec, compile_template
+from cffg.kernels import MeanImplementation, register_mean_function
+from cffg.kernels.finite_hypotheses import FiniteHypotheses, _digest
+from cffg.kernels.static_parameter_particles import ParticleSupportError, StaticParameterParticles, _weight_update
 
 
 FUNCTION = FunctionSpec("cffg.test.particle_quadratic", "1.0.0")

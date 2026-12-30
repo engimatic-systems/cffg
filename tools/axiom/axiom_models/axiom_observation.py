@@ -6,7 +6,7 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from cffg.component_bank_device import DeviceBank
+from cffg.kernels.component_bank_device import DeviceBank
 from .axiom_banks import (
     BankSettings,
     identity_labels,

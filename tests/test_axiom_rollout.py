@@ -10,8 +10,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import component_bank_device
-from cffg.component_bank import ComponentBank
+from cffg.kernels import component_bank_device
+from cffg.kernels.component_bank import ComponentBank
 from axiom_models.axiom_interaction import (
     InteractionConfig, interaction_batch, learn_interactions, score_context,
 )
@@ -21,7 +21,7 @@ from axiom_models.axiom_prediction import ObjectDynamics, predict_objects
 from axiom_models.axiom_rollout import (
     WorldStatus, _context_scores, freeze_world, predict_scene, rollout_step,
 )
-from cffg.mixed_state import MixedBank
+from cffg.kernels.mixed_state import MixedBank
 
 
 def mixture(k, active, config, dtype, *, prior=False):

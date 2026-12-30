@@ -40,9 +40,9 @@ def goal_statistic(k: int, utility: float = 3.0) -> np.ndarray:
 
 
 def build_gridworld(
-    past: int = 0,
-    steps: int = 3,
     *,
+    steps: int = 3,
+    past: int = 0,
     k: int = 6,
     acc: float = 0.9,
     utility: float = 3.0,

@@ -4,19 +4,19 @@ import jax
 import numpy as np
 import pytest
 
-from cffg import conj
-from cffg.colony import Colony
+from cffg.kernels import conj
+from cffg.agents.colony import Colony
 from cffg.compiler import CompileError, compile_template
 from cffg.core import LearnableSpec, observe_interior
-from cffg.engine import Engine
-from cffg.learn import Learnables
+from cffg.vm.engine import Engine
+from cffg.vm.learn import Learnables
 from cffg.models.kalman import lgssm
 
 
 def chain(n):
     f = np.array([[.8, .2], [.1, .7]])
-    return lgssm(n, f, np.diag([.25, .5]), np.array([[1., -.3]]), np.eye(1),
-                 np.zeros(2), np.diag([2., .25]))
+    return lgssm(n_steps=n, f=f, q=np.diag([.25, .5]), h=np.array([[1., -.3]]), r=np.eye(1),
+                 m0=np.zeros(2), p0=np.diag([2., .25]))
 
 
 def test_substituted_sufficient_statistics_and_terminal_predictive():

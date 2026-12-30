@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 
-from cffg.bounded_actions import BoundStatus
-from cffg.bounded_chain import BoundedChainRegion, BoundedCoordinate
+from cffg.agents.bounded_actions import BoundStatus
+from cffg.agents.bounded_chain import BoundedChainRegion, BoundedCoordinate
 from test_cstr_runtime import fixture as reactor
 
 

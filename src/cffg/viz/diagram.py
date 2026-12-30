@@ -324,7 +324,7 @@ def _detect_composites(
     template: Template, node_constraints: dict[str, list[ConstraintSpec]]
 ) -> list[CompositeView]:
     """Template-level mirror of the compiler's GFE-composite detection
-    (cffg.compiler: P-substituted matrix_cat facing a fixed-statistic goal).
+    (cffg.compiler.compile: P-substituted matrix_cat facing a fixed-statistic goal).
     Tolerant where the compiler errors: an unmatched P-substitution simply
     renders as a bare square bead with no dashed box.
     """

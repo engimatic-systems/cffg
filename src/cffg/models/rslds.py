@@ -8,7 +8,7 @@ and posterior wherever their declared owner appears.
 Learning is an explicit between-trial variational-EM boundary. Inference uses
 point parameters, factor-local soft statistics update NumPy conjugate
 posteriors, and :class:`RSLDSLearning` delegates their declared updates and
-writes to :class:`cffg.learn.Learnables` without recompiling the graph.
+writes to :class:`cffg.vm.learn.Learnables` without recompiling the graph.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from cffg import conj
+from cffg.kernels import conj
 from cffg.core.ir import (
     BlobRef,
     FactorSpec,
@@ -28,9 +28,9 @@ from cffg.core.ir import (
     VariableSpec,
 )
 from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
-from cffg.engine import Engine, RunResult, State, _replace
-from cffg.learn import Learnables
-from cffg.learning_checkpoint import (
+from cffg.vm.engine import Engine, RunResult, State, _replace
+from cffg.vm.learn import Learnables
+from cffg.vm.learning_checkpoint import (
     RECURRENCE_PRIOR_IDENTITY,
     RECURRENCE_STATISTIC_IDENTITY,
 )

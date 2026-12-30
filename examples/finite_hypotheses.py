@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from cffg.finite_hypotheses import FiniteHypotheses
+from cffg.kernels.finite_hypotheses import FiniteHypotheses
 
 
 def main():

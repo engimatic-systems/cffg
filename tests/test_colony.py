@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from cffg.colony import Colony
+from cffg.agents.colony import Colony
 from cffg.compiler import compile_template
-from cffg.engine import Engine, RunStatus
+from cffg.vm.engine import Engine, RunStatus
 from cffg.models.gridworld import build_gridworld
 from cffg.models.tmaze import build_tmaze
 

@@ -18,7 +18,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.nonlinear import local_result
+from cffg.kernels.nonlinear import local_result
 from cstr_runtime_fixture import (
     CONFIGURATION, HORIZON, PAST, TOLERANCE, cstr_rk4, model, observations,
 )

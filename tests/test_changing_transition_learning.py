@@ -6,10 +6,10 @@ import jax
 import numpy as np
 import pytest
 
-from cffg.agent import RollingAgent
-from cffg.bundle import load_bundle, save_bundle
-from cffg.compiled import NEG
-from cffg.ledger_terms import add_transition_gfe_terms
+from cffg.agents.agent import RollingAgent
+from cffg.vm.bundle import load_bundle, save_bundle
+from cffg.compiler.compiled import NEG
+from cffg.vm.ledger_terms import add_transition_gfe_terms
 from cffg.core.serialize import from_json, structure_hash, to_json
 from cffg.models.factored import ObservationSpec, StateBlockSpec, build_factored_rollout
 from test_transition_change_derivation import update
@@ -204,8 +204,8 @@ def test_tied_sensors_pool_one_clock_and_copy_declarations():
     from cffg.core.compose import scoped
     from cffg.core.ir import PlateSpec, Template
     from cffg.core.plates import expand_plates
-    from cffg.engine import Engine
-    from cffg.learn import Learnables
+    from cffg.vm.engine import Engine
+    from cffg.vm.learn import Learnables
     from test_learnables import two_chain_template
 
     t, arrays = two_chain_template(start_a=0, start_b=1)
@@ -241,8 +241,8 @@ def test_tied_sensors_pool_one_clock_and_copy_declarations():
 @pytest.mark.parametrize("rare", [1e-39, 1e-50])
 def test_dormant_support_cannot_disappear_in_real_float32(rare):
     from cffg.compiler import compile_template
-    from cffg.engine import Engine
-    from cffg.learn import Learnables
+    from cffg.vm.engine import Engine
+    from cffg.vm.learn import Learnables
 
     builder = model(0.2, sparse=True)
     t, arrays = builder(steps=1, past=0, learn=(OWNER,), epistemic_b=True)
@@ -263,9 +263,9 @@ def test_independent_transition_clocks_and_named_write_support():
 
     from cffg.compiler import compile_template
     from cffg.core.ir import BlobRef, LearnableSpec
-    from cffg.engine import Engine
-    from cffg.learn import Learnables
-    from cffg.params import set_params
+    from cffg.vm.engine import Engine
+    from cffg.vm.learn import Learnables
+    from cffg.vm.params import set_params
     from test_learnables import two_chain_template
 
     template, arrays = two_chain_template()

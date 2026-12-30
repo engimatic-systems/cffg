@@ -7,7 +7,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.iteration_tolerance import energy_within, tolerance
+from cffg.vm.iteration_tolerance import energy_within, tolerance
 
 
 @pytest.mark.parametrize("x64", [False, True])

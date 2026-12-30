@@ -9,27 +9,27 @@ A caller can couple two clocks. Equal counts on one run do not establish an iden
 
 | Term | Code today | What to count |
 |---|---|---|
-| Solver sweep | [`Engine.step(state)`](../../src/cffg/engine.py) | One message update sweep on a bound problem. [`ScheduleProgram.step` and `iter_step`](../../src/cffg/schedule_program.py) also denote sweeps. No elapsed world time. |
+| Solver sweep | [`Engine.step(state)`](../../src/cffg/vm/engine.py) | One message update sweep on a bound problem. [`ScheduleProgram.step` and `iter_step`](../../src/cffg/vm/schedule_program.py) also denote sweeps. No elapsed world time. |
 | Schedule step | [`ScheduleOverlay.select_step`](../../src/cffg/viz/overlay.py) | Zero-based group of message writes in a schedule. Several can belong to a sweep. |
-| Solver phase | [`FailureDiagnostic.phase`](../../src/cffg/runtime_types.py) | Stage of an attempted solve. Initialization and priming use iteration 0. Update attempts start at 1. |
+| Solver phase | [`FailureDiagnostic.phase`](../../src/cffg/vm/runtime_types.py) | Stage of an attempted solve. Initialization and priming use iteration 0. Update attempts start at 1. |
 | Solver budget | `Engine.run(n_iters=…, schedule=…)` | Iteration budget for a solve. A schedule here orders numerical work. Inspect termination status before using a result. |
-| Decision point | [`RollingAgent.act()`](../../src/cffg/agent.py), `Engine.plan` | Caller-defined opportunity to choose. `plan` reads out distributions and `act` selects a request. Replanning need not open a new decision point. |
-| Scoring epoch | [`Engine.score_mu3_epochs`](../../src/cffg/engine.py) | One independently refreshed particle solve. `burn_in` selects which scores to retain. |
-| Planning epoch | `RollingAgent.planning_epoch` | Starts at 0. Fresh [`prepare_mu3`](../../src/cffg/_agent_mu3.py) advances it before solving. Particle reuse leaves it alone. |
-| Particle move | [`StaticParameterParticles(move_steps=…)`](../../src/cffg/static_parameter_particles.py) | MCMC moves within a particle update. Zero moves need not mean zero new observations. |
+| Decision point | [`RollingAgent.act()`](../../src/cffg/agents/agent.py), `Engine.plan` | Caller-defined opportunity to choose. `plan` reads out distributions and `act` selects a request. Replanning need not open a new decision point. |
+| Scoring epoch | [`Engine.score_mu3_epochs`](../../src/cffg/vm/engine.py) | One independently refreshed particle solve. `burn_in` selects which scores to retain. |
+| Planning epoch | `RollingAgent.planning_epoch` | Starts at 0. Fresh [`prepare_mu3`](../../src/cffg/agents/_agent_mu3.py) advances it before solving. Particle reuse leaves it alone. |
+| Particle move | [`StaticParameterParticles(move_steps=…)`](../../src/cffg/kernels/static_parameter_particles.py) | MCMC moves within a particle update. Zero moves need not mean zero new observations. |
 | Agent step | `RollingAgent.step(env_step)` | One convenience call runs `act`, calls the environment once and commits through `observe`. It assumes the requested command ran. |
-| Batch solve | [`Colony.run`](../../src/cffg/colony.py) | Batched inference. `Colony` has no agent `step`. Members need not commit a tick when a batch runs. |
+| Batch solve | [`Colony.run`](../../src/cffg/agents/colony.py) | Batched inference. `Colony` has no agent `step`. Members need not commit a tick when a batch runs. |
 | Rolling tick | `RollingAgent.observe(action, observations=…)` → `tick` | One successful feedback commit with the **applied** action. Starts at 0. Even `observations={}` advances the count. A failed solve must not count. |
-| Training tick | [`OnlineTrainingState.tick`](../../src/cffg/training.py) | One consumed physical batch in `step_online`. Even a fully masked batch advances this clock. |
+| Training tick | [`OnlineTrainingState.tick`](../../src/cffg/vm/training.py) | One consumed physical batch in `step_online`. Even a fully masked batch advances this clock. |
 | Optimizer step | `OnlineTrainingState.step` | One applied Adam update. A fully masked batch leaves it unchanged. |
 | Episode tick | `episode_tick`, `reset_episode()` | Committed ticks since reset. Reset returns this counter to zero while the lifetime `tick` continues. |
-| Proposal tick | [`GaussianDecision.tick`](../../src/cffg/gaussian_agent.py), [`PlannedAction.tick`](../../tools/axiom/axiom_models/axiom_agent.py) | Zero-based boundary of a proposal. `GaussianRollingAgent.observe(applied, …, tick=…)` or `AxiomAgent.observe_applied(plan, …)` commits the actual command. Gaussian proposals await matching feedback. `AxiomAgent.abandon(plan)` spends no tick. Neither does a reset frame. |
+| Proposal tick | [`GaussianDecision.tick`](../../src/cffg/agents/gaussian_agent.py), [`PlannedAction.tick`](../../tools/axiom/axiom_models/axiom_agent.py) | Zero-based boundary of a proposal. `GaussianRollingAgent.observe(applied, …, tick=…)` or `AxiomAgent.observe_applied(plan, …)` commits the actual command. Gaussian proposals await matching feedback. `AxiomAgent.abandon(plan)` spends no tick. Neither does a reset frame. |
 | Forecast preview | `RollingAgent.from_gaussian_bundles` → `GaussianRollingAgent.propose(preview)` | `preview_ports` name supplied forecast data. This agent uses `propose` and `observe` in place of `act` and `step`. |
-| Child tick | [`Hierarchy.step`](../../src/cffg/hierarchy.py) → `child_ticks` | One accepted fast update. `Hierarchy.preview` allows inspection without committing it. |
+| Child tick | [`Hierarchy.step`](../../src/cffg/agents/hierarchy.py) → `child_ticks` | One accepted fast update. `Hierarchy.preview` allows inspection without committing it. |
 | Hierarchy budget | `child_budget`, `parent_budget`, `coupled_budget` | Each gates one update. Zero exhausts the budget. A larger positive value cannot buy additional ticks. |
 | Parent period | `spec.thickness`, `period_complete`, `parent_periods` | A block of `thickness` fast ticks. Only a committed closing tick increments the count. A preview can show completion. |
-| Period rollover | [`hierarchy_kernel.rollover`](../../src/cffg/hierarchy_kernel.py) | On a committed closing tick, `HierarchyResult.joint` describes the just-completed period before rollover. `current_joint` and `period_prior` include the slow prediction for the next period. |
-| Parameter rollover | [`Learnables.rollover`](../../src/cffg/learn.py) | Retrieves the parameter for the next inference run. No slow transition occurs. |
+| Period rollover | [`hierarchy_kernel.rollover`](../../src/cffg/agents/hierarchy_kernel.py) | On a committed closing tick, `HierarchyResult.joint` describes the just-completed period before rollover. `current_joint` and `period_prior` include the slow prediction for the next period. |
+| Parameter rollover | [`Learnables.rollover`](../../src/cffg/vm/learn.py) | Retrieves the parameter for the next inference run. No slow transition occurs. |
 | Fit phase | [`RSLDSFitPhase`](../../src/cffg/models/rslds_fit.py) | One hidden-state solve and possible parameter replacement within fitting. |
 | Episode boundary | `Hierarchy.finish_episode()`, `RollingAgent.close_episode()` | The first rolls a staged goal posterior while fast and slow clocks continue. The second closes an evidence window without resetting counters. Compare `reset_episode` above. |
 | Goal window | [`Window`](../../src/cffg/goals/timing.py), `Hierarchy(goal_window=…)` | The former bounds goal evaluation over committed ticks. The latter configures a separate learned-goal planning problem. |
@@ -45,11 +45,11 @@ A caller can couple two clocks. Equal counts on one run do not establish an iden
 | Transition index | [`hmm_chain(n_steps=…)`](../../tools/benchmarks/scheduling.py) | This benchmark builds transitions and observations 1 through `n_steps` after the initial state. Four steps mean four transitions. |
 | State index | [`lgssm(n_steps=…)`](../../src/cffg/models/kalman.py), [`rslds(n_steps=…)`](../../src/cffg/models/rslds.py) | Counts states starting with index 0. Four states have three intervening transitions. |
 | Planning horizon | `RollingAgent` horizon, `forecast_cutoffs` | Future slices available to a plan. An incomplete goal forecast can end before its window closes. In `build_rollout` the port named `"horizon"` refers to the terminal edge. |
-| Contingent depth | [`ContingentSearch.depth`](../../src/cffg/contingent_search.py), [`build_contingent_rollout(depth=…)`](../../src/cffg/models/contingent.py) | Future readings before a final action. Depth `d` has `d+1` actions along a path. |
+| Contingent depth | [`ContingentSearch.depth`](../../src/cffg/agents/contingent_search.py), [`build_contingent_rollout(depth=…)`](../../src/cffg/models/contingent.py) | Future readings before a final action. Depth `d` has `d+1` actions along a path. |
 
-Use keywords for the time arguments. [`build_tmaze`](../../src/cffg/models/tmaze.py)
-takes `steps` first and `past` by keyword. [`build_gridworld`](../../src/cffg/models/gridworld.py)
-takes `past` first and `steps` second.
+[`build_tmaze`](../../src/cffg/models/tmaze.py) and [`build_gridworld`](../../src/cffg/models/gridworld.py)
+require keyword arguments. `steps` counts transitions in the window, including
+the `past` observed transitions. `lgssm` requires `n_steps` by keyword and counts states.
 
 Evaluating ten hypothetical paths, each with three future transitions, commits
 zero transitions. For comparisons across durations, declare a common **elapsed**

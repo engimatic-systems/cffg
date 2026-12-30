@@ -1,4 +1,4 @@
-"""Hybrid mixture rules (cffg.mixg) vs DERIVATIONS.md D3: K=1 degeneracy to
+"""Hybrid mixture rules (cffg.kernels.mixg) vs DERIVATIONS.md D3: K=1 degeneracy to
 the plain Gaussian rules, 1-D quadrature oracles for every message and the
 node energy, the backward weight trap, the edge entropy correction, f32."""
 
@@ -6,7 +6,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import gauss, mixg
+from cffg.kernels import gauss, mixg
 
 # One member (M=1), K=2 regimes, 1-D everything: strong-enough separation
 # that a wrong collapse is unmissable, mild enough that quadrature is easy.

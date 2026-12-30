@@ -106,7 +106,7 @@ def _with_shared_owners(template, depth=0):
     return _owner_template(template, _prepared_plates(template, _with_shared_owners, depth))
 
 
-def _prefix(plate: str, idx: tuple[int, ...]) -> str:
+def plate_prefix(plate: str, idx: tuple[int, ...]) -> str:
     return plate + SCOPE_SEP + SCOPE_SEP.join(str(i) for i in idx)
 
 
@@ -137,7 +137,7 @@ def _numeric_sources(template, depth):
         _install_shared_blobs(blobs, name, spec, fragment, private)
         if private:
             for index in PlateGrid(spec.dims):
-                blobs.update(_scoped_blob_refs(fragment, _prefix(name, index), index, private, depth))
+                blobs.update(_scoped_blob_refs(fragment, plate_prefix(name, index), index, private, depth))
     return dataclasses.replace(template, blobs=blobs)
 
 
@@ -236,7 +236,7 @@ def _install_shared(out, plate, spec, frag, per_copy):
 
 def _expand_one(out, plate, spec, fragment, per_copy, depth):
     for idx in PlateGrid(spec.dims):
-        prefix = _prefix(plate, idx)
+        prefix = plate_prefix(plate, idx)
         variables, factors, constraints, ports, pblobs, plearn = _scope_copy(
             spec, fragment, prefix, idx, per_copy, depth
         )
@@ -268,8 +268,8 @@ def _expand_one(out, plate, spec, fragment, per_copy, depth):
 def _apply_chain(out: Template, plate: str, spec: PlateSpec, rule: Chain) -> None:
     """Bond copy i's port_a to copy (i+offset)'s port_b along `rule.axis`."""
     for idx, nxt in PlateGrid(spec.dims).chain(rule.axis, rule.offset):
-        pa = _prefix(plate, idx) + SCOPE_SEP + rule.port_a
-        pb = _prefix(plate, nxt) + SCOPE_SEP + rule.port_b
+        pa = plate_prefix(plate, idx) + SCOPE_SEP + rule.port_a
+        pb = plate_prefix(plate, nxt) + SCOPE_SEP + rule.port_b
         bond(out, pa, pb)
 
 
@@ -278,7 +278,7 @@ def _apply_broadcast(out: Template, plate: str, spec: PlateSpec, rule: Broadcast
     tree. N copies + hub = N+1 edges, connected by N-1 ternary equality
     factors (N==1: hub IS the single branch; N==2: one equality)."""
     hub = f"{plate}/{rule.hub}"
-    ports = [f"{_prefix(plate, i)}/{rule.port}" for i in PlateGrid(spec.dims)]
+    ports = [f"{plate_prefix(plate, i)}/{rule.port}" for i in PlateGrid(spec.dims)]
     branches = [out.ports[name].variable for name in ports]
     if hub in out.variables or hub in out.ports:
         raise ComposeError(f"plate {plate!r}: generated Broadcast hub {hub!r} already exists")

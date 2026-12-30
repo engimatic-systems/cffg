@@ -66,7 +66,7 @@ def plan():
 
 def sequence(n, k, dtype="f4"):
     import numpy as np
-    from cffg.mixed_learning import MixedBank, MixedBatch
+    from cffg.kernels.mixed_learning import MixedBank, MixedBatch
 
     rng = np.random.default_rng(44107 + k)
     d = 6
@@ -96,7 +96,7 @@ def worker(route, n, k, directory):
     import jax
     import jax.numpy as jnp
     import numpy as np
-    from cffg.mixed_learning import MixedBank, score, update
+    from cffg.kernels.mixed_learning import MixedBank, score, update
     from online_precision_probe import runtime, visible, payload, read_file, same_tree
 
     meta = runtime()

@@ -184,7 +184,7 @@ def test_switching_selects_exact_above_64_within_the_path_budget(key):
 
 @pytest.mark.parametrize("horizon", [12, 13])
 def test_switching_enumeration_cap_and_explicit_increase(monkeypatch, horizon):
-    from cffg import hybrid_goal_planning
+    from cffg.vm import hybrid_goal_planning
 
     with jax.enable_x64(True):
         engine, state = _switching_model(horizon, "Q")

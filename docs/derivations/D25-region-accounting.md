@@ -8,7 +8,7 @@
 | Question | Can we change how often a region runs or where it lives without changing what the graph believes or owes? |
 | Exact domain | Finite ordinary trees at calibrated beliefs, normalized conditional branches, fixed observations and declared action history. Natural logs. |
 | Limits | Constrained families, loops, shared parameters and P-substitution require separate proofs. A counterexample below rules out a universal cached scalar. |
-| Anchors | [Node rules](../../src/cffg/rules.py), [interior edge corrections](../../src/cffg/ledger.py), [D02](D02-exponential-family-contract.md), [D01](D01-dynamics-curiosity.md) |
+| Anchors | [Node rules](../../src/cffg/kernels/rules.py), [interior edge corrections](../../src/cffg/vm/ledger.py), [D02](D02-exponential-family-contract.md), [D01](D01-dynamics-curiosity.md) |
 
 ## 1. What changed?
 
@@ -224,10 +224,10 @@ before a runtime depends on this representation.
 
 | Failure | Required response |
 |---|---|
-| Empty support | Check the support mask **before** subtracting log normalizers. A vector of equal finite [`NEG` sentinels](../../src/cffg/compiled.py) can look uniform to a softmax. $L=(0,0,0)$ has no reduced factor. |
+| Empty support | Check the support mask **before** subtracting log normalizers. A vector of equal finite [`NEG` sentinels](../../src/cffg/compiler/compiled.py) can look uniform to a softmax. $L=(0,0,0)$ has no reduced factor. |
 | Cycle inside the region | Exact summation of the interior need not preserve a loopy Bethe stationary point. Keep the original equations unless a separate equivalence is proved. Even for an acyclic interior, an exterior cycle requires checking the full boundary response and residual. |
 | Fused owners | Keep `gfe_x_edges` inside their composite. Keep tied `GoalParameterPlan` and `Mu3Plan` groups whole. Do not divide out a zero incoming message to recover a cavity. Recompute on support or reject the cut. |
-| Changed learning state | Bind each summary to the version of every shared parameter. A change elsewhere invalidates it. Preserve per-region ownership of pending and finalized credit. A collapsed [`Learnables`](../../src/cffg/learn.py) posterior can lose update order under `change_hazard`. Use retained state and ordered replay where needed. No subtraction of a stale posterior or second accumulation on reload. |
+| Changed learning state | Bind each summary to the version of every shared parameter. A change elsewhere invalidates it. Preserve per-region ownership of pending and finalized credit. A collapsed [`Learnables`](../../src/cffg/vm/learn.py) posterior can lose update order under `change_hazard`. Use retained state and ordered replay where needed. No subtraction of a stale posterior or second accumulation on reload. |
 | Padding | Bound actual memory. Unused slots must not enter writes, support, status, scalar totals or detailed reports. Missingness masks describe observations. Copy them on restore and invalidate inferred exclusions that depended on stale evidence. |
 
 These checks support `cwp-xbdp`, `cwp-1kt5` and `cwp-la1v`. They do not

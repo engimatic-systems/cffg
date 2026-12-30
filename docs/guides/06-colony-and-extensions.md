@@ -6,12 +6,11 @@
 
 ## 1. Batched Population Execution (`Colony`) & CPU Thread Pools
 
-`cffg.colony.Colony` caches one compiled `Engine` per `structure_hash` and `jax.vmap`s matching ordinary iterative runs while preserving per-member stopping criteria, statuses, and traces:
+`cffg.agents.colony.Colony` caches one compiled `Engine` per `structure_hash` and `jax.vmap`s matching ordinary iterative runs while preserving per-member stopping criteria, statuses, and traces:
 
 ```python
 import jax
-from cffg.colony import Colony
-from cffg.engine import RunStatus
+from cffg import Colony, RunStatus
 
 colony = Colony(reserve=False)
 id_a = colony.spawn(template, arrays_a, mu3_key=jax.random.key(11))
@@ -62,10 +61,10 @@ scheduled_svg = render_svg(template, overlay=overlay.select_step(0))  # Red arro
 
 ---
 
-## 4. Resource Sizing (`cffg.estimate`) & Reproducibility Checklist
+## 4. Resource Sizing (`cffg.vm.estimate`) & Reproducibility Checklist
 
 ```python
-from cffg.estimate import estimate, estimate_plate_storage
+from cffg.vm.estimate import estimate, estimate_plate_storage
 
 plate_bytes = estimate_plate_storage(plated_template, dtype="float32", source_dtype="float64")
 profile = estimate(engine)

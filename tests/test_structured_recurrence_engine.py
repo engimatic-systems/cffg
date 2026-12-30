@@ -7,7 +7,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg import recurrence
+from cffg.kernels import recurrence
 from cffg.compiler import NEG, compile_template
 from cffg.core.ir import (
     BlobRef,
@@ -17,7 +17,7 @@ from cffg.core.ir import (
     Template,
     VariableSpec,
 )
-from cffg.engine import Engine, RunStatus, _replace
+from cffg.vm.engine import Engine, RunStatus, _replace
 from oracles.recurrence_smoothing import (
     _case,
     probability_tolerance,

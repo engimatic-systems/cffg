@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from cffg import Engine, MeanTrainer, NeuralTrainer, TrainingConfig, compile_template
-from cffg import mean_functions
+from cffg.kernels import mean_functions
 
 
 @pytest.fixture

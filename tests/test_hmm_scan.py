@@ -8,15 +8,15 @@ import numpy as np
 import pytest
 
 from benchmarks.scheduling import hmm_chain
-from cffg.colony import Colony
-from cffg.compiled import NEG
+from cffg.agents.colony import Colony
+from cffg.compiler.compiled import NEG
 from cffg.compiler import compile_template
 from cffg.core.serialize import from_json, to_json
-from cffg.engine import Engine, RunStatus, _replace
-from cffg.execution import scans
-from cffg.execution.owners import SCHEDULED_EXECUTORS
-from cffg.schedule import build_schedule
-from cffg.schedule_program import make_propagate
+from cffg.vm.engine import Engine, RunStatus, _replace
+from cffg.vm.execution import scans
+from cffg.vm.execution.owners import SCHEDULED_EXECUTORS
+from cffg.vm.schedule import build_schedule
+from cffg.vm.schedule_program import make_propagate
 
 
 def fixture(n=18, k=3):

@@ -20,9 +20,9 @@ from dataclasses import dataclass
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.action_selection import choose_map_action
+from cffg.agents.rollout_planning import choose_map_action
 from cffg.compiler import compile_template
-from cffg.engine import Engine, State, _replace
+from cffg.vm.engine import Engine, State, _replace
 from cffg.models.tmaze import (
     C,
     N_CTX,
@@ -111,7 +111,7 @@ class Phase:
 
 def _make_phase(past: int, steps: int, alpha: float, c_util: float, gfe: bool) -> Phase:
     template, arrays = build_tmaze(
-        steps, alpha, c_util, past=past, gfe=gfe, learned_a=gfe
+        steps=steps, alpha=alpha, c_util=c_util, past=past, gfe=gfe, learned_a=gfe
     )
     engine = Engine(compile_template(template, arrays=arrays))
     elog_keys, count_keys = [], []

@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from cffg.compiler import compile_template
-from cffg.engine import Engine
+from cffg.vm.engine import Engine
 from cffg.models.tmaze import C, L, O, R, build_tmaze
 
 N_ITERS = 400

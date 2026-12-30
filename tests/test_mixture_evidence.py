@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from scipy.special import softmax
 
-from cffg import mixg
-from cffg.compiled import NEG
-from cffg.mixture_evidence import linear_evidence, predictive_evidence, prior_evidence
+from cffg.kernels import mixg
+from cffg.compiler.compiled import NEG
+from cffg.kernels.mixture_evidence import linear_evidence, predictive_evidence, prior_evidence
 
 
 def overlap(means, covariances, observation, noise, projection=None):

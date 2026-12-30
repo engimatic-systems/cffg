@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from jax.scipy.special import digamma, gammaln
 
-from cffg import rules
-from cffg.agent import RollingAgent
-from cffg.bundle import load_bundle, save_bundle
+from cffg.kernels import rules
+from cffg.agents.agent import RollingAgent
+from cffg.vm.bundle import load_bundle, save_bundle
 from cffg.compiler import CompileError, compile_template
 from cffg.core import (
     BlobRef,
@@ -19,7 +19,7 @@ from cffg.core import (
     VariableSpec,
 )
 from cffg.core.serialize import from_json, structure_hash, to_json
-from cffg.engine import Engine, RunStatus
+from cffg.vm.engine import Engine, RunStatus
 from cffg.models.gridworld import build_gridworld
 from cffg.models.rollout import build_rollout
 
