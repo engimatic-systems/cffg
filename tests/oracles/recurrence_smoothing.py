@@ -689,7 +689,7 @@ def diagnostic_report(repo: Path) -> dict:
         "oracle_sha256": hashlib.sha256(source).hexdigest(),
         "numerical_mode": {"jax_enable_x64": bool(jax.config.jax_enable_x64)},
         "tolerance_rule": "1024 * K * finfo(dtype).eps",
-        "replay_command": "uv run python tools/recurrence_smoothing_diagnostic.py --output artifacts/cff-nbo9-exact-smoothing.json",
+        "replay_command": "uv run python tests/oracles/recurrence_smoothing.py --output artifacts/cff-nbo9-exact-smoothing.json",
         "cases": cases,
         "uncertain_drive": diagnose_uncertain_drive(),
         "hostile_inputs": diagnose_hostile_inputs(),
@@ -711,3 +711,12 @@ def diagnostic_report(repo: Path) -> dict:
 def write_report(output: Path, repo: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(diagnostic_report(repo), indent=2, sort_keys=True) + "\n")
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    jax.config.update("jax_enable_x64", True)
+    write_report(parser.parse_args().output, Path(__file__).resolve().parents[2])

@@ -160,7 +160,7 @@ def source_files():
     paths = {HERE, HERE.with_name("gameworld_replay.py"), HERE.with_name("reference_protocol.py"),
              HERE.parents[2] / "uv.lock"}
     for name, module in sys.modules.copy().items():
-        if name == "cffg" or name.startswith("cffg."):
+        if name.partition(".")[0] in {"cffg", "axiom_models"}:
             path = getattr(module, "__file__", None)
             if path and path.endswith(".py"):
                 paths.add(Path(path).resolve())
@@ -187,11 +187,11 @@ def run(reference, report):
     import jax
     import jax.numpy as jnp
     import numpy as np
-    from cffg.experiments.axiom_banks import identity_labels, identity_records, seeded_dormant
-    from cffg.experiments.axiom_evidence import initialized_view
-    from cffg.experiments.axiom_observation import SceneSettings, initialize_scene, observe_scene, scene_keys
-    from cffg.experiments.axiom_planning import SearchSettings, initial_proposal, plan
-    from cffg.experiments.axiom_rollout import WorldStatus, freeze_world, rollout_step
+    from axiom_models.axiom_banks import identity_labels, identity_records, seeded_dormant
+    from axiom_models.axiom_evidence import initialized_view
+    from axiom_models.axiom_observation import SceneSettings, initialize_scene, observe_scene, scene_keys
+    from axiom_models.axiom_planning import SearchSettings, initial_proposal, plan
+    from axiom_models.axiom_rollout import WorldStatus, freeze_world, rollout_step
 
     cfg = SceneSettings(3)
     features = cfg.interaction_config()

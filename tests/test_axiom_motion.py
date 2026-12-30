@@ -5,7 +5,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cffg.experiments.axiom_motion import (
+from axiom_models.axiom_motion import (
     MotionBank, MotionSettings, MotionStatus as S, acquire_motion, initial_motion,
     motion_step, observed_state,
 )

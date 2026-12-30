@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sys
 from math import fsum
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,9 +10,11 @@ from tempfile import TemporaryDirectory
 import jax
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
+from oracles import behavioral_epistemics as cue
+
 from cffg.agent import RollingAgent
 from cffg.contingent_search import ContingentSearch
-from cffg.experiments import behavioral_epistemics as cue
 
 
 def compare(cue_cost):

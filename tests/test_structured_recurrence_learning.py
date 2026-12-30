@@ -8,7 +8,7 @@ import pytest
 from cffg import recurrence
 from cffg.compiler import compile_template
 from cffg.engine import Engine, RunStatus
-from cffg.experiments.recurrence_smoothing import (
+from oracles.recurrence_smoothing import (
     _case,
     forward_backward,
     probability_tolerance,

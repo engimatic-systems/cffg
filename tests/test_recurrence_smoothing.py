@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from cffg.experiments.recurrence_smoothing import (
+from oracles.recurrence_smoothing import (
     _case,
     diagnose_case,
     diagnose_hostile_inputs,

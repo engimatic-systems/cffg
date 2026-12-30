@@ -7,7 +7,7 @@
 | **Target Factor / Solver** | Hybrid P-substituted observation composite (`src/cffg/hybrid_gfe.py`): $f(x \mid z, s) = \mathcal{N}(x; A_s z + b_s, V_s)$ facing an absorbed Gaussian goal $\tilde{p}(x) = \mathcal{N}(g, \Gamma)$. |
 | **Approximation / Exactness** | Exact per-regime state information $I(x; z \mid s)$ and exact quadratic goal cross-entropy $C(q_w, \tilde{p})$; moment-matched collapse surrogate $\hat{H} = \mathcal{N}H(\bar{P})$ for predictive mixture entropy $H[q_w]$. |
 | **Bound Direction** | Reported GFE is an **optimistic lower bound** ($\hat{G} \le G$) because $\hat{H} \ge H[q_w]$ overstates regime mutual information ($0 \le I(x; s) \le \hat{I}(x; s)$, tight iff components coincide; exact channel satisfies $I(x; s) \le H(\rho) \le \log K$). |
-| **Code & Test Anchors** | `src/cffg/hybrid_gfe.py`, `src/cffg/experiments/hybrid_epistemics.py`, `tests/test_hybrid_epistemics.py` |
+| **Code & Test Anchors** | `src/cffg/hybrid_gfe.py`, `tests/oracles/hybrid_epistemics.py`, `tests/test_hybrid_epistemics.py` |
 
 ## Plain-English Intuition
 
@@ -92,7 +92,7 @@ which vanishes smoothly as $U_s \to 0$ (and remains closed-form via Student-$t$ 
 ## Scope & Executable Anchors
 
 - **Architectural Scope:** Continuous exploration in CFFG attaches P-substitution composites (`src/cffg/hybrid_gfe.py`) to hybrid mixture factors while continuous edges retain exact/collapsed Gaussian BP messages; no pure-Gaussian GFE message arena exists because Proposition 5 proves its epistemic differential is identically zero.
-- **Probe-Then-Commit Benchmark (`src/cffg/experiments/hybrid_epistemics.py`):** Binary unknown regime ($\frac{1}{2}/\frac{1}{2}$ prior) with scalar state $z \sim \mathcal{N}(0, 0.25)$; step 1 chooses between `PROBE` ($x = 0.3z \pm 1, \sigma = 0.05$, slightly higher pragmatic risk) and `IDLE` (regime-blind), followed by a step-2 commit. Across 200 episodes, the hybrid GFE scorer probes $100\%$ of the time, collapses post-probe $\hat{I} < 10^{-5}$ (satiation), and succeeds $100\%$ of the time ($\hat{I} = 1.857$ nats vs. exact $\log 2 \approx 0.693$ inside sandwich $[0.540, 0.693]$), whereas the KL-control ablation (dropping MI terms) probes $0\%$ and succeeds $44.5\%$.
+- **Probe-Then-Commit Benchmark (`tests/oracles/hybrid_epistemics.py`):** Binary unknown regime ($\frac{1}{2}/\frac{1}{2}$ prior) with scalar state $z \sim \mathcal{N}(0, 0.25)$; step 1 chooses between `PROBE` ($x = 0.3z \pm 1, \sigma = 0.05$, slightly higher pragmatic risk) and `IDLE` (regime-blind), followed by a step-2 commit. Across 200 episodes, the hybrid GFE scorer probes $100\%$ of the time, collapses post-probe $\hat{I} < 10^{-5}$ (satiation), and succeeds $100\%$ of the time ($\hat{I} = 1.857$ nats vs. exact $\log 2 \approx 0.693$ inside sandwich $[0.540, 0.693]$), whereas the KL-control ablation (dropping MI terms) probes $0\%$ and succeeds $44.5\%$.
 - **Executable Tests (`tests/test_hybrid_epistemics.py`):**
   - `test_entropy_sandwich_against_quadrature`, `test_sandwich_strict_when_separated_tight_when_coincident`, and `test_gfe_hat_lower_bounds_exact_objective` verify Proposition 3.
   - `test_collapse_entropy_gradient_matches_finite_differences`, `test_fixed_point_satisfies_its_equation`, and `test_fixed_point_is_constrained_minimum` verify Proposition 4.

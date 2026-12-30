@@ -5,7 +5,7 @@ import itertools
 import numpy as np
 import pytest
 
-from cffg.experiments.structured_recurrence import (
+from oracles.structured_recurrence import (
     chain_entropy,
     enumerate_log_chain,
     fixed_drive_potentials,

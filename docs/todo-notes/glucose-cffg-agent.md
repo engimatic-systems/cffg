@@ -14,7 +14,7 @@ critical-episode accounting) and is *not comparable*.
 
 ## Benchmark work needed first (cheap, do when unparked)
 
-Extend `cffg/benchmarks/glucose.py`:
+Extend `tools/benchmarks/glucose.py`:
 - adolescent cohort (`adolescent#001..010`) alongside adults;
 - 8-hour episodes (multiple per day-phase, or rolling starts);
 - a **critical episode counter** — confirm the definition with Cooper

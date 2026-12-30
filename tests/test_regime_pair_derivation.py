@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from cffg.experiments.regime_pair import (
+from oracles.regime_pair import (
     auxiliary_target,
     learning_statistics,
     local_objective,

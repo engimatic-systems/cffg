@@ -23,7 +23,7 @@ A caller can couple two clocks. Equal counts on one run do not establish an iden
 | Training tick | [`OnlineTrainingState.tick`](../../src/cffg/training.py) | One consumed physical batch in `step_online`. Even a fully masked batch advances this clock. |
 | Optimizer step | `OnlineTrainingState.step` | One applied Adam update. A fully masked batch leaves it unchanged. |
 | Episode tick | `episode_tick`, `reset_episode()` | Committed ticks since reset. Reset returns this counter to zero while the lifetime `tick` continues. |
-| Proposal tick | [`GaussianDecision.tick`](../../src/cffg/gaussian_agent.py), [`PlannedAction.tick`](../../src/cffg/axiom_agent.py) | Zero-based boundary of a proposal. `GaussianRollingAgent.observe(applied, …, tick=…)` or `AxiomAgent.observe_applied(plan, …)` commits the actual command. Gaussian proposals await matching feedback. `AxiomAgent.abandon(plan)` spends no tick. Neither does a reset frame. |
+| Proposal tick | [`GaussianDecision.tick`](../../src/cffg/gaussian_agent.py), [`PlannedAction.tick`](../../tools/axiom/axiom_models/axiom_agent.py) | Zero-based boundary of a proposal. `GaussianRollingAgent.observe(applied, …, tick=…)` or `AxiomAgent.observe_applied(plan, …)` commits the actual command. Gaussian proposals await matching feedback. `AxiomAgent.abandon(plan)` spends no tick. Neither does a reset frame. |
 | Forecast preview | `RollingAgent.from_gaussian_bundles` → `GaussianRollingAgent.propose(preview)` | `preview_ports` name supplied forecast data. This agent uses `propose` and `observe` in place of `act` and `step`. |
 | Child tick | [`Hierarchy.step`](../../src/cffg/hierarchy.py) → `child_ticks` | One accepted fast update. `Hierarchy.preview` allows inspection without committing it. |
 | Hierarchy budget | `child_budget`, `parent_budget`, `coupled_budget` | Each gates one update. Zero exhausts the budget. A larger positive value cannot buy additional ticks. |
@@ -42,7 +42,7 @@ A caller can couple two clocks. Equal counts on one run do not establish an iden
 | Term | Code today | What to count |
 |---|---|---|
 | Rollout step | [`build_rollout(steps=…, past=…)`](../../src/cffg/models/rollout.py) | One transition slice indexed from 1. The first `past` slices model executed controls. `steps=4, past=1` leaves three future transitions. |
-| Transition index | [`hmm_chain(n_steps=…)`](../../src/cffg/benchmarks/scheduling.py) | This benchmark builds transitions and observations 1 through `n_steps` after the initial state. Four steps mean four transitions. |
+| Transition index | [`hmm_chain(n_steps=…)`](../../tools/benchmarks/scheduling.py) | This benchmark builds transitions and observations 1 through `n_steps` after the initial state. Four steps mean four transitions. |
 | State index | [`lgssm(n_steps=…)`](../../src/cffg/models/kalman.py), [`rslds(n_steps=…)`](../../src/cffg/models/rslds.py) | Counts states starting with index 0. Four states have three intervening transitions. |
 | Planning horizon | `RollingAgent` horizon, `forecast_cutoffs` | Future slices available to a plan. An incomplete goal forecast can end before its window closes. In `build_rollout` the port named `"horizon"` refers to the terminal edge. |
 | Contingent depth | [`ContingentSearch.depth`](../../src/cffg/contingent_search.py), [`build_contingent_rollout(depth=…)`](../../src/cffg/models/contingent.py) | Future readings before a final action. Depth `d` has `d+1` actions along a path. |

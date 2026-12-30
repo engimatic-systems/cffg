@@ -88,11 +88,17 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 
 ## 5. Package Facade Exports
 
+The wheel provides the inference and modeling primitives. In a source checkout,
+[AXIOM](../tools/axiom/axiom_models/axiom_agent.py) and [benchmark harnesses](../tools/benchmarks/scheduling.py)
+live under `tools/`. The [corridor simulator](../examples/environments/corridor.py) accompanies
+the discrete example. [Model fragments](../tests/oracles/structure_fragments.py) and
+[independent calculations](../tests/oracles/recurrence_smoothing.py) are test fixtures.
+
 <details>
-<summary><code>cffg</code> — top-level runtime and extension exports (44)</summary>
+<summary><code>cffg</code> — top-level runtime and extension exports (43)</summary>
 
 <!-- facade-cffg:start -->
-`CapacitySpec`, `CorridorEnv`, `DiscreteBinding`, `DiscreteMode`, `EFBinding`, `Engine`, `FactorKernel`, `FailureDiagnostic`, `FixedPointDifferentiator`, `FixedPointGradient`, `FunctionSpec`, `GaussianAmortizer`, `GaussianBinding`, `GaussianConditioning`, `GradientStatus`, `HostileInputs`, `LoadedBundle`, `MNIW`, `SquareRootMNIW`, `MeanImplementation`, `MeanTrainer`, `NIW`, `NeuralTrainer`, `ParameterSpec`, `PersistentArray`, `PersistentParameter`, `PersistentStateDescriptor`, `PersistentTarget`, `PlanResult`, `PolynomialFeatures`, `RollingAgent`, `RunStatus`, `TrainingConfig`, `build_gridworld`, `compile_template`, `fixed_point_gradient`, `initialize_neural_parameters`, `load_bundle`, `neural_mean`, `save_bundle`, `register_kernel`, `register_mean_function`, `resolve_persistent_state`, `set_params`
+`CapacitySpec`, `DiscreteBinding`, `DiscreteMode`, `EFBinding`, `Engine`, `FactorKernel`, `FailureDiagnostic`, `FixedPointDifferentiator`, `FixedPointGradient`, `FunctionSpec`, `GaussianAmortizer`, `GaussianBinding`, `GaussianConditioning`, `GradientStatus`, `HostileInputs`, `LoadedBundle`, `MNIW`, `SquareRootMNIW`, `MeanImplementation`, `MeanTrainer`, `NIW`, `NeuralTrainer`, `ParameterSpec`, `PersistentArray`, `PersistentParameter`, `PersistentStateDescriptor`, `PersistentTarget`, `PlanResult`, `PolynomialFeatures`, `RollingAgent`, `RunStatus`, `TrainingConfig`, `build_gridworld`, `compile_template`, `fixed_point_gradient`, `initialize_neural_parameters`, `load_bundle`, `neural_mean`, `save_bundle`, `register_kernel`, `register_mean_function`, `resolve_persistent_state`, `set_params`
 <!-- facade-cffg:end -->
 
 </details>
@@ -107,10 +113,10 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 </details>
 
 <details>
-<summary><code>cffg.models</code> — model builders and rSLDS fitting (22)</summary>
+<summary><code>cffg.models</code> — model builders and rSLDS fitting (21)</summary>
 
 <!-- facade-models:start -->
-`CorridorEnv`, `CouplingSpec`, `ObservationSpec`, `PCAARHMMInitializer`, `RSLDSFitPriors`, `RSLDSFitPhase`, `RSLDSFitResult`, `RSLDSInitialization`, `RSLDSInferenceAttempt`, `RSLDSInitializer`, `RSLDSLearning`, `StateBlockSpec`, `build_factored_corridor`, `build_factored_rollout`, `build_gridworld`, `build_rollout`, `build_tmaze`, `fit_rslds`, `lgssm`, `rslds`, `vague_rslds_fit_priors`, `vague_rslds_learning`
+`CouplingSpec`, `ObservationSpec`, `PCAARHMMInitializer`, `RSLDSFitPriors`, `RSLDSFitPhase`, `RSLDSFitResult`, `RSLDSInitialization`, `RSLDSInferenceAttempt`, `RSLDSInitializer`, `RSLDSLearning`, `StateBlockSpec`, `build_factored_corridor`, `build_factored_rollout`, `build_gridworld`, `build_rollout`, `build_tmaze`, `fit_rslds`, `lgssm`, `rslds`, `vague_rslds_fit_priors`, `vague_rslds_learning`
 <!-- facade-models:end -->
 
 </details>

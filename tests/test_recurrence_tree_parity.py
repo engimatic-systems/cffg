@@ -12,7 +12,7 @@ from cffg.compiler import NEG, compile_template
 from cffg.core.recurrence_tree import RecurrenceTree
 from cffg.core.serialize import from_dict, from_json, to_dict, to_json
 from cffg.engine import Engine, RunStatus
-from cffg.experiments.recurrence_smoothing import (
+from oracles.recurrence_smoothing import (
     _case,
     forward_backward,
     probability_tolerance,

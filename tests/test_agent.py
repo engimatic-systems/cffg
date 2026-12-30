@@ -8,7 +8,8 @@ import pytest
 
 from cffg.agent import RollingAgent
 from cffg.compiler import NEG, _log_of
-from cffg.models.gridworld import RIGHT, STAY, CorridorEnv, build_gridworld
+from cffg.models.gridworld import RIGHT, STAY, build_gridworld
+from environments.corridor import CorridorEnv
 
 K = 6
 builder = functools.partial(build_gridworld, k=K)

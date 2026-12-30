@@ -7,8 +7,8 @@ import pytest
 from scipy.special import digamma, gammaln
 
 from cffg.component_bank import ComponentBank, SlotStatus
-from cffg.experiments import axiom_reduction as bmr
-from cffg.experiments.axiom_evidence import initialized_view
+from axiom_models import axiom_reduction as bmr
+from axiom_models.axiom_evidence import initialized_view
 from cffg.mixed_learning import MixedBank
 
 

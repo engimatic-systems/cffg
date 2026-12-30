@@ -8,7 +8,7 @@ search) — none of the checks reuse the closed form they verify.
 import numpy as np
 import pytest
 
-from cffg.experiments.hybrid_epistemics import (
+from oracles.hybrid_epistemics import (
     GfeTerms,
     ProbeWorld,
     Predictive,

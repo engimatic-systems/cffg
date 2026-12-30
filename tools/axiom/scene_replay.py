@@ -14,7 +14,7 @@ import jax.numpy as jnp
 import numpy as np
 import cffg
 
-from cffg.experiments.axiom_observation import SceneSettings, initialize_scene, observe_scene
+from axiom_models.axiom_observation import SceneSettings, initialize_scene, observe_scene
 
 
 def reload_tree(state):
@@ -46,8 +46,9 @@ def run(tapes, game, steps, dtype, seed, cfg=None):
 
     def fingerprint():
         return {
-            str(p.relative_to(package)): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(package.rglob("*.py"))
+            str(p.relative_to(root.parent)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for root in (package, Path(__file__).resolve().parent / "axiom_models")
+            for p in sorted(root.rglob("*.py"))
         }
 
     source = fingerprint()

@@ -20,7 +20,7 @@ from cffg.core.ir import (
     VariableSpec,
 )
 from cffg.engine import Engine, RunStatus, _replace
-from cffg.experiments.hybrid_epistemics import (
+from oracles.hybrid_epistemics import (
     ProbeWorld,
     collapse,
     gfe_hat,

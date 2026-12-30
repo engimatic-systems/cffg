@@ -15,7 +15,7 @@ from time import perf_counter
 import jax
 import numpy as np
 
-from cffg.axiom_agent import AxiomAgent
+from axiom_models.axiom_agent import AxiomAgent
 
 
 def sha(data):
@@ -87,6 +87,10 @@ def compare_state(actor, original, mode):
 
 def worker(args, tick, work):
     # Import the original, unmodified actor/codec from an independently pinned checkout.
+    import cffg
+
+    # Historical actors import their own cffg.experiments inside this worker.
+    cffg.__path__.append(str(args.baseline / "src/cffg"))
     sys.path.insert(0, str(args.baseline / "tools/axiom"))
     import evaluation_actor as old_actor
     import evaluation_checkpoint as old_codec
@@ -176,8 +180,9 @@ def main():
         else:
             checkout = Path(__file__).resolve().parents[2]
             old_paths = [f"tools/axiom/evaluation_{name}.py" for name in ("actor","checkpoint","planning","reduction")]
-            new_paths = ["src/cffg/axiom_agent.py", "src/cffg/axiom_checkpoint.py", "tools/axiom/checkpoint_cost.py",
-                         "src/cffg/experiments/axiom_cached_plan.py", "src/cffg/experiments/axiom_reduction_schedule.py"]
+            new_paths = ["tools/axiom/checkpoint_cost.py"]
+            new_paths.extend(str(path.relative_to(checkout))
+                             for path in sorted((checkout / "tools/axiom/axiom_models").glob("*.py")))
             result = dict(passed=True, platform=platform.platform(), python=sys.version, jax=jax.__version__,
                           numpy=np.__version__, device=str(jax.devices("cpu")[0]), clock="perf_counter",
                           scope="Six balanced warmed orders. Wall includes codec validation and disk I/O. "
