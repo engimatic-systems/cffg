@@ -71,3 +71,17 @@ What avoids cancellation for fixed-count BMR? kernels/transition_change.py alrea
 **2026-12-30T14:20:05Z**
 
 A cancellation probe used a=(m,m), b=(m+1,m), n=(m,0). The ratio is always 4/3 by conjugacy, yet the previous large-count branch returned 0.296875 nats at m=10^12 and 1.0 at 10^14. Subtract the shorter increments based on the prior difference versus the count. The independent JIT/vmap reversal witness and all 35 transition checks passed.
+
+**2026-12-30T14:27:36Z**
+
+`cffg.kernels.bmr.fixed_count_bmr` returns reduced minus full log evidence and the opposite NLE change. The (1,1) → (2,1) witness with n=(1,0) gives +log(4/3). Fixed assignments on equal sparse faces are required. Topology edits and fractional latent counts use the predictive path in #394.
+
+Extract the transition filter’s gamma-ratio arithmetic and use it once for both evidence surfaces. Cancel the shorter increments before subtracting large log values. The full scorer fits in 98 physical lines, including the shared primitives. No IR, arena, model policy, or domain code added.
+
+Against `wave2/06-cwp-wdcz`, `src/cffg/` has +101 / −48 lines (net +53). No file moves. Core totals 58908 nonblank, non-comment Python lines excluding Studio, within the 68,000-line limit through 2B.
+
+Runtime numerical or status invariant. Public structural scoring is a validated float64 host reduction of float32 or float64 inputs. The shared column formula runs eagerly, under JIT and under vmap. No solver schedule, learning or restart schema changes.
+
+Validation — 57 focused BMR and transition checks passed. Exact rational refits cover sparse transition tables, a singleton and an empty column. The scale-invariant reversal holds at 10^14. A separate deterministic 600-column probe over prior exponents from −20 to 20 agreed with direct log accumulation within 9.1e-11 nats. `uv run python tools/dashboard.py --run-suite` passed with 4,269 passed and 3 skipped in 380 s. Documentation, hygiene, README, dependency and whitespace checks passed.
+
+Keep cff-m3xj in progress for the incident-star edits and natural-coordinate migration PRs.
