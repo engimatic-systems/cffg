@@ -89,7 +89,8 @@ def test_guarded_replay_across_window_types(tmp_path, dtype, kind):
         delayed.restore(path)
         assert delayed.boundary() == after
         for runner in (item, delayed):
-            for conflict in (before, replace(after, version=True), replace(after, cutoff="wrong")):
+            for conflict in (before, replace(after, version=True), replace(after, tick=False),
+                             replace(after, cutoff="wrong")):
                 with pytest.raises(ValueError, match="stale"):
                     runner.observe(execution, events=events, expected=conflict)
                 assert runner.boundary() == after

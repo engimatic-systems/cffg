@@ -52,10 +52,11 @@ class BoundaryDigest:
 
 def check(expected, current):
     """Reject stale work before any input is consumed or randomness drawn."""
-    if (not isinstance(expected, BoundaryDigest) or type(expected.version) is not int
-            or expected.version != 1 or expected.revision != current.revision
-            or expected.cutoff != current.cutoff or expected.tick != current.tick
-            or expected.episode != current.episode or expected.episode_tick != current.episode_tick):
+    fields = ("version", "revision", "cutoff", "tick", "episode", "episode_tick")
+    if not isinstance(expected, BoundaryDigest) or any(
+        type(getattr(expected, key)) is not type(getattr(current, key))
+        or getattr(expected, key) != getattr(current, key) for key in fields
+    ):
         raise ValueError("stale or incompatible boundary revision or evidence cutoff")
 
 
