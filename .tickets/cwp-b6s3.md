@@ -1,6 +1,6 @@
 ---
 id: cwp-b6s3
-status: in_progress
+status: closed
 deps: []
 links: [cap-hn8q]
 created: 2026-12-24T18:47:21Z
@@ -73,3 +73,17 @@ What is the scalar oracle? Independent quadrature and the damped Engine probe co
 **2026-12-30T15:50:21Z**
 
 Which existing execution path suffices? The arena audit identified Gaussian slots independent of discrete slots, registered parameter paths, GaussianTapRole on observed mixtures, the fused exact unit and the same energy owner unpacker. Enforce tree admission and structural residuals on the derived Gaussian program. Direct equality taps incident to a hybrid factor need separate handling from noisy interior sensors. High confidence from compiler/compiled.py, vm/exact_strategy.py and vm/readouts/gaussian.py.
+
+**2026-12-30T16:06:12Z**
+
+`Engine.separator_cost()` counts equality classes once. `condition_discrete(state, max_assignments=...)` computes joint sum-product weights, edge moments including between-mode spread, conditional cross moments, residuals and signed owner rows. A four-step shared cause gives P(s=1) = 0.26672662 at y = 1.85 against 0.46542013 for projected BP. This reverses a 0.35 choice. The explicit cap rejected 2⁸⁰ assignments before expansion.
+
+The VM shares its discrete assignment ledger, connected-component walk, Gaussian tap handling, exact two-pass program and readouts. One derived forest runs over live rows by vmap. The precision-scaled fixed-point test now has a single owner for both exact paths. No caller-side engine bank, alternate schema or changes to normal BP allocation.
+
+Against `wave2/11-cdr-d5zu`, `src/cffg/` has +307 / −3 lines (net +304). No file moves. Core totals 60041 nonblank, non-comment Python lines excluding Studio, within the 68,000-line limit through 2B.
+
+Derived component coordinate and Runtime numerical or status invariant. Host preflight and recombination, JAX single/batch certification, flood and automatic source schedules, active and padded parameter rows, live parameter rebinding and current bundle replay. Existing legacy-bundle rejection is unchanged. Preferences and loopy conditional Gaussian models remain outside this ordinary evidence operation.
+
+Validation — `uv run pytest -q tests/test_separator.py` in focused selections plus `uv run python tools/dashboard.py --run-suite` (4,338 passed, 3 skipped, 411 s). Both precisions, quadrature and independent smoothers, 40-step shared selector, 3-mode Jacobian and singular or excluded rows, interior point DATA, affine applied DATA, cyclic rejection and huge preflight. `uv run python tools/check_docs.py`, `uv run pytest -q tests/test_hygiene.py tests/test_readme.py`, `git diff --check`, `tk dep cycle`.
+
+Proceed with `cff-831g` on this tip. Compare conditional objectives before merging beliefs and keep the applied command separate from a planned action.
