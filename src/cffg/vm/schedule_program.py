@@ -27,7 +27,7 @@ from cffg.vm.execution.scans import _registerized_scan_fn, _scan_stage_fn
 from cffg.vm.execution.hmm_scan import hmm_update
 from cffg.vm.execution.stage_tables import StageTables
 from cffg.vm.execution.clamps import ClampedParameters, project_messages
-from cffg.vm.execution.support import constraint_zero_support, damp_messages, interior_zero_support
+from cffg.vm.execution.support import constraint_zero_support, damp_messages, gfe_zero_support
 from cffg.vm.execution.support import log_support as _jax_log_support
 from cffg.vm.execution.transport import (
     _disc_rows,
@@ -439,8 +439,7 @@ def make_support_check(
                 group, tuple(supports), executors.parameters(group, params, None)
             )
         for plan in arena.gfe_groups:
-            if plan.parent_card:
-                bad |= interior_zero_support(arena, plan, messages, params, model_only=model_only)
+            bad |= gfe_zero_support(arena, plan, messages, params, model_only=model_only)
         for plan in arena.constraint_groups:
             supports = tuple(
                 _jax_log_support(messages[arena.message_indices(plan.gather[r], card)])
