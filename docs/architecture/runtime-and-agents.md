@@ -267,6 +267,21 @@ built-in operators and external edit records from the current incumbent; `Propos
 fires search rounds after consecutive monitoring streaks above threshold, optionally
 preceded by an active D5 measurement selection step.
 
+`compare_predictions` scores an ordered stream at a common cutoff. For each applied
+primitive it binds a fresh slice with the previous boundary and any held context.
+Solve with the next port missing, record its normalized log probability or density,
+bind the reading and repeat in clock source order. This is the chain rule even when
+a stop reveals a later observation. A deterministic echo must match its origin.
+Each owner learns only after the final conditional, respecting scheduled publication.
+
+| Surface | Meaning |
+| --- | --- |
+| Law | Categorical scores retain exact log zeros and finite tails. Linear Gaussian paths use predictive covariances. A mixture followed by affine sensors retains conditional moments and weights through the final log sum. |
+| Approximation | Inspect `row.approximation` for loops, moment projections, factorized carry and plug-in parameter messages. Independent ledger ranking remains a separate API. |
+| Boundary | The agent declares rollover. `Candidate.carry` can explicitly map prior factors to posterior edges. Across multiple bindings the carried state is the product of the marginals. |
+| Restart | A JSON checkpoint carries an input history fingerprint, cursor, scheduled context, learner and boundary. Resume all rows at the same cutoff. A failed update leaves the last complete checkpoint. |
+| Status | An impossible reading incurs infinite loss. An invalid update or failed solve withholds the total. A resumed total covers the suffix only. |
+
 ## 3. Batched Multi-Graph Execution (`Colony`)
 
 `Colony` keeps per-member `State`s separate while caching compiled `Engine`s and lowered
