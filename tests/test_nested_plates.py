@@ -267,3 +267,29 @@ def test_new_equality_group_rebuilds_without_mutating_cached_plate():
     for member in (before, after):
         results[member].require_converged()
     np.testing.assert_array_equal(colony.marginals(after)[address.name], [0., 1., 0.])
+
+
+def test_clock_resolves_private_and_shared_owners_at_the_declared_copy():
+    from cffg.core import ClockSpec, Component, LearnableSpec, ModelError, Rate, TerminationGate, validate
+
+    t = rooms((2,))
+    cell = t.plates["room"].fragment.plates["sensor"].fragment
+    cell.learnables["d"] = LearnableSpec("d", "dirichlet", ("d",))
+    cell.learnables["A"] = LearnableSpec("A", "dirichlet", ("A",))
+    name = "room/1/sensor/0"
+    command = f"{name}/z"
+    gate = TerminationGate((("small", 1), ("medium", 2), ("large", 3)))
+    route = Component("route", command=command, gate=gate, outputs=("room/0/sensor/1/x",),
+                      learn=Rate(), parameters=(f"{name}/d", "room/1/A"))
+    t.clock = ClockSpec(components=(route,))
+    validate(t)
+    flat = expand_plates(t)
+    validate(flat)
+    assert set(t.clock.parameters) <= flat.learnables.keys()
+    with pytest.raises(ModelError, match="duration per action"):
+        validate(replace(t, clock=ClockSpec(components=(replace(route, command=f"{name}/x"),))))
+    for key in (f"{name}/A", "room/1/d", "room/2/A"):
+        with pytest.raises(ModelError, match="clock binding"):
+            validate(replace(t, clock=ClockSpec(components=(replace(route, parameters=(key,)),))))
+    with pytest.raises(ValueError, match="clock binding"):
+        apply_edits(t, [SetPlateDims("room", (1,))])
