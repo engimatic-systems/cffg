@@ -87,3 +87,29 @@ def test_partial_mniw_is_not_a_common_prior():
     t.plates["device"] = replace(t.plates["device"], per_copy_blobs=("R",))
     with pytest.raises(ValueError, match="mix tied and per-copy"):
         compile_template(t, arrays=a)
+
+
+def test_tied_owner_survives_resize_and_invalid_masks_are_atomic(tmp_path):
+    from cffg.vm.plate_learning import install_selectors, selectors
+
+    model, arrays, _, learning = tied(3)
+    save_bundle(tmp_path / "before", model, arrays, learnables=learning)
+    before = load_bundle(tmp_path / "before")
+    grown, points, _, _ = tied(5)
+    moved = before.remap_learning(grown, points, old_to_new={
+        (("device", (1,)),): (("device", (4,)),),
+    })
+    save_bundle(tmp_path / "after", grown, points, learnables=moved)
+    restored = load_bundle(tmp_path / "after").learnables
+    assert restored.exclude_sources == {"device/4/emission0"}
+    for key in learning.params["emission"]:
+        np.testing.assert_array_equal(restored.params["emission"][key], learning.params["emission"][key])
+    for column, invalid in (("exclude_sources", "device/5/emission0"),
+                            ("exclude_sources", "device/2/not_a_factor"),
+                            ("owners", "device/2/emission")):
+        doc = selectors(grown, ("device",), restored)
+        _, index, local = invalid.split("/")
+        doc[column] = [ScopedAddress((("device", (int(index),)),), local).record()]
+        with pytest.raises(ValueError):
+            install_selectors(grown, ("device",), restored, doc)
+        assert restored.exclude_sources == {"device/4/emission0"}

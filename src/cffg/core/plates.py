@@ -234,24 +234,71 @@ def _install_shared(out, plate, spec, frag, per_copy):
         )
 
 
+def agent_declarations(template):
+    """Project just the named copies for compact AgentSpec validation.
+
+    Cross-copy connectivity is checked again on the grounded slot topology
+    before compilation, where all Chain and Broadcast edges are present.
+    """
+    from cffg.core.scoped_address import ScopedAddress, _hubs, port_origin
+
+    agent = template.agent
+    references = {"variables": [agent.action], "ports": [agent.action_port, agent.observation_port],
+                  "factors": [], "learnables": []}
+    for belief in agent.beliefs:
+        references["variables"].append(belief.posterior)
+        references["factors"].extend([belief.prior, *belief.constraints])
+        references["learnables"].append(belief.episode_learnable)
+    paths = {ScopedAddress.resolve(template, name, kind)
+             for kind, names in references.items() for name in names if name is not None}
+
+    def project(fragment, addresses, depth):
+        source = _with_shared_owners(fragment)
+        out = dataclasses.replace(source, plates={}, variables=dict(source.variables),
+                                  factors=dict(source.factors), ports=dict(source.ports),
+                                  constraints=list(source.constraints))
+        children = {}
+        for address in addresses:
+            if address.levels:
+                children.setdefault(address.levels[0], []).append(
+                    ScopedAddress(address.levels[1:], address.local)
+                )
+            elif any(_hubs(fragment, address.local)):
+                role, variable, _ = port_origin(fragment, address.local)
+                out.variables[address.local] = variable
+                out.ports[address.local] = PortSpec(address.local, address.local, role)
+        for (plate, index), requested in children.items():
+            spec = fragment.plates[plate]
+            child = project(spec.fragment, requested, depth + 1)
+            private = set(spec.per_copy_blobs) | (child.blobs.keys() - spec.fragment.blobs.keys())
+            _install_copy(out, plate, spec, child, private, depth, index)
+        return out
+
+    return project(template, paths, 0)
+
+
+def _install_copy(out, plate, spec, fragment, per_copy, depth, idx):
+    prefix = plate_prefix(plate, idx)
+    variables, factors, constraints, ports, pblobs, plearn = _scope_copy(
+        spec, fragment, prefix, idx, per_copy, depth
+    )
+    for kind, new in (
+        ("variables", variables),
+        ("factors", factors),
+        ("ports", ports),
+        ("blobs", pblobs),
+        ("learnables", plearn),
+    ):
+        clash = set(getattr(out, kind)) & set(new)
+        if clash:
+            raise ComposeError(f"plate {plate!r}: {kind} name clash {sorted(clash)}")
+        getattr(out, kind).update(new)
+    out.constraints.extend(constraints)
+
+
 def _expand_one(out, plate, spec, fragment, per_copy, depth):
     for idx in PlateGrid(spec.dims):
-        prefix = plate_prefix(plate, idx)
-        variables, factors, constraints, ports, pblobs, plearn = _scope_copy(
-            spec, fragment, prefix, idx, per_copy, depth
-        )
-        for kind, new in (
-            ("variables", variables),
-            ("factors", factors),
-            ("ports", ports),
-            ("blobs", pblobs),
-            ("learnables", plearn),
-        ):
-            clash = set(getattr(out, kind)) & set(new)
-            if clash:
-                raise ComposeError(f"plate {plate!r}: {kind} name clash {sorted(clash)}")
-            getattr(out, kind).update(new)
-        out.constraints.extend(constraints)
+        _install_copy(out, plate, spec, fragment, per_copy, depth, idx)
 
     # Apply wiring rules.
     for rule in spec.bonds:

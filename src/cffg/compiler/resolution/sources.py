@@ -6,6 +6,7 @@ import numpy as np
 
 from cffg.kernels.packing import CompileError
 from cffg.core.ir import Template
+from cffg.compiler.plate_lowering import PlateInputs
 from cffg.compiler.registered.capabilities import snapshot_registry
 from cffg.compiler.registered.requirements import source_requirements
 from cffg.compiler.specialized.discovery import initializer_fallbacks
@@ -53,6 +54,10 @@ def resolve_arrays(
     Direct compatibility calls build declarations; compiler orchestration passes
     the already captured requirements and never repeats family discovery here.
     """
+    if isinstance(t, PlateInputs) and arrays is not None:
+        unknown = arrays.keys() - t.blobs.keys()
+        if unknown:
+            raise CompileError(f"unknown plate blob addresses {sorted(unknown)}")
     if sources is None:
         sources = source_requirements(t, snapshot_registry(t))
     if fallbacks is None:

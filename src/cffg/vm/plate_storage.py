@@ -13,7 +13,8 @@ from cffg.kernels import registry as kernels
 from cffg.core.ir import FACTOR_TYPES, GAUSSIAN_INTERVAL_TYPES, Broadcast, Chain, ConstraintKind, PortRole
 from cffg.core.plate_grid import PlateGrid
 from cffg.core.plates import _with_shared_owners
-from cffg.core.validate import _copy_port, validate
+from cffg.core.scoped_address import port_origin
+from cffg.core.validate import validate
 from cffg.vm.resource_analysis import STATE_ARRAYS
 
 
@@ -87,30 +88,6 @@ class _Parameters:
                 for (group, path, width), count in self.rows.items()}
 
 
-def _port_origin(fragment, path):
-    """Find the domain and leaf declaration behind one validated boundary path."""
-    port = fragment.ports.get(path)
-    if port is not None:
-        return port.role, fragment.variables[port.variable], (path,)
-    for name, spec in fragment.plates.items():
-        prefix = name + "/"
-        if not path.startswith(prefix):
-            continue
-        suffix = path[len(prefix):]
-        grid = PlateGrid(spec.dims)
-        role, _ = _copy_port(spec, grid, suffix)
-        if role is None:
-            continue
-        for bond in spec.bonds:
-            if isinstance(bond, Broadcast) and suffix == bond.hub:
-                _, variable, _ = _port_origin(spec.fragment, bond.port)
-                return PortRole.GLUE, variable, ()
-        child_path = suffix.split("/", len(grid.dims))[-1]
-        _, variable, leaf = _port_origin(spec.fragment, child_path)
-        return role, variable, (name, *leaf)
-    raise ValueError(f"unknown boundary port {path!r}")
-
-
 def _wiring(spec, grid, parents, path, arenas, topology, consumed, reserve):
     """Count repeated Chain endpoint sets and balanced ternary trees."""
     used = {}
@@ -130,8 +107,8 @@ def _wiring(spec, grid, parents, path, arenas, topology, consumed, reserve):
             length = grid.dims[axis]
             if offset >= length:
                 continue
-            _, a, _ = _port_origin(fragment, rule.port_a)
-            _, b, _ = _port_origin(fragment, rule.port_b)
+            _, a, _ = port_origin(fragment, rule.port_a)
+            _, b, _ = port_origin(fragment, rule.port_b)
             if a.domain_key != b.domain_key:
                 raise ValueError(f"Chain ports must have equal domains: {a.name}, {b.name}")
             box[axis] = (0, length - offset)
@@ -148,9 +125,9 @@ def _wiring(spec, grid, parents, path, arenas, topology, consumed, reserve):
             if rule.hub in hubs:
                 raise ValueError(f"duplicate Broadcast hub {rule.hub!r}")
             hubs.add(rule.hub)
-            role, variable, leaf = _port_origin(fragment, rule.port)
+            role, variable, leaf = port_origin(fragment, rule.port)
             if role is not PortRole.GLUE:
-                consumed[path + leaf] += parents * grid.count
+                consumed[path + tuple(p for p, _ in leaf.levels) + (leaf.local,)] += parents * grid.count
             # N=1 renames the branch. Otherwise add N-2 internal edges plus the hub.
             added_edges = parents * (grid.count - 1)
             topology["broadcast_equalities"] += added_edges

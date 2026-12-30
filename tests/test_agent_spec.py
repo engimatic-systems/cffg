@@ -499,3 +499,35 @@ def test_agreement_after_checkpoint_and_missing_reading(tmp_path, split):
         assert beliefs["position"] @ beliefs["mode"] == pytest.approx(.5)
     else:
         assert beliefs["correlated_pair"][[0, 3]].sum() == pytest.approx(1.)
+
+
+def test_agent_reads_nonzero_nested_copies_and_rejects_stale_ports():
+    from cffg.core import PlateSpec
+
+    def window(past):
+        leaf, arrays = _two_block_builder(past=past, steps=1)
+        prefix = "outer/1/inner/1/"
+        spec = dataclasses.replace(
+            leaf.agent, action=prefix + "choice", action_port=prefix + "execute" if past else None,
+            observation_port=prefix + "measure" if past else None,
+            beliefs=tuple(dataclasses.replace(b, prior=prefix + b.prior,
+                                               posterior=prefix + b.posterior)
+                          for b in leaf.agent.beliefs),
+        )
+        leaf.agent = None
+        row = Template("row", plates={"inner": PlateSpec(leaf, (2,))})
+        host = Template("host", plates={"outer": PlateSpec(row, (2,))}, agent=spec)
+        return from_json(to_json(host)), {f"outer/{i}/{k}": v for i in range(2)
+                                         for k, v in arrays.items()}
+
+    plan, filt = window(0), window(1)
+    agent = RollingAgent.from_templates(plan=plan, filter=filt, n_sweeps=50)
+    assert agent.n_ctrl == 2
+    np.testing.assert_array_equal(agent.beliefs["position"], [1., 0., 0.])
+    posterior = agent.observe(1, 1)
+    np.testing.assert_array_equal(posterior["position"], [0., 1., 0.])
+    assert agent.last_filter_result.status.value == "converged"
+    for port in ("outer/1/inner/2/execute", "outer/0/inner/0/absent"):
+        invalid = dataclasses.replace(filt[0], agent=dataclasses.replace(filt[0].agent, action_port=port))
+        with pytest.raises(ModelError):
+            validate(invalid)

@@ -5,7 +5,7 @@ from math import prod
 
 import numpy as np
 
-from cffg.core.scoped_address import ScopedAddress
+from cffg.core.scoped_address import ScopedAddress, copy_fragment
 from cffg.core.serialize import structure_hash
 from cffg.core.validate import validate
 
@@ -19,7 +19,7 @@ def representative(template):
     validate(template)
     reduced = {}
     for name, spec in template.plates.items():
-        if (spec.bonds or spec.per_copy_blobs or spec.fragment.plates
+        if (template.agent or template.clock or spec.bonds or spec.per_copy_blobs or spec.fragment.plates
                 or prod(spec.dims) == 1 or not spec.fragment.learnables):
             continue
         # Outer references, including namespaced collisions, can distinguish
@@ -67,13 +67,13 @@ def representative_learning(template, small, reduced, arrays, learning):
             counts = dict.fromkeys(allowed, 0)
             for row in original:
                 factor, *rest = key(row)
-                address = ScopedAddress.resolve(template, factor)
+                address = ScopedAddress.resolve(template, factor, "factors")
                 canonical = (_prototype(template, address, reduced), *rest)
                 if canonical not in counts:
                     raise ValueError("unexpected tied plate reader")
                 counts[canonical] += 1
             for row, count in counts.items():
-                levels = ScopedAddress.resolve(template, row[0]).levels
+                levels = ScopedAddress.resolve(template, row[0], "factors").levels
                 expected = (prod(template.plates[levels[0][0]].dims)
                             if levels and levels[0][0] in reduced else 1)
                 if count != expected:
@@ -84,20 +84,25 @@ def representative_learning(template, small, reduced, arrays, learning):
 def selectors(template, reduced, learning):
     return {
         "version": 1, "representatives": list(reduced),
-        "owners": [ScopedAddress.resolve(template, name).record() for name in sorted(learning.plans)],
-        "exclude_sources": [ScopedAddress.resolve(template, name).record()
+        "owners": [ScopedAddress.resolve(template, name, "learnables").record() for name in sorted(learning.plans)],
+        "exclude_sources": [ScopedAddress.resolve(template, name, "factors").record()
                             for name in sorted(learning.exclude_sources)],
     }
 
 
 def install_selectors(template, reduced, learning, document):
-    excluded = [ScopedAddress.from_record(template, item) for item in document["exclude_sources"]]
+    for item in document["owners"]:
+        ScopedAddress.from_record(template, item, "learnables")
+    excluded = [ScopedAddress.from_record(template, item, "factors")
+                for item in document["exclude_sources"]]
     sources = {s for p in learning.plans.values() for s in p.sources}
     if any(_prototype(template, item, reduced) not in sources for item in excluded):
         raise ValueError("unknown plate statistic exclusion")
-    learning.exclude_sources = frozenset(x.name for x in excluded)
-    if selectors(template, reduced, learning) != document:
+    expected = selectors(template, reduced, learning)
+    expected["exclude_sources"] = [x.record() for x in sorted(set(excluded), key=lambda x: x.name)]
+    if expected != document:
         raise ValueError("incompatible plate owner addresses or selectors")
+    learning.exclude_sources = frozenset(x.name for x in excluded)
 
 
 def _layout(t):
@@ -129,9 +134,7 @@ def remap_learning(bundle, template, arrays, old_to_new, priors):
         if not before or tuple(p for p, _ in before) != tuple(p for p, _ in after):
             raise ValueError("copy mapping changes plate identity")
         for t, path in ((bundle.template, before), (template, after)):
-            trial = ScopedAddress(path, "copy")
-            if ScopedAddress.resolve(t, trial.name) != trial:
-                raise ValueError("invalid copy mapping")
+            copy_fragment(t, path)
 
     def move(address):
         for length in range(len(address.levels), 0, -1):
@@ -146,7 +149,7 @@ def remap_learning(bundle, template, arrays, old_to_new, priors):
     plans = {plan.name: plan for plan in compile_template(template, arrays=arrays).learn_plans}
     initial, posterior, defaults = {}, {}, {}
     for name, params in old.initial_params.items():
-        address = ScopedAddress.resolve(bundle.template, name)
+        address = ScopedAddress.resolve(bundle.template, name, "learnables")
         identity = tuple(p for p, _ in address.levels), address.local
         peer = defaults.setdefault(identity, params)
         if peer is not None and not _same_prior(peer, params):
@@ -161,7 +164,7 @@ def remap_learning(bundle, template, arrays, old_to_new, priors):
     if set(priors) - (plans.keys() - initial.keys()):
         raise ValueError("only new devices accept a prior")
     for name in plans.keys() - initial.keys():
-        address = ScopedAddress.resolve(template, name)
+        address = ScopedAddress.resolve(template, name, "learnables")
         identity = tuple(p for p, _ in address.levels), address.local
         prior = (FAMILIES[plans[name].family].as_params(priors[name])
                  if name in priors else defaults.get(identity))
@@ -171,7 +174,7 @@ def remap_learning(bundle, template, arrays, old_to_new, priors):
     result = Learnables._from_plans(plans, initial, posterior)
     result.exclude_sources = frozenset(
         moved.name for name in old.exclude_sources
-        if (moved := move(ScopedAddress.resolve(bundle.template, name))) is not None
+        if (moved := move(ScopedAddress.resolve(bundle.template, name, "factors"))) is not None
     )
     if result.exclude_sources - {s for p in plans.values() for s in p.sources}:
         raise ValueError("invalid exclusion after copy mapping")

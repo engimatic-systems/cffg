@@ -304,13 +304,13 @@ class _CategoricalWindows(_CategoricalPolicy):
         filter_spec = _require_agent_spec(filt_t, "perception")
         validate(plan_t)
         validate(filt_t)
-        _check_window_compatibility(plan_t, plan_spec, filt_t, filter_spec)
         self._plan_structure_hash = structure_hash(plan_t)
         self._filter_structure_hash = structure_hash(filt_t)
         self._legacy_plan_structure_hash = legacy_learning_structure_hash(plan_t)
         self._legacy_filter_structure_hash = legacy_learning_structure_hash(filt_t)
         grounded_plan = expand_plates(plan_t)
         grounded_filter = expand_plates(filt_t)
+        _check_window_compatibility(grounded_plan, plan_spec, grounded_filter, filter_spec)
 
         self._named_feedback = bindings is not None or bool(goals) or bool(monitors)
         if any(m is not None and not isinstance(m, Mapping) for m in (goals, monitors)):
@@ -400,7 +400,7 @@ class _CategoricalWindows(_CategoricalPolicy):
         self._plan_bindings = {b.name: b for b in plan_spec.beliefs}
         self._filter_bindings = {b.name: b for b in filter_spec.beliefs}
         self.beliefs = {
-            binding.name: _initial_belief(plan_t, plan_arrays, binding)
+            binding.name: _initial_belief(grounded_plan, plan_arrays, binding)
             for binding in plan_spec.beliefs
         }
 
@@ -436,7 +436,7 @@ class _CategoricalWindows(_CategoricalPolicy):
         self.tick_learnables = tuple(
             sorted(filter_sources - set(self.episode_learnables))
         )
-        self.n_ctrl = plan_t.variables[plan_spec.action].cardinality
+        self.n_ctrl = grounded_plan.variables[plan_spec.action].cardinality
         self._goal_counts = GoalCounts.from_plan(self.plan, plan_arrays, enabled=learn_goal, dtype=float)
         self._last_filter_result: RunResult | None = None
         self.filter_energy = None

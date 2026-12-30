@@ -13,6 +13,7 @@ from cffg.core.constraint_details import p_substitution_conflicts
 from cffg.core.moment_matching import moment_matching_problems
 from cffg.core.functions import FunctionSpec
 from cffg.core.plate_grid import PlateGrid
+from cffg.core.scoped_address import port_origin
 from cffg.core import gaussian_agent
 from cffg.core.clock import ClockSpec
 from cffg.core.ir import (
@@ -25,7 +26,6 @@ from cffg.core.ir import (
     Chain,
     ConstraintKind,
     Expose,
-    PlateSpec,
     PortRole,
     Template,
 )
@@ -230,59 +230,14 @@ def _check_degrees_and_ports(t: Template) -> list[str]:
     return problems
 
 
-def _copy_port(spec: PlateSpec, grid: PlateGrid, name: str) -> tuple[PortRole | None, str | None]:
-    # Broadcast hubs have no copy coordinates at their own level.
-    if any(isinstance(bond, Broadcast) and bond.hub == name for bond in spec.bonds):
-        return PortRole.GLUE, None
-    fields = name.split("/", len(grid.dims))
-    if len(fields) != len(grid.dims) + 1:
-        return None, None
-    try:
-        coordinate = tuple(int(field) for field in fields[:-1])
-    except ValueError:
-        return None, None
-    if tuple(map(str, coordinate)) != tuple(fields[:-1]):
-        return None, "copy coordinates must use their canonical integer names"
-    try:
-        grid.ordinal(coordinate)
-    except ValueError as error:
-        return None, str(error)
-
-    port_name = fields[-1]
-    role, reason = _fragment_port(spec.fragment, port_name)
-    if role is None:
-        return None, reason
-    for bond in spec.bonds:
-        if isinstance(bond, Broadcast) and bond.port == port_name:
-            return None, "copy port is consumed by a Broadcast"
-        if isinstance(bond, Chain) and not grid.chain_problems(bond.axis, bond.offset):
-            position = coordinate[bond.axis]
-            if ((bond.port_a == port_name and position + bond.offset < grid.dims[bond.axis])
-                    or (bond.port_b == port_name and position >= bond.offset)):
-                return None, "copy port is consumed by a Chain"
-    return role, None
-
-
 def _fragment_port(fragment: Template, name: str) -> tuple[PortRole | None, str | None]:
-    port = fragment.ports.get(name)
-    if port is not None:
-        return port.role, None
-
-    explanation = None
-    for plate, spec in fragment.plates.items():
-        prefix = plate + "/"
-        if not name.startswith(prefix):
-            continue
-        try:
-            grid = PlateGrid(spec.dims)
-        except (TypeError, ValueError):
-            continue  # The declaration itself reports the invalid grid.
-        role, reason = _copy_port(spec, grid, name[len(prefix):])
-        if role is not None:
-            return role, None
-        if reason is not None:
-            explanation = reason
-    return None, explanation
+    if not fragment.plates:
+        port = fragment.ports.get(name)
+        return (port.role if port else None), None
+    try:
+        return port_origin(fragment, name)[0], None
+    except (ValueError, KeyError, TypeError) as exc:
+        return None, str(exc)
 
 
 def _check_plates(t: Template, ancestors: frozenset[int], copies: int) -> list[str]:
@@ -447,6 +402,13 @@ def _check_agent(t: Template) -> list[str]:
     spec = t.agent
     if isinstance(spec, gaussian_agent.GAUSSIAN_WINDOW_SPECS):
         return gaussian_agent.validate_window(t, spec)
+    if t.plates:
+        from cffg.core.plates import agent_declarations
+
+        try:
+            t = agent_declarations(t)
+        except (ValueError, KeyError, TypeError) as exc:
+            return [f"agent binding: {exc}"]
     problems: list[str] = []
     action = t.variables.get(spec.action)
     if action is None:
