@@ -238,7 +238,10 @@ posterior. A cancelled proposal leaves the earlier posterior untouched.
 joint and slow phase. The observer exposes that transfer as `finish_episode()`.
 
 The [shared codec](../../src/cffg/agents/_period_checkpoint.py) retains the
-observer's checkpoint versions 1–4 and nested bundle format. A rolling
+observer's checkpoint versions 1–4 and nested bundle format. Version 5
+records the actual count of [ending-driven parent transitions](time.md#holding-an-applied-option)
+and checks the retained reverse path against the current interval. Finish
+or interrupt such an interval before resetting the goal episode. A rolling
 checkpoint also requires the selection and outstanding feedback fields.
 Keep each format with its entry point. `tests/test_period_replay.py` compares
 the two continuations across both a pending goal and a pending transition.

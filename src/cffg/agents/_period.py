@@ -82,6 +82,7 @@ class _Boundary:
     cavity_error: object
     cursor: TickCursor = TickCursor()
     learning: CreditState | None = None
+    periods: int = 0
 
 
 def _count(value, name):
@@ -110,6 +111,8 @@ class PeriodFilter:
             spec, self.parent_template, self._arrays[0], self.child_template, self._arrays[1], priors or {})
         self._clock = self.child_template.clock
         self._period = Rate(spec.thickness)
+        self.by_ending = bool(self._clock and any(
+            c.name == spec.parent_template and c.infer == "ending" for c in self._clock.components))
         if self._clock:
             for component in self._clock.components:
                 component.check_filter()
@@ -191,7 +194,7 @@ class PeriodFilter:
 
     @property
     def parent_periods(self):
-        return self.child_ticks // self.spec.thickness
+        return self._state.periods
 
     @property
     def child_statistics(self):
@@ -235,6 +238,8 @@ class PeriodFilter:
         """Apply the fast kernel, certify the joint, then optionally roll the regime."""
         if cursor.tick != self.child_ticks + 1:
             raise ValueError("the conditional update requires one staged transition")
+        if self.by_ending:
+            complete = self.spec.parent_template in phases.infer
         action, code = inputs
         cb, pb, outer = (_count(b, label) for b, label in
                          ((child_budget, "child budget"), (parent_budget, "parent budget"), (coupled_budget, "coupled budget")))
@@ -289,7 +294,8 @@ class PeriodFilter:
             if learning:
                 try:
                     learning, credit = learning.stage(self.spec, cursor.tick, log_joint, reverse, b,
-                                                      t if complete else None, action, self._actions, code)
+                                                      t if complete else None, action, self._actions, code,
+                                                      state.periods)
                 except (ValueError, FloatingPointError):
                     return HierarchyResult(diverged, ok, ok, ledger=ledger, residual=residual)
             stats = state.child_statistics.at[action::self._actions].add(stat)
@@ -298,7 +304,8 @@ class PeriodFilter:
                              child_statistics=stats, learning=learning)
             if complete:
                 prior, frontier, cost, pstat = rollover(log_joint, t)
-                staged = replace(staged, prior=prior, frontier=frontier, cavity=jnp.zeros_like(prior), cost=cost,
+                staged = replace(staged, periods=state.periods + 1, prior=prior, frontier=frontier,
+                                 cavity=jnp.zeros_like(prior), cost=cost,
                                  cost_error=jnp.zeros_like(cost), cavity_error=jnp.zeros_like(prior),
                                  parent_statistics=state.parent_statistics + pstat)
             self._state = staged

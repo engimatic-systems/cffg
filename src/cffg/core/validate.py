@@ -66,6 +66,11 @@ def _check_clock(t: Template) -> list[str]:
         return ["clock must be a ClockSpec"]
     problems = [f"clock requires a DATA port {name!r}" for name in t.clock.ports
                 if _fragment_port(t, name)[0] != PortRole.DATA]
+    if t.clock.gate and t.clock.gate.observed:
+        source = next(s for s in t.clock.sources if s.name == t.clock.gate.observed)
+        port = t.ports.get(source.port)
+        if port and port.variable in t.variables and t.variables[port.variable].cardinality != 2:
+            problems.append("observed completion requires a binary DATA port")
     for c in t.clock.components:
         for name in (*c.outputs, *((c.command,) if c.command else ())):
             if name not in t.variables or not t.variables[name].cardinality:

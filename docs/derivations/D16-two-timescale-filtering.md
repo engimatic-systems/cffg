@@ -193,7 +193,7 @@ column can have a path statistic without a parameter update. With no such
 cutoff censor at $s+L$. This conservative numerical test can omit signals at
 the scale of rounding. A sensor is scored on its own observation tick only.
 
-Version $\lfloor(s-1)/P\rfloor$ freezes the period's normalized Dirichlet
+For fixed periods, version $\lfloor(s-1)/P\rfloor$ freezes the period's normalized Dirichlet
 means, including the outgoing slow kernel, for thickness $P$. Newly committed
 counts affect the next period's kernels. The carried joint and stored reverses
 keep their actual generating versions. The mean is the posterior predictive
@@ -201,6 +201,10 @@ law for one draw under the projected counts. Exponentiating expected logs
 would generally give subnormalized transitions and spuriously change odds
 on missing data. This is a plug-in filter with exact conditional path statistics
 under those kernels, subject to the separate projection error in section 5.
+
+For `infer="ending"` the actual count of parent transitions replaces
+division by $P$. See [D26](D26-action-intervals.md#irregular-parent-transitions)
+for the known-age reduction and the version at a delayed cutoff.
 
 ### 7. One-step conditional planning
 

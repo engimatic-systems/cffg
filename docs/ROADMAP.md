@@ -78,7 +78,7 @@ An informative link must explain a change in a distant decision.
 | ✅ `cwp-tw3w` solves live categorical preferences | ✅ `cff-03s5` [conditional planning](derivations/D16-two-timescale-filtering.md#7-one-step-conditional-planning) uses the realized joint | Reveal a cue, reverse a choice, verify every term against unrolling |
 | `cap-hn8q` publishes exact history fixtures and a prototype | `cap-wy3h` reviews separate FGBench `FGB-r3ai` evidence | Replicated benefit at matched cost, with tail and memory bounds |
 
-**Exit.** `cff-7i74` combines learning and holds for observed endings.
+**Exit.** ✅ `cff-7i74` combines learning and holds for [observed endings](derivations/D26-action-intervals.md#observed-checks).
 `cap-d9ci` joins it with coupled planning, both topologies and `cwp-723z`.
 After `cap-d9ci`, `cwp-4tox` prompts Cooper to convene a working group to
 rescope Wave 2–4 (including `cwp-wgcm`/`cwp-xbdp`/`cwp-1kt5`/`cwp-la1v`)
