@@ -1,0 +1,105 @@
+# Time glossary
+
+When a ticket says “step”, ask **what advanced and by how much**.
+Look up a call or a ticket in these tables. Sections 1 and 2 describe
+current code. Section 3 maps the [roadmap](../ROADMAP.md) to those calls.
+A caller can couple two clocks. Equal counts on one run do not establish an identity.
+
+## 1. Calls and counters
+
+| Term | Code today | What to count |
+|---|---|---|
+| Solver sweep | [`Engine.step(state)`](../../src/cffg/engine.py) | One message update sweep on a bound problem. [`ScheduleProgram.step` and `iter_step`](../../src/cffg/schedule_program.py) also denote sweeps. No elapsed world time. |
+| Schedule step | [`ScheduleOverlay.select_step`](../../src/cffg/viz/overlay.py) | Zero-based group of message writes in a schedule. Several can belong to a sweep. |
+| Solver phase | [`FailureDiagnostic.phase`](../../src/cffg/runtime_types.py) | Stage of an attempted solve. Initialization and priming use iteration 0. Update attempts start at 1. |
+| Solver budget | `Engine.run(n_iters=…, schedule=…)` | Iteration budget for a solve. A schedule here orders numerical work. Inspect termination status before using a result. |
+| Decision point | [`RollingAgent.act()`](../../src/cffg/agent.py), `Engine.plan` | Caller-defined opportunity to choose. `plan` reads out distributions and `act` selects a request. Replanning need not open a new decision point. |
+| Scoring epoch | [`Engine.score_mu3_epochs`](../../src/cffg/engine.py) | One independently refreshed particle solve. `burn_in` selects which scores to retain. |
+| Planning epoch | `RollingAgent.planning_epoch` | Starts at 0. Fresh [`prepare_mu3`](../../src/cffg/_agent_mu3.py) advances it before solving. Particle reuse leaves it alone. |
+| Particle move | [`StaticParameterParticles(move_steps=…)`](../../src/cffg/static_parameter_particles.py) | MCMC moves within a particle update. Zero moves need not mean zero new observations. |
+| Agent step | `RollingAgent.step(env_step)` | One convenience call runs `act`, calls the environment once and commits through `observe`. It assumes the requested command ran. |
+| Batch solve | [`Colony.run`](../../src/cffg/colony.py) | Batched inference. `Colony` has no agent `step`. Members need not commit a tick when a batch runs. |
+| Rolling tick | `RollingAgent.observe(action, observations=…)` → `tick` | One successful feedback commit with the **applied** action. Starts at 0. Even `observations={}` advances the count. A failed solve must not count. |
+| Training tick | [`OnlineTrainingState.tick`](../../src/cffg/training.py) | One consumed physical batch in `step_online`. Even a fully masked batch advances this clock. |
+| Optimizer step | `OnlineTrainingState.step` | One applied Adam update. A fully masked batch leaves it unchanged. |
+| Episode tick | `episode_tick`, `reset_episode()` | Committed ticks since reset. Reset returns this counter to zero while the lifetime `tick` continues. |
+| Proposal tick | [`GaussianDecision.tick`](../../src/cffg/gaussian_agent.py), [`PlannedAction.tick`](../../src/cffg/axiom_agent.py) | Zero-based boundary of a proposal. `GaussianRollingAgent.observe(applied, …, tick=…)` or `AxiomAgent.observe_applied(plan, …)` commits the actual command. Gaussian proposals await matching feedback. `AxiomAgent.abandon(plan)` spends no tick. Neither does a reset frame. |
+| Forecast preview | `RollingAgent.from_gaussian_bundles` → `GaussianRollingAgent.propose(preview)` | `preview_ports` name supplied forecast data. This agent uses `propose` and `observe` in place of `act` and `step`. |
+| Child tick | [`Hierarchy.step`](../../src/cffg/hierarchy.py) → `child_ticks` | One accepted fast update. `Hierarchy.preview` allows inspection without committing it. |
+| Hierarchy budget | `child_budget`, `parent_budget`, `coupled_budget` | Each gates one update. Zero exhausts the budget. A larger positive value cannot buy additional ticks. |
+| Parent period | `spec.thickness`, `period_complete`, `parent_periods` | A block of `thickness` fast ticks. Only a committed closing tick increments the count. A preview can show completion. |
+| Period rollover | [`hierarchy_kernel.rollover`](../../src/cffg/hierarchy_kernel.py) | On a committed closing tick, `HierarchyResult.joint` describes the just-completed period before rollover. `current_joint` and `period_prior` include the slow prediction for the next period. |
+| Parameter rollover | [`Learnables.rollover`](../../src/cffg/learn.py) | Retrieves the parameter for the next inference run. No slow transition occurs. |
+| Fit phase | [`RSLDSFitPhase`](../../src/cffg/models/rslds_fit.py) | One hidden-state solve and possible parameter replacement within fitting. |
+| Episode boundary | `Hierarchy.finish_episode()`, `RollingAgent.close_episode()` | The first rolls a staged goal posterior while fast and slow clocks continue. The second closes an evidence window without resetting counters. Compare `reset_episode` above. |
+| Goal window | [`Window`](../../src/cffg/goals/timing.py), `Hierarchy(goal_window=…)` | The former bounds goal evaluation over committed ticks. The latter configures a separate learned-goal planning problem. |
+| Learning windows | `Learnables.for_windows` | Joins parameter owners across planning and perception. Shared mutable history belongs to perception. |
+| Goal step | [`episode()`, `next_steps(n)`, `at_step(k)`](../../src/cffg/goals/timing.py) | One-based committed tick within the active window, including a tick with missing readings. First tick is 1 even when the lifetime count is high. |
+| Goal deadline | `enter_and_hold(by_step=…, over=…)` | Enter by that goal step and remain through the window. This imposes no command duration. |
+
+## 2. Forecasts and model indices
+
+| Term | Code today | What to count |
+|---|---|---|
+| Rollout step | [`build_rollout(steps=…, past=…)`](../../src/cffg/models/rollout.py) | One transition slice indexed from 1. The first `past` slices model executed controls. `steps=4, past=1` leaves three future transitions. |
+| Transition index | [`hmm_chain(n_steps=…)`](../../src/cffg/benchmarks/scheduling.py) | This benchmark builds transitions and observations 1 through `n_steps` after the initial state. Four steps mean four transitions. |
+| State index | [`lgssm(n_steps=…)`](../../src/cffg/models/kalman.py), [`rslds(n_steps=…)`](../../src/cffg/models/rslds.py) | Counts states starting with index 0. Four states have three intervening transitions. |
+| Planning horizon | `RollingAgent` horizon, `forecast_cutoffs` | Future slices available to a plan. An incomplete goal forecast can end before its window closes. In `build_rollout` the port named `"horizon"` refers to the terminal edge. |
+| Contingent depth | [`ContingentSearch.depth`](../../src/cffg/contingent_search.py), [`build_contingent_rollout(depth=…)`](../../src/cffg/models/contingent.py) | Future readings before a final action. Depth `d` has `d+1` actions along a path. |
+
+Use keywords for the time arguments. [`build_tmaze`](../../src/cffg/models/tmaze.py)
+takes `steps` first and `past` by keyword. [`build_gridworld`](../../src/cffg/models/gridworld.py)
+takes `past` first and `steps` second.
+
+Evaluating ten hypothetical paths, each with three future transitions, commits
+zero transitions. For comparisons across durations, declare a common **elapsed**
+horizon and how the final interval is cut.
+
+## 3. Roadmap clocks
+
+| Term | Ticket | What advances or ends |
+|---|---|---|
+| Logical tick | `cap-toqt` | Common integer coordinate for ordering model work. Specify phases, ties and the mapping to world time. Sharing this coordinate never forces all components to update. |
+| Event order | `cap-toqt` | Sequence and phase distinguish deliveries even at equal world time. Simultaneous inputs may require one joint update. An arbitrary tie break must not create a causal edge. |
+| World transition | `cap-ttwq`, `cwp-t43s` | One advance of modeled external dynamics in declared units. An event can span zero, one or many. |
+| Capture time | `cap-toqt` | When the observation describes the world. This determines which state the likelihood touches. |
+| Delivery time | `cwp-9w2u` | When a packet becomes available. A retry adds no observation. A delayed first delivery can require bounded replay. |
+| Clock offset | `cap-ttwq` | Position of a due boundary within a repeating period. |
+| Clock phase | `cap-ttwq` | Which work is due at this boundary, such as sensing, inference, renewal or learning. State the component and causal order. |
+| Component period | `cap-ttwq`, `cap-a2pw` | Spacing of scheduled work in base ticks. State the offset separately. Solver iterations do not consume this interval. |
+| Decision ordinal | `cap-toqt` | Index of an opportunity to choose. Multiple such opportunities may share world time. |
+| Command renewal | `cap-ttwq` | Opportunity to replace a command. A held command still permits readings and interrupts. |
+| Contextual schedule | `cwp-xbdp` | An accepted result changes when a specified component phase is next due. The current solve keeps its schedule. |
+| Command duration | `cap-t93p` | Positive number `d` of transitions for an applied hold on `[t,t+d)`. Renewal is due at `t+d` unless interrupted. |
+| Observed stop | `cff-7i74` | An actual termination signal. Specify whether it is imposed or carries evidence. |
+| Inferred end | `cwp-7sud` | A posterior over when an option ended, including the possibility it continues. No command is retroactively changed. |
+| Segment boundary | `cwp-wgcm` | An inferred start, interruption, return or end within a supplied process. Segments may overlap across processes. |
+| Learning commit | `cap-fffn` | Incorporation of evidence into owned statistics. An earlier prediction, repeated solve or retry contributes no new sample. |
+| Restore time | `cwp-1kt5`, `cwp-la1v` | Distinguish the request boundary, the boundary at which state is available and wall time spent loading. A reload alone advances no model clock. |
+| Replay window | `cwp-9w2u` | Retained interval within which late evidence can revise inference. The record of applied decisions stays fixed. |
+
+### From ticket to code
+
+| Ticket wording | Start with this code | Difference to preserve |
+|---|---|---|
+| Logical tick · `cap-toqt` | `RollingAgent.tick`, `GaussianDecision.tick`, `PlannedAction.tick` | A feedback count and a proposal stamp can refer to the same boundary. The common cursor also needs event identity and phase. |
+| Clock phase · `cap-ttwq` | `Hierarchy.child_ticks`, `spec.thickness`, `period_complete` | Today's two clocks give a reference. `ScheduleProgram` orders messages within solves. |
+| Held action · `cap-t93p`, `cff-7i74` | `RollingAgent.observe`, `GaussianRollingAgent.observe` | A held command can span several feedback commits. A goal's `enter_and_hold` concerns satisfaction. |
+| Decision horizon · `cap-t93p` | `build_rollout(steps=…, past=…)`, `ContingentSearch.depth` | Convert path lengths to elapsed units before comparing durations. |
+| Delayed credit · `cap-fffn`, `cwp-9w2u` | `RollingAgent.observe`, `Hierarchy.finish_episode` | Separate binding the reading, revising past uncertainty and finalizing owned learning. An episode boundary alone says little about receipt. |
+| Inferred end · `cwp-7sud`, `cwp-wgcm` | Compare `HierarchyResult.period_complete` and `RollingAgent.close_episode()` | Neither is a posterior over a segment boundary. There is no current generic segmentation call. |
+| Next due time · `cwp-xbdp`, `cwp-la1v` | `Hierarchy.preview` versus `Hierarchy.step` | A preview predicts a boundary. Only an accepted update can change future due times. Loading a region in `cwp-1kt5` creates no tick. |
+
+## 4. Reading a trace
+
+| Event order | World time | What changed |
+|---|---|---|
+| 1 | 18 | A prompt arrives. The model can update beliefs and request input. |
+| 2 | 18 | A selection changes the visible choices. A fresh reading is evidence at the same world time. |
+| 3 | 18 | The same packet is delivered again. No second likelihood or learning credit. |
+| 4 | 18 → 21 | A command runs through three transitions. There need only be one choice. |
+
+A same-time input is a distinct event. Encoding it as a duration-zero hold
+would violate `cap-t93p`. A solver can do more work while the world waits,
+subject to any real deadline. In a live environment, record any progress
+observed during that work.

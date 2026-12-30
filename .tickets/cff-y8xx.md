@@ -1,50 +1,45 @@
 ---
 id: cff-y8xx
 status: open
-deps: [cff-6lri, cff-m3xj, cff-ozgl, cff-wgf9]
-links: []
+deps: [cff-6lri, cwp-wdcz]
+links: [cff-ozgl, cwp-cplw]
 created: 2026-12-15T06:04:11Z
 type: feature
-priority: 1
+priority: 2
 assignee: coopwilliams
 parent: cff-gftu
 tags: [gamer-roadmap, symbiont, colony, counterfactual, scoring]
 ---
-# Expose batched counterfactual what_if clamping and hypothesis arbitration across Colony
+# Fork predictive branches and compare calibrated hypotheses without mutation
 
 ## Why / Capability
 
-Targets FGBench `fgb-z107`, `fgb-pq43`, `fgb-70ii`, `fgb-bkh0` and `fgb-za4q`.
-Forking a live belief state, clamping hypothetical action/event branches without
-leaking stale `g_mask` bits (`cff-ozgl`), and scoring competing LLM hunches via
-causal prequential evidence (`cff-m3xj`) currently requires fragile
-per-experiment host glue.
+Fork a model without mutating it. Compare candidate predictions for one
+observable question, including actions when a calibrated action channel is
+available.
 
 ## Acceptance Criteria
 
-1. Expose `engine.what_if(state, branches, n_iters, ...)` dispatching N forked,
-   partial-DATA/action-clamped branches through vectorized `Colony` (`cff-6lri`)
-   without mutating the source `EngineState`, `Learnables` counts or PRNG
-   cursor, returning per-branch `RunStatus`, requested marginals, predictive
-   log-likelihoods and FE deltas.
-2. Expose `arbitrate_hypotheses(candidates, observations, prior_log_odds=...)`
-   wrapping `cff-m3xj` causal sequential prequential scoring and `cff-wgf9`
-   calibrated action/observation predictive likelihoods—enforcing North Star
-   Decision 2 (rejecting raw cross-topology BFE comparison when conditioned
-   domains or normalizers differ).
-3. Hostile inputs: exercise branches with contradictory `NEG` clamps (isolating
-   `INFEASIBLE` branches while valid sibling branches converge in the same
-   `vmap` batch), mask flips from observed to missing, float32/float64
-   precision, and 128-branch counterfactual bursts with zero post-warmup XLA
-   retraces.
+- Run N partial DATA and declared action branches with one immutable source.
+  Return status, requested marginals, normalized predictive log scores and
+  within-model FE deltas only on comparable evidence. No branch can advance
+  source beliefs, learners, clocks or keys.
+- Use cwp-wdcz for model weights. Keep equivalent predictions tied, handle
+  impossible evidence without normalization and allow optional cwp-cplw action
+  likelihoods. Score before updating. Distinguish conditioning, prediction
+  under a declared input and a structural intervention.
+- Compare cold sequential rebuilds and a 128-member mixed Colony with zero
+  additional traces at stable shape. Cover contradictory and vacuous clamps,
+  exact zeros, missing then changed masks, f32/f64 and restore. Isolate
+  rejected optional warm starts.
 
 ## Design & Guardrails
 
-- Target FGBench tickets: `fgb-z107`, `fgb-pq43`, `fgb-70ii`, `fgb-bkh0`,
-  `fgb-za4q`.
-- Change-path row: **Runtime numerical or status invariant** (`colony.py`,
-  `structure_scoring.py`, `lifecycle.py`, public facade exports).
-- Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled` /
-  `two_pass` / `mixed`, and `single-instance/vmap` (`what_if` batch vs.
-  sequential `Engine` clones); `current/legacy checkpoint` is `N/A` for
-  transient counterfactual forks.
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
+- Runtime numerical or status invariant and Learnable or checkpoint feature.
+  Exercise host/JIT, flooding/scheduled, single/vmap and current/legacy
+  restore.
+- Aelfrice proposes hypotheses. cwp-cqpw covers causal claims. A DATA clamp
+  alone conditions.

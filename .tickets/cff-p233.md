@@ -1,8 +1,8 @@
 ---
 id: cff-p233
-status: open
+status: closed
 deps: []
-links: [cff-2eif]
+links: []
 created: 2026-12-21T19:03:37Z
 type: bug
 priority: 1
@@ -57,3 +57,9 @@ slices (`D06b`).
   `src/cffg/ledger_terms.py`.
 - Change-path row: `N/A` (user-guide accuracy).
 - Duplicated execution surfaces: `N/A`.
+
+## Notes
+
+**2026-12-26T07:57:32Z**
+
+Consolidated into cff-2eif (single P1 GFE documentation accuracy ticket).

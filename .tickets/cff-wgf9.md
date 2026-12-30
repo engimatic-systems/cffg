@@ -1,68 +1,43 @@
 ---
 id: cff-wgf9
 status: open
-deps: [cff-6lri, cff-mmgo, cff-ozgl, cff-toie, cpi-wew1]
-links: []
+deps: [cff-mmgo, cwp-jms4, cwp-cplw]
+links: [cff-ozgl, cwp-8nyk, cwp-huea]
 created: 2026-12-15T03:04:29Z
 type: epic
-priority: 3
+priority: 2
 assignee: coopwilliams
 tags: [reduce-limitations, cognitive, aif, tom, colony]
 ---
-# Qualify Sophisticated Active Inference and inverse Theory of Mind on vectorized Colony banks
+# Wave 3 · Qualify contingent planning and inverse inference on a changing Colony
 
 ## Why / Capability
 
-Group R8 cognitive milestone. With interior-edge `P_SUBSTITUTION` (`cff-toie`),
-per-member `Colony` `Learnables` persistence (`cff-zndo`), factored contingent
-search (`cpi-wew1`), and Wave 3's vectorized `Colony`, marginal-likelihood
-particles and context-conditioned warm starts (`cff-6lri`, `cff-mmgo`,
-`cff-ozgl`), CFFG can execute deep multi-step belief-tree rollouts
-(**Sophisticated Active Inference**) and parallel mental-model inference
-(**inverse Theory of Mind**) on one batched graph substrate—provided both avoid
-hindsight clairvoyance and cross-model free-energy comparison fallacies.
+Make a contingent choice while learning about a second decision maker. Jointly
+test a changing belief about the other agent and the information available at
+decision time.
 
 ## Acceptance Criteria
 
-1. **Sophisticated Active Inference (non-clairvoyant belief trees):** Execute a
-   depth $\ge 3$ epistemic cue-and-exploitation task via branched observation
-   belief rollouts on `Colony` (`cff-6lri` + `cpi-wew1`). Enforce strict
-   **pre-cue causal action non-anticipativity** (branches sharing observed
-   history up to step $t$ commit to one shared action $u_t$ until the cue
-   arrives). Match `tests/test_contingent_search.py:90–103` depth-4 `CueTask`
-   in float32/64 at both `cue_cost=2.8` (buys cue, follows its direction, gains
-   `0.4` over immediate commitment) and `cue_cost=3.6` (commits immediately) on
-   both decisions and expected losses, then scale to a wide factored model
-   without Cartesian state/observation flattening.
-2. **Inverse Theory of Mind (calibrated demonstrator policy likelihoods):** Step
-   a vectorized `Colony` bank of $M$ candidate demonstrator models carrying
-   distinct hidden goals (wired as ordinary variables via interior-edge
-   `P_SUBSTITUTION`, zero bespoke goal types), beliefs or learned histories
-   (`cff-zndo`). Update observer beliefs over demonstrator models strictly via
-   normalized **demonstrator action likelihoods**
-   $P(u_{\text{other}, t} \mid b_{m, t}, C_m, \beta)$ conditioned on what the
-   demonstrator observed—never scoring raw internal free energy as a likelihood.
-3. **Observational equivalence, policy calibration & private-cue isolation:**
-   Verify (a) candidate models with distinct internal free-energy baselines that
-   induce identical observable action distributions preserve exact prior odds;
-   (b) on a held-out binary action with uniform priors, known precision and
-   softmax logit differences $\pm \log 3$ ($P(\text{left}) = 0.75$ vs. $0.25$),
-   prior odds `2:1` update to exact `6:1` on observing `left` across
-   checkpoint/restore (rejecting uncalibrated sharpening such as `18:1`); and
-   (c) when only the demonstrator sees a fair private binary cue swapping
-   `0.75 <-> 0.25`, marginalizing that unobserved cue keeps observer odds at
-   `2:1` without leaking private demonstrator evidence.
-4. Verify member-permutation invariance, zero post-warmup XLA retraces across
-   ticks, exact-zero (`NEG`) impossible demonstrator actions/observations,
-   missing observer readings and float32/float64 execution.
+- Combine cwp-jms4 and cwp-cplw on a held-out sequential interaction. Compare
+  with independent sequential enumeration and a deliberately clairvoyant
+  negative control. Preserve information sets, odds, costs and the conditional
+  action tree across private observations.
+- Use cff-mmgo for a second case with uncertain response parameters. Compare
+  fixed candidates, adaptive particles and small quadrature. Score realized
+  predictions, not internal energies. Record predictive calibration, budget
+  status, observation ownership, latency and memory.
+- Require cold-start parity, observed/missing/changed masks, exact-zero
+  exclusions, f32/f64, 10–100× branches, member reordering, no post-warmup
+  retracing at fixed capacity and a mid-episode restore. Check optional hints
+  only if enabled.
+- Use model oracles for the local proof. Run scored interaction studies
+  with four independently built entrants under the roadmap rule.
 
 ## Design & Guardrails
 
-- `docs/architecture/README.md` **Runtime numerical or status invariant** and
-  **Learnable or checkpoint feature** (`colony.py`, `contingent_search.py`,
-  `agent.py`). Enforce North Star Decision 2: compare free energies only within
-  one fixed generative model and evidence state; cross-agent inference goes
-  through predictive action/observation likelihoods.
-- Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled` /
-  `two_pass` / `mixed`, `single-instance/vmap` (`Colony` vs. sequential `Engine`
-  oracle) and `current/legacy checkpoint` restore parity.
+- Runtime numerical or status invariant and Learnable or checkpoint feature.
+  Compare host/JIT, flooding/scheduled including mixed and exact paths,
+  single/vmap and current/legacy archives.
+- No domain policy. Independent model qualification can use cwp-cplw before
+  this broader gate.

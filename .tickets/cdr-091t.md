@@ -5,9 +5,9 @@ deps: []
 links: [cdr-9z9j]
 created: 2026-12-17T19:57:30Z
 type: feature
-priority: 2
+priority: 3
 assignee: coopwilliams
-tags: [derivation, hybrid, recurrence, bounds]
+tags: [derivation, hybrid, recurrence, bounds, parked]
 ---
 # Certify multi-slope destination-softmax mode decisions with the Gaussian Propeller bound
 
@@ -31,3 +31,8 @@ When a switching source has $\ge 3$ genuinely distinct destination slope directi
 - Change-path row: **Runtime numerical or status invariant** (`docs/derivations/D18-destination-softmax-recurrence.md`, destination-softmax certificate helpers and tests, `docs/LIMITATIONS.md`).
 - Duplicated execution surfaces: verify `host/JIT` and `single-instance/vmap` batching; `flooding/scheduled` and `current/legacy checkpoint` are `N/A` for the score certificate stage.
 
+## Notes
+
+**2026-12-26T08:00:00Z**
+
+Parked (P3 / Deferred Cordon) during roadmap hygiene pruning (zero active dependents). Reopen only when a >=3-slope destination-softmax model stalls under shifted Jensen bounds.

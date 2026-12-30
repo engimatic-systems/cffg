@@ -2,50 +2,47 @@
 id: cff-831g
 status: open
 deps: [cff-ic9i, cgir-a7rb]
-links: []
+links: [cwp-0t4k]
 created: 2026-12-15T06:04:11Z
 type: feature
-priority: 2
+priority: 1
 assignee: coopwilliams
 parent: cff-ons0
 tags: [gamer-roadmap, yomi-hustle, hybrid, interval, control]
 ---
-# Support bilinear regime-switched control (A_s x + B_s u) and interval-threshold discrete hitbox switches
+# Learn and plan with regime-dependent control gains
 
 ## Why / Capability
 
-Targets FGBench `fgb-za4q` and advanced contact-regime variants of `fgb-ad2h`.
-Epic `cff-ic9i` explicitly excludes bilinear switching (`A_s x + B_s u` where
-discrete move/contact regime `s` changes continuous control/DI authority `B_s`),
-and `recurrence_link` cannot plan across spatial box-threshold discrete
-triggers (`x in [lo, hi] -> hit/wall-splat`).
+Control authority can change with a hidden regime. A single shared input
+matrix cannot model two modes that respond differently to the same command.
 
 ## Acceptance Criteria
 
-1. Extend selector-conditioned hybrid dynamics (`gaussian_mixture_linear` /
-   `gaussian_affine_mixture`) and `component_mniw` motor learning (`cff-tn98`)
-   to full regime-specific `[A_s, B_s, b_s, Q_s]` transitions under applied and
-   planned controls `u_t`, propagating shared-subspace backward goal messages
-   (`chgr-g6k8`) and `cgir-a7rb` action interval bounds.
-2. Derive (in `docs/derivations/`) and register a moment-matched spatial
-   box-indicator gate coupling a Gaussian coordinate slice `x_t[idx]` to a
-   binary/categorical event edge (`in_box` vs. `out_of_box`) via `cgir-d7lm`
-   truncated-Gaussian cavity masses and moments, with explicit EP energy
-   accounting.
-3. Qualify on a 2-regime aerial-DI vs. grounded-dash kinematic controller with a
-   narrow hazardous hitbox zone: verify switching `B_s` reverses optimal
-   pre-contact positioning and agrees within declared EP tolerance against dense
-   Monte Carlo / grid quadrature.
-4. Hostile inputs: exercise `B_s = 0` (zero control authority during hitstop),
-   zero-probability (`NEG`) regimes, extreme tail box thresholds (>8 sigma
-   without `0/0` NaNs in float32), and 10x state dimensions.
+- Derive the regime-specific A_s x + B_s u + b_s model with noise Q_s and
+  centered component_mniw learning of [A_s,B_s,b_s,Q_s]. Use input ports for
+  applied controls. Keep planned actions, learner observations and prior
+  parameters distinct.
+- Propagate shared-subspace backward goal messages and interval action bounds.
+  Compare a regime reversal of the optimal action to conditional Gaussian
+  integration and a small action grid. Include a zero-authority mode and a
+  common-gain case matching the current implementation.
+- Verify sufficient statistics, support, bound labels, signed ledger,
+  override, restart and failure rollback. Test exact-zero regimes, vacuous and
+  improper cavities, singular control maps, f32/f64 and 10× dimensions.
+  Require truthful solver exits and dtype-scaled guards.
+- Exercise the actual GaussianFilterSpec control port, GaussianRollingAgent
+  constructor, RegimeFilter learner and restored plan. A successful offline
+  kernel alone cannot establish that the public agent uses the gain.
 
 ## Design & Guardrails
 
-- Target FGBench tickets: `fgb-za4q`, `fgb-ad2h`.
-- Change-path rows: **New factor or rule family**, **Learnable or checkpoint
-  feature**, and **Runtime numerical or status invariant**
-  (`multiparent_gaussian.py`, `gaussian_learning.py`, `docs/derivations/`).
-- Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`,
-  `single-instance/vmap` (`Colony`), and `current/legacy checkpoint` `.cffgz`
-  bundles.
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
+- New factor or rule family and Learnable or checkpoint feature. Cover
+  compiler, component_mniw, planning and rolling. Test host/JIT,
+  flooding/scheduled, single/vmap on supported buckets and current/legacy
+  archives.
+- Build on cff-tn98, chgr-g6k8 and cgir-a7rb. cwp-0t4k handles threshold
+  events independently.

@@ -1,8 +1,8 @@
 ---
 id: cff-1xig
 status: open
-deps: [cff-jilz]
-links: [cff-gnpn, cff-x6c0]
+deps: [cff-jilz, cff-r864, cap-d9ci, cwp-8nyk, cff-831g, cff-sq28, cwp-wath]
+links: [cff-gnpn, cff-x6c0, cwp-e76h]
 created: 2026-09-13T15:23:02Z
 type: task
 priority: 2
@@ -17,9 +17,17 @@ Cooper set the `.cffgz` compatibility policy on 2026-11-27: the **first stable r
 
 ## Acceptance Criteria
 
-1. At the first stable release cut, commit immutable `.cffgz` golden fixture files produced by that release writer covering point-only models and every shipped `Learnables` family (Dirichlet, NIW, MNIW, and component-NIW/MNIW in both `float32` and `float64`).
-2. Automated `load_bundle` regression tests verify that loading each pinned stable fixture restores exact `Template` structure, immutable priors, posterior values, point arrays, ownership, shapes, and dtypes, while continuing to refuse unsupported or provenance-missing legacy schemas explicitly (never silently promoting point-only archives to resumable learning state).
-3. Record the concrete first-stable release tag and archive schema version as the backward-compatibility floor in bundle documentation.
+- Schedule this cut after cap-d9ci, cwp-8nyk, cff-831g, cff-sq28 and
+  cff-r864. Review clock fields, learned gains, scoped ownership and failure
+  metadata on the candidate. Separate bundle fields from live checkpoints.
+  For each change show reader compatibility, explicit migration or named
+  refusal. Check old files never acquire invented phases or diagnostics.
+- The actual first stable writer fixes the floor. If the release is moved
+  earlier, explicitly replan unshipped prerequisites before tagging and
+  still commit fixtures for that first writer. Never reset the guarantee.
+- At the first stable release cut, commit immutable `.cffgz` golden fixture files produced by that release writer covering point-only models and every shipped `Learnables` family (Dirichlet, NIW, MNIW, and component-NIW/MNIW in both `float32` and `float64`).
+- Automated `load_bundle` regression tests verify that loading each pinned stable fixture restores exact `Template` structure, immutable priors, posterior values, point arrays, ownership, shapes, and dtypes, while continuing to refuse unsupported or provenance-missing legacy schemas explicitly (never silently promoting point-only archives to resumable learning state).
+- Record the concrete first-stable release tag and archive schema version as the backward-compatibility floor in bundle documentation.
 
 ## Design & Guardrails
 

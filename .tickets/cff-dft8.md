@@ -2,7 +2,7 @@
 id: cff-dft8
 status: open
 deps: [cff-toie, cpi-l6nv]
-links: []
+links: [cff-6lri]
 created: 2026-12-14T21:52:30Z
 type: feature
 priority: 2
@@ -43,9 +43,14 @@ Cartesian-product state and likelihood table before planning.
    matches standalone `Engine` runs.
 5. Delete the resolved single-input GFE item in
    `docs/todo-notes/engine-refinements.md` if fully superseded.
+- When composed with cff-6lri, exercise a permuted homogeneous bucket
+  and verify batched execution without a per-member serial fallback.
 
 ## Design & Guardrails
 
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
 - Change-path row: **New factor or rule family** (`specialized/discovery.py`,
   `specialized/composites.py`, `multiparent_discrete.py`, `ledger_terms.py`).
   Do not lower multi-parent GFE nodes into dense $\prod K_i$ tables behind the

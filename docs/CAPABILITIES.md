@@ -12,7 +12,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 | **Multi-parent discrete (`noisy_max`, `additive_logit`)** | ✅ | ✅ | 🚧 fixed blobs | ✅ BFE / 🚧 GFE (`cff-dft8`) | ✅ | ✅ | `noisy_max` exact on trees; `additive_logit` Hölder upper bound ([D19](derivations/D19-multiparent-categorical.md)) |
 | **Discrete CSP & MAP (`semiring="max"`)** | ✅ | ⛔ | ⛔ | ✅ BFE / MAP | ✅ sum-product | ✅ sum-product | Exact tree $-\log Z$, certified joint max-product forest assignments in Engine, persistent CSP evidence. |
 | **Contingent policy trees** | ✅ (`ContingentPlanner`; 🚧 factored `cpi-wew1`) | 〰️ lookup / replan | ⛔ | ✅ expected loss | ⛔ | 🚧 (`cff-1710`) | Exact causal policy-tree preference loss ([D17](derivations/D17-contingent-policy-trees.md)) |
-| **Two-clock discrete `Hierarchy`** | ✅ (`Hierarchy`) | ✅ two-rate | 🚧 (`cff-03s5`) | 〰️ child goal stage | ⛔ | ⛔ | Exact two-rate joint boundary filter ([D16](derivations/D16-two-timescale-filtering.md)) |
+| **Two-clock discrete `Hierarchy`** | ✅ (`Hierarchy`) | ✅ two-rate | 🚧 (`cap-fffn`) | 〰️ child goal stage (🚧 coupling `cff-03s5`) | ⛔ | ⛔ | Exact two-rate joint boundary filter ([D16](derivations/D16-two-timescale-filtering.md)) |
 | **Linear-Gaussian (`gaussian`, `gaussian_linear`, `gaussian_affine`)** | ✅ | ✅ named motor DATA, aligned shared parameters | ✅ NIW / MNIW including affine | ✅ BFE including permuted full command edges (⛔ GFE: [D5](derivations/D05-hybrid-gfe-epistemics.md)) | ✅ | ✅ | Exact Kalman/RTS moments & $-\log p(y)$ on trees |
 | **Affine selector effects (`gaussian_affine_mixture`)** | ✅ | ⛔ | ✅ central MNIW / square-root MNIW | 〰️ projected BFE | ✅ BP | 〰️ bundle round trip | Central regression uses [D20](derivations/D20-multiparent-gaussian-affine.md) projected moments |
 | **Scalar exponential family (`gamma`, `beta`, Poisson/Bernoulli obs)** | ✅ | ⛔ | ✅ Gamma, Beta and Gamma precision | ⛔ | ✅ | ✅ | Exact conjugate natural-parameter tree BFE ([D2](derivations/D02-exponential-family-contract.md)) |
@@ -21,7 +21,7 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 | **Bounded Gaussian actions** | ✅ [H15 interval EP](../notes/benchmarks/interval-ep.md) / 〰️ 2D / CPU chain | ✅ checked mean or selector, switching sensor | 〰️ sensors and affine motor | ✅ BFE | 〰️ serial controller | ✅ Run, Trace, Profile and solver dispatch | Truncated-Gaussian moments ([D15](derivations/D15-bounded-actuator-planning.md)), [interval EP](derivations/D15a-gaussian-interval-ep.md) |
 | **Exact interval activations (`interval_*`)** | ✅ | ⛔ | ⛔ | ✅ piecewise | ✅ | 🚧 (`cmw34-mxyy`) | Exact sum-product on interval forests ([D13a](derivations/D13a-exact-interval-activations.md)) |
 | **Compact plates & `.cffgz` bundles** | ✅ | ✅ bundle learners | ✅ private remap / compact tied | 〰️ expand first | ✅ per member | 🚧 nested (`cff-1710`) | Preserves graph structure + schema-2 priors & posteriors |
-| **Structure operators & held-out search** | ✅ | ⛔ | 🚧 count carry (`cff-m3xj`) | ⛔ | ✅ grouped | ✅ preview/apply | Held-out Bethe ranking (🚧 sequential carry `cff-m3xj`) |
+| **Structure operators & held-out search** | ✅ | ⛔ | 🚧 count carry (`cff-m3xj`) | ⛔ | ✅ grouped | ✅ preview/apply | Held-out Bethe ranking (🚧 sequential scoring `cwp-wdcz`) |
 
 ---
 

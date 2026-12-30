@@ -1,11 +1,11 @@
 ---
 id: cff-6lri
 status: open
-deps: [ct1r-renn, ct1r-9qqy, cff-94mg, cff-zndo, cff-toie, cff-dft8]
-links: []
+deps: [ct1r-renn, ct1r-9qqy, cff-94mg, cff-zndo]
+links: [cap-uqt0, cff-dft8, cff-uerz, cwp-ga0j]
 created: 2026-12-15T03:04:29Z
 type: feature
-priority: 3
+priority: 2
 assignee: coopwilliams
 parent: cff-wgf9
 tags: [reduce-limitations, colony, vmap, gfe, scale]
@@ -50,12 +50,11 @@ host-dispatch overhead.
 
 ## Design & Guardrails
 
-- `docs/architecture/README.md` **Runtime numerical or status invariant** (`colony.py`,
-  `compiled_iteration.py`, `exact_strategy.py`, `gfe_trust_region.py`,
-  `mu3.py`). Freeze converged or failed members in-place via array masks
-  (`jnp.where` / `jax.lax.while_loop`) while active neighbors continue, honoring
-  `cff-94mg`'s undamped fixed-point residual gate and `cff-zndo`'s fixed-shape
-  per-member `Learnables` payloads.
-- Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled` /
-  `two_pass` / `mixed`, and `single-instance/vmap` parity; `current/legacy
-  checkpoint` is `N/A` beyond `cff-zndo` bundle spawns.
+- Pre-code check: before coding, record in `tk` the smallest IR/Arena/Engine
+  extension that passes the oracle and what code gets unified or deleted (`none`
+  with evidence).
+- **Runtime numerical or status invariant**: freeze converged or failed members
+  in-place via array masks (`jnp.where`/`lax.while_loop`) honoring `cff-94mg`
+  undamped residuals and `cff-zndo` fixed-shape `Learnables`. Standing
+  `AGENTS.md` surfaces (`host/JIT`, `flooding/scheduled`/`two_pass`/`mixed`,
+  `single/vmap`); `current/legacy` N/A beyond `cff-zndo` spawns.

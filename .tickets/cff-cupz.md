@@ -2,7 +2,7 @@
 id: cff-cupz
 status: open
 deps: [ctmr-wqr8, cff-94mg, cdr-x1ei]
-links: []
+links: [cff-gftu]
 created: 2026-12-15T06:04:11Z
 type: feature
 priority: 1
@@ -10,54 +10,46 @@ assignee: coopwilliams
 parent: cff-4ya5
 tags: [gamer-roadmap, nethack, csp, alldifferent, scale]
 ---
-# Scale alldifferent and bipartite matching past n, K <= 10 via Bethe permanent and max-product BP
+# Qualify wide matching with consistent approximate beliefs and certified assignment checks
 
 ## Why / Capability
 
-Targets FGBench `fgb-siyn` (BOSS 2: NetHack 26-potion / 20-scroll / 18-wand /
-14-ring randomized item-ID bijections) and >10 CSP puzzles. `src/cffg/csp.py`
-currently hard-caps `alldifferent` at `n, K <= 10` at compile time due
-to `O(n 2^K)` exact bitmask-permanent DP.
+An observation can change beliefs about every other identity in a large
+one-to-one assignment. Expose an honest scalable solution when exact subset or
+narrow-frontier computation exceeds budget.
 
 ## Acceptance Criteria
 
-1. Derive (in `docs/derivations/`) and register scalable `bipartite_matching`
-   / `alldifferent(approx='bethe_permanent')` execution for dense or wide-support
-   `10 < n <= K <= 64`: route bounded-width sparse supports (`w <= w_max`) to
-   `cdr-x1ei`'s exact frontier-occupancy minor DP (reusing `cdr-x1ei`'s
-   polynomial Hopcroft–Karp `runtime_checks.py` feasibility check), use
-   doubly-stochastic / Bethe permanent message passing (Huang & Jebara 2009) in
-   sum-product mode and `O(n K)` max-product / auction updates (Bayati, Shah &
-   Sharma 2008) in `semiring='max'` above `w_max`, preserve exact bitmask DP for
-   `n, K <= 10`, and never compute outgoing cavity messages by dividing posterior
-   marginals by incoming weight $A_{ij}$ (since $A_{ij} = \text{NEG}$ can still
-   have strictly positive cofactor minor support).
-2. Distinguish the auxiliary bipartite-graph matching Bethe permanent from exact
-   CFFG factor minors in `docs/derivations/`, label sum-mode `bethe_permanent`
-   in `ObjectiveLedger.contract` / `metadata` (`approximate=True`,
-   `evidence_bound=None`, never claiming exact `-log Z` or a one-sided global BFE
-   bound when both pseudomarginals and $-\log Z_a$ are approximated), expose the
-   universal $(n/2)\log 2$ and reported Dong & Jain (`arXiv:2609.02017`)
-   girth-sensitive $(2n/g)\log 2$ log-permanent gap brackets as diagnostic
-   metadata when feasible, and preserve exact `+inf` duplicate-label rejection in
-   `ctmr-tlet` / `Engine.objective`.
-3. Qualify accuracy, calibration and runtime on `K=8` (against exact bitmask DP),
-   sparse zero-entry minor cases (against `cdr-x1ei`), and `K=26` NetHack
-   potion-ID fixtures combining shop-price intervals, altar BUC readings, and
-   quaff/throw observations under both sum-product and `decimate` (`cff-94mg`).
-4. Hostile inputs: verify Hall's marriage infeasibility detection (e.g. 3
-   potions restricted to the same 2 true IDs -> `INFEASIBLE` with factor
-   attribution), zero-incoming (`NEG`) entries whose deleted minor remains
-   feasible, vacuous uniform priors, float32/float64 dtype-scaled
-   Sinkhorn/damping guards, and `K=64` scaling.
+- Keep exact DP through 10 and cdr-x1ei on verified narrow frontiers. Prove
+  feasibility separately with Hall matching. For dense 10 < n ≤ K ≤ 64 derive
+  a consistent variational objective, outgoing cavities, pseudomarginals and
+  ledger. Distinguish square matchings and rectangular injections.
+- Compute a zero-incoming cavity by exclusion, never division. On
+  [[2,1],[1,2]] exact permanent 5 gives diagonal probability .8, optimized
+  Bethe permanent 4 gives 1. Mixing exact cofactors with the latter entropy
+  must fail. Keep duplicate assignments at infinite cost.
+- Label approximate sum mode and evidence_bound=None globally. For local
+  square certificates state hypotheses, optimization error and any padding
+  correction. Report the universal K/2 log 2 diagnostic only under its
+  assumptions. A value bound does not bound the marginals.
+- Qualify max mode, ties, traceback and decimation with an independent
+  primal/dual assignment check. Test Hall violations, vacuity, near ties,
+  sparse and dense K=8,26,64 and f32/f64. Use dtype-aware globalization and
+  residuals with divergence and exhaustion. Measure accuracy, calibration and
+  runtime.
 
 ## Design & Guardrails
 
-- Target FGBench tickets: `fgb-siyn` (and 16x16 extensions of `fgb-he5c`).
-- Change-path rows: **New factor or rule family** and **Runtime numerical or
-  status invariant** (`csp.py`, `specialized/constraints.py`,
-  `runtime_checks.py`, `discrete_kernels.py`, `ledger.py`,
-  `docs/derivations/`, `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`).
-- Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`,
-  `single-instance/vmap` (`Colony`), and `current/legacy checkpoint` bundle
-  reload.
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
+- New factor or rule family and Runtime numerical or status invariant.
+  Exercise constraint validation, kernels, DATA masks, ledger, host/JIT,
+  flooding/scheduled, single/vmap and current/legacy bundle reconstruction.
+- Qualify synthetic assignments here. cwp-rvvz adds active choice.
+
+## Notes
+
+**2026-12-23T20:57:12Z**
+
+What can be certified? Optimized square Bethe permanents and assignment witnesses have different guarantees. See Vontobel §§III–IV (https://arxiv.org/abs/1107.4196), Dong–Jain (https://arxiv.org/abs/2609.02017) and Bayati et al. (https://arxiv.org/abs/cs/0508101). High confidence in the 2×2 counterexample. Unit-row padding requires subtracting log((K−n)!) from the exact padded log count. Re-derive the bound with padding and girth before reuse.

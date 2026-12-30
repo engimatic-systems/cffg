@@ -1,8 +1,8 @@
 ---
 id: cff-ycpt
-status: open
+status: closed
 deps: []
-links: [cff-ljbz]
+links: []
 created: 2026-12-21T22:34:00Z
 type: chore
 priority: 3
@@ -47,3 +47,9 @@ top-level `from cffg import ...`.
   never add `README.md` changelog prose (`AGENTS.md` Scannability Rule 5).
 - Change-path row: `N/A` (documentation & `tools/check_docs.py` hygiene).
 - Duplicated execution surfaces: `N/A`.
+
+## Notes
+
+**2026-12-26T07:57:32Z**
+
+Absorbed into cwp-wath (layered subpackage organization and slimmed modeler facade).

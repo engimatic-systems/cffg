@@ -1,0 +1,59 @@
+---
+id: cwp-a33l
+status: open
+deps: []
+links: [cpr-k1ou, cwp-184a]
+created: 2026-12-23T21:16:22Z
+type: feature
+priority: 1
+assignee: coopwilliams
+parent: cwp-8nyk
+tags: [support, topology, wave2]
+---
+# Locate contradictory evidence in an exact categorical tree or forest
+
+## Why / Capability
+
+When a large model has zero support, locate the affected component and show
+why. A single impossible measurement differs from a conflict between two
+individually valid measurements.
+
+## Acceptance Criteria
+
+- Use fair binary states and 33 sensors. At y1 bind 1 to a matrix_cat with
+  columns (1,0). Identify its public DATA binding and factor at
+  initialization. Repeat alongside a valid sensor in a disconnected Template
+  and with neutral or informative links.
+- On a tree of exact copies x1=x0 and identity sensors, y0=0 and y1=1 each
+  have mass 1/2. Together they have zero mass. Name both observations and the
+  conflicting path or a checkable equivalent. Removing either restores
+  support. A neutral link gives joint mass 1/4. Never blame a particular bad
+  sensor without evidence.
+- Return an inspectable witness using declared names after composition,
+  rebinding, permutation and export. Check it independently on small cases. A
+  valid witness need not be globally minimal. Distinguish localization, a
+  proof of empty support and a solver trajectory that lost support. Preserve
+  existing failure precedence.
+- Check exact zeros, tiny positive support, vacuity, missing observations,
+  improper inputs, f32/f64 and 10–100× larger forests. Assert truthful joint
+  failure and independent member isolation. Retry from the last valid state
+  with a corrected reading. Measure diagnostic cost on success and failure.
+
+## Design & Guardrails
+
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
+- Runtime numerical or status invariant. Audit Engine, FailureDiagnostic,
+  compiled owner maps and public result consumers. Exercise host/JIT,
+  flooding/scheduled where admitted, single/vmap, current/legacy readers if
+  stored fields change.
+- Scope the proof to exact trees and forests. cpr-k1ou covers variational
+  failures. Preserve an explicit unknown where a proof or attribution is
+  unavailable. Keep declarations and the reference local to CFFG.
+
+## Notes
+
+**2026-12-23T21:16:22Z**
+
+What is missing? At bc4868af both examples reject correctly with INFEASIBLE and empty_support, but factor=None at initialization (one impossible channel) and propagation (conflicting copies). Reproduced on f32/f64. See Aelfrice aw-p8tf at 4d173ee, tests/test_topology.py. High confidence on these examples. No conclusion about all paths.

@@ -26,6 +26,9 @@ tags: [benchmark, glucose]
 
 ## Design & Guardrails
 
+- Remain parked. When authorized, require the four-tool comparison in
+  cff-21ta before scoring any experiment. Keep rivals outside the wheel.
+
 - Keep the 24-hour reference protocol and 8-hour comparison protocol distinct in code and reports so results from different cohorts or durations are never conflated.
 - Architecture change-path row: isolated benchmark harness extension (`src/cffg/benchmarks/glucose.py`, `src/cffg/benchmarks/glucose_scoring.py`, `tests/test_glucose.py`); no core IR, compiler, or inference VM changes.
 - Duplicated execution surfaces (`host/JIT`, `flooding/scheduled`, `single-instance/vmap`, `current/legacy checkpoint`): all `N/A` for this simulator harness task.

@@ -1,0 +1,52 @@
+---
+id: cwp-sn63
+status: open
+deps: []
+links: [cwp-9w2u]
+created: 2026-12-23T20:50:50Z
+type: task
+priority: 1
+assignee: coopwilliams
+parent: cap-d9ci
+tags: [learning, time, wave15]
+---
+# Distinguish predicted rollovers from evidence for learning
+
+## Why / Capability
+
+A slow boundary counts a completed interval. Its new destination may still be
+entirely unobserved. Copying this forecast to a learner would create
+confidence without data.
+
+## Acceptance Criteria
+
+- Extend D16 with joint source, applied action and destination
+  responsibilities. Separate a filtering estimate at tick t, an estimate
+  conditioned through a declared later cutoff, and the irreversible learner
+  commit. Freeze kernels within the reference window. Derive the terms that
+  can be aggregated conditional on endpoints.
+- Start at 0. Request HOLD but apply PROBE, giving a fair next bit. Miss the
+  reading. COPY the bit and see 1 with probabilities (.1,.9) given (0,1).
+  Require F = log 2, PROBE credit .5 filtered vs .9 smoothed, diagonal COPY
+  counts (.1,.9), zero HOLD and first-sensor counts.
+- With known source and Beta(1,1) transition, no destination evidence leaves
+  variance 1/12. Adding (.5,.5) gives 1/16 and must fail this control. After
+  the cue the exact law is .9 Beta(2,1) + .1 Beta(1,2). Identify any
+  fractional-count projection and quantify its predictive error.
+- Compare every term to exhaustive paths on small windows. Test exact zeros,
+  missing or contradictory cues, vacuous inputs, f32/f64, and 10–100× longer
+  runs against a bounded recursion. State bias and storage for the chosen lag.
+
+## Design & Guardrails
+
+- Runtime numerical or status invariant and Learnable or checkpoint feature.
+  Check host/JIT and flooding/scheduled reference parity. Single/vmap and
+  current/legacy N/A for derivation. cap-fffn owns persistence.
+- See hierarchy_kernel.rollover and Hierarchy.parent_statistics. Do not change
+  an existing diagnostic into training data.
+
+## Notes
+
+**2026-12-23T20:52:12Z**
+
+When is an update earned? A rollover predicts T(r′|r)q(r) before new evidence. Endpoint-conditioned additive statistics permit delayed attribution with frozen kernels. See hierarchy_kernel.py rollover, D16 and Cappé §2.2 Prop. 1 (https://arxiv.org/abs/0908.2359). High confidence for the frozen model. An online parameter projection requires its own error check.

@@ -1,61 +1,58 @@
 ---
 id: cff-toie
 status: open
-deps: [cff-czln, cff-94mg, ct1r-ul0i]
-links: [cdr-d5zu]
+deps: [cff-czln, cff-94mg, ct1r-ul0i, cwp-tw3w]
+links: [cdr-d5zu, cwp-dd3u]
 created: 2026-12-14T21:52:30Z
 type: feature
 priority: 2
 assignee: coopwilliams
 tags: [reduce-limitations, gfe, goals, hybrid]
 ---
-# Generalize P_SUBSTITUTION to interior edges and support learned-sensor goal lowering
+# Define and qualify interior P-substitution beyond facing pairs
 
 ## Why / Capability
 
-Audit 3.6, 3.4 and 1.7 stem from treating preferences as special terminal leaf
-priors glued onto fixed factors: `discovery.py` forces `P_SUBSTITUTION` on
-`matrix_cat` and `gaussian_mixture*` to swallow one leaf goal factor (`3.6`),
-`goals.lower` rejects sensors owned by `Learnables` (`3.4`), and `RollingAgent`
-blocks simultaneous sensor and preference learning (`1.7`). Generalizing
-`P_SUBSTITUTION` onto interior edges lets flexible, projected, hierarchical and
-inferable goals be ordinary variables wired via existing factor families—with
-zero new goal types.
+Allow downstream factors beyond the categorical facing pair while preserving
+the meaning of P-substitution. Distinguish an admitted factorization from
+ordinary conditioning on a sensor.
 
 ## Acceptance Criteria
 
-1. Derive the interior-edge `P_SUBSTITUTION` objective for `matrix_cat`,
-   `gaussian_mixture` and `gaussian_mixture_linear` in
-   `docs/derivations/D05-hybrid-gfe-epistemics.md` before changing admission,
-   excluding downstream coupling from the node score (as in `D1`) so live
-   downstream factors and interior $+H[q(y)]$ never double-count pragmatic risk.
-   Prove exact same-approximation agreement between absorbed and explicit
-   terminal goals (including equiprobable $\mathcal{N}(\pm 2, 1)$ probe vs.
-   $\mathcal{N}(0, 1)$ idle under goal $\mathcal{N}(0, 2/0.66)$, preserving
-   invariance under both `D05`'s general-$K$/unequal-covariance collapsed-Gaussian
-   MI `0.80471896` with `[0.52157080, 0.69314718]` diagnostic bounds and
-   `cdr-d5zu`'s certified two-regime shared-covariance 11-term Gaussian-softplus
-   MI `0.63272019` so the two tickets compose in either landing order). Then
-   vary a live latent goal parent connected via `gaussian_linear`, checking
-   input feedback, selector odds, edge corrections, goal posterior and total FE
-   against independent elimination.
-2. Implement pure `jax.vmap`-clean interior-edge `P_SUBSTITUTION` kernels
-   (`jnp.where` / `jax.lax.while_loop`, zero host `float()` branches), solving
-   stationarity against incoming cavity $\mu_{\text{down}}$ and emitting
-   $\tilde{q}(y)/\mu_{\text{down}}(y)$. Exercise exact-zero support, vacuous
-   inputs, signed or rank-deficient $\mu_{\text{down}}$ with proper combined
-   precision, float32/64 and $10\times$ state/regime scale.
-3. `3.4 & 1.7b`: Admit `goals.lower` on Dirichlet-learned `matrix_cat` sensors
-   for both BFE and GFE, and support joint sensor-`A` + preference-`C` learning:
-   `A` accumulates strictly on realized filter `observe()` evidence while `C`
-   preserves Fig. 5 idempotent stage-on-plan, `reset_episode` commit and pending
-   checkpoints across save/restore (comparing `A`-only, `C`-only and joint runs).
+- Extend D05 for matrix_cat, gaussian_mixture and gaussian_mixture_linear.
+  Specify the admissible downstream region and consistency constraints. Charge
+  its potential and the interior +H[q(y)] correction once. Verify directional
+  derivatives, incoming feedback, marginal consistency and signed FE against
+  independent optimization under the same factorization.
+- With y marginal r, explicit sensor and factorized preference each
+  include −H(r). The edge adds +H(r), leaving −H(r) overall. Never add
+  this correction again to an absorbed composite. With a coupled preference
+  the downstream −H(y,w) leaves −H(w|y) after cancellation. Use consistent
+  entropy approximations in all three terms.
+- Prove explicit and absorbed terminal parity for an equal N(±2,1) probe
+  versus N(0,1) idle with N(0,2/.66) preference. Preserve collapsed MI
+  .80471896 with [.52157084,.69314718] diagnostics and the cdr-d5zu
+  shared-covariance reference .63272019 where available. Keep exact, bounded
+  and surrogate rankings distinct.
+- Test live Gaussian feedback with y predictive mean .5 and variance 1.75, w ~
+  N(0,1), C=N(y|w,1). The factorized update gives w ~ N(.25,.5). Also vary a
+  coupled parent, check selector odds and action by independent elimination
+  where exact.
+- Only divide on positive support. Recompute an excluded message where both
+  terms vanish. Resolve conflicts by feasible restriction or a justified
+  failure. Exercise vacuous, signed and rank-deficient cavities with proper
+  combined integrals, improper combinations, f32/f64 and 10× dimensions.
+- Require pure JAX, dtype-aware guarded solves, gauge projection,
+  globalization, finite FE and undamped residual status. Reject incompatible
+  factorizations before committing state.
+- When composed with cff-6lri, exercise a permuted homogeneous bucket
+  and verify batched execution without a per-member serial fallback.
 
 ## Design & Guardrails
 
-- Change-path rows: **New factor or rule family** (`specialized/discovery.py`,
-  `hybrid_gfe.py`, `rules.py`, `ledger_terms.py`) and **Learnable or checkpoint
-  feature** (`goals/lowering.py`, `agent.py`). Zero new goal IR types.
-- Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`,
-  `single-instance/vmap` (3-member permuted `Colony` test) and `current/legacy
-  checkpoint` compatibility for joint `A` + `C` rolling agents.
+- Pre-code check: before coding, record in `tk` the smallest IR/Arena/Engine
+  extension that passes the oracle and what code gets unified or deleted (`none`
+  with evidence). No new goal type (`cwp-dd3u`: learned sensors; `cwp-rvqi`:
+  shared context).
+- New factor or rule family (`AGENTS.md` standing surfaces; `current/legacy`
+  schema change N/A; rebuild existing bundles).

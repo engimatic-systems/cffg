@@ -24,6 +24,7 @@ flowchart TB
 | [rules-and-learning.md](rules-and-learning.md) | Message & energy rules, blob-addressed `Learnables`, non-conjugate parameter learners, compact plates, `AgentSpec` / v2 rolling boundaries, and factored rollouts |
 | [runtime-and-agents.md](runtime-and-agents.md) | Topology-driven schedules, D7 chart & `mu3` runtime, `RollingAgent`, two-clock `Hierarchy`, `AxiomAgent`, candidate search, `Colony`, bounded actions, and `ContingentPlanner` |
 | [tooling-and-studio.md](tooling-and-studio.md) | Three-tier verification suite, `resource_analysis` estimator, CFFG Studio architecture, `cffg.viz` diagram pipeline, and dependency policy |
+| [time.md](time.md) | Time glossary by call and ticket, including solver work, committed ticks, windows and planned clocks |
 
 ## Change-Path Index
 

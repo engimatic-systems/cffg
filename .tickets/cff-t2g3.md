@@ -26,6 +26,9 @@ Cooper's VERSES-era hand-tuned baseline achieved **67% Time in Range (TIR) with 
 
 ## Design & Guardrails
 
+- Remain parked. When authorized, require the four-tool comparison in
+  cff-21ta before scoring any experiment. Keep rivals outside the wheel.
+
 - **Model family is open:** the physiological model may use discrete factored, hybrid switching, or continuous/nonlinear CFFG factor families as long as insulin-response and meal-response dynamics remain modular, white-box, and continually learned through CFFG inference. If a missing core engine rule is needed, split it into a prerequisite engine ticket rather than special-casing benchmark code.
 - Mark multi-episode cohort evaluations `@pytest.mark.slow` while keeping fast deterministic protocol, safety-mask, `float32`, and checkpoint-resume tests in the default suite (`tests/test_glucose.py`).
 - Architecture change-path row: consumer integration over **Learnable or checkpoint feature** and **Runtime numerical or status invariant** (`src/cffg/benchmarks/glucose.py`, controller templates/bundles, `tests/test_glucose.py`).

@@ -1,0 +1,55 @@
+---
+id: cwp-723z
+status: open
+deps: [cap-toqt]
+links: [cff-sq28]
+created: 2026-12-24T18:48:01Z
+type: feature
+priority: 1
+assignee: coopwilliams
+parent: cap-d9ci
+tags: [wave15, time, checkpoint]
+---
+# Unify rolling event ownership and atomic checkpoint recovery
+
+## Why / Capability
+
+Switching between discrete and continuous models should preserve what was
+applied, which evidence is pending and how to recover after an interrupted
+write.
+
+## Acceptance Criteria
+
+- Unify `RollingAgent` and `GaussianRollingAgent` behind one `RollingAgent`
+  verb lifecycle (`propose`/`act`, `abandon`, `observe(applied, readings)`,
+  `checkpoint`, `restore`, `reset_episode`) dispatched transparently from
+  serialized specs via `RollingAgent.from_bundles(...)`, retiring the split
+  `from_gaussian_bundles -> GaussianRollingAgent` surface and replacing
+  `_rolling_bindings`/`_gaussian_rolling_bindings` once trace parity holds.
+  Reuse the `cap-toqt` cursor across the unified agent and `Hierarchy` oracle.
+- Give continuous and discrete proposals the same `abandon` path before
+  execution. Verify retry and cancellation never invent observations, advance
+  time, spend a key twice or silently drop an applied command. Unknown
+  execution requires reconciliation. Include pending learned preferences.
+- Replace direct _agent_checkpoint np.savez publication with a verified atomic
+  write. Test interruption before and after replace, including a partial
+  payload and disk failure. Keep the last valid version readable. Stage all
+  validation before live mutation.
+- Collapse repeated _gaussian_agent_checkpoint v2–v7 branches into explicit
+  migrations or named refusals. Keep old readers for supported formats.
+  Preserve missing-field distinctions, masks, diagnostics, learners, replay
+  cursors and PRNG. Check incompatible implicit defaults and failed load
+  rollback.
+- Compare next command and subsequent trace with uninterrupted control. Cover
+  sparse, vacuous, impossible and missing inputs, f32/f64 and 100× ticks.
+  Document which pending states can safely resume.
+
+## Design & Guardrails
+
+- Pre-code check: before coding, record in `tk` the smallest extension to
+  existing IR/Arena/Engine primitives that passes the oracle and what existing
+  code gets unified or deleted (`none` allowed with evidence).
+- Learnable or checkpoint feature and Runtime numerical or status invariant.
+  Check current/legacy explicitly, host/JIT and flooding/scheduled for
+  underlying solves, single/vmap for batched members. No new bundle format by
+  default. `cwp-e76h` freezes `Hierarchy` as the D16 oracle after `cff-03s5`.

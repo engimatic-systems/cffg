@@ -2,7 +2,7 @@
 id: cff-r864
 status: open
 deps: [cff-5xmr]
-links: []
+links: [cwp-f7sb, cwp-e76h]
 created: 2026-12-21T19:03:37Z
 type: task
 priority: 1
@@ -32,9 +32,11 @@ compatibility floor (`cff-1xig`) keeps `src/cffg/` faithful to `NORTH_STAR.md`.
 
 1. Relocate application-specific perceptual/cognitive stacks (`axiom_agent.py`,
    `axiom_checkpoint.py`, `frame_regression.py`, `experiments/axiom_*.py`),
+   the 7 remaining non-AXIOM `src/cffg/experiments/*.py` test oracles (into
+   `tests/oracles/`, deleting `src/cffg/experiments/` from the wheel),
    opinionated core-knowledge motif builders (`structure_fragments.py`),
    physiological/scheduling domain benchmarks (`benchmarks/`), and `CorridorEnv`
-   out of `src/cffg/` (into dedicated non-wheel workspace packages, `examples/`,
+   out of `src/cffg/` (into non-wheel packages, `tests/oracles/`, `examples/`,
    or `tools/` harnesses as appropriate, updating `tools/axiom/*`, tests, and
    parked `cff-cr8s` / `cff-t2g3` paths without losing regression coverage).
 2. Retain strictly domain-agnostic mathematical and structural primitives inside
@@ -46,7 +48,7 @@ compatibility floor (`cff-1xig`) keeps `src/cffg/` faithful to `NORTH_STAR.md`.
    `docs/guides/04-learning-and-bundles.md`, `docs/architecture/`, and
    `docs/derivations/D04-gaussian-conjugate-learning.md`, and add an automated
    Scope Firewall hygiene check in `tests/test_hygiene.py` preventing domain
-   harnesses/simulators from re-entering `src/cffg/`.
+   harnesses, `experiments/`, or simulators from re-entering `src/cffg/`.
 4. Verify relocated checkpoint compatibility across both legacy `v1` evaluation
    archives and current `v2` `"cffg.axiom.agent"` exact/compact archives by
    running both the default selection
@@ -60,8 +62,11 @@ compatibility floor (`cff-1xig`) keeps `src/cffg/` faithful to `NORTH_STAR.md`.
 
 - Do not delete AXIOM or structure-fragment test coverage; re-home those suites
   against the extracted package/harness boundary while keeping `src/cffg/`
-  imports domain-free. Consult Cooper on target package/directory layout if
-  splitting a standalone repository vs. in-repo workspace package.
+  imports domain-free. Aelfrice owns reusable agent patterns (`ael-9l16`);
+  FGBench owns neutral adapters and scored benchmarks. Require a pinned
+  external replay before retiring an old path.
+  Keep independent mathematical oracles local. No reverse dependency or
+  silent archive conversion. Leave parked application work parked.
 - Change-path rows: **Learnable or checkpoint feature** and public package
   facades (`docs/architecture/README.md`, `src/cffg/__init__.py`,
   `src/cffg/models/__init__.py`, `pyproject.toml`, `docs/CAPABILITIES.md`).

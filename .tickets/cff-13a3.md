@@ -1,6 +1,6 @@
 ---
 id: cff-13a3
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-21T22:34:00Z
@@ -43,3 +43,9 @@ directly raises `ValueError`).
   `examples/physical_mean_training.py`.
 - Change-path row: `N/A` (user-guide accuracy).
 - Duplicated execution surfaces: `N/A`.
+
+## Notes
+
+**2026-12-26T07:57:32Z**
+
+Consolidated into cff-2hf1 (single P3 doc and gate hygiene sweep).

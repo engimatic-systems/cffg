@@ -2,7 +2,7 @@
 id: chgr-jy7r
 status: open
 deps: []
-links: []
+links: [cap-hn8q]
 created: 2026-12-13T04:35:46Z
 type: task
 priority: 2
