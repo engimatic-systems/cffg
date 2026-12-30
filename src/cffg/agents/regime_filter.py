@@ -12,6 +12,7 @@ from cffg.core.gaussian_agent import regime_transition_owner
 from cffg.kernels.changing_learning import check_count_representation, informative_counts
 from cffg.kernels.ef import NEG
 from cffg.kernels.families import FAMILIES
+from cffg.vm.boundary import ProjectedEvidence
 from cffg.vm.runtime_types import RunResult
 from cffg.vm.ticks import publish_learning, resume_learning, unobserved
 
@@ -230,9 +231,8 @@ class RegimeFilter:
             moments = agent.filter.gaussian_marginal(result.state, spec.posterior)
             branches.append((j, i, result, moments))
         normalize = _pair_posterior if self.owner is None else _device_posterior
-        joint, logs, evidence = map(np.asarray, normalize(
-            previous.log_weights, _log_mass(kernel).astype(self.log_dtype), costs
-        ))
+        jumps = _log_mass(kernel).astype(self.log_dtype)
+        joint, logs, evidence = map(np.asarray, normalize(previous.log_weights, jumps, costs))
         if not np.isfinite(evidence) or not np.isfinite(joint[live]).all():
             raise ValueError("conditional regime evidence loses finite support")
         means, covs = previous.means.copy(), previous.covariances.copy()
@@ -256,7 +256,11 @@ class RegimeFilter:
             if scheduled:
                 candidate, cursor = publish_learning(learner, candidate, clock, cursor, phases)
             learner = candidate
-        return belief, learner, float(evidence), cursor
+        receipt = ProjectedEvidence(spec.regime.transition, tuple(
+            (float(joint[j, i]), float(previous.log_weights[i]) + float(jumps[j, i]), result)
+            for j, i, result, _ in branches
+        ))
+        return belief, learner, float(evidence), cursor, receipt
 
     def _stage(self, agent, learner, branches, joint, kernel, excluded):
         """Fold a single event after every supported conditional has succeeded."""

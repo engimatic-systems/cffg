@@ -131,3 +131,34 @@ def test_option_failure_holds_both_fields_and_survives_restore(tmp_path, monkeyp
         other.restore(tmp_path / "held.npz")
         assert other.propose().action == d.action
         agent.observe(d.action, events=[])
+
+
+def test_second_score_must_be_finite_and_stop_reopens_all_options(tmp_path, monkeypatch):
+    paths = pair(tmp_path)
+    agent = RollingAgent.from_bundles(*paths)
+    run = agent.plan.run
+    calls = []
+
+    def invalid_score(*args, **kwargs):
+        result = run(*args, **kwargs)
+        calls.append(result.status)
+        return result if len(calls) == 1 else replace(result, free_energies=(np.nan,))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(agent.plan, "run", invalid_score)
+        with pytest.raises(InferenceError) as err:
+            agent.propose()
+    assert len(calls) == 2 and err.value.result.status is RunStatus.DIVERGED
+    assert agent.last_plan_result is None and agent.tick == 0
+    assert agent.boundary().command is None
+    agent.observe(agent.propose().action, events=[packet("stop", 1, True)])
+    assert agent.cursor.phase.interval.disposition == "interrupted"
+    assert agent.decision_due and len(agent.propose().option_scores) == 2
+
+    snapshot = tmp_path / "saved.npz"
+    agent.checkpoint(snapshot)
+    other = RollingAgent.from_bundles(*pair(tmp_path, values=((-1.,), (2.,))))
+    before = other.boundary()
+    with pytest.raises(ValueError, match="incompatible"):
+        other.restore(snapshot)
+    assert other.boundary() == before

@@ -140,6 +140,14 @@ setting the slow component's `infer="ending"` advances its parent exactly
 once on each closure. Keep `infer=Rate(thickness)` for a parent independent
 of option renewal. The actual primitive can differ from the continuing option.
 
+A `GaussianPlanSpec.options` table binds the active name to a plan DATA row.
+At renewal the agent evaluates all names at the same boundary and stores the
+chosen command and the evaluated scores. The next interval follows the applied
+name. During it, `option_held` fixes the row and a fresh conditional solve
+picks a new primitive. `held` still denotes reuse of the entire command.
+Version 8 Gaussian checkpoints additionally validate a pending selection and
+its scores against that interval. Plans without a table keep their earlier formats.
+
 ### Counter reference
 
 | Term | Code today | What to count |

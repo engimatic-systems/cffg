@@ -85,9 +85,32 @@ ledgers = {b.regime: agent.plan.fe_breakdown(b.result.state) for b in branches}
 score = sum(b.contribution for b in branches)  # includes the regime KL
 ```
 
-An executed hold has no new score. A pending decision keeps its command, objective and score across restart.
+Reusing an entire command has no new score. A pending decision keeps its command, objective and score across restart.
 The diagnostic state is ephemeral. Missing readings contribute no observation
 to the next posterior.
+
+### Holding a choice while replanning control
+
+Give `GaussianPlanSpec` a `cffg.core.PlanOptions(port, names, values)` binding.
+Its `values` blob has one row per name and one column per coordinate of a
+separate plan DATA port. Use the same name order in the filter's `TerminationGate`.
+
+```python
+decision = agent.propose()
+costs = dict(decision.option_scores)
+request = decision.action  # Execution(decision.option, decision.command)
+agent.observe(request, events=[])  # if executed unchanged without a reading
+```
+
+At renewal the lowest cost wins, with ties in declaration order.
+Inside a hold the agent evaluates just the applied option. The command
+can change each tick even when `decision.option_held` is true.
+
+Pass `Execution(applied_option, actual_control)` on an override.
+`act` and the callback to `step` also use `Execution` for these plans.
+For `on_failure="hold"`, supply an `Execution` as `initial_command`.
+
+### Comparing sensor bounds
 
 Read `engine.hybrid_gfe_diagnostics(state)[factor]` for the selector weights,
 `entropy_method` and the two node cost endpoints `gfe_lower_bound` and

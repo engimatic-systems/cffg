@@ -1,6 +1,7 @@
 """Host-side facts and optimistic acceptance at a committed boundary."""
 
 from dataclasses import asdict, dataclass
+from math import exp, fsum
 
 import jax
 import numpy as np
@@ -8,7 +9,7 @@ import numpy as np
 from cffg.core.clock import ClockSpec, _digest, _value
 from cffg.kernels.neural_artifacts import array_digest
 from cffg.vm.readouts.discrete import missing_category
-from cffg.vm.runtime_types import FailureDiagnostic, RunStatus, TickResult
+from cffg.vm.runtime_types import FailureDiagnostic, RunResult, RunStatus, TickResult
 
 
 @dataclass(frozen=True)
@@ -89,7 +90,29 @@ def digest(engine, cursor, *, identity, cutoff, beliefs, applied, **facts):
                           watermarks, capacity, values, _value(applied), **facts)
 
 
+@dataclass(frozen=True)
+class ProjectedEvidence:
+    """One projected step. Each live branch stores log q, log p and its solve."""
+
+    transition: str
+    branches: tuple[tuple[float, float, RunResult], ...]
+
+    def owners(self, engine):
+        # -log sum(p exp(-F)) = sum(q F) + KL(q || p) on this input boundary.
+        terms, tilt = {}, []
+        for log_q, log_p, solve in self.branches:
+            weight = exp(log_q)
+            tilt.append(weight * (log_q - log_p))
+            for kind, name, total, direction in ledger(engine, solve):
+                terms.setdefault((kind, name, direction), []).append(weight * total)
+        return (*((kind, name, fsum(values), direction)
+                  for (kind, name, direction), values in terms.items()),
+                ("regime_kl", self.transition, fsum(tilt), None))
+
+
 def ledger(engine, result):
+    if isinstance(result, ProjectedEvidence):
+        return result.owners(engine)
     report = engine.fe_breakdown(result.state)
     return tuple((row.owner_kind, row.owner_name, float(row.total), row.bound_direction)
                  for row in report.entries)

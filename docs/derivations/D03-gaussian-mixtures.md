@@ -346,6 +346,16 @@ Z=\sum_{ji} q_i T_{ji}\exp(-F_{ji}),\qquad
 J_{ji}=q_i T_{ji}\exp(-F_{ji})/Z.
 $$
 
+For the current boundary the signed rows obey
+$$
+-\log Z = \sum_{ji} J_{ji}F_{ji}
+          + \sum_{ji:J_{ji}>0}J_{ji}\log\frac{J_{ji}}{q_i T_{ji}} .
+$$
+Substitution of $J$ cancels the conditional costs. The `projected` filter
+receipt pools each conditional owner with weights $J$ and records the
+second sum once as `regime_kl`. This identity survives a previous moment
+projection. It makes no claim of exactness against unmerged histories.
+
 Record $-\log Z$ before updating any parameter. It is a predictive log
 loss when the conditional scores are exact negative log likelihoods.
 The same approximation as the branch solves applies otherwise. Merge
@@ -376,6 +386,9 @@ learning freezes both, delayed reweighting revises only responsibilities,
 and smoothing revises both. `tests/test_regime_learning.py` checks the three
 targets against complete trajectory conditioning with the same sequence of
 pre-reading parameters, and isolates early merging with a frozen plant.
+A publication clock stores the folded statistics until their deadline.
+It leaves the original pair weights fixed. `tests/test_switched_options.py`
+compares that boundary with full switching paths and replays a serialized event tape.
 
 ## Scope & Executable Anchors
 

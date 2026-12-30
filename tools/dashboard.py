@@ -243,6 +243,7 @@ EPIC_FILES = {
         "test_hybrid_epistemics.py",
         "test_gaussian_softplus.py", "test_binary_mixture.py", "test_hybrid_gfe.py",
         "test_gaussian_preference.py", "test_shared_context.py", "test_plan_options.py",
+        "test_switched_options.py",
         "test_recurrence_learning_numerics.py",
         "test_recurrence_checkpoint.py",
         "test_recurrence_link.py",

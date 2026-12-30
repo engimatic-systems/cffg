@@ -335,7 +335,7 @@ class _GaussianWindows(RollingAgent):
 
     @property
     def last_conditional_plans(self):
-        """Switched solves from this proposal. A hold, restore or reset has none."""
+        """Switched solves from this proposal. Reusing the entire command, restoring or resetting clears them."""
         return self._last_conditional_plans
 
     @property
@@ -591,7 +591,7 @@ class _GaussianWindows(RollingAgent):
             updates[self._f.transition] = {"offset": offset}
         self._lock_feedback(payload, cursor)
         if self._regime is not None:
-            belief, learner, energy, cursor = self._regime.filter(
+            belief, learner, energy, cursor, result = self._regime.filter(
                 self, data, updates, observed, missing_sources, cursor, phases
             )
             moments = belief.moments()
@@ -612,7 +612,7 @@ class _GaussianWindows(RollingAgent):
         self._moments, self._applied = moments, applied
         self._progress = progress
         self._cursor = cursor
-        return self.belief, None if self._regime is not None else result, data
+        return self.belief, result, data
 
     def _save(self, path):
         """Atomically save a committed boundary or an outstanding decision."""
