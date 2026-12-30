@@ -487,3 +487,24 @@ def test_rotated_channel_noise_derivative_uses_the_gaussian_integral():
     expected = (u @ u) / (1 + u @ u)**2 * jnp.concatenate([u, jnp.outer(u, u).ravel()])
     for derivative in (jax.jacfwd, jax.jacrev):
         np.testing.assert_allclose(jax.jit(derivative(projected))(1.), expected, rtol=64 * np.finfo(float).eps)
+
+@pytest.mark.parametrize("dtype", [jnp.float32, pytest.param(jnp.float64, marks=pytest.mark.slow)])
+def test_forward_free_coordinate_mapped_alongside_a_proper_parent(dtype):
+    # One independent incoming coordinate has not yet received a prior. Its
+    # image is unbounded for every nonzero gain, even beside a stiff channel.
+    eta = jnp.zeros(2, dtype)
+    precision = jnp.diag(jnp.array([0., 1.], dtype))
+    noise = jnp.array([[4.083748]], dtype)
+
+    def apply(gain):
+        matrix = jnp.array([[gain, 1.0018137]], dtype)
+        return message("forward", eta, precision, matrix, noise)
+
+    scales = jnp.asarray([.3657404, .01, 100., 0., jnp.inf], dtype)
+    for run in (jax.vmap(apply), jax.jit(jax.vmap(apply))):
+        h, p = run(scales)
+        np.testing.assert_array_equal(h[:4], 0.)
+        np.testing.assert_array_equal(p[:3], 0.)
+        expected = 1 / (1 / 4.083748 + 1.0018137**2)
+        np.testing.assert_allclose(p[3], expected, rtol=64 * np.finfo(dtype).eps)
+        assert np.isnan(h[-1]).all() and np.isnan(p[-1]).all()
