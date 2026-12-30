@@ -247,6 +247,56 @@ certificate yields no posterior. P-substituted planning and history reduction
 have distinct objectives. See `tests/test_separator.py` for independent
 integration, switching-model and signed-account checks.
 
+### D03.8 Two-input switched affine factors
+
+`gaussian_switched_affine` represents
+$y=A_s x+B_s u+b_s+\epsilon_s$ with $\epsilon_s\sim\mathcal N(0,Q_s)$.
+For $x=x_0$ and $u=x_1$, the serialized matrix concatenates columns
+$[A_s,B_s]$ in that order. The factor has one categorical selector.
+Independent incoming Gaussian messages give a block diagonal precision on
+$[x,u]$. D03.1 then supplies the selector likelihood, predictive and joint
+moments. Use D03.2 on the same joint, charging both interior input entropies.
+
+For the message **to** $x$, integrate the other input $q(u)=\mathcal N(m,V)$
+first. The convolution changes the intercept to $b_s+B_s m$ and the noise
+to $Q_s+B_s V B_s^T$. Apply the backward rule to $A_s$ using that covariance
+and its component normalizer. Exchange the inputs to send to $u$. Two joint
+maps $[a,1]$ and $[a,-1]$ can have different row spaces while the projected
+input likelihoods share a subspace. A live zero map and a live nonconstant
+map can instead defeat a common-subspace projection. Ordinary BP reports
+this loss at its fixed point. Exact bounded conditioning remains available
+for conditional forests.
+
+A measured input $u_*$ contributes the shift $B_s u_*$, with its columns
+zeroed in the free system. Identity padding contributes zero log determinant
+and its dimension is excluded from Gaussian entropy. Restore $E[u]=u_*$
+and zero covariance with all coordinates before forming moments. Missing
+input DATA leaves the variable free. In particular a completely flat image
+induces a constant backward message when every live branch is flat.
+
+For centered component MNIW, write $z=[y,x,u]$, $m_s=E[z\mid s]$ and
+$V_s=\mathrm{Cov}(z\mid s)$. With path weight $w$ and conditional
+responsibility $\rho_s$, accumulate the augmented moment
+
+$$
+w\rho_s\begin{bmatrix}V_s+m_sm_s^T&m_s\\m_s^T&1\end{bmatrix}.
+$$
+
+The learner receives the mean and covariance separately to retain small
+spread after large translations. For an observed transition into $s$ under
+a pinned path, $\rho_s=1$. The applied command enters this update even on
+override. Planning produces no count.
+
+Rolling windows that declare a shared gain selector score each live regime
+before collapse. For conditional scores $F_s$ and command means $\bar u_s$,
+the proposal is $\sum_s w_s\bar u_s$ with $w_s\propto q_s\exp(-F_s)$.
+The reported score $-\log\sum_s q_s\exp(-F_s)$ equals the weighted scores
+plus $\mathrm{KL}(w\|q)$. The underlying approximation still applies,
+including interval EP. This command estimates a posterior mean. The mode
+of a discretized action density may have a different magnitude.
+`tests/test_switched_affine.py` and `tests/test_switched_control.py` check
+these identities against conditional integration, a grid, and restart.
+
 ## Scope & Executable Anchors
 
 - **Mixture Collapse & Rank Guards:** `tests/test_mixg.py` (quadrature moments/energy, backward weight-trap regression, entropy correction sign), `tests/test_mixture_collapse.py` (multidimensional collapse, overflow, zero-support masking), `tests/test_mixture_evidence.py` (anchored relative evidence, nullspace linear terms, indefinite $\Lambda_o$, improper-input Jacobians), `tests/test_mixture_rank.py` (equilibrated subspace rank in `float32`/`float64`), `tests/test_switching_kf.py` (exact path enumeration & IMM smoother parity).

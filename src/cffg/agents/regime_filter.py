@@ -1,6 +1,6 @@
 """Conditioned Gaussian filtering with an explicit finite regime boundary."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import numpy as np
 from scipy.special import logsumexp
 
@@ -60,7 +60,10 @@ class RegimeFilter:
         self.dim, self.dtype = agent._dim, agent._dtype
         if self.transition.shape != (self.k, self.k):
             raise ValueError("hidden regime counts differ between windows")
-        if any(owner.family not in ("mniw", "sqrt_mniw") for owner in agent.learnables.plans.values()):
+        self.switched = any(factor.type == "gaussian_switched_affine"
+                            for factor in plan.template.factors.values())
+        families = ("mniw", "sqrt_mniw", "component_mniw", "component_sqrt_mniw")
+        if any(owner.family not in families for owner in agent.learnables.plans.values()):
             raise ValueError("regime-weighted learning requires centered MNIW owners")
         log_weights = _log_mass(probabilities)
         self.initial = self.project(RegimeBelief(
@@ -100,13 +103,33 @@ class RegimeFilter:
             raise ValueError("checkpoint marginal does not match the regime mixture")
         return belief
 
-    def plan_updates(self, spec):
+    def plan_updates(self, spec, *, conditioned=False):
         q = self.current
+        priors = {spec.prior: {"mean": q.means, "cov": q.covariances}}
+        if conditioned:
+            return priors
         probabilities = q.probabilities
         if np.any(np.isfinite(q.log_weights) & (probabilities == 0)):
             raise ValueError("regime mass underflow would change planning support")
-        return {spec.prior: {"mean": q.means, "cov": q.covariances},
-                spec.regime.prior: {"statistic": probabilities}}
+        return {**priors, spec.regime.prior: {"statistic": probabilities}}
+
+    def propose(self, agent, data):
+        """Retain each live gain until its own goal and action bounds have been scored."""
+        rows = []
+        live = np.flatnonzero(np.isfinite(self.current.log_weights))
+        for j in live:
+            point = np.zeros(self.k, dtype=self.dtype)
+            point[j] = 1.
+            row = agent._message_decision(data, {agent._p.regime.prior: {"statistic": point}})
+            rows.append(row)
+        energies = np.array([row.free_energy for row in rows])
+        # Remove a common evidence cost before adding log odds.
+        shift = energies.min()
+        centered = self.current.log_weights[live] - (energies - shift)
+        normalizer = logsumexp(centered)
+        command = np.exp(centered - normalizer) @ np.stack([row.command for row in rows])
+        return replace(rows[0], command=command.astype(self.dtype), free_energy=float(shift - normalizer),
+                       solver_dispatch=rows[0].solver_dispatch or agent._dispatch())
 
     def filter(self, agent, data, updates, learn, excluded):
         """Integrate out each conditional graph and pool one weighted learning event."""
@@ -162,7 +185,5 @@ class RegimeFilter:
                         record["weight"] = weight * record["weight"]
                         records.append(record)
                 if records:
-                    params = family.fold(learner.params[name], family.pool(records))
-                    family.validate_prior(name, params, plan.shapes)
-                    learner.params[name] = params
+                    learner.params[name] = learner._fold(plan, family.pool(records))
         return belief, learner, -float(normalizer + shift)
