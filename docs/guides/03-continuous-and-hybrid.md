@@ -54,6 +54,27 @@ Hybrid graphs combine `gaussian_mixture(_linear)` moment collapse ([D3](../deriv
 > [!IMPORTANT]
 > Additive-control linear-Gaussian models have policy-independent epistemic terms ([D5](../derivations/D05-hybrid-gfe-epistemics.md)). Express curiosity in continuous systems through discrete regime or mode selectors on `gaussian_mixture*` nodes.
 
+### Sensing with a rolling window
+
+Put `P_SUBSTITUTION` on the planned mixture output facing a fixed Gaussian
+preference. Give the filter an ordinary likelihood and bind the **applied**
+command to its DATA port. A `matrix_cat` can map that command to a hidden
+selector drawn anew on each use.
+
+`agent.planning_dispatch` identifies the restriction to message passing
+before the first action. After `decision = agent.propose(preview)`, inspect the
+latest single solve with the same readouts as a standalone horizon.
+
+```python
+state = agent.last_plan_result.state
+ledger = agent.plan.fe_breakdown(state)
+sensors = agent.plan.hybrid_gfe_diagnostics(state)
+```
+
+A pending decision keeps its command, objective and score across restart.
+The diagnostic state is ephemeral. Missing readings contribute no observation
+to the next posterior.
+
 Read `engine.hybrid_gfe_diagnostics(state)[factor]` for the selector weights,
 `entropy_method` and the two node cost endpoints `gfe_lower_bound` and
 `gfe_upper_bound`. The shared-covariance method bounds selector probability

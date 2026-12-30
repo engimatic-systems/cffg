@@ -54,7 +54,7 @@ class GaussianFilterSpec:
 
 @dataclass(frozen=True)
 class HybridPlanSpec:
-    """Read a categorical action on a window with one carried Gaussian belief."""
+    """Read a categorical command selecting a mixture directly or through matrix_cat."""
 
     coordinates: tuple[str, ...]
     prior: str
@@ -65,7 +65,10 @@ class HybridPlanSpec:
 
 @dataclass(frozen=True)
 class HybridFilterSpec:
-    """Condition one switching Gaussian transition on the applied selector.
+    """Condition a switching Gaussian transition on the applied command.
+
+    A matrix_cat between the command and selector resamples a local mode on
+    each application. Only the projected Gaussian crosses the boundary.
 
     The primary observation and any additional named sensors are Gaussian DATA.
     """
@@ -179,6 +182,15 @@ def _same_equality_class(t: Template, left: str, right: str) -> bool:
                 seen.add(neighbor)
                 pending.append(neighbor)
     return False
+
+
+def _drives_selector(t, command, selector):
+    """A known command either sets the selector or specifies its distribution."""
+    return _same_equality_class(t, command, selector) or any(
+        f.type == "matrix_cat" and _same_equality_class(t, command, f.edges.get("in"))
+        and _same_equality_class(t, selector, f.edges.get("out"))
+        for f in t.factors.values()
+    )
 
 
 def range_ports(t: Template) -> frozenset[str]:
@@ -305,8 +317,8 @@ def validate_window(t: Template, spec) -> list[str]:
             selectors = [f.edges["selector"] for f in t.factors.values()
                          if f.type == "gaussian_mixture_linear" and "selector" in f.edges]
             if (getattr(edge, "dim", None) != 0 or edge.cardinality != len(spec.commands)
-                    or not any(_same_equality_class(t, spec.action, slot) for slot in selectors)):
-                errors.append("hybrid plan action must be a categorical mixture selector matching the commands")
+                    or not any(_drives_selector(t, spec.action, slot) for slot in selectors)):
+                errors.append("hybrid plan action must drive a categorical mixture selector matching the commands")
         if not isinstance(spec.preview_ports, tuple) or (spec.preview_ports and not names(spec.preview_ports)):
             return ["Gaussian agent requires distinct named preview ports"]
         ports = set(spec.preview_ports)
@@ -374,22 +386,24 @@ def validate_window(t: Template, spec) -> list[str]:
 
 
 def _selector_filter_errors(t, spec, prior, transition):
+    from cffg.core.ir import PortRole
+
     if transition is None or transition.type != "gaussian_mixture_linear":
         return ["hybrid filter requires a declared switching Gaussian transition"]
     selector = transition.edges.get("selector")
     source = transition.edges.get("in")
     observation = t.ports.get(spec.selector_port)
-    choice = t.variables.get(selector)
-    if (observation is None or observation.variable != selector or choice is None
-            or choice.dim or choice.cardinality != len(spec.commands)
+    command = observation.variable if observation else None
+    choice = t.variables.get(command)
+    if (choice is None or observation.role != PortRole.DATA or choice.dim
+            or choice.cardinality != len(spec.commands) or not _drives_selector(t, command, selector)
             or spec.selector_port == spec.observation_port):
-        return ["hybrid filter must observe the executed selector as categorical DATA"]
+        return ["hybrid filter must observe the executed command as categorical DATA"]
     if (transition.edges.get("out") != spec.posterior or source is None
             or not _same_equality_class(t, prior.edges["out"], source)):
         return ["the commanded transition must connect the Gaussian prior to the posterior"]
-    # An unobserved categorical state requires a joint regime/state carry.
-    # This filter has exactly one switching node and one observed selector.
-    if (any(var.dim == 0 for name, var in t.variables.items() if name != selector)
+    # A local selector driven only by DATA needs no categorical carry.
+    if (any(var.dim == 0 for name, var in t.variables.items() if name not in (selector, command))
             or sum(f.type == "gaussian_mixture_linear" for f in t.factors.values()) != 1):
         return ["a hybrid filter cannot carry a hidden regime with a Gaussian marginal"]
     return []

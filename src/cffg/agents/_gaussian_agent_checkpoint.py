@@ -205,6 +205,10 @@ def _pending_dispatch(agent, meta, held):
             allowed = (*allowed, "bp")
     if selected not in allowed:
         raise ValueError("invalid pending solver for the configured planner")
+    if agent.plan.has_gfe and not held:
+        if selected != "bp":
+            raise ValueError("a substituted prediction requires message passing")
+        selected = "gfe"
     return selected, dispatch
 
 
@@ -311,6 +315,7 @@ def restore(agent, path):
     if agent._regime is not None:
         agent._regime.current = region
     agent.filter_energy = meta.get("filter_energy")
+    agent._last_plan_result = None
     agent._moments, agent._applied, agent._pending = moments, applied, pending
     agent.learnables, agent._rng = learner, rng
     agent.plan, agent._progress, agent._last_progress = plan, progress, last_progress
