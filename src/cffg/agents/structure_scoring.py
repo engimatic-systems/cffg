@@ -95,28 +95,6 @@ class CandidateScore:
     rank: int | None = None
 
 
-def _components(template):
-    """A repeat within a connected component closes a cycle, including parallel edges."""
-    parents, cyclic = {}, False
-
-    def root(key):
-        while key in parents:
-            parent = parents[key]
-            parents[key] = parents.get(parent, parent)
-            key = parents[key]
-        return key
-
-    for name, factor in template.factors.items():
-        factor_root = root(("factor", name))
-        for edge in factor.all_edges().values():
-            edge_root = root(("edge", edge))
-            if edge_root == factor_root:
-                cyclic = True
-                continue
-            parents[edge_root] = factor_root
-    return cyclic, {k: root(("factor", k)) for k in template.factors}
-
-
 def _record(artifact, index, result: RunResult):
     return EventScore(artifact, index, result.status, result.inner_status,
                       tuple(result.free_energies), result.iterations)
@@ -224,7 +202,7 @@ def compare_candidates(candidates: Sequence[Candidate], fit: Partition, heldout:
                 raise ValueError("adaptive surrogate and generalized energies are ineligible for Bethe evidence")
             row.data_domains = {p.name: flat.variables[p.variable].domain_key
                                 for p in flat.ports.values() if p.role is PortRole.DATA}
-            if _components(flat)[0]:
+            if engine._factor_components[0]:
                 row.approximation = "Loopy Bethe approximation to negative log evidence."
             row.schedule = engine.schedule.kind
             row.dtype = base.messages.dtype.name
@@ -395,7 +373,6 @@ class _Branch:
     bindings: dict
     learner: Learnables
     score: PredictionScore
-    components: dict
     cursor: TickCursor = TickCursor()
     history: str = ""
     prior: dict = field(default_factory=dict)
@@ -444,8 +421,7 @@ class _Branch:
                 owners = self.engine._observation_sources
                 seen = {f for s in clock.sources if s.name in delivery.phases.observed for f in owners[s.port]}
                 sensors = {f for s in clock.sources if s.port for f in owners[s.port]}
-                touched = {self.components[f] for f in seen}
-                excluded = sensors - seen | {f for f, k in self.components.items() if k not in touched}
+                excluded = sensors - seen | ticks.unobserved(self.engine, clock, delivery.phases)
                 learner = learner.copy()
                 learner.accumulate(self.engine, result, exclude_sources=excluded)
         # Only scheduled inputs can survive a subsequent omitted write.
@@ -524,13 +500,13 @@ def _branches(candidates, clock, colony, schedule, resume):
         learner = _learner(engine, base, candidate)
         if clock.parameters and engine.arena.clock != clock:
             raise ValueError("scheduled learning requires a declared model clock")
-        cyclic, components = _components(flat)
+        cyclic, _ = engine._factor_components
         label = _approximation(flat, engine, bindings, learner, cyclic)
         identity = _digest((structure_hash(candidate.template), array_digest(candidate.arrays),
                             array_digest(learner.state_dict()), bindings, base.messages.dtype.str,
                             {k: asdict(v) for k, v in candidate.measurements.items()}))
         score = PredictionScore(candidate.candidate_id, label)
-        branch = _Branch(engine, base, candidate, identity, bindings, learner, score, components)
+        branch = _Branch(engine, base, candidate, identity, bindings, learner, score)
         if resume is not None:
             branch.restore(clock, resume[candidate.candidate_id])
         prefix = branch.history, branch.retained, branch.cursor.tick

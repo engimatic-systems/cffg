@@ -13,6 +13,39 @@ from cffg.core.clock import ClockSpec
 from cffg.vm.runtime_types import RunStatus, TickResult, _replace
 
 
+def factor_components(endpoints):
+    """A repeat within a connected component closes a cycle, including parallel edges."""
+    parents, cyclic = {}, False
+
+    def root(key):
+        while key in parents:
+            parent = parents[key]
+            parents[key] = parents.get(parent, parent)
+            key = parents[key]
+        return key
+
+    for edge, ends in endpoints.items():
+        for name, _ in ends:
+            factor_root = root(("factor", name))
+            edge_root = root(("edge", edge))
+            if edge_root == factor_root:
+                cyclic = True
+                continue
+            parents[edge_root] = factor_root
+    return cyclic, {k: root(("factor", k)) for ends in endpoints.values() for k, _ in ends}
+
+
+def unobserved(engine, clock, phases, *, controlled=False):
+    """Keep an unrelated reading or control from charging a disconnected learner."""
+    components = engine._factor_components[1]
+    ports = {s.port for s in clock.sources if s.port and s.name in phases.observed}
+    if controlled and clock.action_port:
+        ports.add(clock.action_port)
+    live = {components[f] for port in ports
+            for f, _ in engine.arena.endpoints[engine.arena.ports[port].variable]}
+    return {f for f, key in components.items() if key not in live}
+
+
 def observation_sources(model):
     """Map DATA ports to their generating factors through equality wires."""
     from cffg.core.ir import PortRole, Template
@@ -117,7 +150,7 @@ def _excluded(engine, clock, delivery):
     seen = set().union(*(sources[s.port] for s in clock.sources if s.name in delivery.phases.observed))
     if not delivery.elapsed or delivery.cursor.execution is None:
         return eligible - seen
-    return sensors - seen
+    return sensors - seen | unobserved(engine, clock, delivery.phases, controlled=True)
 
 
 def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner, options):

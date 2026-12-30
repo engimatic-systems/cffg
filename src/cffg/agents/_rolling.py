@@ -13,7 +13,7 @@ from cffg.vm.runtime_types import FailureDiagnostic, InferenceError, RunStatus, 
 
 from cffg.core.clock import Event, Execution, TickCursor
 from cffg.core.phases import Phases
-from cffg.vm.ticks import stage_learning
+from cffg.vm.ticks import stage_learning, unobserved
 
 
 _NOT_GIVEN = object()
@@ -140,6 +140,8 @@ class RollingLifecycle:
         return self.cursor.can_renew(self._clock)
 
     def _learn(self, cursor, phases, result, *, only, excluded):
+        if self._clock and self.learnables.plans and self._clock.action_port:
+            excluded = set(excluded) | unobserved(self.filter, self._clock, phases, controlled=True)
         if self._clock and self._clock.parameters:
             self.learnables, cursor = stage_learning(
                 self.learnables, self.filter, result, cursor, phases,
