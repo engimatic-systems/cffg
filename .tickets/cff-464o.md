@@ -1,6 +1,6 @@
 ---
 id: cff-464o
-status: in_progress
+status: closed
 deps: [cff-zndo, cff-94mg, cap-ttwq, cff-sq28, cpr-k1ou]
 links: [cwp-e76h]
 created: 2026-12-15T06:04:11Z
@@ -82,3 +82,7 @@ Review check — a one-category sensor lost its observed/missing mask despite th
 **2026-12-30T13:43:52Z**
 
 A second review probe used an overridden option where the primitive had a different value. A two-rate goal reset retained physical evidence but the applied option fell back to its primitive after cursor reset. Preserve both in the existing physical receipt and cover checkpoint replay across that boundary in both dtypes.
+
+**2026-12-30T13:53:14Z**
+
+After the first review, the sensing and boundary readouts now share a signed-zero presence check for single-category DATA. The two-rate physical receipt preserves applied option and primitive across goal reset and restart. The guard also rejects boolean tick aliases. The 27 focused clock and boundary checks (including the 10,000-tick replays) and seven strict guard cases passed. Final `uv run python tools/dashboard.py --run-suite` passed with 4,230 passed, 3 skipped in 378.6 s. Full PR source delta +464 / −31 (net +433), no moves. Core totals 58,421 lines. Same execution paths and pre-code check.
