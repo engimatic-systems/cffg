@@ -177,7 +177,7 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
                 "last_episode",
             }
             or program["bindings"] != agent._feedback.identity
-            or program["base_parameters"] != agent._rolling_base_hash
+            or not _matches_base(agent, program["base_parameters"])
             or program["goals"] != sorted(agent._goals.goals)
         ):
             raise ValueError("checkpoint rolling binding or goal identity differs")
@@ -420,6 +420,16 @@ def _restore_proposal(agent, data, cursor, request):
                 raise ValueError(f"invalid proposed learned-goal precision for {name!r}")
     decision = RollingDecision(cursor.tick, action, energy, probabilities=q, held=held, planner=planner)
     return _Pending("", decision, p["feedback"], p["execution"], goals or None)
+
+
+def _matches_base(agent, saved):
+    if saved == agent._rolling_base_hash:
+        return True
+    # Early v2 programs also hashed the replaceable learned preference seeds.
+    base = agent._goals.base
+    return bool(agent.goal_priors) and saved == static_parameter_hash(
+        base, agent._goals.arrays, base.agent, goal_priors=set()
+    )
 
 
 def static_parameter_hash(
