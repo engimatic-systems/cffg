@@ -21,13 +21,9 @@ function, mirroring cffg.kernels.rules conventions:
     K^n joint (the -log Z_a on the support is exactly what makes the constrained
     BFE report -log Z of the constrained model, cff-e8zk spec note 3).
 
-alldifferent uses an exact bitmask DP over used-value subsets (a submatrix
-permanent in the sum semiring; the assignment problem in max) — O(2^K) in the
-shared cardinality K, validated K, n <= 10 at compile. Larger n is the
-permanent-approximation regime (Huang & Jebara, arXiv:0908.1769); the exact DP
-here is the anchor those approximations are measured against. Max-product on
-alldifferent is exact and convergent for max-weight bipartite matching iff the
-MAP is unique (Bayati, Shah & Sharma, IEEE-IT 54(3) 2008).
+alldifferent uses two scans per forbidden label. Only occupancy on
+columns shared across a row cut persists between updates. Cofactors
+exist even at positions with exactly zero incoming mass.
 """
 
 from __future__ import annotations
@@ -43,6 +39,7 @@ import jax.numpy as jnp
 from jax.scipy.special import logsumexp
 
 from cffg.compiler.compiled import NEG
+from cffg.vm import assignment
 from cffg.vm.runtime_types import RunStatus, State, _replace
 
 
@@ -58,42 +55,25 @@ def _norm_pad(x: jnp.ndarray, card: int, k_max: int) -> jnp.ndarray:
 
 
 def _alldiff_raw(inc: jnp.ndarray, K: int, op) -> jnp.ndarray:
-    """Raw (unnormalized) outgoing messages [n, K] for alldifferent over n edges
-    of shared cardinality K. Message to edge i at value v = op over injective
-    assignments of the OTHER n-1 edges to distinct values != v of the sum of
-    their incoming messages. Bitmask DP over used-value subsets: for target i,
-    dp[S] = op over injective assignments of edges != i using exactly value-set
-    S; msg_to_i(v) = op over S not containing v of dp[S]."""
-    n = inc.shape[0]
-    full = 1 << K
-    Sar = jnp.arange(full)
-    bit_in = jnp.stack([((Sar >> v) & 1) == 1 for v in range(K)])  # [K, full]
-    src = jnp.stack([Sar ^ (1 << v) for v in range(K)])  # [K, full]: S with v removed
-    outs = []
-    for i in range(n):
-        dp = jnp.full((full,), NEG).at[0].set(0.0)
-        for j in range(n):
-            if j == i:
-                continue
-            mj = inc[j, :K]
-            # newdp[S'] = op_v [ v in S' ] ( dp[S' \ v] + mj[v] )
-            per_v = jnp.where(bit_in, dp[src] + mj[:, None], NEG)  # [K, full]
-            dp = op(per_v, axis=0)
-        msg_v = [op(jnp.where(bit_in[v], NEG, dp), axis=0) for v in range(K)]
-        outs.append(jnp.stack(msg_v))
-    return jnp.stack(outs)  # [n, K]
+    """Raw log minors prior to normalization, including at missing arcs."""
+    return assignment.minors(inc[:, :K], maximum=op is jnp.max)
 
 
 def alldifferent_messages(inc, cards, k_max, op):
-    K = cards[0]  # shared cardinality (validated equal at compile)
-    raw = _alldiff_raw(inc, K, op)
-    return jnp.stack([_norm_pad(raw[i], K, k_max) for i in range(raw.shape[0])])
+    k = cards[0]
+    raw, _ = assignment.minors(inc[:, :k], maximum=op is jnp.max, center=True)
+    z = logsumexp(raw, axis=1, keepdims=True)
+    out = jnp.where(jnp.isneginf(raw), NEG, raw - jnp.where(jnp.isneginf(z), 0., z))
+    return jnp.pad(out, ((0, 0), (0, k_max-k)), constant_values=NEG)
 
 
 def alldifferent_energy(inc, cards):
-    K = cards[0]
-    raw = _alldiff_raw(inc, K, logsumexp)  # sum semiring for the ledger
-    return _indicator_energy(inc, raw, cards)
+    # Row gauges cancel from E[log weight] - log Z. Mask absent arcs before 0 * log 0.
+    raw, logs = assignment.minors(inc[:, :cards[0]], center=True)
+    joint = logs + raw
+    z = logsumexp(joint, axis=1, keepdims=True)
+    q = jnp.exp(joint - jnp.where(jnp.isneginf(z), 0., z))
+    return jnp.sum(q * jnp.where(jnp.isneginf(logs), 0., logs)) - z[0, 0]
 
 
 # --- exactly_k / at_most_k (binary edges) -----------------------------------

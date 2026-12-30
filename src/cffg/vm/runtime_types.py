@@ -98,13 +98,22 @@ class RunStatus(str, Enum):
     UNSUPPORTED = "unsupported"
 
 
+ASSIGNMENT_WIDTH_HINT = (
+    "exact alldifferent frontier too wide. Narrow the support or reorder the rows. "
+    "approx='bethe_permanent' is planned under cff-cupz"
+)
+
+
 class InferenceError(RuntimeError):
     """Raised when a caller requires a converged state and did not get one."""
 
     def __init__(self, result: RunResult):
+        detail = ""
+        if result.failure is not None and result.failure.reason == "assignment_width":
+            detail = f" at {result.failure.factor!r}. {ASSIGNMENT_WIDTH_HINT}"
         super().__init__(
             f"inference {result.status.value} after {result.iterations} iterations "
-            f"(residual={result.residual!r})"
+            f"(residual={result.residual!r}){detail}"
         )
         self.result = result
 

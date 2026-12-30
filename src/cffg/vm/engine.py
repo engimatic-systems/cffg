@@ -96,7 +96,7 @@ from cffg.vm.readouts.types import DirichletMarginal as DirichletMarginal  # noq
 from cffg.vm.readouts.types import EfMarginal as EfMarginal  # noqa: PLC0414
 from cffg.vm.runtime_checks import state_is_finite
 from cffg.core.clock import TickCursor
-from cffg.vm import ticks
+from cffg.vm import assignment, ticks
 from cffg.vm.runtime_types import TickResult
 from cffg.vm.runtime_types import (
     InferenceError as InferenceError,  # noqa: PLC0414
@@ -512,6 +512,8 @@ class Engine:
         if mu3_code:
             outcome = "budget exhausted" if mu3_code == 1 else "diverged"
             raise RuntimeError(f"mu3 importance update {outcome}; use Engine.run for status")
+        state = self._state_lifecycle.refresh_assignments(state)
+        assignment.check_width(self.arena, state)
         updated, inner_code = self._step_with_status(state, damp, harden)
         if inner_code:
             raise RuntimeError(
@@ -700,6 +702,8 @@ class Engine:
         return self._finalize_messages(result, zero_budget=n_iters == 0)
 
     def _prepare_message_support(self, state, n_iters):
+        if n_iters:
+            state = self._state_lifecycle.refresh_assignments(state)
         if n_iters and self.arena.semiring == "max" and self._has_zero_support(state):
             from cffg.vm.tree_map import refresh_support
 
@@ -714,6 +718,9 @@ class Engine:
         )
 
     def _finalize_messages(self, result, *, zero_budget=False):
+        result = assignment.width_failure(self.arena, result)
+        if result.status is RunStatus.UNSUPPORTED:
+            return result
         if self.arena.semiring == "max":
             from cffg.vm.tree_map import certify_result
 
@@ -785,6 +792,8 @@ class Engine:
 
     def _run_outer_batch(self, states, n_iters, *, tol, harden_last, compiled=True, compute_root_gradient=False):
         from cffg.vm.outer_batch import run_phases
+        if n_iters and self._state_lifecycle.wide_constraints:
+            states = [self._state_lifecycle.refresh_assignments(s) for s in states]
         strategy = OuterTrustRegionStrategy(
             structure=OuterStructure.from_arena(self.arena),
             hardening=tuple(self.arena.delta_slot_groups),
@@ -1051,6 +1060,7 @@ class Engine:
         )
 
     def bfe(self, state: State) -> float:
+        assignment.check_width(self.arena, state)
         return self._ledger.free_energy(
             self._prepared_state(state),
             evaluate=self._bfe,
@@ -1072,6 +1082,7 @@ class Engine:
             raise RuntimeError(str(exc)) from exc
         if self._has_zero_support(state):
             return _energy_readout.empty_support(variational=self._variational_collapse(state))
+        assignment.check_width(self.arena, state)
         total, blocks = self._breakdown_kernel(
             state.messages, state.g_eta, state.g_lam, state.g_obs, state.g_mask,
             state.ef_eta, state.ef_obs, state.ef_mask, state.params,

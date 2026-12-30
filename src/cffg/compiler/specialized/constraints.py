@@ -71,12 +71,8 @@ def resolve_constraint(
                 f"factor {fname!r}: alldifferent over {n} edges needs cardinality "
                 f"K >= {n}, got K={K} (pigeonhole: unsatisfiable)"
             )
-        if n > 10 or K > 10:
-            raise ConstraintValidationError(
-                f"factor {fname!r}: exact alldifferent DP is capped at n, K <= 10 "
-                f"(got n={n}, K={K}); larger n is the permanent-approximation regime "
-                "(Huang & Jebara, arXiv:0908.1769)"
-            )
+        # The width bound depends on the current cavities, including DATA and
+        # rebound parameters. The message and energy kernels check each use.
     elif draft.type in ("exactly_k", "at_most_k"):
         if any(c != 2 for c in cards):
             raise ConstraintValidationError(

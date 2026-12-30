@@ -20,6 +20,7 @@ class FailureReason(IntEnum):
     NONFINITE_SHARED_GOAL = 9
     FUNCTIONAL_BUDGET = 10
     FUNCTIONAL_DIVERGENCE = 11
+    ASSIGNMENT_WIDTH = 12
 
 
 class FailurePhase(IntEnum):

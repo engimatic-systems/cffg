@@ -9,6 +9,7 @@ import numpy as np
 
 from cffg.kernels import registry as kernels, runtime
 from cffg.kernels._immutable import FrozenMap
+from cffg.kernels.ef import log_support
 from cffg.vm.interval_support import IntervalSupport
 from cffg.compiler.compiled import NEG, Arena
 from cffg.kernels.changing_learning import initial_count_errors
@@ -82,12 +83,16 @@ class StateLifecycle:
     gaussian_segments: Mapping[str, range] = field(init=False, repr=False)
     gaussian_validators: Mapping[str, Callable] = field(init=False, repr=False)
 
+    wide_constraints: tuple = field(init=False, repr=False)
     parameter_rows: tuple = field(init=False, repr=False)
     changing_count_errors: tuple[tuple[str, str, str], ...] = field(init=False, repr=False)
 
     def __post_init__(self):
         a = self.arena
         object.__setattr__(self, "intervals", IntervalSupport.build(a))
+        object.__setattr__(self, "wide_constraints", tuple(
+            c for c in a.constraint_groups if c.type == "alldifferent" and c.cards[0] > 10
+        ))
         from cffg.vm.reserved_parameters import parameter_layout
         object.__setattr__(self, "parameter_rows", parameter_layout(a))
         object.__setattr__(self, "changing_count_errors", initial_count_errors(a))
@@ -165,16 +170,41 @@ class StateLifecycle:
         messages = self.uniform_messages()
         facing = {int(slot) for plan in self.arena.gfe_groups if plan.parent_card
                   for slot in (*plan.gather_z, *plan.gather_w)}
-        if facing:
-            for group in self.arena.groups:
-                if len(group.cards) != 1:
-                    continue
-                rows = np.flatnonzero(np.isin(group.scatter[:, 0], tuple(facing)))
-                if rows.size:
-                    potentials = runtime.discrete_potential(group, runtime.parameters(group, params))
-                    idx = self.arena.message_indices(group.scatter[rows, 0], group.cards[0])
-                    messages = messages.at[idx].set(potentials[rows])
+        facing.update(int(slot) for c in self.wide_constraints for slot in c.gather)
+        return self._seed_unary(messages, params, facing)
+
+    def _seed_unary(self, messages, params, facing):
+        if not facing:
+            return messages
+        for group in self.arena.groups:
+            if len(group.cards) != 1:
+                continue
+            rows = np.flatnonzero(np.isin(group.scatter[:, 0], tuple(facing)))
+            if rows.size:
+                potentials = runtime.discrete_potential(group, runtime.parameters(group, params))
+                idx = self.arena.message_indices(group.scatter[rows, 0], group.cards[0])
+                messages = messages.at[idx].set(potentials[rows])
         return messages
+
+    def refresh_assignments(self, state):
+        """A new unary face invalidates old cofactors, never commitments or DATA."""
+        if not self.wide_constraints:
+            return state
+        previous = state.messages
+        facing = {int(slot) for c in self.wide_constraints for slot in c.gather}
+        seeded = self._seed_unary(previous, state.params, facing)
+        seeded = jnp.where(state.clamp_mask, previous, seeded)
+        changed = log_support(seeded) != log_support(previous)
+        messages = previous
+        for plan in self.wide_constraints:
+            k = plan.cards[0]
+            inputs = self.arena.message_indices(plan.gather, k)
+            outputs = self.arena.message_indices(plan.scatter, k)
+            stale = jnp.any(changed[inputs])
+            messages = messages.at[inputs].set(jnp.where(stale, seeded[inputs], messages[inputs]))
+            messages = messages.at[outputs].set(jnp.where(
+                stale & ~state.clamp_mask[outputs], -jnp.log(k), messages[outputs]))
+        return _replace(state, messages=messages)
 
     def uniform_messages(self) -> jax.Array:
         rows = np.zeros(self.arena.n_message_values)

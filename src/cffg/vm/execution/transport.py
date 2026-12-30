@@ -36,6 +36,8 @@ def _disc_rows(
     exactly segmented, so an unrelated model-wide outlier cannot widen it.
     """
     width = max(cards)
+    if len(cards) > 10 and min(cards) == width:
+        return messages[arena.message_indices(slots, width)]
     blocks = []
     for role, card in enumerate(cards):
         block = messages[arena.message_indices(slots[..., role], card)]
@@ -77,6 +79,9 @@ def _set_disc_rows(
     # Compiled tight batches fire disjoint directed outputs. Reserved rows
     # can share a discard address, which precludes the uniqueness promise.
     unique = getattr(arena, "unique_message_writes", False)
+    if len(cards) > 10 and min(cards) == max(cards):
+        indices = arena.message_indices(slots, cards[0])
+        return messages.at[indices].set(rows[..., :cards[0]], unique_indices=unique)
     if len(cards) == 1:
         indices = arena.message_indices(slots[..., 0], cards[0])
         return messages.at[indices].set(rows[..., 0, :cards[0]], unique_indices=unique)
