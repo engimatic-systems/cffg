@@ -111,7 +111,7 @@ def _unusable(event):
 
 
 def _fit(engine, base, priors, partition, row, n_iters, tol):
-    learner = Learnables(engine, priors)
+    learner = Learnables(engine, priors, compiled_params=base.params)
     if learner.plans:
         for artifact, index, observations in partition.events():
             params = learner.write(engine, base.params)

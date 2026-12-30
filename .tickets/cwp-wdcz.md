@@ -1,7 +1,7 @@
 ---
 id: cwp-wdcz
 status: in_progress
-deps: [cff-mlah]
+deps: [cff-mlah, cw-pc51]
 links: [cff-m3xj]
 created: 2026-12-23T20:55:21Z
 type: feature
