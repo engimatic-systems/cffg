@@ -1,6 +1,6 @@
 ---
 id: cwp-f4cu
-status: in_progress
+status: closed
 deps: [cwp-sn63, cff-0a1g, cw-aqlj, cw-2uau, cw-9ahp, cw-2qno]
 links: [cap-a5vd]
 created: 2026-12-23T20:54:11Z
@@ -96,3 +96,7 @@ Reopened with cw-aqlj for the gain-versus-source rank corner exposed during re-r
 **2026-12-30T18:06:36Z**
 
 cw-2qno before coding — the adjacent ordinary gaussian_linear rule reproduces the gain/prior failure when a sibling in its batch is singular. Extract a shared projection kernel from cw-aqlj and remove batch-wide route selection, keeping proper covariance QR. Both new f32 and f64 tests fail before this change. This addresses the repeated rule at its two call sites.
+
+**2026-12-30T18:28:13Z**
+
+Second review repair — cw-aqlj and cw-2qno share the projected partial-input rule in kernels/gaussian_projection.py. Removed the batch determinant switch, joint-design test and ordinary pseudoinverse derivative. No files moved. Relative to wave2/13-cff-831g, src/cffg/ is +428 / −239 (net +189) and core totals 60,430 lines. After 206 targeted checks including bank products and switched control, another 184 including slow tests passed on the unified rule. Full dashboard passed twice, 4,380 passed and 3 skipped, 626s then 488s warm without changing selection. Docs, diagram, dependency and diff checks passed. Re-review before cwp-h6o0.
