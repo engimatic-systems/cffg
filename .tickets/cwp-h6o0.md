@@ -1,6 +1,6 @@
 ---
 id: cwp-h6o0
-status: in_progress
+status: closed
 deps: [cff-0a1g, cap-sflr, cw-4hyk]
 links: []
 created: 2026-12-23T20:54:11Z
@@ -68,3 +68,17 @@ Pre-code admission refinement — ObjectiveLedger.contract currently reports no 
 **2026-12-30T18:48:33Z**
 
 cw-4hyk pre-code — the named-goal path changes the active objective when a timed goal enters the horizon. Source the method from the active Engine and validate checkpoint decisions against the restored progress instead of the initial or previous layout.
+
+**2026-12-30T19:00:08Z**
+
+A Gaussian rolling window can now use a fixed substituted hybrid sensor for planning, including hidden selectors driven by the applied command. Read the signed ledger and entropy diagnostics on the last single solve. Only actual feedback updates the filter. A matched-prediction experiment reverses the chosen command at cost log(29/11), and restoring a pending timed goal now retains its active objective (cw-4hyk).
+
+Removed duplicate solver-option checks and unified Gaussian window planning on Engine admission. Reused the existing selector channel, checkpoint inventory and rolling boundary. Selection carries local entropy bounds with no certificate of a global optimum. Persistent hidden modes still require a regime declaration.
+
+Against `wave2/14-cwp-f4cu`, `src/cffg/` has +191 / −86 lines (net +105). No file moves. Core totals 60525 nonblank, non-comment Python lines excluding Studio, within the 68,000-line limit through 2B.
+
+Runtime numerical or status invariant and Learnable or checkpoint feature. Checked direct and rolling damped updates, scheduled and flooding paths, fallback consent, active-goal layouts, override, failed and partial feedback, missing readings and checkpoint reload. No new IR or host vmap. Existing JAX rules retain their batching.
+
+Validation — 112 rolling, control, hybrid ledger and public API cases including slow variants passed. All 10 sensing cases passed after the timed-goal fix, including both dtypes and the 10-step solve. `uv run python tools/dashboard.py --run-suite` passed 4,385 with 3 skipped in 485.262 seconds. Docs, hygiene, README, ticket cycles and whitespace checked.
+
+Next in the stack, cff-toie addresses a live Gaussian preference parent. This change covers fixed leaves.
