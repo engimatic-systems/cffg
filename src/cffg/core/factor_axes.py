@@ -15,6 +15,7 @@ from cffg.core.gaussian_agent import GaussianFilterSpec, GaussianPlanSpec, Hybri
 from cffg.core.ir import GAUSSIAN_INTERVAL_TYPES, AgentSpec, Template
 from cffg.core.plate_grid import PlateGrid
 from cffg.core.plates import plate_prefix, expand_plates
+from cffg.core.scoped_address import ScopedAddress
 
 
 # Ordered variable roles on each axis of a serialized blob (before compiler packing).
@@ -170,6 +171,8 @@ class FactorAxisMap:
         self.uses = defaultdict(set)
         self.links = defaultdict(set)
         self.roles = {}
+        self.readers = defaultdict(set)
+        self.fragments = {}
         self.unsupported = {}
         # Plan against the canonical wiring and owner names. Only the compact
         # source template belongs in the edited document.
@@ -177,12 +180,14 @@ class FactorAxisMap:
         self._aliases = {}
         self._link_copies(template)
         self.link_recipe_axes(recipe_axes)
-        counts = {
-            var: t.factors[prior].param_blobs["counts"]
-            for prior, tree in dirichlet_trees(t.factors)
-            if "counts" in t.factors[prior].param_blobs
-            for var, _, _ in tree
-        }
+        self.carriers = defaultdict(set)
+        counts = {}
+        for prior, tree in dirichlet_trees(t.factors):
+            blob = t.factors[prior].param_blobs.get("counts")
+            if blob is not None:
+                for var, _, _ in tree:
+                    counts[var] = blob
+                    self.carriers[blob].add(var)
         for factor in t.factors.values():
             if factor.type == "equality":
                 self.links["equality", factor.name].update(factor.edges.values())
@@ -216,6 +221,7 @@ class FactorAxisMap:
                         blocks.append(tuple(factor.edges[f"x{i}"] for i in range(len(factor.edges) - 1)))
                     else:
                         blocks.append((factor.edges[axis],))
+                self.readers[blob].add((factor.name, role))
                 self._record(blob, role, tuple(blocks))
         for owner in t.learnables.values():
             if owner.family == "dirichlet":
@@ -232,12 +238,17 @@ class FactorAxisMap:
             self.links["state", agent.prior].update(
                 (t.factors[agent.prior].edges["out"], agent.posterior))
 
-    def _link_copies(self, template, prefix="", path=()):
+    def _link_copies(self, template, prefix="", path=(), levels=()):
         """All copies of a compact variable use one coordinate convention."""
         for name, plate in template.plates.items():
             fragment = plate.fragment
             for index in PlateGrid(plate.dims):
                 copy = prefix + plate_prefix(name, index) + "/"
+                scope = (*path, name)
+                chain = (*levels, (name, index))
+                if scope not in self.fragments and fragment.factors:
+                    anchor = ScopedAddress(chain, min(fragment.factors))
+                    self.fragments[scope] = anchor, fragment
                 # Chain and single-branch Broadcast can rename an edge. Its
                 # factor role still identifies the actual edge after wiring.
                 for factor in fragment.factors.values():
@@ -246,8 +257,8 @@ class FactorAxisMap:
                         edge = wired[role]
                         if edge != copy + local:
                             self._aliases[copy + local] = edge
-                        self.links["plate", (*path, name), local].add(edge)
-                self._link_copies(fragment, copy, (*path, name))
+                        self.links["plate", scope, local].add(edge)
+                self._link_copies(fragment, copy, scope, chain)
 
     def link_recipe_axes(self, axes, prefix=""):
         for name, axis in (axes or {}).items():
@@ -282,6 +293,38 @@ class FactorAxisMap:
                 seen.add(name)
                 pending.extend(adjacent[name] - seen)
         return seen
+
+    @property
+    def flat(self):
+        """Wired occurrences in the same namespace as the resolved arrays."""
+        return self._flat
+
+    def declarations(self, names):
+        """Yield each compact declaration touched by expanded or aliased variables once."""
+        for name in sorted(names.intersection(self.template.variables)):
+            yield None, self.template.variables[name], name
+        for key, edges in self.links.items():
+            if key[0] == "plate" and len(key) == 3 and not names.isdisjoint(edges):
+                _, scope, local = key
+                anchor, fragment = self.fragments[scope]
+                yield anchor, fragment.variables[local], min(edges)
+
+    def transforms(self, names, block_map):
+        """Reconcile physical axis transforms before any tied reader changes."""
+        for factor, edges in self.unsupported.items():
+            if edges & names:
+                raise ValueError(f"unmapped factor {factor!r} touches the edited domain")
+        result = {}
+        for blob, uses in self.uses.items():
+            maps = {tuple(map(block_map, blocks)) for blocks in uses}
+            if len(maps) > 1:
+                raise ValueError(f"incompatible tied axis maps for {blob!r}")
+            if maps and any(axes := maps.pop()):
+                result[blob] = axes
+        for factor in self.unsupported:
+            if result.keys() & self._flat.factors[factor].param_blobs.values():
+                raise ValueError(f"unmapped factor {factor!r} shares an edited parameter")
+        return result
 
     def affected_learnables(self, variable):
         """Owners whose parameter axes move with this variable."""
@@ -324,9 +367,6 @@ class FactorAxisMap:
                             for i in order) or sorted(order) != list(range(size))):
             raise ValueError("expected a bijection of the variable coordinates")
         names = self.connected(variable)
-        for factor, edges in self.unsupported.items():
-            if edges & names:
-                raise ValueError(f"unmapped factor {factor!r} touches the permuted domain")
         for factor in t.factors.values():
             if factor.type == "noisy_max" and factor.edges["out"] in names:
                 raise ValueError("noisy_max output is ordinal; only its parent states can be permuted")
@@ -344,19 +384,11 @@ class FactorAxisMap:
             return tuple(result)
 
         staged = dict(arrays)
-        changed = {}
-        for blob, uses in self.uses.items():
-            maps = {tuple(map(block_order, blocks)) for blocks in uses}
-            if len(maps) > 1:
-                raise ValueError(f"incompatible tied axis maps for {blob!r}")
-            if maps and any(orders := maps.pop()):
-                if blob not in arrays:
-                    raise ValueError(f"missing parameter {blob!r} on the permuted domain")
-                changed[blob] = orders
-                staged[blob] = _take(arrays[blob], orders)
-        for factor in self.unsupported:
-            if changed.keys() & t.factors[factor].param_blobs.values():
-                raise ValueError(f"unmapped factor {factor!r} shares a permuted parameter")
+        changed = self.transforms(names, block_order)
+        for blob, orders in changed.items():
+            if blob not in arrays:
+                raise ValueError(f"missing parameter {blob!r} on the permuted domain")
+            staged[blob] = _take(arrays[blob], orders)
         agent = self._agent(names, order, staged)
         affected = names.union(alias for alias, edge in self._aliases.items() if edge in names)
         template = remap_gaussian_coordinates(replace(self.template, agent=agent), affected, order)
