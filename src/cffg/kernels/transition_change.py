@@ -8,7 +8,7 @@ import numpy as np
 from jax.scipy import special as jax_special
 from scipy import special
 
-from cffg.kernels.bmr import column_log_bf
+from cffg.kernels.bmr import _column_log_bf
 
 
 class ChangeUpdate(NamedTuple):
@@ -62,7 +62,7 @@ def _project(prior, carry, counts, allowed, h, xp, functions):
         axis=(-2, -1),
     )
     means = updated / totals[..., None]
-    log_bf = column_log_bf(carry, prior, counts, allowed, xp, functions)
+    log_bf = _column_log_bf(carry, prior, counts, allowed, xp, functions)
     log_odds = xp.log(h) - xp.log1p(-h) + log_bf
     # Separate logistic tails preserve a rare branch even when 1 - w rounds to zero.
     weights = xp.stack((functions.expit(-log_odds), functions.expit(log_odds)), axis=-1)

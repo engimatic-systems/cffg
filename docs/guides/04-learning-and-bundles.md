@@ -122,3 +122,21 @@ Each element of `prefix` or `remaining` supplies the arguments to `TickCursor.st
 including the current execution for a controlled model. Use `adapt=True` for
 post-observation learning. Inspect `row.status` and `row.approximation` before
 comparing `row.total_nll` across candidates.
+
+### Replace a prior on fixed assignments
+
+When both models share a simplex face and the same observed category assignments,
+`cffg.kernels.bmr.fixed_count_bmr(full, reduced, counts, axis=0)` gives the change
+in log evidence from replacing the full Dirichlet prior. Use `axis=1` for a table
+ordered by action, destination, origin. Pool readers of each tied parameter once.
+
+```python
+from cffg.kernels.bmr import fixed_count_bmr
+
+change = fixed_count_bmr([1, 1], [2, 1], [1, 0])
+print(change.delta_log_evidence, change.delta_nle)  # log(4/3), -log(4/3)
+```
+
+The ordered-data likelihood is $B(a+n)/B(a)$ per column. Common combinatorial
+terms cancel. For inferred assignments, Gaussian merges or edits that change
+the graph, compare future predictions with `compare_predictions` instead.
