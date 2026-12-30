@@ -8,7 +8,7 @@ import jax
 import jax.numpy as jnp
 
 from cffg.vm.execution.parameters import recurrence_parameters
-from cffg.vm.execution.composites import dirichlet_statistics
+from cffg.vm.execution.composites import dirichlet_statistics, hybrid_inputs
 from cffg.vm import csp
 from cffg.kernels import efrules, gauss, hybrid_gfe, interior_gfe, registry as kernels, mixg, observed_mixture, recurrence, switched_affine
 from cffg.vm.execution.transport import gaussian_tap_parameters as _tap_parameters
@@ -129,29 +129,22 @@ def hybrid_gfe_energy(arena, messages, g_eta, g_lam, params, report=None):
     for group in arena.hybrid_gfe_groups:
         incoming = messages[arena.message_indices(group.s_gather, group.k_sel)]
         inc_eta, inc_lam = _gauss_rows(arena, g_eta, g_lam, group.g_gather, group.dims)
-        common = (
-            params[group.name + ":W"],
-            params[group.name + ":goal_m"],
-            params[group.name + ":goal_W"],
-        )
-        if group.type == "gaussian_mixture_linear":
-            _, di = group.dims
-            values = hybrid_gfe.linear_energy(
-                incoming,
-                inc_eta[:, 1, :di],
-                inc_lam[:, 1, :di, :di],
-                params[group.name + ":A"],
-                params[group.name + ":b"],
-                *common,
-            )
+        args = hybrid_inputs(group, incoming, inc_eta, inc_lam, _parameters.hybrid_parameters(group, params))
+        linear = group.type == "gaussian_mixture_linear"
+        if report is None:
+            values = hybrid_gfe.linear_energy(*args) if linear else hybrid_gfe.prior_energy(*args)
         else:
-            values = hybrid_gfe.prior_energy(
-                incoming,
-                params[group.name + ":m"],
-                *common,
-            )
-        total = total + sum_nodes(group, values, report, kind="hybrid_gfe",
-                                  direction="reported_gfe_lower_bounds_exact")
+            d = hybrid_gfe.linear_diagnostics(*args) if linear else hybrid_gfe.prior_diagnostics(*args)
+            values = d.total
+            report.add("hybrid_gfe", group.members, values, components={
+                "goal_risk": d.goal_risk,
+                "parent_negative_entropy": -d.parent_entropy,
+                "state_negative_entropy": -d.h_state,
+                "selector_negative_entropy": -d.h_regime,
+                "state_epistemic": -d.mi_state,
+                "selector_epistemic": -jnp.where(d.shared, d.mi_regime_upper, d.mi_regime_surrogate),
+            }, direction="reported_gfe_lower_bounds_exact")
+        total = total + node_total(group, values)
     return total
 
 

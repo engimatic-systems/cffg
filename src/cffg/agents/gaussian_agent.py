@@ -137,6 +137,7 @@ class _GaussianWindows(RollingAgent):
             if bundle is plan:
                 # Compilation checks the substituted role, interior state and facing goal.
                 allowed[ConstraintKind.P_SUBSTITUTION] = {"gaussian_mixture", "gaussian_mixture_linear"}
+                allowed[ConstraintKind.MEAN_FIELD] = {"gaussian_linear"}
             invalid_constraint = any(
                 c.kind not in allowed or bundle.template.factors[c.target].type not in allowed[c.kind]
                 for c in bundle.template.constraints

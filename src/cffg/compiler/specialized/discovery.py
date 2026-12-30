@@ -40,6 +40,10 @@ def _admission(t, constraints, registry):
         for c in constraints
         if c.kind is ConstraintKind.P_SUBSTITUTION
     }
+    predictions = {
+        t.factors[name].edges["out"] for name in psub
+        if name in t.factors and t.factors[name].type in ("gaussian_mixture", "gaussian_mixture_linear")
+    }
     for constraint in constraints:
         if constraint.kind is ConstraintKind.MOMENT_MATCHING:
             try:
@@ -78,7 +82,10 @@ def _admission(t, constraints, registry):
                 f"factor {f.name!r}: mean-field bead on an equality node is ill-defined "
                 "(geometric expectation of a hard constraint)"
             )
-        if f.name in mean_field and FACTOR_TYPES[f.type].family == "gaussian":
+        # Only the absorbed conditional has the predicted marginal required
+        # for this coordinate. Ordinary Gaussian factors still require BP.
+        parent_coordinate = f.type == "gaussian_linear" and f.edges["out"] in predictions
+        if f.name in mean_field and FACTOR_TYPES[f.type].family == "gaussian" and not parent_coordinate:
             problems.append(
                 f"factor {f.name!r}: mean-field bead on a Gaussian node is Gaussian VMP "
                 "(ticket cff-7c5o)"
@@ -92,7 +99,7 @@ def _admission(t, constraints, registry):
             constraint_problems(
                 f,
                 registry,
-                mean_field=f.name in mean_field,
+                mean_field=f.name in mean_field and not parent_coordinate,
                 psub=f.name in psub,
                 delegated_psub=f.name in psub
                 and f.type in {"categorical", "matrix_cat", "transition_mixture"},
@@ -288,12 +295,13 @@ def _composites(t, psub, parameters, mean_field):
             goal = t.factors[facing[0]] if len(facing) == 1 else None
             if (
                 goal is None
-                or goal.type != "gaussian"
+                or goal.type not in ("gaussian", "gaussian_linear")
+                or goal.name in psub
                 or goal.edges.get("out") != x_var
             ):
                 problems.append(
                     f"p_substitution on {fname!r}: edge {x_var!r} must face "
-                    "exactly one fixed Gaussian goal factor"
+                    "exactly one fixed Gaussian goal or gaussian_linear preference output"
                 )
                 continue
             roles = FACTOR_TYPES[f.type].edge_roles
@@ -310,7 +318,18 @@ def _composites(t, psub, parameters, mean_field):
                     )
                     continue
             k_sel = t.variables[f.edges["selector"]].cardinality
-            hybrid_gfe_buckets.setdefault((f.type, dims, k_sel), []).append(
+            preference = "fixed"
+            if goal.type == "gaussian_linear":
+                parent = goal.edges["in"]
+                if parent in f.edges.values() or goal.param_edges:
+                    problems.append(
+                        f"p_substitution on {fname!r}: conditional Gaussian preference "
+                        "requires a distinct parent and fixed coefficients"
+                    )
+                    continue
+                preference = "factorized" if goal.name in mean_field else "coupled"
+                dims += (t.variables[parent].dim,)
+            hybrid_gfe_buckets.setdefault((f.type, dims, k_sel, preference), []).append(
                 (fname, goal.name)
             )
             consumed.update((fname, goal.name))
@@ -411,9 +430,9 @@ def _composites(t, psub, parameters, mean_field):
     )
     hybrid = tuple(
         MixtureClaim(
-            kind, dims, selector, tuple(m for m, _ in pairs), tuple(g for _, g in pairs)
+            kind, dims, selector, tuple(m for m, _ in pairs), tuple(g for _, g in pairs), preference
         )
-        for (kind, dims, selector), pairs in sorted(hybrid_gfe_buckets.items())
+        for (kind, dims, selector, preference), pairs in sorted(hybrid_gfe_buckets.items())
     )
     return gfe, transition, hybrid, consumed, gfe_x_edges, tuple(problems)
 

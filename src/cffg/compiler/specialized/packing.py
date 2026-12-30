@@ -132,7 +132,7 @@ def pack_hybrid_gfe(template, draft, resolved):
     packed = _stack_mix_params(
         template,
         group.type,
-        group.dims,
+        group.dims if group.preference == "fixed" else group.dims[:-1],
         group.k_sel,
         group.members,
         sources,
@@ -143,7 +143,11 @@ def pack_hybrid_gfe(template, draft, resolved):
         group.goal_members,
         sources,
     )
-    packed.update(goal_m=goals["m"], goal_W=goals["W"])
+    if group.preference == "fixed":
+        packed["goal_m"] = goals["m"]
+    else:
+        packed.update(goal_A=goals["A"], goal_m=goals["b"])
+    packed["goal_W"] = goals["W"]
     return declared_parameters(draft.arrays, packed)
 
 

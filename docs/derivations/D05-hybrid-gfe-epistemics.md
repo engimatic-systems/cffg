@@ -4,7 +4,7 @@
 
 | Field | Summary |
 | :--- | :--- |
-| **Target Factor / Solver** | Hybrid P-substituted observation composite (`src/cffg/kernels/hybrid_gfe.py`): $f(x \mid z, s) = \mathcal{N}(x; A_s z + b_s, V_s)$ facing an absorbed Gaussian goal $\tilde{p}(x) = \mathcal{N}(g, \Gamma)$. |
+| **Target Factor / Solver** | Hybrid P-substituted observation composite (`src/cffg/kernels/hybrid_gfe.py`): $f(x \mid z, s) = \mathcal{N}(x; A_s z + b_s, V_s)$ facing a fixed Gaussian goal or the live linear preference of D05.1b. |
 | **Approximation / Exactness** | Exact conditional state information and quadratic risk. D05.2b encloses regime information for two live Gaussian modes with common covariance. Other mixtures retain the collapse bound. |
 | **Bound Direction** | The reported node GFE uses the upper information bound for the binary channel, or the Gaussian collapse entropy for the general case. Both give a lower bound at the held beliefs. |
 | **Categorical extension** | D05.1a uses exact entropy on a selected support face with `kernels/interior_gfe.py` and `tests/test_interior_gfe.py`. The Gaussian bound above applies only to the hybrid approximation. |
@@ -117,6 +117,84 @@ Convergence certifies stationarity on the selected face. No uniqueness,
 global minimum or derivative across branch switches is claimed.
 `tests/test_interior_gfe.py` checks gradients and signs independently.
 
+### D05.1b Interior predictions with a live Gaussian preference
+
+Write $y$ for the substituted output, $r$ for its predictive law, $m,P$ for
+its moments and $H_*$ for one consistent predictive entropy convention.
+A `gaussian_mixture` or `gaussian_mixture_linear` output may meet the output
+of one `gaussian_linear` preference $C(y\mid w)=N(y;Bw+b,R^{-1})$.
+Its distinct input $w$ can receive evidence from ordinary neighboring factors.
+The sensor state stays at its incoming moments in the D05 selector coordinate.
+Multiple wire uses require explicit equality nodes and their ordinary updates.
+
+| Owner | Signed local energy |
+|---|---|
+| Sensor with upstream belief $q(z,s)$ | $-H(q(z,s))+\sum_i \rho_i h_i-H_*(r)$ |
+| Conditional preference | $-E\log C-H_*(r)-H(w\mid y)$ |
+| Interior prediction edge | $+H_*(r)$ |
+| Interior parent edge | $+H(q_w)$ using the matched marginal Gaussian |
+
+The first three rows form **one** composite. The edge marginal of the
+preference is constrained to be $r$. With `MEAN_FIELD` the joint is
+$r(y)q_w(w)$, so $H(w\mid y)=H(q_w)$. Without the bead it is
+$r(y)q(w\mid y)$. The exact categorical account above has the same signs.
+Behind a categorical channel $T(w\mid u)$ with incoming law $p(u)$,
+use $e=Tp$ in D05.1a. Return $p(u)\sum_{w:e_w>0}T(w\mid u)q_w/e_w$ as
+the posterior of $u$. Compute outgoing sites by summing over the other
+inputs explicitly on excluded support. See [the sparse chain](../../tests/test_interior_gfe.py).
+
+**Square completion.** Take the incoming parent site
+$u(w)\propto\exp(h^\top w-w^\top Lw/2)$. Use
+$S=(L+B^\top RB)^{-1}$, $a=Sh$, $K=SB^\top R$. The precision of this
+conditional must be positive definite. $L$ alone can be singular, zero or
+signed. Minimizing $E[\log q-\log C-\log u]$ over the conditional gives
+$q(w\mid y)=N(a+K(y-b),S)$. Restricting to independence first replaces $y$
+by $m$ in that formula. Both give $\bar w=a+K(m-b)$.
+
+| Coordinate | Factorized | Coupled |
+|---|---|---|
+| Marginal covariance $U$ | $S$ | $S+KPK^\top$ |
+| Outgoing parent site $(\eta,\Lambda)$ | $(B^\top R(m-b),B^\top RB)$ | $(U^{-1}\bar w-h,U^{-1}-L)$ |
+| Effective curvature $J$ | $R$ | $R-RBK$ |
+| Effective tilt $t$ about $b$ | $RB\bar w$ | $K^\top h$ |
+
+In the coupled case the parent marginal may itself be a mixture. Only
+its first two moments are matched across the wire. The signed site comes
+from subtracting the cavity in natural coordinates. Its normalization in
+isolation is unnecessary. For concentrated parents direct subtraction can
+erase the site. With $I-SL=KB$ and $M=U^{-1}K$, evaluate the same quotient
+as $\eta=M(m-b-PK^\top h)$, $\Lambda=M(B-PK^\top L)$. Neighboring linear Gaussians integrate a signed
+site only when the combined conditional is proper. For a signed output site
+$(e,M)$, eliminating the output of $N(y;Ax+b,W^{-1})$ gives
+$(A^\top G(e-Mb),A^\top GMA)$ with $G=W(W+M)^{-1}$.
+
+**Directional derivative.** For coupled feedback the reduced preference
+potential is $-\log\int C(y\mid w)u(w)\,dw$. For independence hold $\bar w$
+fixed in the partial derivative. The parent derivative vanishes at its own
+stationary point. In both cases the risk contrast between components $i,j$
+entering D05.2 is
+$$
+(m_i-m_j)^\top[J((m_i+m_j)/2-b)-t]+\tfrac12\operatorname{tr}(J(P_i-P_j)).
+$$
+The factorized coordinate reads the previous prediction. The undamped
+outer residual checks joint consistency after each proposal. Globalization
+does not imply uniqueness. At exact zeros, compute the excluded selector
+contrast from the held predictive density, without dividing two zeros.
+For two live equal-covariance components integrate the log ratio under
+each excluded Gaussian using D05.2a. This is a score at the held law,
+without a differentiability claim across changes of entropy method.
+
+**Ledger.** The cavity is absent from the preference charge. Let
+$D=I-BK$ for the conditional and $D=I$ for independence. The residual
+has mean $m-b-B\bar w$ and covariance $DPD^\top+BSB^\top$.
+Use those moments in $-E\log C$ and subtract $\mathcal NH(S)$ once.
+At $B=0$ the parent terms cancel on an ordinary edge. This proves terminal
+parity separately under each $H_*$, including the two rankings in D05.2b.
+For $m=.5,P=1.75,B=R=L=1,b=h=0$, both means are $.25$ and the variances
+are $.5$ and $.9375$. [Independent optimization and quadrature](../../tests/test_gaussian_preference.py)
+check both actions and the signed decomposition. Bounds apply to held
+sensor moments. They do not bound the error from projecting the parent.
+
 ### D05.2 Mixture-Entropy Sandwich and Regime-Simplex Stationarity
 
 **Proposition 3 (Entropy Sandwich and Optimistic Collapse Surrogate).** Let $\bar{\bar{x}} = \sum_s \rho_s \bar{x}_s$ and $\bar{P} = \sum_s \rho_s [P_s + (\bar{x}_s - \bar{\bar{x}})(\bar{x}_s - \bar{\bar{x}})^\top]$ be the moment-matched predictive collapse, and define $\hat{H} := \mathcal{N}H(\bar{P})$. Then $H[q_w]$ is sandwiched between closed-form bounds:
@@ -141,7 +219,7 @@ $$\frac{\partial \hat{H}}{\partial \rho_s} = \frac{1}{2}\mathrm{tr}\!\Big(\bar{P
 
 - **Outgoing selector message:** $\mu_{\to\mathrm{sel}}(s) = r_s(\bar{\rho})$ (dropping own incoming $\mu_e$).
 - **Node GFE ledger:** $\hat{G}(\bar{\rho})$ evaluated directly from Proposition 1 with $\hat{H}$ (never the stationary Lagrangian value, which includes $-\bar{\rho}^\top \mu_e$).
-- **Exterior vs. interior $x$-edge:** In the exterior absorbed-goal composite, $x$ terminates at $\tilde{p}(x)$; an interior variant facing downstream $\mu_{\mathrm{down}}$ would send the collapsed Gaussian cavity $\mathrm{collapse}(q_w) \oslash \mu_{\mathrm{down}}$ in information form.
+- **Absorbed prediction:** The output slot holds the matched marginal. D05.1b sends the extrinsic site at the live parent and absorbs the output correction exactly once.
 
 ### D05.2a Integrating a logistic Gaussian
 

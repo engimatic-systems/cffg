@@ -1,7 +1,7 @@
 ---
 id: cff-toie
-status: open
-deps: [cff-czln, cff-94mg, ct1r-ul0i, cwp-tw3w]
+status: in_progress
+deps: [cff-czln, cff-94mg, ct1r-ul0i, cwp-tw3w, cw-wzlp]
 links: [cdr-d5zu, cwp-dd3u]
 created: 2026-12-14T21:52:30Z
 type: feature
@@ -58,3 +58,16 @@ ordinary conditioning on a sensor.
   shared context).
 - New factor or rule family (`AGENTS.md` standing surfaces; `current/legacy`
   schema change N/A; rebuild existing bundles).
+
+## Notes
+
+**2026-12-30T19:02:01Z**
+
+Pre-code design check — New factor or rule family. Extend the existing HybridGfePlan to absorb a gaussian_linear preference with a distinct live parent, using the declared MEAN_FIELD or the conditional Gibbs factorization. No new DSL, parameter arena, serialized state or solver. Use the existing predictive slot for the mean-field coordinate and the globalized outer residual for consistency. Reuse the active-support selector, D05 shared-covariance and collapsed entropy paths. Unify duplicate ledger and diagnostic dispatch. Preserve the explicit matrix_cat support contract and prove the interior cancellation there too. Check compiler ownership, packing, runtime transport and failures, ledger, overlay, schedules, lifecycle, estimator and readouts. Recompile existing serialized templates.
+Verify signed FE and derivatives against independent elimination and optimization, factorization rejection, sparse/excluded supports, zero or signed cavities, rank loss, improper combined integrals, f32/f64, unequal dimensions and 10x scale. Exercise host/JIT, flood/scheduled, single/vmap and permuted compiled Colony execution. No automatic fallback. Current/legacy schema N/A.
+
+**2026-12-30T19:02:01Z**
+
+Side probes — (1) What cancels? With C=N(y|Bw+b,R^-1) and incoming w=(h,L), complete the square with S=(L+B'RB)^-1, K=SB'R. Under MEAN_FIELD the parent is Gaussian with mean Sh+K(m-b), covariance S. Coupled q(w|y) has the same marginal mean and covariance S+KPK'. Return moment information minus the incoming cavity. The absorbed cost charges -E log C-H(w|y), or -E log C-H(w), plus the sensor. Do not include cavity energy or another y entropy. Scalar .5/1.75 predicts .25 with variances .5 vs .9375. D05, kernels/{gauss,interior_gfe,hybrid_gfe}. High confidence by elimination.
+(2) Which sites change? Exempt only the actual conditional goal in both Discovery checks. Gather w, keep y excluded, disambiguate schedule keys, slice packed sensor dims, expose goal input in viz. Share selector cost in the binary contrast and general solver, VM readout and signed ledger. Explicit compiled_trust_region can batch compatible charts, default Colony execution belongs to cff-6lri. compiler/specialized, vm/{schedule,ledger_terms,outer_batch}, agents/colony. High confidence by inspection.
+(3) Signed stability? Whiten B into F, D=I-FK (whitened K). Effective curvature D'D+K'LK can be signed. Score contrasts centered and compute the residual covariance before tracing. Require combined SPD, never individual cavity SPD. At L=-.5,h=0,B=Q=1,b=0 the coupled w moments are (1,9), preference net 1.5-log(2)/2. kernels/{gauss,efrules}. High confidence by square completion.

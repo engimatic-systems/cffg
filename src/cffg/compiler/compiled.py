@@ -300,9 +300,9 @@ class HybridGfePlan(ImmutableRecord):
     """A D5 P-substituted Gaussian-mixture node and absorbed Gaussian goal.
 
     The hybrid factor retains its selector and Gaussian state slots, while
-    the substituted ``out`` edge stores the collapsed predictive only. The
-    facing Gaussian prior contributes goal parameters but no ordinary BP
-    message or separate ledger term.
+    the substituted ``out`` edge stores the collapsed predictive only. A
+    conditional preference appends its parent to the Gaussian roles. Its
+    input still belongs to the ordinary edge ledger.
     """
 
     name: str
@@ -315,6 +315,7 @@ class HybridGfePlan(ImmutableRecord):
     g_scatter: FrozenArray
     s_gather: FrozenArray
     s_scatter: FrozenArray
+    preference: str = "fixed"
 
 
 PARAMETER_TRANSFORMS = frozenset(

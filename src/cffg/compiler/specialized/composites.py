@@ -322,17 +322,11 @@ def lower_transition_gfe(claims: SpecializedClaims) -> tuple[PlanDraft[GfeTmPlan
 def lower_hybrid_gfe(claims: SpecializedClaims) -> tuple[PlanDraft[HybridGfePlan], ...]:
     t = claims.topology
     slot_of, opposite = t.slot_of, t.opposite
-    hybrid_gfe_buckets = {
-        (claim.type, claim.dims, claim.selector_cardinality): tuple(
-            zip(claim.members, claim.goals, strict=True)
-        )
-        for claim in claims.hybrid_gfe
-    }
     requirements = []
     hybrid_gfe_groups: list[HybridGfePlan] = []
-    for (mtype, dims, k_sel), pairs in sorted(hybrid_gfe_buckets.items()):
-        members = [member for member, _ in pairs]
-        goals = [goal for _, goal in pairs]
+    for claim in claims.hybrid_gfe:
+        mtype, dims, k_sel = claim.type, claim.dims, claim.selector_cardinality
+        members, goals = claim.members, claim.goals
         gauss_roles = tuple(
             role for role in FACTOR_TYPES[mtype].edge_roles if role != "selector"
         )
@@ -353,6 +347,15 @@ def lower_hybrid_gfe(claims: SpecializedClaims) -> tuple[PlanDraft[HybridGfePlan
             [slot_of[(member, "selector")] for member in members],
             dtype=np.int64,
         )
+        goal_type = "gaussian"
+        if claim.preference != "fixed":
+            goal_type = "gaussian_linear"
+            gname += ":" + claim.preference
+            g_gather = np.column_stack((g_gather, [opposite[goal, "in"] for goal in goals]))
+            g_scatter = np.column_stack((g_scatter, [slot_of[goal, "in"] for goal in goals]))
+            if claim.preference == "factorized":
+                # Read the previous prediction for the mean-field coordinate.
+                g_gather[:, 0] = g_scatter[:, 0]
         hybrid_gfe_groups.append(
             HybridGfePlan(
                 gname,
@@ -365,9 +368,12 @@ def lower_hybrid_gfe(claims: SpecializedClaims) -> tuple[PlanDraft[HybridGfePlan
                 g_scatter,
                 s_gather,
                 s_scatter,
+                claim.preference,
             )
         )
         keys = ("m", "W") if mtype == "gaussian_mixture" else ("A", "b", "W")
+        if claim.preference != "fixed":
+            keys += ("goal_A",)
         requirements.append(
             array_requirement(
                 claims,
@@ -375,7 +381,7 @@ def lower_hybrid_gfe(claims: SpecializedClaims) -> tuple[PlanDraft[HybridGfePlan
                 ArrayRecipe.HYBRID_GFE,
                 tuple(members) + tuple(goals),
                 tuple(f"{gname}:{key}" for key in (*keys, "goal_m", "goal_W")),
-                auxiliary_kernels={"goal": claims.registry.bindings.get("gaussian")},
+                auxiliary_kernels={"goal": claims.registry.bindings.get(goal_type)},
             )
         )
 
