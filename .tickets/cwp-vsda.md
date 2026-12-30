@@ -1,6 +1,6 @@
 ---
 id: cwp-vsda
-status: in_progress
+status: closed
 deps: [cap-d9ci, cff-831g, cwp-h6o0, cwp-rvqi, cwp-f4cu, cwp-4tox, cw-ao0e]
 links: []
 created: 2026-12-24T18:47:21Z
@@ -69,3 +69,21 @@ The optional PlanOptions binding gives the named gate one DATA table. The agent 
 **2026-12-30T21:53:22Z**
 
 Projected measurement audit — the boundary aggregates each signed conditional owner weighted by q(j,i), then reports regime_kl once against the entering mass × transition. Separate command terms use the conditional planning ledger. The 4, 8, 16 path reference matches through two ticks, then distinguishes a 4.16e-5 projected loss gap at three. A test-only archive with the two serialized windows and inputs reproduces every proposal, revision, receipt and published owner without a simulator. Stale packets are rejected atomically. The 24-tick on-time negative cue reversed the fast control while retaining the slow target until renewal. A one-rate version switched immediately. The same cue with shared gains taught the plant, left transition credit at zero and changed the renewal relative to a frozen plant. The opposite cue kept the choice. Four explicit slow comparisons passed. The 100-hold stress exposed cw-ao0e, now fixed at unchanged tolerance.
+
+**2026-12-30T21:53:33Z**
+
+Can the receipt identity and delayed credit coexist with a nonzero change hazard? Yes. Both cues score the published transition forecast at their respective state beliefs. Their event counts fold into the pending bank in sequence with one hazard step per eligible cue. At h=1 the second reset can erase the first cue’s transition credit. Sources agents/regime_filter.py, vm/ticks.py, kernels/changing_learning.py, D03.9. High confidence by inspection.
+
+**2026-12-30T22:23:50Z**
+
+The paired Gaussian windows now select a named DATA value on renewal and replan the bounded primitive at every tick. A cue at tick eight reversed control without breaking the held option. On renewal the opposite cue kept the choice, a one-rate model revised sooner and a shared-gain model learned from the override without transition credit. The conditional measurement ledger includes the pair KL. Joint Dirichlet and MNIW statistics publish on their own deadlines.
+
+One PlanOptions binding connects the existing planning DATA path to TerminationGate. OptionTable enumerates offers on the common solver. The existing cursor, receipt and checkpoint own application and restart. Both learning paths now share vm.ticks.publish_learning. The switched model, dense elimination, long tape, zipped input replay and control comparisons live only in tests. The stress case exposed cw-ao0e, corrected in a separate commit by using resolvable curvature in the common trust step without changing the stopping rule.
+
+Against `wave2/17-cwp-rvqi`, `src/cffg/` has +253 / −44 lines (net +209). No file moves. Core totals 60801 nonblank, non-comment Python lines excluding Studio, within the 68,000-line limit through 2B.
+
+Runtime numerical or status invariant and Learnable or checkpoint feature. Host selection uses JIT conditional solves. The scheduled and flood reference windows and mapped and single trust checks include zero support, both precisions and 100× padding. v8 records option selection and scores, while existing plans retain their historical formats. Filter receipts distinguish exact conditional terms and the projected mixture from an unmerged history. Planning GFE has no general evidence bound.
+
+Validation — uv run pytest on outer, mixed and adaptive tests (78 passed), option, regime, switched-affine and shared-context files (46 passed), and explicit slow runs of tests/test_switched_options.py for float64 restart, one-rate, shared-gain and retained options (4 passed). The float32 100-hold run passed in 979s over 2,400 ticks with bounded checkpoint shape and exactly 100 earned observations. uv run python tools/dashboard.py --run-suite passed twice (4,425 passed, 3 skipped, 612s first run, 497s warm). Documentation, hygiene and tk dependency checks passed.
+
+End of 2B. Dynamic delayed packets are refused atomically. The separate Wave 2D replay track stays parked. Model qualification only, with no scored tool comparison or downstream changes. Request zipper review for #403 through this PR before branching into 2C.
