@@ -508,3 +508,49 @@ def test_forward_free_coordinate_mapped_alongside_a_proper_parent(dtype):
         expected = 1 / (1 / 4.083748 + 1.0018137**2)
         np.testing.assert_allclose(p[3], expected, rtol=64 * np.finfo(dtype).eps)
         assert np.isnan(h[-1]).all() and np.isnan(p[-1]).all()
+
+
+@pytest.mark.parametrize("dtype", [jnp.float32, jnp.float64])
+def test_forward_rotated_incoming_rank_one_and_nullspace_tilt(dtype):
+    # Rotating both this input and the map cannot change the output.
+    angles = jnp.asarray(np.deg2rad(np.arange(0, 180, 3)), dtype)
+    noise = jnp.array([[4.083748]], dtype)
+    gain = jnp.array([[.3657404, 1.0018137]], dtype)
+
+    def rotate(angle):
+        source = jnp.array([-jnp.sin(angle), jnp.cos(angle)])
+        free = jnp.array([jnp.cos(angle), jnp.sin(angle)])
+        matrix = gain @ jnp.stack((free, source))
+        prior = jnp.outer(source, source)
+        ordinary = message("forward", jnp.zeros(2, dtype), prior, matrix, noise)
+        tilted = forward_component(free, prior, matrix, jnp.zeros(1, dtype), noise)
+        # Mapping only the informed coordinate leaves a proper image.
+        supported = forward_component(2 * source, prior, source[None, :],
+                                      jnp.zeros(1, dtype), noise)
+        return ordinary, tilted, supported
+
+    (eta, precision), tilted, supported = jax.jit(jax.vmap(rotate))(angles)
+    np.testing.assert_array_equal(eta, 0.)
+    np.testing.assert_array_equal(precision, 0.)
+    assert tilted.valid.all() and not tilted.normalizable.any()
+    np.testing.assert_array_equal(tilted.precision, 0.)
+    tol = 128 * np.finfo(dtype).eps
+    np.testing.assert_allclose(tilted.eta, 1 / .3657404, rtol=tol)
+    assert supported.valid.all() and supported.normalizable.all()
+    expected = 1 / (1 + 1 / 4.083748)
+    np.testing.assert_allclose(supported.precision, expected, rtol=tol)
+    np.testing.assert_allclose(supported.eta, 2 * expected, rtol=tol)
+
+
+def test_singular_projection_derivative_and_invisible_tilt():
+    h, p = jnp.array([0., 2.]), jnp.diag(jnp.array([0., 1.]))
+    w = jnp.array([[2.]])
+
+    def image(a):
+        return forward_component(h, p, jnp.array([[0., a]]), jnp.zeros(1), w).eta[0]
+
+    # The first coordinate integrates to a common scale only without a tilt.
+    expected = lambda a: 2 * a / (.5 + a**2)
+    np.testing.assert_allclose(jax.grad(image)(1.5), jax.grad(expected)(1.5), atol=1e-10)
+    tilted = forward_component(h.at[0].set(1.), p, jnp.array([[0., 1.]]), jnp.zeros(1), w)
+    assert not tilted.valid

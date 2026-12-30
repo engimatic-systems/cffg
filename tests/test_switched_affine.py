@@ -67,6 +67,75 @@ def _parents(gains=(1., -1.), masses=(.8, .2), measured=None, dim=1):
     return t, a
 
 
+@pytest.mark.parametrize("x64,schedule", [(False, "flood"), (True, "auto")])
+def test_staggered_input_information_reaches_the_same_controllable_state(x64, schedule):
+    from cffg.core import Template, VariableSpec
+
+    # The two observations of x are one hop apart. During flooding the
+    # second coordinate carries information while the first is still free.
+    t, arrays = Template("asynchronous"), {}
+    for name in ("x", "left", "right", "u", "next", "v", "z", "relay"):
+        t.variables[name] = VariableSpec(name, dim=2 if name in ("x", "left", "right") else 1)
+    t.variables["s"] = VariableSpec("s", 2)
+    factor(t, arrays, "tie", "equality", {"a": "x", "b": "left", "c": "right"})
+    for key, source, out, matrix in (("a", "left", "z", [1., 0.]), ("b", "right", "v", [0., 1.]),
+                                     ("delay", "z", "relay", [1.])):
+        factor(t, arrays, key, "gaussian_linear", {"in": source, "out": out},
+               matrix=[matrix], offset=[0.], cov=[[.5]])
+    for edge, m, var in (("v", 0., .5), ("relay", 0., .5), ("u", 0., 1.), ("next", 1., .5)):
+        factor(t, arrays, f"p_{edge}", "gaussian", {"out": edge}, mean=[m], cov=[[var]])
+    factor(t, arrays, "mode", "categorical", {"out": "s"}, statistic=[.6, .4])
+    row = [.3657404, 1.0018137]
+    factor(t, arrays, "step", "gaussian_switched_affine",
+           {"out": "next", "x0": "x", "x1": "u", "selector": "s"},
+           matrix=[[[*row, b]] for b in (1., -1.)], offset=[[0.], [0.]],
+           cov=[[[1. / 4.083748]]] * 2)
+    with jax.enable_x64(x64):
+        engine = Engine.from_template(t, arrays=arrays, schedule=schedule)
+        result = engine.run(engine.init_state(), 50, tol=1e-9 if x64 else 1e-4)
+        state = result.require_converged()
+        # The backward mixture on u has mean .2 and adds .96 of spread
+        # between the two possible signs. Then apply the unit prior.
+        variance = 1.5 * row[0]**2 + row[1]**2 + 1 / 4.083748 + .5 + .96
+        mean, cov = engine.gaussian_marginal(state, "u")
+        tol = 2e-8 if x64 else 2e-4
+        np.testing.assert_allclose(mean, .2 / (1 + variance), atol=tol)
+        np.testing.assert_allclose(cov, variance / (1 + variance), atol=tol)
+
+
+@pytest.mark.parametrize("x64,schedule", [(False, "flood"), (True, "auto")])
+def test_full_rank_free_parent_starts_flat_then_recovers(x64, schedule):
+    with jax.enable_x64(x64):
+        t, a = _parents(dim=2, gains=(1., 1.))
+        matrix = np.array([[.25, 0.], [.75, 1.]])
+        a["step/matrix"][:, :, :2] = matrix
+        engine = Engine.from_template(t, arrays=a, schedule=schedule)
+        result = engine.run(engine.init_state(), 30, tol=1e-8 if x64 else 1e-5)
+        state = result.require_converged()
+        # The first flood sweep has no x prior. After it arrives, x and
+        # both noises give a proper channel from u to the goal.
+        weight = np.linalg.inv(matrix @ matrix.T + .75 * np.eye(2))[0, 0]
+        m, c = engine.gaussian_marginal(state, "u")
+        tol = 2e-8 if x64 else 2e-4
+        np.testing.assert_allclose(m, weight / (1 + weight), atol=tol)
+        np.testing.assert_allclose(c, 1 / (1 + weight), atol=tol)
+        assert np.isfinite(engine.bfe(state))
+
+
+def test_free_parent_distinguishes_zero_full_partial_and_invalid_images():
+    a = jnp.array([[[0., 0.], [0., 0.]], [[1., 2.], [3., 4.]],
+                   [[1., 2.], [2., 4.]], [[jnp.nan, 0.], [0., 1.]]], jnp.float32)
+    offset = jnp.ones((4, 2), a.dtype)
+    w = jnp.broadcast_to(4 * jnp.eye(2, dtype=a.dtype), (4, 2, 2))
+    h, p = jnp.zeros(2, a.dtype), jnp.zeros((2, 2), a.dtype)
+    b, prec, proper, constant, valid = jax.jit(switched_affine._reduce)(h, p, a, offset, w)
+    np.testing.assert_array_equal(proper[:3], [True, False, False])
+    np.testing.assert_array_equal(constant[:3], [False, True, False])
+    np.testing.assert_array_equal(valid, [True, True, True, False])
+    np.testing.assert_array_equal(b[0], offset[0])
+    np.testing.assert_array_equal(prec[0], w[0])
+
+
 def test_backward_scan_preserves_vacuity_until_an_output_is_present():
     from cffg.vm.mixture_rank import BackwardStatus, backward_statuses
 

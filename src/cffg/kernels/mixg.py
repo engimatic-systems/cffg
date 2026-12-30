@@ -341,16 +341,9 @@ def mixlin_forward(eta_i, lam_i, log_mu_e, a, b, w):
 
     def one(ei, li, le, A, bb, W):
         support, (A, bb, W) = _active_components(le, A, bb, W)
-        # A free input coordinate mapped into the output makes its image
-        # unbounded. Certify this before subtracting a rounded Schur complement.
-        free = (ei == 0.) & (li == 0.).all(0) & (li == 0.).all(1)
-        unbounded = ((A != 0.) & free).any(axis=(-1, -2))
-        # Discarded rows still undergo finite, covariance and cavity checks.
-        safe = jnp.where(unbounded[:, None, None] & jnp.isfinite(A), 0., A)
         components = jax.vmap(forward_component, in_axes=(None, None, 0, 0, 0))(
-            ei, li, safe, bb, W,
+            ei, li, A, bb, W,
         )
-        components = components._replace(normalizable=components.normalizable & ~unbounded)
         collapsed = _collapse(le, components.eta, components.precision, support=support)
         return _component_message(components, collapsed)
 

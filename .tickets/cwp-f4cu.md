@@ -1,7 +1,7 @@
 ---
 id: cwp-f4cu
-status: closed
-deps: [cwp-sn63, cff-0a1g, cw-aqlj]
+status: in_progress
+deps: [cwp-sn63, cff-0a1g, cw-aqlj, cw-2uau, cw-9ahp]
 links: [cap-a5vd]
 created: 2026-12-23T20:54:11Z
 type: feature
@@ -80,3 +80,7 @@ The separate cw-aqlj commit fixes a reproducible next-proposal failure in both f
 Validation — `uv run python tools/dashboard.py --run-suite` passed twice with 4,360 passed and 3 skipped. Initial wall time 505s, warm repeat 427s with unchanged coverage. All ten regime-learning cases passed including the 100-tick runs in f32 and f64. The broader focused selection passed 35 rolling, credit and adaptive cases, including the slow nonlinear and bounded controller tests. All 60 mixture-rank and switched-affine cases including slow sweeps passed. Docs, hygiene, readme, dependency cycle and diff checks passed.
 
 Next up is the four-PR Zipper 3 review. The filter retains one Gaussian per regime or global moments and carries no pending smoother.
+
+**2026-12-30T17:22:44Z**
+
+Review found that the shared cw-aqlj kernel still let rotated rank-one inputs and a partially informed parent diverge in float32. Reopened while that prerequisite is repaired. Transition ownership, staged updates and restart passed independent review.

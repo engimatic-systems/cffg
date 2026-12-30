@@ -115,19 +115,58 @@ def backward_evidence(precision, matrix, proper, noise_precision=None):
     return backward_projection(eta, precision, matrix, noise_precision, proper)[2]
 
 
-def forward_component(eta_i, precision_i, matrix, offset, noise_precision):
-    """Forward Schur rank remains authoritative after matrix reconstruction."""
-    proper_input = gauss._pd_ok(precision_i)
-    weighted = noise_precision @ matrix
-    system = matrix.T @ weighted + precision_i
-    inverse = gauss._psd_pinv(jnp.where(proper_input, _distinct_diagonal(system), system))
-    projection = _schur_projection(
-        noise_precision - weighted @ inverse @ weighted.T, noise_precision, proper_input,
-    )
-    eta_schur = projection.matrix @ offset + weighted @ (inverse @ eta_i)
+@jax.custom_jvp
+def _partial_forward(eta, precision, matrix, offset, noise):
+    """Eliminate an improper source in whitened coordinates without subtraction."""
+    channel, target, flat, rank, valid = _source_channels(eta, precision, False)
+    root = jnp.linalg.cholesky(noise).T
+    model = root @ matrix
+    left, right, null, reciprocal, norms = gauss._eliminate_input(model, channel)
+    # The extra rank beyond the source likelihood counts output directions
+    # reached by its null space. A full-row image is exactly unbounded.
+    d = len(offset)
+    lost = (reciprocal > 0).sum() - rank
+    residual = jnp.where((null & (lost < d))[:, None], left[:d].T @ root, 0.)
+    out_precision = residual.T @ residual
+    linear = residual.T @ (residual @ offset - left[d:].T @ target)
 
-    covariance_i = gauss._pd_inverse(precision_i)
-    mean_i = gauss._pd_solve(precision_i, eta_i)
+    # A tilt along a free direction can survive even a zero output precision.
+    # Solve the transposed least squares problem in the same input units.
+    natural = eta / norms
+    coordinates = right @ natural
+    tilt = (root.T @ left[:d, :len(eta)]) @ (reciprocal * coordinates)
+    tilted = (flat != 0).any()
+    linear = jnp.where(tilted, out_precision @ offset + tilt, linear)
+    # An unbounded tilt invisible to the model has no finite integral.
+    error = 16 * len(eta) * jnp.finfo(eta.dtype).eps * (abs(right) @ abs(natural))
+    visible = ((reciprocal > 0) | (abs(coordinates) <= error)).all()
+    valid &= (lost >= 0) & (lost <= d) & (~tilted | visible) & jnp.isfinite(norms).all()
+    return GaussianComponent(linear, out_precision, lost == 0, valid)
+
+
+@_partial_forward.defjvp
+def _partial_forward_jvp(primals, tangents):
+    # The null-space basis is not unique. Use the fixed-rank integral derivative.
+    result = _partial_forward(*primals)
+
+    def canonical(*args):
+        return GaussianComponent(*gauss._canonical_forward(*args), result.normalizable, result.valid)
+
+    return result, jax.jvp(canonical, primals, tangents)[1]
+
+
+def forward_component(eta_i, precision_i, matrix, offset, noise_precision):
+    """Forward image rank remains authoritative after matrix reconstruction."""
+    proper_input = gauss._resolved_precision(precision_i)
+    identity = jnp.eye(len(eta_i), dtype=eta_i.dtype)
+    partial = _partial_forward(
+        jnp.where(proper_input, 0., eta_i), jnp.where(proper_input, identity, precision_i),
+        jnp.where(proper_input, 0., matrix), jnp.where(proper_input, 0., offset),
+        jnp.where(proper_input, jnp.eye(len(offset), dtype=eta_i.dtype), noise_precision),
+    )
+    source = jnp.where(proper_input, precision_i, identity)
+    covariance_i = gauss._pd_inverse(source)
+    mean_i = gauss._pd_solve(source, eta_i)
     covariance_noise = gauss._pd_inverse(noise_precision)
     covariance = covariance_noise + matrix @ covariance_i @ matrix.T
     precision = gauss._pd_inverse(covariance)
@@ -136,15 +175,15 @@ def forward_component(eta_i, precision_i, matrix, offset, noise_precision):
         gauss._pd_ok(covariance_i) & gauss._pd_ok(covariance_noise)
         & gauss._pd_ok(covariance) & gauss._pd_ok(precision)
     )
-    normalizable = proper_input | projection.full_rank
-    precision = jnp.where(proper_input, precision, projection.matrix)
-    eta = jnp.where(proper_input, eta, eta_schur)
+    normalizable = proper_input | partial.normalizable
+    precision = jnp.where(proper_input, precision, partial.precision)
+    eta = jnp.where(proper_input, eta, partial.eta)
     valid = (
         gauss._pd_ok(noise_precision) & gauss._psd_ok(precision_i)
         & jnp.all(jnp.isfinite(matrix)) & jnp.all(jnp.isfinite(offset))
         & jnp.all(jnp.isfinite(eta_i)) & jnp.all(jnp.isfinite(eta))
         & jnp.all(jnp.isfinite(precision))
-        & jnp.where(proper_input, covariance_valid, projection.valid)
+        & jnp.where(proper_input, covariance_valid, partial.valid)
         & jnp.where(normalizable, gauss._pd_ok(precision), True)
     )
     return GaussianComponent(eta, precision, normalizable, valid)

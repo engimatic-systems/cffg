@@ -51,7 +51,28 @@ from the larger of the linear prediction and offset before adding the smaller te
 
 $$\bar{m} = \sum_s w_s m_s, \qquad \bar{C} = \sum_s w_s\big(C_s + m_s m_s^\top\big) - \bar{m}\bar{m}^\top, \qquad \mu_{\to\mathrm{out}} = \big(\bar{C}^{-1}\bar{m},\; \bar{C}^{-1}\big)$$
 
-*Rank guard:* Every supported component must be normalizable on $\mathbb{R}^{d_y}$ (otherwise emit vacuous). When $\Lambda_i \succ 0$, compute $C_s = V_s + A_s \Lambda_i^{-1} A_s^\top$ directly; when $\Lambda_i$ is singular, full output rank is certified by the Schur projection's retained eigenvalues rather than positivity of a rounded matrix product.
+*Rank guard:* Every supported component must be normalizable on
+$\mathbb R^{d_y}$ for a Gaussian mixture collapse. Otherwise emit a
+vacuous forward message. With proper input compute
+$C_s=V_s+A_s\Lambda_i^{-1}A_s^\top$ directly.
+
+For a singular input write $\Lambda_i=B^\top B$, $\eta_i=B^\top t+f$,
+where $f$ carries any remaining linear tilt. Choose $L^\top L=W_s$.
+Define $J=[L A_s; B]$ and $Y=[L;0]$ by vertical stacking.
+Let $N$ have orthonormal columns spanning the left null space of $J$.
+Eliminating the input leaves the residual
+$N^\top(Y(y-b_s)+[0;t])$. Its precision is $(N^\top Y)^\top(N^\top Y)$.
+The number of missing output directions is
+$\operatorname{rank}(J)-\operatorname{rank}(B)$, the dimension of the
+image of $\ker B$ under $A_s$. Determine both ranks before forming a
+Gram matrix. When all directions are missing the residual root is zero.
+
+For a nonzero tilt the linear term becomes
+$\Lambda_f b_s + Y^\top (J^+)^\top\eta_i$. A tilt along $\ker J$ has no
+finite integral. Balancing input columns before the SVD requires applying
+the same coordinate change to $\eta_i$. The fixed-rank derivative uses the
+Gaussian integral in the original coordinates, avoiding derivatives of
+arbitrary orthogonal bases.
 
 **3. Collapsed Backward Message to `in` ($x$).** Let $(\eta_b(s), \Lambda_b(s))$ be the scale-free `linear_backward` message for regime $s$. Reconstruct the omitted output-integration constant:
 
