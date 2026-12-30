@@ -198,7 +198,10 @@ use message passing with the D05 objective. A request for exact or paired
 chain evidence fails before the first proposal. The local entropy bounds
 apply at fixed predictive moments and give no global evidence bound.
 Only `RegimeSpec` carries dependence on a persistent hidden mode. A
-command-conditioned local mode leaves a projected Gaussian after filtering.
+[command-conditioned local mode](../derivations/D05-hybrid-gfe-epistemics.md#d052c-commanded-sensing-through-a-hidden-mode)
+leaves a projected Gaussian after filtering. A timed preference can change
+the objective when it enters or leaves the horizon. Restore derives that
+objective from the saved progress and selected algorithm.
 
 | Damping option | Effective planning path |
 |---|---|

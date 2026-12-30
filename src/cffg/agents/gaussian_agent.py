@@ -187,7 +187,12 @@ class _GaussianWindows(RollingAgent):
             self._plans = {}
             self.plan = self._planning_engine(self._progress)
         self._requested_planner = planner or ("auto" if self._hybrid else "bp")
-        chain = self._hybrid and not self.plan.has_interval_sites and not self.plan.has_gfe
+        self._fixed_gfe = any(c.kind is ConstraintKind.P_SUBSTITUTION for c in plan.template.constraints)
+        chain = self._hybrid and not self.plan.has_interval_sites and not self._fixed_gfe
+        if planner in ("exact", "paired") and (
+            self.plan.has_gfe or (self._bindings is not None and self._goal_program.future_gfe)
+        ):
+            raise ValueError("chain evidence is unavailable for a horizon with substitution")
         if planner is None or planner == "auto":
             planner = "auto" if chain else "bp"
         if planner not in ("auto", "bp", "paired", "exact"):
@@ -227,7 +232,7 @@ class _GaussianWindows(RollingAgent):
         if self._solver != "auto" or self._alternatives:
             identity.update(outer_solver=self._solver, fallback_solvers=self._alternatives)
             self._legacy = False
-        if self.plan.has_gfe:
+        if self._fixed_gfe:
             identity["requested_planner"] = self._requested_planner
             self._legacy = False
         if self._damp:
@@ -316,9 +321,12 @@ class _GaussianWindows(RollingAgent):
         return self._last_plan_result
 
     @property
+    @_synchronized
     def planning_dispatch(self):
-        """Any known solver restriction before a command is requested."""
-        return self._dispatch()
+        """Any known solver restriction on the upcoming horizon."""
+        if self._pending is not None:
+            return self._pending.decision.solver_dispatch
+        return self._dispatch(self._planning_engine(self._progress) if self._bindings is not None else self.plan)
 
     @property
     def planner(self):
@@ -374,16 +382,17 @@ class _GaussianWindows(RollingAgent):
             params = with_log_priors(engine, params, {spec.regime.prior: self._regime.plan_logs()})
         return engine.bind_data(_replace(state, params=params), data)
 
-    def _dispatch(self):
+    def _dispatch(self, plan=None):
+        plan = self.plan if plan is None else plan
         if self._alternatives:
-            dispatch = fallback(self.plan, self._solver, self._alternatives)
+            dispatch = fallback(plan, self._solver, self._alternatives)
             if dispatch is not None:
                 return dispatch
-        if self.plan.has_gfe:
-            return SolverDispatch(self._requested_planner, "bp", self.plan.objective_contract["stationarity"],
+        if plan.has_gfe:
+            return SolverDispatch(self._requested_planner, "bp", plan.objective_contract["stationarity"],
                                   "substituted prediction has local entropy bounds only")
         if self._regime is not None and self._regime.switched:
-            method = "Gaussian interval EP" if self.plan.has_interval_sites else "conditional BP"
+            method = "Gaussian interval EP" if plan.has_interval_sites else "conditional BP"
             return SolverDispatch("bp", "bp", method, "score live regimes before mixing command means")
         return None
 
@@ -437,7 +446,8 @@ class _GaussianWindows(RollingAgent):
         except ValueError as exc:
             raise failure(RunStatus.DIVERGED, "invalid_action_readout", plan.mode, sweeps) from exc
         return RollingDecision(self.tick, command, float(plan.free_energy),
-                                probabilities=q, planner=plan.mode, solver_dispatch=plan.solver_dispatch)
+                                probabilities=q, planner="gfe" if plan.objective == "gfe" else plan.mode,
+                                solver_dispatch=plan.solver_dispatch)
 
     def _categorical_action(self, values):
         values = np.asarray(values)
@@ -500,13 +510,13 @@ class _GaussianWindows(RollingAgent):
         return key, data
 
     def _choose(self, key, data):
+        if self._bindings is not None:
+            self.plan = self._planning_engine(self._progress)
         if not self.decision_due:
             return _Pending(key, RollingDecision(
                 self.tick, _copy(self._applied), None, held=True, planner=self.planner,
                 approximation=self.approximation, solver_dispatch=self._dispatch(),
             ))
-        if self._bindings is not None:
-            self.plan = self._planning_engine(self._progress)
         try:
             decision = self._new_decision(data)
         except InferenceError as error:

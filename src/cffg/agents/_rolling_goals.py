@@ -5,7 +5,7 @@ from copy import deepcopy
 import numpy as np
 
 from cffg.core import FactorAxisMap, GaussianPlanSpec
-from cffg.core.ir import BlobRef, FactorSpec, PortRole, VariableSpec
+from cffg.core.ir import BlobRef, ConstraintKind, FactorSpec, PortRole, VariableSpec
 from cffg.core.validate import validate
 from cffg.goals import lower
 from cffg.goals.authoring import specialize_domains
@@ -84,6 +84,7 @@ class RollingGoals:
                     value["generator"] = field["generators"][i]
                 row[name] = value
             self.slices.append(row)
+        self.future_gfe = False
         self._check_future_slices()
 
     def _sample_names(self, step):
@@ -117,7 +118,8 @@ class RollingGoals:
             }  # initial layout lowered by constructor
             for step, names in combinations.items():
                 if step > i + 1 and names not in seen:
-                    self._lower_slice(self.base, self.arrays, i, names)
+                    t, _ = self._lower_slice(self.base, self.arrays, i, names)
+                    self.future_gfe |= any(c.kind is ConstraintKind.P_SUBSTITUTION for c in t.constraints)
                     seen.add(names)
 
     def _lower_slice(self, template, points, i, names):

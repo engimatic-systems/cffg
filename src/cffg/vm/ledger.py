@@ -80,7 +80,7 @@ class ObjectiveLedger:
         suffix = " with moment-collapsed Gaussian mixtures" if mixture else ""
         hybrid = bool(self.arena.hybrid_gfe_groups)
         if hybrid:
-            suffix += " with local hybrid GFE entropy bounds"
+            suffix += (" and" if mixture else " with") + " local hybrid GFE entropy bounds"
         if "interval EP" in objectives:
             return {
                 "objective": "interval_moment_constrained_bethe_energy",

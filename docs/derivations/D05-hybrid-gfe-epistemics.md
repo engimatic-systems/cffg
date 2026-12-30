@@ -245,6 +245,32 @@ idle by $0.0272798063$. The collapse gives $\frac12\log5$ and reverses the
 decision even after the $\log 2$ cap. At $\Delta=1.2$, $p^*=0.349416535308345$.
 See [the independent checks](../../tests/test_binary_mixture.py).
 
+### D05.2c Commanded sensing through a hidden mode
+
+Suppose a command $a\sim p$ feeds a column-stochastic channel $T(s\mid a)$.
+The hidden mode $s$ selects $y=A_s x+\epsilon_s$ with independent Gaussian
+noise. Let all modes have the same predictive law for $y$. Thus risk $R$
+is common, $I(y;s)=0$, and the conditional state information $I_s=I(y;x\mid s)$
+can still differ. Canceling the input and categorical edge entropies leaves
+
+$$
+F(q)=R+D_{\rm KL}(q(a,s)\Vert p(a)T(s\mid a))-\sum_{a,s}q(a,s)I_s .
+$$
+
+On positive support, normalization gives $q(a,s)=p(a)T(s\mid a)e^{I_s}/Z$
+and $F_\star=R-\log Z$. Zero prior mass stays zero. MAP over commands
+therefore compares $\log p(a)+\log\sum_s T(s\mid a)e^{I_s}$.
+This is the joint stationary solution of the declared planning graph.
+When feedback arrives, the applied command supplies $T(s\mid a_{\rm applied})$
+before conditioning on real readings. Reusing the planning posterior
+would teach the filter from a preference.
+
+[The two-command test](../../tests/test_rolling_sensing.py) gives both modes
+predictive variance $17/16$ and noise variances $1$ and $1/16$. The information
+difference is $\log 4$. With a symmetric channel of accuracy $7/8$, the
+preference reverses at a command cost of $\log(29/11)$. A changed boundary
+can break the equal-prediction assumption on the next tick.
+
 ### D05.3 LGSSM Policy Independence and Parameter Novelty
 
 **Proposition 5 (LGSSM Policy-Independence Theorem — Koudahl et al., 2021).** Consider an additive-control LGSSM ($K = 1$) with $z_t = F z_{t-1} + B u_t + w_t$ ($w_t \sim \mathcal{N}(0, Q)$), $x_t = C z_t + e_t$ ($e_t \sim \mathcal{N}(0, R)$), prior $\mathcal{N}(m_0, S_0)$, and deterministic policy $u_{1:T}$. Because $S_t = F S_{t-1} F^\top + Q$ and $P_t = C S_t C^\top + R$ are independent of $u_{1:T}$, every slice has

@@ -1,7 +1,7 @@
 ---
 id: cwp-h6o0
 status: in_progress
-deps: [cff-0a1g, cap-sflr]
+deps: [cff-0a1g, cap-sflr, cw-4hyk]
 links: []
 created: 2026-12-23T20:54:11Z
 type: feature
@@ -64,3 +64,7 @@ Side audits — Which path preserves the sensor and solver contract? agents/agen
 **2026-12-30T18:45:21Z**
 
 Pre-code admission refinement — ObjectiveLedger.contract currently reports no approximation flag when all mixture factors have been absorbed by hybrid GFE. Reuse that shared owner for the planning dispatch and factor metadata as well. Keep bounds local, record the original mode in the configuration, and retain the existing categorical builder convention that damping only applies to ordinary BP.
+
+**2026-12-30T18:48:33Z**
+
+cw-4hyk pre-code — the named-goal path changes the active objective when a timed goal enters the horizon. Source the method from the active Engine and validate checkpoint decisions against the restored progress instead of the initial or previous layout.

@@ -148,6 +148,7 @@ def test_sensing_reversal_and_signed_owners_survive_restart_and_override(tmp_pat
             np.testing.assert_allclose(posterior[1], [[17 / 84]], atol=2e-5)
             restored.checkpoint(point)
             agent.restore(point)
+            assert agent.filter_energy == restored.filter_energy
             assert agent.last_plan_result is None
             next_decision = agent.propose()
             # The changed carry breaks the shared predictive covariance.
@@ -337,3 +338,48 @@ def test_latent_regime_information_stays_in_the_plan_until_a_real_cue(tmp_path):
     assert replay.objective == "gfe" and replay.solver_dispatch == second.solver_dispatch
     assert replay.free_energy == second.free_energy
     np.testing.assert_array_equal(replay.command, second.command)
+
+
+def dynamic_windows(root, step=2):
+    from cffg import goals as g
+
+    paths = pair(root)
+    t, a = window(True)
+    t.constraints.clear()
+    save_bundle(paths[0], t, a)
+    fields = {"signal": {"role": "predicted_observation", "data": "value", "edges": ["z"],
+                         "generators": [("sensor", "out")]}}
+    aim = g.var("signal").near(0.).prefer(sd=1., objective="gfe").at_step(
+        step, over=g.next_steps(4)
+    )
+    return paths, dict(bindings=fields, goals={"sense": aim}, tol=1e-5)
+
+
+@pytest.mark.parametrize("step", [2, pytest.param(1, marks=pytest.mark.slow)])
+def test_restore_reads_the_active_goal_layout_not_the_initial_ledger(tmp_path, step):
+    with jax.enable_x64(False):
+        paths, options = dynamic_windows(tmp_path, step)
+        with pytest.raises(ValueError, match="substitution"):
+            RollingAgent.from_bundles(*paths, planner="paired", **options)
+        agent = RollingAgent.from_bundles(*paths, **options)
+        for tick in range(3):
+            active = tick + 1 == step
+            dispatch = agent.planning_dispatch
+            if active:
+                assert dispatch.effective_mode == "bp" and "local" in dispatch.reason
+            else:
+                assert dispatch is None
+            decision = agent.propose()
+            assert decision.objective == ("gfe" if active else "bfe")
+            assert decision.command == int(active)
+            assert agent.plan.has_gfe == active
+            agent.checkpoint(tmp_path / "cut")
+            fresh_agent = RollingAgent.from_bundles(*paths, **options)
+            fresh_agent.restore(tmp_path / "cut")
+            replay = fresh_agent.propose()
+            assert (replay.command, replay.objective, replay.free_energy, replay.solver_dispatch) == (
+                decision.command, decision.objective, decision.free_energy, decision.solver_dispatch
+            )
+            assert fresh_agent.planning_dispatch == decision.solver_dispatch
+            fresh_agent.observe(replay.command, {"signal": None})
+            agent = fresh_agent
