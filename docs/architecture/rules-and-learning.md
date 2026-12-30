@@ -140,7 +140,7 @@ offset against independent two-step simplex enumeration on fixed-$A$ joint bound
 
 ### Continuous and Hybrid v2 Boundaries (`agent.version = 2`)
 
-`RollingAgent.from_gaussian_bundles` by default carries **one proper joint Gaussian**
+For continuous and hybrid specs, `RollingAgent.from_bundles` carries **one proper joint Gaussian**
 `(mean (d,), cov (d, d))` between a planning `.cffgz` and a one-step perception `.cffgz`,
 preserving state/disturbance cross-covariances via `Engine.gaussian_marginal` and validated
 member writes:
@@ -173,23 +173,31 @@ controller envelopes bind both window structure hashes, fixed priors/`B`, learni
 RNG, and any pending proposal/feedback before atomic restore (object-centric AXIOM episodes
 compose additional slot/reduction snapshots outside `RollingAgent`).
 
-### Rolling Decision Scores and Restart (`GaussianDecision`)
+### Rolling Decision Scores and Restart (`RollingDecision`)
 
-| Selected `planner` | `GaussianDecision.free_energy` semantics | Primary budget |
+| Selected `planner` | `RollingDecision.free_energy` semantics | Primary budget |
 |---|---|---|
 | `exact` | Exact negative log-evidence $-\log Z$ | `max_paths` (default `4096`) |
 | `paired` | Variational free energy of the structured action-clique law | `n_sweeps` |
 | `bp` | Ordinary message-passing Bethe free energy | `n_sweeps` |
+| `gfe` | Categorical generalized free energy | `n_sweeps` |
 
 Selector-chain windows default to `planner="auto"`, sharing live chain extraction with
 `Engine.plan`: $\le 64$ live paths enumerate exactly, whereas wider horizons run `paired`
 inference when live actions share $(A, Q)$ or enumerate up to `max_paths` (topological
 ineligibility routes automatically to ordinary `Engine.run` with `evidence_bound=None`,
 whereas post-learning path overflows fail closed or hold unless `allow_budget_fallback=True`
-explicitly permits unbounded BP). `GaussianDecision.planner`, `.objective`, and
+explicitly permits unbounded BP). `RollingDecision.planner`, `.objective`, and
 `.evidence_bound` tag every proposal; checkpoint v7 persists pending dispatch provenance and
 reads earlier v4 chain decisions (pass `planner="bp"` for v2/v3 hybrid checkpoints, while
 ordinary v2/v3 affine and interval-EP windows keep their existing formats).
+
+The [shared recovery contract](runtime-and-agents.md#receding-horizon-rollingagent-cffgagentsagent)
+applies to both window families. Gaussian readers distinguish compact v2 and extended
+v2, named v3, v4 chain decisions, v5 regime state, v6 solver alternatives and v7
+dispatch. Missing planner limits mean the historical 64-path automatic threshold
+and 4096-path default cap. A different implicit limit requires explicit migration.
+Older categorical requests without a score retain only the command and clock.
 
 ### Hidden Regimes and Nonlinear Transitions (`RegimeSpec`)
 

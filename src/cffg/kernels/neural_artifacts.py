@@ -19,22 +19,41 @@ def array_digest(arrays):
     return digest.hexdigest()
 
 
-def write_artifact(path, metadata, arrays):
-    """Publish a complete snapshot atomically; never serialize Python objects."""
+def write_artifact(path, metadata, arrays, *, verify=None):
+    payload = {**arrays, "metadata": np.asarray(json.dumps(metadata, sort_keys=True, allow_nan=False))}
+    write_snapshot(path, payload, verify=verify)
+
+
+def write_snapshot(path, arrays, *, verify=None):
+    """Read back a complete numeric snapshot before one same-directory replacement."""
     path = Path(path)
-    payload = {name: np.asarray(value) for name, value in arrays.items()}
-    payload["metadata"] = np.asarray(json.dumps(metadata, sort_keys=True, allow_nan=False))
-    with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".npz", delete=False) as stream:
-        temporary = Path(stream.name)
-        try:
+    payload = {key: np.asarray(value) for key, value in arrays.items()}
+    if any(value.dtype.hasobject for value in payload.values()):
+        raise ValueError("numeric snapshots cannot contain Python objects")
+    stream = tempfile.NamedTemporaryFile(dir=path.parent, suffix=".npz", delete=False)
+    temporary = Path(stream.name)
+    try:
+        with stream:
             np.savez_compressed(stream, **payload)
             stream.flush()
             os.fsync(stream.fileno())
-        except BaseException:
-            temporary.unlink(missing_ok=True)
-            raise
-    try:
+        with np.load(temporary, allow_pickle=False) as saved:
+            if len(saved.files) != len(payload) or set(saved.files) != set(payload):
+                raise ValueError("incomplete checkpoint inventory")
+            for name, expected in payload.items():
+                actual = saved[name]
+                if (actual.dtype != expected.dtype or actual.shape != expected.shape
+                        or actual.tobytes() != expected.tobytes()):
+                    raise ValueError(f"checkpoint verification failed for {name!r}")
+        if verify is not None:
+            verify(temporary)
         os.replace(temporary, path)
+        if hasattr(os, "O_DIRECTORY"):
+            directory = os.open(path.parent, os.O_DIRECTORY | os.O_RDONLY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
     finally:
         temporary.unlink(missing_ok=True)
 

@@ -41,7 +41,7 @@ def setup_agent(tmp_path, *, mode=Boundary.JOINT, **options):
     for path, plan in zip(paths, (True, False)):
         t, a = regime_window(plan, mode, **options)
         save_bundle(path, t, a)
-    return RollingAgent.from_gaussian_bundles(*paths, tol=1e-6)
+    return RollingAgent.from_bundles(*paths, tol=1e-6)
 
 
 def histories(paths, command, reading):
@@ -172,13 +172,13 @@ def test_nonlinear_direct_override_and_checkpoint(tmp_path, x64, method, neural)
         paths = [tmp_path / "plan", tmp_path / "filter"]
         for path, plan in zip(paths, (True, False)):
             save_bundle(path, *nonlinear_window(plan, method, neural))
-        agent = RollingAgent.from_gaussian_bundles(*paths, tol=1e-6)
+        agent = RollingAgent.from_bundles(*paths, tol=1e-6)
         for tick, u in enumerate((-.3, .2)):
             proposal = agent.propose({"reading": [.35]})
             assert np.isfinite(proposal.free_energy) and not np.isclose(proposal.command[0], u)
             if tick:
                 agent.checkpoint(tmp_path / "state.npz")
-                other = RollingAgent.from_gaussian_bundles(*paths, tol=1e-6)
+                other = RollingAgent.from_bundles(*paths, tol=1e-6)
                 other.restore(tmp_path / "state.npz")
                 np.testing.assert_array_equal(other.propose({"reading": [.35]}).command, proposal.command)
             engine = agent.filter

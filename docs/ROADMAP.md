@@ -72,7 +72,7 @@ An informative link must explain a change in a distant decision.
 | Start in parallel | Next proof | What must be observable |
 |---|---|---|
 | `cap-toqt` defines a logical tick | `cap-ttwq` schedules components, then `cap-t93p` holds commands | Capture and delivery, applied input, ownership, phase, retry and expiry |
-| Shared cursor `cap-toqt` | `cwp-723z` unifies rolling lifecycle & atomic recovery | One `RollingAgent` verb surface, abandon unexecuted proposals, and recover last valid checkpoint; `cwp-e76h` freezes `Hierarchy` as D16 oracle after `cff-03s5` |
+| Shared cursor `cap-toqt` | ✅ `cwp-723z` [rolling recovery](architecture/runtime-and-agents.md#receding-horizon-rollingagent-cffgagentsagent) | `RollingAgent` dispatches on bundle specs, cancels unexecuted proposals and resumes locked feedback. `cwp-e76h` freezes `Hierarchy` as D16 oracle after `cff-03s5` |
 | `cwp-184a` checks independence and coupling | `cwp-ploz` joins the scheduler | Evidence, failure scope, delay, cost and restart in both topologies |
 | `cwp-sn63` checks delayed credit | `cap-fffn` adds learning to the tick | A forecast alone cannot train the next regime. Check the joint after evidence. |
 | `cwp-tw3w` derives live categorical preferences | `cff-03s5` couples them to the learner | Reveal a cue, reverse a choice, verify every term against unrolling |

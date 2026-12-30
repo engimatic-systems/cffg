@@ -101,7 +101,7 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     args = parser.parse_args()
     args.folder.mkdir(exist_ok=True, parents=True)
-    agent = RollingAgent.from_gaussian_bundles(*windows(args.folder), bindings=BINDINGS, tol=1e-5)
+    agent = RollingAgent.from_bundles(*windows(args.folder), bindings=BINDINGS, tol=1e-5)
     proposal = agent.propose({"forecast": [.4, 1.]})
     print("Proposed input", proposal.command)
     agent.observe([.2], {"range": [.1, .7], "sensor": [.5]}, tick=proposal.tick)

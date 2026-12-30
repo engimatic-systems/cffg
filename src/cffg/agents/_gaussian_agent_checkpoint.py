@@ -1,11 +1,14 @@
 """Typed checkpoints for Gaussian boundaries and named goal progress."""
 
+from copy import copy
 from dataclasses import asdict
 import json
 
 import numpy as np
 
-from cffg.agents.gaussian_agent import GaussianDecision, _Pending, _array, _moments
+from cffg.agents._feedback import _array
+from cffg.agents._rolling import RollingDecision, _Pending
+from cffg.agents.gaussian_agent import _moments
 from cffg.kernels.neural_artifacts import array_digest, write_artifact
 from cffg.vm.failure_diagnostics import restore_diagnostic
 from cffg.vm.runtime_types import RunStatus, SolverDispatch
@@ -29,10 +32,12 @@ def save(agent, path):
         "proposal": agent._command_array(decision.command if decision else None),
     }
     meta = dict(
-        version=2 if agent._progress is None else 3, identity=agent._identity,
+        version=_format(agent), identity=agent._identity,
         tick=agent.tick, episode_tick=agent.episode_tick,
         preview=pending.preview if pending else None, energy=decision.free_energy if decision else None,
     )
+    if pending and pending.execution is not None:
+        meta["execution"] = pending.execution
     if not agent._legacy or (pending and pending.feedback is not None):
         probabilities = None if decision is None else decision.probabilities
         arrays["probabilities"] = np.empty(0, np.float64) if probabilities is None else probabilities
@@ -46,15 +51,15 @@ def save(agent, path):
             rng=agent._rng.bit_generator.state,
         )
     if agent.planner != "bp":
-        meta.update(version=7, planner=agent.planner, max_paths=agent.max_paths,
+        meta.update(limits=_limits(agent), planner=agent.planner, max_paths=agent.max_paths,
                     planning_dispatch=asdict(decision.solver_dispatch) if decision and decision.solver_dispatch else None,
                     sweeps=agent._budget, selected=decision.planner if decision else None)
     if agent._regime is not None:
-        meta.update(version=5, approximation=agent.approximation, filter_energy=agent.filter_energy)
+        meta.update(approximation=agent.approximation, filter_energy=agent.filter_energy)
         arrays.update(agent._regime.current.arrays())
     if agent._alternatives:
         dispatch = agent._dispatch()
-        meta.update(version=6, solver_dispatch=asdict(dispatch) if dispatch else None)
+        meta.update(solver_dispatch=asdict(dispatch) if dispatch else None)
     if agent._progress is not None:
         meta["progress"] = agent._progress.state_dict()
         meta["last_progress"] = (
@@ -64,7 +69,11 @@ def save(agent, path):
         meta["cursor"] = agent.cursor.checkpoint(agent._clock)
         meta["filter_energy"] = agent.filter_energy
     meta["digest"] = _digest(meta, arrays)
-    write_artifact(path, meta, arrays)
+    probe = copy(agent)
+    probe._regime = copy(agent._regime)
+    if agent._progress is not None:
+        probe._plans = agent._plans.copy()
+    write_artifact(path, meta, arrays, verify=lambda staged: restore(probe, staged))
 
 
 def _hash(value):
@@ -92,6 +101,109 @@ def _rng(data):
     return rng
 
 
+def _format(agent):
+    """Choose one writer. v4 is read-only and predates planner dispatch records."""
+    if agent._alternatives:
+        return 6
+    if agent._regime is not None:
+        return 5
+    if agent.planner != "bp":
+        return 7
+    return 3 if agent._progress is not None else 2
+
+
+def _limits(agent, *, historical=False):
+    from cffg.vm import hybrid_goal_planning as hybrid
+
+    return {
+        "exact_limit": agent.max_paths or (4096 if historical else hybrid._DEFAULT_MAX_PATHS),
+        "auto_threshold": (64 if historical else hybrid._AUTO_EXACT_PATHS)
+        if agent.planner == "auto" else None,
+    }
+
+
+def _validate_envelope(agent, meta, arrays):
+    if (not isinstance(meta, dict) or type(meta.get("version")) is not int
+            or meta.get("identity") != agent._identity):
+        raise ValueError("incompatible Gaussian agent checkpoint")
+    version = meta["version"]
+    current = _format(agent)
+    if version != current and (version, current) != (4, 7):
+        raise ValueError(f"incompatible Gaussian agent checkpoint v{version}, expected v{current}")
+    expected, fields = set(_BASE_ARRAYS), set(_BASE_META)
+    if "execution" in meta:
+        if meta.get("preview") is None or meta["execution"] is None:
+            raise ValueError("invalid pending execution")
+        fields.add("execution")
+    compact = "mode" not in meta
+    if compact:
+        if not agent._legacy or version != 2:
+            raise ValueError("incompatible legacy Gaussian agent checkpoint")
+    else:
+        if meta["mode"] != ("hybrid" if agent._hybrid else "continuous"):
+            raise ValueError("incompatible Gaussian checkpoint mode")
+        fields.update({"mode", "status", "held", "failure", "feedback", "rng"})
+        expected.update({"probabilities", *(f"learn:{k}" for k in agent.learnables.state_dict())})
+    if agent._progress is not None:
+        fields.update({"progress", "last_progress"})
+    if agent._clock is not None:
+        fields.update({"cursor", "filter_energy"})
+    if agent._regime is not None:
+        fields.update({"approximation", "filter_energy"})
+        expected.update(agent._regime.current.arrays())
+        if meta.get("approximation") != agent.approximation:
+            raise ValueError("incompatible regime projection")
+    if version == 6:
+        fields.add("solver_dispatch")
+        dispatch = agent._dispatch()
+        if meta.get("solver_dispatch") != (asdict(dispatch) if dispatch else None):
+            raise ValueError("incompatible solver dispatch")
+    if version in (4, 7):
+        fields.update({"planner", "max_paths", "sweeps", "selected"})
+        if version == 7:
+            fields.add("planning_dispatch")
+            if "limits" in meta:
+                fields.add("limits")
+        limits = meta.get("limits", _limits(agent, historical=True))
+        if (meta.get("planner") != agent.planner or meta.get("max_paths") != agent.max_paths
+                or type(meta.get("max_paths")) is not type(agent.max_paths)
+                or type(meta.get("sweeps")) is not int or meta.get("sweeps") != agent._budget
+                or json.dumps(limits, sort_keys=True) != json.dumps(_limits(agent), sort_keys=True)):
+            raise ValueError("incompatible hybrid planning configuration or implicit defaults")
+    if set(meta) != fields | {"digest"} or set(arrays) != expected:
+        raise ValueError("invalid Gaussian agent checkpoint inventory")
+    if meta.pop("digest") != _digest(meta, arrays):
+        raise ValueError("incompatible Gaussian agent checkpoint")
+    energy = meta.get("filter_energy")
+    if energy is not None and (type(energy) is not float or not np.isfinite(energy)):
+        raise ValueError("invalid rolling filter energy")
+    return compact
+
+
+def _pending_dispatch(agent, meta, held):
+    """Migrate v4 explicitly. v7 retains the actual exact, paired or BP selection."""
+    version, selected = meta["version"], meta.get("selected", "bp")
+    allowed = ("exact", "paired") if agent.planner == "auto" and not held else (agent.planner,)
+    dispatch = agent._dispatch()
+    if version == 4 and not held:
+        dispatch = SolverDispatch(agent.planner, selected, "exact" if selected == "exact" else "variational",
+                                  "restored v4 switching-chain decision")
+    if version == 7:
+        fields = meta["planning_dispatch"]
+        if fields is not None or not held:
+            if (not isinstance(fields, dict) or set(fields) != set(SolverDispatch.__annotations__)
+                    or any(not isinstance(value, str) for value in fields.values())
+                    or fields["requested_mode"] != agent.planner
+                    or (not held and fields["effective_mode"] != selected)):
+                raise ValueError("invalid planning dispatch")
+            dispatch = SolverDispatch(**fields)
+        if agent.planner == "auto" and not held:
+            allowed = (*allowed, "bp")
+    if selected not in allowed:
+        raise ValueError("invalid pending solver for the configured planner")
+    return selected, dispatch
+
+
 def _stage_pending(agent, meta, arrays, *, legacy, cursor):
     preview, energy = meta["preview"], meta["energy"]
     status = RunStatus.CONVERGED.value if legacy and preview is not None else meta.get("status")
@@ -115,8 +227,10 @@ def _stage_pending(agent, meta, arrays, *, legacy, cursor):
     status = RunStatus(status)
     command = agent._command(arrays["proposal"], "proposal", exact=True)
     failure = restore_diagnostic(failure, status)
+    scheduled = not cursor.can_renew(agent._clock)
+    if scheduled and not held:
+        raise ValueError("pending decision bypasses a scheduled hold")
     if held:
-        scheduled = not cursor.can_renew(agent._clock)
         if (energy is not None or (scheduled and (status is not RunStatus.CONVERGED or failure is not None))
                 or (not scheduled and (agent._on_failure != "hold"
                                        or status is RunStatus.CONVERGED or failure is None))):
@@ -136,26 +250,10 @@ def _stage_pending(agent, meta, arrays, *, legacy, cursor):
             raise ValueError("pending command differs from the categorical mode")
     else:
         q = _empty(probability_array, np.float64, "action probabilities")
-    selected = meta.get("selected", "bp")
-    allowed = ("exact", "paired") if agent.planner == "auto" and not held else (agent.planner,)
-    dispatch = agent._dispatch()
-    if meta.get("version") == 4 and not held:
-        dispatch = SolverDispatch(agent.planner, selected, "exact" if selected == "exact" else "variational",
-                                  "restored v4 switching-chain decision")
-    if meta.get("version") == 7 and not held:
-        fields = meta["planning_dispatch"]
-        if (not isinstance(fields, dict) or set(fields) != set(SolverDispatch.__annotations__)
-                or not all(isinstance(value, str) for value in fields.values())
-                or fields["requested_mode"] != agent.planner or fields["effective_mode"] != selected):
-            raise ValueError("invalid planning dispatch")
-        dispatch = SolverDispatch(**fields)
-        if agent.planner == "auto":
-            allowed = (*allowed, "bp")
-    if selected not in allowed:
-        raise ValueError("invalid pending solver for the configured planner")
-    decision = GaussianDecision(meta["tick"], command, energy, status, q, held, failure, selected, agent.approximation,
+    selected, dispatch = _pending_dispatch(agent, meta, held)
+    decision = RollingDecision(meta["tick"], command, energy, status, q, held, failure, selected, agent.approximation,
                                 dispatch)
-    return _Pending(preview, decision, feedback)
+    return _Pending(preview, decision, feedback, meta.get("execution"))
 
 
 def restore(agent, path):
@@ -169,59 +267,7 @@ def restore(agent, path):
         meta = json.loads(str(raw))
         arrays = {name: record[name] for name in fields - {"metadata"}}
     named = agent._progress is not None
-    version = 4 if agent.planner != "bp" else (3 if named else 2)
-    if agent._regime is not None:
-        version = 5
-    if agent._alternatives:
-        version = 6
-    if version == 4 and isinstance(meta, dict) and meta.get("version") == 7:
-        version = 7
-    if (not isinstance(meta, dict) or type(meta.get("version")) is not int
-            or meta["version"] != version or meta.get("identity") != agent._identity):
-        raise ValueError("incompatible Gaussian agent checkpoint")
-    legacy = "mode" not in meta
-    metadata = set(_BASE_META)
-    if agent._clock is not None:
-        metadata.update({"cursor", "filter_energy"})
-        energy = meta.get("filter_energy")
-        if energy is not None and (type(energy) is not float or not np.isfinite(energy)):
-            raise ValueError("invalid rolling filter energy")
-    if version == 6:
-        metadata.add("solver_dispatch")
-        dispatch = agent._dispatch()
-        if meta.get("solver_dispatch") != (asdict(dispatch) if dispatch else None):
-            raise ValueError("incompatible solver dispatch")
-    if version == 7:
-        metadata.add("planning_dispatch")
-    if version in (4, 7):
-        metadata.update({"planner", "max_paths", "sweeps", "selected"})
-        if (meta.get("planner") != agent.planner or meta.get("max_paths") != agent.max_paths
-                or meta.get("sweeps") != agent._budget):
-            raise ValueError("incompatible hybrid planning configuration")
-    expected_arrays = set(_BASE_ARRAYS)
-    if agent._regime is not None:
-        metadata.update({"approximation", "filter_energy"})
-        expected_arrays.update(agent._regime.current.arrays())
-        energy = meta.get("filter_energy")
-        if meta.get("approximation") != agent.approximation or (
-            energy is not None and (type(energy) is not float or not np.isfinite(energy))
-        ):
-            raise ValueError("incompatible regime projection or score")
-    if legacy:
-        if not agent._legacy:
-            raise ValueError("incompatible legacy Gaussian agent checkpoint")
-    else:
-        if meta["mode"] != ("hybrid" if agent._hybrid else "continuous"):
-            raise ValueError("incompatible Gaussian checkpoint mode")
-        metadata.update({"mode", "status", "held", "failure", "feedback", "rng"})
-        expected_arrays.update({"probabilities", *(f"learn:{k}" for k in agent.learnables.state_dict())})
-    if named:
-        metadata.update({"progress", "last_progress"})
-    if set(meta) != metadata | {"digest"} or set(arrays) != expected_arrays:
-        raise ValueError("invalid Gaussian agent checkpoint inventory")
-    if meta.pop("digest") != _digest(meta, arrays):
-        raise ValueError("incompatible Gaussian agent checkpoint")
-
+    legacy = _validate_envelope(agent, meta, arrays)
     tick, episode = meta["tick"], meta["episode_tick"]
     if type(tick) is not int or type(episode) is not int or not 0 <= episode <= tick:
         raise ValueError("invalid Gaussian agent cadence")
@@ -255,9 +301,10 @@ def restore(agent, path):
     if cursor.phase.deferred:
         from cffg.vm.ticks import resume_learning
         resume_learning(learner, cursor)
+    region = agent._regime.restored(arrays, moments) if agent._regime is not None else None
     plan = agent._planning_engine(progress) if named else agent.plan
     if agent._regime is not None:
-        agent._regime.current = agent._regime.restored(arrays, moments)
+        agent._regime.current = region
     agent.filter_energy = meta.get("filter_energy")
     agent._moments, agent._applied, agent._pending = moments, applied, pending
     agent.learnables, agent._rng = learner, rng

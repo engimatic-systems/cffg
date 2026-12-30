@@ -401,13 +401,13 @@ def facade(data, dtype):
         paths = (path / "plan.cffgz", path / "filter.cffgz")
         save_bundle(paths[0], plan, values)
         save_bundle(paths[1], filt, parameters)
-        agent, agent_setup = timed(lambda: RollingAgent.from_gaussian_bundles(*paths))
+        agent, agent_setup = timed(lambda: RollingAgent.from_bundles(*paths))
         decision, propose_s = timed(lambda: agent.propose(preview))
         np.testing.assert_allclose(decision.command, mean[3:4], atol=tol, rtol=0.)
         np.testing.assert_allclose(decision.free_energy, result.free_energies[-1], atol=tol, rtol=0.)
         receipt = path / "agent.npz"
         agent.checkpoint(receipt)
-        resumed = RollingAgent.from_gaussian_bundles(*paths)
+        resumed = RollingAgent.from_bundles(*paths)
         resumed.restore(receipt)
         np.testing.assert_array_equal(resumed.propose(preview).command, decision.command)
 

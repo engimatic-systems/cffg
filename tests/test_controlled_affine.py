@@ -100,7 +100,7 @@ def test_motor_override_and_restart_write_both_windows(tmp_path):
         t, a, prior = motor_window(plan)
         learning = Learnables(Engine(compile_template(t, arrays=a)), priors={"dynamics": prior})
         save_bundle(path, t, a, learnables=learning)
-    agent = RollingAgent.from_gaussian_bundles(*paths)
+    agent = RollingAgent.from_bundles(*paths)
     preview = {"reading": [1.5]}
     first = agent.propose(preview)
     assert first.command[0] > 0.
@@ -109,7 +109,7 @@ def test_motor_override_and_restart_write_both_windows(tmp_path):
     expected = prior.update_centered(mean[None], cov[None], np.ones(1))
     np.testing.assert_allclose(agent.learnables.params["dynamics"]["m"], expected.m, atol=1e-10)
     agent.checkpoint(tmp_path / "motor.npz")
-    revived = RollingAgent.from_gaussian_bundles(*paths)
+    revived = RollingAgent.from_bundles(*paths)
     revived.restore(tmp_path / "motor.npz")
     np.testing.assert_allclose(agent.propose(preview).command, revived.propose(preview).command)
     for item in (agent, revived):
@@ -136,8 +136,8 @@ def test_motor_permutation_preserves_public_commands_and_learning(tmp_path, orde
         engine = Engine(compile_template(edit.template, arrays=edit.arrays))
         save_bundle(moved[i], edit.template, edit.arrays, learnables=Learnables(engine, edit.priors))
 
-    original = RollingAgent.from_gaussian_bundles(*paths)
-    permuted = RollingAgent.from_gaussian_bundles(*moved)
+    original = RollingAgent.from_bundles(*paths)
+    permuted = RollingAgent.from_bundles(*moved)
     preview = {"reading": [1.5]}
     np.testing.assert_allclose(permuted.propose(preview).command, original.propose(preview).command)
     for agent in (original, permuted):
@@ -165,7 +165,7 @@ def test_shared_motor_rejects_different_column_orders_even_with_symmetric_prior(
         learning = Learnables(engine, {"dynamics": conj.vague_mniw(2, 4)})
         save_bundle(path, t, a, learnables=learning)
     with pytest.raises(ValueError, match="dynamics.*command order"):
-        RollingAgent.from_gaussian_bundles(*paths)
+        RollingAgent.from_bundles(*paths)
 
 
 def test_filter_only_motor_can_use_its_own_command_order(tmp_path):
@@ -179,7 +179,7 @@ def test_filter_only_motor_can_use_its_own_command_order(tmp_path):
     engine = Engine(compile_template(edit.template, arrays=edit.arrays))
     learning = Learnables(engine, edit.priors)
     save_bundle(paths[1], edit.template, edit.arrays, learnables=learning)
-    agent = RollingAgent.from_gaussian_bundles(*paths)
+    agent = RollingAgent.from_bundles(*paths)
     agent.propose({"reading": [1.]})
     agent.observe([.7, -.3], None, tick=0)
     np.testing.assert_allclose(agent.belief[0], [.8, -.2], atol=1e-10)
@@ -211,7 +211,7 @@ def test_action_goal_uses_public_coordinates_for_planning_and_feedback(tmp_path,
         rule = action.near(target).prefer(cov=cov, objective="bfe")
     bindings = {"act": {"role": "action", "edges": ("u",)},
                 "sensor": {"role": "predicted_observation", "data": "reading"}}
-    agent = RollingAgent.from_gaussian_bundles(*paths, bindings=bindings, goals={"trim": rule})
+    agent = RollingAgent.from_bundles(*paths, bindings=bindings, goals={"trim": rule})
     decision = agent.propose({"reading": [.9]})
 
     # Independent joint Gaussian for the preview and the public command target.
@@ -239,7 +239,7 @@ def test_motor_port_requires_the_same_command_names(tmp_path):
             t.agent = replace(t.agent, commands=("drive1", "unknown"))
         save_bundle(path, t, a)
     with pytest.raises(ValueError, match="command names"):
-        RollingAgent.from_gaussian_bundles(*paths)
+        RollingAgent.from_bundles(*paths)
 
 
 @pytest.mark.slow

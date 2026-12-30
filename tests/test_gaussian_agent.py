@@ -115,7 +115,7 @@ def test_filter_carries_process_uncertainty_after_a_tap_on_the_previous_state(tm
     plan, filt = tmp_path / "plan.cffgz", tmp_path / "filter.cffgz"
     save_bundle(plan, *tapped_window(True, "x"))
     save_bundle(filt, *tapped_window(False, "x"))
-    agent = RollingAgent.from_gaussian_bundles(plan, filt)
+    agent = RollingAgent.from_bundles(plan, filt)
     decision = agent.propose({"context": [1., 2., .5]})
     np.testing.assert_array_equal(decision.command, [.5])
     mean, cov = agent.observe(decision.command, [1., 2., .5], tick=0)
@@ -128,7 +128,7 @@ def test_filter_carries_process_uncertainty_after_a_tap_on_the_previous_state(tm
 def test_applied_affine_input_and_pending_or_committed_restart(tmp_path, x64):
     with jax.enable_x64(x64):
         paths = bundles(tmp_path)
-        agent = RollingAgent.from_gaussian_bundles(*paths)
+        agent = RollingAgent.from_bundles(*paths)
         preview = {"target": [2.]}
         decision = agent.propose(preview)
         np.testing.assert_allclose(decision.command, [.8], atol=2e-6)
@@ -140,7 +140,7 @@ def test_applied_affine_input_and_pending_or_committed_restart(tmp_path, x64):
 
         path = tmp_path / "agent.npz"
         agent.checkpoint(path)
-        other = RollingAgent.from_gaussian_bundles(*paths)
+        other = RollingAgent.from_bundles(*paths)
         other.restore(path)
         np.testing.assert_array_equal(other.propose(preview).command, agent.propose(preview).command)
         for item in (agent, other):
@@ -164,14 +164,14 @@ def test_applied_affine_input_and_pending_or_committed_restart(tmp_path, x64):
 
 def test_different_control_map_and_corrupt_covariance_are_atomic(tmp_path):
     paths = bundles(tmp_path)
-    original = RollingAgent.from_gaussian_bundles(*paths)
+    original = RollingAgent.from_bundles(*paths)
     path = tmp_path / "agent.npz"
     original.propose({"target": [1.]})
     original.checkpoint(path)
     t, arrays = window(False)
     arrays["B"] *= 2
     save_bundle(paths[1], t, arrays)
-    other = RollingAgent.from_gaussian_bundles(*paths)
+    other = RollingAgent.from_bundles(*paths)
     with pytest.raises(ValueError, match="incompatible"):
         other.restore(path)
     with np.load(path) as saved:
@@ -190,11 +190,11 @@ def test_unresolved_gaussian_prior_at_execution_precision(tmp_path):
     arrays["P"][0, 1] = arrays["P"][1, 0] = 1. - 2.**-22
     save_bundle(paths[0], t, arrays)
     with jax.enable_x64(False), pytest.raises(ValueError, match="covariance is unresolved"):
-        RollingAgent.from_gaussian_bundles(*paths)
+        RollingAgent.from_bundles(*paths)
 
 
 def test_exhausted_plan_preserves_the_boundary_and_rejects_feedback(tmp_path, monkeypatch):
-    agent = RollingAgent.from_gaussian_bundles(*bundles(tmp_path), n_sweeps=1)
+    agent = RollingAgent.from_bundles(*bundles(tmp_path), n_sweeps=1)
     before = agent.belief
     def exhausted(state, budget, **kwargs):
         return RunResult(state, RunStatus.BUDGET_EXHAUSTED, budget, (), (), 1.)
@@ -215,7 +215,7 @@ def test_terminal_affine_plan_at_horizon_ten(tmp_path):
         plan, filt = tmp_path / "plan.cffgz", tmp_path / "filter.cffgz"
         save_bundle(plan, *window(True, horizon=10))
         save_bundle(filt, *window(False))
-        agent = RollingAgent.from_gaussian_bundles(plan, filt)
+        agent = RollingAgent.from_bundles(plan, filt)
         decision = agent.propose({"target": [2.]})
         # The terminal observation integrates the initial state, ten unit
         # command variances, ten process variances and the terminal sensor.
@@ -233,7 +233,7 @@ def test_public_gaussian_restart_in_a_fresh_interpreter(tmp_path):
     from textwrap import dedent
 
     paths = bundles(tmp_path)
-    agent = RollingAgent.from_gaussian_bundles(*paths)
+    agent = RollingAgent.from_bundles(*paths)
     agent.propose({"target": [2.]})
     agent.checkpoint(tmp_path / "pending.npz")
     agent.observe([-.5], [.5], tick=0)
@@ -243,7 +243,7 @@ def test_public_gaussian_restart_in_a_fresh_interpreter(tmp_path):
         import numpy as np
         from cffg import RollingAgent
 
-        agent = RollingAgent.from_gaussian_bundles("plan.cffgz", "filter.cffgz")
+        agent = RollingAgent.from_bundles("plan.cffgz", "filter.cffgz")
         agent.restore("pending.npz")
         assert agent.propose({"target": [2.]}).tick == 0
         m, P = agent.observe([-.5], [.5], tick=0)

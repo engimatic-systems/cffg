@@ -94,7 +94,7 @@ def test_gaussian_request_and_applied_primitive_are_distinct_on_replay(tmp_path,
         model, arrays = window(False)
         model.clock = ClockSpec((EventSource("sensor", "reading"),))
         save_bundle(filt, model, arrays)
-        a, b = (RollingAgent.from_gaussian_bundles(plan, filt) for _ in range(2))
+        a, b = (RollingAgent.from_bundles(plan, filt) for _ in range(2))
         path = tmp_path / "restore.npz"
         preview = {"target": [0.5]}
         request = a.propose(preview)

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 import jax.numpy as jnp
 import numpy as np
 
+from cffg.agents._rolling import RollingDecision, _Pending
 from cffg.agents._agent_mu3 import (
     PlanningRuntime,
     checkpoint_runtime,
@@ -20,6 +21,7 @@ from cffg.agents._agent_mu3 import (
 from cffg.agents._constraint_checkpoint import legacy_constraint_keys
 from cffg.compiler.resolution.sources import resolve_arrays
 from cffg.kernels.packing import _log_of
+from cffg.kernels.neural_artifacts import array_digest, write_snapshot
 from cffg.core.ir import AgentSpec, Template
 from cffg.vm.engine import _replace
 from cffg.vm.learn import Learnables
@@ -99,8 +101,8 @@ def checkpoint_agent(agent: RollingAgent, path: str | Path) -> None:
                     "planned_from": agent._plan_progress.state_dict(),
                     "last_episode": (
                         None
-                        if agent._last_episode_progress is None
-                        else agent._last_episode_progress.state_dict()
+                        if agent._last_progress is None
+                        else agent._last_progress.state_dict()
                     ),
                 },
                 allow_nan=False,
@@ -135,10 +137,16 @@ def checkpoint_agent(agent: RollingAgent, path: str | Path) -> None:
             tol=1e-10,
             run_options=_planning_run_options(agent),
         )
+    if agent._pending is not None:
+        data["rolling:proposal"] = _proposal_record(agent._pending)
+        data["rolling:digest"] = np.asarray(array_digest(data))
     data["checkpoint_fields"] = np.asarray(
         json.dumps(sorted((*data, "checkpoint_fields")))
     )
-    np.savez(path, **data)
+    probe = copy(agent)
+    probe.rng = np.random.default_rng(0)
+    probe.learnables = agent.learnables.copy()
+    write_snapshot(path, data, verify=lambda staged: restore_agent(probe, staged))
 
 
 def restore_agent(agent: RollingAgent, path: str | Path) -> None:
@@ -183,13 +191,13 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
         agent = copy(target)
         agent._progress = agent._progress.restored(program["progress"])
         agent._plan_progress = agent._progress.restored(program["planned_from"])
-        agent._last_episode_progress = (
+        agent._last_progress = (
             None
             if program["last_episode"] is None
             else agent._progress.restored(program["last_episode"])
         )
         if (
-            agent._last_episode_progress is not None
+            agent._last_progress is not None
             and not program["last_episode"]["closed"]
         ):
             raise ValueError("previous episode checkpoint is still open")
@@ -246,8 +254,8 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
         raise ValueError("checkpoint goal clock differs from agent cadence")
     if (
         agent._named_feedback
-        and agent._last_episode_progress is not None
-        and agent._last_episode_progress.ticks > staged_tick - staged_episode_tick
+        and agent._last_progress is not None
+        and agent._last_progress.ticks > staged_tick - staged_episode_tick
     ):
         raise ValueError("checkpoint previous episode exceeds the committed clock")
 
@@ -273,6 +281,9 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
     if cursor.phase.deferred:
         resume_learning(probe_learnables, cursor)
     restored_goal, pending = _restore_goals(agent, data, fields)
+    proposal = _restore_proposal(agent, data, cursor, request)
+    if proposal and agent._progress is not None and agent._progress.closed:
+        raise ValueError("closed episode contains a pending decision")
 
     if (
         _agent_mode(agent) == "functional_mu3"
@@ -294,14 +305,14 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
         for name in (
             "_progress",
             "_plan_progress",
-            "_last_episode_progress",
+            "_last_progress",
             "plan",
             "_layout",
         ):
             setattr(target, name, getattr(agent, name))
         agent = target
     agent.beliefs = staged_beliefs
-    agent._cursor, agent._request, agent.filter_energy = cursor, request, energy
+    agent._cursor, agent._pending, agent.filter_energy = cursor, proposal, energy
     agent.rng.bit_generator.state = staged_rng
     agent.learnables.params = {
         name: {key: value.copy() for key, value in params.items()}
@@ -311,6 +322,69 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
     agent._pending_goal_priors = pending or None
     agent._planning = staged_runtime
     agent._last_filter_result = None
+
+
+def _proposal_record(pending):
+    d = pending.decision
+    q = d.probabilities
+    record = dict(
+        tick=d.tick, command=d.command, energy=d.free_energy, planner=d.planner, held=d.held,
+        probabilities=None if q is None else q.tolist(), dtype=None if q is None else q.dtype.name,
+        feedback=pending.feedback, execution=pending.execution,
+        goals={name: x.tolist() for name, x in (pending.goals or {}).items()},
+    )
+    return np.asarray(json.dumps(record, allow_nan=False))
+
+
+def _restore_proposal(agent, data, cursor, request):
+    held = not cursor.can_renew(agent._clock)
+    if held and request is not None:
+        expected = (agent._clock.gate.index(cursor.execution.applied) if agent._clock.gate
+                    else int(cursor.execution.primitive))
+        if expected != request:
+            raise ValueError("pending hold disagrees with previous execution")
+    if "rolling:proposal" not in data:
+        # Early clocked checkpoints carried only the selected action, without a score.
+        if request is None:
+            return None
+        return _Pending("", RollingDecision(cursor.tick, request, None, held=held, planner="legacy"))
+    payload = {k: v for k, v in data.items() if k not in ("rolling:digest", "checkpoint_fields")}
+    if _checkpoint_string(data["rolling:digest"], "rolling:digest") != array_digest(payload):
+        raise ValueError("incompatible pending proposal digest")
+    p = _checkpoint_json(data["rolling:proposal"], "rolling:proposal")
+    if not isinstance(p, dict) or set(p) != {
+        "tick", "command", "energy", "planner", "held", "probabilities",
+        "dtype", "feedback", "execution", "goals",
+    }:
+        raise ValueError("invalid pending proposal fields")
+    action, energy, planner = p["command"], p["energy"], p["planner"]
+    if (type(p["tick"]) is not int or p["tick"] != cursor.tick or p["held"] is not held
+            or type(action) is not int or not 0 <= action < agent.n_ctrl
+            or (agent._clock is not None and action != request)):
+        raise ValueError("invalid pending proposal cadence or action")
+    goals = {}
+    q = None
+    if held or planner == "legacy":
+        if (agent._clock is None or planner not in ("bp", "legacy") or energy is not None
+                or p["dtype"] is not None or p["probabilities"] is not None or p["goals"] != {}):
+            raise ValueError("invalid score on a held or legacy command")
+    else:
+        arena = agent.plan.arena
+        expected = "gfe" if arena.gfe_groups or arena.gfe_tm_groups else "bp"
+        if (planner != expected or type(energy) is not float or not np.isfinite(energy)
+                or p["dtype"] not in ("float32", "float64")):
+            raise ValueError("invalid categorical proposal objective")
+        q = np.asarray(p["probabilities"], dtype=p["dtype"])
+        if (q.shape != (agent.n_ctrl,) or not np.isfinite(q).all() or np.any(q < 0)
+                or abs(q.sum() - 1) > 16 * q.size * np.finfo(q.dtype).eps
+                or q[action] <= 0 or (agent.select == "map" and q[action] != q.max())):
+            raise ValueError("invalid pending categorical probabilities")
+        if not isinstance(p["goals"], dict) or p["goals"].keys() != agent.goal_priors.keys():
+            raise ValueError("invalid proposed learned-goal inventory")
+        goals = {name: _check_goal_counts(value, name, agent.goal_priors[name].shape)
+                 for name, value in p["goals"].items()}
+    decision = RollingDecision(cursor.tick, action, energy, probabilities=q, held=held, planner=planner)
+    return _Pending("", decision, p["feedback"], p["execution"], goals or None)
 
 
 def static_parameter_hash(
@@ -409,6 +483,8 @@ def _validate_versioned_envelope(
     goal_fields = {f"goal:prior:{name}" for name in agent.goal_priors}
     pending_fields = {f"goal:pending:{name}" for name in agent.goal_priors}
     required = _CORE_FIELDS | belief_fields | learn_fields | goal_fields
+    if "rolling:proposal" in fields:
+        required.update({"rolling:proposal", "rolling:digest"})
     if agent._clock is not None:
         required.update({"rolling:cursor", "rolling:request", "rolling:energy"})
     if agent._named_feedback:
