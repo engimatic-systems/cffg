@@ -46,9 +46,17 @@ $$F_{\mathrm{goal}}(\alpha, n) = \mathrm{KL}\big[\mathrm{Dir}(\alpha) \parallel 
 - **Off-coordinate evaluation:** On damped iterates or trust-region trial points where $\alpha \ne \alpha_0 + n$, `shared_goal_energy` holds the evaluated state's $\alpha$ fixed, recomputes fresh local predictions $n = \sum_t \bar{A}_t \bar{z}_t$ (rather than reading damped count messages), and retains the full $(\alpha - \alpha_0 - n)^\top \ell$ term.
 - **Explicit rollover boundary:** `Engine.goal_prior_updates` extracts converged posteriors keyed by prior blob name, and `Engine.with_goal_priors` installs them strictly on a fresh inference state (refusing mid-trial accumulation). `RollingAgent` stages the latest converged goal posterior and rolls it once in `reset_episode`, preserving both active and staged concentrations in checkpoints. *(Whereas LAIF Part II §7.2 rolls an observed terminal outcome into preferences—handled in CFFG by [D06a](D06a-vmp-dirichlet-edges.md)—this API implements the unobserved Fig. 5 predicted-goal rollover explicitly.)*
 
+For a Dirichlet sensor held at its current concentrations, use
+$\bar A=E[A]$ and $\bar h_j=E[H(A_{:j})]$. The local structural contribution
+is $-H(n_t)+\bar z_t^\top\bar h-H(\bar z_t)$. Evaluating it directly avoids
+subtracting two large goal costs. The remaining goal charge above is pooled once.
+Only observed outcomes update the held sensor, and the functional $\mu_3$
+tilt still requires a fixed preference.
+
 ## Scope & Executable Anchors
 
 - **Numerical & Compile-Time Contract:** Missing or non-positive $\alpha_0$ fails at compile time. Exact-zero predicted observation mass ($n_{t,x} = 0$) contributes an exact zero count with no probability floors, remaining finite in `float32` and at observation cardinalities $10$–$100\times$ the analytical oracles.
 - **Executable Tests:**
+  - `tests/test_goal_learning.py` compares separate and joint updates against analytic policy weights, signed energy, overrides and trial restarts.
   - `test_mu1_shared_goal_posterior_and_complete_fe_match_direct_algebra`, `test_sweeps_replace_mu1_and_explicit_rollover_adds_one_new_trial`, and `test_float32_sparse_zero_mass_and_uncomfortable_observation_scale` verify (D06c.1–D06c.2) and trial rollover.
   - `tests/test_shared_goals.py` (`test_mixed_shape_step_pools_one_shared_goal`, `test_off_coordinate_energy_charges_one_shared_parameter_term`, `test_outer_trial_coordinates_keep_goal_aliases_equal`, `test_float32_sparse_support_with_32_shared_composites`) pins cross-group pooling, off-coordinate ledger evaluation, and trust-region alias consistency.

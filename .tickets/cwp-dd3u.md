@@ -1,7 +1,7 @@
 ---
 id: cwp-dd3u
-status: open
-deps: [cff-czln, ct1r-ul0i]
+status: in_progress
+deps: [cff-czln, ct1r-ul0i, cw-1vqs, cw-7j4c, cw-m1sx]
 links: [cff-toie]
 created: 2026-12-23T20:50:50Z
 type: feature
@@ -40,3 +40,13 @@ output is itself learned. Their commit clocks must stay separate.
   flooding/scheduled, single/vmap with three permuted members and
   current/legacy archives.
 - No general interior edge required. Verify later composition with cff-toie.
+
+## Notes
+
+**2026-12-30T23:21:15Z**
+
+Pre-code design check — Learnable or checkpoint feature + Runtime numerical or status invariant. Keep the declared Dirichlet owner and existing counts/expected-log LearnTargets. Exclude terminal forecasts from sufficient statistics while retaining tied realized sources. Scope P-substitution and analytic novelty to the selected GFE sensor. Remove the blanket A/C exclusion for the existing Fig. 5 plan stage, retain the functional μ3 incompatibility and existing observation/reset commit paths. Reuse the current IR, Arena, ledger and checkpoint schema. Verify signed FE and actions against explicit digamma, beta and realized-count updates. Exercise f32/f64, sparse and impossible evidence, missing data, 100× replanning, rollback and retry, both schedules, host/JIT, single/permuted vmap, active support and current/legacy archives. No new iterative solver or domain branching.
+
+**2026-12-30T23:21:15Z**
+
+Research — How to check both clocks and signed FE? For identical column means but different concentrations the BFE expected-log weights favor precision, while analytic GFE favors lower expected entropy. Compare KL(q||d) − H(Āq) + q·E[h] + log B(β) − log B(β+Āq) for a shared goal. Reuse GoalCounts and the filter, verify outstanding proposal count dtype across JSON restore. Sources: kernels/rules.py, vm/ledger_terms.py, agents/_agent_checkpoint.py, compiler/resolution/addresses.py. High confidence from two independent local source audits, to be probed.

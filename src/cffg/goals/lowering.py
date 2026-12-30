@@ -124,14 +124,29 @@ def _observation_owner(template, endpoints, generator, objective):
         raise ValueError("expected exactly one incident matrix_cat.out generator")
     owner = template.factors[candidates[0][0]]
     if owner.param_edges or "matrix" not in owner.param_blobs:
-        raise ValueError("requires a fixed observation matrix")
-    if any(owner.param_blobs["matrix"] in s.blobs for s in template.learnables.values()):
-        raise ValueError("a learnable observation matrix requires its own lowering")
-    bead = ConstraintSpec(ConstraintKind.P_SUBSTITUTION, owner.name, (("substituted_role", "out"),))
+        raise ValueError("requires a matrix blob, not a parameter edge")
+    matrix = owner.param_blobs["matrix"]
+    learnable = next((s for s in template.learnables.values() if matrix in s.blobs), None)
+    detail = (("substituted_role", "out"),)
+    if learnable is not None:
+        if learnable.family != "dirichlet" or learnable.change_hazard is not None:
+            raise ValueError("a learned sensor requires a stationary Dirichlet owner")
+        # A predicted outcome is never evidence, even on the ordinary BP path.
+        # Preserve every other reader and any tighter declared source restriction.
+        sources = learnable.sources
+        if sources is None:
+            blobs = set(learnable.blobs)
+            sources = sorted(f.name for f in template.factors.values()
+                             if not blobs.isdisjoint(f.param_blobs.values()))
+        template.learnables[learnable.name] = replace(
+            learnable, sources=tuple(name for name in sources if name != owner.name)
+        )
+        detail = (("parameter_uncertainty", "dirichlet"), *detail)
+    bead = ConstraintSpec(ConstraintKind.P_SUBSTITUTION, owner.name, detail)
     constraints = [c for c in template.constraints if c.target == owner.name
                    and c.kind is not ConstraintKind.DELTA]
     if constraints and (objective != "gfe" or any(c != bead for c in constraints)):
-        raise ValueError(f"existing constraint on {owner.name!r} conflicts with fixed {objective}")
+        raise ValueError(f"existing constraint on {owner.name!r} conflicts with {objective}")
     if objective == "gfe" and not constraints:
         template.constraints.append(bead)
     elif len(constraints) > 1:
@@ -216,6 +231,11 @@ def lower(template, arrays, *, bindings, goals, dtype=np.float32):
     needs its generator pair (factor name, 'out'). Numeric bindings can
     declare units for a scalar or each coordinate of a vector. Gaussian action
     bindings may specify a full permutation of physical indices in command order.
+
+    A learned terminal sensor retains its Dirichlet owner but cannot supply
+    counts. Its GFE matrix blob holds positive concentrations, its BFE blob
+    holds probabilities. Write the current posterior through Learnables before
+    solving to use raw counts (GFE) or expected logs (BFE), respectively.
 
     The emitted row is c_i = b_i exp(sum_j u_ji) / Z, with unit base weights
     on a newly attached categorical factor. Gaussian point rules use a

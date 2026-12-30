@@ -70,7 +70,7 @@ EPIC_FILES = {
         "test_bmr.py", "test_experience.py", "test_transition_change_derivation.py", "test_transition_change_update.py", "test_changing_transition_learning.py", "test_changing_corridor_score.py",
         "test_mu3_derivation.py",
         "test_mu3.py",
-        "test_goal_hyperprior.py",
+        "test_goal_hyperprior.py", "test_learned_sensors.py", "test_goal_learning.py",
         "test_shared_goals.py",
         "test_factored_rollout.py",
         "test_rollout_planning.py",
