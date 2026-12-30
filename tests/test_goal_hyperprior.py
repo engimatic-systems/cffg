@@ -336,3 +336,38 @@ def test_rolling_agent_rolls_once_at_episode_boundary_and_checkpoints_pending(tm
     assert not np.array_equal(after, before)
     agent.reset_episode()
     np.testing.assert_array_equal(agent.goal_counts, after)
+
+
+def test_float32_goal_proposal_identity_and_complete_episode_stage(tmp_path):
+    def builder(**kwargs):
+        template, arrays = build_rollout(
+            "two", d=np.array([1., 0.]), A=np.full((2, 2), .5),
+            c=np.array([.85, .15]), e=np.array([.6, .4]),
+            Bs=np.array([np.eye(2), np.eye(2)[::-1]]), **kwargs,
+        )
+        if "cprior2" in template.factors:
+            template.factors["cprior2"].param_blobs["counts"] = "second"
+            template.blobs["second"] = BlobRef("second", "second.npy")
+            arrays["second"] = np.array([2., 3.])
+        return template, arrays
+
+    path = tmp_path / "agent.npz"
+    with jax.enable_x64(False):
+        a, b = (RollingAgent(builder, 2, learn_goal=True, seed=seed,
+                             initial_goal_counts=np.array([4., 2.])) for seed in (1, 2))
+        decision = a.propose()
+        a.checkpoint(path)
+        b.restore(path)
+        assert a.boundary() == b.boundary()
+        a.observe(decision.command, 1)
+        a.checkpoint(path)
+        b.restore(path)
+        assert b.filter_energy == a.filter_energy == pytest.approx(np.log(2), abs=1e-5)
+        before = b.boundary()
+        with np.load(path, allow_pickle=False) as archive:
+            legacy = {k: archive[k] for k in ("tick", "belief", "rng_state", "goal:prior:Cc",
+                                              "goal:prior:second", "goal:pending:second")}
+        np.savez(path, **legacy)
+        with pytest.raises(ValueError, match="incomplete pending"):
+            b.restore(path)
+        assert b.boundary() == before

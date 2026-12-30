@@ -240,6 +240,8 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
     boundary = (_checkpoint_json(data["rolling:boundary"], "rolling:boundary")
                 if "rolling:boundary" in fields else None)
     cursor, receipt = _boundary.restore(agent, cursor, boundary)
+    if agent._clock is None and receipt.evidence is not None:
+        energy = receipt.evidence.total
     if agent._named_feedback and (
         agent._progress.ticks != staged_episode_tick
         or agent._plan_progress.ticks > staged_tick
@@ -409,8 +411,13 @@ def _restore_proposal(agent, data, cursor, request):
             raise ValueError("invalid pending categorical probabilities")
         if not isinstance(p["goals"], dict) or p["goals"].keys() != agent.goal_priors.keys():
             raise ValueError("invalid proposed learned-goal inventory")
-        goals = {name: _check_goal_counts(value, name, agent.goal_priors[name].shape)
-                 for name, value in p["goals"].items()}
+        # JSON erases the planning dtype, which is part of the boundary digest.
+        for name, value in p["goals"].items():
+            counts = _check_goal_counts(value, name, agent.goal_priors[name].shape)
+            with np.errstate(over="ignore", under="ignore"):
+                goals[name] = counts.astype(q.dtype)
+            if not np.array_equal(goals[name], counts):
+                raise ValueError(f"invalid proposed learned-goal precision for {name!r}")
     decision = RollingDecision(cursor.tick, action, energy, probabilities=q, held=held, planner=planner)
     return _Pending("", decision, p["feedback"], p["execution"], goals or None)
 
@@ -803,6 +810,8 @@ def _restore_goals(
     unknown_pending = sorted(set(pending) - set(agent.goal_priors))
     if unknown_pending:
         raise KeyError(f"checkpoint has unknown pending goal priors {unknown_pending}")
+    if pending and pending.keys() != restored.keys():
+        raise ValueError("checkpoint has incomplete pending goal priors")
     return (
         {
             name: _check_goal_counts(
