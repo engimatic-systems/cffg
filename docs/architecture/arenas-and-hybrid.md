@@ -81,9 +81,11 @@ on either side of $-\log p(y)$ (`tests/test_mixg.py`, `tests/test_mixture_rank.p
 - **Collapse & generator rank guards**: `mixg._collapse` (`CollapseResult`) masks exact-zero
   components before moment arithmetic, limits vacuous fallback to non-normalizable initial
   components, and emits non-finite messages on post-admission failure
-  (`tests/test_mixture_collapse.py`). `kernels/gaussian_components.py` and `vm/mixture_rank.py` test
-  forward Schur-eigenvalue rank and cancellation-aware backward generator rank before
-  forming a rounded Gram matrix, using pivoted QR to preserve source rank through process
+  (`tests/test_mixture_collapse.py`). `kernels/gaussian_projection.py` projects out the
+  image of the free coordinates before integrating the finite covariance, for both
+  ordinary and mixture predictions. `kernels/gaussian_components.py` and `vm/mixture_rank.py`
+  test cancellation-aware backward generator rank before forming a rounded Gram matrix,
+  using pivoted QR to preserve source rank through process
   noise (missing observations, empty output cavities, and state-independent likelihoods
   remain neutral; `tests/test_mixture_rank.py`).
 - **Shared backward subspaces & stationary `UNSUPPORTED` check**: When all live regimes

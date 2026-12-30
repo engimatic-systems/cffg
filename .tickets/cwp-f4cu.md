@@ -1,7 +1,7 @@
 ---
 id: cwp-f4cu
-status: closed
-deps: [cwp-sn63, cff-0a1g, cw-aqlj, cw-2uau, cw-9ahp]
+status: in_progress
+deps: [cwp-sn63, cff-0a1g, cw-aqlj, cw-2uau, cw-9ahp, cw-2qno]
 links: [cap-a5vd]
 created: 2026-12-23T20:54:11Z
 type: feature
@@ -88,3 +88,11 @@ Review found that the shared cw-aqlj kernel still let rotated rank-one inputs an
 **2026-12-30T17:48:19Z**
 
 Zipper 3 review — closed cw-aqlj, cw-2uau and cw-9ahp in this PR. Shared the ordinary and mixture Gaussian elimination and derivative, removed the coordinate-only guard, corrected reset timing and preserved direct status severity. Against wave2/13-cff-831g the final source delta is +246 / −94 (net +152), no moves, 60,398 core lines. All 148 Gaussian and 34 transition cases including slow tests passed. Full suite 4,372 passed, 3 skipped twice, 568s then 463s warm. Immediate fractional projection and one-history carry remain explicit. Next is re-review.
+
+**2026-12-30T17:55:13Z**
+
+Reopened with cw-aqlj for the gain-versus-source rank corner exposed during re-review. Keep transition and reset semantics unchanged.
+
+**2026-12-30T18:06:36Z**
+
+cw-2qno before coding — the adjacent ordinary gaussian_linear rule reproduces the gain/prior failure when a sibling in its batch is singular. Extract a shared projection kernel from cw-aqlj and remove batch-wide route selection, keeping proper covariance QR. Both new f32 and f64 tests fail before this change. This addresses the repeated rule at its two call sites.

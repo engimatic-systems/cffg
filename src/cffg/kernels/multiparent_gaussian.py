@@ -5,6 +5,7 @@ import jax.numpy as jnp
 
 from cffg.kernels import gauss
 from cffg.kernels.arithmetic import sum_other_legs
+from cffg.kernels.gaussian_projection import image_channels
 
 
 def _design(params, dims):
@@ -24,7 +25,7 @@ def _design(params, dims):
 
 def _image(eta, precision, design):
     """Mean, finite covariance and flat directions in the residual space."""
-    channels = gauss._image_channels(eta, precision, design)
+    channels = image_channels(eta, precision, design)
     finite, flat, rhs = channels.finite, channels.free, channels.tilt
     design_rows = jnp.column_stack((flat.T, rhs))
     slots = design.shape[0] + 1

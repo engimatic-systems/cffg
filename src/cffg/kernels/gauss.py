@@ -25,11 +25,11 @@ FORWARD (marginalize x against mu_in = (η_i, Λ_i)):
     Checks: Λ_i = 0, A square invertible ⇒ Λ_out = 0 (vacuous propagates
     exactly, by Woodbury); Λ_i ≻ 0 ⇒ Λ_out = (V + A Λ_i⁻¹ Aᵀ)⁻¹, the
     covariance-form Kalman prediction. S can be singular while beliefs are
-    still forming (vacuous Λ_i, rank-deficient A), so the implementation
-    eliminates the input in a balanced joint least-squares system using
-    the left null space of its design. For invertible square A a change of
-    variables z=Ax reduces partial-information prediction to the same convolution
-    as below. For a resolved proper input, QR of stacked covariance roots
+    still forming (vacuous Λ_i, rank-deficient A), so first project
+    onto the orthogonal complement of the mapped free directions. There
+    the covariance is a sum of finite terms. Partial and mixture messages
+    share this projection and its fixed-rank derivative. With a resolved
+    proper input the covariance-root QR in the original output coordinates
     computes the positive sum V + A Λ_i⁻¹ Aᵀ directly.
 
 BACKWARD (marginalize y against mu_out = (η_o, Λ_o)):
@@ -87,6 +87,7 @@ import jax.numpy as jnp
 
 from cffg.kernels import efrules
 from cffg.kernels.arithmetic import sum_other_legs
+from cffg.kernels.gaussian_projection import likelihood_axes, partial_forward
 
 _LOG2PI = efrules.LOG2PI
 GAUSSIAN = efrules.GAUSSIAN
@@ -149,66 +150,6 @@ def _project_psd_with_rank(mat: jnp.ndarray, reference: jnp.ndarray) -> _PSDProj
 def _project_psd(mat: jnp.ndarray, reference: jnp.ndarray) -> jnp.ndarray:
     """Preserve the ordinary Gaussian matrix API; mixture admission also uses rank."""
     return _project_psd_with_rank(mat, reference).matrix
-
-
-def _likelihood_axes(eta, precision):
-    """In x = diag(1/scale) U v the incoming precision is diagonal."""
-    scale = jnp.sqrt(jnp.where(jnp.diag(precision) > 0, jnp.diag(precision), 1.))
-    corr = (precision / scale[:, None]) / scale[None, :]
-    values, axes = jnp.linalg.eigh(corr)
-    roots = jnp.sqrt(jnp.maximum(values, 0.))
-    scaled_eta = eta / scale
-    natural = axes.T @ scaled_eta
-    # A resolvable null-space linear tilt survives. Rounding the dot product
-    # for a strong observation in its supported direction can mimic a tilt.
-    error = len(eta) * jnp.finfo(eta.dtype).eps * (abs(axes.T) @ abs(scaled_eta))
-    natural = jnp.where((roots == 0) & (abs(natural) <= error), 0., natural)
-    return roots, axes, scale, natural
-
-
-class _ImageChannels(NamedTuple):
-    basis: jax.Array
-    finite: jax.Array
-    unscaled_free: jax.Array
-    norms: jax.Array
-    target: jax.Array
-    tilt: jax.Array
-    active: jax.Array
-    logdet: jax.Array
-
-    @property
-    def free(self):
-        return self.unscaled_free / self.norms
-
-
-def _image_channels(eta, precision, design):
-    """Whiten informed coordinates and normalize each mapped free column."""
-    roots, axes, scale, natural = _likelihood_axes(eta, precision)
-    image = (design / scale) @ axes
-    cutoff = len(eta) * jnp.finfo(eta.dtype).eps * (roots.max() ** 2)
-    active = roots**2 > cutoff
-    # The eigensolve and dot product can leave cancellation noise on a
-    # numerically flat axis even when the corresponding root is positive.
-    error = 8 * len(eta) * jnp.finfo(eta.dtype).eps * (abs(axes.T) @ abs(eta / scale))
-    natural = jnp.where(~active & (abs(natural) <= error), 0, natural)
-    reciprocal = jnp.where(active, 1 / jnp.where(active, roots, 1), 0)
-    finite = image * reciprocal
-    # Suppress dot-product cancellation before normalizing a null direction.
-    error = 8 * len(eta) * jnp.finfo(eta.dtype).eps * (abs(design / scale) @ abs(axes))
-    flat = jnp.where(active | (abs(image) <= error), 0, image)
-    # Only the span of each free direction matters. Normalization prevents
-    # a large transform column from masking an independent small one.
-    norms = abs(flat).max(axis=0)
-    norms = jnp.where(norms > 0, norms, 1.)
-    rhs = jnp.where(active, 0, natural) / norms
-    logdet = 2 * (
-        jnp.log(scale).sum()
-        + jnp.log(jnp.where(active, roots, 1)).sum()
-        + jnp.log(jnp.where((~active) & (norms > 0), norms, 1)).sum()
-    )
-    divisor = jnp.where(active, roots, norms)
-    basis = axes / scale[:, None] / divisor
-    return _ImageChannels(basis, finite, flat, norms, reciprocal * natural, rhs, active, logdet)
 
 
 def _resolved_precision(l):
@@ -282,19 +223,11 @@ def _valid_affine(e, l, a, b, w):
 
 
 def _spectral_channels(e, l):
-    roots, axes, scale, natural = _likelihood_axes(e, l)
+    roots, axes, scale, natural = likelihood_axes(e, l)
     channel = (roots[:, None] * axes.T) * scale[None, :]
     flat = scale * (axes @ jnp.where(roots == 0, natural, 0.))
     target = jnp.where(roots > 0, natural / jnp.where(roots > 0, roots, 1.), 0.)
     return channel, target, flat
-
-
-def _inverse_map_forward(e, l, a, b, w):
-    channel, target, flat = _spectral_channels(e, l)
-    transformed = jnp.linalg.solve(a.T, jnp.column_stack((channel.T, flat)))
-    result = _observed_affine(transformed[:, :-1].T, target, transformed[:, -1],
-                             jnp.eye(len(e), dtype=e.dtype), -b, w)
-    return tuple(jnp.where(_valid_affine(e, l, a, b, w), out, 0.) for out in result)
 
 
 def _proper_forward(e, l, a, b, w):
@@ -316,49 +249,20 @@ def _proper_forward(e, l, a, b, w):
     return jnp.where(ok, eta, 0.), jnp.where(ok, precision, 0.)
 
 
-@jax.custom_jvp
 def linear_forward(eta_i, lam_i, a, b, w):
-    """gaussian_linear → out. [M,·] batched; see module docstring."""
+    """gaussian_linear → out. Each member resolves its own source support."""
+    def partial(e, l, a, b, w):
+        result = partial_forward(e, l, a, b, w)
+        # Malformed inputs stay vacuous. An unresolved projection of a
+        # well-formed potential must surface as an inference failure.
+        ok = _valid_affine(e, l, a, b, w)
+        return tuple(jnp.where(ok, jnp.where(result.valid, x, jnp.nan), 0.)
+                     for x in (result.eta, result.precision))
 
-    def one(ei, li, A, bb, W):
-        roots, axes, scale, natural = _likelihood_axes(ei, li)
-        noise = jnp.linalg.cholesky(W).T
-        model = noise @ ((A / scale) @ axes)
-        # In the joint least-squares system the input design has orthogonal
-        # likelihood rows. Balance its columns before eliminating the input.
-        joint = jnp.vstack((model, jnp.diag(roots)))
-        norms = jnp.max(abs(joint), axis=0)
-        norms = jnp.where(norms > 0, norms, 1.)
-        left, singular, right = jnp.linalg.svd(joint / norms, full_matrices=True)
-        retained = singular > max(joint.shape) * jnp.finfo(ei.dtype).eps * singular[0]
-        null = jnp.concatenate((~retained, jnp.ones(len(bb), dtype=bool)))
-        # The rows left orthogonal to the input give an output square root.
-        residual = (left[:len(bb)].T @ noise) * null[:, None]
-        lam = residual.T @ residual
-        reciprocal = jnp.where(retained, 1 / jnp.where(retained, singular, 1.), 0.)
-        inverse = (right.T * reciprocal**2) @ right
-        gain = (model / norms) @ inverse
-        eta = lam @ bb + noise.T @ (gain @ (natural / norms))
-        if A.shape[0] == A.shape[1]:
-            sign, logdet = jnp.linalg.slogdet(A)
-            vacuous = (li == 0).all() & (ei == 0).all() & (sign != 0) & jnp.isfinite(logdet)
-            eta = jnp.where(vacuous, 0., eta)
-            lam = jnp.where(vacuous, 0., lam)
-        ok = _valid_affine(ei, li, A, bb, W)
-        return jnp.where(ok, eta, 0.0), jnp.where(ok, lam, 0.0)
+    def one(e, l, a, b, w):
+        return jax.lax.cond(_resolved_precision(l), _proper_forward, partial, e, l, a, b, w)
 
-    args = (eta_i, lam_i, a, b, w)
-    if a.shape[-1] == a.shape[-2]:
-        sign, logdet = jnp.linalg.slogdet(a)
-        invertible = jnp.all((sign != 0) & jnp.isfinite(logdet))
-
-        def square(e, l, a, b, w):
-            return jax.lax.cond(_resolved_precision(l), _proper_forward, _inverse_map_forward,
-                                e, l, a, b, w)
-
-        return jax.lax.cond(invertible, lambda xs: jax.vmap(square)(*xs),
-                            lambda xs: jax.vmap(one)(*xs), args)
-    return jax.vmap(one)(*args)
+    return jax.vmap(one)(eta_i, lam_i, a, b, w)
 
 
 @jax.custom_jvp
@@ -383,23 +287,6 @@ def linear_backward(eta_o, lam_o, a, b, w):
 
 # The eigenvector, QR and SVD bases are nonunique (e.g. an isotropic
 # likelihood). Differentiate the basis-independent Gaussian integral.
-@linear_forward.defjvp
-def _forward_jvp(primals, tangents):
-    def canonical(e, l, a, b, w):
-        cross = w @ a
-        system = cross.T @ a + l
-        # Apply the fixed-rank derivative in local units so independent
-        # coordinates survive even when their raw precisions span many decades.
-        scale = jnp.sqrt(jnp.where(jnp.diag(system) > 0, jnp.diag(system), 1.))
-        normalized = (system / scale[:, None]) / scale[None, :]
-        inverse = (_psd_pinv(normalized) / scale[:, None]) / scale[None, :]
-        gain = cross @ inverse
-        precision = w - gain @ cross.T
-        return gain @ e + precision @ b, precision
-
-    return linear_forward(*primals), jax.jvp(jax.vmap(canonical), primals, tangents)[1]
-
-
 @linear_backward.defjvp
 def _backward_jvp(primals, tangents):
     def canonical(e, l, a, b, w):

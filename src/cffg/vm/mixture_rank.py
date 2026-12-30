@@ -9,7 +9,8 @@ import numpy as np
 from cffg.kernels import gauss, mixg, switched_affine
 from cffg.vm.execution.parameters import mixture_parameters
 from cffg.vm.execution.transport import _gauss_rows, _obs_rows
-from cffg.kernels.gaussian_components import _rank_evidence, backward_projection
+from cffg.kernels.gaussian_components import backward_projection
+from cffg.kernels.gaussian_projection import rank_evidence
 from cffg.kernels.mixture_subspace import common_subspace
 
 
@@ -37,7 +38,7 @@ def _with_linear_term(eta, matrix, evidence):
     error = 16 * len(eta) * jnp.finfo(eta.dtype).eps * (jnp.abs(eta) @ jnp.abs(matrix))
     finite = jnp.isfinite(term).all() & jnp.isfinite(error).all()
     row = jnp.where(jnp.abs(term) > error, term, 0.)
-    return _rank_evidence(jnp.vstack((evidence.generator, row)), finite)
+    return rank_evidence(jnp.vstack((evidence.generator, row)), finite)
 
 
 def classify(precision, selector, matrices, observed, present, noise_precision=None, eta=None):
