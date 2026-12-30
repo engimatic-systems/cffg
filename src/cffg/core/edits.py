@@ -314,7 +314,7 @@ def apply_scoped_edits(t: Template, groups) -> Template:
     """Validate one transaction spanning the parent and any coupled fragments."""
     working = copy.deepcopy(t)
     for declaration, actions in groups:
-        target = working
+        target, parent = working, None
         if declaration is not None:
             try:
                 ScopedAddress.from_record(t, declaration.record())
@@ -325,9 +325,13 @@ def apply_scoped_edits(t: Template, groups) -> Template:
                 # Two declarations can share one fragment object in memory.
                 child = copy.deepcopy(spec.fragment)
                 target.plates[plate] = dataclasses.replace(spec, fragment=child)
-                target = child
+                parent, target = target, child
         for action in actions:
             action.apply(target)
+        if parent is not None:
+            spec = parent.plates[plate]
+            private = tuple(k for k in spec.per_copy_blobs if k in target.blobs)
+            parent.plates[plate] = dataclasses.replace(spec, per_copy_blobs=private)
     validate(working)
     return working
 

@@ -237,6 +237,10 @@ class FactorAxisMap:
         elif isinstance(agent, (GaussianFilterSpec, HybridFilterSpec)):
             self.links["state", agent.prior].update(
                 (t.factors[agent.prior].edges["out"], agent.posterior))
+            regime = getattr(agent, "regime", None)
+            if regime is not None and regime.transition:
+                self.links["regime", regime.prior].update(
+                    (t.factors[regime.prior].edges["out"], t.factors[regime.transition].edges["out"]))
 
     def _link_copies(self, template, prefix="", path=(), levels=()):
         """All copies of a compact variable use one coordinate convention."""
@@ -301,21 +305,35 @@ class FactorAxisMap:
 
     def declarations(self, names):
         """Yield each compact declaration touched by expanded or aliased variables once."""
-        for name in sorted(names.intersection(self.template.variables)):
+        for name in sorted(names & self.template.variables.keys()):
             yield None, self.template.variables[name], name
         for key, edges in self.links.items():
             if key[0] == "plate" and len(key) == 3 and not names.isdisjoint(edges):
                 _, scope, local = key
                 anchor, fragment = self.fragments[scope]
-                yield anchor, fragment.variables[local], min(edges)
+                if local in fragment.variables:
+                    yield anchor, fragment.variables[local], min(edges)
 
-    def transforms(self, names, block_map):
+    def block_starts(self, names, *, blobs=None):
+        """Original offsets of each affected variable block, per axis of each blob."""
+        def starts(block):
+            result, offset = [], 0
+            for name in block:
+                if name in names:
+                    result.append(offset)
+                offset += _size(self._flat.variables[name])
+            return tuple(result)
+        return self.transforms(names, starts, blobs=blobs)
+
+    def transforms(self, names, block_map, *, blobs=None):
         """Reconcile physical axis transforms before any tied reader changes."""
         for factor, edges in self.unsupported.items():
             if edges & names:
                 raise ValueError(f"unmapped factor {factor!r} touches the edited domain")
         result = {}
         for blob, uses in self.uses.items():
+            if blobs is not None and blob not in blobs:
+                continue
             maps = {tuple(map(block_map, blocks)) for blocks in uses}
             if len(maps) > 1:
                 raise ValueError(f"incompatible tied axis maps for {blob!r}")
