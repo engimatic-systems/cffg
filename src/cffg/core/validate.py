@@ -70,6 +70,8 @@ def _check_clock(t: Template) -> list[str]:
         for name in (*c.outputs, *((c.command,) if c.command else ())):
             if name not in t.variables or not t.variables[name].cardinality:
                 problems.append(f"component {c.name!r} expects a categorical edge {name!r}")
+        if c.command in t.variables and c.gate and len(c.gate.durations) != t.variables[c.command].cardinality:
+            problems.append("a gated categorical command needs a duration per action")
         for name in c.parameters:
             if name not in t.learnables:
                 problems.append(f"component {c.name!r} names unknown learnable {name!r}")

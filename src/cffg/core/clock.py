@@ -13,7 +13,7 @@ import math
 from functools import cached_property
 
 from cffg.core.phases import (
-    Component, PhaseState, Phases, components_in_order, count, identifier as _name, ordered, schedule,
+    ActionInterval, Component, PhaseState, Phases, components_in_order, count, identifier as _name, ordered, schedule,
 )
 
 
@@ -93,6 +93,10 @@ class ClockSpec:
     @cached_property
     def identity(self):
         return _digest(self.document())
+
+    @cached_property
+    def gate(self):
+        return next((c.gate for c in self.components if c.gate), None)
 
     @property
     def parameters(self):
@@ -235,18 +239,25 @@ class TickCursor:
         return TickCursor(self.tick, 0, self.episode + 1, clock_id=self.clock_id,
                           phase=PhaseState(deferred=self.phase.deferred))
 
+    @property
+    def remaining(self):
+        """Physical transitions left before the next option decision."""
+        current = self.phase.interval
+        return current.deadline - self.tick if current and current.end is None else 0
+
     def can_renew(self, clock, name=None):
         """At the left boundary, an initial decision or an interrupt is always due."""
         if clock is None:
             return True
-        candidates = [c for c in clock.components if c.renew and (name is None or c.name == name)]
+        candidates = [c for c in clock.components if (c.renew or c.gate) and (name is None or c.name == name)]
         if (name is not None and not candidates) or len(candidates) > 1:
             raise ValueError("select one declared decision component")
-        return (not candidates or self.episode_tick == 0 or self.phase.interrupted
-                or candidates[0].renew.due(self.tick))
+        return not candidates or self.episode_tick == 0 or candidates[0].due(self.tick, self.phase)
 
     def advance(self, elapsed=1):
         elapsed = count(elapsed, "elapsed")
+        if elapsed and self.phase.interval is not None:
+            raise ValueError("an applied option requires stage()")
         return replace(self, tick=self.tick + elapsed, episode_tick=self.episode_tick + elapsed)
 
     def stage(self, clock: ClockSpec, events=(), *, elapsed=1, execution=None) -> Delivery:
@@ -311,10 +322,12 @@ class TickCursor:
             raise ValueError(f"undeclared event sources {sorted(batch)}")
         if repeats and not fresh:
             return Delivery(self, {}, (), tuple(repeats), 0)
-        phases, phase = schedule(clock, self.phase, self.tick + elapsed, elapsed, fresh, writes)
+        phases, phase = schedule(clock, self.phase, self.tick + elapsed, elapsed, fresh, writes, execution)
         if clock.action_port and execution is not None:
             writes[clock.action_port] = execution.primitive
-        cursor = replace(self.advance(elapsed), clock_id=identity, phase=phase, receipts=tuple(sorted(history.values(), key=lambda r: r.id)),
+        cursor = replace(self, tick=self.tick + elapsed, episode_tick=self.episode_tick + elapsed,
+                         clock_id=identity, phase=phase,
+                         receipts=tuple(sorted(history.values(), key=lambda r: r.id)),
                          execution=execution if elapsed else self.execution)
         return Delivery(cursor, writes, tuple(fresh), tuple(repeats), elapsed, phases)
 
@@ -327,6 +340,8 @@ class TickCursor:
             del data["phase"]
         else:
             data["version"] = 2
+            if self.phase.interval is None:
+                del data["phase"]["interval"]
         return dict(data, sha256=_digest(data))
 
     @classmethod
@@ -340,10 +355,12 @@ class TickCursor:
                 raise ValueError("clock checkpoint identity or digest mismatch")
             phase = PhaseState()
             if data.pop("version") == 2:
-                carry = data.pop("phase")
-                if set(carry) != set(PhaseState.__annotations__):
+                carry = dict(data.pop("phase"))
+                interval = carry.pop("interval", None)
+                if set(carry) != set(PhaseState.__annotations__) - {"interval"}:
                     raise ValueError("invalid phase fields")
-                phase = PhaseState(**{name: _value(value) for name, value in carry.items()})
+                phase = PhaseState(interval=ActionInterval(**interval) if interval is not None else None,
+                                   **{name: _value(value) for name, value in carry.items()})
                 phase.validate(clock.components)
             if set(data) != {"tick", "episode_tick", "episode", "execution", "receipts", "clock_id"}:
                 raise ValueError("invalid clock checkpoint fields")
@@ -369,7 +386,18 @@ class TickCursor:
                     raise ValueError("invalid clock checkpoint receipt")
                 receipts.append(receipt)
             execution = data.pop("execution")
-            return cls(**data, phase=phase, receipts=tuple(receipts),
-                       execution=Execution(**execution) if execution is not None else None)
+            cursor = cls(**data, phase=phase, receipts=tuple(receipts),
+                         execution=Execution(**execution) if execution is not None else None)
+            interval = phase.interval
+            if interval:
+                if (not clock.gate or not cursor.execution
+                        or not cursor.tick - cursor.episode_tick <= interval.start < cursor.tick
+                        or clock.gate.begin(cursor.execution.applied, interval.start)
+                        != replace(interval, end=None, disposition=None)
+                        or (cursor.remaining <= 0 if interval.end is None else interval.end != cursor.tick)):
+                    raise ValueError("inconsistent applied interval")
+            elif clock.gate and cursor.episode_tick:
+                raise ValueError("missing applied interval")
+            return cursor
         except (KeyError, TypeError, AttributeError) as exc:
             raise ValueError("invalid clock checkpoint") from exc

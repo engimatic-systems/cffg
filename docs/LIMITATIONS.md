@@ -50,6 +50,7 @@
 
 | Area | Current Behavior | Remedy / Active Ticket |
 |---|---|---|
+| **Action durations** | One active applied option per clock. A deterministic expiry has no likelihood. A changed option requires an explicit boundary. Forecasts expand option indices at a common physical horizon. | [D26](derivations/D26-action-intervals.md). Observed endings are tracked by `cff-7i74` and latent hazards by `cwp-7sud`. |
 | **Component phases** | One graph-level solve certifies co-firing inputs and readouts. A component deadline does not mask internal solver rows. Only static slices can buffer or hold sensor clamps. Engine command readouts are categorical. | Use separate Engines for physically isolated solves. Rolling filters accept immediate, single-use readings. Hidden Gaussian regimes retain immediate learning. See [time](architecture/time.md#component-phases). |
 | **Timed feedback** | One watermark per source. An expired identity or late first reading is rejected. A delayed copy needs the retained original. | [Clock contract](architecture/time.md#boundary-contract). Historical replay is tracked by `cwp-9w2u`. |
 | **Between-trial EM rollover** | `Learnables` (`NIW`, `MNIW`, `PG`) passes expected point parameters to the next solve rather than full parameter-uncertainty inflation (unlike in-graph `dirichlet`, `gamma`/`beta`, and `gaussian_prec`). | Applied-input `gaussian_affine` conditions on one deterministic control vector; draw joint samples via `NIW.sample` / `MNIW.sample` when uncertainty spread matters. |

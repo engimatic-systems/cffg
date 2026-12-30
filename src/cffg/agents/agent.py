@@ -422,6 +422,8 @@ class RollingAgent(RollingClock):
         self.filter_energy = None
         self._start_clock({port: name for name, port in self._feedback.ports.items()},
                           self._filter_spec.action_port)
+        if self._clock and self._clock.gate and len(self._clock.gate.durations) != self.n_ctrl:
+            raise ValueError("the planning command needs one duration per categorical action")
         self._request = None
 
     # -- per-window parameter updates ------------------------------------
@@ -457,7 +459,8 @@ class RollingAgent(RollingClock):
         if self._request is not None:
             return self._request
         if not self.decision_due:
-            self._request = int(self.cursor.execution.primitive)
+            self._request = (self._clock.gate.index(self.cursor.execution.applied) if self._clock.gate
+                             else int(self.cursor.execution.primitive))
             return self._request
         if self._goals is not None:
             layout = self._goals.layout(self._progress)

@@ -67,6 +67,110 @@ class Rate:
 
 
 @dataclass(frozen=True)
+class ActionInterval:
+    """The last applied option on [start, deadline), possibly ended early."""
+
+    action: str
+    start: int
+    deadline: int
+    end: int | None = None
+    disposition: str | None = None
+
+    def __post_init__(self):
+        identifier(self.action)
+        if count(self.deadline) <= count(self.start):
+            raise ValueError("deadline must follow the action start")
+        if self.end is None:
+            if self.disposition is not None:
+                raise ValueError("open interval has an ending")
+        elif (not self.start < count(self.end) <= self.deadline
+              or self.disposition not in ("expired", "interrupted")
+              or (self.disposition == "expired" and self.end != self.deadline)):
+            raise ValueError("invalid interval ending")
+
+
+@dataclass(frozen=True)
+class TerminationGate:
+    """A binary renewal gate indexed by applied option name or categorical position."""
+
+    durations: tuple[tuple[str, int], ...]
+
+    def __post_init__(self):
+        if not isinstance(self.durations, (tuple, list)) or not self.durations:
+            raise ValueError("declare at least one named option")
+        options = []
+        for pair in self.durations:
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                raise ValueError("expected (action, duration)")
+            name, duration = identifier(pair[0]), count(pair[1], "duration")
+            if not duration or any(key == name for key, _ in options):
+                raise ValueError("each action needs one positive duration")
+            options.append((name, duration))
+        object.__setattr__(self, "durations", tuple(options))
+
+    def index(self, action):
+        if isinstance(action, str):
+            for i, (name, _) in enumerate(self.durations):
+                if name == action:
+                    return i
+        else:
+            i = count(action, "applied option")
+            if i < len(self.durations):
+                return i
+        raise ValueError(f"unknown applied option {action!r}")
+
+    def begin(self, action, tick):
+        name, duration = self.durations[self.index(action)]
+        start = count(tick)
+        return ActionInterval(name, start, count(start + duration, "deadline"))
+
+    def advance(self, interval, tick, elapsed, execution, interrupted):
+        """Resolve the applied option before admitting a single transition."""
+        if elapsed:
+            if elapsed != 1 or execution is None:
+                raise ValueError("one applied execution is required per option tick")
+            if interval is None or interval.end is not None:
+                interval = self.begin(execution.applied, tick - 1)
+            elif self.index(execution.applied) != self.index(interval.action):
+                raise ValueError("changed option during a hold requires an explicit interruption")
+        if interval is None or interval.end is not None:
+            return interval, None
+        if tick > interval.deadline:
+            raise ValueError("missed an option boundary")
+        if interrupted or tick == interval.deadline:
+            outcome = "interrupted" if interrupted else "expired"
+            closed = replace(interval, end=tick, disposition=outcome)
+            return closed, closed
+        return interval, None
+
+    def forecast(self, actions, horizon, *, cursor=None):
+        """Yield option indices for exactly horizon transitions. Crop the final hold."""
+        remaining = count(horizon, "physical horizon")
+        offset = cursor.tick if cursor is not None else 0
+        count(offset + remaining, "forecast deadline")
+        if cursor is not None and cursor.remaining:
+            interval = cursor.phase.interval
+            if self.begin(interval.action, interval.start).deadline != interval.deadline:
+                raise ValueError("incompatible forecast gate")
+            span = min(remaining, cursor.remaining)
+            i = self.index(interval.action)
+            for _ in range(span):
+                yield i
+            remaining -= span
+        proposed = iter(actions)
+        while remaining:
+            try:
+                action = next(proposed)
+            except StopIteration as exc:
+                raise ValueError("actions do not cover the physical horizon") from exc
+            i = self.index(action)
+            span = min(remaining, self.durations[i][1])
+            for _ in range(span):
+                yield i
+            remaining -= span
+
+
+@dataclass(frozen=True)
 class Component:
     """Host phases of a named model component. A command reads a categorical edge."""
 
@@ -81,6 +185,7 @@ class Component:
     learn: Rate | None = None
     parameters: tuple[str, ...] = ()
     after: tuple[str, ...] = ()
+    gate: TerminationGate | None = None
 
     def __post_init__(self):
         identifier(self.name)
@@ -92,12 +197,19 @@ class Component:
             raise ValueError("invalid sense or inference rate")
         if any(r is not None and not isinstance(r, Rate) for r in (self.renew, self.learn)):
             raise ValueError("invalid renewal or learning rate")
+        if self.gate is not None and (not isinstance(self.gate, TerminationGate) or self.renew):
+            raise ValueError("a termination gate owns its renewal schedule")
         if self.command is not None:
             identifier(self.command)
-            if self.renew is None:
-                raise ValueError("a command needs a renewal rate")
+            if self.renew is None and self.gate is None:
+                raise ValueError("a command needs a renewal rate or a termination gate")
         if bool(self.parameters) != (self.learn is not None):
             raise ValueError("a learning phase names its parameters")
+
+    def due(self, tick, phase):
+        if self.gate:
+            return phase.interval is None or phase.interval.end is not None
+        return bool(self.renew and (phase.interrupted or self.renew.due(tick)))
 
     def check_filter(self):
         """Advancing latent dynamics cannot reapply a historical sensor clamp."""
@@ -111,12 +223,18 @@ class Component:
                        parameters=tuple(map(scope, self.parameters)))
 
     def document(self):
-        return {key: list(value) if isinstance(value, tuple) else value
-                for key, value in asdict(self).items()}
+        fields = asdict(self)
+        if self.gate is None:
+            del fields["gate"]
+        else:
+            fields["gate"] = {"durations": [list(pair) for pair in self.gate.durations]}
+        return {key: list(value) if isinstance(value, tuple) else value for key, value in fields.items()}
 
     @classmethod
     def from_document(cls, data):
         fields = dict(data)
+        if "gate" in fields:
+            fields["gate"] = TerminationGate(**fields["gate"])
         for key in ("sense", "infer", "renew", "learn"):
             if fields.get(key) is not None:
                 fields[key] = Rate(**fields[key])
@@ -134,6 +252,8 @@ def components_in_order(components, sources):
     inputs = [n for c in components for n in c.sources]
     if set(inputs) != {s.name for s in sources if s.port} or len(set(inputs)) != len(inputs):
         raise ValueError("each physical event source needs one component owner")
+    if sum(c.gate is not None for c in components) > 1:
+        raise ValueError("one applied option can drive only one termination gate")
     commands = [c.command for c in components if c.command]
     parameters = [n for c in components for n in c.parameters]
     if len(set(commands)) != len(commands) or len(set(parameters)) != len(parameters):
@@ -151,6 +271,7 @@ class Phases:
     learn: tuple[str, ...] = ()
     observed: tuple[str, ...] = ()
     interrupted: bool = False
+    ending: ActionInterval | None = None
 
 
 @dataclass(frozen=True)
@@ -161,6 +282,7 @@ class PhaseState:
     commands: tuple[tuple[str, int], ...] = ()
     deferred: tuple[tuple[str, str], ...] = ()
     interrupted: bool = False
+    interval: ActionInterval | None = None
 
     def validate(self, components):
         for entries, keys in (
@@ -178,13 +300,17 @@ class PhaseState:
             raise ValueError("invalid deferred learning record")
 
 
-def schedule(clock, previous, tick, elapsed, fresh, writes):
+def schedule(clock, previous, tick, elapsed, fresh, writes, execution):
     """Route a validated packet set. Omitted bindings preserve the engine's DATA."""
     sources = {s.name: s for s in clock.sources}
     incoming = {e.id.source: e for e in fresh}
     stop = any(sources[name].kind == "stop" and bool(e.value) for name, e in incoming.items())
     sense, infer, renew, learn, observed = [], [], [], [], []
-    buffered = dict(previous.buffered)
+    buffered, commands = dict(previous.buffered), dict(previous.commands)
+    interval, ending = previous.interval, None
+    if clock.gate:
+        interval, ending = clock.gate.advance(interval, tick, elapsed, execution, stop)
+    boundary = replace(previous, interval=interval, interrupted=stop)
     for c in clock.components:
         arrivals = incoming.keys() & set(c.sources)
         forced = any(sources[s].kind == "stop" for s in arrivals)
@@ -198,8 +324,11 @@ def schedule(clock, previous, tick, elapsed, fresh, writes):
             sense.append(c.name)
         if solving:
             infer.append(c.name)
-        if c.renew and (stop or (elapsed and c.renew.due(tick))):
+        renew_now = ending is not None if c.gate else (elapsed or stop) and c.due(tick, boundary)
+        if renew_now:
             renew.append(c.name)
+        elif c.gate and c.command and interval and interval.end is None:
+            commands[c.command] = c.gate.index(interval.action)
         if c.learn and c.learn.due(tick) and (elapsed or fresh):
             learn.append(c.name)
         for name in c.sources:
@@ -226,7 +355,8 @@ def schedule(clock, previous, tick, elapsed, fresh, writes):
                     writes.pop(s.port)
         observed = [s.name for s in clock.sources if s.port and writes.get(s.port) is not None]
     phases = Phases(tuple(sense), tuple(infer), tuple(renew), tuple(learn),
-                    tuple(observed), stop)
-    state = replace(previous, buffered=tuple(sorted(buffered.items())),
+                    tuple(observed), stop, ending)
+    state = replace(boundary, buffered=tuple(sorted(buffered.items())),
+                    commands=tuple(sorted(commands.items())),
                     interrupted=stop or (previous.interrupted and not elapsed))
     return phases, state
