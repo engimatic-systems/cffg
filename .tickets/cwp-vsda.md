@@ -61,3 +61,7 @@ Can a slow choice stay fixed while control updates? Existing _choose holds the e
 **2026-12-30T21:39:26Z**
 
 Conditional commits now score with the deployed bank and publish accumulated natural statistics at independent owner boundaries. Missing readings still trigger publication. 38 affected tests passed, then 5 focused checks including both precisions, restarts before independent deadlines, one observed event followed by two missing boundaries and the concentrated transition tail.
+
+**2026-12-30T21:43:46Z**
+
+The optional PlanOptions binding gives the named gate one DATA table. The agent scores every eligible value on renewal, then solves fast controls using the selected applied value alone. A v8 pending record preserves costs and selection and checks agreement against the active interval. Legacy plans omit the binding, preserving hashes and checkpoint versions. A test caught a held option labeled by its temporary row number. The public receipt now reports its gate index. 42 focused scheduling, option, hybrid and Gaussian regressions passed.

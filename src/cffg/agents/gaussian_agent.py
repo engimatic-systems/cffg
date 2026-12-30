@@ -16,6 +16,7 @@ from cffg.agents._rolling import RollingDecision, _Pending, _copy, _synchronized
 from cffg.agents._feedback import Bindings, _array, _reading, declarations
 from cffg.compiler import compile_template
 from cffg.core import FactorAxisMap, GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
+from cffg.core.clock import Execution
 from cffg.core.ir import ConstraintKind, GAUSSIAN_INTERVAL_TYPES
 from cffg.kernels.ef import resolved_correlation
 from cffg.vm.engine import Engine
@@ -218,6 +219,18 @@ class _GaussianWindows(RollingAgent):
         self._select = select
         self._on_failure = on_failure
         self._rng = np.random.default_rng(seed)
+        self._options = self._initial_option = None
+        if getattr(self._p, "options", None) is not None:
+            from cffg.agents.option_planning import OptionTable
+
+            self._options = OptionTable(self._p.options, plan.arrays, filt.template.clock,
+                                        self.plan, self._dtype, self._preview_ranges)
+            if initial_command is not None:
+                if not isinstance(initial_command, Execution):
+                    raise ValueError("an initial option and primitive require Execution")
+                table = self._options
+                self._initial_option = table.names[table.gate.index(initial_command.applied)]
+                initial_command = initial_command.primitive
         self._initial_command = None if initial_command is None else self._command(
             initial_command, "initial held action"
         )
@@ -247,6 +260,8 @@ class _GaussianWindows(RollingAgent):
                 prior=_prior_digest(self.learnables.initial_params), select=select, on_failure=on_failure,
                 hold=None if initial_command is None else array_digest({"action": self._command_array(self._initial_command)}),
             )
+        if self._initial_option is not None:
+            identity.update(initial_option=self._initial_option)
         if self._bindings is not None:
             identity.update(bindings=self._bindings.identity, goals=sorted(self._goals),
                             progress=self._progress.state_dict())
@@ -519,13 +534,14 @@ class _GaussianWindows(RollingAgent):
         self._clear_plan()
         if self._bindings is not None:
             self.plan = self._planning_engine(self._progress)
-        if not self.decision_due:
+        if self._options is None and not self.decision_due:
             return _Pending(key, RollingDecision(
                 self.tick, _copy(self._applied), None, held=True, planner=self.planner,
                 approximation=self.approximation, solver_dispatch=self._dispatch(),
             ))
         try:
-            decision = self._new_decision(data)
+            decision = (self._new_decision(data) if self._options is None
+                        else self._options.propose(self, data))
         except InferenceError as error:
             if self._on_failure == "raise":
                 raise
@@ -538,6 +554,9 @@ class _GaussianWindows(RollingAgent):
                 self.tick, command, None, result.status, held=True, failure=diagnostic,
                 planner=self.planner, solver_dispatch=result.solver_dispatch or self._dispatch(),
             )
+            if self._options is not None:
+                name = self._options.fallback(self.cursor, self._initial_option)
+                decision = replace(decision, option=name, option_held=not self.decision_due)
         return _Pending(key, replace(decision, approximation=self.approximation))
 
     def _condition(self, cursor, applied, observation, phases):

@@ -115,6 +115,12 @@ def inspect(agent):
         d = pending.decision
         phase = (pending.preview, pending.execution, _value(d.command), d.held,
                  array_digest(pending.goals or {}))
+        if d.option is not None:
+            phase += (d.option, d.option_held, d.option_scores)
+            if d.option_scores:
+                indices = (agent._options.gate.index(name) for name, cost in d.option_scores
+                           if cost == d.free_energy)
+                ties = (("option", tuple(indices)),)
         if not d.held and d.probabilities is not None:
             ties = (("action", tuple(map(int, map_indices(d.probabilities)))),)
         if pending.feedback is None:

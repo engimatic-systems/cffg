@@ -9,7 +9,7 @@ from cffg.core.phases import ActionInterval, Component, Phases, Rate, Terminatio
 from cffg.core.clock import ClockSpec, Delivery, Event, EventId, EventSource, Execution, TickCursor
 from cffg.core.scoped_address import ScopedAddress
 from cffg.core.factor_axes import FactorAxisMap
-from cffg.core.gaussian_agent import RegimeSpec
+from cffg.core.gaussian_agent import PlanOptions, RegimeSpec
 from cffg.core.ir import (
     FACTOR_TYPES,
     AgentSpec,
@@ -88,6 +88,7 @@ __all__ = [
     "ModelError",
     "MomentMatchingEndpoint",
     "MomentProjection",
+    "PlanOptions",
     "PlateSpec",
     "RegimeSpec",
     "ScopedAddress",
