@@ -21,6 +21,7 @@ import numpy as np
 from cffg.agents.hierarchy_kernel import child_message, initial_cost, parent_message, rollover
 from cffg.agents.hierarchy_model import HierarchySpec, canonical_model, compile_hierarchy
 from cffg.core.clock import TickCursor
+from cffg.core.phases import Rate
 from cffg.vm.runtime_types import RunStatus
 
 
@@ -106,6 +107,12 @@ class Hierarchy:
         p, t, d, b, a = compile_hierarchy(spec, self.parent_template, self._arrays[0],
                                           self.child_template, self._arrays[1])
         self._clock = self.child_template.clock
+        self._period = Rate(spec.thickness)
+        if self._clock:
+            for component in self._clock.components:
+                component.check_filter()
+                if component.command or component.outputs:
+                    raise ValueError("use the joint hierarchy result for readout")
         if parent.clock or (self._clock and (self._clock.action_port or len(self._clock.ports) != 1)):
             raise ValueError("hierarchy expects one child reading clock and no action")
         dtype = jnp.result_type(p, t, d, b, a)
@@ -191,7 +198,7 @@ class Hierarchy:
             if delivery.retry:
                 return None
             cursor = delivery.cursor
-            observation = delivery.writes[self._clock.ports[0]]
+            observation = delivery.writes.get(self._clock.ports[0])
         if observation is None:
             code = -1
         else:
@@ -243,7 +250,7 @@ class Hierarchy:
             return HierarchyResult(diverged, ok, ok, ledger=ledger, residual=math.nan)
         if energy_residual > 128 * eps * energy_scale or prob_residual > 128 * eps:
             return HierarchyResult(diverged, ok, ok, ledger=ledger, residual=residual)
-        complete = cursor.tick % self.spec.thickness == 0
+        complete = self._period.due(cursor.tick)
         if commit:
             staged = replace(state, cursor=cursor, frontier=frontier, cavity=jnp.asarray(cavity), cost=cost,
                              cost_error=cost_error, cavity_error=cavity_error,

@@ -3,6 +3,8 @@
 from dataclasses import replace
 
 from cffg.core.clock import Event, Execution, TickCursor
+from cffg.core.phases import Phases
+from cffg.vm.ticks import stage_learning
 
 
 _NOT_GIVEN = object()
@@ -16,9 +18,33 @@ class RollingClock:
         self._clock = self.filter.arena.clock
         self._input_fields = ports
         if self._clock is not None:
+            self.cursor.can_renew(self._clock)
+            for component in self._clock.components:
+                component.check_filter()
+                if component.command or component.outputs:
+                    raise ValueError("rolling decisions and readouts belong to the window bindings")
+            if set(self._clock.parameters) - self.learnables.plans.keys():
+                raise ValueError("unknown rolling learning parameter")
             owners = {source.port for source in self._clock.sources if source.port}
             if self._clock.action_port != action or owners != set(ports):
                 raise ValueError("clock must match the filter action and observation DATA ports")
+
+    @property
+    def decision_due(self):
+        return self.cursor.can_renew(self._clock)
+
+    def _learn(self, cursor, phases, result, *, only, excluded):
+        if self._clock and self._clock.parameters:
+            self.learnables, cursor = stage_learning(
+                self.learnables, self.filter, result, cursor, phases,
+                only=only, exclude_sources=excluded,
+            )
+        elif only is None or only:
+            selection = {"exclude_sources": excluded} if excluded else {}
+            if only is not None:
+                selection["only"] = only
+            self.learnables.accumulate(self.filter, result, **selection)
+        return cursor
 
     @property
     def cursor(self):
@@ -52,7 +78,7 @@ class RollingClock:
                 raise ValueError("explicit events and execution require a filter clock")
             if observation is _NOT_GIVEN:
                 raise TypeError("observe requires feedback; use {} for a tick without readings")
-            return self.cursor.advance(), applied, observation
+            return self.cursor.advance(), applied, observation, Phases()
         if observation is not _NOT_GIVEN or events is None:
             raise ValueError("clocked feedback requires events, including an empty sequence")
         events = tuple(events)
@@ -67,6 +93,6 @@ class RollingClock:
             execution = declared
         delivery = self.cursor.stage(self._clock, events, execution=execution)
         if delivery.retry:
-            return None, None, None
-        fields = {name: delivery.writes[port] for port, name in self._input_fields.items()}
-        return delivery.cursor, execution.primitive, fields
+            return None, None, None, delivery.phases
+        fields = {name: delivery.writes.get(port) for port, name in self._input_fields.items()}
+        return delivery.cursor, execution.primitive, fields, delivery.phases

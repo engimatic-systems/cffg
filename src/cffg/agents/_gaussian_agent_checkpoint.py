@@ -92,7 +92,7 @@ def _rng(data):
     return rng
 
 
-def _stage_pending(agent, meta, arrays, *, legacy):
+def _stage_pending(agent, meta, arrays, *, legacy, cursor):
     preview, energy = meta["preview"], meta["energy"]
     status = RunStatus.CONVERGED.value if legacy and preview is not None else meta.get("status")
     held, failure, feedback = meta.get("held", False), meta.get("failure"), meta.get("feedback")
@@ -116,8 +116,10 @@ def _stage_pending(agent, meta, arrays, *, legacy):
     command = agent._command(arrays["proposal"], "proposal", exact=True)
     failure = restore_diagnostic(failure, status)
     if held:
-        if (agent._on_failure != "hold" or status is RunStatus.CONVERGED
-                or energy is not None or failure is None):
+        scheduled = not cursor.can_renew(agent._clock)
+        if (energy is not None or (scheduled and (status is not RunStatus.CONVERGED or failure is not None))
+                or (not scheduled and (agent._on_failure != "hold"
+                                       or status is RunStatus.CONVERGED or failure is None))):
             raise ValueError("invalid held decision")
         expected = agent._initial_command if meta["episode_tick"] == 0 else arrays["applied"]
         if not np.array_equal(command, expected):
@@ -233,7 +235,7 @@ def restore(agent, path):
         agent._command(cursor.execution.primitive, "previous primitive"), applied
     ):
         raise ValueError("previous primitive differs from applied command")
-    pending = _stage_pending(agent, meta, arrays, legacy=legacy)
+    pending = _stage_pending(agent, meta, arrays, legacy=legacy, cursor=cursor)
     progress, last_progress = agent._progress, None
     if named:
         progress = progress.restored(meta["progress"], cursor=cursor)
@@ -250,6 +252,9 @@ def restore(agent, path):
             key.removeprefix("learn:"): value for key, value in arrays.items() if key.startswith("learn:")
         }, exact=True)
         rng = _rng(meta["rng"])
+    if cursor.phase.deferred:
+        from cffg.vm.ticks import resume_learning
+        resume_learning(learner, cursor)
     plan = agent._planning_engine(progress) if named else agent.plan
     if agent._regime is not None:
         agent._regime.current = agent._regime.restored(arrays, moments)

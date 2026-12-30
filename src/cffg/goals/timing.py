@@ -567,6 +567,14 @@ class GoalProgress:
         )
         return other
 
+    def at_boundary(self, cursor):
+        """Attach the final phase state after a successful learning commit."""
+        if (cursor.tick, cursor.episode_tick, cursor.episode) != (
+            self.cursor.tick, self.cursor.episode_tick, self.cursor.episode
+        ):
+            raise ValueError("goal boundary differs from the committed sample")
+        return self._successor(cursor, self._previous, self._records, self._closed)
+
     def advance(self, sample, *, cursor=None):
         """Commit one real successor, including a tick with all readings missing."""
         if self._closed:

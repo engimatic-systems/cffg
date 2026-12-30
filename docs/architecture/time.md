@@ -37,6 +37,32 @@ the watermark with the model state. The clock schema participates in
 `structure_hash`. Without a declaration the original entry points keep their
 call order. `GoalProgress` counts from activation, including missing samples.
 
+### Component phases
+
+[`Rate(period, offset)`](../../src/cffg/core/phases.py) fires when
+`tick % period == offset`. `ClockSpec.components` names the work due on the
+same integer grid. `after` must form a DAG. Each physical input, parameter
+publication and command edge has a single owner.
+
+| Phase | Rule |
+|---|---|
+| `sense` | Reject off-phase input except an explicit stop or a same-time observation. |
+| `infer` | Admit due inputs and emit declared categorical `outputs`. Idle intervals need no solve. Co-firing components use one joint solve and one graph ledger. |
+| `renew` | On a due boundary or interrupt, read the lowest-index MAP of the declared categorical `command` edge. The caller supplies actual execution separately. Rolling agents use their own selection strategy. |
+| `learn` | Fold each fresh statistic against the window's frozen parameter version. Publish the staged posterior only at its due boundary. |
+
+A `consumed` input has one buffer slot until inference, then clears on the next
+due inference. A `held` static input stays bound until a replacement or explicit
+missing packet. An `absent` input has no buffer and must coincide with inference.
+A pending sample cannot be overwritten. For dynamic filters each measurement
+must be used on capture. Reusing the old clamp would create a new likelihood.
+
+`elapsed=0` conditions the same Engine slice. It consumes no transition
+statistic or command. A positive interval with control requires the primitive
+that actually ran. For multiple transitions, bind each separately. A rolling
+agent starts with a decision and can be preempted between renewals. A hold
+spends no selection key. `Hierarchy` uses `Rate(thickness)` for slow boundaries.
+
 ### Counter reference
 
 | Term | Code today | What to count |
@@ -115,7 +141,7 @@ horizon and how the final interval is cut.
 | Ticket wording | Start with this code | Difference to preserve |
 |---|---|---|
 | Logical tick · `cap-toqt` | `TickCursor.tick`, `Engine.run_tick`, `RollingAgent.tick` | Proposal stamps name the left boundary. A committed transition advances the cursor once. |
-| Clock phase · `cap-ttwq` | `Hierarchy.child_ticks`, `spec.thickness`, `period_complete` | Today's two clocks give a reference. `ScheduleProgram` orders messages within solves. |
+| Clock phase · `cap-ttwq` | `Rate.due`, `TickResult.phases`, `period_complete` | Sensing, inference, learning and renewal are independent. `ScheduleProgram` orders messages within solves. |
 | Held action · `cap-t93p`, `cff-7i74` | `RollingAgent.observe`, `GaussianRollingAgent.observe` | A held command can span several feedback commits. A goal's `enter_and_hold` concerns satisfaction. |
 | Decision horizon · `cap-t93p` | `build_rollout(steps=…, past=…)`, `ContingentSearch.depth` | Convert path lengths to elapsed units before comparing durations. |
 | Delayed credit · `cap-fffn`, `cwp-9w2u` | `RollingAgent.observe`, `Hierarchy.finish_episode` | Separate binding the reading, revising past uncertainty and finalizing owned learning. An episode boundary alone says little about receipt. |

@@ -1,0 +1,166 @@
+"""Transactional host phases for Engine. Solves and posterior updates keep their native owners."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import replace
+from hashlib import sha256
+import json
+
+import numpy as np
+
+from cffg.core.clock import ClockSpec
+from cffg.vm.runtime_types import RunStatus, TickResult, _replace
+
+
+def observation_sources(model):
+    """Map DATA ports to their generating factors through equality wires."""
+    from cffg.core.ir import PortRole, Template
+
+    if isinstance(model, Template):
+        endpoints = defaultdict(list)
+        for factor in model.factors.values():
+            for role, edge in factor.edges.items():
+                endpoints[edge].append((factor.name, role))
+        equality = {f.name for f in model.factors.values() if f.type == "equality"}
+    else:
+        endpoints = model.endpoints
+        equality = {name for g in (*model.groups, *model.gauss_groups)
+                    if g.type == "equality" for name in g.members}
+    branches = defaultdict(list)
+    for edge, ends in endpoints.items():
+        for name, _ in ends:
+            if name in equality:
+                branches[name].append(edge)
+
+    def owners(edge):
+        pending, seen, sources = [edge], set(), set()
+        while pending:
+            current = pending.pop()
+            if current in seen:
+                continue
+            seen.add(current)
+            for name, role in endpoints[current]:
+                if name in equality:
+                    pending.extend(branches[name])
+                elif role == "out":
+                    sources.add(name)
+        return frozenset(sources)
+
+    return {key: owners(port.variable) for key, port in model.ports.items()
+            if port.role == PortRole.DATA}
+
+
+def _identity(params):
+    digest = sha256()
+    for name, value in sorted(params.items()):
+        digest.update(json.dumps([name, value.dtype.str, value.shape]).encode())
+        digest.update(value.tobytes())
+    return digest.hexdigest()
+
+
+def _encode(base, candidate):
+    return json.dumps([_identity(base), {k: [v.dtype.str, v.tolist()] for k, v in candidate.items()}],
+                      allow_nan=False, sort_keys=True, separators=(",", ":"))
+
+
+def _decode(base, record):
+    identity, arrays = json.loads(record)
+    if identity != _identity(base) or arrays.keys() != base.keys():
+        raise ValueError("deferred statistics disagree with the frozen parameter version")
+    result = {}
+    for key, (dtype, values) in arrays.items():
+        data = np.asarray(values)
+        if data.dtype.kind not in "iuf" or data.shape != base[key].shape or np.dtype(dtype).kind != "f":
+            raise ValueError("invalid deferred parameter field")
+        result[key] = np.asarray(values, dtype=dtype)
+    return result
+
+
+def resume_learning(learner, cursor):
+    """Check the identity, layout and numerical domain of every staged owner."""
+    candidate = learner.copy()
+    if cursor.phase.deferred:
+        try:
+            for name, record in cursor.phase.deferred:
+                candidate.params[name] = _decode(learner.params[name], record)
+        except (TypeError, KeyError, AttributeError, OverflowError) as exc:
+            raise ValueError("invalid pending learner state") from exc
+        return candidate.copy()
+    return candidate
+
+
+def stage_learning(learner, engine, result, cursor, phases, *, only, exclude_sources):
+    """Accumulate once at inference, publish selected owners at their own boundaries."""
+    clock = engine.arena.clock
+    pending = dict(cursor.phase.deferred)
+    candidate = resume_learning(learner, cursor)
+    if result is not None and (only is None or only):
+        candidate.accumulate(engine, result, only=only, exclude_sources=exclude_sources)
+    for c in clock.components:
+        for name in c.parameters:
+            if c.name in phases.learn:
+                pending.pop(name, None)
+                continue
+            base, updated = learner.params[name], candidate.params[name]
+            if _identity(base) != _identity(updated):
+                pending[name] = _encode(base, updated)
+            candidate.params[name] = {k: v.copy() for k, v in base.items()}
+    phase = replace(cursor.phase, deferred=tuple(sorted(pending.items())))
+    return candidate, replace(cursor, phase=phase)
+
+
+def _excluded(engine, clock, delivery):
+    sources = engine._observation_sources
+    eligible = {s for p in engine.arena.learn_plans for s in p.sources}
+    sensors = set().union(*(f for port, f in sources.items() if port != clock.action_port))
+    seen = set().union(*(sources[s.port] for s in clock.sources if s.name in delivery.phases.observed))
+    if not delivery.elapsed or delivery.cursor.execution is None:
+        return eligible - seen
+    return sensors - seen
+
+
+def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner, options):
+    """One staged delivery. Co-firing components share a single signed graph ledger."""
+    if elapsed not in (0, 1):
+        raise ValueError("bind each transition separately")
+    clock = engine.arena.clock or ClockSpec()
+    if bool(clock.parameters) != (learner is not None):
+        raise ValueError("a scheduled learner must match the declared learning phases")
+    delivery = cursor.stage(clock, events, execution=execution, elapsed=elapsed)
+    if delivery.retry:
+        return TickResult(state, cursor, (), None, learner=learner)
+    next_cursor, phases = delivery.cursor, delivery.phases
+    result, outputs = None, {}
+    if next_cursor.phase.buffered:
+        pending = dict(next_cursor.phase.buffered)
+        check = {s.port: pending[s.name] for s in clock.sources if s.name in pending}
+        engine.bind_data(state, check)  # Reject invalid samples before consuming their identities.
+    solve = not clock.components or phases.infer or phases.renew or clock.action_port
+    if not elapsed and not delivery.writes:
+        solve = bool(phases.renew)
+    if solve:
+        candidate = state
+        if learner is not None:
+            params = learner.write(engine, state.params, only=clock.parameters)
+            candidate = _replace(state, params=params)
+        if delivery.writes:
+            candidate = engine.bind_data(candidate, delivery.writes)
+        result = engine.run(candidate, n_iters, **options)
+        if result.status is not RunStatus.CONVERGED:
+            return TickResult(state, cursor, (), result, learner=learner)
+        state = result.state
+        edges = {edge for c in clock.components if c.name in phases.infer for edge in c.outputs}
+        renew = {c.command for c in clock.components if c.command and c.name in phases.renew}
+        if edges or renew:
+            beliefs = engine.marginals(state, edges=sorted(edges | renew))
+            outputs = {key: beliefs[key] for key in sorted(edges)}
+            commands = dict(next_cursor.phase.commands)
+            commands.update((key, int(np.argmax(beliefs[key]))) for key in renew)
+            next_cursor = replace(next_cursor, phase=replace(next_cursor.phase,
+                                  commands=tuple(sorted(commands.items()))))
+    if learner is not None:
+        learner, next_cursor = stage_learning(learner, engine, result, next_cursor, phases,
+                                             only=clock.parameters,
+                                             exclude_sources=_excluded(engine, clock, delivery))
+    return TickResult(state, next_cursor, delivery.events, result, phases, outputs, learner)

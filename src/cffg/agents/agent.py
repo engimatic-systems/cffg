@@ -452,11 +452,14 @@ class RollingAgent(RollingClock):
 
     def act(self) -> int:
         """Plan over the horizon from the current belief; pick a control."""
+        if self._progress is not None and self._progress.closed:
+            raise ValueError("reset the closed episode before planning")
         if self._request is not None:
             return self._request
+        if not self.decision_due:
+            self._request = int(self.cursor.execution.primitive)
+            return self._request
         if self._goals is not None:
-            if self._progress.closed:
-                raise ValueError("reset the closed episode before planning")
             layout = self._goals.layout(self._progress)
             if self._layout != layout:
                 self.plan = self._engine_for_progress(self._progress, layout)
@@ -532,7 +535,7 @@ class RollingAgent(RollingClock):
         clear the corresponding DATA. A single categorical sensor also accepts
         its stored integer index directly.
         """
-        cursor, action, observation = self._stage_feedback(
+        cursor, action, observation, phases = self._stage_feedback(
             action, observation, observations, events, self._request
         )
         if cursor is None:
@@ -566,9 +569,9 @@ class RollingAgent(RollingClock):
         learn = self.tick_learnables + (
             self.episode_learnables if self.episode_tick == 0 else ()
         )
-        if learn:
-            selection = {"exclude_sources": excluded} if excluded else {}
-            self.learnables.accumulate(self.filter, result, only=learn, **selection)
+        cursor = self._learn(cursor, phases, result, only=learn, excluded=excluded)
+        if progress is not None:
+            progress = progress.at_boundary(cursor)
         self._progress = progress
         self.beliefs = next_beliefs
         self._cursor = cursor

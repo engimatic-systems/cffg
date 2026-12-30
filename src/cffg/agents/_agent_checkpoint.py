@@ -23,6 +23,7 @@ from cffg.kernels.packing import _log_of
 from cffg.core.ir import AgentSpec, Template
 from cffg.vm.engine import _replace
 from cffg.vm.learn import Learnables
+from cffg.vm.ticks import resume_learning
 from cffg.vm.learning_checkpoint import CHECKPOINT_MANIFEST_KEY
 from cffg.kernels.learning_schema import PERSISTENT_MANIFEST_KEY
 
@@ -269,6 +270,8 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
     learnable_state = _restore_learnable_fields(agent, data, fields)
     probe_learnables = agent.learnables.copy()
     probe_learnables.load_state_dict(learnable_state, exact=True)
+    if cursor.phase.deferred:
+        resume_learning(probe_learnables, cursor)
     restored_goal, pending = _restore_goals(agent, data, fields)
 
     if (
