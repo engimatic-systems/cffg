@@ -119,3 +119,35 @@ def test_reuse_rejects_partial_duplicate_substituted_and_inconsistent_reports(pr
     check(substitute)
     check(interrupt)
     check(lambda suite, cases: suite.set("skipped", "0"))
+
+
+def test_cached_whole_file_assignment_preserves_every_node(project, monkeypatch):
+    import hashlib
+
+    monkeypatch.setenv("CFFG_SUITE_CACHE", "1")
+    paths = [f"tests/test_{i}.py" for i in range(12)]
+    for path in paths:
+        (project / path).write_text(
+            "import pytest\nfrom pathlib import Path\n"
+            "@pytest.mark.parametrize('n', [0, 1])\n"
+            "def test_case(n, worker_id):\n"
+            "    Path(f'{__file__}.{n}').write_text(worker_id)\n"
+        )
+    receipts = []
+    for seed in ("23", "47"):
+        monkeypatch.setenv("PYTHONHASHSEED", seed)
+        report = run(project, "-n", "2", "--dist=loadfile")
+        receipt = validate_junit(report)
+        assert receipt["selected_count"] == 3 + 2 * len(paths)
+        receipts.append(receipt)
+        owners = {}
+        for path in paths:
+            key = hashlib.blake2b(path.encode(), digest_size=8).digest()
+            group = int.from_bytes(key, "big") % 2
+            for n in range(2):
+                record = project / f"{path}.{n}"
+                owner = record.read_text()
+                record.unlink()
+                assert owners.setdefault(group, owner) == owner
+        assert len(set(owners.values())) == 2
+    assert receipts[0] == receipts[1]

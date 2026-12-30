@@ -38,3 +38,11 @@ Where is repeated work? Either form of Gaussian projection needed both mean and 
 **2026-12-30T20:16:06Z**
 
 Confirmed 415 related tests in 240 s including slow variants across extended exponential-family, mixture, bounded control, admission and import contracts. One guarded joint mean and covariance solve replaces separate calls. No tolerance or selection changes.
+
+**2026-12-30T20:40:56Z**
+
+Worker order and compilation — the standalone bounded reversal took 39s and then 15s with one stable XLA cache entry. After related tests it took 34s, with 21 extra lowered functions including 7 Cholesky bodies. Probe stable whole-file assignment in temporary tooling while keeping the same 4 workers, selection, verification and JAX cache. Secondary source review found duplicate differentiated propagation in schedule_program._native_mixed_step and repeated JVPs in outer_trust, strong source evidence though unmeasured speedup.
+
+**2026-12-30T20:58:38Z**
+
+Design refinement after the measured 552s dynamic and 572s/433s stable-order runs (4,404 passed, three skips). Keep xdist loadfile scheduling, group whole files deterministically by repository path across the requested worker count only for cache-enabled full dashboard runs. No persisted timing data or path lists. Preserve per-worker receipts, parallel and serial node IDs, uncached and direct runs, failure gates and 2 GiB maximum. Add a two-seed subprocess comparison.

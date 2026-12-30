@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
@@ -127,6 +128,23 @@ def register(config, repository):
                 item.user_properties.append(("cffg.nodeid", item.nodeid))
             if hasattr(config, "workeroutput"):
                 config.workeroutput["cffg.suite"] = self.collection
+
+        @pytest.hookimpl(tryfirst=True, optionalhook=True)
+        def pytest_xdist_make_scheduler(self, config, log):
+            # Different preceding graphs can change the nested programs JAX
+            # emits. Keep whole files together in a repeatable trace order.
+            if (os.environ.get("CFFG_SUITE_CACHE") != "1" or config.option.dist != "loadfile"
+                    or not _repository_scope(config, repository)):
+                return None
+            from xdist.scheduler.loadfile import LoadFileScheduling
+
+            class FileGroups(LoadFileScheduling):
+                def _split_scope(self, nodeid):
+                    path = super()._split_scope(nodeid)
+                    key = hashlib.blake2b(path.encode(), digest_size=8).digest()
+                    return str(int.from_bytes(key, "big") % self.numnodes)
+
+            return FileGroups(config, log)
 
         @pytest.hookimpl(optionalhook=True)
         def pytest_xdist_setupnodes(self, specs):
