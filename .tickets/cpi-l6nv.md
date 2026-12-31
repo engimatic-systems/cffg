@@ -1,6 +1,6 @@
 ---
 id: cpi-l6nv
-status: in_progress
+status: closed
 deps: [cff-ghmd]
 links: [cwp-7fyc]
 created: 2026-12-09T23:32:53Z
@@ -39,3 +39,17 @@ Pre-code design check — New factor or rule family. Replace the fixed Hölder s
 **2026-12-30T23:43:53Z**
 
 Side research — How to couple discrete causes and keep a reviewable upper bound? Conditional shifted Jensen reduces each child solve to log E_d[exp(2Σu)/p(y|x)] with q_i=d_i exp(u_i). Excluding one parent gives an exact coordinate minimizer, and a parallel 1/(2P) step is safe by Hölder. Independent SciPy probes on the stated alarm produced 16.7356%, 13.9917%, 17.1544%. Static BP gain does not apply to this response. Alternative VMP curvature and bounded partition approaches were considered. Source: local derivation and two independent numerical checks, kernels/multiparent_discrete.py, vm/{ledger,schedule,outer_certificate}.py. High confidence in local inequality, implementation and derivative checks to follow.
+
+**2026-12-31T00:03:39Z**
+
+Fitted parent tilts now respond to evidence about competing causes. D19 derives the stationary bound and descent step, compares asymmetric enumeration and a 17-coefficient count control, and separates conditional responses from within-condition correlations. In the sixteen-parent control the competing marginal changes from 16.74% to 13.99% or 17.15%, against 16.44%, 13.68% and 16.99% exactly. The previous bound stayed at 12.50%.
+
+Kernels replace the static product potential in the BP update and node ledger with a single fit, retaining the old lower bound only as the initial iterate. Compiler and VM reuse the registered binding, execution diagnostics, schedule and dynamic operand tables. Only an explicit full joint readout expands the Cartesian belief. Sensing projects pairs directly, and assignment scoring uses physical logits.
+
+Against `wave2/20-cwp-dd3u`, `src/cffg/` has +290 / −64 lines (net +226). No file moves. Core totals 61273 nonblank, non-comment Python lines excluding Studio, within the 75,000-line limit through 2C.
+
+New factor or rule family. Covered host/JIT, flood and mixed schedules, standalone and permuted Colony, padded growth, mutable params, graphs with cycles and implicit derivatives. No model layout or mutable solver state added. Kernel version records a new numerical contract. The local bound is explicit on the ledger. No global loopy evidence claim.
+
+Validation — `uv run pytest tests/test_logit_bound.py tests/test_multiparent_discrete.py tests/test_sensing_information.py tests/test_sensing_boundaries.py` passed 52. Targeted compiler, plate, schedule, outer certificate and capacity checks passed. `uv run pytest -m slow tests/test_multiparent_discrete.py` passed both wide cases. `uv run python tools/dashboard.py --run-suite` passed 4,479, skipped 3 in 497.19 s. `uv run python tools/check_docs.py`, `uv run pytest tests/test_hygiene.py tests/test_readme.py`, `tk dep cycle`, `git diff --check`.
+
+Next, cff-dft8 extends P-substitution with a separate predictive objective for the same physical channels.
