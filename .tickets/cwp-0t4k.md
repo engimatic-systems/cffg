@@ -1,7 +1,7 @@
 ---
 id: cwp-0t4k
 status: in_progress
-deps: [cgir-d7lm, cw-uzy8]
+deps: [cgir-d7lm, cw-uzy8, cw-x0eo]
 links: [cff-831g]
 created: 2026-12-23T20:54:11Z
 type: feature

@@ -74,6 +74,15 @@ which is indefinite whenever $\Delta_C^2 > 32$ (e.g., $\epsilon = 0.01$). Furthe
 
 $$d_j = \max\!\Big(\mathrm{rms}\big(R_j(y_0)\big),\; \sqrt{\epsilon_{\mathrm{dtype}}}\, u_j\Big), \qquad f(y) = D^{-1} R(y), \qquad \phi(y) = \frac{1}{2}\|f(y)\|_2^2$$
 
+For adaptive Gaussian charts, use $D=I$ after whitening throughout discovery,
+trust steps and certification. To see why the residual magnitude matters,
+let a narrow site require a displacement $M$ and induce another residual
+with slope $a$. Weighting the first equation by $1/M$ makes the linearized
+merit $\tfrac12[(1-s/M)^2+a^2s^2]$. Its largest decrease along $s$ is
+$1/[2(1+a^2 M^2)]$, below the relative prediction floor when
+$1+a^2 M^2>1/\epsilon$. Unit weights preserve the relative decrease
+$1/(1+a^2)$ in the same model. Neither choice alters the root equations.
+
 Freezing $D$ keeps $\phi(y)$ invariant across steps. At iteration $k$, solve the matrix-free Gauss–Newton trust-region subproblem via truncated Steihaug CG (requiring only JVP $J_k v$ and VJP $J_k^\top v$, never dense global Jacobians, and guaranteeing uniform Cauchy decrease):
 
 $$\min_s \frac{1}{2}\|f_k + J_k s\|_2^2 \quad \text{subject to} \quad \|S_k s\|_2 \le \Delta_k \qquad \Big(\text{normal form: } (J_k^\top J_k + \lambda S_k^\top S_k)s = -J_k^\top f_k\Big)$$
