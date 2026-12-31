@@ -1,6 +1,6 @@
 ---
 id: cff-6hy0
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-21T22:29:00Z
@@ -49,3 +49,13 @@ sum-product trees only and rejects all continuous edges.
   unknown-parameter novelty; never add silent precision floors.
 - Change-path row: **Runtime numerical or status invariant** / typed readouts.
   Verify `flooding/scheduled` and `host/JIT`; `vmap` and `current/legacy` N/A.
+
+## Notes
+
+**2026-12-31T01:08:10Z**
+
+Pre-code design check — Runtime numerical or status invariant / typed readouts. Extend Engine.eig at the existing sensing owner with dimension dispatch, shared tagged-tree traversal and ordered port validation. Use a host square-root elimination over the active Gaussian component, from packed parameter rows and live observation masks. Cholesky-whiten each structural prior or affine residual, QR-eliminate free children locally, keep conditional gains and innovation roots and pass one compressed root toward the query. Propagate the query signal and conditional noise outward. Evaluate the log determinant ratio with log1p of squared whitened singular values. Fixed tap classes separate branches. No global precision, fresh engine run, fictitious sample, ridge, new IR, state or execution path. Keep discrete results intact. Host/JIT execution, flood/auto, active/packed parameters, off-path observations, multi-parent colliders, weak and near-deterministic sensors, f32/f64 at 1000× and a 100-slice 16D chain get independent controls. Reject singular and invalid inputs, unavailable candidates, cycles and unsupported factors throughout the query component. Exact finite elimination has no iterative convergence, inner solves, categorical support or damping changes. Vmap and current/legacy persisted state N/A.
+
+**2026-12-31T01:08:10Z**
+
+Side research — How do we keep screening exact before replay or after a rebind? Rebuild square roots from state.params, active DATA masks and equality tap rows. Integrate siblings before reading a local gain, allow zero incoming likelihood rows, and require resolved free directions. A remote parent can gain information from observing a shared child. Factor-local C = chol(W).T [I, -A], QR on nonparent columns, and log1p of singular values avoid normal-equation cancellation. Sources: D20 §§1–2, Gaussian packing and taps, compiler/resolution/gaussian_taps.py, vm/lifecycle.py, vm/reserved_parameters.py, core/numeric.py. High confidence. Independent oracles are a two-parent collider with MI ½ log(10/9) after conditioning, gain 1e-9 and variance 1e-18.

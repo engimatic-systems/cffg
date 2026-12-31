@@ -68,3 +68,19 @@ def _resolved_correlation(matrix):
     guarded[..., diagonal, diagonal] = 1 - dim * eps
     valid &= np.isfinite(_cholesky(guarded)[..., -1, -1])
     return correlation, scale, valid
+
+
+def resolved_cholesky(source, name):
+    """Validate a stored covariance or precision and factor its unmodified correlation."""
+    if (source.ndim != 2 or not len(source) or source.shape[0] != source.shape[1]
+            or source.dtype.kind not in "fiu" or not np.isfinite(source).all()
+            or (source.diagonal() <= 0).any()):
+        raise ValueError(f"{name} must be finite, symmetric and positive definite")
+    if source.dtype.kind != "f":
+        source = source.astype(np.float64)
+    # Use the same dimension- and storage-dtype-scaled correlation guard as Gaussian
+    # readouts. Only the unshifted matrix enters the subsequent likelihood calculation.
+    corr, scale, admitted = _resolved_correlation(source)
+    if not admitted:
+        raise ValueError(f"{name} is asymmetric or unresolved at stored precision")
+    return scale[:, None] * np.linalg.cholesky(corr)
