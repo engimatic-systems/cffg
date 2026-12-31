@@ -1,6 +1,6 @@
 ---
 id: cff-6hy0
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-21T22:29:00Z
@@ -59,3 +59,17 @@ Pre-code design check — Runtime numerical or status invariant / typed readouts
 **2026-12-31T01:08:10Z**
 
 Side research — How do we keep screening exact before replay or after a rebind? Rebuild square roots from state.params, active DATA masks and equality tap rows. Integrate siblings before reading a local gain, allow zero incoming likelihood rows, and require resolved free directions. A remote parent can gain information from observing a shared child. Factor-local C = chol(W).T [I, -A], QR on nonparent columns, and log1p of singular values avoid normal-equation cancellation. Sources: D20 §§1–2, Gaussian packing and taps, compiler/resolution/gaussian_taps.py, vm/lifecycle.py, vm/reserved_parameters.py, core/numeric.py. High confidence. Independent oracles are a two-parent collider with MI ½ log(10/9) after conditioning, gain 1e-9 and variance 1e-18.
+
+**2026-12-31T01:32:18Z**
+
+Engine.eig now ranks missing Gaussian DATA ports in nats conditional on live bindings. Dense reference conditioning covers forward and reverse paths, rank-deficient observation matrices, and jointly eliminated affine siblings. Observing a common effect changes information about an independent cause from zero to ½ log(10/9). Clamping an interior tap screens distant sensors. No rollout objective or parameter novelty is added.
+
+One traversal and port validator now serve both domains. Extracted resolved_cholesky from the hybrid likelihood owner to share precision-aware admission. All new Gaussian algebra lives in one typed readout using local QR and SVD. No graph-wide precision, compilation change, binding API, or persisted state. Scenarios stay in tests.
+
+Against `wave2/23-cwp-0t4k`, `src/cffg/` has +220 / −22 lines (net +198). No file moves. Core totals 62055 nonblank, non-comment Python lines excluding Studio, within the 75,000-line limit through 2C.
+
+Runtime numerical or status invariant / typed readouts. Host readout on current parameters and observations before or after host/JIT execution and on scheduled or flooding solves. Active and reserved storage agree. Vmap, current/legacy state and iterative solver changes are N/A. Only proper sum-product linear Gaussian trees qualify. Unsupported side factors, cycles, singularities and noiseless candidates fail explicitly. Guide 03 and D20 §4 record the scope and derivation.
+
+Validation — 104 focused tests passed across sensing, likelihood, readout owners, rolling, hygiene and README. Guide 03 executed in f32 and f64. Checks include 1000× scaling, a 100-slice 16D chain with bounded local QR width, weak correlation and near-deterministic noise, and a ranking reversal after a live precision edit. `uv run python tools/dashboard.py --run-suite` passed twice with 4,534 passed and 3 skipped each time, 505.3 s then 495.052 s warm. Documentation, dependency and diff checks passed.
+
+Final Wave 2C entry. Review stacked above #411. No benchmark or deployment claim.
