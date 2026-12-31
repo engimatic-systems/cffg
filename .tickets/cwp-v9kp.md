@@ -1,6 +1,6 @@
 ---
 id: cwp-v9kp
-status: in_progress
+status: closed
 deps: []
 links: [cwp-wgcm, cwp-mm2t]
 created: 2026-12-26T06:02:08Z
@@ -68,3 +68,17 @@ Pre-code design check — Derived component coordinate and Runtime numerical or 
 **2026-12-31T02:07:19Z**
 
 Side research — What must a boundary preserve? D25 §§4–6 with tests/test_ledger.py, tests/test_gfe.py and tests/test_separator.py gives opposite restore probabilities 23/40 and 7/40 from two reports with identical unaries. A fixed identity channel with substitution gives q proportional to sqrt(d) and a nonlinear contribution log 2 − H(q). Resolve fused endpoints on gfe_x_edges and complete rows from goal_parameter_plans and mu3_groups, including ties across cardinalities (compiler/compiled.py, tests/test_shared_goals.py and tests/test_mu3.py). For hazard 1/2 and uniform binary Dirichlet, observing 0 then 1 gives (6/5, 9/5) in the active column while replaying only 1 gives (1,2), from moment projection (tests/test_transition_change_derivation.py and vm/learn.py). High confidence, to be checked on actual engine plans.
+
+**2026-12-31T02:21:06Z**
+
+Make D25 executable on fixed finite models. Reconstruct signed owners and scale across swaps, rebinds and returns. Normalization alone gives log 4 where the full evidence costs log(16/3). A joint separator retains both outgoing cavities and flips the next choice from 23/40 to 7/40 even though each bit alone is uniform. The P-substituted identity channel defeats a fixed likelihood at the endpoints and midpoint.
+
+Tests only. One finite reference shared by five focused suites reuses existing tree constructors, interval replay, ledger, tied-plan and learning fixtures. It serializes active joint support in axis order, normalized mass, log scale, displaced owners, event and parameter identities, and conditional information. Table size grows as the product of the separator dimensions. No new graph operator, cache, persistence layer or residency policy.
+
+Against `wave2/25-cap-a2pw`, `src/cffg/` has +0 / −0 lines (net 0). No file moves. Core totals 62055 nonblank, non-comment Python lines excluding Studio, within the 75,000-line limit through 2C.
+
+Derived component coordinate and Runtime numerical or status invariant. Host/JIT, flooding/scheduled, scalar and reserved compiled lanes. Current/legacy state migration is N/A. Reject partial fused GFE, tied goal or μ3 owners and force expansion for an insufficient unary summary. Check dormant normalization, observed versus imposed stops, elapsed survival and evidence, stale parameter versions, conditional counts and ordered hazard replay. Exact replacement applies only with a sufficient boundary response on calibrated finite trees.
+
+Validation — 22 new checks, including f32/f64, sparse and all-NEG support, a 300-state cut, a 2^−90 likelihood, 100 dormant copies, scale derivatives, divergence, stationary budget exhaustion and a changed posterior at the same score. 87 passed in the focused D25, ledger, status, hazard derivation, hygiene and README run. `uv run python tools/dashboard.py --run-suite` passed 4,563 with 3 skipped in 497.271 s. Documentation, dependency cycle and diff checks passed.
+
+Final optional qualification above #413. Future scheduling and residency must justify their own admission and recovery rules.
