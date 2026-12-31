@@ -1,6 +1,6 @@
 ---
 id: cap-a2pw
-status: open
+status: in_progress
 deps: [cff-7i74]
 links: [cwp-xbdp]
 created: 2026-12-23T20:09:47Z
@@ -45,3 +45,9 @@ proof with three or more distinct rates and events supplied by the caller.
   unrolled oracles and single/vmap where the consumer supports batching.
 - Expand supported models only with evidence of correct replay and a real
   use case. Preserve the common one-tick default.
+
+## Notes
+
+**2026-12-31T01:55:16Z**
+
+Pre-code design check — New IR field / Runtime numerical or status invariant. Qualify the shipped ClockSpec, Rate, TickCursor, Engine.run_tick and Learnables with no runtime, IR, solver or serialization change. Reuse the existing three-sensor window, packet, cursor round trip and signed ledger helpers. Compare 1/3/7 and 13/17/19 traces with explicit clock-free bindings and an independent two-state sum, including a held option, early stop, tied arrivals, no-observation gaps, deferred counts, retry and mid-hold restore. Validate current and legacy cursor formats, matching late copies versus fresh stale readings, canonical tie order, conflicting writers, sparse infeasibility and atomicity. Compare f32/f64 with dtype-aware residuals, flooding/scheduled, host/JIT and staged Colony lanes against single execution. Check ten components, 100× duration and large coprimes against direct residue counts and carry size. Measure stage latency and memory relative to two rates with the same workload. No inner solve or damping change. No LCM calendar, new delayed-packet inference or new core code. Test-only qualification, nothing to delete from src.
