@@ -104,8 +104,8 @@ explicit chain job strict on unsupported topology.
 for row in engine.fe_breakdown(state).entries:
     print(row.owner_kind, row.owner_name, row.total, dict(row.components))
 
-# Score expected information gain (nats) of missing discrete sensors on a sum-product tree:
-gains = engine.eig(state, query_edge="zm1", data_ports=["obs1"])
+# Score expected information gain (nats) of missing sensors on a discrete or linear Gaussian tree:
+gains = engine.eig(state, query_edge="zm1", ports=["obs1"])
 ```
 
 ---

@@ -39,7 +39,16 @@ class NodeView(MessageLayout, Protocol):
     def dirichlet_groups(self) -> tuple[DirichletGroupPlan, ...]: ...
 
 
-class SensingView(EdgesView, NodeView, Protocol):
+class SensingView(EdgesView, NodeView, ObservationLayout, Protocol):
+    @property
+    def gauss_groups(self) -> tuple[GaussGroupPlan, ...]: ...
+
+    @property
+    def gauss_data(self) -> Mapping[str, tuple[int, int]]: ...
+
+    @property
+    def gaussian_taps(self) -> Mapping[str, int]: ...
+
     @property
     def endpoints(self) -> Mapping[str, tuple[tuple[str, str], ...]]: ...
 

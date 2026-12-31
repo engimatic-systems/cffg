@@ -861,7 +861,7 @@ class Engine:
         return _discrete_readouts.marginals(self.arena, state, edges=edges)
 
     def eig(self, state: State, query_edge: str, ports: Iterable[str] | str) -> dict[str, float]:
-        """Mutual information in nats between a categorical query and each missing DATA port."""
+        """Mutual information in nats on categorical or linear Gaussian trees, per missing DATA port."""
         return _sensing_readouts.information_gain(self.arena, state, query_edge, ports)
 
     def interval_marginals(self, state, edges: EdgeSelection = None):

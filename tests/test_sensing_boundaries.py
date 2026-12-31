@@ -54,8 +54,9 @@ def test_parameter_and_continuous_edges():
                                           param_blobs={"statistic": "coin_p"})
     t.blobs["coin_p"] = BlobRef("coin_p", "p.npy")
     engine = Engine(compile_template(t, arrays={**arrays, "coin_p": np.array([.5, .5])}))
-    with pytest.raises(ValueError, match="x0.*categorical"):
-        engine.eig(engine.init_state(), "x0", ["y0"])
+    assert engine.eig(engine.init_state(), "x0", ["y0"])["y0"] > 0
+    with pytest.raises(ValueError, match="coin.*Gaussian"):
+        engine.eig(engine.init_state(), "x0", ["coin"])
     with pytest.raises(ValueError, match="y0.*categorical"):
         engine.eig(engine.init_state(), "coin", ["y0"])
 

@@ -1,4 +1,4 @@
-"""Predictive information from the unique path between two categorical edges."""
+"""Predictive information from the unique paths in categorical or Gaussian trees."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from cffg.compiler.compiled import NEG
 from cffg.core.ir import PortRole
 from cffg.kernels.runtime import discrete_potential, parameters
 from cffg.vm.readouts.discrete import _card, missing_category
+from cffg.vm.readouts.gaussian_sensing import gaussian_information
 from cffg.vm.readouts.views import SensingView
 from cffg.vm.runtime_types import State
 
@@ -38,10 +39,8 @@ def _paths_from(arena, query):
     return parent
 
 
-def _factor_path(parent, query, target):
+def _factor_path(parent, target):
     vertex = (False, target)
-    if vertex not in parent:
-        raise ValueError(f"query {query!r} and candidate edge {target!r} are disconnected")
     reverse = []
     while parent[vertex] is not None:
         factor, outgoing = parent[vertex]
@@ -219,26 +218,36 @@ def information_gain(arena: SensingView, state: State, query_edge: str,
                      ports: Iterable[str] | str) -> dict[str, float]:
     if query_edge not in arena.edges:
         raise KeyError(f"unknown query edge {query_edge!r}")
-    if not _card(arena.edges[query_edge]):
-        raise ValueError(f"query {query_edge!r} must be a categorical edge")
+    gaussian = bool(arena.edges[query_edge].dim)
+    if not gaussian and not _card(arena.edges[query_edge]):
+        raise ValueError(f"query {query_edge!r} must be a categorical or Gaussian edge")
     if arena.semiring != "sum":
         raise ValueError("predictive information requires sum-product inference")
     parent = _paths_from(arena, query_edge)
-    beliefs = _PathBeliefs(arena, state)
-    results = {}
+    candidates = {}
     for port in dict.fromkeys([ports] if isinstance(ports, str) else ports):
         if port not in arena.ports:
             raise KeyError(f"unknown candidate port {port!r}")
         spec = arena.ports[port]
-        if spec.role != PortRole.DATA or not _card(arena.edges[spec.variable]):
-            raise ValueError(f"candidate {port!r} must be a categorical DATA port")
+        edge = arena.edges[spec.variable]
+        if spec.role != PortRole.DATA or not (edge.dim if gaussian else _card(edge)):
+            domain = "Gaussian" if gaussian else "categorical"
+            raise ValueError(f"candidate {port!r} must be a {domain} DATA port")
         if spec.variable == query_edge:
             raise ValueError(f"candidate {port!r} names the query edge {query_edge!r}")
+        if (False, spec.variable) not in parent:
+            raise ValueError(f"query {query_edge!r} and candidate {port!r} are disconnected")
+        candidates[port] = spec.variable
+    if gaussian:
+        return gaussian_information(arena, state, query_edge, candidates, parent)
+    beliefs = _PathBeliefs(arena, state)
+    results = {}
+    for port, target in candidates.items():
         message = beliefs.message(arena.data_slots[port])
         if not missing_category(message):
             raise ValueError(f"query {query_edge!r}, candidate {port!r} needs a missing observation")
         try:
-            path = _factor_path(parent, query_edge, spec.variable)
+            path = _factor_path(parent, target)
             log_joint = beliefs.joint(path)
             if not results:
                 beliefs.check_support(arena, parent)

@@ -7,7 +7,7 @@
 | **Status** | **Shipped Runtime** |
 | **Target Factor / Surface** | `gaussian_affine`, `gaussian_affine_mixture` |
 | **Objective / Bound Contract** | `gaussian_affine`: exact Gaussian messages & BFE ($-\log Z$) on trees (including singular/vacuous faces); `gaussian_affine_mixture`: local [D3](D03-gaussian-mixtures.md) moment projection |
-| **Code & Test Anchors** | `tests/test_multiparent_gaussian.py` |
+| **Code & Test Anchors** | `tests/test_multiparent_gaussian.py`, `tests/test_gaussian_sensing_trees.py` |
 
 ## Plain-English Intuition
 
@@ -82,6 +82,27 @@ $$
 Feeding these collapsed effect messages into §1's `gaussian_affine` elimination produces all continuous messages plus an outgoing cavity likelihood $l_j(u_j)$ for each effect. The outgoing categorical score to selector $s_j$ at label $k$ is $\int \mathcal{N}(u; m_{jk}, V_{jk})\,l_j(u)\,du$ (proportional to $\mathcal{N}(a_j^{\mathrm{cav}}; m_{jk}, C_j^{\mathrm{cav}} + V_{jk})$ when $l_j$ is proper with moments $(a_j^{\mathrm{cav}}, C_j^{\mathrm{cav}})$, using `D3`'s rank-aware evidence rule on neutral cavities and keeping exact structural zeros $w_{jk} = 0$ excluded).
 
 **Composite ledger.** The factor's free energy equals the central `gaussian_affine` node energy (§2) plus, for each selector $j$, the `D3` mixture node energy $\sum_k q_{jk}\!\left[\log q_{jk} + D_{\mathrm{KL}}\!\left(q(u_j \mid k)\,\|\,\mathcal{N}(m_{jk}, V_{jk})\right)\right]$ (with tilted responsibilities $q_{jk} \propto w_{jk}\int \mathcal{N}(m_{jk}, V_{jk})\,l_j\,du$) and the internal effect-edge correction $+H(q_{u_j})$. Component work and storage scale linearly as $O\!\left(d^3\sum_j K_j\right)$ and $O\!\left(d^2\sum_j K_j\right)$.
+
+### 4. Information from a missing sensor
+
+For fixed parameters and observed data $D$, `Engine.eig` returns $I(X_q;Y_p\mid D)$ for each missing sensor $p$ separately. This measures what observing $Y_p$ would tell us about $X_q$. [D5](D05-hybrid-gfe-epistemics.md) scores rollout objectives, and parameter novelty asks a separate question about uncertain parameters.
+
+Root the tree at $X_q$. Whiten each factor's residual with $L^\top$ where $L L^\top=W$ is its noise precision. Conditioned columns move into the offset and drop out of covariance calculations. Stack the child likelihood rows with the residual, ordering free children before the parent. QR yields
+
+$$
+\begin{pmatrix} T & B \\ 0 & R \end{pmatrix}.
+$$
+
+Integrating out the children leaves $R$ as the parent likelihood root. The children's conditional gain and innovation root are $-T^{-1} B$ and $T^{-1}$, including dependence induced by observing a shared child. An empty likelihood is legal, but unresolved free coordinates in $T$ or the final query root preclude a proper law. Equality stacks likelihoods and copies draws. A bound equality class fixes all copies.
+
+At the query, solve the stacked triangular system for a covariance root $S$ and start with empty noise $N$. Propagate outward through each local gain $F$ and innovation root $U$ with $S' = F S$ and $N' = [F N, U]$, compressing $N'$ by QR of its transpose. This keeps dense algebra local to the factor and query widths. At the sensor the determinant lemma gives
+
+$$
+I(X_q;Y_p\mid D) = \tfrac12\log\frac{\det(SS^\top+NN^\top)}{\det(NN^\top)}
+= \tfrac12\sum_i\log(1+\sigma_i(N^{-1}S)^2).
+$$
+
+Log-space addition preserves weak signals and avoids overflow from squaring large singular values. A rank-deficient observation matrix is admissible with proper sensor noise. A missing noiseless tap has no such noise root.
 
 ## Scope & Executable Anchors
 
