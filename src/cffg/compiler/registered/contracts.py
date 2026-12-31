@@ -69,6 +69,8 @@ class GaussianDraft(ImmutableRecord):
     observation: ObservationIntent | None
     arrays: ArrayRequirement
     path_problem: str | None = None
+    s_gather: FrozenArray | None = None
+    s_scatter: FrozenArray | None = None
 
 
 @dataclass(frozen=True)

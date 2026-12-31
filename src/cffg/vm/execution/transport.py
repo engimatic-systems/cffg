@@ -7,6 +7,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg.compiler.compiled import NEG
+from cffg.kernels.runtime import parameters
 
 
 class MessageLayout(Protocol):
@@ -100,6 +101,14 @@ def _set_disc_block(
     rows: jax.Array,
 ) -> jax.Array:
     return messages.at[arena.message_indices(slots, card)].set(rows[..., :card])
+
+
+def gaussian_inputs(arena, group, params, messages, observations, masks):
+    """Gather live selector and tap cavities from the same pre-update state."""
+    local = parameters(group, params)
+    if group.s_gather is not None:
+        local["selector"] = messages[arena.message_indices(group.s_gather, 2)]
+    return gaussian_tap_parameters(group, local, observations, masks)
 
 
 def gaussian_tap_parameters(group, params, observations, masks, rows=None):

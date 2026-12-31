@@ -27,7 +27,7 @@ def run_startup(program: StartupProgram, structure, eliminated, services, state,
     """Wait only at neutral, unadmitted sites; never certify convergence here."""
     if budget == 0:
         return StartupOutcome(state)
-    eligible = program.eligibility(state.g_eta, state.g_lam)
+    eligible = program.eligibility(state.g_eta, state.g_lam, state.messages)
     admitted = tuple(jnp.zeros_like(row) for row in eligible)
     deltas = []
     iterations = 0

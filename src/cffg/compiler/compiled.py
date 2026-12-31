@@ -160,6 +160,8 @@ class GaussGroupPlan(ImmutableRecord):
     parameter_paths: tuple[tuple[str, str], ...] = ()
     observed_role: int | None = None
     taps: tuple[GaussianTapRole, ...] = ()
+    s_gather: FrozenArray | None = None
+    s_scatter: FrozenArray | None = None
 
     @property
     def observed_dim(self) -> int:

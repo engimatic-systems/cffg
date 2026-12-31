@@ -25,6 +25,7 @@ PARAMETER_AXES = {
     "transition_mixture": {"matrices": ("selector", "out", "in")},
     "gaussian": {"mean": ("out",), "cov": ("out", "out")},
     "gaussian_linear": {"matrix": ("out", "in"), "offset": ("out",), "cov": ("out", "out")},
+    "gaussian_box_event": {"bounds": ("in", None)},
     "gaussian_mixture": {"mean": ("selector", "out"), "cov": ("selector", "out", "out")},
     "gaussian_mixture_linear": {
         "matrix": ("selector", "out", "in"), "offset": ("selector", "out"),
@@ -67,6 +68,9 @@ def remap_gaussian_coordinates(template, names, order):
     def remap(t, prefix):
         factors = dict(t.factors)
         for name, factor in t.factors.items():
+            if (factor.type == "gaussian_box_event" and prefix + factor.edges["selector"] in names
+                    and tuple(order) != (0, 1)):
+                raise ValueError(f"{prefix + name!r} requires fixed outside and inside labels")
             if factor.type not in GAUSSIAN_INTERVAL_TYPES:
                 continue
             if (factor.type == "gaussian_range" and prefix + factor.edges["out"] in names
@@ -221,7 +225,9 @@ class FactorAxisMap:
                     continue
                 blocks = []
                 for axis in axes:
-                    if axis == "parents":
+                    if axis is None:
+                        blocks.append(())
+                    elif axis == "parents":
                         count = len(factor.edges) - 1 - ("selector" in factor.edges)
                         blocks.append(tuple(factor.edges[f"x{i}"] for i in range(count)))
                     else:

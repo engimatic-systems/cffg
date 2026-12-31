@@ -8,7 +8,7 @@ import numpy as np
 from cffg.kernels import efrules, runtime as kernel_runtime, registry as kernels
 from cffg.kernels._immutable import FrozenArray
 from cffg.compiler.compiled import EfGroupPlan, GaussGroupPlan, GroupPlan
-from cffg.kernels.contracts import ExecutionDelta, GaussianMessage
+from cffg.kernels.contracts import ExecutionDelta, GaussianMessage, HybridMessages
 
 type Parameters = Mapping[str, jax.Array]
 type Rows = jax.Array | np.ndarray | FrozenArray | None
@@ -31,10 +31,12 @@ def execute_gaussian(
     params: Parameters,
     observation: jax.Array | None = None,
     mask: jax.Array | None = None,
-) -> ExecutionDelta[GaussianMessages]:
+) -> ExecutionDelta[GaussianMessages | HybridMessages]:
     delta = kernel_runtime.gaussian_update(
         plan, eta, precision, params, observation, mask
     )
+    if isinstance(delta.outgoing, HybridMessages):
+        return delta
     return ExecutionDelta(
         tuple(GaussianMessage(e, p) for e, p in delta.outgoing),
         delta.residual, delta.status, delta.failure_reason,

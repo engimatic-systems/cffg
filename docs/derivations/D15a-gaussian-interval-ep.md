@@ -4,8 +4,8 @@
 
 | Field | Summary |
 |---|---|
-| **Status** | **Shipped Runtime** (`gaussian_interval`, `gaussian_box`, `gaussian_range`, `Engine.interval_command`) |
-| **Target Factor / Surface** | Scalar coordinate bounds, normalized box preferences, and range-sensor `DATA` ports under `MomentProjection.GAUSSIAN` |
+| **Status** | **Shipped Runtime** (`gaussian_interval`, `gaussian_box`, `gaussian_range`, `gaussian_box_event`, `Engine.interval_command`) |
+| **Target Factor / Surface** | Scalar coordinate bounds, normalized box preferences, range-sensor `DATA` ports and a binary box selector under `MomentProjection.GAUSSIAN` |
 | **Objective / Bound Contract** | Exact evidence ($-\log Z_G - \log Z_1$) for a single scalar site; moment-consistent Bethe/EP ledger across coupled sites (no general evidence bound) |
 | **Code & Test Anchors** | `src/cffg/kernels/gaussian_interval_kernels.py`, `tests/test_gaussian_interval_derivation.py`, `tests/test_gaussian_interval.py`, `tests/test_coupled_intervals.py`, `tests/test_rolling_interval.py`, `examples/gaussian_interval.py`, `examples/rolling_interval.py`, `notes/benchmarks/interval-ep.md` |
 
@@ -99,6 +99,82 @@ Under squared-error loss on a single convex interval $[l, h]$, the certified til
 | Rank-one / signed site propriety | Verify proper combined beliefs and cavities; reject non-finite proposals without inventing artificial precision ridges. |
 | Returned-state certification | Evaluate an undamped proposal at the candidate state, requiring exact support agreement, moment consistency, finite $|\Delta F|/(1 + |F|)$, and componentwise site residual $|T(s) - s|/(1 + |s|)$ within tolerance (separating `BUDGET_EXHAUSTED` from `DIVERGED`). |
 | Coupled [D13](D13-adaptive-nonlinear-gaussian.md) charts | Refresh nonlinear Taylor/sigma-point charts and re-certify the joint fixed point (reporting frozen-chart stationarity). |
+
+### 5. Binary membership of a vector box
+
+`gaussian_box_event` has an `in` vector and a `selector` in the order outside, inside.
+A fixed $d$ by two `bounds` blob defines $B=\prod_i[l_i,h_i]$. Write $B_1=B$,
+$B_0=B^c$. The potential $f(x,s)=\mathbf 1\{x\in B_s\}$ sums to one over the
+labels. Only `in` declares `moment_matching("event", "in", MomentProjection.GAUSSIAN)`.
+The two incoming messages exclude the old site. Normalize the Gaussian to
+$c=\mathcal N(m,V)$ and let $a_s$ be the nonnegative selector weights in any gauge.
+
+$$
+p_s=\int_{B_s} c(x)\,dx,\qquad Z=\sum_s a_sp_s,\qquad
+b(x,s)=c(x)a_s f(x,s)/Z,\qquad r_s=a_sp_s/Z .
+$$
+
+The outgoing categorical message is $\log p_s$ up to a common shift. Multiplication
+by the incoming message gives $r_s$. Vacuous evidence uses $a_0=a_1$ and leaves
+the Gaussian unchanged. A singleton coordinate kills the entire interior. An
+unbounded box covering every axis kills the outside. Disjoint support gives
+$Z=0$ and infeasibility. An improper Gaussian cavity cannot normalize $p_s$.
+
+#### Disjoint cells and projection
+
+Keep the box and two cells per axis $i$. Each exit cell requires $x_j\in[l_j,h_j]$
+for every $j<i$, then $x_i<l_i$ or $x_i>h_i$, with later coordinates free.
+This is a partition up to Gaussian-null boundaries. Sum cell masses $u_k$ by
+log-sum-exp within each label $s(k)$ so that even a tiny complement is integrated
+directly. For cell means $m_k$ and covariances $V_k$ the mixture and site are
+
+$$
+w_k=a_{s(k)}u_k/Z,\quad \hat m=\sum_k w_km_k,\quad
+\hat V=\sum_k w_k[V_k+(m_k-\hat m)(m_k-\hat m)^\top],
+$$
+$$
+J=\hat V^{-1}-V^{-1},\qquad
+\eta=\hat V^{-1}(\hat m-m)+Jm .
+$$
+
+The outside often increases variance. Its site may have negative precision.
+The projected belief and the incoming cavity must each be proper.
+Site replacement and damping use natural coordinates in the ordinary outer solve.
+
+| Dimension | Conditional integration of each cell |
+|---|---|
+| One | Section 2 on each interval, with local tail quadrature for remote or narrow cuts. |
+| Two | Integrate the standardized first coordinate by 32-point Gauss–Legendre panels. Condition the second on the first, use Section 2, then combine conditional moments. Split near the constrained joint mode and transitions of the conditional limits. The density cutoff at $\epsilon^3$ relative to the mode controls truncation only. |
+| Three and above | In serialized coordinate order, condition each Gaussian prefix on the next interval. Lift the scalar moments by Gaussian regression and project the retained prefix before the next cut. This is exact for independent coordinates up to integration error. Correlated prefixes lose higher moments and results can change with order. |
+
+For example, the equicorrelated trivariate positive orthant has probability
+$1/8+3\arcsin(\rho)/(4\pi)$ by sign symmetry and the bivariate quadrant identity.
+At $\rho=0.8$ projection gives $0.35077$ versus $0.34638$ (rounded). This is a
+measured discrepancy on one model. There is no general error bound.
+
+#### Local score
+
+On the support of $b$, $\log f=0$. Thus the factor term is the negative joint
+entropy, evaluated from the same moments, selector marginal and normalizer,
+
+$$
+F_f=-H(c)+\tfrac12[d-\operatorname{tr}(V^{-1}\hat V)
+-(\hat m-m)^\top V^{-1}(\hat m-m)]+\sum_{s:r_s>0}r_s\log a_s-\log Z .
+$$
+
+A common shift of $\log a$ cancels. For a scalar use the equivalent disjoint-cell
+sum $\sum_{k:w_k>0} w_k(\log w_k-H_k)$ to avoid cancellation in the tails.
+The ordinary Gaussian and categorical interior edges each add their entropy.
+For isolated normalized priors their two node terms cancel these edge terms and
+the expected log cavities, leaving $-\log Z$ at matched moments. Charge no
+additional tail penalty. With projected prefixes this formula is a local EP
+score using approximate moments and masses. It supplies no evidence bound or
+convex command certificate.
+
+`tests/test_box_event_moments.py` compares both messages to independent integrals,
+including ten-dimensional tails and signed correlations. `tests/test_gaussian_box_event.py`
+checks the ledger, data replacement, bundle reload and a narrow region that changes
+the best of two controls.
 
 ## Scope & Executable Anchors
 

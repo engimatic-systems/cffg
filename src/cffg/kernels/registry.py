@@ -46,6 +46,7 @@ from cffg.core import metadata
 from cffg.core.metadata import manifest, observation_families
 from cffg.core.ir import (
     EF_EDGE_FAMILIES,
+    HYBRID_EDGE_FAMILIES,
     FACTOR_TYPES,
     ConstraintKind,
     FactorType,
@@ -248,9 +249,17 @@ def register_kernel(k: FactorKernel) -> FactorKernel:
             problems.append("Gaussian point_trainable declaration must be a boolean")
         if b.point_trainable is True and "parameters" not in b.parameters:
             problems.append("point-trainable Gaussian binding requires the parameters role")
-        if k.factor_type.family != "gaussian":
+        roles = b.roles
+        if b.selector_support is not None:
+            domains = HYBRID_EDGE_FAMILIES.get(k.factor_type.name, {})
+            if (k.factor_type.family != "hybrid" or not b.iterative or not callable(b.selector_support)
+                    or domains != {**dict.fromkeys(roles, "gaussian"), "selector": "discrete"}
+                    or "selector" in b.param_keys):
+                problems.append("a binary selector requires an iterative hybrid Gaussian binding")
+            roles = (*roles, "selector")
+        elif k.factor_type.family != "gaussian":
             problems.append("Gaussian binding requires a Gaussian FactorType")
-        if b.roles != k.factor_type.edge_roles:
+        if roles != k.factor_type.edge_roles:
             problems.append("Gaussian roles must match the structural role order")
         if not b.roles or len(set(b.roles)) != len(b.roles):
             problems.append("Gaussian roles must be nonempty and unique")
@@ -657,10 +666,10 @@ from cffg.kernels.gaussian_interval_kernels import install as _install_interval
 _install_interval(
     register_kernel, FactorKernel,
     HostileInputs(
-        sparse_support="Intersect hard bounds before projection. Singletons have zero continuous mass.",
+        sparse_support="Singletons have zero mass. Integrate disjoint exit tails and preserve hard selector zeros.",
         improper_messages="Defer neutral startup, require proper cavities and combined beliefs.",
         float32="Resolve endpoint widths before casting, integrate remote or narrow tilts locally.",
-        scale="One scalar tilt per member, batched up to 500 sites.",
+        scale="Scalar sites batch to 500. Box events use conditional pairs and successive projections for 10+ axes.",
     ),
 )
 

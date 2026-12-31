@@ -124,6 +124,27 @@ and [rolling_interval.py](../../examples/rolling_interval.py)):
   `Run`/`Profile`/`Trace` publish the interval contract and certified action at the stored
   revision).
 
+### Binary Gaussian box events
+
+`gaussian_box_event` consumes a vector `in`, a binary `selector` and a `bounds`
+blob shaped `(dimension, 2)` with ordered lower and upper endpoints per row.
+Declare `moment_matching(name, "in", MomentProjection.GAUSSIAN)`. A discrete
+`DATA` port can report 0 outside, 1 inside or `None` for a missing reading.
+A categorical neighbour instead supplies live likelihoods on these two labels.
+
+The Gaussian binding declares a structural selector support function. Lowering
+allocates opposite and owned selector slots in the discrete arena. Sweeps,
+readouts and the ledger gather the same live cavity alongside Gaussian inputs.
+A guarded startup retains both outputs on deferral. `HybridMessages` carries a
+signed site and two log masses through the usual damping and residual checks.
+
+`Engine.gaussian_node_stats` and `kernel_readouts` expose `selector`, `log_mass`
+(outgoing, before multiplying the selector cavity), `tilted_mean`,
+`tilted_covariance`, `site_eta`, `site_precision`, `proper`, `cavity_proper`,
+`feasible` and `energy`. [D15a §5](../derivations/D15a-gaussian-interval-ep.md#5-binary-membership-of-a-vector-box)
+gives the projection scope and the joint entropy correction.
+`Engine.interval_command` only certifies convex interval restrictions.
+
 ## 3. Modular Runtime, Schedule, Lifecycle, Ledger, and Readout Owners
 
 `Engine` is a pure wiring facade over leaf value types (`vm/runtime_types.py` owning `State`,
@@ -185,14 +206,16 @@ accept optional ordered name subsets on both `Engine` and `Colony`
 
 ## 4. Bounded Factor Extension Matrix
 
-New same-arena factors register a `FactorKernel` in their own module; cross-domain,
-composite, and combinatorial semantics use explicit `specialized/` stages
-(`tests/test_extension_ownership.py`). Unknown factor types always fail admission.
+Same-arena factors register a `FactorKernel`. An iterative Gaussian binding
+can also own a binary selector. The remaining cross-domain, composite and
+combinatorial rules use explicit `specialized/` stages
+(`tests/test_extension_ownership.py`). Unknown factor types fail admission.
 
 | Extension class | Structural lowering | Local execution | Ledger & readout owner | Supported semantics & boundaries |
 |---|---|---|---|---|
 | Ordinary discrete | `compiler/registered/capabilities.py` + `compiler/registered/lowering.py` (`DiscreteBinding`) | `execute_discrete` $\to$ `kernel_runtime.discrete_message` | `kernel_runtime.discrete_energy` + `ledger`; `vm/readouts/discrete.py`, `registered.py` | Sum/max BP cavities; sum-only VMP on both-sided beliefs; max-product scores assignments without BFE; no automatic P-substitution. |
 | Ordinary Gaussian | Same registered pipeline (`GaussianBinding` + `GaussianConditioning`) | `execute_gaussian` $\to$ `kernel_runtime.gaussian_message` | `ledger_terms.gaussian_energy`; `vm/readouts/gaussian.py`, `registered.py` | Sum-mode information BP + single-role `DATA` conditioning; exact first/second moment matching on prior/linear bindings; no registered VMP or P-substitution. |
+| Gaussian box event | Registered iterative `GaussianBinding` with binary selector | `execute_gaussian` returns `HybridMessages` | `ledger_terms.gaussian_energy`, `readouts/gaussian.py`, `registered.py` | EP on a continuous input with a discrete indicator. No P-substitution. |
 | Scalar EF | Same registered pipeline (`EFBinding` + family pins) | `execute_ef` | `ledger_terms.ef_energy`; `vm/readouts/exponential_family.py`, `registered.py` | Sum-mode conjugate natural-parameter BP and terminating `DATA` conditioning; capabilities strictly gated by binding declarations. |
 | Multi-arena `recurrence_link` | `compiler/specialized/discovery.py` + `specialized/mixed.lower_recurrence` | `execute_recurrence` (`cross_domain.py`) | `ledger_terms.recurrence_energy` (D9 pair region); `vm/readouts/recurrence.py` | Sum-mode categorical pair + Gaussian drive; no facing prior/goal absorption or GFE output exclusion (`tests/test_structured_recurrence_engine.py`). |
 | Hybrid GFE composite | `compiler/specialized/discovery.py` + `specialized/composites.lower_hybrid_gfe` | `execute_hybrid_gfe` (`composites.py`) | `ledger_terms.hybrid_gfe_energy`; `vm/readouts/hybrid.py` | Sum-mode mixture + absorbed Gaussian leaf or linear preference. Preserve the parent edge correction (`tests/test_gaussian_preference.py`). |

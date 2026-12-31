@@ -74,7 +74,7 @@ class OuterTrustRegionStrategy:
         if not self.services.finite(state):
             fact = empty_failure()
             if self.startup is not None and n_iters > 0:
-                eligible = self.startup.eligibility(state.g_eta, state.g_lam)
+                eligible = self.startup.eligibility(state.g_eta, state.g_lam, state.messages)
                 admitted = tuple(jnp.zeros_like(row) for row in eligible)
                 check = self.startup.inspect(state.g_eta, state.g_lam, state.g_obs, state.g_mask,
                                              numeric_parameters(state.params), eligible, admitted, nonfinite_only=True)

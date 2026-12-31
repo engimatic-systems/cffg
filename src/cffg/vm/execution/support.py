@@ -48,6 +48,22 @@ def discrete_zero_support(
     return empty(jnp.any(support.reshape(n, -1), axis=-1))
 
 
+def selector_zero_support(arena, messages, params, *, xp=jnp):
+    """A zero-volume or universal event can rule out an entire selector label."""
+    bad = xp.asarray(False)
+    for group in arena.gauss_groups:
+        if group.s_gather is None:
+            continue
+        incoming = messages[arena.message_indices(group.s_gather, 2)]
+        local = {key: xp.asarray(params[path]) for key, path in group.parameter_paths}
+        supported = group.kernel.binding.selector_support(local, xp)
+        live = xp.any(supported & log_support(incoming) & ~xp.isneginf(incoming), axis=-1)
+        if getattr(group, "reserved", False):
+            live |= group.members < 0
+        bad |= ~xp.all(live)
+    return bad
+
+
 def gfe_zero_support(arena, plan, messages, params, *, xp=jnp, model_only=False):
     """Distinguish a disjoint joint from failure of the substituted expectation."""
     if plan.channel_keys:

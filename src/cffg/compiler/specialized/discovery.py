@@ -442,7 +442,7 @@ def _composites(t, psub, parameters, mean_field):
     return gfe, transition, hybrid, consumed, gfe_x_edges, tuple(problems)
 
 
-def _remaining(t, consumed):
+def _remaining(t, consumed, registry):
     mixtures, recurrence, precision, constraints, equalities, problems = (
         {},
         {},
@@ -499,7 +499,7 @@ def _remaining(t, consumed):
                 )
             else:
                 recurrence.setdefault((ko, dim), []).append(name)
-        elif kind.family == "hybrid":
+        elif kind.family == "hybrid" and registry.for_factor(factor) is None:
             dims = tuple(
                 t.variables[factor.edges[role]].dim
                 for role in kind.edge_roles
@@ -641,7 +641,7 @@ def discover_specialized(
                 layouts.setdefault(var, layout)
                 consumed.add(parent)
         mix, recurrence, precision, constraints, equalities, grouping_problems = (
-            _remaining(topology, consumed)
+            _remaining(topology, consumed, registry)
         )
         shapes = _initializer_shapes(topology, layouts, consumed)
     conditioning = {}

@@ -59,6 +59,7 @@ GLYPHS = {
     "gaussian_interval": "𝟙I",
     "gaussian_box": "𝒰",
     "gaussian_range": "𝟙R",
+    "gaussian_box_event": "𝟙B",
     "gaussian_affine_mixture": "𝒩MΣ",
     "gaussian_nonlinear": "𝒩g",
     "gaussian_mixture": "𝒩M",

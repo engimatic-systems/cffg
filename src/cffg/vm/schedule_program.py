@@ -27,7 +27,7 @@ from cffg.vm.execution.scans import _registerized_scan_fn, _scan_stage_fn
 from cffg.vm.execution.hmm_scan import hmm_update
 from cffg.vm.execution.stage_tables import StageTables
 from cffg.vm.execution.clamps import ClampedParameters, project_messages
-from cffg.vm.execution.support import constraint_zero_support, damp_messages, gfe_zero_support
+from cffg.vm.execution.support import constraint_zero_support, damp_messages, gfe_zero_support, selector_zero_support
 from cffg.vm.execution.support import log_support as _jax_log_support
 from cffg.vm.execution.transport import (
     _disc_rows,
@@ -418,7 +418,7 @@ def make_support_check(
     edge_buckets = arena.support_slot_groups
 
     def check(messages, params):
-        bad = jnp.asarray(False)
+        bad = selector_zero_support(arena, messages, params)
         for bucket in edge_buckets:
             card, pairs = bucket
             support = _jax_log_support(
