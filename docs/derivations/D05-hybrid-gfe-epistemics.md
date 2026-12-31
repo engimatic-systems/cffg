@@ -117,6 +117,66 @@ Convergence certifies stationarity on the selected face. No uniqueness,
 global minimum or derivative across branch switches is claimed.
 `tests/test_interior_gfe.py` checks gradients and signs independently.
 
+#### Joint categorical inputs
+
+For a compact [D19](D19-multiparent-categorical.md) channel let $X=(X_1,\ldots,X_m)$,
+$d(x)=\prod_i d_i(x_i)$, $a_x=p(Y\mid X=x)$, $h_x=H(a_x)$.
+Each $X_i$ has its own edge. Use **one joint** $q(x)$ in D05.1a in place of $z$.
+Only the preference parent remains factorized. The sensor predicts with the physical
+normalized columns, including when a different, observed `additive_logit` on the
+same graph uses conditional tilts for BFE.
+
+On a compatible face define an outcome vector $b$, $\rho_x=a_x^\top b-h_x$ and
+
+$$
+q_b(x)=d(x)\exp(\rho_x)/Z_b,\quad r=\sum_x q_b(x)a_x,\quad
+w=\operatorname{softmax}(\log e+L^\top r),\quad b^*=Lw-\log r .
+$$
+
+A constant shift in $b$ cancels. Center the target over reachable levels and set
+$b\gets(b+b^*)/2$. Since $\rho$ is affine in $b$, this is precisely the descending
+D05.1a half-step, with a stationary equation of dimension $|Y|$. The minimized
+preference contribution includes its log partition. Compare candidate scores
+$r^\top(b+\log r)-\log Z_b-\operatorname{LSE}(\log e+L^\top r)$.
+The solver tests the undamped centered residual at $64\epsilon(1+\|b\|_\infty)$,
+distinguishes exhaustion from nonfinite arithmetic and differentiates the stationary
+equation on a regular branch.
+
+Each live preference column seeds its own reachable input support. Another start
+uses the common support of the live columns. Admit all preference columns whose
+support contains every reachable outcome on that face. For a fixed goal there is
+one column. For a learned categorical goal use its expected log weights, with
+[one pooled goal charge](D06c-learned-goal-mu1.md). The starts can miss other faces.
+
+For `noisy_max`, physical overlap only requires a common level. A finite expectation
+requires *every* supported level of some column to be allowed. For some threshold
+$t$, every selected source (including the leak) must avoid forbidden levels at
+or above $t$ and at least one selected source must never fall below $t$.
+This suffices since the maximum is then at least $t$. Necessity follows by taking
+$t$ to be the greatest source minimum. Finite softmax logits require every level
+to be allowed, even for columns with probabilities below machine range.
+
+Recover the messages and joint entropy from the same contraction:
+
+$$
+\log m_i(s)=\log\sum_{x:x_i=s}q_b(x)-\log d_i(s)+\text{const},\qquad
+-H(q_b)=\sum_i E_{q_i}\log d_i+r^\top b-E_q h_x-\log Z_b.
+$$
+
+Take the ratio only on active support. The sensor contributes this negative
+**joint** entropy plus $E_q h_x+r^\top\log r$. Keep $+H(q_i)$ once for each
+internal parent edge. Replacing the joint entropy with the sum of marginal
+entropies discards the dependence that drives the policy response.
+
+`kernels/predictive_discrete.py` groups consecutive inputs into blocks of at most
+256 partial assignments (a larger axis stands alone), always splitting before
+the full joint. Partial logits add. Partial maximum laws combine by their log
+PMFs and log CDFs with a fixed tie convention. The innermost contraction
+vectorizes one block and streams the rest, carrying only predictive log masses
+and, on the last pass, block marginals and ambiguity. Reverse differentiation
+rematerializes the contractions. The exact work per step still scales with
+$\prod_i K_i$. See [workspace and policy checks](../../notes/benchmarks/predictive-discrete.md).
+
 ### D05.1b Interior predictions with a live Gaussian preference
 
 Write $y$ for the substituted output, $r$ for its predictive law, $m,P$ for

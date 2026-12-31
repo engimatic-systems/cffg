@@ -112,6 +112,7 @@ class ConditionalPreference(Window):
         super().__init__(template, arrays)
         arena = self.engine.arena
         if (len(arena.gfe_groups) != 1 or not arena.gfe_groups[0].parent_card
+                or arena.gfe_groups[0].channel_keys
                 or len(template.factors) != 4 or len(template.ports) != 1 or template.plates
                 or template.clock or template.agent or len(template.constraints) != 2):
             raise ValueError("expected a single conditional categorical preference")

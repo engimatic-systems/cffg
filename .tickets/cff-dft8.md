@@ -1,6 +1,6 @@
 ---
 id: cff-dft8
-status: open
+status: in_progress
 deps: [cff-toie, cpi-l6nv]
 links: [cff-6lri]
 created: 2026-12-14T21:52:30Z
@@ -56,3 +56,13 @@ Cartesian-product state and likelihood table before planning.
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled` and
   `single-instance/vmap`; `current/legacy checkpoint` is `N/A` (existing
   serialized `matrix_cat` GFE templates remain unchanged).
+
+## Notes
+
+**2026-12-31T00:05:45Z**
+
+Pre-code design check — New factor or rule family. Extend the existing categorical GfeClaim/GfePlan with the fixed channel family and ordered parent cards. Reuse registered packing, the existing preference face, dynamic tables, ExecutionDelta, composite ledger and engine. Factor the D05.1a stationarity equations through outcome-space natural parameters and contract compact D19 likelihood columns in bounded workspace, with no Cartesian state, dense conditional, stored joint or scenario branch. Ordinary observed channels retain D19 conditional tilts. Check exact parent messages, prediction, signed energy, competing-cause policy ordering and conditional response against independent enumeration and the test-only 17-coefficient reference. Separate original and substituted support, including zero mass, missing/vacuous messages, sparse conditional preferences, both dtypes, 2–16 parents and 64 outcomes. Require gauge fixing, globalized descent, explicit finite undamped residual, budget and divergence, host/JIT, flood/scheduled, single/permuted mixed-status Colony vmap. Legacy and current checkpoint migration N/A, matrix_cat layout preserved.
+
+**2026-12-31T00:05:52Z**
+
+Side research — Can D05.1a preserve both the normalized physical prediction and paired parent dependence? q_b(X) ∝ d(X) exp(A_Xᵀ b − H(A_X)) and the half-step toward Lw−log r are exact in outcome coordinates. Cavity-dependent coarsenings can violate the envelope derivative and the static D19 minorant is not a channel. Sparse noisy maxima can be tested by the greatest minimum supported source level. The specialized claim, group, support, ledger and overlay must respect all canonical input roles and the conditional preference must not alias any input. Source: independent D05.1a/D19 derivations, kernels/interior_gfe.py, compiler/specialized/{discovery,composites,packing}.py, vm/{execution,ledger_terms}. High confidence in algebra and path inventory. Measure actual time and scratch at scale.

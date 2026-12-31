@@ -8,9 +8,9 @@ import jax
 import jax.numpy as jnp
 
 from cffg.vm.execution.parameters import recurrence_parameters
-from cffg.vm.execution.composites import dirichlet_statistics, hybrid_inputs
+from cffg.vm.execution.composites import dirichlet_statistics, gfe_inputs, hybrid_inputs, joint_prediction
 from cffg.vm import csp
-from cffg.kernels import efrules, gauss, hybrid_gfe, interior_gfe, registry as kernels, mixg, observed_mixture, recurrence, switched_affine
+from cffg.kernels import efrules, gauss, hybrid_gfe, registry as kernels, mixg, observed_mixture, recurrence, switched_affine
 from cffg.vm.execution.transport import gaussian_tap_parameters as _tap_parameters
 from cffg.compiler.compiled import Arena
 from cffg.vm.execution import parameters as _parameters
@@ -242,26 +242,27 @@ def add_gfe_terms(
     goal_predictions = {}
     for index, g in enumerate(arena.gfe_groups):
         widths = getattr(arena, "gfe_latent_widths", ())
-        _, ki = g.cards
-        ko, _ = g.cards
-        log_d = messages[arena.message_indices(g.gather_z, ki)]
+        log_d, counts, log_e = gfe_inputs(arena, g, messages)
         a_key = g.name + (":counts" if g.learned else ":A")
         epistemic_label = "parameter_aware_epistemic" if g.learned or g.mu3 else "epistemic"
-        if g.parent_card:
-            log_e = messages[arena.message_indices(g.gather_w, g.parent_card)]
-            stats = interior_gfe.batch_stats(params[a_key], params[g.name + ":c"], log_d, log_e)
-            values = jnp.where(stats.feasible, stats.terms.sum(axis=-1), jnp.inf)
+        if g.parent_card or g.channel_keys:
+            stats = joint_prediction(g, log_d, _parameters.gfe_parameters(g, params), counts, log_e)
+            risk, info, state, parent = stats.terms.T
+            if g.goal_learned:
+                # The goal pool accounts for the expected log preference once.
+                goal_predictions[g.name] = jnp.exp(stats.prediction)
+                parts = {epistemic_label: info, "state_negative_entropy": state}
+            else:
+                parts = {"extrinsic": risk, epistemic_label: info, "state_negative_entropy": state}
+                if g.parent_card:
+                    parts["parent_negative_entropy"] = parent
+            values = jnp.where(stats.feasible, sum(parts.values()), jnp.inf)
             if report is not None:
-                risk, info, state, parent = stats.terms.T
-                report.add("observation_gfe", g.members, values, components={
-                    "extrinsic": risk, epistemic_label: info, "state_negative_entropy": state,
-                    "parent_negative_entropy": parent,
-                })
+                report.add("observation_gfe", g.members, values, components=parts)
             total = total + node_total(g, values)
         elif g.goal_learned:
             alpha0 = params[g.name + ":c_alpha0"]
-            current_counts = messages[arena.message_indices(g.goal_count_scatter, ko)]
-            alpha = efrules.DIRICHLET.posterior(alpha0, current_counts)
+            alpha = efrules.DIRICHLET.posterior(alpha0, counts)
             expected_log_c = dirichlet_expected_log(alpha)
             abar, hbar = gfe_parameter_stats(params[a_key], learned=g.learned)
             result = gfe_goal_structural_stats(

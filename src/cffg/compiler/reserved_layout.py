@@ -40,7 +40,7 @@ class ReservedLayout(ImmutableRecord):
             by_key = defaultdict(list)
             for index, plan in enumerate(plans):
                 if is_gfe:
-                    flexible = not (plan.learned or plan.goal_learned or plan.mu3 or plan.parent_card)
+                    flexible = not (plan.learned or plan.goal_learned or plan.mu3 or plan.parent_card or plan.channel_keys)
                 else:
                     flexible = (
                         plan.kernel is None
@@ -112,7 +112,7 @@ class ReservedLayout(ImmutableRecord):
                                     capacity,
                                     shape,
                                     domain,
-                                    0.0 if suffix == ":c" else NEG,
+                                    0.0 if suffix == ":c" or plan.channel_keys else NEG,
                                 )
                             )
                     else:
@@ -135,7 +135,7 @@ class ReservedLayout(ImmutableRecord):
                 if (
                     is_gfe
                     and spec.domain_buckets
-                    and not (example.learned or example.goal_learned or example.mu3 or example.parent_card)
+                    and not (example.learned or example.goal_learned or example.mu3 or example.parent_card or example.channel_keys)
                 ):
                     latent_widths[name] = np.concatenate(
                         [np.full(len(p.members), p.cards[1]) for _, p in parts]

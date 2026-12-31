@@ -340,18 +340,13 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
             new = _set_disc_rows(arena, new, scatter, cards, out)
         goal_predictions = {}
         for group_index, g in enumerate(arena.gfe_groups):
-            ko, ki = g.cards
-            incoming = messages[arena.message_indices(g.gather_z, ki)]
-            goal_counts = (
-                messages[arena.message_indices(g.goal_count_scatter, ko)]
-                if g.goal_learned
-                else None
-            )
+            ko, ki = g.cards[:2]
+            incoming, goal_counts, parent = _composites.gfe_inputs(arena, g, messages)
             widths = getattr(arena, "gfe_latent_widths", ())
             width = widths[group_index] if widths else None
             delta = _composites.execute_gfe(
                 g, incoming, _parameters.gfe_parameters(g, params), goal_counts, widths=width,
-                parent=messages[arena.message_indices(g.gather_w, g.parent_card)] if g.parent_card else None,
+                parent=parent,
             )
             failure = simultaneous_failure(failure, failures.delta(g, delta, "disc", discrete_dtype=messages.dtype))
             latent = delta.outgoing.latent
@@ -361,7 +356,10 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
                 valid = jnp.arange(ki) < width[:, None]
                 live = jnp.where(valid, latent[:, :ki], -jnp.inf)
                 latent = jnp.where(valid, live - logsumexp(live, axis=-1, keepdims=True), NEG)
-            new = _set_disc_block(arena, new, g.scatter_z, ki, latent)
+            if g.channel_keys:
+                new = _set_disc_rows(arena, new, g.scatter_z, g.cards[1:], latent)
+            else:
+                new = _set_disc_block(arena, new, g.scatter_z, ki, latent)
             new = _set_disc_block(
                 arena, new, g.scatter_x, ko, delta.outgoing.log_prediction
             )

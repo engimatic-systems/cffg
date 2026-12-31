@@ -413,9 +413,10 @@ class LearnPlan(ImmutableRecord):
 
 @dataclass(frozen=True)
 class GfePlan(ImmutableRecord):
-    """A P-substituted goal-observation composite (Part II §4): matrix_cat
-    observation facing a categorical goal or conditional preference across x. The
-    composite owns both factors' updates and their joint FE term.
+    """A categorical P-substituted observation facing a goal (Part II §4).
+
+    A matrix or compact multi-parent sensor and its facing preference share
+    one update and FE term. Nonempty channel_keys select packed D19 inputs.
 
     `learned=True` (P-bead detail parameter_uncertainty=dirichlet): the matrix
     parameter is a Dirichlet *count* array α, not probabilities. Messages then
@@ -423,10 +424,10 @@ class GfePlan(ImmutableRecord):
     E[A log A] for the pseudo-entropy — the parameter-novelty channel."""
 
     name: str
-    cards: tuple[int, int]  # (M_obs, K_state)
+    cards: tuple[int, ...]  # (M_obs, *K_states)
     members: tuple[str, ...]  # obs-factor names
-    gather_z: FrozenArray  # [M] incoming state-message slot (μ_D)
-    scatter_z: FrozenArray  # [M] outgoing backward-message slot (μ 2)
+    gather_z: FrozenArray  # [M] or [M, parents] incoming cavity slots
+    scatter_z: FrozenArray  # matching outgoing slots
     scatter_x: FrozenArray  # [M] obs-side x slot (posterior predictive q_x)
     learned: bool = False
     mu3: bool = False
@@ -446,6 +447,7 @@ class GfePlan(ImmutableRecord):
     parent_card: int = 0
     gather_w: FrozenArray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
     scatter_w: FrozenArray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    channel_keys: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

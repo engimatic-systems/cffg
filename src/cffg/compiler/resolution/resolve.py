@@ -93,6 +93,7 @@ def resolve_compile_data(
                 specialized.gfe_goals[draft.plan.name],
                 goal_priors,
                 resolved,
+                template,
             )
         )
         add(draft.arrays)

@@ -3,7 +3,7 @@
 import jax
 import jax.numpy as jnp
 
-from cffg.kernels import efrules, gaussian_preference, hybrid_gfe, interior_gfe, rules
+from cffg.kernels import efrules, gaussian_preference, hybrid_gfe, interior_gfe, predictive_discrete, rules
 from cffg.compiler.compiled import NEG, DirichletGroupPlan, GfePlan, GfeTmPlan, HybridGfePlan
 from cffg.kernels.contracts import (
     DirichletMessages,
@@ -14,7 +14,7 @@ from cffg.kernels.contracts import (
     TransitionMessages,
 )
 from cffg.vm.execution.parameters import GfeParameters, HybridParameters
-from cffg.vm.execution.transport import _disc_both
+from cffg.vm.execution.transport import _disc_both, _disc_rows
 from cffg.compiler.goal_parameters import pooled_prediction
 
 
@@ -57,6 +57,27 @@ def execute_dirichlet(
     return ExecutionDelta(DirichletMessages(outgoing, prior, counts))
 
 
+def gfe_inputs(arena, plan, messages):
+    """Gather all local cavities in declaration order for updates and energy."""
+    ko, ki = plan.cards[:2]
+    incoming = (_disc_rows(arena, messages, plan.gather_z, plan.cards[1:]) if plan.channel_keys
+                else messages[arena.message_indices(plan.gather_z, ki)])
+    counts = messages[arena.message_indices(plan.goal_count_scatter, ko)] if plan.goal_learned else None
+    parent = messages[arena.message_indices(plan.gather_w, plan.parent_card)] if plan.parent_card else None
+    return incoming, counts, parent
+
+
+def joint_prediction(plan, incoming, params, goal_counts, parent):
+    """Evaluate the same predictive law for transport and the composite ledger."""
+    if plan.channel_keys:
+        log_goal = params.log_goal
+        if plan.goal_learned:
+            counts = efrules.DIRICHLET.posterior(params.goal_prior, goal_counts)
+            log_goal = rules.dirichlet_expected_log(counts)
+        return predictive_discrete.batch_stats(incoming, params.channel, log_goal, parent, plan.cards[1:])
+    return interior_gfe.batch_stats(params.channel, params.log_goal, incoming, parent)
+
+
 def execute_gfe(
     plan: GfePlan,
     incoming: jax.Array,
@@ -69,10 +90,12 @@ def execute_gfe(
     The caller pools contributions across all groups before damping. A local
     executor must not finalize a parameter shared with another composite.
     """
-    if plan.parent_card:
-        result = interior_gfe.batch_stats(params.channel, params.log_goal, incoming, parent)
+    if plan.parent_card or plan.channel_keys:
+        result = joint_prediction(plan, incoming, params, goal_counts, parent)
         return ExecutionDelta(
-            GfeMessages(result.to_state, result.prediction, None, None, result.to_parent),
+            GfeMessages(result.to_state, result.prediction, params.goal_prior,
+                        jnp.exp(result.prediction) if plan.goal_learned else None,
+                        result.to_parent if plan.parent_card else None),
             result.solve.residual, result.solve.status,
         )
     if plan.goal_learned:
