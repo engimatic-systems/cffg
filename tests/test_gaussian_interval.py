@@ -16,6 +16,28 @@ interval_model = runpy.run_path(str(Path(__file__).parents[1] / 'examples/gaussi
 
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_one_sided_variance_derivatives(dtype):
+    from scipy.special import erfcx
+
+    def reference(a):
+        ratio = np.sqrt(2 / np.pi) / erfcx(a / np.sqrt(2))
+        return 1 + ratio * (a - ratio)
+
+    def variance(x):
+        lo, hi = jnp.where(x > 0, x, -jnp.inf), jnp.where(x > 0, jnp.inf, x)
+        return interval_moments(0., 1., lo, hi).variance
+
+    x = np.array([-9., -1., 1., 9.])
+    step = 1e-4
+    expected = (reference(abs(x + step)) - reference(abs(x - step))) / (2 * step)
+    with jax.enable_x64(dtype == np.float64):
+        grad = jax.grad(variance)
+        tol = max(1e-9, 32 * np.finfo(dtype).eps)
+        assert_allclose(grad(dtype(1.)), expected[2], atol=tol)
+        assert_allclose(jax.jit(jax.vmap(grad))(x.astype(dtype)), expected, atol=tol)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_conditional_moments_and_statuses(dtype):
     with jax.enable_x64(dtype == np.float64):
         lo = np.array([40., -41., 1., -1., 0., -2., -1., -10., 2.], dtype=dtype)

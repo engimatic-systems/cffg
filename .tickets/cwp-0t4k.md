@@ -1,7 +1,7 @@
 ---
 id: cwp-0t4k
-status: open
-deps: [cgir-d7lm]
+status: in_progress
+deps: [cgir-d7lm, cw-uzy8]
 links: [cff-831g]
 created: 2026-12-23T20:54:11Z
 type: feature
@@ -41,3 +41,13 @@ decision and a smooth Taylor surrogate answer different questions.
   flooding/scheduled, single/vmap and bundle reload. Current/legacy state
   change N/A unless new sites persist.
 - Build on cgir-d7lm. Environment physics and thresholds stay downstream.
+
+## Notes
+
+**2026-12-31T00:29:08Z**
+
+Pre-code design check — New factor or rule family and Runtime numerical or status invariant. Add a hybrid gaussian_box_event declaration with explicit moment matching on the Gaussian input, a binary selector (outside, inside) and one [dimension, 2] bounds blob. Extend the iterative Gaussian binding with a selector slot and reuse HybridMessages, startup admission, damping, residual checks, ArenaTables, signed Gaussian sites, readouts and ledger. No new execution path or persisted sites. Reuse D15a scalar interval moments, compute disjoint first exits in log space, quadrature for correlated pairs and declared sequential moment projection above two dimensions. Compare scalar quadrature and bivariate identities in f32/f64, two-sided tails past eight sigma, singleton/full boxes, zero/vacuous selector, improper Gaussian, 10+ dimensions, explicit outer exhaustion and failure. Check narrow control reversal, host/JIT, scheduled/flood, single/vmap/Colony and bundle reload. Existing snapshots and convex action handling unchanged. Keep all threshold scenarios in tests.
+
+**2026-12-31T00:29:08Z**
+
+Side research — How can a discrete event reuse Gaussian EP without losing the outside tail or double charging evidence? Partition by first exit and side, tilt with the selector cavity, retain signed sites and charge negative joint tilted entropy before ordinary Gaussian and categorical corrections. A shared Gaussian binding needs live discrete reads in sweeps, both readout paths, startup, support and ledger. Sources: D15 and D15a, kernels/{gaussian_interval,gaussian_interval_kernels,gauss}.py and vm/execution/{startup,synchronous}.py. Independent centered bivariate quadrant and tail identities provide controls. High confidence for scalar and exact lifting, high-dimensional correlated results require explicit approximation labels.
