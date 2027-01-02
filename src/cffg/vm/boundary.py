@@ -51,6 +51,16 @@ class BoundaryDigest:
     version: int = 1
 
 
+@dataclass(frozen=True)
+class NestedBoundaryDigest(BoundaryDigest):
+    """Keyed clock facts. Inactive fields stay off the original wire."""
+
+    version: int = 2
+    options: tuple = ()
+    intervals: tuple = ()
+    preempted: tuple[str, ...] = ()
+
+
 def check(expected, current):
     """Reject stale work before any input is consumed or randomness drawn."""
     fields = ("version", "revision", "cutoff", "tick", "episode", "episode_tick")
@@ -84,10 +94,20 @@ def digest(engine, cursor, *, identity, cutoff, beliefs, applied, **facts):
     capacity = (("categorical", int(arena.n_slots)), ("gaussian", int(arena.n_gslots)),
                 ("ef", int(arena.n_efslots)), ("sources", len(arena.clock.sources) if arena.clock else 0))
     values = tuple((name, _value(value)) for name, value in sorted(beliefs.items()))
-    clock = cursor.checkpoint(arena.clock or ClockSpec())["sha256"]
-    revision = _digest((identity, clock, capacity, values, cutoff))
-    return BoundaryDigest(revision, cutoff, cursor.tick, cursor.episode, cursor.episode_tick,
-                          watermarks, capacity, values, _value(applied), **facts)
+    clock = arena.clock or ClockSpec()
+    record = cursor.checkpoint(clock)
+    revision = _digest((identity, record["sha256"], capacity, values, cutoff))
+    schema = BoundaryDigest
+    if record["version"] == 3:
+        schema = NestedBoundaryDigest
+        actions = cursor.execution.resolve(clock) if cursor.execution else {}
+        intervals = cursor.phase.intervals
+        if cursor.phase.interval:
+            intervals = ((clock.gates[0][0], cursor.phase.interval),)
+        facts.update(options=tuple(sorted(actions.items())), intervals=intervals,
+                     preempted=cursor.phase.preempted)
+    return schema(revision, cutoff, cursor.tick, cursor.episode, cursor.episode_tick,
+                  watermarks, capacity, values, _value(applied), **facts)
 
 
 @dataclass(frozen=True)
@@ -182,8 +202,9 @@ def boundary(engine, state, cursor=None, *, learner=None):
                                 result.free_energies[-1], mask, counts, ledger(engine, result),
                                 step.phases.observed)
         if arena.clock:
+            renewing = set(step.phases.renew)
             ties = tuple((c.command, tuple(map(int, np.flatnonzero(q == q.max()))))
-                         for c in arena.clock.components if c.command and c.name in step.phases.renew
+                         for c in arena.clock.components if c.command and c.name in renewing
                          for q in (np.asarray(beliefs[c.command]),))
     return digest(engine, cursor, identity=identity, cutoff=cutoff, beliefs=beliefs,
                   applied=cursor.execution.applied if cursor.execution else None,

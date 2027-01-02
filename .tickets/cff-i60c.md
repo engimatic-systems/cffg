@@ -1,6 +1,6 @@
 ---
 id: cff-i60c
-status: open
+status: closed
 deps: [cff-d8li]
 links: []
 created: 2027-01-02T07:11:29Z
@@ -32,3 +32,17 @@ tags: [wave25, time, hierarchy, clocks]
 - **Pre-code design check:** Record in `tk` how all 8 audited depth-2 walls (`compose.py`, `clock.py`, `phases.py`, `Execution`, `TickCursor`, `BoundaryDigest`, `run_tick`, checkpoints) are generalized cleanly atop `cff-d8li` (`CarrySpec`) with zero parallel clock runtime.
 - **Architecture change-path row:** `New IR field` and `Learnable or checkpoint feature` (`docs/architecture/README.md`). Check host vs. JIT (`N/A` clock orchestration), flooding vs. scheduled, `Engine` vs. `Colony` (caller-owned cursor), and current vs. legacy checkpoints (`v1–v3` `ClockSpec` & `v1–v2` `TickCursor` exact byte/hash tests).
 - Preserve all `cap-d9ci`, `cap-a2pw`, and `cwp-vsda` clock tests unchanged.
+
+## Notes
+
+**2027-01-02T09:22:31Z**
+
+Pre-code design check on #421. North Star reusable time declarations, New IR field + Learnable or checkpoint feature. Extend the existing ClockSpec/TickCursor host transaction. Scope every internal ID and reference, compose disjoint clocks, reject competing physical action ports and guard DATA bonds. Validate an acyclic under forest, explicit source-free EndingOf listeners, one owner per reading, stop targets and keyed Execution. Stage packet lineage once, determine ancestor preemption top-down, settle keyed intervals bottom-up (local observation beats interruption beats deadline), emit renewals top-down from the frozen boundary. Keep run_tick on one write, solve, carry and learning commit or rollback. D16 Hierarchy and PeriodFilter remain frozen. Recursive planning and joint credit belong to cff-xwu0.
+Research — which singleton consumers and implicit asdict sites threaten compatibility? High confidence from core/{clock,phases,compose,validate}, vm/{ticks,boundary}, agents/{structure_scoring,_rolling,option_planning,_agent_checkpoint,_gaussian_agent_checkpoint}. Share guarded Execution documents for stage/scoring/checkpoints. Omit inactive component/source fields and use clock v4, cursor v3 and boundary v2 only for new features. Preserve legacy scalar reads and reject ambiguous reads. Matched independent pre-change byte hashes for v1–v3 clocks, v1/v2 cursor, execution receipt and identical retries. Pin these as literals. No second runtime or domain logic.
+Check host (JIT numerical kernels unchanged), scheduled/flooded and caller-owned Colony states, current/legacy serializations, 10 levels/50 components, invalid deadlines/parents, sparse reports, action/stop ties, rollback, retries and f32/f64 where applicable. Keep cap-d9ci, cap-a2pw and cwp-vsda coverage unchanged.
+
+**2027-01-02T09:41:36Z**
+
+Implemented in 08542c27. Scope names and GLUE readouts, preserve a single physical action, stage and settle the forest once, then read renewals from one graph solve. Source-free EndingOf, subtree stops, keyed holds, boundary v2 and guarded cursor v3 share the existing host transaction. Clock v1–3, cursor v1/v2, execution receipt and prequential history match independent old bytes. Atomic refusal, exact retries, rollback and 50 components over 10 levels pass on the declared surfaces. No changes to D16 or the protected exit, replay or control tests.
+Subtraction and modularity — core declarations, VM acceptance, scoring and option reads now share one implementation. Removed singleton gate and clock-merge restrictions. No extra kernel or solver. Core +440/−143, net +297 and no moves, 82,785 tracked lines (77,298 Python). Two-level matched 7 × 2,000 medians at 25f25bba vs this change ~17.52 vs 17.52 µs for stage and ~14.56 vs 13.36 µs for checkpoint.
+Validation — 121 related and 68 final focused tests passed (overlap). uv run python tools/dashboard.py --run-suite passed 4,616, 3 skipped, 553.251 s including 11 new tests (0.72 worker seconds). tools/check_docs.py, git diff --check and tk dep cycle passed. Recursive control, learning and parity carry follow in cff-xwu0.

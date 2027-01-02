@@ -6,6 +6,7 @@ Delivery and one joint conditioning step happen at the right boundary.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 import json
@@ -13,7 +14,8 @@ import math
 from functools import cached_property
 
 from cffg.core.phases import (
-    ActionInterval, Component, PhaseState, Phases, components_in_order, count, identifier as _name, ordered, schedule,
+    ActionInterval, Component, EndingOf, PhaseState, Phases, _names, components_in_order,
+    count, identifier as _name, ordered, schedule,
 )
 
 
@@ -42,6 +44,7 @@ class EventSource:
     kind: str = "observation"
     copy_of: str | None = None
     after: tuple[str, ...] = ()
+    targets: tuple[str, ...] = ()
 
     def __post_init__(self):
         _name(self.name)
@@ -49,6 +52,9 @@ class EventSource:
             _name(self.port)
         if self.kind not in ("observation", "stop"):
             raise ValueError("unknown event kind")
+        object.__setattr__(self, "targets", _names(self.targets))
+        if self.targets and self.kind != "stop":
+            raise ValueError("only a stop can name targets")
         if self.copy_of is not None:
             _name(self.copy_of)
             if self.port is not None:
@@ -58,6 +64,19 @@ class EventSource:
         if not isinstance(self.after, (tuple, list)):
             raise ValueError("expected a sequence of predecessor names")
         object.__setattr__(self, "after", tuple(sorted(_name(name) for name in self.after)))
+
+    def scoped(self, scope):
+        return replace(self, name=scope(self.name), port=scope(self.port) if self.port else None,
+                       copy_of=scope(self.copy_of) if self.copy_of else None,
+                       after=tuple(map(scope, self.after)), targets=tuple(map(scope, self.targets)))
+
+    def document(self):
+        data = dict(asdict(self), after=list(self.after))
+        if self.targets:
+            data["targets"] = list(self.targets)
+        else:
+            del data["targets"]
+        return data
 
 
 @dataclass(frozen=True)
@@ -89,14 +108,38 @@ class ClockSpec:
             pending[s.name] = deps
         object.__setattr__(self, "sources", ordered(names, pending))
         object.__setattr__(self, "components", components_in_order(self.components, self.sources))
+        names = {c.name: c for c in self.components}
+        if any(n not in names for source in self.sources for n in source.targets):
+            raise ValueError("unknown stop target")
+        if any(c.under for c in self.components):
+            pending = {n: {c.under} if c.under else set() for n, c in names.items()}
+            order = ordered(names, pending)
+        else:
+            order = self.components
+        object.__setattr__(self, "lineage", order)
 
     @cached_property
     def identity(self):
         return _digest(self.document())
 
     @cached_property
+    def gates(self):
+        return tuple((c.name, c.gate) for c in self.lineage if c.gate)
+
+    @cached_property
+    def checks(self):
+        return frozenset(g.observed for _, g in self.gates if g.observed)
+
+    @cached_property
+    def keyed(self):
+        return (len(self.gates) > 1 or any(s.targets for s in self.sources)
+                or any(c.under or isinstance(c.infer, EndingOf) for c in self.components))
+
+    @property
     def gate(self):
-        return next((c.gate for c in self.components if c.gate), None)
+        if len(self.gates) > 1:
+            raise ValueError("select one declared decision component")
+        return self.gates[0][1] if self.gates else None
 
     @property
     def parameters(self):
@@ -107,17 +150,34 @@ class ClockSpec:
         return tuple(p for p in (self.action_port, *(s.port for s in self.sources)) if p is not None)
 
     def scoped(self, scope):
-        return replace(self, sources=tuple(replace(s, port=scope(s.port)) if s.port else s
-                                          for s in self.sources),
+        return replace(self, sources=tuple(s.scoped(scope) for s in self.sources),
                        action_port=scope(self.action_port) if self.action_port else None,
                        components=tuple(c.scoped(scope) for c in self.components))
 
+    def merged(self, other):
+        """Join disjoint clock namespaces, preserving each local ending reference."""
+        if self.action_port and other.action_port:
+            raise ValueError("competing action_port bindings require one physical writer")
+        components = []
+        if self.components or other.components:
+            for clock in (self, other):
+                if not clock.components:
+                    # A source-only clock consumes its input at every transition.
+                    components.extend(Component(s.name, (s.name,)) for s in clock.sources if s.port)
+                for c in clock.components:
+                    if c.infer == "ending" and len(self.gates) + len(other.gates) > 1:
+                        c = replace(c, infer=EndingOf(clock.gates[0][0]))
+                    components.append(c)
+        return ClockSpec(self.sources + other.sources, self.action_port or other.action_port,
+                         tuple(components))
+
     def document(self):
         data = {"version": 1, "action_port": self.action_port,
-                "sources": [dict(asdict(s), after=list(s.after)) for s in self.sources]}
+                "sources": [s.document() for s in self.sources]}
         if self.components:
             extended = any(c.infer == "ending" or (c.gate and c.gate.observed) for c in self.components)
-            data.update(version=3 if extended else 2, components=[c.document() for c in self.components])
+            version = 4 if self.keyed else 3 if extended else 2
+            data.update(version=version, components=[c.document() for c in self.components])
         return data
 
     @classmethod
@@ -125,11 +185,11 @@ class ClockSpec:
         if not isinstance(data, dict) or type(data.get("version")) is not int:
             raise ValueError("invalid clock declaration")
         keys = {"version", "action_port", "sources"}
-        if data["version"] in (2, 3):
+        if data["version"] in (2, 3, 4):
             keys.add("components")
             if not isinstance(data.get("components"), list) or not data["components"]:
                 raise ValueError("invalid component declaration")
-        if data["version"] not in (1, 2, 3) or set(data) != keys or not isinstance(data["sources"], list):
+        if data["version"] not in (1, 2, 3, 4) or set(data) != keys or not isinstance(data["sources"], list):
             raise ValueError("invalid clock declaration")
         try:
             clock = cls(tuple(EventSource(**s) for s in data["sources"]), data["action_port"],
@@ -176,15 +236,56 @@ class Event:
 class Execution:
     """The applied option and actual primitive can both differ from the request."""
 
-    applied: object
-    primitive: object
+    applied: object = None
+    primitive: object = None
     requested: object = None
+    options: tuple[tuple[str, object], ...] = ()
 
     def __post_init__(self):
         for key in ("requested", "applied", "primitive"):
             object.__setattr__(self, key, _value(getattr(self, key)))
-        if self.applied is None or self.primitive is None:
+        if not isinstance(self.options, (Mapping, tuple, list)):
+            raise ValueError("invalid keyed execution")
+        items = self.options.items() if isinstance(self.options, Mapping) else self.options
+        actions = {}
+        for item in items:
+            if not isinstance(item, (tuple, list)) or len(item) != 2:
+                raise ValueError("expected a component and its applied option")
+            name, value = _name(item[0]), _value(item[1])
+            if name in actions or value is None:
+                raise ValueError("missing or duplicate applied option")
+            actions[name] = value
+        object.__setattr__(self, "options", tuple(sorted(actions.items())))
+        if self.applied is None and len(actions) == 1:
+            object.__setattr__(self, "applied", self.options[0][1])
+        if (self.applied is None and not actions) or self.primitive is None:
             raise ValueError("unknown execution requires a latent action model")
+
+    def resolve(self, clock):
+        actions = dict(self.options)
+        if not actions:
+            if len(clock.gates) > 1:
+                raise ValueError("supply keyed execution options for each gate")
+            if clock.gates:
+                actions[clock.gates[0][0]] = self.applied
+            return actions
+        if not actions.keys() <= {c.name for c in clock.components if c.gate or c.renew}:
+            raise ValueError("unknown applied option component")
+        if any(k not in actions for k, _ in clock.gates):
+            raise ValueError("supply keyed execution options for each gate")
+        if len(clock.gates) > 1 and self.applied is not None:
+            raise ValueError("ambiguous scalar applied option with several gates")
+        if len(clock.gates) == 1 and self.applied is not None:
+            name, gate = clock.gates[0]
+            if gate.index(actions[name]) != gate.index(self.applied):
+                raise ValueError("conflicting applied option")
+        return actions
+
+    def document(self):
+        data = dict(applied=self.applied, primitive=self.primitive, requested=self.requested)
+        if self.options:
+            data["options"] = self.options
+        return data
 
 
 @dataclass(frozen=True)
@@ -256,7 +357,10 @@ class TickCursor:
     @property
     def remaining(self):
         """Physical transitions left before the next option decision."""
-        current = self.phase.interval
+        return self.remaining_for()
+
+    def remaining_for(self, component=None):
+        current = self.phase.interval_for(component)
         return current.deadline - self.tick if current and current.end is None else 0
 
     def can_renew(self, clock, name=None):
@@ -270,7 +374,7 @@ class TickCursor:
 
     def advance(self, elapsed=1):
         elapsed = count(elapsed, "elapsed")
-        if elapsed and self.phase.interval is not None:
+        if elapsed and (self.phase.interval is not None or self.phase.intervals):
             raise ValueError("an applied option requires stage()")
         return replace(self, tick=self.tick + elapsed, episode_tick=self.episode_tick + elapsed)
 
@@ -296,7 +400,7 @@ class TickCursor:
                 raise ValueError("conflicting simultaneous writes")
             batch[item.id.source] = item
         history = {r.id.source: r for r in self.receipts}
-        command = _digest(asdict(execution) if execution else None)
+        command = _digest(execution.document() if execution else None)
         writes, fresh, repeats = {}, [], []
         for source in clock.sources:
             item = batch.pop(source.name, None)
@@ -331,7 +435,7 @@ class TickCursor:
             history[source.name] = receipt
             fresh.append(item)
             if source.port:
-                binary = source.kind == "stop" or (clock.gate and clock.gate.observed == source.name)
+                binary = source.kind == "stop" or source.name in clock.checks
                 writes[source.port] = int(item.value) if binary and type(item.value) is bool else item.value
         if batch:
             raise ValueError(f"undeclared event sources {sorted(batch)}")
@@ -350,18 +454,91 @@ class TickCursor:
         identity = clock.identity
         if self.clock_id not in (None, identity):
             raise ValueError("cursor belongs to a different clock")
-        data = dict(version=1, clock=identity, **asdict(self))
-        if not self.carries:
-            del data["carries"]
-        if self.phase == PhaseState():
+        phase = asdict(self.phase)
+        data = dict(version=1, clock=identity, tick=self.tick, episode_tick=self.episode_tick,
+                    episode=self.episode, receipts=tuple(map(asdict, self.receipts)),
+                    execution=self.execution.document() if self.execution else None,
+                    clock_id=self.clock_id, phase=phase)
+        if self.carries:
+            data["carries"] = self.carries
+        if clock.keyed or (self.execution and self.execution.options):
+            data["version"] = 3
+            interval = phase.pop("interval")
+            if interval is not None:
+                phase["intervals"] = ((clock.gates[0][0], interval),)
+        elif self.phase == PhaseState():
             del data["phase"]
         else:
             data["version"] = 2
+            del phase["preempted"], phase["intervals"]
             if self.phase.interval is None:
-                del data["phase"]["interval"]
+                del phase["interval"]
             elif not clock.gate or not clock.gate.observed:
-                del data["phase"]["interval"]["checks"]
+                del phase["interval"]["checks"]
         return dict(data, sha256=_digest(data))
+
+    @staticmethod
+    def _restore_phase(clock, data, version):
+        if version == 1:
+            return PhaseState()
+        carry = dict(data.pop("phase"))
+        fields = {"buffered", "commands", "deferred", "interrupted"}
+        if version == 3:
+            fields.add("preempted")
+            intervals = tuple((_name(n), ActionInterval(**record)) for n, record in carry.pop("intervals"))
+            if tuple(sorted(dict(intervals))) != tuple(k for k, _ in intervals):
+                raise ValueError("invalid or duplicate gate intervals")
+            interval = None
+            if intervals and not clock.keyed:
+                if len(intervals) != 1 or not clock.gates or intervals[0][0] != clock.gates[0][0]:
+                    raise ValueError("unknown gate interval")
+                interval, intervals = intervals[0][1], ()
+        else:
+            record = carry.pop("interval", None)
+            interval = ActionInterval(**record) if record is not None else None
+            intervals = ()
+        if set(carry) != fields:
+            raise ValueError("invalid phase fields")
+        phase = PhaseState(interval=interval, intervals=intervals,
+                           **{name: _value(value) for name, value in carry.items()})
+        phase.validate(clock.components)
+        return phase
+
+    def _check_intervals(self, clock):
+        actions = self.execution.resolve(clock) if self.execution else {}
+        previous = {r.id.source: r for r in self.receipts}
+        intervals = dict(self.phase.intervals)
+        if self.phase.interval:
+            if not clock.gates or clock.keyed:
+                raise ValueError("inconsistent applied interval")
+            intervals[clock.gates[0][0]] = self.phase.interval
+        gates = dict(clock.gates) if self.episode_tick else {}
+        if intervals.keys() != gates.keys():
+            raise ValueError("missing or unexpected applied interval")
+        cuts = set(self.phase.preempted)
+        if any(c.under in cuts and c.name not in cuts for c in clock.components):
+            raise ValueError("incomplete subtree preemption")
+        for name, gate in gates.items():
+            interval = intervals[name]
+            if (name not in actions
+                    or (name in cuts and interval.end is None)
+                    or (clock.keyed and interval.disposition == "interrupted" and name not in cuts)
+                    or not self.tick - self.episode_tick <= interval.start < self.tick
+                    or gate.begin(actions[name], interval.start)
+                    != replace(interval, end=None, disposition=None, checks=0)
+                    or interval.checks > self.tick - interval.start
+                    or (interval.checks and not gate.observed)
+                    or (interval.deadline <= self.tick if interval.end is None else interval.end != self.tick)):
+                raise ValueError("inconsistent applied interval")
+            if gate.observed:
+                last = previous.get(gate.observed)
+                checked = last is not None and last.capture > interval.start
+                success = checked and last.payload in (_digest(True), _digest(1))
+                if (success != (interval.disposition == "completed")
+                        or (success and last.capture != self.tick)
+                        or (checked and last.payload != _digest(None) and not interval.checks)
+                        or (interval.checks and (not checked or interval.checks > last.capture - interval.start))):
+                    raise ValueError("inconsistent observed ending")
 
     @classmethod
     def restore(cls, clock, checkpoint):
@@ -370,17 +547,10 @@ class TickCursor:
             data = dict(checkpoint)
             checksum = data.pop("sha256")
             if (_digest(data) != checksum or data.pop("clock") != clock.identity
-                    or type(data["version"]) is not int or data["version"] not in (1, 2)):
+                    or type(data["version"]) is not int or data["version"] not in (1, 2, 3)):
                 raise ValueError("clock checkpoint identity or digest mismatch")
-            phase = PhaseState()
-            if data.pop("version") == 2:
-                carry = dict(data.pop("phase"))
-                interval = carry.pop("interval", None)
-                if set(carry) != set(PhaseState.__annotations__) - {"interval"}:
-                    raise ValueError("invalid phase fields")
-                phase = PhaseState(interval=ActionInterval(**interval) if interval is not None else None,
-                                   **{name: _value(value) for name, value in carry.items()})
-                phase.validate(clock.components)
+            version = data.pop("version")
+            phase = cls._restore_phase(clock, data, version)
             carries = _value(data.pop("carries", ()))
             if set(data) != {"tick", "episode_tick", "episode", "execution", "receipts", "clock_id"}:
                 raise ValueError("invalid clock checkpoint fields")
@@ -408,27 +578,10 @@ class TickCursor:
             execution = data.pop("execution")
             cursor = cls(**data, phase=phase, receipts=tuple(receipts), carries=carries,
                          execution=Execution(**execution) if execution is not None else None)
-            interval = phase.interval
-            if interval:
-                if (not clock.gate or not cursor.execution
-                        or not cursor.tick - cursor.episode_tick <= interval.start < cursor.tick
-                        or clock.gate.begin(cursor.execution.applied, interval.start)
-                        != replace(interval, end=None, disposition=None, checks=0)
-                        or interval.checks > cursor.tick - interval.start
-                        or (interval.checks and not clock.gate.observed)
-                        or (cursor.remaining <= 0 if interval.end is None else interval.end != cursor.tick)):
-                    raise ValueError("inconsistent applied interval")
-                if clock.gate.observed:
-                    last = next((r for r in receipts if r.id.source == clock.gate.observed), None)
-                    checked = last is not None and last.capture > interval.start
-                    success = checked and last.payload in (_digest(True), _digest(1))
-                    if (success != (interval.disposition == "completed")
-                            or (success and last.capture != cursor.tick)
-                            or (checked and last.payload != _digest(None) and not interval.checks)
-                            or (interval.checks and (not checked or interval.checks > last.capture - interval.start))):
-                        raise ValueError("inconsistent observed ending")
-            elif clock.gate and cursor.episode_tick:
-                raise ValueError("missing applied interval")
+            cursor._check_intervals(clock)
+            if (clock.keyed or version == 3 or (cursor.execution and cursor.execution.options)) and (
+                    cursor.checkpoint(clock)["sha256"] != checksum):
+                raise ValueError("inconsistent clock checkpoint version or fields")
             return cursor
         except (KeyError, TypeError, AttributeError) as exc:
             raise ValueError("invalid clock checkpoint") from exc

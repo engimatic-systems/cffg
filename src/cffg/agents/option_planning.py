@@ -28,7 +28,7 @@ class OptionTable:
         }
 
     def active(self, cursor):
-        interval = cursor.phase.interval
+        interval = cursor.phase.interval_for()
         return interval.action if interval is not None and interval.end is None else None
 
     def fallback(self, cursor, initial):

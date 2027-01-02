@@ -152,6 +152,7 @@ EPIC_FILES = {
         "test_structure_search.py",
         "test_public_api.py",
         "test_runtime_status.py", "test_clock.py", "test_component_schedules.py", "test_action_intervals.py",
+        "test_nested_clocks.py",
         "test_multirate_replay.py",
         "test_observed_endings.py", "test_ending_credit.py", "test_time_exit.py",
         "test_component_topology.py", "test_connected_decisions.py", "test_edit_replay.py",

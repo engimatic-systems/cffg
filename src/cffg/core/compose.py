@@ -141,8 +141,12 @@ def _check_union(a: Template, b: Template) -> bool:
 def merge(a: Template, b: Template, name: str) -> Template:
     """Disjoint union; caller is responsible for prior scoping."""
     overlap = _check_union(a, b)
+    clock = a.clock or b.clock
     if a.clock is not None and b.clock is not None:
-        raise ComposeError("declare one joint clock on the complete model")
+        try:
+            clock = a.clock.merged(b.clock)
+        except ValueError as exc:
+            raise ComposeError(f"cannot merge clocks: {exc}") from exc
     if a.agent is not None and b.agent is not None:
         raise ComposeError(
             "cannot merge two AgentSpec declarations; compose one complete "
@@ -158,7 +162,7 @@ def merge(a: Template, b: Template, name: str) -> Template:
         plates={**a.plates, **b.plates},
         learnables={**a.learnables, **b.learnables},
         agent=a.agent if a.agent is not None else b.agent,
-        clock=a.clock or b.clock,
+        clock=clock,
         carries={**a.carries, **b.carries},
     )
     if out.plates:
@@ -177,6 +181,12 @@ def rebind_variable(t: Template, old: str, new: str) -> None:
     def rebind(b):
         return dataclasses.replace(b, posterior=new) if b.posterior == old else b
 
+    if t.clock and any(old in c.outputs or c.command == old for c in t.clock.components):
+        t.clock = dataclasses.replace(t.clock, components=tuple(
+            dataclasses.replace(c, outputs=tuple({new if e == old else e for e in c.outputs}),
+                                command=new if c.command == old else c.command)
+            for c in t.clock.components
+        ))
     if t.carries:
         t.carries = {k: rebind(b) for k, b in t.carries.items()}
     if t.agent is not None:

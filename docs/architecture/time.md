@@ -3,7 +3,7 @@
 When a ticket says “step”, ask **what advanced and by how much**.
 Look up a call or a ticket in these tables. Sections 1 and 2 describe
 current code. Section 3 maps the [roadmap](../ROADMAP.md) to those calls.
-A caller can couple two clocks. Equal counts on one run do not establish an identity.
+A caller can couple clocks at any depth. Equal counts on one run do not establish an identity.
 
 ## 1. Calls and counters
 
@@ -28,7 +28,7 @@ publishes state and cursor together, followed by the next decision opportunity.
 | Exact retry | Return the committed boundary without another solve. |
 | Declared `copy_of` | Match the retained origin ID, capture time and value. No second likelihood. |
 | Independent observation | Bind another port even when the readings agree. |
-| Stop | A port makes it evidence. No port means exogenous control only. |
+| Stop | A port makes it evidence. A portless stop supplies exogenous control only. Empty `targets=()` interrupts globally, named targets interrupt their subtrees. |
 | Stale first reading | Reject pending historical replay. Expired IDs, changed duplicates and invalid times also fail before binding. |
 
 Keep one high-water receipt per source. A newer sequence evicts the old one.
@@ -78,7 +78,7 @@ The caller owns this immutable triple and must supply its latest version.
 | Digest field | Interpretation |
 |---|---|
 | Revision and cutoff | Compare both even at the same tick. Selection, cancellation and progress can change a revision. New observations and locked feedback change the cutoff. Old archives without receipts have unknown prior evidence. |
-| Beliefs and execution | Engine exposes declared categorical outputs and commands, falling back to categorical ports. An unavailable marginal is null. Rolling windows expose their carried beliefs, actual option and primitive. Ties list exact maximizers. |
+| Beliefs and execution | Engine exposes declared categorical outputs and commands, falling back to categorical ports. An unavailable marginal is null. Rolling windows expose their carried beliefs, actual option and primitive. Ties list exact maximizers. Version 2 adds keyed options, intervals and preempted components. |
 | Evidence | One converged graph or committed filter score with signed owners where available. The mask describes the latest readings. Counts cover the scored window, including its period prefix when known. Compare like masks, counts, objective, scope and bounds. Missing input alone says nothing about surprise. |
 | Status | The latest attempt can fail while the previous committed filter evidence remains. Only an explicit witness establishes impossibility. Lost support, exhaustion and divergence carry no new evidence. A planning score stays separate. |
 
@@ -105,7 +105,7 @@ assert list(gate.forecast(["brief"], 3, cursor=delivery.cursor)) == [1, 1, 0]
 ```
 
 On every physical transition pass the applied option and actual primitive.
-`phases.ending` reports a closure once. `cursor.phase.interval` preserves
+With a legacy gate, `phases.ending` reports a closure once. `cursor.phase.interval` preserves
 the elapsed interval, disposition and number of checks across restart.
 `forecast` expands planned deadlines assuming no early exit and never
 commits the proposed actions.
@@ -139,6 +139,34 @@ An ending can drive a source-free component. On a scheduled two-rate pair,
 setting the slow component's `infer="ending"` advances its parent exactly
 once on each closure. Keep `infer=Rate(thickness)` for a parent independent
 of option renewal. The actual primitive can differ from the continuing option.
+
+### Nested clocks
+
+`Component.under` declares an acyclic parent forest. `compose.merge` joins scoped clocks with at most one physical `action_port`. Use `GLUE` ports for links between levels and keep clock `DATA` ports external.
+
+```python
+from cffg.core import ClockSpec, Component, EndingOf, EventSource, Execution, TerminationGate, TickCursor
+
+outer = Component("outer", gate=TerminationGate((("long", 9),)), infer=EndingOf("inner"))
+inner = Component("inner", gate=TerminationGate((("short", 3),)), under="outer")
+cut = EventSource("cut", kind="stop", targets=("inner",))
+clock = ClockSpec((cut,), "motor", (outer, inner))
+action = Execution(primitive=1, options={"outer": "long", "inner": "short"})
+step = TickCursor().stage(clock, execution=action)
+assert step.cursor.remaining_for("outer") == 8 and step.cursor.remaining_for("inner") == 2
+```
+
+| At the boundary | Effect |
+|---|---|
+| Stage | Validate all applied options and readings once. Each elapsed transition consumes one physical primitive. |
+| Preempt | Stops, expiring or completing gates, and scheduled renewals mark descendants before settlement. |
+| Settle | Close from leaves to roots. Observed completion beats interruption, which beats expiry. `dict(step.phases.endings)` contains fresh closures only. |
+| Listen | A source-free `infer=EndingOf("inner")` wakes when that gate closes. No parent completion follows implicitly. Use a separate periodic sensor component for incoming readings. |
+| Renew | Read commands from one frozen solve in parent-first order. Only a successful tick publishes the new state, learning and `dict(step.cursor.phase.intervals)`. |
+
+Nesting, multiple gates, targeted stops and named listeners use clock v4, cursor v3 and boundary v2. Keyed executions also select cursor v3 and boundary v2 on an older declaration. Scalar executions on older declarations preserve clock v1–v3 and cursor v1–v2 bytes.
+
+### Gaussian planning options
 
 A `GaussianPlanSpec.options` table binds the active name to a plan DATA row.
 At renewal the agent evaluates all names at the same boundary and stores the
@@ -212,6 +240,8 @@ horizon and how the final interval is cut.
 | Component period | `cap-ttwq`, `cap-a2pw` | Spacing of scheduled work in base ticks. State the offset separately. Solver iterations do not consume this interval. |
 | Decision ordinal | `cap-toqt` | Index of an opportunity to choose. Multiple such opportunities may share world time. |
 | Command renewal | `cap-ttwq` | Opportunity to replace a command. A held command still permits readings and interrupts. |
+| Nested gate | `cff-i60c` | A held action whose ancestors can interrupt its subtree. |
+| Subtree stop | `cff-i60c` | Cancel a named component and its descendants without cancelling its siblings or ancestors. |
 | Contextual schedule | `cwp-xbdp` | An accepted result changes when a specified component phase is next due. The current solve keeps its schedule. |
 | Command duration | [`TerminationGate`](../derivations/D26-action-intervals.md) · `cap-t93p` | Positive number `d` of transitions for an applied hold on `[t,t+d)`. Renewal is due at `t+d` unless interrupted. |
 | Observed stop | `TerminationGate.observed`, `EventSource.kind` | A completion check or an interruption. Distinguish a new DATA sample, an intervention and a copied flag. |
@@ -226,6 +256,7 @@ horizon and how the final interval is cut.
 | Ticket wording | Start with this code | Difference to preserve |
 |---|---|---|
 | Logical tick · `cap-toqt` | `TickCursor.tick`, `Engine.run_tick`, `RollingAgent.tick` | Proposal stamps name the left boundary. A committed transition advances the cursor once. |
+| Nested clocks · `cff-i60c`, `cff-xwu0` | `Engine.run_tick`, `Component.under`, `Execution.options` | The engine settles the forest. Recursive rolling planning follows in `cff-xwu0`. |
 | Clock phase · `cap-ttwq` | `Rate.due`, `TickResult.phases`, `period_complete` | Sensing, inference, learning and renewal are independent. `ScheduleProgram` orders messages within solves. |
 | Held action · `cap-t93p`, `cff-7i74` | `RollingAgent.observe` | A held command can span several feedback commits. A goal's `enter_and_hold` concerns satisfaction. |
 | Decision horizon · `cap-t93p` | `build_rollout(steps=…, past=…)`, `ContingentSearch.depth` | Convert path lengths to elapsed units before comparing durations. |

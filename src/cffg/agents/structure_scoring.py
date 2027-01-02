@@ -315,7 +315,7 @@ def _measurements(candidate, template, clock):
         if action is not None and action != clock.action_port:
             raise ValueError("applied control differs from the agent binding")
     for s in clock.sources:
-        if s.port and (s.kind == "stop" or (clock.gate and clock.gate.observed == s.name)):
+        if s.port and (s.kind == "stop" or s.name in clock.checks):
             if template.variables[template.ports[s.port].variable].domain_key != ("discrete", 2):
                 raise ValueError("a stop requires binary support")
     signature = {}
@@ -419,7 +419,8 @@ class _Branch:
                 )
             elif delivery.phases.observed:
                 owners = self.engine._observation_sources
-                seen = {f for s in clock.sources if s.name in delivery.phases.observed for f in owners[s.port]}
+                observed = set(delivery.phases.observed)
+                seen = {f for s in clock.sources if s.name in observed for f in owners[s.port]}
                 sensors = {f for s in clock.sources if s.port for f in owners[s.port]}
                 excluded = sensors - seen | ticks.unobserved(self.engine, clock, delivery.phases)
                 learner = learner.copy()
@@ -560,7 +561,7 @@ def compare_predictions(candidates: Sequence[Candidate], steps, *, clock: ClockS
         if not delivery.elapsed and any(s.port for s in ordered):
             raise ValueError("submit co-firing likelihoods together at their physical boundary")
         history = _digest((next(iter(active.values())).history, [asdict(e) for e in delivery.events],
-                           asdict(delivery.cursor.execution) if delivery.cursor.execution else None,
+                           delivery.cursor.execution.document() if delivery.cursor.execution else None,
                            delivery.elapsed))
         terms = {i: [] for i in active}
         retained = next(iter(active.values())).retained
