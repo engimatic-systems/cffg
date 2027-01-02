@@ -25,8 +25,8 @@ def _trace(mean, xp):
     )
 
 
-def _classify(values):
-    """Identify bitwise zeros and positive finite normals, even with float32 FTZ."""
+def _classify(values, *, allow_subnormal=False):
+    """Identify true zeros and positive finite inputs even on flush-to-zero devices."""
     dtype = np.dtype(values.dtype)
     uint = np.uint32 if dtype == np.float32 else np.uint64
     bits = values.view(uint)
@@ -35,14 +35,21 @@ def _classify(values):
     maximum = np.asarray(np.finfo(dtype).max, dtype=dtype).view(uint)
     # Use unsigned comparisons for both classes. Mixing a floating comparison
     # with the zero-bit test lets CPU lowering fold it back to a flushed test.
-    return (bits & magnitude) == 0, (bits >= minimum) & (bits <= maximum)
+    positive = (bits >= minimum) | ((bits > 0) & allow_subnormal)
+    return (bits & magnitude) == 0, positive & (bits <= maximum)
 
 
 def _project(prior, carry, counts, allowed, h, xp, functions):
     tiny = xp.finfo(carry.dtype).tiny
     branches = xp.stack((carry, prior), axis=-2)
     zero, normal = _classify(branches)
-    empty, positive = _classify(counts)
+    # A positive subnormal statistic may flush on device. Permit it only
+    # where even the largest such count changes either concentration by
+    # less than eps / outcomes. The same ratio bounds the 1/alpha term
+    # in the column log evidence derivative. Keep exact support below.
+    info = xp.finfo(counts.dtype)
+    resolved = xp.minimum(prior, carry) >= counts.shape[-1] * (info.tiny / info.eps)
+    empty, positive = _classify(counts, allow_subnormal=resolved)
     zero_hazard, positive_hazard = _classify(h)
     valid = (
         xp.any(allowed, axis=-1)

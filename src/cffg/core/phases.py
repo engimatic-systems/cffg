@@ -233,6 +233,8 @@ class Component:
     after: tuple[str, ...] = ()
     gate: TerminationGate | None = None
     under: str | None = None
+    option_port: str | None = None
+    start_port: str | None = None
 
     def __post_init__(self):
         identifier(self.name)
@@ -250,6 +252,11 @@ class Component:
             raise ValueError("invalid renewal or learning rate")
         if self.gate is not None and (not isinstance(self.gate, TerminationGate) or self.renew):
             raise ValueError("a termination gate owns its renewal schedule")
+        for port in (self.option_port, self.start_port):
+            if port is not None:
+                identifier(port)
+                if self.gate is None:
+                    raise ValueError("an applied option or start port needs a termination gate")
         if self.command is not None:
             identifier(self.command)
             if self.renew is None and self.gate is None:
@@ -277,14 +284,17 @@ class Component:
         infer = EndingOf(scope(self.infer.child)) if isinstance(self.infer, EndingOf) else self.infer
         return replace(self, name=scope(self.name), sources=tuple(map(scope, self.sources)),
                        after=tuple(map(scope, self.after)), under=scope(self.under) if self.under else None,
+                       option_port=scope(self.option_port) if self.option_port else None,
+                       start_port=scope(self.start_port) if self.start_port else None,
                        gate=gate, infer=infer, outputs=tuple(map(scope, self.outputs)),
                        command=scope(self.command) if self.command else None,
                        parameters=tuple(map(scope, self.parameters)))
 
     def document(self):
         fields = asdict(self)
-        if self.under is None:
-            del fields["under"]
+        for name in ("under", "option_port", "start_port"):
+            if getattr(self, name) is None:
+                del fields[name]
         if self.gate is None:
             del fields["gate"]
         else:
@@ -465,6 +475,13 @@ def schedule(clock, previous, tick, elapsed, fresh, writes, execution):
             sense.append(c.name)
         if solving:
             infer.append(c.name)
+        if c.gate and elapsed:
+            # These inputs are known on the left, before any current report.
+            # Even an interrupted interval owns the transition it just took.
+            if c.option_port:
+                writes[c.option_port] = c.gate.index(intervals[c.name].action)
+            if c.start_port:
+                writes[c.start_port] = int(intervals[c.name].start == tick - 1)
         if c.gate and c.command and c.name not in renewing:
             interval = intervals.get(c.name)
             if interval and interval.end is None:

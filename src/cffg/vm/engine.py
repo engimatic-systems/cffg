@@ -469,19 +469,21 @@ class Engine:
         return boundary(self, state, cursor, learner=learner)
 
     def run_tick(self, state, cursor: TickCursor, n_iters: int, *, events=(), execution=None,
-                 elapsed=1, learner=None, tol=1e-6, expected=None, **options) -> TickResult:
+                 elapsed=1, learner=None, tol=1e-6, expected=None, carry_budget=None, **options) -> TickResult:
         """Publish one simultaneous solve, cursor and optional learner atomically.
 
         Retain the returned state, cursor and learner together. Command readouts
         renew on the right boundary. Failed attempts return the original boundary
         alongside their diagnostic RunResult. Retries spend no solver budget.
+        A carry_budget requests exact conditioning for categorical JOINT
+        carry only. The ordinary solve still owns its ledger and commands.
         """
         if expected is not None:
             from cffg.vm.boundary import check
 
             check(expected, self.boundary(state, cursor, learner=learner))
         return ticks.run_tick(self, state, cursor, n_iters, events, execution, elapsed, learner,
-                              dict(tol=tol, **options))
+                              dict(tol=tol, **options), carry_budget=carry_budget)
 
     def _scheduled(self, schedule):
         if schedule is not None and schedule != self._schedule_selection:

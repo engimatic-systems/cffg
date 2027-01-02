@@ -248,3 +248,27 @@ performance for a new family, a different batch width or an unbounded graph.
 | Observed hub or override | `Engine.plan(...).solver_dispatch.reason` reports the bound schedule. The hard-port set keys the local 16-entry cache, including negative decisions. Labels can share a plan. Schedule overrides use a separate engine over the same arena. | `test_bound_masks_and_schedule_overrides_have_distinct_lifetimes` |
 | Changed outer support | Coordinate programs depend on exact positions and dtype. Same-size charts can share derivative functions with fresh tables. `solver_compilations` counts local plan misses, not XLA builds. | `test_outer_kernel_cache_keys_exact_support_and_dtype`, `test_benign_candidate_path_keeps_the_full_root_certificate` |
 | Restore | Reconstruct from declarations and arrays. A path-based bundle load validates by compiling before spawn. No executable is read from the archive. Unsupported schema-1 bundles remain refused. | `test_bundle.py`, `test_bundle_learning.py`, `test_agent_mu3.py` |
+
+## 8. Nested controls
+
+[Three and four independent templates](../../tests/test_recursive_clocks.py) form a chain with one binary option per level and periods 9/3/1 or 27/9/3/1. Each first application activates a sparse transition. Every tick uses a fresh leaf reading, a shared graph solve and a control-matched prediction for credit. The test compares per-level credit with the number of starts over 90 physical ticks.
+
+Median of three new Python processes per depth, alternating run order, CPU float64, `JAX_ENABLE_COMPILATION_CACHE=false`. JAX was synchronized after the first and final tick. First tick includes initialization, cold lowering, compilation, execution and host work. The warm column averages the following 89 ticks within each run.
+
+| Levels | Construction | First tick | Warm tick | Largest clique | Peak table |
+|---|---:|---:|---:|---:|---:|
+| 3 | 27.86 ms | 565.48 ms | 4.56 ms | 3 binary variables | 8 cells |
+| 4 | 28.19 ms | 719.67 ms | 4.65 ms | 3 binary variables | 8 cells |
+
+These two shapes keep separator width fixed. Larger coupling width or more observations per level can change both costs. To reproduce one sample per depth from the repository root, run
+
+```sh
+for depth in 3 4; do
+    JAX_ENABLE_COMPILATION_CACHE=false JAX_ENABLE_X64=true PYTHONPATH=tests uv run python - "$depth" <<'PY'
+import sys
+import jax
+from test_recursive_clocks import measure
+print(jax.default_backend(), measure(int(sys.argv[1]), 90))
+PY
+done
+```

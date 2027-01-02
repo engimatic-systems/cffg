@@ -58,7 +58,10 @@ and managed at runtime by `cffg.vm.learn.Learnables` (`tests/test_learnables.py`
    windows. `kernels/changing_learning.py` decays counts toward the immutable reset prior once per
    physical update (including unobserved columns), `kernels/transition_change.py` projects mean and
    total-variance columns on host and JAX, and planning GFE-TM slices read zero-count
-   forecast concentrations. Checkpoints bind the hazard and reset-prior digest.
+   forecast concentrations. A positive subnormal count is allowed on support when even the
+   largest subnormal changes each branch concentration by less than one machine epsilon
+   divided by the outcome count, in relative terms. A device can flush it within that budget.
+   A negative or excluded count still fails. Checkpoints bind the hazard and reset-prior digest.
 5. **Atomic cadence & persistence (`Learnables`, `kernels/learning_schema.py`)**: `accumulate` adds
    a distinct trial to current posteriors; `replace` recomputes from immutable priors;
    `write` installs point rollovers atomically (`hyperparameter_snapshot()` provides

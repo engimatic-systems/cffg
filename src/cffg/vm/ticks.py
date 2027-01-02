@@ -10,8 +10,8 @@ import json
 import numpy as np
 
 from cffg.core.clock import ClockSpec
-from cffg.vm.carry import install_boundary, stage_boundary
-from cffg.vm.runtime_types import RunStatus, TickResult, _replace
+from cffg.vm.carry import condition_boundary, install_boundary, stage_boundary
+from cffg.vm.runtime_types import FailureDiagnostic, RunResult, RunStatus, TickResult, _replace
 
 
 def factor_components(endpoints):
@@ -125,11 +125,13 @@ def resume_learning(learner, cursor):
     return candidate
 
 
-def stage_learning(learner, engine, result, cursor, phases, *, only, exclude_sources):
+def stage_learning(learner, engine, result, cursor, phases, *, only, exclude_sources,
+                   forecast=None, transitions=()):
     """Accumulate once at inference, publish selected owners at their own boundaries."""
     candidate = resume_learning(learner, cursor)
     if result is not None and (only is None or only):
-        candidate.accumulate(engine, result, only=only, exclude_sources=exclude_sources)
+        candidate.accumulate(engine, result, only=only, exclude_sources=exclude_sources,
+                             forecast=forecast, transition_sources=transitions)
     return publish_learning(learner, candidate, engine.arena.clock, cursor, phases)
 
 
@@ -149,18 +151,41 @@ def publish_learning(learner, candidate, clock, cursor, phases):
     return candidate, replace(cursor, phase=phase)
 
 
-def _excluded(engine, clock, delivery):
+def learning_sources(engine, clock, delivery):
+    """Exclude predictions. Separately identify categorical destinations to test."""
     sources = engine._observation_sources
-    eligible = {s for p in engine.arena.learn_plans for s in p.sources}
-    sensors = set().union(*(f for port, f in sources.items() if port != clock.action_port))
+    plans = {p.name: p for p in engine.arena.learn_plans}
+    eligible = {s for p in plans.values() for s in p.sources}
     observed = set(delivery.phases.observed)
-    seen = set().union(*(sources[s.port] for s in clock.sources if s.name in observed))
-    if not delivery.elapsed or delivery.cursor.execution is None:
-        return eligible - seen
-    return sensors - seen | unobserved(engine, clock, delivery.phases, controlled=True)
+    seen = {f for s in clock.sources if s.name in observed for f in sources[s.port]}
+    if not delivery.elapsed:
+        return eligible - seen, set()
+    controls = set(clock.control_ports)
+    sensors = {f for port, owners in sources.items() if port not in controls for f in owners}
+    if not clock.keyed:
+        # A legacy applied command also evidences its connected control model.
+        if delivery.cursor.execution is None:
+            return eligible - seen, set()
+        return sensors - seen | unobserved(engine, clock, delivery.phases, controlled=True), set()
+
+    excluded = sensors - seen | unobserved(engine, clock, delivery.phases)
+    infer = set(delivery.phases.infer)
+    transitions = set()
+    for component in clock.components:
+        # A start-bound owner moves on the first transition of its new
+        # interval. An ending listener moves only on its named closure.
+        active = (delivery.writes[component.start_port] if component.start_port
+                  else component.name in infer)
+        for name in component.parameters:
+            plan = plans[name]
+            if not active:
+                excluded.update(plan.sources)
+            elif plan.family == "dirichlet" and plan.ftype in ("transition_mixture", "matrix_cat"):
+                transitions.update(plan.sources)
+    return excluded, transitions - excluded - sensors
 
 
-def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner, options):
+def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner, options, *, carry_budget=None):
     """One staged delivery. Co-firing components share a single signed graph ledger."""
     if elapsed not in (0, 1):
         raise ValueError("bind each transition separately")
@@ -171,17 +196,21 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
     if delivery.retry:
         return TickResult(state, cursor, (), None, learner=learner)
     next_cursor, phases = delivery.cursor, delivery.phases
-    result, outputs = None, {}
+    result, outputs, excluded = None, {}, set()
+    prediction, audit, separator = None, set(), None
     if next_cursor.phase.buffered:
         pending = dict(next_cursor.phase.buffered)
         check = {s.port: pending[s.name] for s in clock.sources if s.name in pending}
         engine.bind_data(state, check)  # Reject invalid samples before consuming their identities.
-    solve = not clock.components or phases.infer or phases.renew or clock.action_port
-    if not elapsed and not delivery.writes:
+    solve = not clock.components or phases.infer or phases.renew or clock.control_ports
+    renewal_only = not elapsed and not delivery.writes
+    if renewal_only:
         solve = bool(phases.infer or phases.renew)
     if solve:
         candidate = state
-        if learner is not None:
+        # A stop with no model input can change which commands are read.
+        # Reinstalling published counts would refit the same observation.
+        if learner is not None and not renewal_only:
             missing = (port for port, value in delivery.writes.items() if value is None)
             params = learner.write(engine, state.params, only=clock.parameters, missing_ports=missing)
             candidate = _replace(state, params=params)
@@ -190,13 +219,30 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
             candidate = _replace(candidate, params=params)
         if delivery.writes:
             candidate = engine.bind_data(candidate, delivery.writes)
+        rollover = not renewal_only and bool(elapsed or delivery.events)
+        if carry_budget is not None and rollover:
+            separator = condition_boundary(engine, candidate, carry_budget)
+            if separator.status is not RunStatus.CONVERGED:
+                failure = FailureDiagnostic(separator.status.value, None, "carry", 0)
+                refusal = RunResult(state, separator.status, 0, (), (), float("inf"), failure=failure)
+                return TickResult(state, cursor, (), refusal, learner=learner, separator=separator)
         result = engine.run(candidate, n_iters, **options)
         if result.status is not RunStatus.CONVERGED:
             return TickResult(state, cursor, (), result, learner=learner)
+        if learner is not None:
+            excluded, audit = learning_sources(engine, clock, delivery)
+            if audit:
+                # One shared, uncommitted prediction for every due owner.
+                observed = set(phases.observed)
+                withheld = {s.port: None for s in clock.sources if s.name in observed}
+                prediction = engine.run(engine.bind_data(candidate, withheld), n_iters, **options)
+                if prediction.status is not RunStatus.CONVERGED:
+                    return TickResult(state, cursor, (), prediction, learner=learner)
         # Same-slice evidence can revise a pending boundary without applying
         # the transition a second time. Pure renewals leave it untouched.
-        if engine.arena.carries and (elapsed or delivery.events):
-            next_cursor = replace(next_cursor, carries=stage_boundary(engine, result.state))
+        if engine.arena.carries and rollover:
+            records = stage_boundary(engine, result.state, separator=separator)
+            next_cursor = replace(next_cursor, carries=records)
         state = result.state
         inferring = set(phases.infer)
         edges = {edge for c in clock.components if c.name in inferring for edge in c.outputs}
@@ -212,5 +258,6 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
     if learner is not None:
         learner, next_cursor = stage_learning(learner, engine, result, next_cursor, phases,
                                              only=clock.parameters,
-                                             exclude_sources=_excluded(engine, clock, delivery))
-    return TickResult(state, next_cursor, delivery.events, result, phases, outputs, learner)
+                                             exclude_sources=excluded, forecast=prediction,
+                                             transitions=audit)
+    return TickResult(state, next_cursor, delivery.events, result, phases, outputs, learner, separator)

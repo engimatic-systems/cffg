@@ -145,23 +145,35 @@ def _reading(row):
 def _data(engine, state):
     """Only the external segments are evidence. Exclude the applied command."""
     arena = engine.arena
-    action = arena.clock.action_port if arena.clock else None
+    controls = set(arena.clock.control_ports) if arena.clock else set()
     values = {}
     messages, clamped = np.asarray(state.messages), np.asarray(state.clamp_mask)
     for port, rows in engine._state_lifecycle.categorical_segments.items():
-        if port != action:
+        if port not in controls:
             start = rows.start
             row = messages[start:rows.stop]
             values[port] = None if clamped[start] or missing_category(row) else int(np.argmax(row))
     for port, rows in engine._state_lifecycle.gaussian_segments.items():
-        if port != action:
+        if port not in controls:
             i = arena.gauss_data[port][0]
             row = np.asarray(state.g_obs[rows.start:rows.stop])
             values[port] = _reading(row) if state.g_mask[i] else None
     for port, (i, _) in arena.ef_data.items():
-        if port != action:
+        if port not in controls:
             values[port] = _reading(state.ef_obs[i]) if state.ef_mask[i] else None
     return values
+
+
+def graph_evidence(engine, result, observed, *, data=None, details=True):
+    """Summarize only the accepted graph solve. Signed owners may be read lazily."""
+    if engine.arena.semiring != "sum":
+        return None
+    if data is None:
+        data = _data(engine, result.state)
+    mask = tuple((k, None if v == "unknown" else v is not None) for k, v in sorted(data.items()))
+    counts = tuple((k, None if present is None else int(present)) for k, present in mask)
+    return Evidence("graph", "gfe" if engine.has_gfe else "bfe", result.free_energies[-1],
+                    mask, counts, ledger(engine, result) if details else (), observed)
 
 
 def boundary(engine, state, cursor=None, *, learner=None):
@@ -195,12 +207,7 @@ def boundary(engine, state, cursor=None, *, learner=None):
     status, failure = outcome(result)
     evidence, ties = None, ()
     if result is not None and result.status is RunStatus.CONVERGED:
-        mask = tuple((k, None if v == "unknown" else v is not None) for k, v in sorted(data.items()))
-        counts = tuple((k, None if present is None else int(present)) for k, present in mask)
-        if arena.semiring == "sum":
-            evidence = Evidence("graph", "gfe" if engine.has_gfe else "bfe",
-                                result.free_energies[-1], mask, counts, ledger(engine, result),
-                                step.phases.observed)
+        evidence = graph_evidence(engine, result, step.phases.observed, data=data)
         if arena.clock:
             renewing = set(step.phases.renew)
             ties = tuple((c.command, tuple(map(int, np.flatnonzero(q == q.max()))))

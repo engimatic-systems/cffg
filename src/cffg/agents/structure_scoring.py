@@ -330,8 +330,8 @@ def _measurements(candidate, template, clock):
                                         or len(set(measure.labels)) != len(measure.labels)))):
             raise ValueError(f"invalid base measure or support for {port!r}")
         signature[port] = (variable.domain_key, measure)
-    if clock.action_port:
-        signature[clock.action_port] = template.variables[template.ports[clock.action_port].variable].domain_key
+    for port in clock.control_ports:
+        signature[port] = template.variables[template.ports[port].variable].domain_key
     return signature
 
 
@@ -401,7 +401,7 @@ class _Branch:
             updates[spec.transition] = {"offset": arrays[offset] + arrays[spec.control_matrix] @ control}
         return _replace(self.base, params=self._install(params, updates))
 
-    def commit(self, clock, delivery, result, adapt, terms, history, data):
+    def commit(self, clock, delivery, result, adapt, terms, history, data, predicted):
         state, cursor, learner = result.state, delivery.cursor, self.learner
         updates = {}
         for name, edge in self.bindings.items():
@@ -413,9 +413,11 @@ class _Branch:
         self._install(state.params, updates)
         if adapt and learner.plans:
             if clock.parameters:
+                excluded, audit = ticks.learning_sources(self.engine, clock, delivery)
                 learner, cursor = ticks.stage_learning(
                     learner, self.engine, result, cursor, delivery.phases,
-                    only=clock.parameters, exclude_sources=ticks._excluded(self.engine, clock, delivery),
+                    only=clock.parameters, exclude_sources=excluded,
+                    forecast=predicted if audit else None, transitions=audit,
                 )
             elif delivery.phases.observed:
                 owners = self.engine._observation_sources
@@ -427,7 +429,8 @@ class _Branch:
                 learner.accumulate(self.engine, result, exclude_sources=excluded)
         # Only scheduled inputs can survive a subsequent omitted write.
         if clock.components:
-            self.retained = {k: v for k, v in data.items() if k != clock.action_port and v is not None}
+            controls = set(clock.control_ports)
+            self.retained = {k: v for k, v in data.items() if k not in controls and v is not None}
         self.prior, self.cursor, self.learner = updates, cursor, learner
         self.history = history
         self.score.terms.extend(terms)
@@ -567,14 +570,15 @@ def compare_predictions(candidates: Sequence[Candidate], steps, *, clock: ClockS
         retained = next(iter(active.values())).retained
         bindings = {s.port: None if s.port in delivery.writes else retained.get(s.port)
                     for s in clock.sources if s.port}
-        if clock.action_port and delivery.elapsed:
-            bindings[clock.action_port] = delivery.cursor.execution.primitive
+        if delivery.elapsed:
+            bindings.update({p: delivery.writes[p] for p in clock.control_ports})
         if not delivery.elapsed:
             for i, branch in active.items():
                 branch.cursor, branch.history = deliveries[i].cursor, history
                 branch.score.terms.extend(LogScore(branch.cursor.tick, s.name, 0., True) for s in ordered)
             continue
         bases = {i: branch.start(deliveries[i]) for i, branch in active.items()}
+        predictions = {}
         for source in [*ordered, None]:
             if not active:
                 break
@@ -600,8 +604,11 @@ def compare_predictions(candidates: Sequence[Candidate], steps, *, clock: ClockS
                     continue
                 try:
                     if source is None:
-                        branch.commit(clock, deliveries[i], result, adapt, terms[i], history, bindings)
+                        branch.commit(clock, deliveries[i], result, adapt, terms[i], history,
+                                      bindings, predictions.get(i))
                     else:
+                        if adapt and clock.keyed and clock.parameters:
+                            predictions.setdefault(i, result)
                         nll = -log_predictive(branch.engine, result.state, source.port, value)
                         terms[i].append(LogScore(delivery.cursor.tick, source.name, nll))
                         if nll == math.inf:

@@ -68,6 +68,29 @@ def test_node_belief_of_leaf_matches_edge_marginal():
     )
 
 
+@pytest.mark.parametrize("mean_field", [False, True])
+def test_transition_credit_preserves_selector_support_and_conjugate_measure(mean_field):
+    from cffg import Learnables
+
+    t, arrays = build_rollout("credit", steps=1, past=1, d=D, A=A, c=np.full(MOBS, 1/MOBS),
+                              e=np.full(U, 1/U), Bs=BS, learn=("B",))
+    if mean_field:
+        t.constraints.append(ConstraintSpec(ConstraintKind.MEAN_FIELD, "tm1"))
+    engine = Engine.from_template(t, arrays=arrays)
+    learner = Learnables(engine, {"B": BS * 10})
+
+    def solve(action, reading=None):
+        state = engine.bind_data(engine.init_state(), {"act1": action, "obs1": reading})
+        return engine.run(state, 100, tol=1e-10)
+
+    actual = solve(0, 1)
+    with pytest.raises(ValueError, match="forecast support"):
+        learner.accumulate(engine, actual, forecast=solve(1), transition_sources=("tm1",))
+    learner.accumulate(engine, actual, forecast=solve(0), transition_sources=("tm1",))
+    joint = engine.node_beliefs(actual.require_converged())["tm1"]
+    np.testing.assert_allclose(learner.params["B"]["alpha"], BS * 10 + joint.transpose(2, 0, 1))
+
+
 def test_vmp_node_belief_is_outer_product_of_marginals():
     t, arrays = build_rollout(
         "mf", steps=1, past=1, d=D, A=A,

@@ -145,7 +145,7 @@ def checkpoint(agent):
     return dict(payload, digest=_digest(payload))
 
 
-def restore(agent, cursor, document):
+def restore(agent, cursor, document, *, graph=False):
     """Stage extensions before publishing any native checkpoint fields."""
     if document is None:
         return cursor, Receipt(history="legacy", complete=not cursor.tick)
@@ -179,16 +179,17 @@ def restore(agent, cursor, document):
         if fields["evidence"] is not None:
             data = {k: _value(v) for k, v in fields["evidence"].items()}
             evidence = Evidence(**data)
-            if (evidence.scope != ("period" if hasattr(agent, "_period") else "filter")
+            scope = "graph" if graph else "period" if hasattr(agent, "_period") else "filter"
+            if (evidence.scope != scope
                     or evidence.objective not in ("gfe", "bfe", "projected")
                     or (evidence.total is not None and type(evidence.total) not in (int, float))
                     or tuple(k for k, _ in evidence.mask) != tuple(sorted(agent._input_fields))
-                    or any(type(v) is not bool for _, v in evidence.mask)
+                    or any(type(v) is not bool and not (graph and v is None) for _, v in evidence.mask)
                     or tuple(k for k, _ in evidence.counts) != tuple(k for k, _ in evidence.mask)
-                    or any(not (evidence.scope == "period" and n is None)
-                           and (type(n) is not int or not 0 <= n <= cursor.tick)
+                    or any(not (evidence.scope in ("period", "graph") and n is None)
+                           and (type(n) is not int or not 0 <= n <= (1 if graph else cursor.tick))
                            for _, n in evidence.counts)
-                    or (evidence.scope == "filter"
+                    or (evidence.scope in ("filter", "graph")
                         and dict(evidence.counts) != dict(evidence.mask))
                     or any(type(v) is not float for _, _, v, _ in evidence.owners)
                     or any(type(v) is not float for _, _, _, _, v in evidence.credits)):

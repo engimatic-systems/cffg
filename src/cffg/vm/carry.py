@@ -2,7 +2,9 @@
 
 import numpy as np
 
+from cffg.compiler.compiled import NEG
 from cffg.core.clock import _value
+from cffg.core.ir import BoundaryFactorization
 from cffg.core.numeric import _validate_covariance
 from cffg.kernels.packing import _log_of
 from cffg.vm.params import with_log_priors
@@ -103,10 +105,35 @@ def with_beliefs(engine, params, bindings, beliefs, *, log_space=False):
     return with_log_priors(engine, params, discrete, moments=continuous)
 
 
-def stage_boundary(engine, state):
+def condition_boundary(engine, state, budget):
+    """A joint categorical edge stores the whole law over its named blocks."""
+    bindings = engine.arena.carries
+    if not bindings or any(b.factorization != BoundaryFactorization.JOINT
+                           or engine.arena.edges[b.posterior].dim for b in bindings):
+        raise ValueError("exact carry requires categorical JOINT bindings")
+    return engine.condition_discrete(state, budget=budget)
+
+
+def _exact_logs(logs, dtype):
+    zero = np.dtype(dtype).type(NEG)
+    # The wire reserves one bit pattern for structural impossibility.
+    # Keep a finite value that rounds to that pattern on the live support.
+    with np.errstate(over="raise", invalid="raise"):
+        values = np.asarray(logs, dtype=dtype)
+    values = np.where(values == zero, np.nextafter(zero, dtype.type(0)), values)
+    values = np.where(np.isneginf(logs), zero, values)
+    validate_log_prior(values, dtype, len(logs))
+    return values
+
+
+def stage_boundary(engine, state, *, separator=None):
     """Keep the solved parameters intact, including for subsequent ledger queries."""
     bindings = engine.arena.carries
-    values = posteriors(engine, state, bindings, log_space=True)
+    if separator is None:
+        values = posteriors(engine, state, bindings, log_space=True)
+    else:
+        values = {b.name: _exact_logs(separator.discrete_log_marginals[b.posterior],
+                                      state.messages.dtype) for b in bindings}
     return tuple((b.name, b.prior, b.posterior, values[b.name].dtype.str, _value(values[b.name]))
                  for b in bindings)
 

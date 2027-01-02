@@ -95,7 +95,8 @@ class ClockSpec:
         ):
             raise ValueError("invalid clock sources")
         names = {s.name: s for s in self.sources}
-        if len(names) != len(self.sources) or len(set(self.ports)) != len(self.ports):
+        inputs = self._sensor_ports
+        if len(names) != len(self.sources) or len(set(inputs)) != len(inputs):
             raise ValueError("conflicting source names or simultaneous DATA writers")
         pending = {}
         for s in self.sources:
@@ -117,6 +118,8 @@ class ClockSpec:
         else:
             order = self.components
         object.__setattr__(self, "lineage", order)
+        if len(set(self.ports)) != len(self.ports):
+            raise ValueError("conflicting control or sensor DATA writers")
 
     @cached_property
     def identity(self):
@@ -133,7 +136,8 @@ class ClockSpec:
     @cached_property
     def keyed(self):
         return (len(self.gates) > 1 or any(s.targets for s in self.sources)
-                or any(c.under or isinstance(c.infer, EndingOf) for c in self.components))
+                or any(c.under or c.option_port or c.start_port or isinstance(c.infer, EndingOf)
+                       for c in self.components))
 
     @property
     def gate(self):
@@ -145,9 +149,19 @@ class ClockSpec:
     def parameters(self):
         return tuple(n for c in self.components for n in c.parameters)
 
+    @cached_property
+    def control_ports(self):
+        """Externally applied inputs, disjoint from observation likelihoods."""
+        gates = tuple(p for c in self.lineage for p in (c.option_port, c.start_port) if p)
+        return (self.action_port, *gates) if self.action_port else gates
+
+    @property
+    def _sensor_ports(self):
+        return tuple(s.port for s in self.sources if s.port)
+
     @property
     def ports(self):
-        return tuple(p for p in (self.action_port, *(s.port for s in self.sources)) if p is not None)
+        return self.control_ports + self._sensor_ports
 
     def scoped(self, scope):
         return replace(self, sources=tuple(s.scoped(scope) for s in self.sources),
@@ -444,6 +458,15 @@ class TickCursor:
         phases, phase = schedule(clock, self.phase, self.tick + elapsed, elapsed, fresh, writes, execution)
         if clock.action_port and execution is not None:
             writes[clock.action_port] = execution.primitive
+        if (not elapsed and not self.episode_tick and not self.phase.commands
+                and (clock.keyed or any(c.command for c in clock.components))):
+            # Initial readout with no application. The first actual start
+            # will bind its option and advance the model exactly once.
+            due = set(phases.renew)
+            initial = tuple(c.name for c in clock.lineage if c.command or c.name in due)
+            phases = replace(phases, renew=initial)
+            writes.update(dict.fromkeys(clock.control_ports))
+            writes.update({c.start_port: 0 for c in clock.components if c.start_port})
         cursor = replace(self, tick=self.tick + elapsed, episode_tick=self.episode_tick + elapsed,
                          clock_id=identity, phase=phase,
                          receipts=tuple(sorted(history.values(), key=lambda r: r.id)),
