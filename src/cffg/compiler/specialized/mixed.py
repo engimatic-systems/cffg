@@ -28,21 +28,24 @@ def lower_mixtures(claims: SpecializedClaims) -> tuple[PlanDraft[MixGroupPlan], 
     mix_buckets = {}
     for claim in claims.mixtures:
         for member in claim.members:
-            roles = observed_roles.get(member, ())
-            if len(roles) > 1:
+            ports = observed_roles.get(member, ())
+            roles = tuple(r for r in FACTOR_TYPES[claim.type].resolved_roles(t.factors[member].edges)
+                          if r in ports)
+            if len(roles) > 1 and claim.type != "gaussian_switched_affine":
                 raise CompileError(f"mixture {member!r} requires at most one Gaussian DATA role")
-            key = (claim.type, claim.dims, claim.selector_cardinality, roles[0] if roles else "")
+            key = (claim.type, claim.dims, claim.selector_cardinality, roles)
             mix_buckets.setdefault(key, []).append(member)
     requirements = []
     mix_groups: list[MixGroupPlan] = []
     for (mtype, dims, k_sel, observed), bucket in sorted(mix_buckets.items()):
         members = tuple(bucket)
         gauss_roles = tuple(
-            r for r in FACTOR_TYPES[mtype].edge_roles if r != "selector"
+            r for r in FACTOR_TYPES[mtype].resolved_roles(t.factors[members[0]].edges) if r != "selector"
         )
         gname = f"mix:{mtype}:{'x'.join(map(str, dims))}:{k_sel}"
+        indices = tuple(gauss_roles.index(r) for r in observed)
         if observed:
-            gname += ":observed" if observed == "out" else f":observed:{observed}"
+            gname += ":observed" if observed == ("out",) else ":observed:" + ":".join(observed)
         g_gather = np.array(
             [[opposite[(m, r)] for r in gauss_roles] for m in members], dtype=np.int64
         )
@@ -66,7 +69,7 @@ def lower_mixtures(claims: SpecializedClaims) -> tuple[PlanDraft[MixGroupPlan], 
                 g_scatter,
                 s_gather,
                 s_scatter,
-                observed_role=gauss_roles.index(observed) if observed else None,
+                observed_role=indices[0] if len(indices) == 1 else indices or None,
             )
         )
         keys = ("m", "W") if mtype == "gaussian_mixture" else ("A", "b", "W")

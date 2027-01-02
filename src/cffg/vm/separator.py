@@ -99,7 +99,7 @@ def _cost(edges, groups):
 _CONDITIONAL_TYPES = {
     "gaussian_mixture": ("gaussian", ("out",)),
     "gaussian_mixture_linear": ("gaussian_linear", ("out", "in")),
-    "gaussian_switched_affine": ("gaussian_affine", ("out", "x0", "x1")),
+    "gaussian_switched_affine": ("gaussian_affine", ("out",)),
 }
 
 
@@ -119,6 +119,8 @@ def _ordinary(arena):
 
 def _as_gaussian(mix):
     kind, roles = _CONDITIONAL_TYPES[mix.type]
+    if kind == "gaussian_affine":
+        roles += tuple(f"x{i}" for i in range(len(mix.dims) - 1))
     keys = ("m", "W") if kind == "gaussian" else ("A", "b", "W")
     paths = tuple((key, f"{mix.name}:{key}") for key in keys)
     return GaussGroupPlan(

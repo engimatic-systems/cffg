@@ -1,6 +1,6 @@
 ---
 id: cff-zwmp
-status: open
+status: closed
 deps: []
 links: []
 created: 2027-01-02T07:11:29Z
@@ -30,3 +30,16 @@ tags: [wave25, hybrid, kernels, mniw]
 - **Pre-code design check:** Record in `tk` how `gaussian_switched_affine` reuses `D20` multi-parent `gaussian_affine` role resolution (`FactorType.resolved_roles`) and what hardcoded `("x0", "x1")` / single-`DATA` branches get deleted across `core/`, `compiler/`, `kernels/`, and `vm/`.
 - **Architecture change-path row:** `New factor or rule family` and `Learnable or checkpoint feature` (`docs/architecture/README.md`). Check all four duplicated surfaces: host vs. JIT, flooding vs. scheduled, `Engine` vs. `Colony`, and current vs. legacy checkpoints/bundles.
 - Keep orthogonal to `cff-qv2d` (Phase 0 compile gate); zero domain-specific code in `src/cffg/`.
+
+## Notes
+
+**2027-01-02T08:03:26Z**
+
+Pre-code design check on #419. North Star reusable factor algebra. New factor or rule family and Learnable or checkpoint feature. Extend FactorType.resolved_roles and FactorAxisMap in the D20 order, reuse the existing exclusive QR elimination per mode, D03.8 projection and centered joint regression. Replace two-parent kernels and one-observation metadata in core/compiler/kernels/vm with ordered active blocks. Keep direct switched P-substitution refused. No second inference route.
+Research — how can singular cavities be eliminated without losing relative mode volume? D20 §1, D03.8, kernels/{multiparent_gaussian,mixture_subspace,gaussian_projection} and compiler/{specialized/mixed,registered/lowering} point to unsquared whitened quotient rows, per-mode log constants and common-image checks per target. High confidence. Test a flat nuisance integrated at scales 1 and 2 for relative volume 1/s, plus incompatible subspaces. Pin live precision failure, vacuous messages, exact unsupported modes, unequal widths, data subsets including multiple pins, 1/2/3/12 parent cases, f32/f64, padded copies, BP vs exact conditional and cross-parent MNIW. Compare host/JIT, flooding/scheduled, single/Colony and current/legacy bundles.
+
+**2027-01-02T08:55:08Z**
+
+Implemented ordered multi-parent switched affine regression, multiple DATA taps, full conditional sufficient statistics, per-mode D20 elimination and centered D03.8 volumes. Direct switched P-substitution stays refused. A partial-child f32 plan exposed nonfinite derivatives of a singular basis. Differentiate the Schur marginal and stationary conditional residual on fixed support instead. Forward/reverse probes matched finite differences on seven layouts. At readings up to 1e6 both mean/reading and slope stay 5/6.
+Subtraction and modularity — the existing compiler bindings, kernels, VM and learnable blocks replace two-parent reduction and single-clamp addressing. Core +429/−211 net +218, no moves, 82,041 tracked lines (76,554 Python) below 100k–120k. Checked host/JIT, scheduled/flooded, Engine/Colony and legacy/current bundles, no wire change.
+Validation — 37 focused passes (test_switched_parents, test_shared_context and test_switched_affine), 2 slow shared-context and 2 slow high-dimensional passes. uv run python tools/dashboard.py --run-suite 4,593 passed, 3 skipped, 691.08s. Above 600s target, cff-26gs. New file 71.28 worker seconds, largest existing three 113.7/71.3/62.2s. Kept all coverage. check_docs, hygiene/readme, tk dep cycle, git diff --check passed. Next cff-el72 generalizes exact conditioning.

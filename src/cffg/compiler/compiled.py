@@ -138,8 +138,30 @@ class GaussianTapRole(ImmutableRecord):
     indices: FrozenArray  # [members, role dimension] into g_obs
 
 
+class _ObservationRoles(ImmutableRecord):
+    """A single role keeps its original row vector. Several use [member, role]."""
+
+    @property
+    def observed_roles(self):
+        role = self.observed_role
+        return role if isinstance(role, tuple) else (() if role is None else (role,))
+
+    @property
+    def observed_dim(self):
+        if isinstance(self.observed_role, tuple):
+            return tuple(self.dims[r] for r in self.observed_role)
+        return self.dims[self.observed_role] if self.observed_role is not None else 0
+
+
+def observation_offsets(dim):
+    """Repeat the last active address in unused lanes, never read a neighboring DATA row."""
+    if isinstance(dim, tuple):
+        return np.minimum(np.arange(max(dim)), np.asarray(dim)[:, None] - 1)
+    return np.arange(dim, dtype=np.int64)
+
+
 @dataclass(frozen=True)
-class GaussGroupPlan(ImmutableRecord):
+class GaussGroupPlan(_ObservationRoles):
     """All Gaussian-family factors of one (type, dim-signature), run together.
 
     Types: "gaussian" (prior), "gaussian_linear", "gaussian_linear_obs" (a
@@ -158,24 +180,20 @@ class GaussGroupPlan(ImmutableRecord):
     obs_rows: FrozenArray | None = None  # [M] rows into the g_obs array
     kernel: kernels.FactorKernel | None = None
     parameter_paths: tuple[tuple[str, str], ...] = ()
-    observed_role: int | None = None
+    observed_role: int | tuple[int, ...] | None = None
     taps: tuple[GaussianTapRole, ...] = ()
     s_gather: FrozenArray | None = None
     s_scatter: FrozenArray | None = None
 
-    @property
-    def observed_dim(self) -> int:
-        return self.dims[self.observed_role] if self.observed_role is not None else 0
-
 
 @dataclass(frozen=True)
-class MixGroupPlan(ImmutableRecord):
+class MixGroupPlan(_ObservationRoles):
     """All hybrid Gaussian-mixture factors of one (type, dim-signature,
     selector cardinality), run together (cff-pksr). A hybrid node straddles
     two arenas: its out(/in) edges live in the Gaussian (eta, Lambda) arena
     (g_gather/g_scatter, read-opposite/write-own like GaussGroupPlan), its
     selector edge in the discrete log-probability arena (s_gather/s_scatter).
-    A switched affine group concatenates the two input columns in x0, x1 order.
+    A switched affine group concatenates input blocks in numerical role order.
 
     Types include "gaussian_mixture" (roles out, selector; dims (do,)) and
     "gaussian_mixture_linear" (roles out, in, selector; dims (do, di)).
@@ -192,11 +210,7 @@ class MixGroupPlan(ImmutableRecord):
     s_gather: FrozenArray  # [M] selector discrete slot to read (opposite side)
     s_scatter: FrozenArray  # [M] selector discrete slot to write (own side)
     obs_rows: FrozenArray | None = None
-    observed_role: int | None = None
-
-    @property
-    def observed_dim(self):
-        return self.dims[self.observed_role] if self.observed_role is not None else 0
+    observed_role: int | tuple[int, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -688,6 +702,6 @@ class Arena(ImmutableRecord):
         block = np.arange(dim * dim, dtype=np.int64).reshape(dim, dim)
         return base[..., None, None] + block
 
-    def g_obs_indices(self, rows: np.ndarray | int, dim: int) -> np.ndarray:
-        """Flat conditioned-observation indices for equal-dimension rows."""
-        return self._segment_indices(self.g_obs_starts, rows, dim)
+    def g_obs_indices(self, rows: np.ndarray | int, dim: int | tuple[int, ...]) -> np.ndarray:
+        """Flat conditioned-observation indices, padded only within the active row."""
+        return self.g_obs_starts[np.asarray(rows, dtype=np.int64)][..., None] + observation_offsets(dim)

@@ -48,7 +48,7 @@ Hybrid graphs combine `gaussian_mixture(_linear)` moment collapse ([D3](../deriv
 
 | Workflow | Entry Point | Notes |
 |---|---|---|
-| **Model a gain that depends on the regime** | `gaussian_switched_affine` with ordered inputs `x0`, `x1` | Share the planning regime with the boundary prior through equality. Bind the filter's `control_port` to `x1` and learn `[A_s,B_s,b_s]` using `component_mniw`. [Derivation and limits](../derivations/D03-gaussian-mixtures.md#d038-two-input-switched-affine-factors). |
+| **Model a gain that depends on the regime** | `gaussian_switched_affine` with one or more ordered inputs `x0`, `x1`, … | Use any subset of inputs as `DATA`. For rolling control, share the planning regime with the boundary prior through equality, bind `control_port` to `x1` and learn all blocks together with `component_mniw`. [Derivation and limits](../derivations/D03-gaussian-mixtures.md#d038-switched-affine-factors). |
 | **Build & infer an rSLDS** | `cffg.models.rslds(...)` | Supports `RecurrenceTree.decision_list(K)`, `.balanced(K)`, or custom `Gate` trees + `RecurrenceOwners` tying |
 | **Fit rSLDS from observations** | `cffg.models.fit_rslds(...)` | Fully masked `np.ma` rows advance dynamics without emission evidence (partial vector masks raise); check inner and outer run statuses separately. |
 | **Unified planning dispatch** | `engine.plan(state, action_edges=["a0"])` | Routes eligible switching chains to `plan_hybrid` (`evidence_bound="exact"` or `"upper"`) and other graphs to `Engine.run` (`evidence_bound=None`), returning `PlanResult` with `action_marginals`, `free_energy`, `status`, and `solver_dispatch`. |

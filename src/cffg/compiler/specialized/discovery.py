@@ -502,7 +502,7 @@ def _remaining(t, consumed, registry):
         elif kind.family == "hybrid" and registry.for_factor(factor) is None:
             dims = tuple(
                 t.variables[factor.edges[role]].dim
-                for role in kind.edge_roles
+                for role in kind.resolved_roles(factor.edges)
                 if role != "selector"
             )
             selector = t.variables[factor.edges["selector"]].cardinality
@@ -547,7 +547,7 @@ def specialized_initializer_shape(t, factor, role, layouts, *, composite=False):
         declared = {"mean": (k, d), "cov": (k, d, d)}
     elif factor.type in ("gaussian_mixture_linear", "gaussian_switched_affine"):
         do, k = dims["out"], cards["selector"]
-        di = dims["in"] if "in" in dims else dims["x0"] + dims["x1"]
+        di = sum(d for role, d in dims.items() if role not in ("out", "selector"))
         declared = {"matrix": (k, do, di), "offset": (k, do), "cov": (k, do, do)}
     elif factor.type == "recurrence_link":
         k, d = cards["out"], dims["drive"]

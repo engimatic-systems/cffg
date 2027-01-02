@@ -114,11 +114,12 @@ def _check_factors(t: Template) -> list[str]:
         if ft.variadic:
             n = len(f.edges) - len(ft.edge_roles)
             want = set(ft.resolved_roles(f.edges))
-            if n < 2 or set(f.edges) != want:
+            minimum = 1 if f.type == "gaussian_switched_affine" else 2
+            if n < minimum or set(f.edges) != want:
                 fixed = f" and fixed roles {ft.edge_roles}" if ft.edge_roles else ""
                 problems.append(
                     f"factor {f.name!r}: variadic type {f.type!r} needs contiguous edge "
-                    f"roles x0..x{{n-1}} (n >= 2){fixed}, got {sorted(f.edges)}"
+                    f"roles x0..x{{n-1}} (n >= {minimum}){fixed}, got {sorted(f.edges)}"
                 )
         elif set(f.edges) != set(ft.edge_roles):
             problems.append(
@@ -189,7 +190,10 @@ def _check_factors(t: Template) -> list[str]:
                     f"factor {f.name!r}: role {role!r} needs an ef={want!r} edge, "
                     f"got {var!r} (ef={t.variables[var].ef!r})"
                 )
-        for role, want in HYBRID_EDGE_FAMILIES.get(f.type, {}).items():
+        families = HYBRID_EDGE_FAMILIES.get(f.type, {})
+        if f.type == "gaussian_switched_affine":
+            families = {**families, **{r: "gaussian" for r in f.edges if r.startswith("x")}}
+        for role, want in families.items():
             var = f.edges.get(role)
             if var in t.variables and t.variables[var].family != want:
                 problems.append(

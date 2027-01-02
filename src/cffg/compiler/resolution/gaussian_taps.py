@@ -11,7 +11,7 @@ from cffg.compiler.topology import prefix_offsets
 
 def resolve_mixture_observations(topology, drafts, observations, tap_edges):
     """Allocate point observations after registered groups and equality classes."""
-    ports = {c.endpoint[0]: c for c in topology.data_candidates if topology.variables[c.variable].dim}
+    ports = {c.endpoint: c for c in topology.data_candidates if topology.variables[c.variable].dim}
     for draft in drafts:
         plan = draft.plan
         if plan.observed_role is None:
@@ -19,12 +19,16 @@ def resolve_mixture_observations(topology, drafts, observations, tap_edges):
             continue
         rows = []
         for member in plan.members:
-            sensor = ports[member]
-            row = observations.n_obs_rows
-            observations.gauss_data[sensor.port] = (row, plan.observed_dim)
-            tap_edges[sensor.variable] = row
-            observations.n_obs_rows += 1
-            rows.append(row)
+            sensors = []
+            for r in plan.observed_roles:
+                role = "out" if r == 0 else f"x{r-1}"
+                sensor = ports[member, role]
+                row = observations.n_obs_rows
+                observations.gauss_data[sensor.port] = (row, plan.dims[r])
+                tap_edges[sensor.variable] = row
+                observations.n_obs_rows += 1
+                sensors.append(row)
+            rows.append(sensors[0] if len(sensors) == 1 else sensors)
         yield replace(plan, obs_rows=np.array(rows, dtype=np.int64))
 
 

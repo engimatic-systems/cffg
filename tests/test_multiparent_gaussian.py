@@ -438,3 +438,21 @@ def test_rank_one_goal_and_flat_linear_tilt_are_differentiable(x64):
         np.testing.assert_allclose(value[1], gain @ p[0, 0], rtol=tol)
         np.testing.assert_allclose(tangent[0], gain @ v, rtol=tol)
         assert np.isfinite(value[2]) and np.isfinite(tangent[2])
+
+
+def test_multiple_point_rows_keep_unequal_widths_and_missing_input_volume():
+    t, a = Template("affine measurements"), {}
+    for name, d in (("y", 1), ("x", 2), ("u", 1)):
+        t.variables[name] = VariableSpec(name, dim=d)
+        t.ports[name] = PortSpec(name, name, PortRole.DATA)
+    factor(t, a, "step", "gaussian_affine", {"x1": "u", "out": "y", "x0": "x"},
+           matrix=[[1., 2., 3.]], offset=[.5], cov=[[.25]])
+    engine = Engine.from_template(t, arrays=a)
+    for command, target in (([1.], -norm.logpdf(.5, scale=.5)), (None, np.log(3.))):
+        data = {"y": [5.], "x": [-1., 1.], "u": command}
+        initial = engine.bind_data(engine.init_state(), data)
+        state = engine.run(initial, 16, tol=1e-9).require_converged()
+        assert engine.bfe(state) == pytest.approx(target, abs=1e-9)
+        stats = engine.gaussian_node_stats(state, centered=True)["step"]
+        np.testing.assert_allclose(stats["mean"], [5., -1., 1., 1. if command else 3.5/3])
+        np.testing.assert_allclose(stats["cov_xx"], np.diag([0., 0., 0. if command else .25/9]))

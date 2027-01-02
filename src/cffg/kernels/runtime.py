@@ -129,7 +129,7 @@ class _AbstractGroup:
     cards: tuple = ()
     dims: tuple = ()
     mode: str = "bp"
-    observed_role: int | None = None
+    observed_role: int | tuple[int, ...] | None = None
     taps: tuple = ()
 
     @property
@@ -294,8 +294,13 @@ def _check_gaussian_shapes(group, parameters, dtype):
     precision = jax.ShapeDtypeStruct((m, r, width, width), dtype)
     observation = mask = None
     if group.observed_role is not None:
-        observation = jax.ShapeDtypeStruct((m, group.observed_dim), dtype)
-        mask = jax.ShapeDtypeStruct((m,), dtype)
+        if isinstance(group.observed_role, tuple):
+            batch = m, len(group.observed_role)
+            width = max(group.dims[r] for r in group.observed_role)
+        else:
+            batch, width = (m,), group.observed_dim
+        observation = jax.ShapeDtypeStruct((*batch, width), dtype)
+        mask = jax.ShapeDtypeStruct(batch, dtype)
     args = (eta, precision, params, observation, mask)
     jax.eval_shape(partial(gaussian_message, group), *args)
     jax.eval_shape(partial(gaussian_energy, group), *args)

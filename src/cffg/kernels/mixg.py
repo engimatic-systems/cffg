@@ -321,18 +321,26 @@ def mixlin_predictive(eta_i, lam_i, log_mu_e, a, b, w):
 
 
 @jax.jit
-def mixlin_to_selector(eta_o, lam_o, eta_i, lam_i, a, b, w):
-    """→ selector, exact: log μ(s) = log Z(η_J, Λ_J) + node const (D3).
-    Any improper joint ⇒ uniform (zeros: log-messages are shift-free)."""
+def mixlin_to_selector(eta_o, lam_o, eta_i, lam_i, a, b, w, *, selector=None):
+    """Exact relative log masses. A live improper joint awaits another sweep."""
 
-    def one(eo, lo, ei, li, A, bb, W):
-        eta_j, lam_j = _joint_blocks(eo, lo, ei, li, A, bb, W)
-        ok = gauss._pd_ok(W).all() & gauss._pd_ok(lam_j).all()
+    def one(eo, lo, ei, li, A, bb, W, logs):
+        _, lam_j = _joint_blocks(eo, lo, ei, li, A, bb, W)
+        defined = gauss._pd_ok(W) & gauss._pd_ok(lam_j)
+        if logs is not None:
+            # Preserve the extrinsic likelihood of every integrable label,
+            # even one currently excluded by its incoming selector message.
+            unused = ~defined & ~_selector_support(logs)
+            first = jnp.argmax(defined)
+            A = jnp.where(unused[:, None, None], A[first], A)
+            bb = jnp.where(unused[:, None], bb[first], bb)
+            W = jnp.where(unused[:, None, None], W[first], W)
+            defined |= unused
         evidence = linear_evidence(eo, lo, ei, li, A, bb, W)
         logmu = _nan_unless(evidence.valid, evidence.score - evidence.score.max())
-        return jnp.where(ok, logmu, jnp.zeros_like(logmu))
+        return jnp.where(defined.all(), logmu, jnp.zeros_like(logmu))
 
-    return jax.vmap(one)(eta_o, lam_o, eta_i, lam_i, a, b, w)
+    return jax.vmap(one)(eta_o, lam_o, eta_i, lam_i, a, b, w, selector)
 
 
 @jax.jit

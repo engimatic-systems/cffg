@@ -292,7 +292,7 @@ its posterior mass once, and a missing sensor reading contributes no count.
 The next plan reads the latest published `component_mniw` parameters.
 The last filter receipt retains at most one conditional state per supported
 pair until the next tick. Inspection and checkpointing aggregate its signed
-owners with the pair KL. Only these totals persist in the receipt. See [D3](../derivations/D03-gaussian-mixtures.md#d038-two-input-switched-affine-factors).
+owners with the pair KL. Only these totals persist in the receipt. See [D3](../derivations/D03-gaussian-mixtures.md#d038-switched-affine-factors).
 
 ### Bounded Adaptive Control and Solver Dispatch
 

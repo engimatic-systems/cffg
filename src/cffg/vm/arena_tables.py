@@ -299,7 +299,7 @@ class RuntimeArena:
         ).reshape(dim, dim)
 
     def g_obs_indices(self, rows, dim):
-        return self.g_obs_starts[rows][..., None] + jnp.arange(dim, dtype=self.g_obs_starts.dtype)
+        return self.g_obs_starts[rows][..., None] + jnp.asarray(compiled.observation_offsets(dim), self.g_obs_starts.dtype)
 
 
 @jax.tree_util.register_static

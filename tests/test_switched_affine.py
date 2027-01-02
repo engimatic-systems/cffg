@@ -128,12 +128,16 @@ def test_free_parent_distinguishes_zero_full_partial_and_invalid_images():
     offset = jnp.ones((4, 2), a.dtype)
     w = jnp.broadcast_to(4 * jnp.eye(2, dtype=a.dtype), (4, 2, 2))
     h, p = jnp.zeros(2, a.dtype), jnp.zeros((2, 2), a.dtype)
-    b, prec, proper, constant, valid = jax.jit(switched_affine._reduce)(h, p, a, offset, w)
-    np.testing.assert_array_equal(proper[:3], [True, False, False])
+    from cffg.kernels.gaussian_components import forward_component
+
+    forward = jax.jit(jax.vmap(forward_component, (None, None, 0, 0, 0)))
+    result = forward(h, p, a, offset, w)
+    np.testing.assert_array_equal(result.normalizable[:3], [True, False, False])
+    constant = (result.precision == 0).all((-1, -2)) & (result.eta == 0).all(-1)
     np.testing.assert_array_equal(constant[:3], [False, True, False])
-    np.testing.assert_array_equal(valid, [True, True, True, False])
-    np.testing.assert_array_equal(b[0], offset[0])
-    np.testing.assert_array_equal(prec[0], w[0])
+    np.testing.assert_array_equal(result.valid, [True, True, True, False])
+    np.testing.assert_array_equal(result.eta[0], w[0] @ offset[0])
+    np.testing.assert_array_equal(result.precision[0], w[0])
 
 
 def test_backward_scan_preserves_vacuity_until_an_output_is_present():
