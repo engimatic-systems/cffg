@@ -125,6 +125,8 @@ class RollingLifecycle:
         self._clock = self.filter.arena.clock
         self._input_fields = ports
         if self._clock is not None:
+            if any(c.start_port or c.option_port for c in self._clock.components):
+                raise ValueError("paired windows cannot consume graph-controlled option inputs")
             self.cursor.can_renew(self._clock)
             for component in self._clock.components:
                 component.check_filter()

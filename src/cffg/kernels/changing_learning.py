@@ -76,6 +76,18 @@ def informative_counts(joint, kernel, eps):
     return np.where(changed, joint, 0.)
 
 
+def observed_counts(joint, predicted, eps):
+    """Keep columns where evidence changed P(destination | source, control)."""
+    if (joint.shape != predicted.shape
+            or not np.isfinite(predicted).all() or not np.isfinite(joint).all()
+            or np.any(predicted < 0) or np.any(joint < 0)
+            or np.any((predicted == 0) & (joint > 0))):
+        raise ValueError("invalid transition forecast support")
+    mass = predicted.sum(axis=-2, keepdims=True)
+    kernel = np.divide(predicted, mass, out=np.zeros_like(predicted), where=mass > 0)
+    return informative_counts(joint, kernel, eps)
+
+
 def projected(plan, initial, committed, counts):
     """Pool one physical event before applying its hazard to each column."""
     from cffg.kernels.transition_change import host_columns

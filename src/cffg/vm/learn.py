@@ -62,6 +62,7 @@ from cffg.kernels.scalar_learning import ScalarPrior, incoming_statistics
 from cffg.kernels.changing_learning import (
     check_count_representation,
     expected_log as _expected_log,
+    observed_counts,
     predict as _predict,
     projected,
     validate_learning_state,
@@ -250,8 +251,20 @@ class Learnables:
         only: tuple[str, ...] | None = None,
         *,
         exclude_sources: Iterable[str] = (),
+        forecast: RunResult | None = None,
+        transition_sources: Iterable[str] = (),
     ) -> None:
-        """Add one converged result's statistics from eligible source factors."""
+        """Add one converged result's statistics from eligible source factors.
+
+        For named categorical transitions, supply the same frozen graph solved
+        before the new evidence. A column earns credit only when its conditional
+        destination distribution changes.
+        """
+        if isinstance(transition_sources, str):
+            raise TypeError("transition_sources must contain factor names")
+        transitions = frozenset(transition_sources)
+        if bool(transitions) != (forecast is not None):
+            raise ValueError("supply the forecast and transition sources together")
         if isinstance(exclude_sources, str):
             raise TypeError("exclude_sources must contain factor names")
         self._update(
@@ -260,6 +273,7 @@ class Learnables:
             only,
             replace=False,
             exclude_sources=frozenset(exclude_sources),
+            forecast=forecast, transitions=transitions,
         )
 
     def replace(
@@ -280,6 +294,8 @@ class Learnables:
         *,
         replace: bool,
         exclude_sources: frozenset[str] = frozenset(),
+        forecast: RunResult | None = None,
+        transitions: frozenset[str] = frozenset(),
     ) -> None:
         from cffg.vm.engine import RunResult
 
@@ -290,6 +306,14 @@ class Learnables:
             )
         state = result.require_converged()
         plans = self._selected_plans(engine, only)
+        if forecast is not None:
+            if not isinstance(forecast, RunResult):
+                raise TypeError("transition forecast requires a RunResult")
+            eligible = {s for p in plans if p.family == "dirichlet"
+                        and p.ftype in ("matrix_cat", "transition_mixture") for s in p.sources}
+            if not transitions <= eligible:
+                raise ValueError("unknown categorical transition sources")
+            predicted = engine.node_beliefs(forecast.require_converged())
         readouts: dict[str, dict] = {}
         pending: dict[str, dict[str, np.ndarray]] = {}
         for plan in plans:
@@ -312,9 +336,13 @@ class Learnables:
                 records = []
                 for source in sources:
                     try:
-                        records.append(
-                            family.stats(plan.ftype, per_node[source])
-                        )
+                        record = family.stats(plan.ftype, per_node[source])
+                        if source in transitions:
+                            reference = family.stats(plan.ftype, predicted[source])["n"]
+                            record["n"] = observed_counts(
+                                record["n"], reference, np.finfo(state.messages.dtype).eps
+                            )
+                        records.append(record)
                     except ValueError as exc:
                         raise ValueError(
                             f"learnable {name!r}, source {source!r}: {exc}"

@@ -1,6 +1,6 @@
 ---
 id: cff-xwu0
-status: open
+status: in_progress
 deps: [cff-i60c, cff-el72]
 links: []
 created: 2027-01-02T07:11:29Z
@@ -30,3 +30,11 @@ tags: [wave25, time, hierarchy, goals]
 - **Pre-code design check:** Record in `tk` the smallest recursive extension to `RollingAgent` / `_rolling.py` / `OptionTable` / `run_tick` that passes the `9:3:1`, `A XOR B`, and depth-4 witnesses, and what 2-level special-case branches get unified or deleted.
 - **Architecture change-path row:** `Derived component coordinate` and `Learnable or checkpoint feature` (`docs/architecture/README.md`). Check host vs. JIT, flooding vs. scheduled, `Engine` vs. `Colony`, and current vs. legacy checkpoints (preserving `cwp-e76h` `Hierarchy` untouched).
 - Update `docs/CAPABILITIES.md` and `docs/LIMITATIONS.md` (`L11` / Clocks & Holds column) on delivery; zero domain-specific fixtures in `src/cffg/`.
+
+## Notes
+
+**2027-01-02T09:45:07Z**
+
+Pre-code design check for #422, North Star compositional time and explicit approximation. Derived component coordinate + Learnable or checkpoint feature. Route optional categorical controls on Component (applied option and inference activation) through ClockSpec into ordinary model factors, separate from sensor evidence. Existing GLUE, CarrySpec, command edges, joint solve and staged learner own the whole hierarchy. One explicit graph-mode RollingAgent factory holds the immutable Engine.run_tick triple, proposals and complete typed checkpoints. Keep paired categorical and Gaussian windows, OptionTable's one plan DATA row and D16 intact. No per-level lifecycle, recursive wrapper, privately rolled marginal or second clock.
+Research (high confidence, read-only audits at 8b1cb26c) — agents/{_rolling,agent,option_planning} and core/phases record options but only the primitive enters the model. Bind the actual keyed inputs for the executed transition even on closure. vm/ticks and tests/test_component_schedules show legacy control-only training. Preserve those contracts and gate new nested statistics on due inference and actual evidence, respecting pending publication, including a vacuous-likelihood control. vm/{carry,separator} and core/validate already support a multi-block JOINT categorical coordinate. Request exact boundary conditioning explicitly, copy log weights without probability round-trip, fail over budget before any commit and retain the existing explicit MEAN_FIELD rule. No solver fallback.
+Test direct and rolling 9:3:1, ML preferences through both links, interruption, overrides, reversal, missing evidence, exact repeated feedback, deferred statistics and bitwise mid-hold replay. Test independent-bit parity across a second identity transition, exact versus product and insufficient budget. Compare depth 3/4 with fixed separator width and 10× horizon. Host orchestration over existing JIT kernels, scheduled and flood, scoped/plated and active-only padded single/Colony, legacy vs new checkpoints. Check sparse support, dtype, vacuous/improper messages and rollback.

@@ -166,6 +166,14 @@ assert step.cursor.remaining_for("outer") == 8 and step.cursor.remaining_for("in
 
 Nesting, multiple gates, targeted stops and named listeners use clock v4, cursor v3 and boundary v2. Keyed executions also select cursor v3 and boundary v2 on an older declaration. Scalar executions on older declarations preserve clock v1–v3 and cursor v1–v2 bytes.
 
+### Controls and transition credit
+
+Bind `Component.option_port` to a categorical DATA input for the option actually applied, including the closing transition. Bind `start_port` to a binary DATA input for the first transition of each interval. Both are known on the left, before any measurement on the right. A transition mixture can use the start bit to select an identity during holds. The model supplies its own conditional tables.
+
+On a keyed clock, each parameter owner accrues on inference, or on a new application when the owner has a start input. Publication follows `learn` independently. A missing reading, a source-only update and a replay earn no new transition count. Legacy clocks retain the existing applied-control learning rule.
+
+For eligible interior categorical transitions, one extra prediction with fresh readings withheld uses the same frozen parameters and applied controls. Compare each destination distribution conditional on source and control before and after the readings. Only a changed column contributes its posterior joint mass, using the [existing precision test](../../src/cffg/kernels/changing_learning.py). This is filtered fractional-count credit through the current cutoff. No later reading retroactively revises it. The prediction is never published, and a failed prediction aborts the tick.
+
 ### Gaussian planning options
 
 A `GaussianPlanSpec.options` table binds the active name to a plan DATA row.

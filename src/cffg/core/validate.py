@@ -69,14 +69,23 @@ def _check_clock(t: Template) -> list[str]:
         return ["clock must be a ClockSpec"]
     problems = [f"clock requires a DATA port {name!r}" for name in t.clock.ports
                 if _fragment_port(t, name)[0] != PortRole.DATA]
+    def require_domain(port, size, message):
+        if port is None:
+            return
+        try:
+            _, variable, _ = port_origin(t, port)
+        except (ValueError, KeyError, TypeError):
+            return  # Missing DATA ports are reported above.
+        if variable.domain_key != ("discrete", size):
+            problems.append(message)
+
     for source in t.clock.sources:
         if source.name in t.clock.checks:
-            try:
-                _, variable, _ = port_origin(t, source.port)
-            except (ValueError, KeyError, TypeError):
-                continue  # Missing DATA ports are reported above.
-            if variable.cardinality != 2:
-                problems.append("observed completion requires a binary DATA port")
+            require_domain(source.port, 2, "observed completion requires a binary DATA port")
+    for c in t.clock.components:
+        if c.gate:
+            require_domain(c.start_port, 2, "an option start requires a binary DATA port")
+            require_domain(c.option_port, len(c.gate.durations), "option port needs one state per action")
     if t.plates:
         from cffg.core.plates import project_declarations
 

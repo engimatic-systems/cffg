@@ -145,21 +145,21 @@ def _reading(row):
 def _data(engine, state):
     """Only the external segments are evidence. Exclude the applied command."""
     arena = engine.arena
-    action = arena.clock.action_port if arena.clock else None
+    controls = set(arena.clock.control_ports) if arena.clock else set()
     values = {}
     messages, clamped = np.asarray(state.messages), np.asarray(state.clamp_mask)
     for port, rows in engine._state_lifecycle.categorical_segments.items():
-        if port != action:
+        if port not in controls:
             start = rows.start
             row = messages[start:rows.stop]
             values[port] = None if clamped[start] or missing_category(row) else int(np.argmax(row))
     for port, rows in engine._state_lifecycle.gaussian_segments.items():
-        if port != action:
+        if port not in controls:
             i = arena.gauss_data[port][0]
             row = np.asarray(state.g_obs[rows.start:rows.stop])
             values[port] = _reading(row) if state.g_mask[i] else None
     for port, (i, _) in arena.ef_data.items():
-        if port != action:
+        if port not in controls:
             values[port] = _reading(state.ef_obs[i]) if state.ef_mask[i] else None
     return values
 
