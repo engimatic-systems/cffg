@@ -1,6 +1,6 @@
 [project]
 name = "cffg"
-version = "0.1.0"
+version = "0.2.0"
 description = "Constrained Forney-style Factor Graphs and Lagrangian Active Inference in JAX"
 readme = "README.md"
 authors = [
