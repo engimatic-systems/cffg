@@ -151,9 +151,10 @@ def test_ordinary_observation_joint_moments_and_component_credit(x64, schedule):
         t.constraints.clear()
         engine = Engine.from_template(t, arrays=arrays, schedule=schedule)
         state = engine.bind_data(engine.init_state(), {"reading": [.6]})
-        result = engine.condition_discrete(state, max_assignments=2)
+        result = engine.condition_discrete(state, budget=2)
         assert result.status is RunStatus.CONVERGED, result.reason
-        assert result.assignments == ((0,), (1,))
+        conditional, = result.conditional_stats
+        assert tuple(conditional.rows) == ((0,), (1,))
         expected = []
         for sign, goal in zip(*_contexts(False)[:2]):
             mu, cov, first = _prior(2, sign, goal, .6)
@@ -164,9 +165,10 @@ def test_ordinary_observation_joint_moments_and_component_credit(x64, schedule):
         assert result.free_energy == pytest.approx(total, abs=tol)
         for key in ("s", "choice2", "predictor", "target"):
             np.testing.assert_allclose(result.discrete_marginals[key], weights, atol=tol)
-        for branch, (mean, cov, cost) in zip(result.conditionals, expected, strict=True):
+        for branch, (mean, cov, cost) in zip(conditional.rows.values(), expected, strict=True):
             assert -branch.log_evidence == pytest.approx(cost, abs=tol)
-            cross = branch.node_stats["step"]["Syx"]
+            stats = branch.node_stats["step"]
+            cross = stats["cov_yx"] + np.outer(stats["mean"][:2], stats["mean"][2:])
             np.testing.assert_allclose(cross[0, [0, 2]], (cov[2] + mean[2]*mean)[[0, 1]], atol=tol)
         means = np.array([r[0][1] for r in expected])
         variance = np.array([r[1][1, 1] for r in expected])
@@ -210,9 +212,9 @@ def test_globalized_conditional_reference_and_mapped_ordinary_solve(tmp_path):
     def separate(a, schedule):
         engine = Engine.from_template(t, arrays=a, schedule=schedule)
         state = engine.bind_data(engine.init_state(), {"reading": [.125]})
-        return engine.condition_discrete(state, max_assignments=2)
+        return engine.condition_discrete(state, budget=2)
     both = separate(arrays, "auto")
-    for i, row in enumerate(both.conditionals):
+    for i, row in enumerate(both.conditional_stats[0].rows.values()):
         single = separate({**arrays, "modes/statistic": np.eye(2)[i]}, "flood")
         assert single.status is RunStatus.CONVERGED
         assert single.free_energy == pytest.approx(-row.log_evidence)

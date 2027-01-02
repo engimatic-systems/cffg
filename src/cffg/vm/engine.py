@@ -352,16 +352,17 @@ class Engine:
         return SeparatorPlan(getattr(self, "_ledger", None))
 
     def separator_cost(self):
-        """Count discrete assignments after identifying equality legs, before allocating rows."""
+        """Preflight local solves, clique width, table work and numeric storage."""
         return self._separator.cost
 
-    def condition_discrete(self, state: State, *, max_assignments: int):
-        """Compute exact sum-product evidence and moments on conditional Gaussian forests.
+    def condition_discrete(self, state: State, *, budget):
+        """Compute exact evidence on discrete models and conditional Gaussian forests.
 
-        The explicit cap applies to the full product, including zero masses.
-        No messages are replaced and no approximate solver is substituted.
+        An integer bounds local solves and largest table size separately.
+        SeparatorBudget specifies independent solve, work and byte limits.
+        This explicit readout never runs or replaces ordinary BP.
         """
-        return self._separator.condition(state, max_assignments)
+        return self._separator.condition(state, budget)
 
     def plan_hybrid(
         self, state: State, *, mode: Literal["auto", "paired", "exact"] = "auto",

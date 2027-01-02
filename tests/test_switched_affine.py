@@ -27,7 +27,7 @@ def test_exact_input_deterministic_moments_and_signed_owners(x64, schedule):
         s = e.bind_data(e.init_state(), {"applied": [.2], "reading": [.6]})
         r = e.run(s, 50, tol=tol)
         st = r.require_converged()
-        cond = e.condition_discrete(s, max_assignments=9)
+        cond = e.condition_discrete(s, budget=9)
         assert cond.status is RunStatus.CONVERGED, cond.reason
         assert cond.free_energy == pytest.approx(-norm.logpdf(.8), abs=tol)
         np.testing.assert_allclose(e.gaussian_marginal(st, "next")[0], .2, atol=tol)
@@ -180,7 +180,7 @@ def test_different_joint_row_spaces_share_one_input_subspace():
     # Backward to u mixes N(±1,1) before multiplying the unit prior.
     expected = .6 / (1. + 1. + .64)
     np.testing.assert_allclose(e.gaussian_marginal(st, "u")[0], expected, atol=1e-10)
-    cond = e.condition_discrete(st, max_assignments=2)
+    cond = e.condition_discrete(st, budget=2)
     np.testing.assert_allclose(cond.gaussian_marginals["u"][0], .3, atol=1e-10)
     assert cond.free_energy != pytest.approx(e.bfe(st))
 
@@ -193,7 +193,7 @@ def test_point_on_other_roles_and_zero_authority(measured):
     r = e.run(initial, 30, tol=1e-8)
     assert r.status is RunStatus.UNSUPPORTED
     assert r.failure.factor == "step" and r.failure.reason == "dropped_information"
-    cond = e.condition_discrete(initial, max_assignments=2)
+    cond = e.condition_discrete(initial, budget=2)
     assert cond.status is RunStatus.CONVERGED
     np.testing.assert_allclose(cond.gaussian_marginals[measured][0], .3)
     np.testing.assert_allclose(cond.gaussian_marginals[measured][1], 0., atol=1e-12)
@@ -257,7 +257,7 @@ def test_missing_input_integrates_a_free_coordinate_instead_of_clamping_zero():
     engine = Engine.from_template(t, arrays=a)
     for point, mean, variance, cost in [(None, .6, 1.64, 0.), ([0.], 0., 0., -norm.logpdf(1.))]:
         state = engine.bind_data(engine.init_state(), {"reading": point})
-        exact = engine.condition_discrete(state, max_assignments=2)
+        exact = engine.condition_discrete(state, budget=2)
         assert exact.free_energy == pytest.approx(cost, abs=1e-10)
         solved = engine.run(state, 50, tol=1e-9).require_converged()
         assert engine.bfe(solved) == pytest.approx(cost, abs=1e-10)

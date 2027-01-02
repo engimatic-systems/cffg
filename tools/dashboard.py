@@ -242,7 +242,7 @@ EPIC_FILES = {
         "test_hybrid_engine.py", "test_switched_affine.py", "test_switched_parents.py", "test_switched_control.py",
         "test_regime_learning.py",
         "test_hybrid_readouts.py",
-        "test_switching_kf.py", "test_separator.py",
+        "test_switching_kf.py", "test_separator.py", "test_factored_separator.py",
     ],
     "R1 · Hybrid epistemics": [
         "test_hybrid_epistemics.py",

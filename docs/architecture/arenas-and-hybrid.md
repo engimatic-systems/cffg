@@ -110,16 +110,35 @@ on either side of $-\log p(y)$ (`tests/test_mixg.py`, `tests/test_mixture_rank.p
 
 ### Exact conditional forests
 
-`Engine.separator_cost()` groups categorical equality legs before counting.
-`Engine.condition_discrete(state, max_assignments=...)` reads active potentials,
-clamps and DATA through the assignment ledger, independent of the current BP iterate.
-`vm/separator.py` selects mixture parameters at the supported joint labels and
-reuses a single derived two-pass program, vectorized over those labels.
+`Engine.separator_cost()` collapses categorical equality legs, identifies each Gaussian
+component's selectors and plans min-fill elimination without allocating any joint table.
+`Engine.condition_discrete(state, budget=...)` reads current factor parameters, DATA and
+clamps through the same discrete input extraction as tree MAP.
 
-The derived arena preserves Gaussian addresses, tap rows and factor names.
-It has no serialized state. Conditioning does not change the schedule or
-allocation of a normal `run`. The [joint account](../derivations/D03-gaussian-mixtures.md#d037-bounded-discrete-conditioning)
-keeps conditional cross moments, signed owners, and one discrete entropy.
+| Preflight field | Meaning |
+| --- | --- |
+| `local_solves` | Sum of component selector products, before hard exclusions |
+| `max_clique`, `peak_cells` | Largest bag width and largest discrete table size, including requested discrete output |
+| `table_work` | Estimated calibration cell visits including both passes and local projections |
+| `peak_bytes` | Estimated numeric payload of tables, labels, Gaussian message buffers and readouts at eight bytes per value, excluding Python objects and XLA workspace |
+| `flat_assignments`, `bottleneck` | Global label product for comparison and a limiting clique or continuous component |
+
+An integer budget caps both `local_solves` and `peak_cells` independently.
+For separate limits use `cffg.vm.separator.SeparatorBudget(local_solves, table_work, peak_bytes)`.
+Budget failure returns `BUDGET_EXHAUSTED` before building the tables or Gaussian program.
+
+`vm/junction.py` calibrates Boolean support first, then log potentials on the same
+tree. `vm/separator.py` batches components with equal supported row counts, selecting
+each factor's parameters at its own local labels. The derived two-pass arena
+preserves Gaussian addresses, tap rows and owners with no serialized state.
+
+`conditional_stats` holds one table per component. Its `variables` name the discrete
+classes, `rows` maps supported label tuples to conditional moments, centered node
+statistics and ledger, and `log_weights` is the local posterior. A budgeted
+`joint_query` adds the requested variables and incident selectors to a fresh bag,
+reuses all Gaussian solutions and charges only its own work and output.
+Mixed queries condition the Gaussian blocks on each discrete cell in caller order.
+See the [joint account](../derivations/D03-gaussian-mixtures.md#d037-bounded-discrete-conditioning).
 
 ### Hybrid Chain Goal Planning (`Engine.plan`, `Engine.plan_hybrid`, [D3](../derivations/D03-gaussian-mixtures.md))
 

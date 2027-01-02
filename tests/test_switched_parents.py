@@ -86,7 +86,7 @@ def test_ordered_regression(widths, pins, x64, tmp_path):
         initial = e.bind_data(e.init_state(), data)
         result = e.run(initial, 32, tol=tol / 4)
         state = result.require_converged()
-        exact = e.condition_discrete(initial, max_assignments=2)
+        exact = e.condition_discrete(initial, budget=2)
         assert exact.status is RunStatus.CONVERGED, exact.reason
         assert exact.free_energy == pytest.approx(cost, abs=tol)
         np.testing.assert_allclose(exact.discrete_marginals["s"], rho, atol=tol)

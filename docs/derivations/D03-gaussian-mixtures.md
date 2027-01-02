@@ -243,41 +243,52 @@ $$F(q) = \mathbb{E}_q\!\left[-\log p(y \mid u) + \sum_{t=1}^T \log \frac{K_t(u_t
 
 ### D03.7 Bounded discrete conditioning
 
-Let $s$ index the Cartesian product of discrete equality classes, including any
-other discrete variables. Its size is $\prod_j K_j$, independent of the number
-of legs carrying each cause. Charge each discrete factor once and apply hard
-evidence to obtain $p_s$. Exclude exact zeros before any Gaussian solve.
-
-With $s$ fixed, every mixture selects one Gaussian row. For ordinary affine
-forests with proper conditional beliefs, the two-pass owner totals sum to
-$F_s=-\log Z_s$. At fixed observed coordinates the density remains in the
-factor potential and the coordinate contributes no entropy. Normalizing in
-log space gives $q_s=p_s Z_s/\sum_t p_t Z_t$, hence
+Identify categorical equality legs. Let $\phi_f$ be each remaining discrete
+potential, including hard evidence. The Gaussian forest splits into components
+$r$ whose incident selectors are $D_r$. Conditional independence gives
 
 $$
--\log\sum_s p_s Z_s =
-\sum_{s:q_s>0} q_s\big[F_s-\log p_s+\log q_s\big].
+ Z=\sum_s\prod_f\phi_f(s_f)\prod_r \exp[-F_r(s_{D_r})].
 $$
 
-For a normalized prior the last two terms give $\mathrm{KL}(q\|p)$.
-For unnormalized potentials the identity still holds, including their scale.
-The signed account averages the conditional factor and edge rows, adds the
-discrete factor costs and charges $\sum q_s \log q_s$ **once**. Independent
-marginal entropies would discard dependence between causes.
+Min-fill elimination connects each bag to the later bag covering its surviving
+variables. First replace products by AND and sums by ANY. Collect and distribute
+on this tree give exactly the projection of global support onto each bag.
+The log-zero predicate runs in the input dtype before numeric promotion. Thus a
+tiny positive row still requires certification even if its eventual weight
+underflows. A globally excluded row has no Gaussian conditional.
 
-For each wire, $\bar m=\sum_s q_s m_s$ and
-$\bar V=\sum_s q_s[V_s+(m_s-\bar m)(m_s-\bar m)^T]$.
-The result retains the joint node statistics in each conditional, including
-$E_s[yx^T]$. An absent measurement integrates out. A point observation
-contributes its density and has zero posterior covariance.
+For each supported row use ordinary two-pass Gaussian inference. Its signed
+factor and interior edge owners sum to $F_r=-\log Z_r$. Observed coordinates
+contribute density and have zero conditional entropy. The solve count is at most
+$\sum_r\prod_{i\in D_r}K_i$, plus the discrete table work. Purely discrete graphs
+omit this step. Log-sum-exp calibration of the augmented potentials gives the
+partition and normalized bag marginals $q_B$.
 
-`Engine.condition_discrete` in `vm/separator.py` targets this partition
-function. Ordinary mixture BP can instead converge to a projected fixed point.
-A cap refusal occurs before enumerating rows. Empty discrete support gives
-infinite free energy. An unsupported topology or a failed conditional
-certificate yields no posterior. P-substituted planning and history reduction
-have distinct objectives. See `tests/test_separator.py` for independent
-integration, switching-model and signed-account checks.
+The running-intersection property gives the joint posterior as the product of
+bag marginals divided by one separator marginal per tree edge on its support.
+Taking expectations of the log of that identity yields the exact signed account
+
+$$
+ -\log Z = \sum_f E_q[-\log\phi_f] + \sum_r E_q[F_r]
+           - \sum_B H(q_B) + \sum_{(B,C)} H(q_{B\cap C}).
+$$
+
+For a requested pair, condition on the union of the relevant selector scopes.
+Between components $V_{ab\mid s}=0$. Within a tree, a separating wire $z$ gives
+$V_{ab\mid s}=V_{az\mid s} V_{zz\mid s}^{-1} V_{zb\mid s}$ from centered node
+statistics. A point separator gives zero directly. Equality copies propagate
+the same covariance. Averaging gives
+
+$$
+ V_{ab}=E_s[V_{ab\mid s}]+\operatorname{Cov}_s(m_{a\mid s},m_{b\mid s}).
+$$
+
+The second term can be nonzero even for distinct Gaussian components.
+`Engine.condition_discrete` and its joint queries preflight their own scopes.
+Empty support yields infinite free energy. A failed certificate produces no
+posterior. Ordinary BP retains its projected objective.
+See `tests/test_separator.py` and `tests/test_factored_separator.py`.
 
 ### D03.8 Switched affine factors
 
