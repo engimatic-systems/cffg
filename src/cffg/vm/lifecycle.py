@@ -221,6 +221,10 @@ class StateLifecycle:
             rows[self.arena.message_indices(e.slot1, e.card)] = initial
         return jnp.asarray(rows)
 
+    def refresh_hybrid_support(self, state):
+        """A carried bank or a new clamp can reopen structural zeros from a prior solve."""
+        return self.evidence_only(state) if np.any(np.asarray(state.messages) == NEG) else state
+
     def evidence_only(self, state: State) -> State:
         """Retain DATA and commitments, discarding inferred categorical support."""
         messages = np.asarray(self._initial_messages(state.params)).astype(state.messages.dtype)

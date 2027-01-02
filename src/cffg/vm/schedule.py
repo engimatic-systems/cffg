@@ -226,6 +226,8 @@ def _arena_signature(arena: Arena) -> str:
             group.component_ids,
         ):
             h.update(np.ascontiguousarray(rows).tobytes())
+    for region in arena.hybrid_regions:
+        h.update(f"hybrid-EC|{region!r}".encode())
     for component in arena.recurrence_components:
         h.update(
             (

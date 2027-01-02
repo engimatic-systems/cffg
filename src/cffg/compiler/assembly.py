@@ -5,6 +5,7 @@ from dataclasses import replace
 import numpy as np
 
 from cffg.compiler.assembly_checks import validate_assembly
+from cffg.compiler.hybrid_regions import hybrid_regions
 from cffg.compiler.capacity import reserve_arena
 from cffg.compiler.compiled import Arena, ExteriorPort
 from cffg.compiler.registered.contracts import RegisteredPlanDrafts
@@ -53,6 +54,7 @@ def assemble_arena(
         template_name=data.template_name,
         clock=data.clock,
         carries=data.carries,
+        hybrid_regions=hybrid_regions(topology, data),
         n_slots=topology.n_slots,
         message_starts=data.message_starts,
         edges=edges,

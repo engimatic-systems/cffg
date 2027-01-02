@@ -413,7 +413,9 @@ def _coupled_boundaries(t, beliefs):
         "require one multi-block JOINT variable or explicit MEAN_FIELD bindings "
         "with matching Template constraints"
         for group in components.values()
-        if len(group) > 1 and any(b.factorization is not BoundaryFactorization.MEAN_FIELD
+        if len(group) > 1 and not all(getattr(t.factors.get(b.prior), "type", None)
+                                      == "gaussian_mixture" for b in group)
+        and any(b.factorization is not BoundaryFactorization.MEAN_FIELD
                                   for b in group)
     ]
 
@@ -545,7 +547,12 @@ def _check_carries(t, bindings):
         prior_blob = None
         if prior is None:
             problems.append(f"{label}: unknown prior factor {belief.prior!r}")
-        elif prior.type == "gaussian":
+        elif prior.type in ("gaussian", "gaussian_mixture"):
+            if prior.type == "gaussian_mixture" and (
+                belief.name not in t.carries or belief.factorization != BoundaryFactorization.JOINT
+                or not any(c.kind == ConstraintKind.HYBRID for c in t.constraints)
+            ):
+                problems.append(f"{label}: switched prior requires a joint hybrid carry")
             prior_var = t.variables.get(prior.edges.get("out"))
             if not {"mean", "cov"} <= prior.param_blobs.keys() or belief.episode_learnable:
                 problems.append(f"{label}: Gaussian carry needs a fixed mean and covariance prior")
@@ -646,6 +653,8 @@ def _check_constraints(t: Template) -> list[str]:
         if f is None:
             problems.append(f"{c.kind.value} constraint: unknown factor {c.target!r}")
             continue
+        if c.kind is ConstraintKind.HYBRID and (c.detail or f.type != "recurrence_link"):
+            problems.append(f"hybrid_separator requires a recurrence_link without details at {c.target!r}")
         if c.kind is ConstraintKind.P_SUBSTITUTION:
             role = c.detail_dict().get("substituted_role")
             if role is None:

@@ -296,3 +296,29 @@ for dtype in float32 float64; do
     JAX_ENABLE_COMPILATION_CACHE=false uv run python tests/test_hybrid_chain.py 80 8 "$dtype"
 done
 ```
+
+## 10. Recurrent regions inside Engine
+
+On the same M2 Max CPU and JAX 0.10.2, time the compiled `Engine.run` iteration controller for independent plated chains (`K=2`, `d=1`) with opposite terminal observations on alternating members. Each process starts with the persistent compilation cache disabled. The 10 s gate applies to XLA compilation alone, measured between lowering and the synchronized first execution.
+
+| Links | Chains | Dtype | Lower (s) | XLA (s) | First call (s) | StableHLO ops |
+|---:|---:|---|---:|---:|---:|---:|
+| 8 | 1 | float32 | 0.956 | 1.594 | 0.0103 | 11,734 |
+| 32 | 1 | float32 | 0.946 | 1.661 | 0.0680 | 11,734 |
+| 8 | 1 | float64 | 0.976 | 1.586 | 0.0267 | 11,796 |
+| 32 | 1 | float64 | 0.954 | 1.627 | 0.2131 | 11,796 |
+| 80 | 10 | float32 | 0.955 | 1.721 | 2.7018 | 11,770 |
+| 80 | 10 | float64 | 0.964 | 1.682 | 9.5177 | 11,832 |
+
+All six runs reached FE stationarity in three outer sweeps. The 8- and 32-link graphs contain the same operation count within each dtype, 11 loops and 169 functions. Execution cost still grows with the work inside the scan.
+
+The 10-by-10 case exposed a backward message stalling at residual 0.07051 under strict one-step descent. A damped trial may now compare against a decaying residual reference over one traversal. Repeating §9 after this change gave 0.571–0.764 s XLA across all six kernel shapes with five loops each. At fixed width 2, operation counts were 3,599 in float32 and 3,601 in float64 at both horizons. Every solve converged.
+
+```sh
+for dtype in float32 float64; do
+    for horizon in 8 32; do
+        JAX_ENABLE_COMPILATION_CACHE=false uv run python tests/test_recurrent_regions.py "$horizon" 1 "$dtype"
+    done
+    JAX_ENABLE_COMPILATION_CACHE=false uv run python tests/test_recurrent_regions.py 80 10 "$dtype"
+done
+```

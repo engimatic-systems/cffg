@@ -73,6 +73,8 @@ def _component_law(engine, state, edge):
     law = engine.gaussian_mixture_predictives(state)[name]
     if not law["proper"]:
         raise ValueError("improper Gaussian mixture prediction")
+    if "log_weight" in law:
+        weights = _normalize(law["log_weight"])
     support = np.isfinite(weights)
     means = law["component_mean"][support].astype(np.float64)
     covariances = law["component_covariance"][support].astype(np.float64)

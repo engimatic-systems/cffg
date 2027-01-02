@@ -207,7 +207,9 @@ class CarrySpec:
     variational family rather than an approximation hidden in RollingAgent.
 
     ``prior`` is the categorical or Gaussian factor replaced at the
-    start of every window; ``posterior`` is the filtering variable read back
+    start of every window. A gaussian_mixture on a hybrid source carries
+    its conditional moments and the corresponding categorical prior together.
+    The ``posterior`` is the filtering variable read back
     after conditioning. ``episode_learnable`` optionally names the conjugate
     posterior whose expectation re-anchors this binding at episode reset.
     """
@@ -347,12 +349,14 @@ class ConstraintKind(str, Enum):
     # Details select the structural role and sufficient-statistic projection.
     # Empty details retain the non-executable legacy factor-only placeholder.
     MOMENT_MATCHING = "moment_matching"
+    HYBRID = "hybrid_separator"  # joint (regime, state) cuts on a recurrence_link
 
 
 # Node and endpoint constraints name a factor; edge constraints name a variable.
 EDGE_CONSTRAINTS = frozenset({ConstraintKind.DELTA})
 NODE_CONSTRAINTS = frozenset(
-    {ConstraintKind.MEAN_FIELD, ConstraintKind.P_SUBSTITUTION, ConstraintKind.MOMENT_MATCHING}
+    {ConstraintKind.MEAN_FIELD, ConstraintKind.P_SUBSTITUTION, ConstraintKind.MOMENT_MATCHING,
+     ConstraintKind.HYBRID}
 )
 
 

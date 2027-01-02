@@ -185,7 +185,7 @@ def with_log_priors(engine, params, priors, *, moments=None):
         writes.append(_RuntimeWrite(address.key, address.index, logs))
     for name, (mean, cov) in (moments or {}).items():
         member = engine.arena.member_of[name]
-        if member.factor_type != "gaussian":
+        if member.factor_type not in ("gaussian", "gaussian_mixture"):
             raise ValueError(f"{name!r} is not a Gaussian prior")
         for role, raw in (("mean", mean), ("cov", cov)):
             address = member.parameter(role)

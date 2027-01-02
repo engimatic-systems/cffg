@@ -68,7 +68,7 @@ def build_schedule_program(
 ) -> ScheduleProgram:
     """Compose existing sweeps and local executors without owning their math."""
     def sweep(skip):
-        if tables is None:
+        if tables is None or arena.hybrid_regions:
             return eqx.filter_jit(make_sweep(arena, skip))
         return Partial(_restricted_sweep if skip else _full_sweep, tables)
 
@@ -124,7 +124,7 @@ def build_schedule_program(
                 else propagation(schedule.forest_stages)[0]
             )
 
-        if tables is None:
+        if tables is None or arena.hybrid_regions:
             mixed = _reference_mixed_step
         elif arena.reservation is None:
             mixed = _native_mixed_step

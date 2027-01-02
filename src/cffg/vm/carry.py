@@ -96,9 +96,14 @@ def posteriors(engine, state, bindings, *, log_space=False):
 
 def with_beliefs(engine, params, bindings, beliefs, *, log_space=False):
     discrete, continuous = {}, {}
+    banks = {r.bank: r.mass for r in engine.arena.hybrid_regions if r.bank}
     for b in bindings:
         value = np.asarray(beliefs[b.name])
-        if engine.arena.member_of[b.prior].factor_type == "gaussian":
+        if b.prior in banks:
+            d = engine.arena.edges[b.posterior].dim
+            discrete[banks[b.prior]] = value[:, 0]
+            continuous[b.prior] = (value[:, 1:1+d], value[:, 1+d:].reshape(len(value), d, d))
+        elif engine.arena.member_of[b.prior].factor_type == "gaussian":
             continuous[b.prior] = (value[:, 0], value[:, 1:])
         else:
             discrete[b.prior] = value if log_space else _log_of(value)
@@ -130,7 +135,20 @@ def stage_boundary(engine, state, *, separator=None):
     """Keep the solved parameters intact, including for subsequent ledger queries."""
     bindings = engine.arena.carries
     if separator is None:
-        values = posteriors(engine, state, bindings, log_space=True)
+        banks = {b.name: b for b in bindings
+                 if engine.arena.member_of[b.prior].factor_type == "gaussian_mixture"}
+        values = posteriors(engine, state, [b for b in bindings if b.name not in banks], log_space=True)
+        if banks:
+            from cffg.vm.readouts.regions import rows
+
+            endpoints = rows(engine._hybrid, state)[3]
+            for name, b in banks.items():
+                logs, mean, cov = endpoints[b.prior]
+                inactive = np.isneginf(logs)
+                # An impossible label has no conditional moments. Keep a
+                # proper inert row for the fixed-size prior parameter bank.
+                cov = np.where(inactive[:, None, None], np.eye(mean.shape[1], dtype=mean.dtype), cov)
+                values[name] = np.column_stack((_exact_logs(logs, logs.dtype), mean, cov.reshape(len(logs), -1)))
     else:
         values = {b.name: _exact_logs(separator.discrete_log_marginals[b.posterior],
                                       state.messages.dtype) for b in bindings}
@@ -150,7 +168,15 @@ def install_boundary(engine, params, records):
             raise ValueError(f"invalid carry binding {name!r}")
         edge = engine.arena.edges[posterior]
         value = np.asarray(raw, dtype=dtype)
-        if edge.dim:
+        if engine.arena.member_of[prior].factor_type == "gaussian_mixture":
+            mass = next(r.mass for r in engine.arena.hybrid_regions if r.bank == prior)
+            addr = engine.arena.member_of[mass].parameter("statistic")
+            k, d = params[addr.key].shape[-1], edge.dim
+            if value.shape != (k, 1 + d + d*d) or not np.isfinite(value).all():
+                raise ValueError(f"invalid joint carry {name!r}")
+            validate_log_prior(value[:, 0], params[addr.key].dtype, k)
+            _validate_covariance(value[:, 1+d:].reshape(k, d, d), name)
+        elif edge.dim:
             value = check_belief(value, name, expected_shape=(edge.dim, edge.dim + 1))
         else:
             key = engine.arena.member_of[prior].parameter("statistic").key

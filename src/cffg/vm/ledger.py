@@ -74,6 +74,10 @@ class ObjectiveLedger:
                 "stationarity": "max-product message fixed point",
                 "optimality": "see run.map_certificate for discrete forests",
             }
+        if self.arena.hybrid_regions:
+            return {"objective": "hybrid-regime-ec-v1", "approximate": True, "evidence_bound": None,
+                    "jj_bound": True, "history_projection": any(len(r.gates) > 1 for r in self.arena.hybrid_regions),
+                    "stationarity": "hybrid moment matching, fitted PG arguments and exterior BP"}
         objectives = {g.kernel.binding.objective for g in self.arena.gauss_groups
                       if g.kernel is not None and g.kernel.binding.iterative}
         mixture = bool(self.arena.mix_groups)
@@ -123,6 +127,9 @@ class ObjectiveLedger:
             }
             for group in self.arena.mix_groups for name in group.members
         }
+        for r in self.arena.hybrid_regions:
+            for name in r.gates + r.motions + ((r.bank,) if r.bank else ()):
+                result[name] = {**self.contract, "normalization": "joint labeled Gaussian"}
         for group in self.arena.hybrid_gfe_groups:
             for name in group.members:
                 result[name] = {

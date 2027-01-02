@@ -367,3 +367,27 @@ def solve(chain, *, fixed_xi=None, max_iterations=256, max_backtracks=24, tolera
     status = jnp.where(jnp.isfinite(terms.total) & jnp.isfinite(dual), status, 2)
     value = result.value._replace(terms=terms, dual=dual)
     return Solution(result.point, value, result.accepted, result.rejected, result.delta, status)
+
+
+def predict(chain):
+    """Forward EC cavities before each continuous reading, retaining the selector.
+
+    Refit the local bound without the output. Using smoothed PG auxiliaries
+    here would leak the withheld observation back into its prediction.
+    """
+    def step(carry, data):
+        left, valid = carry
+        site, *params = data
+        right = Natural(site.constant, jnp.zeros_like(site.linear), jnp.zeros_like(site.precision))
+        sites = jax.tree.map(lambda l, r: jnp.stack((l, r)), left, right)
+        window = HybridChain(sites, *jax.tree.map(lambda x: x[None], params))
+        forecast = solve(window)
+        q = jax.tree.map(lambda x: x[-1], forecast.evaluation.separators)
+        valid &= forecast.status == 0
+        # Project on the destination label before the next likelihood.
+        after = plus(jax.tree.map(lambda x: x[0], forecast.point.right), site)
+        return (after, valid), (q, valid)
+
+    first = jax.tree.map(lambda x: x[0], chain.sites)
+    sites = jax.tree.map(lambda x: x[1:], chain.sites)
+    return jax.lax.scan(step, (first, jnp.asarray(True)), (sites, *chain[1:]))[1]

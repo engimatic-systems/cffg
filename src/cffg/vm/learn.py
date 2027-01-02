@@ -314,6 +314,11 @@ class Learnables:
                 "by Engine.run"
             )
         state = members[0][1]
+        if getattr(engine, "_hybrid", None):
+            from cffg.vm.boundary import _data
+
+            observed = (port for port, x in _data(engine, state).items() if x is not None)
+            exclude_sources = exclude_sources | (engine._hybrid.transitions - engine._hybrid.credit(observed))
         plans = self._selected_plans(engine, only)
         if forecast is not None:
             if not isinstance(forecast, RunResult):

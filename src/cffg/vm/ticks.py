@@ -165,14 +165,22 @@ def learning_sources(engine, clock, delivery):
     if not delivery.elapsed:
         return eligible - seen, set()
     controls = set(clock.control_ports)
+    if engine._hybrid:
+        ports = [s.port for s in clock.sources if s.name in observed and s.port not in controls
+                 and delivery.writes.get(s.port) is not None]
+        current = engine._hybrid.credit(ports)
+        seen.update(current)
+        excluded = engine._hybrid.transitions - current
+    else:
+        excluded = set()
     sensors = {f for port, owners in sources.items() if port not in controls for f in owners}
     if not clock.keyed:
         # A legacy applied command also evidences its connected control model.
         if delivery.cursor.execution is None:
             return eligible - seen, set()
-        return sensors - seen | unobserved(engine, clock, delivery.phases, controlled=True), set()
+        return excluded | sensors - seen | unobserved(engine, clock, delivery.phases, controlled=True), set()
 
-    excluded = sensors - seen | unobserved(engine, clock, delivery.phases)
+    excluded |= sensors - seen | unobserved(engine, clock, delivery.phases)
     infer = set(delivery.phases.infer)
     transitions = set()
     for component in clock.components:

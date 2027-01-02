@@ -229,9 +229,22 @@ The [kernel](../../src/cffg/kernels/hybrid_separator.py) carries a full conditio
 | `jj_bound` | The local logistic term uses a Jaakkola–Jordan bound. Supplying `fixed_xi` holds the squared auxiliary fixed. Its reported residual then measures the discrepancy from refitting. |
 | `history_projection` | At internal separators, histories ending in the same label share one moment-matched Gaussian. Even exact local gates cannot undo that loss. |
 | `ledger` | At convergence, count each region and site once and add the internal separator entropy. Only the local gate carries a bound direction. The global objective has no evidence bound. |
-| `status` | Fit by residual backtracking with a separate free-energy stability check. Empty support, improper active combinations and exhausted budgets are distinct failures. Failed solves have no certified ledger. |
+| `status` | Backtrack on residuals with a separate free-energy stability check. A damped step may use a decaying reference over one chain traversal so backward messages can reach the source. Empty support, improper active combinations and exhausted budgets are distinct failures. Failed solves have no certified ledger. |
 
-See the [cold CPU measurements](../../notes/benchmarks/schedules-and-colony.md#9-hybrid-separators). This standalone path leaves `Engine.run` and `condition_discrete` dispatch unchanged.
+See the [cold CPU measurements](../../notes/benchmarks/schedules-and-colony.md#9-hybrid-separators). The same scan runs inside [composed graphs](../../tests/test_recurrent_regions.py).
+
+Use `ConstraintSpec(ConstraintKind.HYBRID, gate_name)` to keep the association between a regime and its continuous state in `Engine.run`. Unmarked links retain D9. Exact `condition_discrete` dispatch is separate.
+
+| Boundary | Contract |
+|---|---|
+| Transition | Mark each ordered-stick `recurrence_link` on the chain. Its destination selects a unique `gaussian_mixture_linear` or `gaussian_switched_affine` driven by the same latent state through equality. Bind extra inputs through `DATA`. |
+| Neighbors | Ordinary factors may share the continuous state. Each region projects the full tilt before dividing out its incoming cavity. A signed quotient is valid when the active combinations are proper. |
+| Rolling | Pair a `gaussian_mixture` prior with its unique categorical source and final state edge via a `JOINT` `CarrySpec`. `run_tick` and `RollingAgent.from_engine` carry log masses and conditional moments together. |
+| Credit | Use source-conditioned pair moments for PG and destination-conditioned regression moments for MNIW. Trace actual readings back to their generating transitions. Forecast-only branches and retries earn zero new counts. |
+| Prediction | `gaussian_mixture_predictives` refits a forward cavity with the selector retained and the continuous output withheld. Later readings in that chain cannot set the local PG bound. |
+| Diagnostics | `Engine.objective_contract` discloses `approximate=True` and `evidence_bound=None`. The solver rejects ambiguous cuts and joint EC with adaptive or GFE outer solves. |
+
+Legacy matrix-transition filters now share the batched Engine member path with `Colony`. `Learnables` pools their weighted records before one commit.
 
 ## 3. rSLDS Composition and Coordinate Fitting (`cffg.models.rslds`)
 
