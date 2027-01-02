@@ -239,7 +239,7 @@ planning and a square `matrix_cat` transition feeding a switched affine law or G
 with optional `gaussian_nonlinear` Taylor/sigma-point state transforms preceding the known
 affine control input). For each supported regime pair $(i \to j)$, conditioned filter solves
 supply free energy $F_{ji}$ and posterior moments, normalizing $q_i T_{ji} \exp(-F_{ji})$ in
-log space ($O(K^2)$ filter evaluations, $O(K)$ boundary storage) and weighting centered MNIW
+log space ($O(K^2)$ filter solves, $O(K)$ carried belief) and weighting centered MNIW
 updates once per observed tick. `JOINT` merges histories ending in regime $j$ via
 total-covariance IMM, whereas `MEAN_FIELD` collapses all regime conditionals to global
 moments (persisted with log weights and pending proposals in v5 checkpoints).
@@ -251,7 +251,10 @@ structural zeros with matching zero concentrations. The [joint event](../derivat
 uses the normalized predicted column, holds its pre-reading score fixed,
 and stages the informative counts and centered plant statistics on one
 learner copy. Both must succeed before the carried state advances.
-A retry after a failed solve or fold must use the same applied feedback.
+With a parameter clock, use the published bank for each forecast. Fold into
+the pending bank and publish each owner only on its learning boundary, even
+when the boundary itself has no reading. Each pending owner occupies one
+checkpoint slot. A retry after a failed solve or fold needs the same applied feedback.
 A missing reading advances the boundary without adding either statistic.
 For positive `change_hazard`, each eligible observation advances the
 reset clock for all columns, including a reading with zero transition
@@ -282,8 +285,10 @@ The filter uses the destination regime for the switched law. `control_port`
 supplies `x1` in physical command order. The actual value enters its centered
 joint record as a known coordinate with zero variance. Each path contributes
 its posterior mass once, and a missing sensor reading contributes no count.
-The plan receives the filter's updated `component_mniw` parameters at its next
-solve. See [D3](../derivations/D03-gaussian-mixtures.md#d038-two-input-switched-affine-factors).
+The next plan reads the latest published `component_mniw` parameters.
+The last filter receipt retains at most one conditional state per supported
+pair until the next tick. Inspection and checkpointing aggregate its signed
+owners with the pair KL. Only these totals persist in the receipt. See [D3](../derivations/D03-gaussian-mixtures.md#d038-two-input-switched-affine-factors).
 
 ### Bounded Adaptive Control and Solver Dispatch
 

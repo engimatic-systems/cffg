@@ -8,7 +8,7 @@ import numpy as np
 from cffg.agents.rollout_planning import map_indices
 from cffg.core.clock import _digest, _value
 from cffg.kernels.neural_artifacts import array_digest
-from cffg.vm.boundary import Evidence, digest, ledger, outcome
+from cffg.vm.boundary import Evidence, ProjectedEvidence, digest, ledger, outcome
 from cffg.vm.runtime_types import FailureDiagnostic, RunStatus
 
 
@@ -50,7 +50,7 @@ def commit(agent, applied, readings, result, phases):
     counts = tuple((k, None if previous.get(k, 0) is None else previous.get(k, 0) + int(present))
                    for k, present in mask)
     objective = "gfe" if agent.filter.has_gfe else "bfe"
-    if result is None:
+    if result is None or isinstance(result, ProjectedEvidence):
         objective = "projected"
     evidence = Evidence("period" if period else "filter", objective, agent.filter_energy,
                         mask, counts, rows, phases.observed, credits)
@@ -115,6 +115,12 @@ def inspect(agent):
         d = pending.decision
         phase = (pending.preview, pending.execution, _value(d.command), d.held,
                  array_digest(pending.goals or {}))
+        if d.option is not None:
+            phase += (d.option, d.option_held, d.option_scores)
+            if d.option_scores:
+                indices = (agent._options.gate.index(name) for name, cost in d.option_scores
+                           if cost == d.free_energy)
+                ties = (("option", tuple(indices)),)
         if not d.held and d.probabilities is not None:
             ties = (("action", tuple(map(int, map_indices(d.probabilities)))),)
         if pending.feedback is None:

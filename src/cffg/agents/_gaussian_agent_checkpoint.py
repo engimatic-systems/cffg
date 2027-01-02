@@ -72,6 +72,9 @@ def save(agent, path):
         meta["cursor"] = agent.cursor.checkpoint(agent._clock)
     if agent._clock is not None or agent._fixed_gfe:
         meta["filter_energy"] = agent.filter_energy
+    if agent._options is not None:
+        meta["option"] = (dict(selected=decision.option, scores=decision.option_scores)
+                          if decision is not None else None)
     meta["boundary"] = _boundary.checkpoint(agent)
     meta["digest"] = _digest(meta, arrays)
     probe = copy(agent)
@@ -108,6 +111,8 @@ def _rng(data):
 
 def _format(agent):
     """Choose one writer. v4 is read-only and predates planner dispatch records."""
+    if agent._options is not None:
+        return 8
     if agent._alternatives:
         return 6
     if agent._regime is not None:
@@ -162,7 +167,11 @@ def _validate_envelope(agent, meta, arrays):
         expected.update(agent._regime.current.arrays())
         if meta.get("approximation") != agent.approximation:
             raise ValueError("incompatible regime projection")
-    if version == 6:
+    if agent._options is not None:
+        fields.add("option")
+        if (meta.get("option") is None) != (meta.get("preview") is None):
+            raise ValueError("planning option differs from pending decision")
+    if agent._alternatives:
         fields.add("solver_dispatch")
         dispatch = fallback(agent.plan, agent._solver, agent._alternatives)
         if meta.get("solver_dispatch") != (asdict(dispatch) if dispatch else None):
@@ -240,7 +249,7 @@ def _stage_pending(agent, meta, arrays, *, legacy, cursor, plan):
     status = RunStatus(status)
     command = agent._command(arrays["proposal"], "proposal", exact=True)
     failure = restore_diagnostic(failure, status)
-    scheduled = not cursor.can_renew(agent._clock)
+    scheduled = agent._options is None and not cursor.can_renew(agent._clock)
     if scheduled and not held:
         raise ValueError("pending decision bypasses a scheduled hold")
     if held:
@@ -266,6 +275,8 @@ def _stage_pending(agent, meta, arrays, *, legacy, cursor, plan):
     selected, dispatch = _pending_dispatch(agent, meta, held, plan)
     decision = RollingDecision(meta["tick"], command, energy, status, q, held, failure, selected, agent.approximation,
                                 dispatch)
+    if agent._options is not None:
+        decision = agent._options.restore(decision, meta["option"], cursor, agent._initial_option)
     return _Pending(preview, decision, feedback, meta.get("execution"))
 
 
@@ -311,9 +322,13 @@ def restore(agent, path):
             key.removeprefix("learn:"): value for key, value in arrays.items() if key.startswith("learn:")
         }, exact=True)
         rng = _rng(meta["rng"])
+    if agent._regime is not None:
+        agent._regime.validate_learning(agent, learner)
     if cursor.phase.deferred:
         from cffg.vm.ticks import resume_learning
-        resume_learning(learner, cursor)
+        candidate = resume_learning(learner, cursor)
+        if agent._regime is not None:
+            agent._regime.validate_learning(agent, candidate)
     region = agent._regime.restored(arrays, moments) if agent._regime is not None else None
     plan = agent._planning_engine(progress) if named else agent.plan
     pending = _stage_pending(agent, meta, arrays, legacy=legacy, cursor=cursor, plan=plan)

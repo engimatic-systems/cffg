@@ -58,6 +58,16 @@ class RollingDecision:
     planner: str = "bp"
     approximation: str | None = None
     solver_dispatch: SolverDispatch | None = None
+    option: str | None = None
+    option_held: bool = False
+    option_scores: tuple[tuple[str, float], ...] = ()
+
+    @property
+    def action(self):
+        """The default execution, before any actuator or option override."""
+        if self.option is None:
+            return self.command
+        return Execution(self.option, self.command)
 
     @property
     def evidence_bound(self):
@@ -207,7 +217,10 @@ class RollingLifecycle:
 
     @property
     def _request(self):
-        return self._pending.decision.command if self._pending else None
+        if self._pending is None:
+            return None
+        row = self._pending.decision
+        return row.command if row.option is None else (row.option, row.command)
 
     def _ensure_open(self):
         if self._progress is not None and self._progress.closed:
@@ -245,7 +258,7 @@ class RollingLifecycle:
         if self._legacy_draw and self._clock is None and fresh_draw:
             self._goal_counts.pending = self._pending.goals
             self._pending = None
-        return decision.command
+        return decision.action
 
     @_synchronized
     def abandon(self, *, executed=_NOT_GIVEN, expected=None):
@@ -328,7 +341,7 @@ class RollingLifecycle:
         """Execute once. Reconcile a failed external call before any new actuation."""
         if self._pending is not None and self._pending.feedback is not None:
             raise ValueError("retry applied feedback before another step")
-        action = self.propose(preview, expected=expected).command
+        action = self.propose(preview, expected=expected).action
         self._pending = replace(self._pending, execution="unknown")
         readings = env_step(action)
         self._pending = replace(self._pending, execution="applied")

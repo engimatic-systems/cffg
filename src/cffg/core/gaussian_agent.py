@@ -21,6 +21,21 @@ class RegimeSpec:
 
 
 @dataclass(frozen=True)
+class PlanOptions:
+    """Finite alternatives for one planning DATA port, in gate order."""
+
+    port: str
+    names: tuple[str, ...]
+    values: str
+
+    def __post_init__(self):
+        if (not isinstance(self.names, tuple) or not self.names
+                or not all(isinstance(key, str) and key for key in (self.port, self.values, *self.names))
+                or len(set(self.names)) != len(self.names)):
+            raise ValueError("planning options need a port, distinct names and a values blob")
+
+
+@dataclass(frozen=True)
 class GaussianPlanSpec:
     """Ordered state and command coordinates include their model-local units."""
 
@@ -31,6 +46,7 @@ class GaussianPlanSpec:
     indices: tuple[int, ...]
     preview_ports: tuple[str, ...]
     regime: RegimeSpec | None = None
+    options: PlanOptions | None = None
 
 
 @dataclass(frozen=True)
@@ -101,7 +117,9 @@ def to_document(spec):
         if field.name == "regime" and value is not None:
             value = dict(prior=value.prior, transition=value.transition,
                          factorization=value.factorization.value)
-        if value is None and field.name in ("control_matrix", "control_port", "regime"):
+        if field.name == "options" and value is not None:
+            value = dict(port=value.port, names=list(value.names), values=value.values)
+        if value is None and field.name in ("control_matrix", "control_port", "regime", "options"):
             continue
         record[field.name] = list(value) if isinstance(value, tuple) else value
     return record
@@ -113,6 +131,8 @@ def from_document(record):
     cls = _WINDOW_TYPES.get(record.get("window"))
     if cls in (GaussianPlanSpec, GaussianFilterSpec):
         record = {"regime": None, **record}
+    if cls is GaussianPlanSpec:
+        record = {"options": None, **record}
     if cls is GaussianFilterSpec:
         controls = {"control_matrix", "control_port"}
         if len(controls.intersection(record)) != 1:
@@ -127,6 +147,12 @@ def from_document(record):
             if not isinstance(value, (list, tuple)):
                 raise ValueError(f"Gaussian agent {field.name} must be a sequence")
             value = tuple(value)
+        elif field.name == "options":
+            if value is not None:
+                if (not isinstance(value, dict) or set(value) != {"port", "names", "values"}
+                        or not isinstance(value["names"], list)):
+                    raise ValueError("invalid planning options")
+                value = PlanOptions(value["port"], tuple(value["names"]), value["values"])
         elif field.name == "regime":
             from cffg.core.ir import BoundaryFactorization
             if value is not None:
@@ -149,6 +175,9 @@ def scoped(spec, name):
             regime, prior=name(regime.prior),
             transition=None if regime.transition is None else name(regime.transition),
         ))
+    if isinstance(spec, GaussianPlanSpec) and spec.options is not None:
+        options = spec.options
+        spec = replace(spec, options=replace(options, port=name(options.port), values=name(options.values)))
     if isinstance(spec, PLAN_SPECS):
         return replace(spec, prior=name(spec.prior), action=name(spec.action),
                        preview_ports=tuple(map(name, spec.preview_ports)))
@@ -284,7 +313,7 @@ def validate_window(t: Template, spec) -> list[str]:
     if isinstance(spec, GaussianFilterSpec) and (spec.control_matrix is None) == (spec.control_port is None):
         return ["Gaussian filter requires one control matrix or control port"]
     bindings = [getattr(spec, field.name) for field in fields(spec)
-                if field.name not in ("coordinates", "commands", "indices", "preview_ports", "regime")
+                if field.name not in ("coordinates", "commands", "indices", "preview_ports", "regime", "options")
                 and not (field.name in ("control_matrix", "control_port") and getattr(spec, field.name) is None)]
     if any(not isinstance(value, str) or not value for value in bindings):
         return ["Gaussian agent bindings must be nonempty model-local names"]
@@ -322,6 +351,13 @@ def validate_window(t: Template, spec) -> list[str]:
         if not isinstance(spec.preview_ports, tuple) or (spec.preview_ports and not names(spec.preview_ports)):
             return ["Gaussian agent requires distinct named preview ports"]
         ports = set(spec.preview_ports)
+        if isinstance(spec, GaussianPlanSpec) and spec.options is not None:
+            opt = spec.options
+            if (not isinstance(opt, PlanOptions) or opt.port in ports or opt.values not in t.blobs
+                    or any(opt.values in owner.blobs for owner in t.learnables.values())
+                    or any(opt.values in f.param_blobs.values() for f in t.factors.values())):
+                return ["planning options require a separate DATA port and a dedicated values blob"]
+            ports.add(opt.port)
     else:
         edge = t.variables.get(spec.posterior)
         if getattr(edge, "dim", None) != dim:
