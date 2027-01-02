@@ -52,3 +52,11 @@ W3a and W3b used anchored labels and a 64-node independent sigmoid-normal integr
 Subtraction vs 6881b9ed, +418/−431 net −13 under src/cffg (84,626 lines, 79,139 Python). No file moves. RegimeFilter deletion −152 includes conditional receipt and state validation replaced in vm/conditional.py (+133/−6). Unified graph connectivity and clock preparation, removed _GaussianWindows lists and host-side proposal iteration. VM owns inference and proposals. Agents retain lifecycle. The pre-code change paths and surfaces above were exercised.
 
 `uv run pytest` passed 92 focused checks and a separate `-m slow` run passed 14, including 2,400 applied ticks. `uv run python tools/dashboard.py --run-suite` passed 4,693 with 3 skips in 577.194 s. Documentation, ticket graph and diff checks passed. Next step is stacked zipper review. Merges wait for Cooper.
+
+**2027-01-02T13:45:13Z**
+
+Rebased #426 on the approved #425 revision `0bdcf467`. The only conflict was the generated dashboard timing history. I kept the reviewed base’s history and refreshed it from the new full run.
+
+On the symmetric preventive model, I compared `csp.clamp_edge` on each of `label0`, `branch`, `dest0`, `sel0` and `seen` to the corresponding `seen` DATA observation. Both labels × five placements × two precisions gave identical five-score curves, with max absolute difference zero. The conditional choices remained −2 and +2.
+
+61 focused checks passed after the rebase. The full dashboard passed 4,695 tests with 3 skips in 578.716 s. Core change against `0bdcf467` remains +418 / −431, net −13 with zero file moves (84,632 tracked lines, 79,145 Python).
