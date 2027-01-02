@@ -471,17 +471,31 @@ WHY_REQUIRED_LABELS = (
 
 def _visible_words(cell: str) -> int:
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cell)
+    text = re.sub(r"https?://\S+", " ", text)
     text = text.replace(r"\|", " ")
     text = re.sub(r"[`*_~]", "", text)
     return len(re.findall(r"[A-Za-z0-9][A-Za-z0-9_./+-]*", text))
 
 
+def _strip_fenced_blocks(text: str) -> str:
+    out: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            out.append(line)
+    return "\n".join(out)
+
+
 def _section_body(text: str, heading: str) -> str | None:
+    clean = _strip_fenced_blocks(text)
     pattern = rf"^{re.escape(heading)}\s*$"
-    match = re.search(pattern, text, re.MULTILINE)
+    match = re.search(pattern, clean, re.MULTILINE)
     if not match:
         return None
-    rest = text[match.end():]
+    rest = clean[match.end():]
     next_h2 = re.search(r"^##\s+", rest, re.MULTILINE)
     return rest[: next_h2.start()] if next_h2 else rest
 
@@ -497,17 +511,11 @@ def _split_table_row(line: str) -> list[str]:
 
 def _table_data_rows(section: str) -> list[tuple[int, list[str]]]:
     rows: list[tuple[int, list[str]]] = []
-    in_fence = False
     in_table = False
     pending_header = False
     for idx, line in enumerate(section.splitlines(), start=1):
         stripped = line.strip()
-        if stripped.startswith(("```", "~~~")):
-            in_fence = not in_fence
-            in_table = False
-            pending_header = False
-            continue
-        if in_fence or not stripped or "|" not in stripped:
+        if not stripped or "|" not in stripped:
             in_table = False
             pending_header = False
             continue
@@ -521,18 +529,6 @@ def _table_data_rows(section: str) -> list[tuple[int, list[str]]]:
         else:
             pending_header = len(cells) >= 2
     return rows
-
-
-def _strip_fenced_blocks(text: str) -> str:
-    out: list[str] = []
-    in_fence = False
-    for line in text.splitlines():
-        if line.lstrip().startswith(("```", "~~~")):
-            in_fence = not in_fence
-            continue
-        if not in_fence:
-            out.append(line)
-    return "\n".join(out)
 
 
 def check_composability_and_cell_budgets(repo: Path = REPO) -> list[str]:
@@ -565,17 +561,17 @@ def check_composability_and_cell_budgets(repo: Path = REPO) -> list[str]:
                 errors.append("docs/LIMITATIONS.md: Composability Matrix has no data rows")
             for row_idx, cells in comp_rows:
                 row_label = cells[0] if cells else f"row {row_idx}"
-                for col_idx, cell in enumerate(cells[1:], start=2):
+                for col_idx, cell in enumerate(cells, start=1):
                     count = _visible_words(cell)
                     if count > COMPOSABILITY_CELL_MAX_WORDS:
                         errors.append(
                             f"docs/LIMITATIONS.md §1 {row_label} col {col_idx}: "
                             f"{count} visible words exceeds cap ({COMPOSABILITY_CELL_MAX_WORDS})"
                         )
-                    if "≈" in cell and "](" not in cell:
+                    if col_idx > 1 and "≈" in cell and not re.search(r"\]\([^)\s]+\)", cell):
                         errors.append(
                             f"docs/LIMITATIONS.md §1 {row_label} col {col_idx}: "
-                            "approximate cell ('≈') must link to its derivation or limitation"
+                            "approximate cell ('≈') must link to a non-empty derivation or limitation"
                         )
 
         prac_sec = _section_body(lim_text, "## 3. Practical Limitations and Workarounds")
@@ -635,14 +631,26 @@ def check_new_ticket_why_template(repo: Path = REPO) -> list[str]:
         if why_sec is None:
             errors.append(f".tickets/{ticket_file.name}: missing '## Why / Capability' section")
             continue
-        clean_why = _strip_fenced_blocks(why_sec)
+        lines = why_sec.splitlines()
         for label in WHY_REQUIRED_LABELS:
-            m = re.search(
-                rf"(?m)^\s*[-*]\s*[*`]*{re.escape(label)}[*`]*\s*:[*`]*([^\n]*)",
-                clean_why,
+            pat = re.compile(
+                rf"^\s*[-*]\s*[*`]*{re.escape(label)}[*`]*\s*:[*`]*(.*)$",
                 re.IGNORECASE,
             )
-            if not m or not re.search(r"[A-Za-z0-9]", m.group(1)):
+            found = False
+            for i, line in enumerate(lines):
+                m = pat.match(line)
+                if not m:
+                    continue
+                body_parts = [m.group(1)]
+                for cont in lines[i + 1 :]:
+                    if not cont.strip() or re.match(r"^\s*(?:[-*]\s+|#)", cont):
+                        break
+                    body_parts.append(cont)
+                if re.search(r"[A-Za-z0-9]", " ".join(body_parts)):
+                    found = True
+                    break
+            if not found:
                 errors.append(
                     f".tickets/{ticket_file.name}: Why section missing nonempty bullet '{label}:'"
                 )
