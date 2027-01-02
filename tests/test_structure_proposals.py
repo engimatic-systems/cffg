@@ -249,3 +249,30 @@ def test_replay_scales_to_ten_times_the_edit_count(copies):
     result, points = replay_proposal(make(steps, models), models)
     assert len(result.factors) == copies + 1 and len(t.factors) == 1
     assert set(points) == {"p"}
+
+
+def test_joint_declaration_bundle_preserves_chain_ports_and_sibling_fragments(hmm_slice):
+    from cffg.core import Chain, PlateSpec
+    from cffg.core.edits import ReplaceVariable
+    from cffg.core.scoped_address import ScopedAddress
+
+    plate = PlateSpec(hmm_slice, (2,), (Chain("tail", "head"),))
+    sibling = PlateSpec(hmm_slice, (1,), per_copy_blobs=("A", "B"))
+    t = Template("chain", plates={"cells": plate, "other": sibling})
+    arrays = {"B": np.eye(3), "A": np.full((2, 3), .5),
+              "other/0/B": np.eye(3), "other/0/A": np.full((2, 3), .5)}
+    source = {"original": (t, arrays)}
+    anchor = ScopedAddress.resolve(t, "cells/1/trans", "factors")
+    edits = [ReplaceVariable(VariableSpec(v, 4)) for v in hmm_slice.variables if v.startswith("z")]
+    step = edit_step([], parameters={"A": "newA", "B": "newB"}, declarations=[(anchor, edits)])
+    inputs = {"newB": np.eye(4), "newA": np.full((2, 4), .5)}
+    proposal = make([step], source, inputs)
+    result, values = replay_proposal(json.loads(json.dumps(proposal)), source, inputs=inputs)
+    assert result.plates["cells"].fragment.ports == hmm_slice.ports
+    assert result.plates["cells"].fragment.variables["z_in"].cardinality == 4
+    assert hmm_slice.variables["z_in"].cardinality == 3
+    assert result.plates["other"].fragment.variables["z_in"].cardinality == 3
+    compile_template(result, arrays=values)
+    step["declarations"][0]["anchor"]["copies"][0][1][0] = 2
+    with pytest.raises(ProposalError, match="address|index"):
+        make([step], source, inputs)

@@ -12,11 +12,12 @@ from cffg.core import Template, expand_plates, validate
 from cffg.core.compose import compose
 from cffg.core.edits import (
     RebindBlobPath,
-    apply_edits,
+    apply_scoped_edits,
     bundle_from_json,
     bundle_to_json,
 )
 from cffg.core.serialize import structure_hash
+from cffg.core.scoped_address import ScopedAddress
 
 
 class ProposalError(ValueError):
@@ -28,13 +29,19 @@ def _id(value, field):
         raise ProposalError(f"{field} must be a nonempty string")
 
 
-def edit_step(actions, *, parameters=None):
+def edit_step(actions, *, parameters=None, declarations=()):
     """Apply one atomic edit bundle; map changed blob names to numeric input IDs."""
-    return {
+    step = {
         "op": "edit",
         "actions": json.loads(bundle_to_json(actions)),
         "parameters": dict(parameters or {}),
     }
+    if declarations:
+        step["declarations"] = [
+            {"anchor": address.record(), "actions": json.loads(bundle_to_json(bundle))}
+            for address, bundle in declarations
+        ]
+    return step
 
 
 def compose_step(fragment_id, bonds, *, name, scope_a="a", scope_b="b"):
@@ -82,10 +89,19 @@ def _lookup(mapping, key, kind):
 
 
 def _edited(template, arrays, step, parameter):
-    if set(step) != {"op", "actions", "parameters"}:
+    if set(step) - {"declarations"} != {"op", "actions", "parameters"}:
         raise ProposalError("invalid edit fields")
     actions = bundle_from_json(json.dumps(step["actions"]))
-    result = apply_edits(template, actions)
+    groups = [(None, actions)]
+    for item in step.get("declarations", ()):
+        if set(item) != {"anchor", "actions"}:
+            raise ProposalError("invalid declaration fields")
+        anchor = ScopedAddress.from_record(template, item["anchor"])
+        bundle = bundle_from_json(json.dumps(item["actions"]))
+        if any(isinstance(a, RebindBlobPath) for a in bundle):
+            raise ProposalError("bind scoped numerical parameters explicitly")
+        groups.append((anchor, bundle))
+    result = apply_scoped_edits(template, groups)
     declared = expand_plates(result).blobs
     updated = {k: v for k, v in arrays.items() if k in declared}
     for action in actions:

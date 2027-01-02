@@ -28,8 +28,8 @@ Host array checks for goals and compilation live in `core/numeric.py` and `core/
 | Rolling agent bindings (`AgentSpec`, `BeliefBinding`) | Serializes planning action readout, perception action/observation `DATA` ports, and persistent `BeliefBinding`s (state blocks, prior factor, filter variable, `BoundaryFactorization`, optional episode learnable). Participates directly in `structure_hash`. |
 | Recurrence destination trees (`FactorSpec.recurrence_tree`, `recurrence_owners`) | Schema `1.3` serializes gate IDs, ordered children, destination leaf labels, and a source-by-preorder-gate owner index map (migrating `1.2` trees and earlier decision lists after hash verification). Preorder log-score accumulation and reverse subtree-mass passes use $O(K^2)$ scratch and two `int32` child indices per gate with zero extra message slots or Bethe edge entropies. Parameter banks deduplicate shared named blobs (never by numeric equality) and pool float64 gate statistics by owner. |
 | Goal utilities & model lint (`core/goals.py`, `core/model_lint.py`) | `core/goals.py` translates outcome utilities into fixed categorical parameter blobs without JAX. `core/model_lint.py` audits factor roles, parameter edges, `DATA` ports, and fixed categorical preference scale/support on P-substituted channels (`Engine.run` emits the disabled-`DELTA`-hardening warning once sweep count is resolved). |
-| Atomic graph edits (`core/edits.py`) | `check_edits` validates and `apply_edits` atomically commits typed action sequences (`AddVariable`, `AddFactor`, `RemoveFactor`, `RemoveVariable`, `ReplaceFactor`, `AddConstraint`, `RemoveConstraint`, `DeclarePort`, `RemovePort`, `AddBlob`, `RebindBlobPath`, `SetPlateDims`), serialized via `bundle_to_json` / `bundle_from_json` alongside template-level `compose`. |
-| Structure proposals (`cffg.agents.structure_proposals`, `agents/structure_operators.py`) | Replays ordered edit bundles and typed-port compositions with scoped factor arrays. Candidate IDs hash the full recipe; relocatable blob digests cover named shapes, dtypes, and exact C-order bytes (requiring explicit values for added/rebound blobs). Operators resize hidden selectors alongside paired categorical/Gaussian emissions and retire orphaned priors/blobs. The [test fragments](../../tests/oracles/structure_fragments.py) illustrate how `.npz` archives bundle a `Template`, observation meanings, re-verified ports, sorted numbered blobs, and exogenous contact/agency metadata. |
+| Atomic graph edits (`core/edits.py`) | `check_edits` validates and `apply_edits` atomically commits typed action sequences (`AddVariable`, `ReplaceVariable`, `AddFactor`, `RemoveFactor`, `RemoveVariable`, `ReplaceFactor`, `AddConstraint`, `RemoveConstraint`, `DeclarePort`, `RemovePort`, `AddBlob`, `RebindBlobPath`, `SetPlateDims`), serialized via `bundle_to_json` / `bundle_from_json` alongside template-level `compose`. |
+| Structure proposals (`cffg.agents.structure_proposals`, `agents/structure_operators.py`) | Replays ordered edit bundles and typed-port compositions with scoped factor arrays. Candidate IDs hash the full recipe; relocatable blob digests cover named shapes, dtypes, and exact C-order bytes (requiring explicit values for added/rebound blobs). Operators resize all incident axes, including self-transitions, and remove obsolete affine input blocks. The [test fragments](../../tests/oracles/structure_fragments.py) illustrate how `.npz` archives bundle a `Template`, observation meanings, re-verified ports, sorted numbered blobs, and exogenous contact/agency metadata. |
 
 ## 2. Serialization, Initializers, and Portable Bundles
 
@@ -85,7 +85,15 @@ Constructors snapshot caller mappings (read-only), sequences (tuples), and numer
 via `np.ufunc.at` on CPU views), copies lazily at JAX boundaries, indexes private storage
 before conversion, and shares immutable payloads across `dataclasses.replace`.
 
-Structural edits rebuild a fresh `Arena`. Observations, messages, hard-constraint payloads,
+`FactorAxisMap` reconciles tied parameter blocks before a structure proposal changes
+any arrays. `apply_scoped_edits` validates the parent and modified plate declarations
+as one transaction. `ReplaceVariable` preserves each port and `RemoveBlob` drops an
+obsolete private binding from its plate. A changed source, scope or numeric input
+invalidates the proposal identity.
+
+`propose_operator(..., reserve=spec)` compiles both endpoints against the requested
+capacity. Explicit limits reject overflow. Geometric buckets can change and kernels
+without a domain embedding keep their exact shape. Structural edits rebuild a fresh `Arena`. Observations, messages, hard-constraint payloads,
 and learned parameters update dynamically inside per-instance `State` (`Arena.log_params`
 stores initial default values only).
 

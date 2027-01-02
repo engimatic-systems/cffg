@@ -134,7 +134,12 @@ def test_gaussian_birth_and_regime_prune_at_scale(dtype):
         fixed = AddRegime("z", np.array([0.]), np.eye(1), 1.0, -1.)
         assert propose_operator("fit", {"fit": model}, fixed).code == "existing_regime"
         assert propose_operator("fit", {"fit": model}, PruneState("z", 0)).code == "empty_support"
-        assert isinstance(propose_operator("fit", {"fit": model}, SplitState("z", 0)), RejectedEdit)
+        split = candidate(model, SplitState("z", 0))
+        _, restored = candidate(split, MergeStates("z", 0, 40))
+        for key, value in model[1].items():
+            np.testing.assert_array_equal(restored[key], value)
+        malformed = SplitState("z", 0, emissions=([.3], [.7]))
+        assert isinstance(propose_operator("fit", {"fit": model}, malformed), RejectedEdit)
 
 
 def test_pruned_affine_input_changes_only_the_scored_gaussian_law():

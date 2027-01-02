@@ -99,6 +99,24 @@ print(round_result.selected_id, round_result.reason)
 - **[Repository test fragments](../../tests/oracles/structure_fragments.py)** include `object_persistence()`, `contact_causality()`, and `agency()` with label-checked `GLUE` ports.
 - **Surprise tripwire:** `ProposalTrigger(threshold=3.0, consecutive=2)` fires after repeated high-BFE monitoring windows.
 
+### Edit one incident neighborhood
+
+Pass the name of a hidden variable to `propose_operator`. A name in a plate copy
+selects the compact declaration shared by all copies. Replay validates the parent
+identity and each numeric array before exposing a new model.
+
+| Operation | Effect |
+| --- | --- |
+| `SplitState("state", 1, .25)` | Divide outcome mass and duplicate conditioning columns. For changed child emissions supply a mapping by matrix blob. A self-transition changes on both axes. |
+| `MergeStates("state", 1, 2)` | Add outcome rows. Weight conditional columns by the sum of distinct categorical priors, uniformly if none exist, or supply `masses=(left, right)`. Gaussian covariance includes between-group scatter. |
+| `AddRegime` | Supply an observation and covariance per Gaussian head, naming the factors for multiple heads. The selected prototype supplies additional conditional inputs. |
+| `PruneState` | Drop the category, then normalize surviving probability columns. A column with no remaining support rejects the proposal. |
+| `PruneGaussianInput("sensor", "x1")` | Remove the entire input block. Preserve other readers and lower one remaining affine input to a linear factor. |
+
+Ordinal outputs split in place and merge only adjacent states. Inspect
+`StructuralCandidate.approximation` before using pooled conditionals. Score edits
+on fresh data, especially when a merge changes correlations.
+
 ### Compare forecasts before learning
 
 Use a common clock and the same physical readings for every candidate. Declare the

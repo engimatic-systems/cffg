@@ -85,3 +85,25 @@ Runtime numerical or status invariant. Public structural scoring is a validated 
 Validation — 57 focused BMR and transition checks passed. Exact rational refits cover sparse transition tables, a singleton and an empty column. The scale-invariant reversal holds at 10^14. A separate deterministic 600-column probe over prior exponents from −20 to 20 agreed with direct log accumulation within 9.1e-11 nats. `uv run python tools/dashboard.py --run-suite` passed with 4,269 passed and 3 skipped in 380 s. Documentation, hygiene, README, dependency and whitespace checks passed.
 
 Keep cff-m3xj in progress for the incident-star edits and natural-coordinate migration PRs.
+
+**2026-12-30T14:29:06Z**
+
+Pre-code design check — 0.1 incident edits. New IR field / edits and Runtime numerical or status invariant. Keep Template unchanged. Add a port-preserving variable replacement and let one proposal validate several existing declaration anchors at once. Share FactorAxisMap’s expanded alias, equality, plate, tied-parameter and rolling-axis traversal with permutation. Replace the one-emission special cases with role-dependent mass redistribution and conditional pooling, proper Gaussian moments and contiguous parent-block removal. Retain the existing proposal identity and JSON checks and require successful source and destination compilation under the requested reservation. Scope the migration path separately in 0.2. Test both precisions, sparse support, invalid/empty columns and conflicting readers, 10× domains, host edit/replay, grouped JIT and tight versus padded runs. No new solver, message or checkpoint algebra.
+
+**2026-12-30T14:29:06Z**
+
+How should all incident axes change? core/factor_axes.py connected and uses resolve equality and plate copies. Use each physical blob once and check each role. Parametric carrier size is the product of table extents. Split output mass and duplicate conditioning columns, both on self transitions. kernels/multiparent_discrete uses concatenated parent blocks, ordinal max and additive biases. Split logits by adding log shares to biases. Arbitrary output merges can be lossy. Preserve ports across scoped edits and reduce gaussian_affine arity to gaussian_linear at one parent. compiler/reserved_layout keeps some exact shapes. Check tight vs reserved execution. High confidence from source and tests/test_{plate_permutations,multiparent_discrete,capacity}.py.
+
+**2026-12-30T14:44:25Z**
+
+Apply split, merge, regime birth, pruning and affine input removal to connected factor roles. Both transition axes, multiple sensors, ordinal and additive conditionals, Gaussian moment scatter, carrier sizes and plate wiring follow the same edit. Replay checks numeric identities and compilation with requested capacity. A deliberate change replaces the old blanket Gaussian-split rejection with exact duplicate-child recovery and malformed-input checks.
+
+Removed the single-emission restriction and the blanket plate rejection. Shared FactorAxisMap traversal reconciles occurrences with permutation. Scoped transactions reuse the existing action codec and validation. A source-free Gaussian ancestor can be removed, while another reader remains connected. Test scenarios are confined to tests. No new inference path or task policy.
+
+Against `wave2/07-cff-m3xj-bmr`, `src/cffg/` has +539 / −262 lines (net +277). No file moves. Core totals 59158 nonblank, non-comment Python lines excluding Studio, within the 68,000-line limit through 2B.
+
+New IR field / edits and Runtime numerical or status invariant. No Template schema or checkpoint changes. Host transforms feed normal tight, capacity-reserved, auto, flood and grouped vmap paths. Explicit capacity limits are checked on both compiles. Auto buckets and unsupported embeddings may still need new executables. Merge projections are labeled. Active learners still require explicit migration.
+
+Validation — 84 focused edit, proposal, search, codec and plate checks passed. Separate prequential and controlled-affine checks passed. Cases cover f32/f64, ten private transitions, both axes of a sparse absorbing transition, grouped estimates, mixed Gaussian heads, covariance scatter, stale arrays, invalid capacity and a retained reader. `uv run python tools/dashboard.py --run-suite` passed with 4,284 passed and 3 skipped in 389 s. Documentation, hygiene, README, dependency graph and whitespace checks passed.
+
+Ticket stays in progress for natural-coordinate migration and bank export. The next PR will use the same index and input-block maps.

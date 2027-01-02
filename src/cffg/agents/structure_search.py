@@ -73,6 +73,7 @@ def _snapshot(proposal):
     return StructuralCandidate(
         deepcopy(proposal.record),
         {key: np.array(value, copy=True) for key, value in proposal.inputs.items()},
+        proposal.approximation,
     )
 
 
