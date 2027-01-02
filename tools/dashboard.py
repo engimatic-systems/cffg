@@ -129,6 +129,8 @@ EPIC_FILES = {
         "test_selective_marginals.py",
         "test_run_strategies.py",
         "test_ledger.py",
+        "test_region_accounting.py", "test_region_response.py",
+        "test_region_gates.py", "test_joint_separator.py", "test_region_credit.py",
         "test_readout_owners.py",
         "test_sensing_information.py",
         "test_gaussian_sensing_trees.py",
