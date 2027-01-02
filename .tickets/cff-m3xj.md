@@ -49,7 +49,11 @@ reject or discard active `Learnables` counts (`0.2`) and cannot promote online
 - Pre-code check: before coding, record in `tk` the smallest extension to
   existing IR/Arena/Engine primitives that passes the oracle and what existing
   code gets unified or deleted (`none` allowed with evidence).
-- Change-path rows: **New IR field** / edits (`structure_operators.py`),
-  **Learnable or checkpoint feature** (`learn.py`, `component_bank.py`), and
-  **Runtime numerical or status invariant** (`AGENTS.md` standing surfaces).
+- **Reviewable atomic delivery:** Keep this as one `tk` ticket authorizing up
+  to 3 atomic stacked PRs (`0.3` fixed-count conjugate BMR prior replacement,
+  `0.1` `FactorAxisMap` incident-star edits, `0.2 & 0.4` `Δη` natural-coord
+  migration); close only after migration passes replay.
+- Change-path rows: **New IR field** / edits (`agents/structure_operators.py`),
+  **Learnable or checkpoint feature** (`vm/learn.py`, `kernels/component_bank.py`),
+  and **Runtime numerical or status invariant** (`AGENTS.md` standing surfaces).
   FSL/RGM/LLM proposal invention lives downstream in Aelfrice (`aw-1vj9`).

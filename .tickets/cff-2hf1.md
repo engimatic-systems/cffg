@@ -27,9 +27,9 @@ exemptions are resolved together without five micro-PRs.
    the `Ticket: none` exemption in `tests/test_hygiene.py:87` (mirroring it in
    `tools/check_docs.py` with positive/negative tests).
 2. **`DELETED_DOC_RE` sweep (`cff-bq1r`):** Fix stale doc paths in
-   `docs/READING.md:6` (`D05`), `docs/todo-notes/glucose-cffg-agent.md:45`,
-   and the twelve `src/cffg/` module docstrings; extend `DELETED_DOC_RE` in
-   `tools/check_docs.py` across `docs/`, `docs/todo-notes/`, and `src/cffg/`.
+   `docs/READING.md:6` (`D05`) and the twelve `src/cffg/` module docstrings;
+   extend `DELETED_DOC_RE` in `tools/check_docs.py` across `docs/`,
+   `docs/todo-notes/`, and `src/cffg/`.
 3. **Guide 04 receivers (`cff-13a3`):** Qualify `MeanTrainer` / `NeuralTrainer`
    online methods in `docs/guides/04-learning-and-bundles.md` and state that
    `step_online` returns `TrainingStep` whose `.state` is carried (including

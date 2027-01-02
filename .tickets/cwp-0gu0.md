@@ -43,5 +43,8 @@ not been revealed to that player.
   Verify host/JIT, flooding/scheduled through model execution, single/vmap and
   current/legacy checkpoints.
 - Try existing Template, constraints and contingent search first. Any missing
-  information-set identity needs the New IR field review. No card rules or
-  tournament code in CFFG.
+  information-set identity needs the New IR field review. No card rules,
+  tournament code, or game-theoretic exploitability evaluators in CFFG
+  (Cooper `cwp-4tox` 5b: strictly generic information-set math in CFFG;
+  poker exploitability stays downstream in Aelfrice `aw-78wq` and FGBench
+  `fgb-nmln`).

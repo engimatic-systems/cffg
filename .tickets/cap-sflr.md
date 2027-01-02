@@ -39,14 +39,17 @@ and its score without knowing how an arena stores that factor.
   observation change. Disclose decision, approximation, cost and restart
   differences. Expose a reproducible override and reject incompatible
   choices. Persist model requirements independently of transient caches.
-- Audit Colony.run, both rolling planners, SolverDispatch and the Studio
-  worker against Engine.plan and schedule_for. Replace duplicated GFE,
-  adaptive, damping and fallback checks when logically equivalent. Expose
-  remaining differences as tested capability limits.
-- Make Learnables, Colony, Hierarchy and the SolverDispatch result
-  discoverable together in the lazy cffg facade and checked inventory.
-  Preserve current documented submodule imports. Verify import identity,
-  no duplicate classes and no eager backend initialization.
+- Audit `Colony.run`, unified `RollingAgent` (`agents/_rolling.py` and
+  `agents/gaussian_agent.py`), `SolverDispatch`, and the Studio worker against
+  `Engine.plan` and `schedule_for`. Replace duplicated GFE, adaptive, damping,
+  and fallback checks when logically equivalent (`<= 0` net core LOC target
+  while **explicitly preserving fallback consent**). Expose remaining
+  differences as tested capability limits.
+- Keep `cwp-wath`'s slim 18-symbol lazy `cffg.__all__` (where `Learnables`,
+  `Colony`, `RollingAgent`, `Engine`, and `Template` already export lazily)
+  and keep `Hierarchy` frozen under `cffg.agents.hierarchy` (`cwp-e76h`, never
+  re-exported at root). Expose structured `SolverDispatch` / explanation
+  output cleanly without eager backend initialization or duplicate classes.
 
 ## Design & Guardrails
 

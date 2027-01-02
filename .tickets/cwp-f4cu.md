@@ -44,7 +44,8 @@ learner owner.
   existing IR/Arena/Engine primitives that passes the oracle and what existing
   code gets unified or deleted (`none` allowed with evidence).
 - Learnable or checkpoint feature and Derived component coordinate. Check
-  core/gaussian_agent validation and regime_filter ownership. Preserve
+  `core/gaussian_agent.py` validation and `agents/regime_filter.py` ownership
+  through the unified `RollingAgent` lifecycle (`cwp-723z`). Preserve
   MU3/ordinary lifecycle separation. Host/JIT, current/legacy,
   flooding/scheduled on oracle and single/vmap where supported.
 - Use current one-per-regime carry first. Check compatibility with cap-a5vd if

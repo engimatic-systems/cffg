@@ -5,10 +5,10 @@ deps: []
 links: [cap-hn8q]
 created: 2026-12-13T04:35:46Z
 type: task
-priority: 2
+priority: 3
 assignee: coopwilliams
 parent: chgr-tnds
-tags: [research, hybrid, planning, learning]
+tags: [research, hybrid, planning, learning, parked]
 ---
 # Research long-horizon planning with action-dependent learned dynamics
 

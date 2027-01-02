@@ -52,7 +52,8 @@ host-dispatch overhead.
 
 - Pre-code check: before coding, record in `tk` the smallest IR/Arena/Engine
   extension that passes the oracle and what code gets unified or deleted (`none`
-  with evidence).
+  with evidence). Compiled fixed-chart GFE phases already batch in `Colony`,
+  so shrink work strictly around the remaining per-member Python loops.
 - **Runtime numerical or status invariant**: freeze converged or failed members
   in-place via array masks (`jnp.where`/`lax.while_loop`) honoring `cff-94mg`
   undamped residuals and `cff-zndo` fixed-shape `Learnables`. Standing

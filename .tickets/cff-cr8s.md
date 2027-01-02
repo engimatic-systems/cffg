@@ -1,6 +1,6 @@
 ---
 id: cff-cr8s
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-12T04:25:24Z
@@ -32,3 +32,9 @@ tags: [benchmark, glucose]
 - Keep the 24-hour reference protocol and 8-hour comparison protocol distinct in code and reports so results from different cohorts or durations are never conflated.
 - Architecture change-path row: isolated benchmark harness extension (`tools/benchmarks/glucose.py`, `tools/benchmarks/glucose_scoring.py`, `tests/test_glucose.py`); no core IR, compiler, or inference VM changes.
 - Duplicated execution surfaces (`host/JIT`, `flooding/scheduled`, `single-instance/vmap`, `current/legacy checkpoint`): all `N/A` for this simulator harness task.
+
+## Notes
+
+**2026-12-30T06:40:00Z**
+
+Relocated out of CFFG per Cooper's Single-Domain Red Flag rule (`cwp-4tox`) to FGBench `FGB-vu0t` (`P3`, parked benchmark protocol).

@@ -57,6 +57,7 @@ git pull --ff-only origin "$BASE_BRANCH"
 - Keep new files `<= 1000` lines of code (excluding comments/whitespace); think twice before growing files already over `700` lines.
 - Don't write tests merely for the sake of writing tests.
 - **No ticket-shaped code in `src/cffg/`.** Keep ticket-specific toy scenarios, fixture names, and harness glue strictly in `tests/`. Reject any PR that embeds a ticket scenario in `src/cffg/` or adds a one-ticket wrapper class instead of extending an existing primitive (a renamed fixture is still a fixture).
+- **Domain-agnostic math & Single-Domain Red Flag.** CFFG tickets and roadmap tables may cite motivating benchmarks (e.g. poker, NetHack, YOMI, ARC-AGI-3, rover) for human readability, **but every `src/cffg/` primitive and public API must be domain-agnostic**. If a proposed capability's actual math or API only makes sense in a single domain, treat it as a **Red Flag** and escalate to Cooper instead of shipping it in CFFG (relocate to Aelfrice as a Scion/Scaffold or to FGBench).
 
 ## PR writing
 - **Subtraction & modularity check:** every feature or refactor PR states:
@@ -74,7 +75,7 @@ This project will span many context windows. The rule that makes that survivable
 - **Holds override ready work.** After bootstrap and before work, stages or landing, check `D=$HOME/.local/state/cffg-comparisons` on the coordinator.
   Only if the coordinator verifies setup has never begun may non-experiment work proceed without stores. Every study, pilot or builder needs matching active `comparison-run` tickets.
   Once setup begins, the coordinator [checks both live stores](docs/ROADMAP.md#experiment-comparisons) with `TICKETS_DIR="$D/cffg"` and `TICKETS_DIR="$D/fgbench"`. Require fresh clearance for each worker. Never trust branch files.
-  Any `open` or `in_progress` `comparison-hold`, access denial or missing, uncertain or inconsistent state stops `CFFG` and `FGBench` (relaxed unscored prototyping in `Aelfrice` stays unblocked). Only Cooper may release a miss.
+  Any `open` or `in_progress` `comparison-hold`, access denial or missing, uncertain or inconsistent state stops `CFFG` and `FGBench` (unscored prototyping in `Aelfrice` stays unblocked). Only Cooper may release a miss.
 - Skip already supplied `AGENTS.md`. Run `tk ready`, pick one ticket (or a few
   tiny ones) and follow **Session bootstrap** before branching. Use the ticket,
   design notes and comments as the handoff. Reference its ID in atomic commits.

@@ -1,6 +1,6 @@
 ---
 id: cff-t2g3
-status: open
+status: closed
 deps: [cff-x0sv, cff-cr8s]
 links: [cff-cz6v]
 created: 2026-07-05T23:57:38Z
@@ -43,3 +43,7 @@ Target baseline (from Cooper, 2026-07-05): VERSES-era hand-tuned experiments ach
 **2026-11-28T05:33:27Z**
 
 Pinned `simglucose` 0.2.11 (`a6f6777586c8`) `T1DSimEnv.step` averages simulated model `Gsub` over each 3-minute Dexcom interval and sets `step.done` when interval-average `step.info["bg"]` is strictly `< 10` or `> 600 mg/dL` (exact 10 and 600 do not terminate). Earlier CFFG branch `sim-glucose` (`5427d48`) also tracked `< 54` and `> 250 mg/dL` sample/episode excursions; `cff-cr8s` records both metrics.
+
+**2026-12-30T06:40:00Z**
+
+Relocated out of CFFG per Cooper's Single-Domain Red Flag rule (`cwp-4tox`) to Aelfrice `ael-d60q` (`P3`, parked `wind-up` Scion candidate; pairs with FGBench `FGB-vu0t`). Deleted `docs/todo-notes/glucose-cffg-agent.md`.

@@ -5,9 +5,9 @@ deps: [cwp-7sud]
 links: [cwp-huea, cwp-9w2u, cwp-v9kp, cwp-la1v]
 created: 2026-12-26T06:02:08Z
 type: feature
-priority: 2
+priority: 3
 assignee: coopwilliams
-tags: [wave2, time, segmentation]
+tags: [wave2, time, segmentation, parked]
 ---
 # Infer overlapping intervals and distinguish a resumed process from a fresh start
 

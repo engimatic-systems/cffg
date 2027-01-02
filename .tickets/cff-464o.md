@@ -20,19 +20,22 @@ observation.
 
 ## Acceptance Criteria
 
-- Expose stable boundaries through Engine and RollingAgent for categorical,
-  Gaussian and scheduled two-rate windows. Provide a compact versioned
-  digest with revision, observation
+- Shrink strictly onto shipped Wave 1.5 `Engine.run_tick`, locked feedback,
+  and atomic checkpoint recovery (`cwp-723z`/`cwp-e76h` — no new parallel
+  runtime): expose a compact versioned boundary digest across categorical,
+  Gaussian, and scheduled two-rate windows carrying revision, observation
   cutoff, goals due, boundary beliefs, applied input, owner contributions,
-  slot capacity, action ties and FailureDiagnostic when available.
+  slot capacity, action ties, and `FailureDiagnostic` when available.
 - Distinguish proven impossible evidence, lost approximate support, budget
-  exhaustion and divergence. Preserve FE comparability facts including masks
+  exhaustion, and divergence. Preserve FE comparability facts including masks
   and amounts of evidence. A missing reading alone cannot establish surprise.
   Never combine unrelated local energies into global confidence.
-- Compare immediate continuation with checkpoint, delayed reply and resume.
-  Duplicate, stale or conflicting revisions must leave state, keys and
-  learning unchanged. Include exact zeros, vacuity, f32/f64, 10,000 ticks and
-  bounded carry. Inject failed siblings at each commit boundary.
+- Compare immediate continuation with checkpoint, delayed reply, and resume.
+  **Check revision and evidence cutoff beyond tick equality** (a same-tick
+  observation can invalidate earlier advice). Duplicate, stale, or conflicting
+  revisions must leave state, keys, and learning unchanged. Include exact
+  zeros, vacuity, `f32`/`f64`, 10,000 ticks, and bounded carry. Inject failed
+  siblings at each commit boundary.
 - Verify replay across all three window types through the shared lifecycle.
   Keep Hierarchy frozen as the D16 reference. Reuse one validation rule where
   semantics agree. Retain archive identity and explicit migration failures.

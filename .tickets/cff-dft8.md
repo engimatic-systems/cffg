@@ -41,9 +41,7 @@ Cartesian-product state and likelihood table before planning.
 4. Keep kernels pure `jax.vmap`-clean (`jnp.where` / `jax.lax.while_loop`, zero
    host syncs) and verify a 3-member permuted mixed-status `Colony` batch
    matches standalone `Engine` runs.
-5. Delete the resolved single-input GFE item in
-   `docs/todo-notes/engine-refinements.md` if fully superseded.
-- When composed with cff-6lri, exercise a permuted homogeneous bucket
+- When composed with `cff-6lri`, exercise a permuted homogeneous bucket
   and verify batched execution without a per-member serial fallback.
 
 ## Design & Guardrails
@@ -51,10 +49,10 @@ Cartesian-product state and likelihood table before planning.
 - Pre-code check: before coding, record in `tk` the smallest extension to
   existing IR/Arena/Engine primitives that passes the oracle and what existing
   code gets unified or deleted (`none` allowed with evidence).
-- Change-path row: **New factor or rule family** (`specialized/discovery.py`,
-  `specialized/composites.py`, `multiparent_discrete.py`, `ledger_terms.py`).
-  Do not lower multi-parent GFE nodes into dense $\prod K_i$ tables behind the
-  scenes.
+- Change-path row: **New factor or rule family** (`compiler/specialized/discovery.py`,
+  `compiler/specialized/composites.py`, `kernels/multiparent_discrete.py`,
+  `vm/ledger_terms.py`). Do not lower multi-parent GFE nodes into dense
+  $\prod K_i$ tables behind the scenes.
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled` and
   `single-instance/vmap`; `current/legacy checkpoint` is `N/A` (existing
   serialized `matrix_cat` GFE templates remain unchanged).

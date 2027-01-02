@@ -40,3 +40,7 @@ Cooper set the `.cffgz` compatibility policy on 2026-11-27: the **first stable r
 **2026-11-28T05:17:06Z**
 
 Policy settled (Cooper, 2026-11-27): first stable writer is the guaranteed compatibility floor; alpha schema-2 imports are best-effort; schema-1 (`tests/fixtures/rslds-base-4d790231.cffgz`) refusal stands because priors/ownership cannot be reconstructed from point arrays alone. Docs updated; remaining work is gated on cutting the first stable release.
+
+**2026-12-30T06:40:00Z**
+
+Release cut explicitly deferred by Cooper (`cwp-4tox`) pending DevOps release-setup review; `cff-1xig` remains gated on whichever 1.0 release Cooper schedules and always pins that first stable writer.

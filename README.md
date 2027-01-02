@@ -78,7 +78,7 @@ Vision principles live in [docs/NORTH_STAR.md](docs/NORTH_STAR.md); wave details
 |---|---|---|
 | **Wave 0** | Tree MAP traceback, Tier-1 contract/Studio fixes, 1D in-graph Gaussian interval EP, hybrid partial-goal chains | ✅ Complete ([interval-ep.md](notes/benchmarks/interval-ep.md)) |
 | **Wave 1** | **Core Honesty + "Adaptive Robot" Gate** (undamped residuals, mask-honest observations, hidden-regime IMM and nonlinear rolling, `gaussian_affine` motor learning, portable `ScopedAddress` `Learnables`) | ✅ Complete ([adaptive_robot.py](examples/adaptive_robot.py)) |
-| **Wave 1.5** | Logical time, evidence ownership, delayed credit and decisions in independent or connected models | Proposed |
+| **Wave 1.5** | Logical time, evidence ownership, delayed credit, unified rolling lifecycle, and shared-time exit | ✅ Complete ([schedules-and-colony.md](notes/benchmarks/schedules-and-colony.md#6-shared-time-exit)) |
 | **Wave 2** | Explain, edit and replay a model through public interfaces | Planned |
 | **Wave 3** | Contingent planning, batched predictions and inverse inference | Planned |
 | **Wave 4** | Persistent control first, then independent proofs for discovery, strategic interaction and transfer | Planned |

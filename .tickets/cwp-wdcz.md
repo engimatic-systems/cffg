@@ -44,8 +44,8 @@ each reading.
   existing IR/Arena/Engine primitives that passes the oracle and what existing
   code gets unified or deleted (`none` allowed with evidence).
 - Runtime numerical or status invariant and Learnable or checkpoint feature.
-  Use structure_scoring, model predictions and snapshots. Verify host/JIT,
-  flooding/scheduled where supported, single/vmap grouped candidates and
-  current/legacy restoration.
+  Use `agents/structure_scoring.py`, model predictions, and snapshots. Verify
+  host/JIT, flooding/scheduled where supported, single/vmap grouped candidates,
+  and current/legacy restoration.
 - Independent of editing the topology. External evaluation decides what
   outcome matters.

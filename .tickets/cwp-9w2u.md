@@ -5,9 +5,9 @@ deps: [cap-fffn]
 links: [cap-toqt, cwp-sn63, cwp-wgcm]
 created: 2026-12-23T20:50:50Z
 type: feature
-priority: 2
+priority: 3
 assignee: coopwilliams
-tags: [time, wave2]
+tags: [time, wave2, parked]
 ---
 # Replay a bounded window for delayed observations without rewriting actions
 
