@@ -175,6 +175,22 @@ def test_live_preferences_overrides_and_ancestor_preemption():
         assert retry.learner is tick.learner and retry.result is None
 
 
+def test_zero_time_preemption_keeps_the_previous_evidence_and_transition_version():
+    engine, learner = build()
+    moved = engine.run_tick(engine.init_state(), TickCursor(), 24, execution=applied(),
+                            events=[packet("L1/cue", 1, 1)], learner=learner)
+    assert moved.cursor.carries and moved.commands["L3/decision"] == 0
+    cut = engine.run_tick(moved.state, moved.cursor, 24, elapsed=0, learner=moved.learner,
+                          events=[packet("L3/cut", 1, True)])
+    assert cut.result.status == RunStatus.CONVERGED
+    assert cut.commands["L3/decision"] == 1
+    assert cut.cursor.tick == moved.cursor.tick
+    assert cut.cursor.carries == moved.cursor.carries
+    np.testing.assert_array_equal(totals(cut.learner), totals(moved.learner))
+    for a, b in zip(jax.tree.leaves(cut.state.params), jax.tree.leaves(moved.state.params), strict=True):
+        np.testing.assert_array_equal(a, b)
+
+
 @pytest.mark.parametrize("cue,accuracy", [(None, .99), (1, .5)])
 def test_predictions_and_flat_destination_likelihood_earn_no_transition_credit(cue, accuracy):
     engine, initial = build(accuracy=accuracy)

@@ -203,11 +203,14 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
         check = {s.port: pending[s.name] for s in clock.sources if s.name in pending}
         engine.bind_data(state, check)  # Reject invalid samples before consuming their identities.
     solve = not clock.components or phases.infer or phases.renew or clock.control_ports
-    if not elapsed and not delivery.writes:
+    renewal_only = not elapsed and not delivery.writes
+    if renewal_only:
         solve = bool(phases.infer or phases.renew)
     if solve:
         candidate = state
-        if learner is not None:
+        # A stop with no model input can change which commands are read.
+        # Reinstalling published counts would refit the same observation.
+        if learner is not None and not renewal_only:
             missing = (port for port, value in delivery.writes.items() if value is None)
             params = learner.write(engine, state.params, only=clock.parameters, missing_ports=missing)
             candidate = _replace(state, params=params)
@@ -216,7 +219,7 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
             candidate = _replace(candidate, params=params)
         if delivery.writes:
             candidate = engine.bind_data(candidate, delivery.writes)
-        rollover = bool(elapsed or delivery.events)
+        rollover = not renewal_only and bool(elapsed or delivery.events)
         if carry_budget is not None and rollover:
             separator = condition_boundary(engine, candidate, carry_budget)
             if separator.status is not RunStatus.CONVERGED:
