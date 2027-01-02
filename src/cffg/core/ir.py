@@ -401,8 +401,10 @@ class FactorType:
             return self.edge_roles
         selectors = sum(role.startswith("s") for role in edges) if self.selector_parameters else 0
         count = len(edges) - len(self.edge_roles) - selectors
-        return (self.edge_roles + tuple(f"x{i}" for i in range(count))
-                + tuple(f"s{i}" for i in range(selectors)))
+        parents = tuple(f"x{i}" for i in range(count))
+        if self.edge_roles and self.edge_roles[-1] == "selector":
+            return (*self.edge_roles[:-1], *parents, "selector")
+        return self.edge_roles + parents + tuple(f"s{i}" for i in range(selectors))
 
     def resolved_parameters(self, edges):
         if not self.selector_parameters:
@@ -568,7 +570,8 @@ register_factor_type(
 register_factor_type(
     FactorType(
         "gaussian_switched_affine",
-        edge_roles=("out", "x0", "x1", "selector"),
+        edge_roles=("out", "selector"),
+        variadic=True,
         param_roles=("matrix", "offset", "cov"),
         family="hybrid",
     )
@@ -606,8 +609,7 @@ HYBRID_EDGE_FAMILIES: dict[str, dict[str, str]] = {
     "gaussian_box_event": {"in": "gaussian", "selector": "discrete"},
     "gaussian_mixture": {"out": "gaussian", "selector": "discrete"},
     "gaussian_mixture_linear": {"out": "gaussian", "in": "gaussian", "selector": "discrete"},
-    "gaussian_switched_affine": {"out": "gaussian", "x0": "gaussian", "x1": "gaussian",
-                                 "selector": "discrete"},
+    "gaussian_switched_affine": {"out": "gaussian", "selector": "discrete"},
     "recurrence_link": {"out": "discrete", "in": "discrete", "drive": "gaussian"},
     # out is a Gaussian edge, prec an EF edge (pinned to ef=gamma above).
     "gaussian_prec": {"out": "gaussian", "prec": "ef"},

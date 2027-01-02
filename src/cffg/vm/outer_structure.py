@@ -36,8 +36,8 @@ class OuterStructure(ImmutableRecord):
             rows = np.asarray(mask)
             for group in arena.mix_groups:
                 if group.obs_rows is not None:
-                    ranges.update(int(slot) for slot, row in zip(group.g_scatter[:, group.observed_role], group.obs_rows)
-                                  if rows[row])
+                    slots = group.g_scatter[:, group.observed_role]
+                    ranges.update(int(slot) for slot in slots[rows[np.asarray(group.obs_rows)] != 0])
         edges = arena.edges
         if ranges:
             edges = {name: edge for name, edge in edges.items()

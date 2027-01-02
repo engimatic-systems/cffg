@@ -93,16 +93,16 @@ def backward_statuses(arena, state):
             if group.obs_rows is not None:
                 point = _obs_rows(arena, state.g_obs, group.obs_rows, group.observed_dim)
                 mask = state.g_mask[jnp.asarray(group.obs_rows)]
-            h, p, joint = switched_affine.inputs(group.dims, group.observed_role, eta, precision,
-                                                 params, point, mask)
-            codes = jnp.zeros(len(group.members), dtype=jnp.int32)
-            for target in (1, 2):
-                a, _, w, ready, valid = switched_affine.to_parent(
-                    group.dims, target, h, p, selector, joint
-                )
-                status = _classify_rows(py, selector, a, observed, active, w, y)
-                usable = valid & (ready | (status == BackwardStatus.VACUOUS))
-                issue = jnp.where(valid, BackwardStatus.DROPPED_INFORMATION, BackwardStatus.INVALID_RANK)
-                codes = jnp.maximum(codes, jnp.where(usable, status, jnp.maximum(status, issue)))
+            _, _, status, required = switched_affine.project(
+                group.dims, group.observed_role, selector, eta, precision, params, point, mask
+            )
+            codes = jnp.where(status.common, BackwardStatus.PRESERVED, BackwardStatus.DROPPED_INFORMATION)
+            codes = jnp.where(status.constant, BackwardStatus.CONSTANT, codes)
+            codes = jnp.where(status.resolved, codes, BackwardStatus.UNRESOLVED_RANK)
+            codes = jnp.where(status.extra, BackwardStatus.DROPPED_LINEAR_TERM, codes)
+            codes = jnp.where(status.valid, codes, BackwardStatus.INVALID_RANK)
+            # Report the worst backward likelihood, not the outgoing prediction.
+            codes = jnp.where(required[:, 1:], codes[:, 1:], BackwardStatus.VACUOUS).max(axis=1)
+            codes = jnp.where(mixg._selector_support(selector).any(-1), codes, BackwardStatus.EMPTY_SUPPORT)
         for name, code in zip(group.members, np.asarray(codes), strict=True):
             yield name, BackwardStatus(int(code))

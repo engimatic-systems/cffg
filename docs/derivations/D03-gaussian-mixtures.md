@@ -279,34 +279,44 @@ certificate yields no posterior. P-substituted planning and history reduction
 have distinct objectives. See `tests/test_separator.py` for independent
 integration, switching-model and signed-account checks.
 
-### D03.8 Two-input switched affine factors
+### D03.8 Switched affine factors
 
-`gaussian_switched_affine` represents
-$y=A_s x+B_s u+b_s+\epsilon_s$ with $\epsilon_s\sim\mathcal N(0,Q_s)$.
-For $x=x_0$ and $u=x_1$, the serialized matrix concatenates columns
-$[A_s,B_s]$ in that order. The factor has one categorical selector.
-Independent incoming Gaussian messages give a block diagonal precision on
-$[x,u]$. D03.1 then supplies the selector likelihood, predictive and joint
-moments. Use D03.2 on the same joint, charging both interior input entropies.
+For $m\ge 1$, `gaussian_switched_affine` represents
+$y=b_s+\sum_{i=0}^{m-1}A_{s,i} x_i+\epsilon_s$ with $\epsilon_s\sim\mathcal N(0,Q_s)$.
+The matrix concatenates columns in numeric role order `x0`, `x1`, …, even when widths differ.
+Independent inputs give block diagonal precision on $x=[x_0,\dots,x_{m-1}]$.
+D03.1 and D03.2 give the selector likelihood, joint moments and energy.
+Charge each interior edge entropy once.
 
-For the message **to** $x$, integrate the other input $q(u)=\mathcal N(m,V)$
-first. The convolution changes the intercept to $b_s+B_s m$ and the noise
-to $Q_s+B_s V B_s^T$. Apply the backward rule to $A_s$ using that covariance
-and its component normalizer. Exchange the inputs to send to $u$. Two joint
-maps $[a,1]$ and $[a,-1]$ can have different row spaces while the projected
-input likelihoods share a subspace. A live zero map and a live nonconstant
-map can instead defeat a common-subspace projection. Ordinary BP reports
-this loss at its fixed point. Exact bounded conditioning remains available
-for conditional forests.
+For a message to input $i$, eliminate all other parents and the child
+by [D20 §1](D20-multiparent-gaussian-affine.md#1-output-space-cavity-elimination-and-nullspace-projection-gaussian_affine)
+separately in each mode. Use the unsquared whitened residual rows to test
+for a common informative subspace **on this edge**. For example, joint
+maps $[a,1]$ and $[a,-1]$ have different row spaces but project compatibly
+for either scalar input when $a\ne0$. Incompatible live images at the fixed
+point give a named refusal. Exact conditioning can still solve conditional forests.
 
-A measured input $u_*$ contributes the shift $B_s u_*$, with its columns
-zeroed in the free system. Identity padding contributes zero log determinant
-and its dimension is excluded from Gaussian entropy. Restore $E[u]=u_*$
-and zero covariance with all coordinates before forming moments. Missing
-input DATA leaves the variable free. In particular a completely flat image
-induces a constant backward message when every live branch is flat.
+For one mode write $H$ for the target block, $S,d,W,t,B$ as in D20 §1
+and $J$ for the outgoing precision restricted to common coordinates.
+At the component center $m_s$ in the original coordinates set $r=d-Hm_s$.
+The relative log weight is the selector log mass minus half of
 
-For centered component MNIW, write $z=[y,x,u]$, $m_s=E[z\mid s]$ and
+$$
+\log|S|+\log\det{}^+(B^\top S^{-1}B)+\log|J|
+ +(r+St)^\top W(r+St)-2r^\top t-t^\top S t .
+$$
+
+Mode-independent terms cancel. If $B$ is rescaled to reveal rank, retain
+the column log volumes. Integrating a flat scalar through coefficient $a_s$
+contributes $1/|a_s|$. Evaluate the residual at its center before squaring
+to avoid subtracting large log masses after a translation.
+
+Each measured parent contributes an affine shift, with its columns zeroed
+in the free system. Identity padding contributes zero log determinant.
+Exclude every fixed coordinate from entropy and restore its point mean and
+zero covariance before forming moments. A missing parent stays free.
+
+For centered component MNIW, write $z=[y,x_0,\dots,x_{m-1}]$, $m_s=E[z\mid s]$ and
 $V_s=\mathrm{Cov}(z\mid s)$. With path weight $w$ and conditional
 responsibility $\rho_s$, accumulate the augmented moment
 
@@ -326,7 +336,7 @@ The reported score $-\log\sum_s q_s\exp(-F_s)$ equals the weighted scores
 plus $\mathrm{KL}(w\|q)$. The underlying approximation still applies,
 including interval EP. This command estimates a posterior mean. The mode
 of a discretized action density may have a different magnitude.
-`tests/test_switched_affine.py` and `tests/test_switched_control.py` check
+`tests/test_switched_affine.py`, `tests/test_switched_parents.py` and `tests/test_switched_control.py` check
 these identities against conditional integration, a grid, and restart.
 
 ### D03.9 Joint transition and regression credit

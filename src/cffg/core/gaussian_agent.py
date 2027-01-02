@@ -372,7 +372,7 @@ def validate_window(t: Template, spec) -> list[str]:
                         or control is None or control.role != PortRole.DATA
                         or spec.control_port == spec.observation_port
                         or transition.edges.get("out") != spec.posterior
-                        or set(transition.edges) - ({"selector"} if switched else set()) != {"out", "x0", "x1"}
+                        or not {"out", "x0", "x1"} <= transition.edges.keys()
                         or transition.edges["x1"] != control.variable
                         or getattr(t.variables.get(control.variable), "dim", None) != len(spec.commands)
                         or not _state_path(t, prior.edges["out"], transition.edges["x0"])):
