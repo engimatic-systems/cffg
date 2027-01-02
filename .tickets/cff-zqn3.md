@@ -1,6 +1,6 @@
 ---
 id: cff-zqn3
-status: in_progress
+status: closed
 deps: [cff-qv2d, cff-d8li]
 links: [cff-kul2]
 created: 2027-01-02T07:11:29Z
@@ -56,3 +56,14 @@ Validation — all 12 cold compiles and solves passed in fresh JAX processes. XL
 **2027-01-02T13:07:06Z**
 
 Review pre-code check at 6881b9ed. Same Derived component coordinate and Runtime numerical or status invariant paths. Test point constraints placed on every equivalent wire of a marked selector, including interior, DATA and absorbed ports, against one physical conditional law. Use the ordinary opposing incidence for the projected cavity so equality, clamps and DELTA have one owner. Preserve simultaneous signed Gaussian quotients, sparse support, f32/f64 and plate locality. If a region is improper its public numeric statistics must be shape-correct NaNs, without corrupting structural boolean masks or healthy neighbors. Recheck host vs JIT, mixed vs flood, Engine vs Colony and checkpoint regressions, then rerun cold compile and full validation before stacking #426.
+
+**2027-01-02T13:23:18Z**
+
+I reproduced both failures on `6881b9ed` and addressed them in two commits.
+
+1. `cfedc539` reads the opposing categorical message at the boundary. This includes the equality tree’s clamp or DELTA at any sibling. The new test checks 16 placements across two classes including an extra equality fork and a DATA tap. Each copy matches its analytic FE, label marginals, pair law and Gaussian moments. I tested using opposing Gaussian messages too. Under flooding an unobserved peer then saw an improper prior on the first sweep. Gaussian equalities therefore retain direct addition of exterior natural parameters. They do not admit categorical hardening.
+2. `eac2f4ab` masks failed pair, PG, Gaussian and predictive statistics with shape- and dtype-preserving NaNs. Literal support comes from the categorical cavities when the solver fails before a valid iterate. The test mutates a single motion precision in a sparse two-region graph and checks that every healthy field stays unchanged.
+
+104 focused tests and the full dashboard passed (4,683 passed, 3 skipped, 590.213 s). All six fresh Engine compiles took 1.589–1.706 s, with equal StableHLO counts for H=8 and H=32 within each precision.
+
+Updated core totals vs b5e14317, +961/−226 net +735 with no file moves. The same compiler and VM paths own the fix. Host, JIT, schedule, plate, Colony and checkpoint checks passed. No separate executor. Rebase #426 after review.
