@@ -287,3 +287,62 @@ def test_goal_facade_inventory_and_count_are_checked(tmp_path):
     errors = check_docs.check_quickstart_and_vocabularies(tmp_path)
     assert any("facade-goals mismatch" in error for error in errors)
     assert any("cffg.goals" in error and "count" in error for error in errors)
+
+
+def test_composability_matrix_and_table_cell_word_budgets(tmp_path):
+    assert not check_docs.check_composability_and_cell_budgets(REPO)
+
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    ok_24 = " ".join(f"word{i}" for i in range(24))
+    long_25 = " ".join(f"word{i}" for i in range(25))
+    long_19 = " ".join(f"word{i}" for i in range(19))
+    (docs_dir / "LIMITATIONS.md").write_text(
+        "# Limitations\n\n## 1. Composability Matrix\n\nLegend: ✅ ≈ 🚧 ❌\n\n"
+        "| Family | Axis |\n|---|---|\n| A | ✅ |\n\n"
+        "## 3. Practical Limitations and Workarounds\n\n"
+        "| ID | Try | Happens | Workaround |\n|---|---|---|---|\n"
+        f"| **L0** | ok | ok | {ok_24} [link](https://example.com/a/b/c/d/e/f) |\n"
+        f"| **L1** | ok | ok | {long_25} [link](https://example.com/very/long/url) |\n"
+    )
+    (docs_dir / "CAPABILITIES.md").write_text(
+        "# Capabilities\n\n## 1. Support Across Runtime Surfaces\n\n"
+        "| Domain | E | R | L | G | C | S | Sem |\n|---|---|---|---|---|---|---|---|\n"
+        f"| **Test** | ✅ {long_19} | ✅ | ✅ | ✅ | ✅ | ✅ | {long_25} word25 |\n"
+    )
+    errors = check_docs.check_composability_and_cell_budgets(tmp_path)
+    assert any("missing legend glyph" in e and "❓" in e for e in errors)
+    assert any("No transitive" in e for e in errors)
+    assert not any("**L0**" in e for e in errors)
+    assert any("**L1**" in e and "26 visible words" in e for e in errors)
+    assert any("CAPABILITIES.md §1" in e and "19 visible words" in e for e in errors)
+
+
+def test_new_ticket_why_template_lint(tmp_path):
+    assert not check_docs.check_new_ticket_why_template(REPO)
+
+    tdir = tmp_path / ".tickets"
+    tdir.mkdir()
+    (tdir / "cff-new1.md").write_text(
+        "---\nid: cff-new1\nstatus: open\ncreated: 2027-01-01T12:00:00Z\n---\n"
+        "# Good new ticket\n\n## Why / Capability\n\n"
+        "- **User story:** Rover + industrial pump.\n"
+        "- **Approach & North Star:** Composable factor.\n"
+        "- **Before vs. after:** Replaces loop.\n"
+        "- **Not included yet:** None (within H1–H9).\n"
+    )
+    (tdir / "cff-new2.md").write_text(
+        "---\nid: cff-new2\nstatus: open\ncreated: 2027-01-02T00:00:00Z\n---\n"
+        "# Bad new ticket\n\n## Why / Capability\n\nJust prose.\n"
+    )
+    (tdir / "cff-old1.md").write_text(
+        "---\nid: cff-old1\nstatus: open\ncreated: 2026-12-31T23:59:59Z\n---\n"
+        "# Pre-2027 open ticket exempt\n\n## Why / Capability\n\nLegacy prose.\n"
+    )
+    (tdir / "cff-cls1.md").write_text(
+        "---\nid: cff-cls1\nstatus: closed\ncreated: 2027-01-02T00:00:00Z\n---\n"
+        "# Closed 2027 ticket exempt\n\n## Why / Capability\n\nDone.\n"
+    )
+    errors = check_docs.check_new_ticket_why_template(tmp_path)
+    assert len(errors) == 4
+    assert all("cff-new2.md" in e for e in errors)

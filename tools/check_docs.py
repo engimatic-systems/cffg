@@ -456,6 +456,130 @@ def check_svg_assets(repo: Path = REPO) -> list[str]:
     return errors
 
 
+LIMITATIONS_CELL_MAX_WORDS = 25
+CAPABILITIES_STATUS_MAX_WORDS = 18
+COMPOSABILITY_GLYPHS = ("✅", "≈", "🚧", "❌", "❓")
+WHY_TEMPLATE_START_DATE = "2027-01-01"
+WHY_REQUIRED_LABELS = (
+    "User story",
+    "Approach & North Star",
+    "Before vs. after",
+    "Not included yet",
+)
+
+
+def _visible_words(cell: str) -> int:
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cell)
+    text = re.sub(r"[`*_~]", "", text)
+    return len(re.findall(r"[A-Za-z0-9][A-Za-z0-9_./+-]*", text))
+
+
+def _section_body(text: str, heading: str) -> str | None:
+    pattern = rf"^{re.escape(heading)}\s*$"
+    match = re.search(pattern, text, re.MULTILINE)
+    if not match:
+        return None
+    rest = text[match.end():]
+    next_h2 = re.search(r"^##\s+", rest, re.MULTILINE)
+    return rest[: next_h2.start()] if next_h2 else rest
+
+
+def _table_data_rows(section: str) -> list[tuple[int, list[str]]]:
+    rows: list[tuple[int, list[str]]] = []
+    lines = section.splitlines()
+    in_table = False
+    for idx, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if not stripped.startswith("|") or not stripped.endswith("|"):
+            in_table = False
+            continue
+        cells = [c.strip() for c in stripped.strip("|").split("|")]
+        if all(re.fullmatch(r":?-{3,}:?", c) for c in cells):
+            in_table = True
+            continue
+        if in_table:
+            rows.append((idx, cells))
+    return rows
+
+
+def check_composability_and_cell_budgets(repo: Path = REPO) -> list[str]:
+    errors: list[str] = []
+    lim_path = repo / "docs" / "LIMITATIONS.md"
+    if lim_path.is_file():
+        lim_text = lim_path.read_text()
+        comp_sec = _section_body(lim_text, "## 1. Composability Matrix")
+        if comp_sec is None:
+            errors.append("docs/LIMITATIONS.md: missing '## 1. Composability Matrix' section")
+        else:
+            missing_glyphs = [g for g in COMPOSABILITY_GLYPHS if g not in comp_sec]
+            if missing_glyphs:
+                errors.append(
+                    f"docs/LIMITATIONS.md: Composability Matrix missing legend glyph(s): {missing_glyphs}"
+                )
+            if "no transitive" not in comp_sec.lower():
+                errors.append(
+                    "docs/LIMITATIONS.md: Composability Matrix must state 'No transitive claims across cells'"
+                )
+            if not _table_data_rows(comp_sec):
+                errors.append("docs/LIMITATIONS.md: Composability Matrix has no data rows")
+
+        prac_sec = _section_body(lim_text, "## 3. Practical Limitations and Workarounds")
+        if prac_sec is None:
+            errors.append("docs/LIMITATIONS.md: missing '## 3. Practical Limitations and Workarounds' section")
+        else:
+            for row_idx, cells in _table_data_rows(prac_sec):
+                row_label = cells[0] if cells else f"row {row_idx}"
+                for col_idx, cell in enumerate(cells, start=1):
+                    count = _visible_words(cell)
+                    if count > LIMITATIONS_CELL_MAX_WORDS:
+                        errors.append(
+                            f"docs/LIMITATIONS.md §3 {row_label} col {col_idx}: "
+                            f"{count} visible words exceeds cap ({LIMITATIONS_CELL_MAX_WORDS})"
+                        )
+
+    cap_path = repo / "docs" / "CAPABILITIES.md"
+    if cap_path.is_file():
+        cap_text = cap_path.read_text()
+        surf_sec = _section_body(cap_text, "## 1. Support Across Runtime Surfaces")
+        if surf_sec is not None:
+            for row_idx, cells in _table_data_rows(surf_sec):
+                row_label = cells[0] if cells else f"row {row_idx}"
+                for col_idx, cell in enumerate(cells[1:7], start=2):
+                    count = _visible_words(cell)
+                    if count > CAPABILITIES_STATUS_MAX_WORDS:
+                        errors.append(
+                            f"docs/CAPABILITIES.md §1 {row_label} col {col_idx}: "
+                            f"{count} visible words exceeds cap ({CAPABILITIES_STATUS_MAX_WORDS})"
+                        )
+    return errors
+
+
+def check_new_ticket_why_template(repo: Path = REPO) -> list[str]:
+    errors: list[str] = []
+    tickets_dir = repo / ".tickets"
+    if not tickets_dir.is_dir():
+        return errors
+
+    for ticket_file in sorted(tickets_dir.glob("*.md")):
+        text = ticket_file.read_text()
+        status_m = re.search(r"^status:\s*(\S+)", text, re.MULTILINE)
+        if not status_m or status_m.group(1) not in {"open", "in_progress"}:
+            continue
+        created_m = re.search(r"^created:\s*(\d{4}-\d{2}-\d{2})", text, re.MULTILINE)
+        if not created_m or created_m.group(1) < WHY_TEMPLATE_START_DATE:
+            continue
+        why_sec = _section_body(text, "## Why / Capability")
+        if why_sec is None:
+            errors.append(f".tickets/{ticket_file.name}: missing '## Why / Capability' section")
+            continue
+        for label in WHY_REQUIRED_LABELS:
+            if not re.search(rf"\*?\*?{re.escape(label)}\*?\*?\s*:", why_sec, re.IGNORECASE):
+                errors.append(
+                    f".tickets/{ticket_file.name}: Why section missing required bullet '{label}:'"
+                )
+    return errors
+
+
 def run_all_checks(repo: Path = REPO) -> list[str]:
     sys.path.insert(0, str(repo / "tools"))
     errors: list[str] = []
@@ -467,6 +591,8 @@ def run_all_checks(repo: Path = REPO) -> list[str]:
     errors.extend(check_architecture_headings(repo))
     errors.extend(check_open_ticket_badges(repo))
     errors.extend(check_open_ticket_doc_paths(repo))
+    errors.extend(check_composability_and_cell_budgets(repo))
+    errors.extend(check_new_ticket_why_template(repo))
     errors.extend(check_svg_assets(repo))
     return errors
 
