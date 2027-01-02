@@ -135,3 +135,135 @@ def test_cyclic_source_rejected_before_hashing_and_composition():
                       lambda: merge(template, Template("empty"), "joined")):
         with pytest.raises(ValueError, match="cyclic plate fragment"):
             operation()
+
+
+def test_addressed_taps_and_declaration_edits_skip_siblings(monkeypatch):
+    from cffg.core import ScopedAddress
+    from cffg.core.edits import EditError, ObserveInterior, bundle_from_json, bundle_to_json
+    from cffg.core.plate_grid import PlateGrid
+
+    def no_grid(*args):
+        pytest.fail("lookup or edit enumerated sibling copies")
+
+    monkeypatch.setattr(PlateGrid, "__iter__", no_grid)
+    model = rooms((10_000, 10_000))
+    model.plates["spare"] = model.plates["room"]
+    path = "room/9999/42/sensor/1"
+    anchor = ScopedAddress.resolve(model, f"{path}/z", "variables")
+    assert anchor.levels == (("room", (9999, 42)), ("sensor", (1,)))
+    tap = ObserveInterior(anchor.local)
+    edits = bundle_from_json(bundle_to_json([tap]))
+    changed = apply_edits(model, edits, declaration=anchor)
+    restored = from_json(to_json(changed))
+    endpoint = ScopedAddress.resolve(restored, f"{path}/{tap.port}", "ports")
+    assert endpoint == ScopedAddress(anchor.levels, tap.port)
+    assert ScopedAddress.from_record(restored, endpoint.record(), "ports") == endpoint
+    for t, address in ((model, endpoint.name), (restored, endpoint.name.replace("room", "spare"))):
+        with pytest.raises(ValueError):
+            ScopedAddress.resolve(t, address, "ports")
+    resized = apply_edits(restored, [SetPlateDims("room", (5, 5))])
+    with pytest.raises(EditError):
+        apply_edits(resized, edits, declaration=anchor)
+    with pytest.raises(ValueError):
+        ScopedAddress.from_record(restored, {"copies": [], "local": anchor.name})
+    for name in (f"{path}/missing", "room/1/-1/sensor/0/x", "room/0/01/sensor/0/x"):
+        with pytest.raises(ValueError):
+            ScopedAddress.resolve(restored, name)
+
+
+def test_scoped_ports_follow_nested_bonds_and_hubs(hmm_slice):
+    from cffg.core import ScopedAddress
+    from cffg.core.scoped_address import port_origin
+
+    row = Template("row", plates={"cell": PlateSpec(hmm_slice, (3,), (
+        Chain("tail", "head"), Broadcast("sense", "all/readings")))})
+    model = Template("host", plates={"bank/rooms": PlateSpec(row, (2,), (
+        Chain("cell/2/tail", "cell/0/head"),))})
+    flat = expand_plates(model)
+    for name, port in flat.ports.items():
+        role, var, addr = port_origin(model, name)
+        assert addr.name == name and role == port.role
+        assert var == flat.variables[port.variable]
+        assert ScopedAddress.from_record(model, addr.record(), "ports") == addr
+    hub = ScopedAddress.resolve(model, "bank/rooms/1/cell/all/readings", "ports")
+    assert hub == ScopedAddress((("bank/rooms", (1,)),), "cell/all/readings")
+    for suffix in ("1/cell/0/head", "0/cell/2/tail", "0/cell/1/sense"):
+        with pytest.raises(ValueError, match="consumed"):
+            ScopedAddress.resolve(model, f"bank/rooms/{suffix}", "ports")
+    name = "bank/rooms/0/cell/0/head"
+    model.ports[name] = replace(flat.ports[name], name=name)
+    with pytest.raises(ValueError, match="ambiguous"):
+        ScopedAddress.resolve(model, name, "ports")
+
+
+def test_scoped_blob_owners_reject_tied_copy_aliases():
+    from cffg.core import ScopedAddress
+
+    model = rooms((2,))
+    for name in expanded_blob_refs(model):
+        address = ScopedAddress.resolve(model, name, "blobs")
+        assert ScopedAddress.from_record(model, address.record(), "blobs") == address
+        assert len(address.levels) == (1 if name.endswith("/A") else 2)
+    with pytest.raises(ValueError):
+        ScopedAddress.resolve(model, "room/0/sensor/1/A", "blobs")
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_reserved_nested_rebind_reuses_executables_and_rejects_stale_copies(x64):
+    from cffg.compiler import CapacitySpec, CompileError
+    from cffg.vm.estimate import estimate_plate_storage
+    from cffg.vm.resource_analysis import state_storage
+
+    model = rooms((2,))
+    _, arrays, readings, _ = room_reference((2,), np.float64 if x64 else np.float32)
+    key = "room/1/sensor/0/x"
+    with jax.enable_x64(x64):
+        def run(engine, data):
+            state = engine.bind_data(engine.init_state(), data)
+            return engine.run(state, 20, tol=1e-5).require_converged()
+
+        engine = Engine.from_template(model, arrays=arrays, reserve=True)
+        initial = run(engine, readings)
+        assert estimate_plate_storage(model, reserve=True)["state_bytes"] == state_storage(initial)["state_bytes"]
+        with pytest.raises(CompileError, match="unknown plate blob"):
+            compile_template(model, arrays={**arrays, "room/2/sensor/0/d": np.ones(3)})
+        with pytest.raises(ValueError, match="smaller"):
+            compile_template(model, arrays=arrays, reserve=CapacitySpec(message_values=1))
+        with pytest.raises(ValueError):
+            engine.bind_data(initial, {key: -1})
+        corrected = {**readings, key: None}
+        with jax.no_tracing():
+            a = run(engine, corrected)
+            rebuilt = Engine.from_template(from_json(to_json(model)), arrays=arrays, reserve=True)
+            b = run(rebuilt, corrected)
+        fresh = Engine.from_template(expand_plates(model), arrays=arrays)
+        expected = fresh.marginals(run(fresh, corrected))
+        for e, state in ((engine, a), (rebuilt, b)):
+            for edge, value in e.marginals(state).items():
+                np.testing.assert_allclose(value, expected[edge], atol=2e-6)
+        assert not np.array_equal(engine.marginals(initial)[key], engine.marginals(a)[key])
+
+
+def test_new_equality_group_rebuilds_without_mutating_cached_plate():
+    from cffg.core import ScopedAddress
+    from cffg.core.edits import ObserveInterior
+
+    template = rooms((1,))
+    _, arrays, readings, _ = room_reference((1,), np.float64)
+    colony = Colony(reserve=True)
+    before = colony.spawn(template, arrays, observations=readings)
+    original = colony.instances[before]
+    old = colony.engines[original.key]
+    address = ScopedAddress.resolve(template, "room/0/sensor/1/z", "variables")
+    tap = ObserveInterior(address.local)
+    edited = apply_edits(template, [tap], declaration=address)
+    port = ScopedAddress(address.levels, tap.port).name
+    after = colony.spawn(edited, arrays, observations={**readings, port: 1})
+    new = colony.engines[colony.instances[after].key]
+    assert new is not old and port not in old.arena.data_slots
+    assert {g.type for g in new.arena.groups} - {g.type for g in old.arena.groups} == {"equality"}
+    assert colony.instances[before] is original
+    results = colony.run(30, tol=1e-5)
+    for member in (before, after):
+        results[member].require_converged()
+    np.testing.assert_array_equal(colony.marginals(after)[address.name], [0., 1., 0.])

@@ -114,7 +114,18 @@ flat schema-`1` JSON for older readers). Tied blobs and posteriors resolve under
 `ScopedAddress` identifies plated owners via an ordered tuple of `(plate_name, index)`
 coordinates plus a local name, persisted in `.cffgz` bundles alongside permanent source
 exclusions (distinct from per-tick missing readings, which suppress only the current update).
-For independent tied plates, compile-time validation checks one representative copy while
+Use `ScopedAddress.resolve(model, name, "ports")` or another Template namespace
+(`variables`, `factors`, `learnables`, `blobs`) to check surviving endpoints.
+A broadcast hub has no index at its own level. `from_record` checks each enclosing
+index and the local declaration against the current model. Compact agent validation
+visits the referenced copies, then compilation checks the complete connected boundary.
+
+`apply_edits(model, actions, declaration=address)` applies local actions to the selected
+fragment declaration. Every copy of that declaration sees the schema change. To update
+only one copy, bind its private blob by scoped name. Leave the declaration argument
+out for ordinary root edits.
+
+For independent tied plates without window or clock references, validation checks one representative copy while
 runtime grounding wires every concrete reader. `LoadedBundle.remap_learning(old_to_new)`
 migrates retained copy priors and posteriors across plate resizes, assigning new copies the
 common immutable peer prior (or an explicit prior when peers differ) and rejecting duplicate

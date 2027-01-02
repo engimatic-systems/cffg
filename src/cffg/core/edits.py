@@ -25,6 +25,7 @@ from cffg.core.ir import (
     VariableSpec,
 )
 from cffg.core.recurrence_tree import RecurrenceOwners, RecurrenceTree
+from cffg.core.scoped_address import ScopedAddress
 from cffg.core.validate import validate
 
 
@@ -285,26 +286,41 @@ EditAction = (
 )
 
 
-def apply_edits(t: Template, actions: list[EditAction]) -> Template:
-    """Apply a bundle atomically; returns a new validated Template.
+def apply_edits(t: Template, actions: list[EditAction], *,
+                declaration: ScopedAddress | None = None) -> Template:
+    """Apply a bundle atomically and return a validated Template.
 
-    Raises EditError or ModelError; `t` is unchanged in every failure mode.
+    A declaration anchor selects a plate fragment by an existing object.
+    Local actions change its schema for *every* copy of that plate. Use a
+    private blob binding to change one copy's numerical payload instead.
     """
     working = copy.deepcopy(t)
+    target = working
+    if declaration is not None:
+        try:
+            ScopedAddress.from_record(t, declaration.record())
+        except ValueError as exc:
+            raise EditError(str(exc)) from exc
+        for plate, _ in declaration.levels:
+            spec = target.plates[plate]
+            # Separate declarations can share a fragment object in memory.
+            child = copy.deepcopy(spec.fragment)
+            target.plates[plate] = dataclasses.replace(spec, fragment=child)
+            target = child
     for action in actions:
-        action.apply(working)
+        action.apply(target)
     validate(working)
     return working
 
 
-def check_edits(t: Template, actions: list[EditAction]) -> list[str]:
+def check_edits(t: Template, actions: list[EditAction], *, declaration=None) -> list[str]:
     """Dry-run for editors: the problems a bundle would cause, without
     raising (empty list = the bundle is applicable). Live-validation hook
     for the GUI story."""
     from cffg.core.validate import ModelError
 
     try:
-        apply_edits(t, actions)
+        apply_edits(t, actions, declaration=declaration)
     except ModelError as err:
         return list(err.problems)
     except EditError as err:

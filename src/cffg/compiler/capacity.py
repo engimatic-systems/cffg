@@ -64,21 +64,32 @@ class CapacitySpec(ImmutableRecord):
         return cardinality
 
     def rows(self, group):
-        limit = self.group_rows.get(group.name)
+        return self.row_capacity(group.name, len(group.members))
+
+    def row_capacity(self, name, count):
+        """Capacity from a group count, including before materialization."""
+        limit = self.group_rows.get(name)
         if limit is not None:
-            return bucket(len(group.members), limit)
+            return bucket(count, limit)
         # Group limits are 3, 7, 15, ... . A new power-of-two batch has
         # headroom, and every subsequent edit up to the limit stays in it.
-        return max(3, (1 << len(group.members).bit_length()) - 1)
+        return max(3, (1 << count.bit_length()) - 1)
 
 
-def reserve_arena(arena, reserve):
+def reservation(reserve):
     if reserve is False:
-        return arena
+        return None
     if reserve is True:
         reserve = CapacitySpec()
     if not isinstance(reserve, CapacitySpec):
         raise TypeError("reserve must be a bool or CapacitySpec")
+    return reserve
+
+
+def reserve_arena(arena, reserve):
+    reserve = reservation(reserve)
+    if reserve is None:
+        return arena
 
     def offsets(starts, slots, values):
         starts = np.asarray(starts)
