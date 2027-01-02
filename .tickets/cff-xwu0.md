@@ -1,6 +1,6 @@
 ---
 id: cff-xwu0
-status: in_progress
+status: closed
 deps: [cff-i60c, cff-el72]
 links: []
 created: 2027-01-02T07:11:29Z
@@ -49,3 +49,8 @@ The dashboard caught a duplicate-writer diagnostic regression. Restored validati
 **2027-01-02T10:38:02Z**
 
 #423 review follow-up pre-code check, Derived component coordinate and Learnable or checkpoint feature. The matched forecast was exponentiated before removing the source/selector masses. That loses supported rare columns and can fail on a later revived tail or grant credit to source evidence. Reproduce on positive matrix_cat and transition_mixture, both hazard modes and dtypes, before changing the readout. Keep native log support before summing. Derive destination-only scores from the existing BP role rows or VMP marginal, compare conditional columns, use the actual posterior joint for counts. Reuse the host readout over live JIT slots. No second inference or checkpoint format. Exercise source-only and destination evidence, sparse support, flooding and scheduled. Colony retains caller-owned clocks.
+
+**2027-01-02T10:53:07Z**
+
+Review repair complete. Reproduced lost forecast support on f32 at 5 steps and f64 at 35. BP now cancels source and selector shifts before exponentiation, preserves their exact zeros and compares posterior and forecast conditional laws before applying the conjugate joint. VMP uses its own destination marginal. Supported subnormal counts reach the existing host/JIT projection only when possible device flushing is below the relative precision budget on both branches. Excluded or unresolved counts still fail. No new execution path or extra solve. New tests include both transition families, source-only revival, destination revival, zero, absent and positive reset hazards, mismatched physical actions and rollback. Updated core +560/−76, net +484, no moves, 83,269 tracked lines (77,782 Python).
+115 focused tests then uv run python tools/dashboard.py --run-suite passed 4,649 with 3 skips in 526.943s. Documentation, tk dep cycle and diff checks passed.
