@@ -311,6 +311,16 @@ the column log volumes. Integrating a flat scalar through coefficient $a_s$
 contributes $1/|a_s|$. Evaluate the residual at its center before squaring
 to avoid subtracting large log masses after a translation.
 
+At fixed rank the chart and its center stay fixed when differentiating
+the minimized residual. For joint precision $K$ and covariance $C$,
+$M=(C_{ii})^{-1}$ gives the marginal precision on leg $i$. Subtract its
+incoming natural parameters to obtain the outgoing ones. The determinant
+term from eliminating all other legs is $\log|K|-\log|M|+\log|Q_s|$.
+Evaluate the remaining square at the conditional mean
+$\mu+C_{:i}M(m_s-\mu_i)$, omitting the target cavity. The envelope theorem
+removes derivatives of that optimizer. This avoids differentiating an
+arbitrary basis for the null space of a partial observation.
+
 Each measured parent contributes an affine shift, with its columns zeroed
 in the free system. Identity padding contributes zero log determinant.
 Exclude every fixed coordinate from entropy and restore its point mean and

@@ -12,31 +12,35 @@ from cffg.kernels.gaussian_projection import rank_evidence
 from cffg.kernels.mixture_subspace import common_subspace
 
 
-def _parents(dims, eta, precision, data):
+def _indices(dims):
+    return np.repeat(np.arange(len(dims)), dims), np.concatenate([np.arange(d) for d in dims])
+
+
+def _pack(dims, eta, precision, data):
     """Pack a block diagonal cavity without materializing any off-block products."""
-    roles = np.repeat(np.arange(1, len(dims)), dims[1:])
-    axes = np.concatenate([np.arange(d) for d in dims[1:]])
+    roles, axes = _indices(dims)
     h = eta[:, roles, axes]
     block = roles[:, None] == roles
     p = jnp.where(block, precision[:, roles[:, None], axes[:, None], axes], 0.)
     fixed = jnp.zeros_like(h, dtype=bool)
     point = jnp.zeros_like(h)
     for r, (value, present) in data.items():
-        if r:
-            start = sum(dims[1:r])
-            cols = slice(start, start + dims[r])
-            fixed = fixed.at[:, cols].set(present[:, None])
-            point = point.at[:, cols].set(jnp.where(present[:, None], value, 0.))
+        start = sum(dims[:r])
+        cols = slice(start, start + dims[r])
+        fixed = fixed.at[:, cols].set(present[:, None])
+        point = point.at[:, cols].set(jnp.where(present[:, None], value, 0.))
+    if data:
+        h = jnp.where(fixed, 0., h)
+        p = jnp.where(fixed[:, :, None] | fixed[:, None, :], jnp.eye(h.shape[-1], dtype=p.dtype), p)
     return h, p, fixed, point
 
 
 def _condition(dims, eta, precision, params, data):
-    h, p, fixed, point = _parents(dims, eta, precision, data)
-    if any(r > 0 for r in data):
+    parents = {r-1: v for r, v in data.items() if r}
+    h, p, fixed, point = _pack(dims[1:], eta[:, 1:], precision[:, 1:], parents)
+    if parents:
         # Unit padding has zero log determinant. Remove its entropy and
         # restore the actual point before publishing sufficient statistics.
-        h = jnp.where(fixed, 0., h)
-        p = jnp.where(fixed[:, :, None] | fixed[:, None, :], jnp.eye(h.shape[-1], dtype=p.dtype), p)
         shift = jnp.einsum("mkij,mj->mki", params.matrix, point)
         params = params._replace(matrix=jnp.where(fixed[:, None, None], 0., params.matrix),
                                  offset=params.offset + shift)
@@ -80,7 +84,7 @@ class _Admission(NamedTuple):
     extra: jax.Array
 
 
-def _project(logs, h, p, generators, residual, linear, volume, proper):
+def _chart(logs, h, p, generators, residual, linear, volume, proper):
     """Collapse on the recipient's shared range, retaining each eliminated volume."""
     live = mixg._selector_support(logs)
     finite = jnp.isfinite(h).all(-1) & jnp.isfinite(p).all((-2, -1)) & jnp.isfinite(volume)
@@ -101,17 +105,108 @@ def _project(logs, h, p, generators, residual, linear, volume, proper):
     # roundoff here, before it is squared and mistaken for mode evidence.
     fits = (evidence.rank == generators.shape[-2]) & (linear == 0).all(-1)
     quadratic = jnp.where(fits, 0., (error * error).sum(-1)) + 2 * (linear * center).sum(-1)
-    log_mass = -.5 * (volume + gauss._pd_logdet(safe) + quadratic)
+    admission = _Admission(valid, space.common, space.resolved, constant, extra)
+    return volume + quadratic, (center, (fits | ~live).all()), space, admission, active
+
+
+def _collapse(logs, h, p, cost, space, admission, active):
+    live = mixg._selector_support(logs)
+    e, j = space.restrict(h, p)
+    safe = jnp.where(active, j, jnp.eye(j.shape[-1], dtype=j.dtype))
+    log_mass = -.5 * (cost + gauss._pd_logdet(safe))
     result = mixg._collapse(logs + log_mass, e, safe, support=live)
     pair = space.lift(result.eta, result.precision)
-    return (tuple(mixg._nan_unless(valid, jnp.where(active, x, 0.)) for x in pair),
-            _Admission(valid, space.common, space.resolved, constant, extra))
+    # A single branch is already a Gaussian potential. Its natural parameters
+    # need no change of basis, normalization or inverse moment conversion.
+    sole = (live.sum() == 1) & active
+    pair = tuple(jnp.where(sole, direct[jnp.argmax(live)], jnp.where(active, x, 0.))
+                 for direct, x in zip((h, p), pair, strict=True))
+    return tuple(mixg._nan_unless(admission.valid, x) for x in pair)
+
+
+def _joint_at(dims, observed, anchors, eta, precision, params, value, mask):
+    """Schur derivatives on a fixed support, including the log volume.
+
+    One joint inverse gives every marginal. Divide out its incoming potential
+    and evaluate at the stationary point in the shared chart. No derivative
+    of an arbitrary singular-vector basis enters this identity.
+    """
+    data = affine.observations(dims, observed, value, mask)
+    h, p, fixed, point = _pack(dims, eta, precision, data)
+    center, fits = anchors
+    w = params.precision
+    identity = jnp.broadcast_to(jnp.eye(dims[0], dtype=w.dtype), w.shape)
+    design = jnp.concatenate((identity, -params.matrix), axis=-1)
+    offset = params.offset - jnp.einsum("mkij,mj->mki", design, point)
+    design = jnp.where(fixed[:, None, None], 0., design)
+    weighted = design.swapaxes(-1, -2) @ w
+    joint = p[:, None] + weighted @ design
+    rhs = h[:, None] + (weighted @ offset[..., None])[..., 0]
+    # A transient improper joint has no normalized derivative. Do not let
+    # the branch-safe inverse certify a gradient at such a point.
+    cov = jnp.where(gauss._pd_ok(joint)[..., None, None], gauss._pd_inverse(joint), jnp.nan)
+    mean = (cov @ rhs[..., None])[..., 0]
+    volume = gauss._pd_logdet(joint) - gauss._pd_logdet(w)
+
+    col = np.arange(max(dims))
+    keep = col < np.asarray(dims)[:, None]
+    index = np.where(keep, np.cumsum((0, *dims[:-1]))[:, None] + col, 0)
+    marginal = cov[:, :, index[..., None], index[:, None, :]]
+    padding = jnp.eye(max(dims), dtype=w.dtype) * ~keep[:, None]
+    j = gauss._pd_inverse(jnp.where(keep[..., None] & keep[:, None, :], marginal, padding))
+    mu = jnp.where(keep, mean[:, :, index], 0.)
+    natural = (j @ mu[..., None])[..., 0]
+    e = natural.swapaxes(1, 2) - eta[:, :, None]
+    l = (j - padding).swapaxes(1, 2) - precision[:, :, None]
+    # Evaluate the minimized square in residual coordinates. The envelope
+    # theorem holds the other legs fixed at their conditional means.
+    shift = (j @ (center.swapaxes(1, 2) - mu)[..., None])[..., 0]
+    conditional = mean[:, :, None] + jnp.einsum("mknrd,mkrd->mkrn", cov[..., index], shift)
+    roles, axes = _indices(dims)
+    own = np.arange(len(dims))[:, None] == roles
+    point = center.swapaxes(1, 2)[..., axes]
+    anchor = jax.lax.stop_gradient(jnp.where(own, point, conditional))
+    others = jnp.where(own, 0., anchor)
+    residual = offset[:, :, None] - anchor @ design.swapaxes(-1, -2)
+    square = (residual * (residual @ w)).sum(-1)
+    square += (others * (others @ p[:, None] - 2 * h[:, None, None])).sum(-1)
+    # When every target fits the residual, its minimum is common to all
+    # components. Only the determinant terms affect relative weights.
+    cost = volume[..., None] - gauss._pd_logdet(j) + jnp.where(fits[:, None], 0., square)
+    return e, l, cost.swapaxes(1, 2)
+
+
+@partial(jax.custom_jvp, nondiff_argnums=(0, 1))
+def _potentials(dims, observed, selector, eta, precision, params, value, mask):
+    parts = _components(dims, observed, eta, precision, params, value, mask)
+    chart = jax.vmap(jax.vmap(_chart, (None,) + (0,) * len(parts)))
+    cost, anchors, space, admission, active = chart(selector, *parts)
+    return (*parts[:2], cost), (anchors, space, admission, active)
+
+
+@_potentials.defjvp
+def _potentials_jvp(dims, observed, primals, tangents):
+    selector, *inputs = primals
+    result, geometry = _potentials(dims, observed, selector, *inputs)
+    # The center is stationary within the chart. Hold it, pivoting and rank
+    # choices fixed while differentiating the Gaussian integrals.
+    _, tangent = jax.jvp(partial(_joint_at, dims, observed, geometry[0]),
+                         tuple(inputs), tangents[1:])
+
+    def zero(x):
+        return jnp.zeros_like(x, dtype=jax.dtypes.float0 if x.dtype == bool else x.dtype)
+
+    fixed = jax.tree.map(zero, geometry)
+    return (result, geometry), (tangent, fixed)
 
 
 @partial(jax.jit, static_argnums=(0, 1))
 def project(dims, observed, selector, eta, precision, params, value, mask):
-    parts = _components(dims, observed, eta, precision, _live(selector, params), value, mask)
-    (e, j), admission = jax.vmap(jax.vmap(_project, (None,) + (0,) * len(parts)))(selector, *parts)
+    parts, (_, space, admission, active) = _potentials(
+        dims, observed, selector, eta, precision, _live(selector, params), value, mask
+    )
+    collapse = jax.vmap(jax.vmap(_collapse, (None,) + (0,) * 6))
+    e, j = collapse(selector, *parts, space, admission, active)
     data = affine.observations(dims, observed, value, mask)
     enabled = jnp.ones(eta.shape[:2], dtype=bool)
     for r, (_, present) in data.items():

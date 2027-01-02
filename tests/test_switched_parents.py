@@ -224,10 +224,42 @@ def test_large_observation_does_not_cancel_finite_mode_volume():
         # independently of the noise and translation. The mean is 5y/6.
         params = MixtureParameters(jnp.array([[[[3.]], [[7.]]]]),
                                    jnp.array([[[[1.]], [[2.]]]]), jnp.zeros((1, 2, 1)))
-        for y in (1., 100_000.):
+        def mean(y):
             e, p, *_ = project((1, 1), 0, jnp.zeros((1, 2)), jnp.zeros((1, 2, 1)),
                                 jnp.ones((1, 2, 1, 1)), params, jnp.array([[y]]), jnp.ones(1))
-            assert float(e[0, 1, 0] / p[0, 1, 0, 0]) == pytest.approx(5*y/6, rel=2e-5)
+            return e[0, 1, 0] / p[0, 1, 0, 0]
+
+        solve = jax.jit(jax.value_and_grad(mean))
+        for y in (1., 1_000_000.):
+            value, slope = solve(y)
+            assert float(value) == pytest.approx(5*y/6, rel=2e-5)
+            assert float(slope) == pytest.approx(5/6, rel=2e-5)
+
+
+def test_partial_child_likelihood_has_finite_projected_tangents():
+    import jax.numpy as jnp
+    from cffg.kernels.switched_affine import project
+    from cffg.vm.execution.parameters import MixtureParameters
+
+    with jax.enable_x64(False):
+        params = MixtureParameters(jnp.tile(jnp.eye(2), (1, 2, 1, 1)),
+                                   jnp.array([[[[1., 0., 1.], [0., 1., 0.]],
+                                               [[1., 0., -.6], [0., 1., 0.]]]]),
+                                   jnp.zeros((1, 2, 2)))
+        eta = jnp.array([[[2., 0.], [1., 2.], [1., 0.]]])
+
+        def solve(z, logs):
+            # The output constrains only the first coordinate. Differentiating
+            # a null-space basis here can turn a finite slope into NaN.
+            precision = jax.vmap(jnp.diag)(jnp.array([[z, 0.], [2., 2.], [3., 0.]]))
+            e, p, *_ = project((2, 2, 1), None, logs, eta, precision[None], params, None, None)
+            return e[0, 1, 0] + p[0, 2, 0, 0]
+
+        slope = jax.jit(jax.grad(solve))
+        for logs in (jnp.array([[0., -jnp.inf]]), jnp.zeros((1, 2))):
+            delta = .003
+            fd = (solve(2. + delta, logs) - solve(2. - delta, logs)) / (2*delta)
+            np.testing.assert_allclose(slope(2., logs), fd, atol=2.e-4)
 
 
 def test_extrinsic_selector_likelihood_survives_a_zero_incoming_mode():
