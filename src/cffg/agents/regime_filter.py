@@ -2,74 +2,19 @@
 
 from dataclasses import dataclass, replace
 
-import jax
-import jax.numpy as jnp
 import numpy as np
 from scipy.special import logsumexp
 
 from cffg.core import BoundaryFactorization
 from cffg.core.gaussian_agent import regime_transition_owner
-from cffg.kernels.changing_learning import check_count_representation, informative_counts
+from cffg.kernels.changing_learning import check_count_representation
 from cffg.kernels.ef import NEG
-from cffg.kernels.families import FAMILIES
-from cffg.vm.boundary import ProjectedEvidence
+from cffg.vm.conditional import RegimeBelief, _log_mass
 from cffg.vm.runtime_types import RunResult
-from cffg.vm.ticks import publish_learning, resume_learning, unobserved
-
-
-def _mix(weights, means, covs, dtype):
-    mean = weights @ means
-    offsets = means - mean
-    covariance = np.einsum("i,ijk->jk", weights, covs) + (offsets.T * weights) @ offsets
-    return mean.astype(dtype), ((covariance + covariance.T) / 2).astype(dtype)
-
-
-@dataclass(frozen=True)
-class RegimeBelief:
-    log_weights: np.ndarray
-    means: np.ndarray
-    covariances: np.ndarray
-
-    @property
-    def probabilities(self):
-        return np.exp(self.log_weights)
-
-    def moments(self):
-        # A probability can underflow in the window dtype while its weighted
-        # contribution to a large second moment is still representable.
-        weights = np.exp(self.log_weights.astype(float))
-        return _mix(weights, self.means, self.covariances, self.means.dtype)
-
-    def copy(self):
-        return RegimeBelief(self.log_weights.copy(), self.means.copy(), self.covariances.copy())
-
-    def arrays(self):
-        return {"regime_log_weights": self.log_weights, "regime_means": self.means,
-                "regime_covariances": self.covariances}
-
-
-def _log_mass(value):
-    return np.log(value, out=np.full(np.shape(value), -np.inf), where=value > 0)
 
 
 def _read(bundle, factor, role):
     return np.asarray(bundle.arrays[bundle.template.factors[factor].param_blobs[role]])
-
-
-def _pair_posterior(log_weights, log_transition, costs):
-    """One frozen forecast, with [destination, source] axes and +inf for absent paths."""
-    reduce = logsumexp if isinstance(costs, np.ndarray) else jax.scipy.special.logsumexp
-    shift = costs.min()
-    joint = log_weights[None, :] + log_transition - (costs - shift)
-    # Center twice. A rare source may have the best likelihood but negligible mass.
-    peak = joint.max()
-    joint = joint - peak
-    rows = reduce(joint, axis=1)
-    total = reduce(rows)
-    return joint - total, rows - total, shift - (peak + total)
-
-
-_device_posterior = jax.jit(_pair_posterior)
 
 
 @dataclass(frozen=True)
@@ -205,87 +150,3 @@ class RegimeFilter:
             for engine in (agent.filter, agent.plan):
                 learner.write(engine, engine.init_state().params)
             self._kernel(learner)
-
-    def filter(self, agent, data, updates, learn, excluded, cursor, phases):
-        """Integrate out each conditional graph and pool one weighted learning event."""
-        spec = agent._f
-        previous = self.current
-        kernel = self._kernel(agent.learnables)
-        identity = np.eye(self.k, dtype=self.dtype)
-        costs = np.full(kernel.shape, np.inf, dtype=self.log_dtype)
-        live = (kernel > 0) & np.isfinite(previous.log_weights)[None, :]
-        branches = []
-        for j, i in zip(*np.where(live)):
-            # A conditional graph has unit mass on the chosen transition.
-            # Its original prior mass occurs exactly once in the outer sum.
-            conditional = kernel.copy()
-            conditional[:, i] = identity[j]
-            result = agent._run(agent.filter, spec, data, {
-                **updates, spec.prior: {"mean": previous.means[i], "cov": previous.covariances[i]},
-                spec.regime.prior: {"statistic": identity[i]},
-            }, conditional=conditional)
-            energy = float(result.free_energies[-1])
-            if not np.isfinite(energy):
-                raise ValueError("non-finite conditional free energy")
-            costs[j, i] = energy
-            moments = agent.filter.gaussian_marginal(result.state, spec.posterior)
-            branches.append((j, i, result, moments))
-        normalize = _pair_posterior if self.owner is None else _device_posterior
-        jumps = _log_mass(kernel).astype(self.log_dtype)
-        joint, logs, evidence = map(np.asarray, normalize(previous.log_weights, jumps, costs))
-        if not np.isfinite(evidence) or not np.isfinite(joint[live]).all():
-            raise ValueError("conditional regime evidence loses finite support")
-        means, covs = previous.means.copy(), previous.covariances.copy()
-        for j in np.flatnonzero(np.isfinite(logs)):
-            rows = [(i, pair) for dest, i, _, pair in branches if dest == j]
-            local = joint[j, [i for i, _ in rows]].astype(float)
-            weights = np.exp(local - logsumexp(local))
-            m, c = zip(*(pair for _, pair in rows))
-            means[j], covs[j] = _mix(weights, np.stack(m), np.stack(c), self.dtype)
-        belief = self.validate(self.project(RegimeBelief(logs, means, covs)))
-        learner = agent.learnables
-        clock = agent.filter.arena.clock
-        scheduled = clock is not None and clock.parameters
-        if learner.plans and (learn or scheduled):
-            candidate = resume_learning(learner, cursor)
-            if learn:
-                if clock is not None:
-                    excluded = set(excluded) | unobserved(agent.filter, clock, phases)
-                self._stage(agent, candidate, branches, joint, kernel, excluded)
-            self.validate_learning(agent, candidate)
-            if scheduled:
-                candidate, cursor = publish_learning(learner, candidate, clock, cursor, phases)
-            learner = candidate
-        receipt = ProjectedEvidence(spec.regime.transition, tuple(
-            (float(joint[j, i]), float(previous.log_weights[i]) + float(jumps[j, i]), result)
-            for j, i, result, _ in branches
-        ))
-        return belief, learner, float(evidence), cursor, receipt
-
-    def _stage(self, agent, learner, branches, joint, kernel, excluded):
-        """Fold a single event after every supported conditional has succeeded."""
-        skip = set(excluded).union(learner.exclude_sources)
-        mass = np.exp(joint.astype(float))
-        weighted = []
-        if learner.plans.keys() - {self.owner}:
-            weighted = [(mass[j, i], agent.filter.gaussian_node_stats(result.state, centered=True))
-                        for j, i, result, _ in branches]
-        for name, plan in learner.plans.items():
-            if name == self.owner:
-                source, = plan.sources
-                if source not in skip:
-                    counts = informative_counts(mass, kernel, np.finfo(self.log_dtype).eps)
-                    if counts.any() or plan.change_hazard:
-                        learner.params[name] = learner._fold(plan, {"n": counts})
-                continue
-            family = FAMILIES[plan.family]
-            records = []
-            for source in plan.sources:
-                if source in skip:
-                    continue
-                for weight, stats in weighted:
-                    record = family.stats(plan.ftype, stats[source])
-                    record["weight"] = weight * record["weight"]
-                    records.append(record)
-            if records:
-                learner.params[name] = learner._fold(plan, family.pool(records))

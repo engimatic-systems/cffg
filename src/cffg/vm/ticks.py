@@ -126,12 +126,16 @@ def resume_learning(learner, cursor):
 
 
 def stage_learning(learner, engine, result, cursor, phases, *, only, exclude_sources,
-                   forecast=None, transitions=()):
+                   forecast=None, transitions=(), validate=None):
     """Accumulate once at inference, publish selected owners at their own boundaries."""
     candidate = resume_learning(learner, cursor)
     if result is not None and (only is None or only):
         candidate.accumulate(engine, result, only=only, exclude_sources=exclude_sources,
                              forecast=forecast, transition_sources=transitions)
+    if validate is not None:
+        validate(candidate)
+    if engine.arena.clock is None:
+        return candidate, cursor
     return publish_learning(learner, candidate, engine.arena.clock, cursor, phases)
 
 

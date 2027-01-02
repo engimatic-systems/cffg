@@ -26,6 +26,14 @@ from cffg.vm.readouts.views import (
 from cffg.vm.runtime_types import State
 
 
+def mix_moments(weights, means, covs, dtype):
+    """Accumulate in host precision, centering before multiplying by a soft count."""
+    mean = weights @ means
+    offsets = means - mean
+    covariance = np.einsum("i,ijk->jk", weights, covs) + (offsets.T * weights) @ offsets
+    return mean.astype(dtype), ((covariance + covariance.T) / 2).astype(dtype)
+
+
 def _moments(h, precision):
     correlation, scale, admitted = _resolved_correlation(precision)
     admitted &= np.isfinite(h).all(axis=-1)

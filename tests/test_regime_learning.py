@@ -224,9 +224,9 @@ def test_source_only_reading_and_dropout_do_not_teach_transition(tmp_path):
 
 
 def test_f32_device_tail_survives_sparse_restart(tmp_path, monkeypatch):
-    from cffg.agents import regime_filter
+    from cffg.vm import conditional
 
-    normalize = regime_filter._device_posterior
+    normalize = conditional._device_posterior
     device = []
 
     def capture(*args):
@@ -234,7 +234,7 @@ def test_f32_device_tail_survives_sparse_restart(tmp_path, monkeypatch):
         device.append(values[1])
         return values
 
-    monkeypatch.setattr(regime_filter, "_device_posterior", capture)
+    monkeypatch.setattr(conditional, "_device_posterior", capture)
     with jax.enable_x64(False):
         agent, replay = [_open(tmp_path, kernel=np.eye(2), initial=0., variance=1., plant=False)
                          for _ in range(2)]

@@ -116,6 +116,7 @@ class ProjectedEvidence:
 
     transition: str
     branches: tuple[tuple[float, float, RunResult], ...]
+    counts: np.ndarray | None = None
 
     def owners(self, engine):
         # -log sum(p exp(-F)) = sum(q F) + KL(q || p) on this input boundary.

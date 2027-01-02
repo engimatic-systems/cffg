@@ -49,6 +49,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from functools import wraps
+from itertools import product
 from threading import RLock
 from types import MappingProxyType
 from typing import TYPE_CHECKING
@@ -298,13 +299,21 @@ class Learnables:
         transitions: frozenset[str] = frozenset(),
     ) -> None:
         from cffg.vm.engine import RunResult
+        from cffg.vm.boundary import ProjectedEvidence
 
-        if not isinstance(result, RunResult):
+        projected = isinstance(result, ProjectedEvidence)
+        if projected:
+            if forecast is not None or replace:
+                raise ValueError("conditional events own their forecast and require accumulation")
+            members = [(np.exp(w), run.require_converged()) for w, _, run in result.branches]
+        elif isinstance(result, RunResult):
+            members = [(1., result.require_converged())]
+        else:
             raise TypeError(
                 "learning updates require the status-bearing RunResult returned "
                 "by Engine.run"
             )
-        state = result.require_converged()
+        state = members[0][1]
         plans = self._selected_plans(engine, only)
         if forecast is not None:
             if not isinstance(forecast, RunResult):
@@ -317,7 +326,7 @@ class Learnables:
 
             predicted = transition_scores(engine.arena, forecast.require_converged(), transitions)
             measured = transition_scores(engine.arena, state, transitions)
-        readouts: dict[str, dict] = {}
+        readouts = {}
         pending: dict[str, dict[str, np.ndarray]] = {}
         for plan in plans:
             name = plan.name
@@ -328,18 +337,25 @@ class Learnables:
             if not sources and (plan.sources or plan.change_hazard is not None):
                 continue
             pooled = None
-            if sources:
+            if projected and result.transition in sources:
+                if result.counts is None or len(sources) != 1:
+                    raise ValueError("conditional transition must have one count owner")
+                if not result.counts.any() and not plan.change_hazard:
+                    continue
+                pooled = {"n": result.counts}
+            elif sources:
                 if family.readout not in READOUTS:
                     raise KeyError(
                         f"learnable {name!r}: unknown readout {family.readout!r}"
                     )
                 if family.readout not in readouts:
-                    readouts[family.readout] = READOUTS[family.readout](engine, state)
-                per_node = readouts[family.readout]
+                    readouts[family.readout] = [(w, READOUTS[family.readout](engine, s)) for w, s in members]
                 records = []
-                for source in sources:
+                for source, (weight, per_node) in product(sources, readouts[family.readout]):
                     try:
                         record = family.stats(plan.ftype, per_node[source])
+                        if projected:
+                            record["weight"] = weight * record["weight"]
                         if source in transitions:
                             record["n"] = observed_counts(
                                 record["n"], family.stats(plan.ftype, measured[source])["n"],
