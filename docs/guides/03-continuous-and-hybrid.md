@@ -26,7 +26,11 @@ engine = Engine(compile_template(template, arrays=arrays))
 state = engine.bind_data(engine.init_state(), {"y0": np.array([0.2]), "y1": None, "y2": np.array([0.8])})
 state = engine.run(state, 20, tol=1e-6).require_converged()
 mean, cov = engine.gaussian_marginals(state)["x1"]
+gain = engine.eig(state, "x1", "y1")["y1"]
+assert np.isclose(gain, 0.5 * np.log1p(cov[0, 0] / arrays["R"][0, 0]))
 ```
+
+To rank several missing `DATA` sensors, pass their names together. Each score is the conditional mutual information in nats between that reading and the query given the currently bound observations, with parameters held fixed. The [tree calculation](../derivations/D20-multiparent-gaussian-affine.md#4-information-from-a-missing-sensor) uses current bindings even before another sweep, so binding an interior state can make a distant sensor worth zero.
 
 - **Multi-parent affine sums:** `gaussian_affine` models $y = b + \sum_j A_j x_j + \epsilon$ with `edges={"out": y, "x0": x0, "x1": x1}` and horizontally concatenated `matrix`. `gaussian_affine_mixture` adds discrete selector offsets `s0, s1, ...` ([D20](../derivations/D20-multiparent-gaussian-affine.md)).
 - **Continuous goals (`cffg.goals`):** `g.var("pose")[0].near(4.0).prefer(sd=1.0, objective="bfe")` lowers projected Gaussian preferences onto affine factors; `between`, `at_most`, `minimize`, and `maximize` score host monitors or interval targets.

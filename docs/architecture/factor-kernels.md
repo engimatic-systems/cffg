@@ -197,7 +197,8 @@ accept optional ordered name subsets on both `Engine` and `Colony`
 | Readout module | Exposed quantities |
 |---|---|
 | `vm/readouts/discrete.py` | Categorical edge marginals, BP/VMP node beliefs, and assignment decoding |
-| `vm/readouts/sensing.py` | Unique-path log-space predictive mutual information (nats) between a categorical query and missing `DATA` ports, guarded by component-wide support checks |
+| `vm/readouts/sensing.py` | `Engine.eig` validates the query tree and ordered missing `DATA` candidates. Categorical paths use log-space beliefs and component-wide support checks. |
+| `vm/readouts/gaussian_sensing.py` | Exact linear Gaussian sensor information in nats. Live parameters and clamps determine local square roots in both directions ([D20](../derivations/D20-multiparent-gaussian-affine.md#4-information-from-a-missing-sensor)). |
 | `vm/readouts/parameters.py` | Dirichlet parameter/goal concentrations, means, expected logs, and next-trial goal prior updates |
 | `vm/readouts/gaussian.py` | Gaussian marginals, node sufficient statistics, and mixture cavity predictives |
 | `vm/readouts/recurrence.py` | Normalized recurrence `(source, destination)` pair beliefs and `[R; r]` PG weight statistics |

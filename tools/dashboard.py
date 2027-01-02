@@ -131,6 +131,7 @@ EPIC_FILES = {
         "test_ledger.py",
         "test_readout_owners.py",
         "test_sensing_information.py",
+        "test_gaussian_sensing_trees.py",
         "test_sensing_boundaries.py",
         "test_extension_ownership.py",
         "test_colony_failures.py",

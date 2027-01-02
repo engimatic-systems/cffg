@@ -9,7 +9,7 @@ import operator
 
 import numpy as np
 
-from cffg.core.numeric import _resolved_correlation
+from cffg.core.numeric import resolved_cholesky
 
 
 @dataclass(frozen=True)
@@ -57,14 +57,7 @@ def _root(cov, dim, name):
     source = _array(cov, 2, name)
     if source.shape != (dim, dim) or dim < 1 or (source.diagonal() <= 0).any():
         raise ValueError(f"{name} must be a proper covariance of dimension {dim}")
-    if source.dtype.kind != "f":
-        source = source.astype(np.float64)
-    # Use the same dimension- and storage-dtype-scaled correlation guard as Gaussian
-    # readouts. Only the unshifted matrix enters the subsequent likelihood calculation.
-    corr, scale, admitted = _resolved_correlation(source)
-    if not admitted:
-        raise ValueError(f"{name} is asymmetric or unresolved at stored precision")
-    return scale[:, None] * np.linalg.cholesky(corr)
+    return resolved_cholesky(source, name)
 
 
 def _finite_result(value):
