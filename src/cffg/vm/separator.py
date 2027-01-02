@@ -1,4 +1,4 @@
-"""Exact local Gaussian conditioning followed by discrete junction-tree calibration."""
+"""Budgeted exact conditioning and explicitly requested temporal EC separators."""
 
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
@@ -12,6 +12,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg.compiler.compiled import Arena, GaussGroupPlan, GaussianTapRole, MixGroupPlan
+from cffg.kernels.hybrid_chain import HybridChain, Solution, solve
 from cffg.kernels.registry import BUILTIN_KERNELS
 from cffg.vm import tree_map
 from cffg.vm.exact_strategy import structural_tolerance
@@ -19,7 +20,7 @@ from cffg.vm.execution.support import host_log_support
 from cffg.vm.junction import Junction
 from cffg.vm.ledger import constraint_satisfied
 from cffg.vm.readouts import energy
-from cffg.vm.runtime_types import RunStatus, _replace
+from cffg.vm.runtime_types import FailureDiagnostic, InferenceError, RunStatus, _replace
 from cffg.vm.ticks import factor_components
 
 
@@ -613,3 +614,68 @@ class SeparatorPlan:
                 return JointResult(RunStatus.CONVERGED, cost, "exact joint", weights, mean, cov)
         except (ArithmeticError, np.linalg.LinAlgError) as exc:
             return JointResult(RunStatus.DIVERGED, cost, str(exc))
+
+
+@dataclass(frozen=True)
+class HybridResult:
+    """Only a consistent temporal solution receives a signed objective."""
+
+    status: RunStatus
+    iterations: int
+    residual: float
+    solution: Solution
+    metadata: Mapping
+    ledger: energy.FreeEnergyBreakdown | None = None
+    failure: FailureDiagnostic | None = None
+
+    def require_converged(self):
+        if self.status is not RunStatus.CONVERGED:
+            raise InferenceError(self)
+        return self.solution
+
+
+def _hybrid_energy(terms, recurrent):
+    entries = []
+
+    def add(kind, values, direction=None, *, start=0):
+        for t, number in enumerate(values, start=start):
+            entries.append(energy.EnergyEntry(kind, str(t), float(number), {}, direction))
+
+    add("region_negative_entropy", terms.region_entropy)
+    add("recurrence" if recurrent else "transition", terms.gate,
+        "reported_bfe_upper_bounds_local" if recurrent else None)
+    add("affine_dynamics", terms.dynamics)
+    add("separator_entropy", terms.separator, start=1)
+    add("hybrid_site", terms.site)
+    return energy.FreeEnergyBreakdown(fsum(e.total for e in entries), tuple(entries))
+
+
+_solve_hybrid = jax.jit(solve)
+
+
+def solve_hybrid(chain: HybridChain, *, fixed_xi=None, max_iterations=256,
+                 max_backtracks=24, tolerance=None) -> HybridResult:
+    """Run the D12 component coordinate. The exact conditioner never calls this."""
+    for n in (max_iterations, max_backtracks):
+        if isinstance(n, bool) or not isinstance(n, Integral) or n < 1:
+            raise ValueError("positive integer hybrid solver budgets required")
+    chain.validate()
+    solution = jax.device_get(_solve_hybrid(chain, fixed_xi=fixed_xi, max_iterations=max_iterations,
+                                           max_backtracks=max_backtracks, tolerance=tolerance))
+    result = solution.evaluation
+    status = (RunStatus.CONVERGED, RunStatus.BUDGET_EXHAUSTED, RunStatus.DIVERGED,
+              RunStatus.INFEASIBLE)[int(solution.status)]
+    steps = int(solution.iterations)
+    residual = float(result.residual) if steps else float("inf")
+    recurrent = chain.gate is not None
+    metadata = MappingProxyType(dict(
+        objective="hybrid-regime-ec-v1", approximate=True, evidence_bound=None,
+        jj_bound=recurrent, fitted_auxiliaries=recurrent and fixed_xi is None,
+        history_projection=chain.bias.shape[0] > 1,
+        incidence_residual=float(result.incidence) if steps else float("inf"),
+        auxiliary_residual=float(result.auxiliary) if steps else float("inf"),
+    ))
+    if status is not RunStatus.CONVERGED:
+        failure = FailureDiagnostic(status.value, None, "hybrid_separator", steps)
+        return HybridResult(status, steps, residual, solution, metadata, failure=failure)
+    return HybridResult(status, steps, residual, solution, metadata, _hybrid_energy(result.terms, recurrent))

@@ -272,3 +272,27 @@ print(jax.default_backend(), measure(int(sys.argv[1]), 90))
 PY
 done
 ```
+
+## 9. Hybrid separators
+
+The [cold compilation probe](../../tests/test_hybrid_chain.py) builds a two-regime chain with unequal destination dynamics and nonzero state-dependent logits. Each row uses a new Python process and a disabled persistent cache on an Apple M2 Max CPU, JAX 0.10.2. This measures the complete D12 solve including support propagation, causal initialization, fitted JJ auxiliaries, residual backtracking, pair moments and energy. The ordinary adapters have their own numerical tests.
+
+| H | d | dtype | Lower (s) | XLA (s) | First solve (ms) | StableHLO ops | Iterations | Residual |
+|---:|---:|---|---:|---:|---:|---:|---:|---:|
+| 8 | 2 | float64 | 0.246 | 0.554 | 3.49 | 3,593 | 13 | 4.89e−11 |
+| 32 | 2 | float64 | 0.249 | 0.586 | 9.46 | 3,593 | 19 | 6.40e−11 |
+| 8 | 2 | float32 | 0.245 | 0.570 | 2.54 | 3,591 | 5 | 3.85e−4 |
+| 32 | 2 | float32 | 0.249 | 0.589 | 4.35 | 3,591 | 6 | 2.59e−4 |
+| 80 | 8 | float32 | 0.252 | 0.800 | 45.27 | 3,600 | 7 | 1.25e−4 |
+| 80 | 8 | float64 | 0.250 | 0.758 | 82.19 | 3,602 | 20 | 5.83e−11 |
+
+Each row converged. All six cold `lowered.compile()` calls finished under 10 s. At fixed width the two horizons had the same number of StableHLO operations, five while loops and 88 functions. Array storage and execution time still depend on the horizon. These single samples say nothing about a full planning loop or different hardware.
+
+```sh
+for dtype in float32 float64; do
+    for horizon in 8 32; do
+        JAX_ENABLE_COMPILATION_CACHE=false uv run python tests/test_hybrid_chain.py "$horizon" 2 "$dtype"
+    done
+    JAX_ENABLE_COMPILATION_CACHE=false uv run python tests/test_hybrid_chain.py 80 8 "$dtype"
+done
+```

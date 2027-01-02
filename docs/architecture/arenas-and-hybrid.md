@@ -197,9 +197,41 @@ allocating a $K^3$ transition tensor.
   and `Engine.recurrence_weight_stats` expose the normalized pair, direct Gaussian
   covariance (avoiding catastrophic moment subtraction), and predicate-checked `[R; r]`
   statistics for `conj.PGWeights`. [D12](../derivations/D12-hybrid-separators.md) specifies
-  the `hybrid-regime-ec-v1` expectation-consistent regime-conditioned separator contract
-  (`experiments/hybrid_separator.py`, `tests/test_hybrid_separator_derivation.py`); default
-  rSLDS execution uses D9.
+  the `hybrid-regime-ec-v1` expectation-consistent regime-conditioned separator contract.
+  Default rSLDS execution uses D9.
+
+### Hybrid separator kernel
+
+When the continuous state helps determine the next regime, the association between the state and the current regime matters. Use [`HybridChain`](../../src/cffg/kernels/hybrid_chain.py) for this D12 coordinate. The [worked comparisons](../../tests/test_hybrid_chain.py) include a short chain whose stationary solution differs from path enumeration.
+
+| Input | Axes and ownership |
+|---|---|
+| `sites` | One `Natural(constant, linear, precision)` per time and regime. The log potential is $a+h^T x-x^T Jx/2$. Use literal $-\infty$ to exclude a label. |
+| `matrix, bias, covariance` | One affine Gaussian channel per transition and destination. The arriving label selects the dynamics. |
+| `log_transition` | Additive pair log potentials in **source, destination** order. For pure recurrent switching supply zeros. |
+| `Gate(weights, offsets)` | Optional source-indexed logistic sticks. The final label takes all preceding failures. |
+| `active(steps, regimes, width)` | Slice leading live coordinates out of reserved storage before solving. The kernel traces only the active shapes. |
+
+```python
+from cffg.kernels.hybrid_chain import Gate, HybridChain
+from cffg.vm.separator import solve_hybrid
+
+chain = HybridChain(sites, matrix, bias, noise, log_pairs, Gate(weights, offsets))
+result = solve_hybrid(chain)
+solution = result.require_converged()
+pair = solution.evaluation.regions
+```
+
+The [kernel](../../src/cffg/kernels/hybrid_separator.py) carries a full conditional covariance over each pair of consecutive states. `pair.log_mass` preserves finite tails beyond probability underflow. A Gaussian or categorical adapter projects the complete tilt before dividing by the ordinary incoming message. A signed message is legal when all active tilted distributions and separators are proper.
+
+| Diagnostic | Interpretation |
+|---|---|
+| `jj_bound` | The local logistic term uses a Jaakkola–Jordan bound. Supplying `fixed_xi` holds the squared auxiliary fixed. Its reported residual then measures the discrepancy from refitting. |
+| `history_projection` | At internal separators, histories ending in the same label share one moment-matched Gaussian. Even exact local gates cannot undo that loss. |
+| `ledger` | At convergence, count each region and site once and add the internal separator entropy. Only the local gate carries a bound direction. The global objective has no evidence bound. |
+| `status` | Fit by residual backtracking with a separate free-energy stability check. Empty support, improper active combinations and exhausted budgets are distinct failures. Failed solves have no certified ledger. |
+
+See the [cold CPU measurements](../../notes/benchmarks/schedules-and-colony.md#9-hybrid-separators). This standalone path leaves `Engine.run` and `condition_discrete` dispatch unchanged.
 
 ## 3. rSLDS Composition and Coordinate Fitting (`cffg.models.rslds`)
 
