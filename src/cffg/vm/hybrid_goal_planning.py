@@ -13,7 +13,7 @@ from cffg.vm.hybrid_goal_chain import extract_chain, shared_dynamics
 from cffg.vm.hybrid_goal_likelihood import (
     constant_goal_log_density, log_integral, observe, pullback, unit,
 )
-from cffg.vm.runtime_types import RunStatus
+from cffg.vm.runtime_types import RunStatus, SolverDispatch
 
 
 _AUTO_EXACT_PATHS = 64
@@ -22,6 +22,11 @@ _DEFAULT_MAX_PATHS = 4096
 
 class PathLimitExceeded(ValueError):
     """The current live action paths exceed the exact enumeration budget."""
+
+    def __init__(self, count, limit, mode):
+        self.path_count = count
+        reason = ". Paired inference requires shared A and Q across live actions" if mode == "auto" else ""
+        super().__init__(f"{count} supported action paths exceed max_paths={limit}{reason}")
 
 
 @dataclass(frozen=True)
@@ -51,6 +56,7 @@ class PairedHybridGoalPlan:
     log_evidence: ClassVar[None] = None
     action_probabilities: dict[str, np.ndarray]
     action_log_probabilities: dict[str, np.ndarray]
+    path_count: int
     pair_probabilities: dict[tuple[str, str], np.ndarray]
     expected_goal_nll: float
     expected_action_nll: float
@@ -89,16 +95,18 @@ def _separate_constants(goal_groups):
     return dependent, math.fsum(constants)
 
 
-def _bounded_path_count(chain, limit):
-    """Count supported paths, stopping as soon as the enumeration budget is exceeded."""
-    count = 1
-    for stage in chain.stages:
-        count *= int(np.count_nonzero(np.isfinite(stage.log_prior)))
-        if not count:
-            raise ValueError("a hybrid selector has no supported actions")
-        if count > limit:
-            return None
-    return count
+def chain_dispatch(mode, plan):
+    exact = plan.mode == "exact"
+    reason = "explicit solver"
+    if mode == "auto":
+        if not exact:
+            reason = "above the exact cutoff or budget, live actions share A and Q"
+        elif plan.path_count > _AUTO_EXACT_PATHS:
+            reason = "paired unavailable because live actions differ in A or Q"
+        else:
+            reason = f"within budget and exact cutoff {_AUTO_EXACT_PATHS}"
+    return SolverDispatch(mode, plan.mode, "exact" if exact else "variational",
+                          f"{plan.path_count} supported action paths: {reason}")
 
 
 def _plan(chain, path_count):
@@ -200,18 +208,16 @@ def plan_hybrid(arena, state, *, mode="auto", max_paths=None, max_sweeps=None, c
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise", under="ignore"):
             chain = extract_chain(arena, state)
-            if mode != "paired":
-                path_count = _bounded_path_count(chain, path_limit)
-                small = path_count is not None and path_count <= _AUTO_EXACT_PATHS
-                if mode == "exact" or small or not shared_dynamics(chain):
-                    if path_count is None:
-                        message = f"supported action paths exceed max_paths={path_limit}"
-                        if mode == "auto":
-                            message += ". Paired inference requires shared A and Q across live actions"
-                        raise PathLimitExceeded(message)
-                    return _plan(chain, path_count)
+            paths = math.prod(int(np.isfinite(s.log_prior).sum()) for s in chain.stages)
+            if not paths:
+                raise ValueError("a hybrid selector has no supported actions")
+            small = paths <= min(path_limit, _AUTO_EXACT_PATHS)
+            if mode == "exact" or mode == "auto" and (small or not shared_dynamics(chain)):
+                if paths > path_limit:
+                    raise PathLimitExceeded(paths, path_limit, mode)
+                return _plan(chain, paths)
             from cffg.vm.hybrid_goal_paired import solve_paired
 
-            return solve_paired(chain, sweep_limit, clique_width)
+            return solve_paired(chain, sweep_limit, clique_width, paths)
     except (OverflowError, np.linalg.LinAlgError) as error:
         raise FloatingPointError("hybrid goal calculation is numerically unresolved") from error

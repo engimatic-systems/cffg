@@ -291,7 +291,7 @@ class Colony:
             if outer_solver == "compiled_trust_region" and self.engines[inst.key].arena.mu3_groups:
                 raise ValueError("compiled_trust_region requires deterministic GFE; Colony has a mu3 member")
             engine = self.engines[inst.key]
-            hubs = getattr(engine, "_observed_hubs", None)
+            hubs = engine._observed_hubs
             mask = hubs.mask(inst.state) if hubs is not None and n_iters and damp == 0 else ()
             by_key.setdefault((inst.key, _batch_signature(inst.state), mask), []).append(iid)
 
@@ -304,36 +304,24 @@ class Colony:
                 staged.update(zip(iids, results, strict=True))
                 continue
             hard = resolve_hardening(n_iters, harden_last, len(engine.arena.delta_pairs) > 0)
-            if (engine.arena.gfe_groups or engine.arena.gfe_tm_groups
-                    or engine.arena.hybrid_gfe_groups or engine.has_adaptive_gaussian):
-                if damp != 0.0:
-                    raise ValueError(
-                        "damp does not apply to mixed-GFE trust-region "
-                        "inference"
-                    )
-                batch_trust = (
-                    outer_solver == "compiled_trust_region"
-                    and not (engine.has_adaptive_gaussian or engine.arena.mu3_groups)
-                    and not engine._can_run_exact(n_iters, damp, hard)
+            outer = engine.requires_outer
+            exact = engine._can_run_exact(n_iters, damp, hard) or (
+                mask and not hard and engine._observed_hubs.for_mask(mask) is not None)
+            if outer:
+                engine._use_trust_region(outer_solver, damp)
+            if outer and outer_solver == "compiled_trust_region" and not exact:
+                results = engine._run_outer_batch(
+                    states, n_iters, tol=tol, compute_root_gradient=compute_root_gradient,
+                    harden_last=hard,
                 )
-                if batch_trust:
-                    results = engine._run_outer_batch(
-                        states, n_iters, tol=tol, compute_root_gradient=compute_root_gradient,
-                        harden_last=hard,
-                    )
-                else:
-                    results = [
-                        engine.run(state, n_iters, tol=tol, harden_last=hard,
-                                   outer_solver=outer_solver, compute_root_gradient=compute_root_gradient)
-                        for state in states
-                    ]
                 staged.update(zip(iids, results, strict=True))
                 continue
-            if (len(states) == 1 or engine._can_run_exact(n_iters, damp, hard)
-                    or (mask and engine._observed_hubs.for_mask(mask) is not None)):
+            if outer or len(states) == 1 or exact:
                 for iid, state in zip(iids, states, strict=True):
                     staged[iid] = engine.run(
-                        state, n_iters, tol=tol, damp=damp, harden_last=hard
+                        state, n_iters, tol=tol, damp=damp, harden_last=hard,
+                        outer_solver=outer_solver if outer else "auto",
+                        compute_root_gradient=compute_root_gradient,
                     )
                 continue
             states = [engine._prepare_message_support(state, n_iters) for state in states]

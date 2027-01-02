@@ -21,7 +21,7 @@ from cffg.kernels.ef import resolved_correlation
 from cffg.vm.engine import Engine
 from cffg.kernels.neural_artifacts import array_digest
 from cffg.vm.params import set_params
-from cffg.vm.runtime_types import fallback
+from cffg.vm.runtime_types import fallback, validate_budget_fallback
 from cffg.vm.runtime_types import FailureDiagnostic, InferenceError, RunResult, RunStatus, _replace
 
 
@@ -190,8 +190,7 @@ class _GaussianWindows(RollingAgent):
             type(max_paths) is not int or max_paths < 1 or planner not in ("auto", "exact")
         ):
             raise ValueError("max_paths requires a positive integer and auto or exact planning")
-        if type(allow_budget_fallback) is not bool or (allow_budget_fallback and planner != "auto"):
-            raise ValueError("allow_budget_fallback requires automatic hybrid planning")
+        validate_budget_fallback(planner, allow_budget_fallback)
         self._allow_budget_fallback = allow_budget_fallback
         self._planner, self._max_paths = planner, max_paths
         self._solver = outer_solver
