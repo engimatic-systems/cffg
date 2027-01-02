@@ -33,6 +33,7 @@ until a pinned external replay can replace them.
 | Consumer or purpose | Directory | Files |
 |---|---|---|
 | Test runner and history | `.` | `dashboard.py`, `suite_cache.py`, `suite_selection.py`, `test-suite-runtimes.json` |
+| Private wheel release workflow | `.` | `build_release_wheel.py`, `publish_release_wheel.py` |
 | Documentation and diagrams | `.` | `check_docs.py`, `render_doc_diagrams.py` |
 | Studio installation and checks | `.` | `install_studio.py`, `check_studio_help.py`, `check_studio_tour_motion.py` |
 | Studio container build | `studio-simulator` | `Dockerfile`, `requirements.txt` |
