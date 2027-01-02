@@ -7,7 +7,7 @@ created: 2027-01-02T07:11:29Z
 type: task
 priority: 3
 assignee: coopwilliams
-tags: [wave25, separator, hybrid, research]
+tags: [wave25, separator, hybrid, research, parked]
 ---
 # Research budgeted selective hypothesis retention for over-budget discrete-Gaussian separators
 

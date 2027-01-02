@@ -94,14 +94,14 @@ All Base, 2A (`cwp-8nyk`), 2B (`cwp-vsda`), 2C (`cdr-x1ei`, `cwp-dd3u`, `cpi-l6n
 
 ## Wave 2.5 — Composable Switching, Factored Separators & Arbitrary `N`-Level Hierarchy
 
-Wave 2.5 eliminates legacy depth-2 and flat-enumeration walls before Wave 3, subtracts host-side hybrid wrappers (`RegimeFilter`, `_GaussianWindows`), and ships the [Composability Matrix](LIMITATIONS.md#1-composability-matrix) (`✅ #417`):
+Wave 2.5 eliminates legacy depth-2 and flat-enumeration walls before Wave 3, retires host-side hybrid whitelists (`RegimeFilter`, `_GaussianWindows` while preserving thin `RollingAgent` lifecycle; post-parity Aelfrice/FGBench migrations follow separately), and ships the [Composability Matrix](LIMITATIONS.md#1-composability-matrix) (`✅ #417`):
 
 | Topic | Tickets (`tk`) & Order | Proof & Subtraction Gate |
 |---|---|---|
 | **Carry & Multi-Parent** | `cff-d8li` (CarrySpec), `cff-zwmp` (arbitrary-arity `gaussian_switched_affine`) | Merge templates with independent rolling carries; generalize `gaussian_switched_affine` to $m \ge 1$ unequal-width parents |
 | **Factored Separators** | `cff-zwmp` → `cff-el72` (`cff-69qb` selective retention parked `P3`) | Exact factored `condition_discrete(..., budget=...)` (`2^41→160` solves), global Boolean support, zero Cartesian allocation |
 | **`N`-Level Hierarchy** | `cff-d8li` → `cff-i60c` + `cff-el72` → `cff-xwu0` | `Component.under`, `EndingOf(child)`, targeted stops, guarded wire hashes; `9:3:1` 3-level & `A XOR B` parity witnesses |
-| **Engine Switching** | `cff-qv2d` (`<10s/shape` hard gate) + `cff-d8li` → `cff-zqn3` → `cff-fqqd` | `lax.scan` pair-Gaussian separator, W1/W2 causal PG/MNIW (`cff-kul2`), W3 shared-$u_0$ planning, delete `RegimeFilter` & `_GaussianWindows` |
+| **Engine Switching** | `cff-qv2d` (`<10s/shape` hard gate) + `cff-d8li` → `cff-zqn3` → `cff-fqqd` | `lax.scan` pair-Gaussian separator, W1/W2 causal PG/MNIW (`cff-kul2`), W3 shared-$u_0$ planning, delete `RegimeFilter` & `_GaussianWindows` whitelists |
 | **Clarity & Workflow** | PR `#417` (`D-25-11`, `D-25-12`) | ✅ Composability Matrix, plain-English `LIMITATIONS.md`, 4-bullet `Why` lint & authoring split |
 
 ## Wave 3 — Choose an experiment and infer another agent’s beliefs
