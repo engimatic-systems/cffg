@@ -117,6 +117,32 @@ Ordinal outputs split in place and merge only adjacent states. Inspect
 `StructuralCandidate.approximation` before using pooled conditionals. Score edits
 on fresh data, especially when a merge changes correlations.
 
+### Carry learning across an edit
+
+Use `propose_learned` with a complete source learner. Give each resized owner an
+explicit destination prior. Other owners retain their parameters unless you
+supply a new prior for them.
+
+```python
+from cffg.agents.structure_migration import propose_learned, LearnedEdit
+
+trial = propose_learned("current", models, operation, learner, priors=destination_priors)
+if isinstance(trial, LearnedEdit):
+    candidate = trial.replay(models, learner, measurements=measurements)
+    print(trial.proposal.approximation)
+else:
+    print(trial.code, trial.detail)
+```
+
+Replay checks both learner versions and the graph artifacts. Compare the staged
+`Candidate` on future data before adopting its template, arrays and `trial.learner`.
+A split distributes evidence approximately, so use assigned replay when available.
+
+`promote_components(model, learner, bank, rows, selector=..., gaussian=..., categories=...)`
+takes a `(template, arrays)` pair and graph owner names. List live bank references
+in destination order, using `None` for unchanged rows. Only empty destination
+rows can receive evidence, and the bank retains its occupants.
+
 ### Compare forecasts before learning
 
 Use a common clock and the same physical readings for every candidate. Declare the

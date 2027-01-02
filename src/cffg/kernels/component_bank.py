@@ -17,6 +17,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from cffg.kernels.experience import niw_transfer
 from cffg.kernels.mixed_learning import MixedBatch, update as update_mixed
 from cffg.kernels.mixed_scoring import validate_bank
 from cffg.kernels.mixed_state import MixedBank, MixedCarry
@@ -178,20 +179,12 @@ def _merged_row(receiver, donor, reset):
             raise ArithmeticError("donor count is below its reset prior")
         return a + increment
 
-    kappa = transfer(r.kappa, d.kappa, p.kappa)
-    nu = transfer(r.nu, d.nu, p.nu)
+    niw = niw_transfer(r._asdict(), [(1, p._asdict(), d._asdict())])
     alpha = transfer(r.alpha, d.alpha, p.alpha)
     categories = tuple(transfer(*triple) for triple in zip(
         r.categories, d.categories, p.categories, strict=True
     ))
-    donor_delta = d.mu - r.mu
-    prior_delta = p.mu - r.mu
-    offset = (d.kappa * donor_delta - p.kappa * prior_delta) / kappa
-    psi = (r.psi + (d.psi - p.psi)
-           + d.kappa * np.outer(donor_delta, donor_delta)
-           - p.kappa * np.outer(prior_delta, prior_delta)
-           - kappa * np.outer(offset, offset))
-    values = MixedCarry(r.mu + offset, kappa, psi, nu, alpha, categories)
+    values = MixedCarry(**niw, alpha=alpha, categories=categories)
     dtype = receiver.mu.dtype
     leaves, layout = jax.tree.flatten(values)
     hi, lo = [], []
@@ -292,6 +285,14 @@ class ComponentBank:
     def _live(self, ref):
         return (isinstance(ref, ComponentRef) and isinstance(ref.slot, (int, np.integer))
                 and 0 <= ref.slot < len(self.logical_ids) and self.reference(ref.slot) == ref)
+
+    def evidence_pair(self, ref: ComponentRef):
+        """Return reset and posterior rows as exact host values, including both words."""
+        if not self._live(ref) or any(isinstance(x, (bool, np.bool_)) or
+                                      not isinstance(x, (int, np.integer)) for x in ref):
+            raise ValueError("stale or inactive component reference")
+        return tuple(_values(jax.tree.map(lambda a: a[ref.slot], bank))
+                     for bank in (self.reset_prior, self.posterior))
 
     def birth(self) -> SlotResult:
         """Activate the first free slot at its immutable per-slot prior."""

@@ -282,6 +282,24 @@ Each owner learns only after the final conditional, respecting scheduled publica
 | Restart | A JSON checkpoint carries an input history fingerprint, cursor, scheduled context, learner and boundary. Resume all rows at the same cutoff. A failed update leaves the last complete checkpoint. |
 | Status | An impossible reading incurs infinite loss. An invalid update or failed solve withholds the total. A resumed total covers the suffix only. |
 
+### Transferring conjugate evidence
+
+`structure_migration.propose_learned` stages an edit using the current parameter
+estimates. For each affected owner it transfers the posterior minus its initial
+prior in additive coordinates. The receiving prior enters once, even for a merge.
+
+| Owner | Additive coordinates and transfer |
+| --- | --- |
+| Dirichlet | Use concentration differences. Move both axes of a self-transition, and pool each tied owner once. Split by the declared share. Supplied child likelihoods weight the split of sensor counts conditional on each reading. |
+| NIW | Use $\kappa,\kappa m,\Psi+\kappa mm^T,\nu$ centered on the new mean. A merge retains between-group scatter. |
+| MNIW | Use $\Lambda,M\Lambda,\Psi+M\Lambda M^T,\nu$ with $\Lambda=R^TR$ for a root. Drop the removed design block on both precision axes and the cross moment. Keep the intercept. |
+| Scalar and gate | Hyperparameter increments and Gaussian information increments transfer within the declared owner layout. |
+| Component bank | Resolve live identities, subtract each slot reset using both stored words and transpose categorical counts to graph axes. Each head has its own missingness. Promotion leaves the bank unchanged. |
+
+Projected hazard histories cannot be recovered from a count difference. Reject
+incompatible transfers and use chronological replay. Split allocations are warm
+starts because the hidden joint assignment history is generally unavailable.
+
 ## 3. Batched Multi-Graph Execution (`Colony`)
 
 `Colony` keeps per-member `State`s separate while caching compiled `Engine`s and lowered

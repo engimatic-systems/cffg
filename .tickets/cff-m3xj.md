@@ -1,6 +1,6 @@
 ---
 id: cff-m3xj
-status: in_progress
+status: closed
 deps: [cff-czln, cff-zndo, cff-mlah]
 links: [cwp-wdcz]
 created: 2026-12-14T21:52:30Z
@@ -107,3 +107,27 @@ New IR field / edits and Runtime numerical or status invariant. No Template sche
 Validation — 84 focused edit, proposal, search, codec and plate checks passed. Separate prequential and controlled-affine checks passed. Cases cover f32/f64, ten private transitions, both axes of a sparse absorbing transition, grouped estimates, mixed Gaussian heads, covariance scatter, stale arrays, invalid capacity and a retained reader. `uv run python tools/dashboard.py --run-suite` passed with 4,284 passed and 3 skipped in 389 s. Documentation, hygiene, README, dependency graph and whitespace checks passed.
 
 Ticket stays in progress for natural-coordinate migration and bank export. The next PR will use the same index and input-block maps.
+
+**2026-12-30T14:46:07Z**
+
+Pre-code design check — 0.2/0.4. Learnable or checkpoint feature, New IR field / edits and Runtime numerical or status invariant. Reuse the incident edit plan and exact compiled learner inventory. Rebase only posterior-minus-prior additive statistics on explicit destination priors, with one shared centered NIW transfer for graph and bank donors. Preserve active support, both transition axes, root precision and the intercept. Reject projection hazards, dropped nonzero evidence, owner ambiguity, invalid or saturated parameters and stale sources. Build isolated proposals and evaluate via compare_predictions with no mutation or PRNG use. Test correlated replay, lossy split witness, missing heads, both-word bank carries, f32/f64, 10× state/trace, single/vmap, reserved versus tight, snapshot and bundle restoration. No new IR, solver, device state or persistence format.
+
+**2026-12-30T14:46:07Z**
+
+Which experience survives migration? kernels/conj.py, component_niw_learning.py and hybrid_learning.py imply NIW coordinates (κ,κμ,Ψ+κμμᵀ,ν), MNIW (Λ,MΛ,Ψ+MΛMᵀ,ν), with Λ=RᵀR for square roots. Subtract each immutable prior once, preserve both axes and the intercept, then validate with Learnables.from_persistent_state. With prior Λ=I,M=0,Ψ=1,ν=3 and pairs ±(1,2,3), dropping x₂ should recover slope 2 and Ψ=7. component_bank._values retains both words. Export generation-checked rows with head-specific support, transposing category counts. Changing hazards require replay. High confidence from algebra and source.
+
+How should bank rows enter a graph? A connected two-head probe using tests/test_hybrid_readouts.py and tests/test_component_bank.py compiled and learned. In graph order transfer (alpha, component NIW, category matrices transposed to [C,K]), each with separate evidence mass because missingness differs. Subtract both words of each reset prior before converting to destination precision. Check active logical IDs and generations, distinct refs, donor retirement and rebirth. High confidence from kernels/component_bank.py, families.py, component_niw_learning.py and the probe.
+
+**2026-12-30T15:02:28Z**
+
+Apply learned edits against a snapshot of the fitted graph. Rebase earned counts and centered Gaussian statistics onto explicit destination priors. Promote live bank generations with their compensated counts and separate head exposures. Label split allocations approximate and require replay when a discarded statistic or change history cannot be recovered.
+
+Reuse the edit plan and native learner serialization. Share centered NIW transfer with the existing donor update. Keep migration outside inference, add no IR or policy wrapper, and keep all concrete scenarios in tests. The opt-in D5 search test now checks the refusal of batch mixture ranking and a separate analytic density oracle (cw-52fv).
+
+Against `wave2/08-cff-m3xj-edits`, `src/cffg/` has +448 / −20 lines (net +428). No file moves. Core totals 59520 nonblank, non-comment Python lines excluding Studio, within the 68,000-line limit through 2B.
+
+Learnable or checkpoint feature, New IR field / edits and Runtime numerical or status invariant. Changes stay on the host side of the current compiled plans. Test tight and reserved edits, both transition axes, independent single and grouped scoring, dense and root MNIW, checkpoint and bundle replay. Parent arrays, learner and keys survive rejected proposals.
+
+Validation — Full dashboard passed 4,305 tests with 3 skipped in 388.73 s. The focused run including slow cases exposed one outdated D5 expectation, repaired and rerun with all 4 structure-search cases passing. Independent assignment replay shows a lossy split (scatter 5 vs 3). Hostile cases include f32/f64, stale generations, missing heads, 100 correlated rows, 20 regimes, cancellation at a large reset and nonzero experience on a removed state.
+
+Closes the three-part ticket. The next qualification combines edit replay with prediction and action at a shared cutoff.

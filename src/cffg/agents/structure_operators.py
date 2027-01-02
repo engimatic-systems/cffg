@@ -9,7 +9,7 @@ import numpy as np
 
 from cffg.agents.structure_proposals import edit_step, record_proposal, replay_proposal
 from cffg.compiler import compile_template
-from cffg.core import FactorAxisMap, FactorSpec, PortRole, expand_plates
+from cffg.core import FactorAxisMap, FactorSpec, PortRole
 from cffg.core.edits import RemoveBlob, RemoveFactor, RemoveVariable, ReplaceFactor, ReplaceVariable
 from cffg.core.factor_axes import PARAMETER_AXES
 from cffg.core.scoped_address import ScopedAddress, copy_fragment
@@ -120,6 +120,22 @@ class _Resize:
     def recipient(self):
         return self.index - int(self.donor is not None and self.donor < self.index)
 
+    def allocations(self):
+        """Destination rows and the fraction of each source's *experience* they receive."""
+        parts = [[(1., i)] for i in range(self.size)]
+        if self.insert is not None:
+            child = []
+            if self.split is not None:
+                parts[self.index] = [(self.split, self.index)]
+                child = [(1-self.split, self.index)]
+            parts.insert(self.insert, child)
+        elif self.donor is not None:
+            parts[self.index] += parts[self.donor]
+            del parts[self.donor]
+        else:
+            del parts[self.index]
+        return parts
+
     def _block(self, rows, law):
         """Mass moves additively. Conditional parameters describe one row per input."""
         i, j = self.index, self.donor
@@ -171,6 +187,7 @@ class _Plan:
     axes: dict = field(default_factory=dict)
     resize: _Resize | None = None
     projections: dict = field(default_factory=dict)
+    child_emissions: set = field(default_factory=set)
     labels: set = field(default_factory=set)
 
     def write(self, key, values, arrays):
@@ -299,6 +316,7 @@ def _state_edit(template, arrays, op):
     if isinstance(op, SplitState) and op.emissions is not None:
         if not categorical or (isinstance(op.emissions, Mapping) and not op.emissions.keys() <= categorical):
             raise _Invalid("invalid_emission", "unknown emission matrix")
+        plan.child_emissions = set(op.emissions) if isinstance(op.emissions, Mapping) else categorical
         plan.labels.add("specified child emissions")
     if ordinal and isinstance(op, SplitState):
         plan.labels.add("ordinal subdivision")
@@ -458,8 +476,13 @@ def _prune_input(template, arrays, op):
     return plan
 
 
-def _prepare(template, arrays, op, reserve):
-    compile_template(template, arrays=arrays, reserve=reserve)
+def _prepare(source_id, models, reserve):
+    template, source = models[source_id]
+    arrays = {name: np.asarray(value) for name, value in source.items()}
+    return template, arrays, compile_template(template, arrays=arrays, reserve=reserve)
+
+
+def _plan(template, arrays, op):
     if isinstance(op, PruneGaussianInput):
         return _prune_input(template, arrays, op)
     if isinstance(op, (AddRegime, SplitState, PruneState, MergeStates)):
@@ -473,19 +496,18 @@ def _proposal(source_id, models, operation, parent_id, plan, reserve):
         steps=[plan.step()], models=models, inputs=plan.updates,
     )
     candidate, parameters = replay_proposal(record, models, inputs=plan.updates)
-    compile_template(candidate, arrays=parameters, reserve=reserve)
-    return StructuralCandidate(record, plan.updates, tuple(sorted(plan.labels))), candidate, parameters
+    arena = compile_template(candidate, arrays=parameters, reserve=reserve)
+    return StructuralCandidate(record, plan.updates, tuple(sorted(plan.labels))), arena
 
 
 def propose_operator(source_id, models, operation, *, parent_id=None, reserve=False):
     """Make a replayable edit from fixed source arrays, or return a rejection reason."""
     try:
-        template, source = models[source_id]
-        arrays = {name: np.asarray(value) for name, value in source.items()}
+        template, arrays, source_arena = _prepare(source_id, models, reserve)
         with np.errstate(over="raise", invalid="raise", divide="raise"):
-            plan = _prepare(template, arrays, operation, reserve)
-            for owner in expand_plates(template).learnables.values():
-                if set(owner.blobs) & plan.updates.keys():
+            plan = _plan(template, arrays, operation)
+            for owner in source_arena.learn_plans:
+                if owner.shapes.keys() & plan.updates.keys():
                     raise _Invalid("learnable_parameter", f"edit requires migration of learner {owner.name!r}")
             return _proposal(source_id, models, operation, parent_id, plan, reserve)[0]
     except _Invalid as error:
