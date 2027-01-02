@@ -119,7 +119,7 @@ class StageTables(NamedTuple):
                     )
                     selectors.append(tuple(append(source) for source in indices))
                     for role in range(len(group.roles)):
-                        if elem.kind == "gauss" and role == group.observed_role:
+                        if elem.kind == "gauss" and role in group.observed_roles:
                             continue
                         slots = scatter[0, :, role]
                         initial.append(

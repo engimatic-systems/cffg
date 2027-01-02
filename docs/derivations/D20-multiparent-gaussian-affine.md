@@ -28,7 +28,7 @@ Write the multi-parent linear-Gaussian conditional $y = b + \sum_{i=1}^m A_i x_i
   d_i = b - \sum_{j \ne i} h_j, \qquad S_i = R + \sum_{j \ne i} C_j, \qquad
   L_{\mathrm{out}, i} = H_i^\top S_i^{-1} H_i, \qquad a_{\mathrm{out}, i} = H_i^\top S_i^{-1} d_i.
   $$
-  A clamped (observed) child supplies its observed value with zero covariance; a missing unobserved child contributes zero likelihood to parents while still receiving the full multi-parent predictive cavity.
+  Each clamped input or child supplies its measured image with zero covariance. A missing child contributes zero likelihood to parents while still receiving the full multi-parent predictive cavity.
 
 - **Vacuous or partially unanchored cavities ($L_j \succeq 0$):** Diagonalize each $L_j$ in scale-balanced coordinates. Positive-eigenvalue axes contribute to $(h_j, C_j)$ as above; null axes map through $H_j$ into normalized columns of an output-space matrix $B$ (retaining column scale factors for the determinant) with linear natural tilts $g$. Finite integration requires a consistent common tilt $t$ solving $B^\top t = g$ (incompatible tilts yield an infeasible/infinite integral). Factoring $S_i = L L^\top$ and letting $P$ denote the orthogonal projector onto $\operatorname{Range}(L^{-1} B)$, define the projected residual precision $W_i = L^{-\top}(I - P)L^{-1}$. Completing the square yields the exact outgoing natural pair:
   $$
@@ -38,7 +38,7 @@ Write the multi-parent linear-Gaussian conditional $y = b + \sum_{i=1}^m A_i x_i
 
 ### 2. Node Free Energy and SVD Rank Invariants
 
-Including *all* roles $j \in \{0, \dots, m\}$ in $(h, S, B, W, t)$, set $v = W\big(b - \sum_j h_j + S t\big) - t$. Let $p = \dim(y)$, $N$ be the total number of integrated continuous coordinates (omitting a clamped child), and $J$ be the joint precision of the tilted local belief. Differentiating the Gaussian log-normalizer in $b$ yields innovation mean $-R v$ and innovation covariance $R - R W R$; combining $-H(q)$ with the expected negative log-conditional gives
+Including *all* roles $j \in \{0, \dots, m\}$ in $(h, S, B, W, t)$, set $v = W\big(b - \sum_j h_j + S t\big) - t$. Let $p = \dim(y)$, $N$ be the total number of integrated continuous coordinates (omitting every clamped input and output), and $J$ be the joint precision of the tilted local belief. Differentiating the Gaussian log-normalizer in $b$ yields innovation mean $-R v$ and innovation covariance $R - R W R$; combining $-H(q)$ with the expected negative log-conditional gives
 
 $$
 F_a = \tfrac{1}{2}\left[(p - N)(1 + \log 2\pi) + \log\det R + \log\det J - \operatorname{tr}(R W) + v^\top R v\right].

@@ -1,6 +1,6 @@
 ---
 id: cff-zwmp
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2027-01-02T07:11:29Z
@@ -30,3 +30,10 @@ tags: [wave25, hybrid, kernels, mniw]
 - **Pre-code design check:** Record in `tk` how `gaussian_switched_affine` reuses `D20` multi-parent `gaussian_affine` role resolution (`FactorType.resolved_roles`) and what hardcoded `("x0", "x1")` / single-`DATA` branches get deleted across `core/`, `compiler/`, `kernels/`, and `vm/`.
 - **Architecture change-path row:** `New factor or rule family` and `Learnable or checkpoint feature` (`docs/architecture/README.md`). Check all four duplicated surfaces: host vs. JIT, flooding vs. scheduled, `Engine` vs. `Colony`, and current vs. legacy checkpoints/bundles.
 - Keep orthogonal to `cff-qv2d` (Phase 0 compile gate); zero domain-specific code in `src/cffg/`.
+
+## Notes
+
+**2027-01-02T08:03:26Z**
+
+Pre-code design check on #419. North Star reusable factor algebra. New factor or rule family and Learnable or checkpoint feature. Extend FactorType.resolved_roles and FactorAxisMap in the D20 order, reuse the existing exclusive QR elimination per mode, D03.8 projection and centered joint regression. Replace two-parent kernels and one-observation metadata in core/compiler/kernels/vm with ordered active blocks. Keep direct switched P-substitution refused. No second inference route.
+Research — how can singular cavities be eliminated without losing relative mode volume? D20 §1, D03.8, kernels/{multiparent_gaussian,mixture_subspace,gaussian_projection} and compiler/{specialized/mixed,registered/lowering} point to unsquared whitened quotient rows, per-mode log constants and common-image checks per target. High confidence. Test a flat nuisance integrated at scales 1 and 2 for relative volume 1/s, plus incompatible subspaces. Pin live precision failure, vacuous messages, exact unsupported modes, unequal widths, data subsets including multiple pins, 1/2/3/12 parent cases, f32/f64, padded copies, BP vs exact conditional and cross-parent MNIW. Compare host/JIT, flooding/scheduled, single/Colony and current/legacy bundles.

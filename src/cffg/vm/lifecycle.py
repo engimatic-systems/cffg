@@ -110,7 +110,7 @@ class StateLifecycle:
             int(row): group.kernel.binding.conditioning.validate
             for group in self.arena.gauss_groups
             if group.obs_rows is not None
-            for row in group.obs_rows
+            for row in np.asarray(group.obs_rows).flat
         }
         if a.gaussian_taps:
             from cffg.kernels.gaussian_taps import validate_point

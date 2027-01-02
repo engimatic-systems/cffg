@@ -34,8 +34,8 @@ class ObservationSource(ImmutableRecord):
 class ObservationIntent(ImmutableRecord):
     """Observed role and member order, without claiming resolved row numbers."""
 
-    role: str
-    role_index: int | None
+    role: str | tuple[str, ...]
+    role_index: int | tuple[int, ...] | None
     sources: tuple[ObservationSource, ...]
 
 

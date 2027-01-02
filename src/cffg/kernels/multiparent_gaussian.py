@@ -59,7 +59,8 @@ def _residual_information(mean, cov, equations):
     consistent = jnp.all(abs(residual) <= error)
     eta = precision @ (mean + cov @ tilt) - tilt
     logdet = 2 * jnp.log(jnp.where(active, singular, 1)).sum()
-    return jnp.where(consistent, eta, jnp.nan), precision, active.sum(dtype=jnp.int32), logdet
+    return (jnp.where(consistent, eta, jnp.nan), precision, active.sum(dtype=jnp.int32),
+            logdet, rows, tilt)
 
 
 def _merge_roots(a, b):
@@ -99,6 +100,15 @@ def _proper_image(eta, precision, design):
     )
 
 
+def observations(dims, role, observation, mask):
+    """Return active (point, present) by role, discarding padded lanes."""
+    if role is None:
+        return {}
+    if isinstance(role, tuple):
+        return {r: (observation[:, i, :dims[r]], mask[:, i] != 0) for i, r in enumerate(role)}
+    return {role: (observation, mask != 0)}
+
+
 def _inputs(eta, precision, params, dims, observed_role, observation, mask):
     design = _design(params, dims)
     width = eta.shape[-1]
@@ -106,12 +116,12 @@ def _inputs(eta, precision, params, dims, observed_role, observation, mask):
     # enables Cholesky without changing the distribution or its determinant.
     padding = jnp.stack([jnp.diag(jnp.arange(width) >= d) for d in dims])
     precision = precision + padding
-    if observed_role is not None:
-        r = observed_role
+    data = observations(dims, observed_role, observation, mask)
+    for r, (_, active) in data.items():
         fixed = jnp.eye(width, dtype=eta.dtype)
         # A missing parent is a free variable, never an implicit zero command.
         if r:
-            fixed = jnp.where(mask[:, None, None], fixed, padding[r])
+            fixed = jnp.where(active[:, None, None], fixed, padding[r])
         precision = precision.at[:, r].set(fixed)
         eta = eta.at[:, r].set(0)
 
@@ -124,17 +134,18 @@ def _inputs(eta, precision, params, dims, observed_role, observation, mask):
         precision,
         design,
     )
-    if observed_role == 0:
-        means = means.at[:, 0].set(jnp.where(mask[:, None], observation, 0))
-        covs = covs.at[:, 0].set(0)
-        free = jnp.pad(jnp.eye(dims[0], dtype=eta.dtype), ((0, 1), (0, 1)))
-        roots = roots.at[:, 0].set(jnp.where(mask[:, None, None], 0, free))
-        counts = counts.at[:, 0].set(jnp.where(mask, 0, dims[0]))
-    elif observed_role is not None:
-        # A deterministic input contributes -B u and no covariance or entropy.
-        image = jnp.einsum("mij,mj->mi", design[:, r, :, :dims[r]], observation)
-        means = means.at[:, r].set(jnp.where(mask[:, None], image, means[:, r]))
-        covs = covs.at[:, r].set(jnp.where(mask[:, None, None], 0., covs[:, r]))
+    for r, (value, active) in data.items():
+        if r == 0:
+            means = means.at[:, 0].set(jnp.where(active[:, None], value, 0))
+            covs = covs.at[:, 0].set(0)
+            free = jnp.pad(jnp.eye(dims[0], dtype=eta.dtype), ((0, 1), (0, 1)))
+            roots = roots.at[:, 0].set(jnp.where(active[:, None, None], 0, free))
+            counts = counts.at[:, 0].set(jnp.where(active, 0, dims[0]))
+        else:
+            # A deterministic input contributes -B u and no covariance or entropy.
+            image = jnp.einsum("mij,mj->mi", design[:, r, :, :dims[r]], value)
+            means = means.at[:, r].set(jnp.where(active[:, None], image, means[:, r]))
+            covs = covs.at[:, r].set(jnp.where(active[:, None, None], 0., covs[:, r]))
     return (
         design,
         jnp.where(
@@ -156,6 +167,8 @@ def _residuals(means, covs, roots, counts):
             w,
             jnp.zeros_like(counts),
             jnp.zeros(counts.shape, means.dtype),
+            jnp.linalg.cholesky(w).swapaxes(-2, -1),
+            jnp.zeros_like(means),
         )
 
     return jax.lax.cond(
@@ -222,13 +235,14 @@ def messages(eta, precision, params, dims, observed_role, observation, mask):
     return _general_messages(eta, precision, params, dims, observed_role, observation, mask)
 
 
-def _general_messages(eta, precision, params, dims, observed_role, observation, mask):
-    design, noise, means, covs, roots, counts, _ = _inputs(
+def exclusive(eta, precision, params, dims, observed_role, observation, mask):
+    """Eliminate all but each recipient. Keep the unsquared image and its log volume."""
+    design, noise, means, covs, roots, counts, logdets = _inputs(
         eta, precision, params, dims, observed_role, observation, mask
     )
     differences = params["b"][:, None, :] - sum_other_legs(means)
     covariance = noise[:, None, :, :] + sum_other_legs(covs)
-    natural, w, _, _ = jax.vmap(_residuals)(
+    natural, w, rank, logdet, rows, tilt = jax.vmap(_residuals)(
         differences,
         covariance,
         jax.lax.cond((counts != 0).any(), _all_but_each_root, jnp.zeros_like, roots),
@@ -237,7 +251,23 @@ def _general_messages(eta, precision, params, dims, observed_role, observation, 
     transposed = design.swapaxes(-2, -1)
     e = (transposed @ natural[..., None])[..., 0]
     l = transposed @ w @ design
-    if observed_role == 0:
+    # Constants independent of the affine parameters cancel between modes.
+    # Image column norms in logdets are essential even for a flat nuisance.
+    volume = sum_other_legs(logdets) + gauss._pd_logdet(covariance) + logdet
+    shifted = differences + (covariance @ tilt[..., None])[..., 0]
+    # Keep a square-root residual until the switching rule has a component
+    # center. Subtracting two canonical log masses loses translated tails.
+    residual = (rows @ shifted[..., None])[..., 0]
+    volume -= ((shifted + differences) * tilt).sum(-1)
+    linear = (transposed @ tilt[..., None])[..., 0]
+    return e, l, rows @ design, residual, linear, volume, rank == sum_other_legs(counts)
+
+
+def _general_messages(eta, precision, params, dims, observed_role, observation, mask):
+    e, l, *_ = exclusive(eta, precision, params, dims, observed_role, observation, mask)
+    data = observations(dims, observed_role, observation, mask)
+    if 0 in data:
+        mask = data[0][1]
         # Integrating an unobserved normalized child sends a neutral density.
         e = e.at[:, 1:].set(jnp.where(mask[:, None, None], e[:, 1:], 0))
         l = l.at[:, 1:].set(jnp.where(mask[:, None, None, None], l[:, 1:], 0))
@@ -277,13 +307,14 @@ def _general_energy(eta, precision, params, dims, observed_role, observation, ma
     covariance = noise + covs.sum(axis=1)
     difference = params["b"] - means.sum(axis=1)
     count = counts.sum(axis=1, dtype=jnp.int32)
-    natural, w, rank, quotient_logdet = _residuals(
+    natural, w, rank, quotient_logdet, *_ = _residuals(
         difference,
         covariance,
         jax.lax.cond((count != 0).any(), _all_roots, lambda x: x[:, 0], roots),
         count,
     )
-    dimension = sum(dims) if observed_role is None else sum(dims) - mask * dims[observed_role]
+    data = observations(dims, observed_role, observation, mask)
+    dimension = sum(dims) - sum(present * dims[r] for r, (_, present) in data.items())
     quadratic = jnp.einsum("mi,mij,mj->m", natural, noise, natural)
     trace = jnp.einsum("mij,mji->m", noise, w)
     value = 0.5 * (
@@ -312,12 +343,14 @@ def centered_affine_statistics(eta, precision, params, dims, observed_role, obse
     h = (cross @ params["b"][..., None])[..., 0]
     fixed = jnp.zeros_like(h)
     known = jnp.zeros_like(h, dtype=bool)
+    data = observations(dims, observed_role, observation, mask)
     start = 0
     for r, d in enumerate(dims):
         index = slice(start, start + d)
-        if r == observed_role:
-            known = known.at[:, index].set(mask[:, None] != 0)
-            fixed = fixed.at[:, index].set(jnp.where(mask[:, None], observation, 0.))
+        if r in data:
+            value, present = data[r]
+            known = known.at[:, index].set(present[:, None])
+            fixed = fixed.at[:, index].set(jnp.where(present[:, None], value, 0.))
         else:
             j = j.at[:, index, index].add(precision[:, r, :d, :d])
             h = h.at[:, index].add(eta[:, r, :d])
@@ -332,7 +365,7 @@ def centered_affine_statistics(eta, precision, params, dims, observed_role, obse
     result = dict(mean=mean, cov_yy=cov[:, :dy, :dy], cov_yx=cov[:, :dy, dy:],
                   cov_xx=cov[:, dy:, dy:], proper=proper)
     if observed_role is not None:
-        result["mask"] = mask
+        result["mask"] = mask if mask.ndim == 1 else mask.all(-1)
     return result
 
 
@@ -346,5 +379,5 @@ def statistics(eta, precision, params, dims, observed_role, observation, mask):
                   Sxx=jnp.pad(stats["cov_xx"], ((0, 0), (0, 1), (0, 1))) + x[:, :, None] * x[:, None, :],
                   proper=stats["proper"])
     if observed_role is not None:
-        result["mask"] = mask
+        result["mask"] = stats["mask"]
     return result

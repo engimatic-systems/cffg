@@ -120,13 +120,13 @@ def _group_keys(t, claims, gauss_data_ports, registry):
             conditioning = kern.binding.conditioning
             data_roles = [r for r in roles if f.edges[r] in gauss_data_ports
                           and conditioning is not None and conditioning.admits(r)]
-            if len(data_roles) > 1:
+            if len(data_roles) > 1 and f.type != "gaussian_affine":
                 problem = problem or f"{fname!r} supports only one conditioned Gaussian DATA role"
                 continue
             observed = bool(data_roles)
             gtype = f.type
             if observed:
-                gtype = conditioning.plan_type or f"{f.type}:observed:{data_roles[0]}"
+                gtype = conditioning.plan_type or f"{f.type}:observed:" + ":".join(data_roles)
             configuration = f.function.grouping_key if f.function is not None else ""
             gauss_buckets.setdefault((gtype, dims, f.type, observed, configuration), []).append(fname)
         elif ft.family == "ef" or (
@@ -189,6 +189,7 @@ def _arrays(topology, name, members, kernel, paths, source_of, *, rejected=False
 
 
 def _observation(topology, members, role, role_index, ports):
+    names = role if isinstance(role, tuple) else (role,)
     return ObservationIntent(
         role,
         role_index,
@@ -201,6 +202,7 @@ def _observation(topology, members, role, role_index, ports):
                 topology.variables[topology.factors[member].edges[role]].ef,
             )
             for member in members
+            for role in names
         ),
     )
 
@@ -290,9 +292,11 @@ def lower_registered(
         gather, scatter = _addresses(topology, members, roles)
         observation = None
         if observed:
-            role = next(r for r in roles if template.factors[members[0]].edges[r] in gauss_ports)
+            names = tuple(r for r in roles if template.factors[members[0]].edges[r] in gauss_ports)
+            indices = tuple(roles.index(r) for r in names)
             observation = _observation(
-                topology, members, role, roles.index(role), gauss_ports
+                topology, members, names[0] if len(names) == 1 else names,
+                indices[0] if len(names) == 1 else indices, gauss_ports,
             )
         paths, path_problem = _parameter_paths(kernel, name)
         gaussian.append(

@@ -145,14 +145,14 @@ def _register_sources(metas, element, role):
         if e.kind == "gauss":
             return e.kind, g.dims[r]
         return e.kind, g.family
-    if elem.kind == "gauss" and role == group.observed_role:
+    if elem.kind == "gauss" and role in group.observed_roles:
         return ()
     target = domain(elem, group, role)
     return tuple((delay, writer, r) for delay in (1, 0)
                  for writer, (other, plan, *_) in enumerate(metas)
                  if delay or writer < element
                  for r in range(len(plan.roles)) if domain(other, plan, r) == target
-                 and (other.kind != "gauss" or r != plan.observed_role))
+                 and (other.kind != "gauss" or r not in plan.observed_roles))
 
 
 def register_selectors(metas, length):

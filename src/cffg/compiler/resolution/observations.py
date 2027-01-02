@@ -26,6 +26,8 @@ class ObservationBuilder:
                 rows.append(self.n_obs_rows)
                 self.n_obs_rows += 1
             obs_rows = np.array(rows, dtype=np.int64)
+            if isinstance(observed_role, tuple):
+                obs_rows = obs_rows.reshape(-1, len(observed_role))
         if draft.path_problem:
             raise ValueError(draft.path_problem)
         return GaussGroupPlan(
