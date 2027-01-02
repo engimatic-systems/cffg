@@ -93,13 +93,10 @@ def hybrid_regions(t, data):
                       mass[0] if len(mass) == 1 else None))
     if links:
         raise CompileError(f"cyclic hybrid chain at {next(iter(links.values()))[0]!r}")
-    external = defaultdict(list)
-    for e, edge in t.edges.items():
-        if not edge.interior and not edge.dim:
-            external[roots[e]].append(edge.slot1)
-    for key, members in incidence.items():
-        external[key].extend(t.slot_of[p] for p in members if p[0] not in owned or p in anchors)
-
+    # Gaussian equality carries additive natural parameters. Gather its
+    # exterior incidences directly so priors arrive on the first flood.
+    gaussian = {key: tuple(t.slot_of[p] for p in members if p[0] not in owned or p in anchors)
+                for key, members in incidence.items() if t.edges[key].dim}
     regions, bound = [], set()
     for nodes, gates, motions, sources, ports, bank, mass in paths:
         names = set(gates + motions) | ({bank} if bank else set())
@@ -108,8 +105,10 @@ def hybrid_regions(t, data):
             if split:
                 raise CompileError(f"{gates[0]}: cannot split a joint association {sorted(split)} at {z}, {x}")
         slots = tuple(tuple(t.slot_of[p] for p in pair) for pair in ports)
-        cavities = tuple(tuple(tuple(s for s in external[e] if s != own)
-                               for e, own in zip(node, pair)) for node, pair in zip(nodes, slots))
+        # A categorical point constraint can live on any equality sibling.
+        # The opposing slot owns the entire extrinsic law at this incidence.
+        cavities = tuple((t.opposite[port[0]], tuple(s for s in gaussian[x] if s != own[1]))
+                         for (_, x), port, own in zip(nodes, ports, slots, strict=True))
         removed = tuple(e for f in sorted(names) for r, e in t.factors[f].edges.items()
                         if (f, r) not in anchors and t.edges[e].interior)
         for b in data.carries:

@@ -73,16 +73,6 @@ def _by_group(keys, groups):
     return tuple((lookup[group], role, *np.array(rows).T) for (group, role), rows in indices.items())
 
 
-def _incoming(regions, family):
-    rows = [[pair[family] for pair in r.cavities] for r in regions]
-    width = max(len(row) for path in rows for row in path)
-    empty = np.full((len(rows), len(rows[0]), width), -1, dtype=np.int64)
-    for i, path in enumerate(rows):
-        for j, row in enumerate(path):
-            empty[i, j, :len(row)] = row
-    return empty
-
-
 class _Batch:
     """Address tables for independent chain tilts of the same active shape."""
 
@@ -97,15 +87,18 @@ class _Batch:
         z, x = np.moveaxis(np.asarray([r.slots for r in regions]), -1, 0)
         self.outputs = (arena.message_indices(z, self.k), arena.g_eta_indices(x, self.d),
                         arena.g_lam_indices(x, self.d))
-        self.z, self.x = _incoming(regions, 0), _incoming(regions, 1)
+        self.z = np.array([[z for z, _ in r.cavities] for r in regions])
+        width = max(len(x) for r in regions for _, x in r.cavities)
+        self.x = np.full((*self.z.shape, width), -1, dtype=int)
+        for i, r in enumerate(regions):
+            for j, (_, x) in enumerate(r.cavities):
+                self.x[i, j, :len(x)] = x
 
     def build(self, messages, eta, lam, obs, mask, params):
         a, n, h, k, d = self.arena, self.n, self.h, self.k, self.d
         dtype = eta.dtype
-        z = np.where(self.z >= 0, self.z, self.z.max(initial=0))
-        logs = messages[a.message_indices(z, k)]
-        logs = jnp.where(log_support(logs), logs, -jnp.inf)
-        log_z = jnp.where((self.z >= 0)[..., None], logs, 0.).sum(-2)
+        logs = messages[a.message_indices(self.z, k)]
+        log_z = jnp.where(log_support(logs), logs, -jnp.inf)
         # Never index a shorter slot in a padding lane.
         x = np.where(self.x >= 0, self.x, self.x.max(initial=0))
         valid = self.x >= 0

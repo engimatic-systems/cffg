@@ -88,6 +88,54 @@ def test_declared_region_rejects_incomplete_and_ambiguous_ownership():
     assert not Engine.from_template(plain, arrays=a).arena.hybrid_regions
 
 
+def test_point_constraints_condition_every_sibling_of_marked_selector():
+    from cffg.vm import csp
+
+    # Force the less convenient label 1 at either end of the first link.
+    # Its probabilities before clamping are .6 and .75, respectively.
+    t, a = chain(2, mass=(.4, .6), lines=((0., -np.log(3.)),)*2, shift=.5)
+    for name in ("branch", "seen"):
+        t.variables[name] = VariableSpec(name, 2)
+    t.ports["seen"] = PortSpec("seen", "seen", PortRole.DATA)
+    link = t.factors["gate1"]
+    t.factors["gate1"] = replace(link, edges={**link.edges, "in": "branch"})
+    equality(t, a, "fork", "label0", "branch", "seen")
+
+    source = ("z", "source", "index")
+    destination = ("dest0", "sel0", "label0", "branch", "seen")
+    model, arrays, cases = Template("copies"), {}, {}
+    for hard, edge in product((True, False), source + destination):
+        name = f"copy{len(cases)}"
+        cases[name] = hard, edge
+        fixed = [ConstraintSpec(ConstraintKind.DELTA, edge)] if hard else []
+        copy = replace(t, constraints=t.constraints + fixed, learnables={}, carries={})
+        model = merge(model, scoped(copy, name), "copies")
+        arrays.update({f"{name}/{k}": v for k, v in a.items()})
+    e = Engine.from_template(model, arrays=arrays, schedule="flood")
+    state = e.init_state()
+    for name, (hard, edge) in cases.items():
+        if not hard:
+            state = csp.clamp_edge(e, state, f"{name}/{edge}", 1)
+    result = e.run(state, 80, tol=1.e-7, harden_last=32)
+    state = result.require_converged()
+    pairs, marginals = e.recurrence_pair_beliefs(state), e.marginals(state)
+    entries = e.fe_breakdown(state).entries
+    for name, (_, edge) in cases.items():
+        prior = [0., 1.] if edge in source else [.4, .6]
+        following = [.25, .75] if edge in source else [0., 1.]
+        cost = -np.log(.6 if edge in source else .75)
+        subtotal = sum(item.total for item in entries if item.owner_name.startswith(name + "/"))
+        assert subtotal == pytest.approx(cost), name
+        pair = pairs[f"{name}/gate0"]
+        np.testing.assert_allclose(pair["pair_probability"], np.outer(prior, following), atol=1.e-7)
+        for sibling in source + destination:
+            np.testing.assert_allclose(marginals[f"{name}/{sibling}"], prior if sibling in source else following,
+                                       atol=1.e-7, err_msg=f"{name}/{sibling}")
+        mean, cov = e.gaussian_marginal(state, f"{name}/x")
+        np.testing.assert_allclose(mean, [-2. if edge in source else -.4], atol=1.e-7)
+        np.testing.assert_allclose(cov, [[1. if edge in source else 4.84]], atol=1.e-7)
+
+
 def test_joint_endpoint_ledger():
     t, a = chain()
     e = Engine.from_template(from_json(to_json(t)), arrays=a)

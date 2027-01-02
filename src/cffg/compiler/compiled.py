@@ -247,7 +247,7 @@ class HybridRegion(ImmutableRecord):
     motions: tuple[str, ...]
     sources: tuple[int, ...]  # Gaussian input role index within each affine
     slots: tuple[tuple[int, int], ...]  # categorical and Gaussian adapter outputs
-    cavities: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]
+    cavities: tuple[tuple[int, tuple[int, ...]], ...]  # opposite label slot and Gaussian incidences
     absorbed_edges: tuple[str, ...]
     bank: str | None
     mass: str | None

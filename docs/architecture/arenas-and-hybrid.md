@@ -238,6 +238,7 @@ Use `ConstraintSpec(ConstraintKind.HYBRID, gate_name)` to keep the association b
 | Boundary | Contract |
 |---|---|
 | Transition | Mark each ordered-stick `recurrence_link` on the chain. Its destination selects a unique `gaussian_mixture_linear` or `gaussian_switched_affine` driven by the same latent state through equality. Bind extra inputs through `DATA`. |
+| Evidence | Read the opposing categorical message at each boundary. A clamp or DELTA constraint on any equality sibling conditions the same regime. Gaussian equalities sum exterior natural parameters directly to include priors on the first flooding sweep. |
 | Neighbors | Ordinary factors may share the continuous state. Each region projects the full tilt before dividing out its incoming cavity. A signed quotient is valid when the active combinations are proper. |
 | Rolling | Pair a `gaussian_mixture` prior with its unique categorical source and final state edge via a `JOINT` `CarrySpec`. `run_tick` and `RollingAgent.from_engine` carry log masses and conditional moments together. |
 | Credit | Use source-conditioned pair moments for PG and destination-conditioned regression moments for MNIW. Trace actual readings back to their generating transitions. Forecast-only branches and retries earn zero new counts. |

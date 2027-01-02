@@ -303,14 +303,14 @@ On the same M2 Max CPU and JAX 0.10.2, time the compiled `Engine.run` iteration 
 
 | Links | Chains | Dtype | Lower (s) | XLA (s) | First call (s) | StableHLO ops |
 |---:|---:|---|---:|---:|---:|---:|
-| 8 | 1 | float32 | 0.956 | 1.594 | 0.0103 | 11,734 |
-| 32 | 1 | float32 | 0.946 | 1.661 | 0.0680 | 11,734 |
-| 8 | 1 | float64 | 0.976 | 1.586 | 0.0267 | 11,796 |
-| 32 | 1 | float64 | 0.954 | 1.627 | 0.2131 | 11,796 |
-| 80 | 10 | float32 | 0.955 | 1.721 | 2.7018 | 11,770 |
-| 80 | 10 | float64 | 0.964 | 1.682 | 9.5177 | 11,832 |
+| 8 | 1 | float32 | 0.958 | 1.589 | 0.0099 | 11,715 |
+| 32 | 1 | float32 | 0.942 | 1.631 | 0.0753 | 11,715 |
+| 8 | 1 | float64 | 0.949 | 1.601 | 0.0267 | 11,777 |
+| 32 | 1 | float64 | 0.969 | 1.645 | 0.2227 | 11,777 |
+| 80 | 10 | float32 | 1.004 | 1.691 | 2.6609 | 11,751 |
+| 80 | 10 | float64 | 0.959 | 1.706 | 8.9226 | 11,813 |
 
-All six runs reached FE stationarity in three outer sweeps. The 8- and 32-link graphs contain the same operation count within each dtype, 11 loops and 169 functions. Execution cost still grows with the work inside the scan.
+All six runs reached FE stationarity in three outer sweeps. The 8- and 32-link graphs contain the same operation count within each dtype, 11 loops and 167 functions. Execution cost still grows with the work inside the scan.
 
 The 10-by-10 case exposed a backward message stalling at residual 0.07051 under strict one-step descent. A damped trial may now compare against a decaying residual reference over one traversal. Repeating §9 after this change gave 0.571–0.764 s XLA across all six kernel shapes with five loops each. At fixed width 2, operation counts were 3,599 in float32 and 3,601 in float64 at both horizons. Every solve converged.
 

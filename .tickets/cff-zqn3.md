@@ -1,6 +1,6 @@
 ---
 id: cff-zqn3
-status: closed
+status: in_progress
 deps: [cff-qv2d, cff-d8li]
 links: [cff-kul2]
 created: 2027-01-02T07:11:29Z
@@ -52,3 +52,7 @@ Delivered joint recurrence, PG/MNIW credit and rolling replay on c99e523f. W1 re
 Subtraction/modularity — retired the legacy filter and pooling loop. Conditional filtering uses VM member dispatch, shared centered moments, Learnables and existing checkpoints. Custom Engine.run methods retain their per-member checks. Remaining RegimeFilter proposal and window admission belong to cff-fqqd. Added +955/−226 net +729 src/cffg lines, no bulk moves, 84,639 tracked (79,152 Python).
 
 Validation — all 12 cold compiles and solves passed in fresh JAX processes. XLA 0.571–0.764 s kernel, 1.586–1.721 s Engine including ten parallel 80-link chains, equal H=8/32 StableHLO counts at fixed width. See notes/benchmarks/schedules-and-colony.md §10. First dashboard caught a missing compiler export and bypass of custom run on rollback. Fixed both, reused lowerings across independent trials and preserved coverage. Full uv run python tools/dashboard.py --run-suite passed 4,681 with 3 skips in 565.535 s. Documentation, graph and diff checks passed.
+
+**2027-01-02T13:07:06Z**
+
+Review pre-code check at 6881b9ed. Same Derived component coordinate and Runtime numerical or status invariant paths. Test point constraints placed on every equivalent wire of a marked selector, including interior, DATA and absorbed ports, against one physical conditional law. Use the ordinary opposing incidence for the projected cavity so equality, clamps and DELTA have one owner. Preserve simultaneous signed Gaussian quotients, sparse support, f32/f64 and plate locality. If a region is improper its public numeric statistics must be shape-correct NaNs, without corrupting structural boolean masks or healthy neighbors. Recheck host vs JIT, mixed vs flood, Engine vs Colony and checkpoint regressions, then rerun cold compile and full validation before stacking #426.
