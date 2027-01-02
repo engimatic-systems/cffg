@@ -284,6 +284,27 @@ def test_discovery_advancement_expires_priming_cause(scalar_chart, recovered):
     assert int(result.failure.iteration) == (1 if recovered else 0)
 
 
+def test_reference_propagation_and_categorical_restarts_have_separate_limits(scalar_chart):
+    graph = SimpleNamespace(edges={k: SimpleNamespace(dim=2) for k in range(4)})
+    scalar_chart.proper_reference = False
+
+    def run():
+        return outer.solve_outer(
+            scalar_arrays(jnp.array([0.], jnp.float32)), graph,
+            lambda arrays: mapped(arrays, arrays.messages[0] + 1),
+            lambda _: np.inf, lambda _: False, n_iters=30, tol=1.e-6,
+        )
+
+    unresolved = run()
+    assert unresolved.reason is Reason.SUPPORT_RESTART_EXHAUSTED
+    assert unresolved.outer_map_evaluations == 2*len(graph.edges) + 1
+    assert not unresolved.free_energies
+    scalar_chart.support_changed = lambda _: True
+    repeated = run()
+    assert repeated.reason is Reason.SUPPORT_RESTART_EXHAUSTED
+    assert repeated.outer_map_evaluations == 2
+
+
 def test_support_recursion_offsets_child_terminal_attempt(scalar_chart):
     scalar_chart.support_changed = lambda values: float(values[0]) == .5
     calls = []

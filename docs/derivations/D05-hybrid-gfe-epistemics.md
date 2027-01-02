@@ -195,6 +195,44 @@ are $.5$ and $.9375$. [Independent optimization and quadrature](../../tests/test
 check both actions and the signed decomposition. Bounds apply to held
 sensor moments. They do not bound the error from projecting the parent.
 
+### D05.1c One context across a planning horizon
+
+A held selector $s$ indexes the initial Gaussian, transitions and goal
+parent in the same template through equality. In a switched planning
+window let $F_s$ be the conditional ledger with unit prior on $s$.
+Given the filter weights $p$, a free distribution $a$ on their support has
+objective
+
+$$J(a) = \sum_s a_s F_s + \mathrm{KL}(a\|p)
+       = -\log Z + \mathrm{KL}(a\|a^*),\qquad
+  a_s^* = p_s e^{-F_s}/Z,\quad Z=\sum_s p_s e^{-F_s}.$$
+
+So each receipt owns $a_s^*(F_s+\log a_s^*-\log p_s)$.
+The command is the posterior mean of conditional commands under $a^*$.
+This optimizes the outer simplex given those conditional scores. It does
+not optimize a single shared open-loop command or assimilate a planning
+preference as evidence. Only the next applied input and observations update
+the filter. Splitting the latent cause into independent selectors can
+even reverse the sign of the command.
+
+For example, take conditional parent cavity $w\sim N(f,P)$, prediction
+$y\sim N(0,V)$, and preference $C(y|w)=N(y;w,R)$ with **variance** $R$.
+For a held mode, minimize $E_y[\mathrm{KL}(q(w|y)\|p(w))-\!
+E_{w|y}\log C(y|w)]$. Completing the square at each $y$ gives slope
+$P/(P+R)$, intercept $Rf/(P+R)$ and variance $PR/(P+R)$.
+The minimized cost is $-\log N(0;f,P+R)+V/[2(P+R)]$.
+Mean field sets the slope to zero and replaces the final term by $V/(2R)$.
+A previous ordinary reading contributes its own negative log evidence
+and changes $f,P$ before these operations.
+
+These identities do not bound error from collapsing histories.
+Even for scalar Gaussian components with centered means $d_s$ and variances
+$v_s$, matching variance $v$ loses fourth moment
+$\sum_s a_s(d_s^4+6v_s d_s^2+3v_s^2)-3v^2$. This gap can grow without
+limit by rescaling the state. `tests/test_shared_context.py` measures it
+after exact ordinary conditioning and independently optimizes the
+substituted conditional and selector costs.
+
 ### D05.2 Mixture-Entropy Sandwich and Regime-Simplex Stationarity
 
 **Proposition 3 (Entropy Sandwich and Optimistic Collapse Surrogate).** Let $\bar{\bar{x}} = \sum_s \rho_s \bar{x}_s$ and $\bar{P} = \sum_s \rho_s [P_s + (\bar{x}_s - \bar{\bar{x}})(\bar{x}_s - \bar{\bar{x}})^\top]$ be the moment-matched predictive collapse, and define $\hat{H} := \mathcal{N}H(\bar{P})$. Then $H[q_w]$ is sandwiched between closed-form bounds:

@@ -169,6 +169,9 @@ def outer_phases(
         ),
         1,
     )
+    # Precision may still be travelling along a Gaussian path after the
+    # categorical face settles. Allow one traversal per real directed slot.
+    propagation_left = max(1, sum(2 for edge in arena.edges.values() if edge.dim))
     while True:
         chart = build_outer_chart(arena, current, eliminated)
         coordinates = chart_coordinates(chart, current)
@@ -226,9 +229,13 @@ def outer_phases(
                 float("inf"), 2, outer_map_evaluations=outer_map_evaluations,
                 failure=discovery_failure,
             )
-        if chart.support_changed(mapped.messages) or not chart.proper_reference:
-            restarts += 1
-            if restarts > restart_limit:
+        changed = chart.support_changed(mapped.messages)
+        if changed or not chart.proper_reference:
+            if changed:
+                restarts += 1
+            else:
+                propagation_left -= 1
+            if restarts > restart_limit or propagation_left < 0:
                 return OuterSolveResult(
                     current,
                     OuterTerminationReason.SUPPORT_RESTART_EXHAUSTED,
