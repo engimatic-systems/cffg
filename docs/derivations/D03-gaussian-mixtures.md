@@ -135,6 +135,16 @@ $$\mathbb{E}_{q \mid s}[\log f_s] = \frac{1}{2}\log|W_s| - \frac{d_y}{2}\log(2\p
 
 $F_a$ is exact for the held labelled-mixture belief. Were node beliefs fixed with exact moment consistency on the edge, replacing an edge mixture $q$ by its moment-matched Gaussian $G$ would add $H(G) - H(q) = D_{\mathrm{KL}}(q \parallel G) \ge 0$ to the edge correction; however, assumed-density BP collapses the outgoing message *before* multiplying by the facing message, so edge moments need not match the tilted local marginal and the global ledger satisfies no general upper or lower evidence bound. For instance, under $x \sim \mathcal{N}(z, 1)$ and $y \mid x, s \sim \mathcal{N}(x + s, 1)$ with equiprobable $s \in \{-1, +1\}$ at $y = 0$ (projected likelihood $\mathcal{N}(0, 2)$ on $x$), quadrature gives signed ledger errors of $-0.04167$ nats at $z = 0$ and $+0.04026$ nats at $z = 1.5$ ([test_mixture_rank.py](../../tests/test_mixture_rank.py)).
 
+For a retained predictive pair with common covariance $\Sigma$,
+$H(q_w)=\frac12\log((2\pi e)^d|\Sigma|)+I(s;x)$ by the entropy chain rule.
+`Engine.gaussian_mixture_predictives(state, entropy=True)` evaluates the
+[D05.2b](D05-hybrid-gfe-epistemics.md#d052b-held-binary-channel-and-selector)
+interval for this outgoing cavity. Check `entropy_enclosed` before using
+`entropy_lower` and `entropy_upper`. A single live mode gives its own Gaussian
+entropy. Distinct covariances, more live modes or an improper predictive
+leave the interval unavailable. Once histories have been projected away,
+this local readout cannot recover them or certify the full D03 ledger.
+
 ---
 
 ### D03.3 Partial-Goal Rank Deficiency

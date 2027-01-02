@@ -53,6 +53,18 @@ Hybrid graphs combine `gaussian_mixture(_linear)` moment collapse ([D3](../deriv
 > [!IMPORTANT]
 > Additive-control linear-Gaussian models have policy-independent epistemic terms ([D5](../derivations/D05-hybrid-gfe-epistemics.md)). Express curiosity in continuous systems through discrete regime or mode selectors on `gaussian_mixture*` nodes.
 
+Read `engine.hybrid_gfe_diagnostics(state)[factor]` for the selector weights,
+`entropy_method` and the two node cost endpoints `gfe_lower_bound` and
+`gfe_upper_bound`. The shared-covariance method bounds selector probability
+error at fixed component moments. The moment bound handles more than two
+live modes and any unequal predictive covariance.
+
+Use `cffg.kernels.binary_mixture.resolved_order((lo1, hi1), (lo2, hi2))`
+on comparable total costs. It returns `-1` if the first costs less, `1` if
+the second costs less and `None` if their intervals overlap.
+The [binary-channel derivation](../derivations/D05-hybrid-gfe-epistemics.md#d052b-held-binary-channel-and-selector)
+shows why even a discrete entropy cap can reverse a decision.
+
 Runnable scripts: [examples/hybrid_rslds.py](../../examples/hybrid_rslds.py) · [examples/hybrid_control.py](../../examples/hybrid_control.py) · [examples/adaptive_robot.py](../../examples/adaptive_robot.py).
 
 ---

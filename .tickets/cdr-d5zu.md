@@ -1,6 +1,6 @@
 ---
 id: cdr-d5zu
-status: open
+status: closed
 deps: []
 links: [cff-toie, cap-hn8q]
 created: 2026-12-17T19:57:30Z
@@ -34,3 +34,31 @@ As a robotics or active-sensing engineer configuring a controller with a disrupt
 - Change-path rows: **New factor or rule family** and **Runtime numerical or status invariant** (`src/cffg/kernels/hybrid_gfe.py`, `src/cffg/kernels/mixg.py`, `src/cffg/vm/ledger_terms.py`, `docs/derivations/D05-hybrid-gfe-epistemics.md`, `docs/CAPABILITIES.md`, `docs/LIMITATIONS.md`).
 - Duplicated execution surfaces: verify `host/JIT`, `flooding/scheduled`, and `single-instance/vmap` (`Colony`); `current/legacy checkpoint` is `N/A` (template/blob schema unchanged).
 
+
+## Notes
+
+**2026-12-30T15:25:42Z**
+
+Pre-code design check — New factor or rule family and Runtime numerical or status invariant. Add one Gaussian softplus primitive and one shared two-component entropy/selector rule, using the existing D3 predictive components, D5 held-state moments, status vocabulary and signed lower ledger. Reuse centered collapse and fixed support. Select the tighter enclosure only on equal predictive covariance, use existing entropy sandwich and solver elsewhere. Keep the direct node energy free of incoming messages. Bound the selector error with a safeguarded scalar log-odds solve and expose undecided comparisons. No new IR, device carry, checkpoint or planning backend. Verify host/JIT, scheduled/flood, single/vmap including Colony, x32/x64, sparse and underflow support, tiny separation, invalid cavities, budget exhaustion, gradients and 100-dimensional channels. Legacy restart N/A.
+
+**2026-12-30T15:25:42Z**
+
+How tight is the integrated probit rule? The independent coefficient audit checked Li v3 Table 1 and Appendix E (https://arxiv.org/pdf/2611.32270v3) against the decimal table at https://raw.githubusercontent.com/li-ruijie/LogisNormIntegral/v0.3.3/inst/certs/minimax_k11.csv and Arb extrema. Uniform CDF error ≤1.26e-11 in real arithmetic with f64 coefficients. Anchor at 0 with displacement 3.70979266672626465e-11. Use an analytic tiny-variance curvature bound and separate arithmetic allowances. Independent quadrature at d=4 gives MI 0.6327201937368669 and root 0.34941653530834493. High confidence.
+
+**2026-12-30T15:25:42Z**
+
+How does the new rule enter the existing ledger? The local geometry audit (D05.1, kernels/hybrid_gfe.py, vm/readouts/energy.py, tests/oracles/hybrid_epistemics.py) found the log-odds root bracket [-Δ,−Δ/2] up to order. The slope lies in [1,2]. Use bounded tail differences for extreme odds, implicit root derivatives and a distinct central diagnostic with the MI upper endpoint in the lower-bound node ledger. Keep the D3 exterior message and collapsed ordinary BFE contract intact. High confidence.
+
+**2026-12-30T15:49:24Z**
+
+Integrate the 11-term Gaussian softplus and its first two derivatives. At two live modes with identical predictive covariance, solve a safeguarded scalar selector equation and debit the direct node objective using the upper information endpoint. Expose the two energy endpoints and selector error. For the held predictive, D3 can report the entropy interval on request. More live modes and unequal covariances retain the general D5 rule.
+
+Replace the duplicate second-moment collapse with the centered D3 implementation. Share the scalar information rule across D3 and D5. Keep the original general solver, signed lower-bound contract and existing factor representation. No task policies or external dependencies.
+
+Against `wave2/10-cwp-8nyk`, `src/cffg/` has +385 / −72 lines (net +313). No file moves. Core totals 59782 nonblank, non-comment Python lines excluding Studio, within the 68,000-line limit through 2B.
+
+New factor or rule family and Runtime numerical or status invariant. Covers JAX eager/JIT, automatic/flood, single and batched Colony with sparse support and gradients. No checkpoint or template change. Bounds condition on the computed predictive moments. D05.2 documents the real-arithmetic theorem and separate arithmetic allowances checked on JAX CPU. Revalidate those allowances on a different backend.
+
+Validation — Final dashboard passed 4,326 cases with 3 skips in 393.96 s. Passed 71 hybrid and numerical cases including slow, the final 16 binary checks, and 15 targeted readout delegation cases after the initial full run caught an outdated forwarding check. Over 11,102 roots across both precisions, the 32 initially stalled near-coincident cases now converge. Quadrature and 100-dimensional tests confirm MI 0.632720193736867, idle margin 0.0272798063 and p = 0.349416535308345 at the target contrasts.
+
+Next is exact conditioning on a bounded shared separator. The existing global D3 moment-projection ledger still has no general evidence bound.

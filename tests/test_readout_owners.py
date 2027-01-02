@@ -168,6 +168,10 @@ def test_public_method_delegates_to_its_focused_owner(monkeypatch, name):
     assert all(left is right for left, right in zip(args, expected))
     if name in ("marginals", "gaussian_marginals"):
         assert callbacks.pop("edges") is None
+    if name == "gaussian_mixture_predictives":
+        assert callbacks.pop("entropy") is False
+        assert engine.gaussian_mixture_predictives(state, entropy=True) is marker
+        assert len(calls) == 2 and calls[1][1] == {**callbacks, "entropy": True}
     if name == "gaussian_node_stats":
         assert callbacks.pop("centered") is False
         assert callbacks.pop("centered_mixtures") is False

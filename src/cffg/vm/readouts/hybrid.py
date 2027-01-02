@@ -14,9 +14,9 @@ from cffg.vm.runtime_types import RunStatus, State
 
 def hybrid_gfe_diagnostics(
     view: HybridGfeView, state: State
-) -> dict[str, dict[str, np.ndarray | float | str]]:
+) -> dict[str, dict[str, np.ndarray | float | str | None]]:
     """D5 objective channels and exact-mixture entropy bounds by factor."""
-    output: dict[str, dict[str, np.ndarray | float | str]] = {}
+    output: dict[str, dict[str, np.ndarray | float | str | None]] = {}
     for group in view.hybrid_gfe_groups:
         incoming = state.messages[view.message_indices(group.s_gather, group.k_sel)]
         inc_eta, inc_lam = _gauss_rows(
@@ -53,6 +53,11 @@ def hybrid_gfe_diagnostics(
                 "goal_factor": group.goal_members[row],
                 "rho": np.asarray(diagnostics.rho[row]),
                 "gfe_lower_bound": float(diagnostics.total[row]),
+                "gfe_upper_bound": float(diagnostics.gfe_upper[row]),
+                "entropy_method": "shared_covariance" if diagnostics.shared[row] else "moment_bound",
+                "mi_regime_estimate": float(diagnostics.mi_regime_estimate[row]),
+                "selector_error_bound": (float(diagnostics.probability_error[row])
+                                         if diagnostics.shared[row] else None),
                 "mi_regime_surrogate": float(diagnostics.mi_regime_surrogate[row]),
                 "mi_regime_exact_lower": float(diagnostics.mi_regime_lower[row]),
                 "mi_regime_exact_upper": float(diagnostics.mi_regime_upper[row]),

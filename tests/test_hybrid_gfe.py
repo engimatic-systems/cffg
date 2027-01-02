@@ -24,6 +24,7 @@ from oracles.hybrid_epistemics import (
     ProbeWorld,
     collapse,
     gfe_hat,
+    gfe_exact_quadrature,
     predictive,
 )
 
@@ -276,15 +277,17 @@ def test_engine_matches_d5_oracle_and_reports_bounds():
         world.g1,
         world.gamma1,
     )
-    np.testing.assert_allclose(diagnostic["gfe_lower_bound"], oracle.total, atol=1e-9)
+    exact = gfe_exact_quadrature(rho, state_means, state_covariances, matrix, offset, noise,
+                                 world.g1, world.gamma1)
+    assert diagnostic["entropy_method"] == "shared_covariance"
+    assert diagnostic["gfe_lower_bound"] <= exact <= diagnostic["gfe_upper_bound"]
+    assert diagnostic["gfe_upper_bound"]-diagnostic["gfe_lower_bound"] < 3e-9
     np.testing.assert_allclose(
         diagnostic["mi_regime_surrogate"], oracle.mi_regime_hat, atol=1e-9
     )
-    np.testing.assert_allclose(
-        [diagnostic["mi_regime_exact_lower"], diagnostic["mi_regime_exact_upper"]],
-        oracle.mi_regime_exact_bounds,
-        atol=1e-9,
-    )
+    expected = oracle.mi_regime_hat - (exact - oracle.total)
+    assert diagnostic["mi_regime_exact_lower"] <= expected <= diagnostic["mi_regime_exact_upper"]
+    assert diagnostic["mi_regime_estimate"] == pytest.approx(expected, abs=2e-9)
     assert diagnostic["bound_direction"] == "reported_gfe_lower_bounds_exact"
     assert diagnostic["status"] == RunStatus.CONVERGED.value
     assert np.isfinite(engine.bfe(result.state))
@@ -419,11 +422,12 @@ def test_sparse_prior_diagnostic_derivative_matches_symmetric_mixture():
 
     value, forward = jax.jvp(lower, (a,), (jnp.ones_like(a),))
     reverse = jax.grad(lower)(a)
-    cross = np.exp(-float(a)**2)
-    expected = np.log(2.) + .5 * (np.log(2.) - 1.) - np.log1p(cross)
-    slope = 2 * float(a) * cross / (1 + cross)
-    np.testing.assert_allclose(value, expected, atol=1e-12, rtol=0)
-    np.testing.assert_allclose([forward, reverse], slope, atol=1e-11, rtol=0)
+    from test_gaussian_softplus import quadrature
+    softplus, slope, curvature = quadrature(-2*float(a)**2, 4*float(a)**2)
+    expected = np.log(2.) - softplus
+    derivative = 4 * float(a) * (slope - curvature)
+    assert value <= expected <= diagnostic.mi_regime_upper[0]
+    np.testing.assert_allclose([forward, reverse], derivative, atol=1e-9, rtol=0)
 
 
 def test_float32_k32_scale_converges():
