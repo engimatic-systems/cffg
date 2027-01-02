@@ -292,6 +292,8 @@ def work(folder):
         "failure": asdict(result.failure) if getattr(result, "failure", None) else None,
     }
     detail.update(interval_summary(engine, doc.template.agent, result))
+    if getattr(result, "support_witness", None) is not None:
+        detail["support_witness"] = asdict(result.support_witness)
     if getattr(result, "solver_dispatch", None) is not None:
         detail["solver_dispatch"] = asdict(result.solver_dispatch)
     if kind == "trace":

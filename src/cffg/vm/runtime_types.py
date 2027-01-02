@@ -146,6 +146,19 @@ class TickResult:
 
 
 @dataclass(frozen=True)
+class SupportWitness:
+    """A fresh check of a categorical forest after a loss of support.
+
+    Local or joint names specify a contradictory subgraph. A trajectory
+    witness means that the bound model still admits an assignment.
+    """
+
+    kind: str
+    factors: tuple[str, ...] = ()
+    observations: tuple[tuple[str, int], ...] = ()
+
+
+@dataclass(frozen=True)
 class MapCertificate:
     """Joint optimality for the stored log factors, independent of iteration status."""
 
@@ -195,6 +208,7 @@ class RunResult:
     directed_attempts: int = 0
     solver_dispatch: SolverDispatch | None = None
     map_certificate: MapCertificate | None = None
+    support_witness: SupportWitness | None = None
 
     @property
     def delta_trace(self) -> tuple[float, ...]:

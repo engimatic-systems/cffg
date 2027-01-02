@@ -14,8 +14,9 @@ from cffg.core import (
     Template, TickCursor, VariableSpec, fan_out,
 )
 from cffg.core.compose import compose, merge, scoped
+from cffg.core.serialize import from_json, to_json
 from cffg.vm.resource_analysis import state_storage
-from cffg.vm.runtime_types import InferenceError
+from cffg.vm.runtime_types import InferenceError, SupportWitness
 
 
 def channel(card, accuracy):
@@ -298,6 +299,10 @@ def test_impossible_component_rolls_back_whole_joint_and_isolates_members(x64, l
         assert failure.status is RunStatus.INFEASIBLE
         assert failure.failure.reason == "empty_support"
         assert failure.failure.phase == "initialization"
+        assert failure.failure.factor == field(1, "sensor")
+        assert failure.support_witness == SupportWitness(
+            "local", (field(1, "sensor"),), ((field(1, "read"), 1),)
+        )
         with pytest.raises(InferenceError):
             failure.require_converged()
         assert np.isposinf(e.bfe(failure.state))
@@ -323,4 +328,101 @@ def test_impossible_component_rolls_back_whole_joint_and_isolates_members(x64, l
         ]
         for iid, result in results.items():
             if result.status is RunStatus.CONVERGED:
+                assert result.support_witness is None
                 np.testing.assert_allclose(population.marginals(iid)["x"], [.1, .9], atol=2e-6)
+            else:
+                assert result.support_witness == SupportWitness("local", ("sensor",), (("read", 1),))
+
+
+@pytest.mark.parametrize("x64,schedule", [(False, "flood"), (True, "auto")])
+@pytest.mark.parametrize("link", [1., .5])
+def test_forest_witness_survives_export_reordering_and_rebinding(x64, schedule, link):
+    with jax.enable_x64(x64):
+        model, arrays = network(3, link=link, accuracy=1., order=[2, 1])
+        restored = from_json(to_json(model))
+        e = Engine(compile_template(restored, arrays=arrays), schedule=schedule)
+        for readings in ((0, None, None), (None, 1, None), (0, 1, None)):
+            # Enumerate the two binary states before and after the link.
+            mass = sum(.5 * arrays[field(1, "L")][y, x]
+                       for x in range(2) for y in range(2)
+                       if readings[0] in (None, x) and readings[1] in (None, y))
+            result = solve(e, readings)
+            if mass:
+                assert result.support_witness is None
+                assert np.exp(-e.bfe(result.require_converged())) == pytest.approx(mass)
+                continue
+            assert result.status is RunStatus.INFEASIBLE and result.failure.factor is None
+            proof = result.support_witness
+            assert proof.kind == "joint"
+            assert dict(proof.observations) == {field(0, "read"): 0, field(1, "read"): 1}
+            assert set(proof.factors) <= model.factors.keys()
+            assert {field(0, "sensor"), field(1, "sensor"), field(1, "link")} <= set(proof.factors)
+            # The declared equality and identity relations must connect both readings.
+            reached = {model.ports[field(0, "read")].variable}
+            for _ in proof.factors:
+                for name in proof.factors:
+                    variables = set(model.factors[name].edges.values())
+                    if variables & reached:
+                        reached |= variables
+            assert model.ports[field(1, "read")].variable in reached
+        if link == 1.:
+            old = solve(e, (1, 1, None)).require_converged()
+            stale = solve(e, (0, 0, None), old)
+            assert stale.failure.factor is None
+            assert stale.support_witness == SupportWitness("trajectory")
+            solve(e, (0, 0, None)).require_converged()
+            invalid = replace(old, messages=old.messages.at[0].set(np.nan))
+            rejected = e.run(invalid, 20)
+            assert rejected.status is RunStatus.DIVERGED and rejected.support_witness is None
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_vacuous_data_and_small_positive_likelihood_have_support(x64):
+    with jax.enable_x64(x64):
+        model, arrays = network(2)
+        mass = 1e-200 if x64 else 1e-30
+        arrays[field(1, "A")] = np.array([[1., 1.], [mass, mass]])
+        e = Engine(compile_template(model, arrays=arrays))
+        for readings in ((None, None), (None, 1)):
+            result = solve(e, readings)
+            assert result.support_witness is None
+            expected = 0. if readings[1] is None else -np.log(mass)
+            eps = np.finfo(result.state.messages.dtype).eps
+            assert e.bfe(result.require_converged()) == pytest.approx(
+                expected, abs=32 * eps * max(1., expected)
+            )
+
+
+@pytest.mark.parametrize("count,link", [(33, None), (33, .5), (33, .9),
+                                        pytest.param(330, None, marks=pytest.mark.slow)])
+@pytest.mark.parametrize("x64", [False, True])
+def test_local_impossibility_in_large_forests(count, link, x64, monkeypatch):
+    from cffg.vm import tree_map
+
+    durations = []
+    explain = tree_map.explain_support
+
+    def measured(*args):
+        start = perf_counter()
+        result = explain(*args)
+        durations.append(perf_counter() - start)
+        return result
+
+    monkeypatch.setattr(tree_map, "explain_support", measured)
+    with jax.enable_x64(x64):
+        model, arrays = network(count, link=link)
+        arrays[field(1, "A")] = np.array([[1., 1.], [0., 0.]])
+        e = Engine(compile_template(model, arrays=arrays))
+        for value in (0, 1, 1):
+            result = solve(e, (0, value) + (None,) * (count - 2))
+            if not value:
+                assert not durations and result.support_witness is None
+                result.require_converged()
+                continue
+            assert result.status is RunStatus.INFEASIBLE
+            assert result.failure.phase == "initialization"
+            assert result.support_witness == SupportWitness(
+                "local", (field(1, "sensor"),), ((field(1, "read"), 1),)
+            )
+        assert len(durations) == 2
+        print(f"{count=} {x64=} {link=} explain_seconds={durations}")

@@ -136,6 +136,7 @@ def test_rebinding_releases_inferred_zeros_but_preserves_impossible_observations
     engine = Engine(compile_template(template, arrays=arrays))
     result = engine.run(engine.bind_data(engine.init_state(), {"a/X": 0}), 100, tol=1e-8)
     assert result.status == RunStatus.INFEASIBLE
+    assert result.support_witness is None  # Only the residual graph is a tree.
 
 
 def test_colony_members_choose_schedules_from_their_own_clamps():
