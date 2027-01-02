@@ -171,7 +171,8 @@ class Engine:
         self._failure_names = FailureIndex(arena).names
         self._state_lifecycle = StateLifecycle(arena)
         self._has_mean_field = (any(group.mode == "vmp" for group in arena.groups)
-                                 or any(g.parent_card for g in arena.gfe_groups))
+                                 or any(g.parent_card or (g.learned and not (g.goal_learned or g.mu3))
+                                        for g in arena.gfe_groups))
         for group in arena.groups:
             if group.kernel is not None and arena.semiring not in group.kernel.binding.semirings:
                 raise ValueError(f"kernel {group.kernel.impl_id!r} does not support {arena.semiring!r}")

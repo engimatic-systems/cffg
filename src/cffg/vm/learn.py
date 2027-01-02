@@ -407,16 +407,25 @@ class Learnables:
         engine: "Engine",
         params: dict,
         only: tuple[str, ...] | None = None,
+        *,
+        missing_ports: Iterable[str] = (),
     ) -> dict:
         """Return `params` with every learnable's targets in this engine
         refreshed. Expected targets get the rolled-over parameters the rules
         consume; counts targets get the raw hyperparameters. A target names
         the parameter role its blob fills, so a family with several
-        parameters writes each one where it belongs."""
+        parameters writes each one where it belongs. For missing DATA ports,
+        direct Dirichlet sensor leaves read log E[A], a unit-likelihood
+        predictive. Other readers of the same table are unaffected."""
         from cffg.compiler.compiled import NEG
         from cffg.vm.params import _RuntimeWrite, _apply_runtime_writes
 
         from cffg.vm.reserved_parameters import ReservedParameters
+        missing = {
+            name for port in missing_ports
+            for name, role in engine.arena.endpoints.get(engine.arena.ports[port].variable, ())
+            if role == "out"
+        }
         layout = params.rows if isinstance(params, ReservedParameters) else None
         if layout is not None:
             params = params.host()
@@ -438,13 +447,23 @@ class Learnables:
                     check_count_representation(name, raw, np.asarray(plan.transition_support),
                                                family.axis(plan.ftype))
                     checked_dtypes.add(dtype)
-                if tgt.form not in by_form:
-                    by_form[tgt.form] = (
-                        _expected_log(plan, family, predicted)
-                        if tgt.form == "expected"
-                        else family.raw(predicted, plan.ftype)
-                    )
-                value = by_form[tgt.form]["out" if isinstance(family, ScalarPrior) else tgt.role]
+                form = tgt.form
+                if (tgt.factor in missing and plan.family == "dirichlet"
+                        and plan.ftype == "matrix_cat" and form == "expected"):
+                    form = "predictive"
+                if form not in by_form:
+                    if form == "predictive":
+                        # An unobserved terminal conditional integrates to one.
+                        # exp(E log A) would charge a precision-dependent penalty.
+                        with np.errstate(divide="ignore"):
+                            log_a = np.log(np.asarray(predicted["alpha"], dtype=float))
+                        log_a -= np.logaddexp.reduce(log_a, axis=0, keepdims=True)
+                        by_form[form] = {"matrix": np.where(np.isneginf(log_a), NEG, log_a)}
+                    elif form == "expected":
+                        by_form[form] = _expected_log(plan, family, predicted)
+                    else:
+                        by_form[form] = family.raw(predicted, plan.ftype)
+                value = by_form[form]["out" if isinstance(family, ScalarPrior) else tgt.role]
                 if tgt.layout == "tm":
                     value = value.transpose(1, 2, 0)  # [U, K', K] -> [K', K, U]
                 if tgt.transform == "covariance_to_precision":

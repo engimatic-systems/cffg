@@ -64,7 +64,23 @@ Supported Gaussian mixture outputs follow the same rule. An ordinary prior on a
 maps, units and ambiguous wiring.
 
 - **Hard & soft rules:** `.allow()` assigns uniform weight on selected labels (exact zero outside); `.penalize(nats=...)` and `.prefer(miss_cost=...)` apply finite log-odds penalties; `.prefer_bands(...)` bins ordered levels.
-- **Objective choice:** Predicted observations default to `objective="gfe"` on fixed `matrix_cat` outputs; pass `objective="bfe"` for KL-control conditioning.
+- **Objective choice:** Predicted observations default to `objective="gfe"` on `matrix_cat` outputs. Pass `objective="bfe"` for KL-control conditioning.
+
+For a terminal learned sensor, bind `matrix_cat.out` as usual. Keep one
+`LearnableSpec` with family `"dirichlet"`. Lowering excludes that prediction
+from statistic sources and keeps the other tied readers.
+
+| Window | Matrix input | Effect |
+|---|---|---|
+| BFE | Probability table, then `Learnables.write` | Scores with $E[\log A]$ |
+| GFE | Positive concentration table, then `Learnables.write` | Uses $E[A]$ and expected column entropy for analytic novelty |
+| Filter | Actual readings from `observe` | Only those readings supply counts. A missing direct sensor integrates to one. |
+
+`RollingAgent(..., learn_a=True, learn_goal=True, initial_counts=alpha, initial_goal_counts=beta)`
+installs both tables. The builder declares the Fig. 5 goal parameter edge.
+A fresh plan replaces its prediction stage and `reset_episode()` promotes it once.
+`goals.lower` authors fixed utilities and preserves the sensor owner.
+It rejects replacing an existing learned preference with fixed weights.
 
 ---
 

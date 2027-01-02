@@ -113,7 +113,11 @@ flat schema-`1` JSON for older readers). Tied blobs and posteriors resolve under
 
 `ScopedAddress` identifies plated owners via an ordered tuple of `(plate_name, index)`
 coordinates plus a local name, persisted in `.cffgz` bundles alongside permanent source
-exclusions (distinct from per-tick missing readings, which suppress only the current update).
+exclusions. A missing reading suppresses only the current update. For a missing
+direct `matrix_cat` DATA leaf, `Learnables.write(missing_ports=...)` uses the
+posterior predictive $E[A]$ to integrate the outcome. Each column sums to one.
+Using $\exp E[\log A]$ here would favor concentrated columns without any data.
+The rolling filter and tick executor supply those port names automatically.
 Use `ScopedAddress.resolve(model, name, "ports")` or another Template namespace
 (`variables`, `factors`, `learnables`, `blobs`) to check surviving endpoints.
 A broadcast hub has no index at its own level. `from_record` checks each enclosing

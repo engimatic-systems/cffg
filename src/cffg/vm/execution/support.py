@@ -47,8 +47,19 @@ def discrete_zero_support(
     return empty(jnp.any(support.reshape(n, -1), axis=-1))
 
 
-def interior_zero_support(arena, plan, messages, params, *, xp=jnp, model_only=False):
+def gfe_zero_support(arena, plan, messages, params, *, xp=jnp, model_only=False):
     """Distinguish a disjoint joint from failure of the substituted expectation."""
+    if not plan.parent_card:
+        if plan.goal_learned or not plan.learned or plan.mu3:
+            return False
+        # Proper Dirichlet columns give every outcome positive predictive
+        # mass. A zero preference rules out every finite substituted belief,
+        # even when the underlying factors share a possible outcome.
+        allowed = log_support(xp.asarray(params[plan.name + ":c"]))
+        live = (xp.any if model_only else xp.all)(allowed, axis=1)
+        if getattr(plan, "reserved", False):
+            live |= plan.members < 0
+        return ~xp.all(live)
     d = messages[arena.message_indices(plan.gather_z, plan.cards[1])]
     e = messages[arena.message_indices(plan.gather_w, plan.parent_card)]
     a, c = xp.asarray(params[plan.name + ":A"]), xp.asarray(params[plan.name + ":c"])

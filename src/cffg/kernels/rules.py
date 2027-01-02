@@ -733,13 +733,12 @@ def gfe_goal_structural_stats(log_d, abar, hbar, expected_log_c, *, components=F
     def one(a_mean, h_mean, elog_c, ld):
         zbar = _gfe_solve(a_mean, h_mean, elog_c, ld)
         qx = a_mean @ zbar
-        rho = _gfe_rho(a_mean, h_mean, elog_c, zbar)
-        lz = _safe_log(zbar)
-        state_negative_entropy = (zbar * lz).sum(-1)
-        full = -(zbar * rho).sum(-1) + state_negative_entropy
-        structural = full + (qx * elog_c).sum(-1)
+        # Evaluate only the terms we own. Subtracting and re-adding a large
+        # goal cross-entropy loses the entire structural term in float32.
+        state_negative_entropy = (zbar * _safe_log(zbar)).sum(-1)
+        epistemic = (qx * _safe_log(qx)).sum(-1) + zbar @ h_mean
+        structural = epistemic + state_negative_entropy
         if components:
-            epistemic = (qx * _safe_log(qx)).sum(-1) + zbar @ h_mean
             return structural, qx, epistemic, state_negative_entropy
         return structural, qx
 

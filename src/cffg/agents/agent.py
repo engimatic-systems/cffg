@@ -263,10 +263,6 @@ class _CategoricalWindows(_CategoricalPolicy):
             priors.setdefault("B", initial_b_counts)
         if epistemic_b and not learn:
             raise ValueError("epistemic_b needs a transition learnable to score novelty")
-        if learn_goal and "A" in learn:
-            raise ValueError(
-                "learn_goal and learned A are separate composite coordinates for now"
-            )
         self.learn = learn
         self.learn_goal = learn_goal
 
@@ -339,9 +335,6 @@ class _CategoricalWindows(_CategoricalPolicy):
                 horizon,
                 np.float64 if self._jax_enable_x64 else np.float32,
             )
-            self._rolling_base_hash = static_parameter_hash(
-                grounded_plan, plan_arrays, grounded_plan.agent, goal_priors=set()
-            )
             self._progress = self._goals.initial
             self._plan_progress = self._progress
             self._layout = self._goals.layout(self._progress)
@@ -379,15 +372,16 @@ class _CategoricalWindows(_CategoricalPolicy):
                 "planning constraints declare no evaluator"
             )
         self._planning = PlanningRuntime(mu3_key, refresh_policy=mu3_refresh)
+        goal_priors = {factor for group in self.plan.arena.gfe_groups
+                       for factor in group.goal_priors if learn_goal}
+        if self._goals is not None:
+            base = self._goals.base
+            self._rolling_base_hash = static_parameter_hash(
+                base, self._goals.arrays, base.agent, goal_priors=goal_priors
+            )
         self._plan_parameter_hash = static_parameter_hash(
-            grounded_plan,
-            plan_arrays,
-            _require_agent_spec(grounded_plan, "grounded planning"),
-            goal_priors={
-                factor
-                for group in self.plan.arena.gfe_groups
-                for factor in group.goal_priors
-            },
+            grounded_plan, plan_arrays, _require_agent_spec(grounded_plan, "grounded planning"),
+            goal_priors=goal_priors,
         )
         self._filter_parameter_hash = static_parameter_hash(
             grounded_filter,
@@ -447,9 +441,9 @@ class _CategoricalWindows(_CategoricalPolicy):
 
     # -- per-window parameter updates ------------------------------------
 
-    def _with_params(self, engine: Engine) -> State:
+    def _with_params(self, engine: Engine, *, missing_ports=()) -> State:
         st = engine.init_state()
-        params = self.learnables.write(engine, dict(st.params))
+        params = self.learnables.write(engine, dict(st.params), missing_ports=missing_ports)
         bindings = (
             self._plan_bindings if engine is self.plan else self._filter_bindings
         )
@@ -517,7 +511,8 @@ class _CategoricalWindows(_CategoricalPolicy):
             sample = {}
         else:
             writes, sample, excluded = self._feedback.feedback(action, observation)
-        st = self.filter.bind_data(self._with_params(self.filter), writes)
+        missing = (port for port, value in writes.items() if value is None)
+        st = self.filter.bind_data(self._with_params(self.filter, missing_ports=missing), writes)
         progress = self._progress.advance(sample, cursor=cursor) if self._progress is not None else None
         if self._pending is not None:
             payload = {f"port:{k}": np.asarray(v) for k, v in writes.items() if v is not None}

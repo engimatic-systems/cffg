@@ -336,3 +336,79 @@ def test_rolling_agent_rolls_once_at_episode_boundary_and_checkpoints_pending(tm
     assert not np.array_equal(after, before)
     agent.reset_episode()
     np.testing.assert_array_equal(agent.goal_counts, after)
+
+
+def test_float32_goal_proposal_identity_and_complete_episode_stage(tmp_path):
+    def builder(**kwargs):
+        template, arrays = build_rollout(
+            "two", d=np.array([1., 0.]), A=np.full((2, 2), .5),
+            c=np.array([.85, .15]), e=np.array([.6, .4]),
+            Bs=np.array([np.eye(2), np.eye(2)[::-1]]), **kwargs,
+        )
+        if "cprior2" in template.factors:
+            template.factors["cprior2"].param_blobs["counts"] = "second"
+            template.blobs["second"] = BlobRef("second", "second.npy")
+            arrays["second"] = np.array([2., 3.])
+        return template, arrays
+
+    path = tmp_path / "agent.npz"
+    with jax.enable_x64(False):
+        a, b = (RollingAgent(builder, 2, learn_goal=True, seed=seed,
+                             initial_goal_counts=np.array([4., 2.])) for seed in (1, 2))
+        decision = a.propose()
+        a.checkpoint(path)
+        b.restore(path)
+        assert a.boundary() == b.boundary()
+        a.observe(decision.command, 1)
+        a.checkpoint(path)
+        b.restore(path)
+        assert b.filter_energy == a.filter_energy == pytest.approx(np.log(2), abs=1e-5)
+        before = b.boundary()
+        with np.load(path, allow_pickle=False) as archive:
+            legacy = {k: archive[k] for k in ("tick", "belief", "rng_state", "goal:prior:Cc",
+                                              "goal:prior:second", "goal:pending:second")}
+        np.savez(path, **legacy)
+        with pytest.raises(ValueError, match="incomplete pending"):
+            b.restore(path)
+        assert b.boundary() == before
+
+
+def test_named_goal_restart_ignores_replaceable_seed_and_accepts_original_v2(tmp_path):
+    import json
+    from functools import partial
+    from cffg.agents._agent_checkpoint import static_parameter_hash
+    from cffg.vm.engine import InferenceError
+
+    def make(counts):
+        return RollingAgent(partial(build_gridworld, k=4), 1, bindings={}, learn_goal=True,
+                            initial_goal_counts=np.asarray(counts), n_sweeps=80)
+
+    seed = [2., 1., 1., 4.]
+    a, b = make(seed), make(np.ones(4))
+    a.act()
+    prior_stage = a._pending_goal_priors["Cc"].copy()
+    a.n_sweeps = 0
+    with pytest.raises(InferenceError) as exc:
+        a.propose()
+    assert exc.value.result.status is RunStatus.BUDGET_EXHAUSTED
+    a.n_sweeps = 80
+    path = tmp_path / "v2.npz"
+    a.checkpoint(path)
+    b.restore(path)
+    assert a.boundary() == b.boundary()
+    np.testing.assert_array_equal(b._pending_goal_priors["Cc"], prior_stage)
+    assert b.propose().status is RunStatus.CONVERGED
+
+    with np.load(path, allow_pickle=False) as fields:
+        payload = dict(fields)
+    program = json.loads(str(payload["rolling:program"]))
+    base = a._goals.base
+    program["base_parameters"] = static_parameter_hash(
+        base, a._goals.arrays, base.agent, goal_priors=set())
+    payload["rolling:program"] = np.asarray(json.dumps(program))
+    np.savez(path, **payload)
+    same = make(seed)
+    same.restore(path)
+    assert same.boundary() == a.boundary()
+    with pytest.raises(ValueError, match="binding or goal identity"):
+        b.restore(path)

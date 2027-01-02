@@ -322,6 +322,33 @@ def test_learned_composite_novelty_direction():
     assert q[1] > 0.55, f"no parameter-novelty pull toward the unexplored state: {q}"
 
 
+@pytest.mark.parametrize("x64,reserve", [(False, True), (True, False)])
+def test_positive_dirichlet_sensor_cannot_avoid_a_forbidden_outcome(x64, reserve):
+    import jax
+    from cffg import Colony, RunStatus
+    from cffg.vm.runtime_checks import StateChecks
+
+    t = make_model(A_EPI, UNIF, UNIF, p_substitute=False)
+    t.constraints.append(ConstraintSpec(
+        ConstraintKind.P_SUBSTITUTION, "obs",
+        (("parameter_uncertainty", "dirichlet"), ("substituted_role", "out")),
+    ))
+    hard = np.array([0., 1.])
+    with jax.enable_x64(x64):
+        colony = Colony(schedule="flood", reserve=reserve)
+        for c in (hard, UNIF, hard[::-1]):
+            colony.spawn(t, {"A": np.ones_like(A_EPI), "d": UNIF, "c": c})
+        results = colony.run(12, tol=1.e-9, outer_solver="compiled_trust_region")
+        engine, = colony.engines.values()
+        for i, row in enumerate(results.values()):
+            bad = i != 1
+            assert StateChecks(engine.arena).has_zero_support(row.state) == bad
+            assert row.status is (RunStatus.VARIATIONAL_COLLAPSE if bad else RunStatus.CONVERGED)
+            assert np.isposinf(engine.fe_breakdown(row.state).total) == bad
+        single = engine.run(engine.init_state(), 12, outer_solver="picard")
+        assert single.status is RunStatus.VARIATIONAL_COLLAPSE
+
+
 # --- sparse support (cff-i45j) -----------------------------------------------
 
 
