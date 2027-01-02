@@ -98,3 +98,27 @@ print(round_result.selected_id, round_result.reason)
 - **Built-in operators (`cffg.agents.structure_operators`):** `MergeStates`, `SplitState`, `PruneState`, `AddRegime`, `PruneGaussianInput` (replayable via `cffg.agents.structure_proposals.replay_proposal`).
 - **[Repository test fragments](../../tests/oracles/structure_fragments.py)** include `object_persistence()`, `contact_causality()`, and `agency()` with label-checked `GLUE` ports.
 - **Surprise tripwire:** `ProposalTrigger(threshold=3.0, consecutive=2)` fires after repeated high-BFE monitoring windows.
+
+### Compare forecasts before learning
+
+Use a common clock and the same physical readings for every candidate. Declare the
+measurement units, calibration and base measure at each measured port. Supply the
+category order for named outcomes and confirm that each density has a known normalizer.
+
+```python
+from cffg.agents.structure_scoring import Candidate, Measurement, compare_predictions
+from cffg.core import ClockSpec, EventSource
+
+clock = ClockSpec((EventSource("sample", "sensor"),))
+reading = Measurement("metre", "calibration-v1", "lebesgue", normalizer_known=True)
+models = [Candidate(name, graph, arrays, measurements={"sensor": reading})
+          for name, graph, arrays in alternatives]
+rows = compare_predictions(models, prefix, clock=clock, adapt=False)
+resume = {name: row.checkpoint for name, row in rows.items()}
+suffix = compare_predictions(models, remaining, clock=clock, adapt=False, resume=resume)
+```
+
+Each element of `prefix` or `remaining` supplies the arguments to `TickCursor.stage`,
+including the current execution for a controlled model. Use `adapt=True` for
+post-observation learning. Inspect `row.status` and `row.approximation` before
+comparing `row.total_nll` across candidates.

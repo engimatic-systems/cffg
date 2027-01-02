@@ -160,7 +160,8 @@ class Learnables:
     stores raw counts (a GFE composite's Dirichlet parameter) can recover its
     prior from the compiled arena; one stored only as expected parameters
     cannot — the log of a probability table is not a hyperparameter — and
-    must be given a prior.
+    must be given a prior. A member of a shared engine supplies its own
+    `compiled_params` when recovering implicit prior values.
     """
 
     def __init__(
@@ -170,6 +171,7 @@ class Learnables:
         *,
         only: tuple[str, ...] | None = None,
         exclude_sources: Iterable[str] = (),
+        compiled_params=None,
     ):
         self._lock = RLock()
         engine_plans = {p.name: p for p in engine.arena.learn_plans}
@@ -192,13 +194,15 @@ class Learnables:
         self.params: dict[str, dict[str, np.ndarray]] = {}
         initial_params: dict[str, MappingProxyType] = {}
         priors = priors or {}
+        if compiled_params is None:
+            compiled_params = engine.arena.log_params
         for name in priors:
             if name not in self.plans:
                 raise KeyError(f"prior for {name!r}, which this graph does not declare")
         for name, plan in self.plans.items():
             family = FAMILIES[plan.family]
             given = (
-                priors[name] if name in priors else self._from_compiled(engine, plan)
+                priors[name] if name in priors else self._from_compiled(compiled_params, plan)
             )
             if plan.change_hazard is not None:
                 values = given.values() if isinstance(given, dict) else (given,)
@@ -223,14 +227,14 @@ class Learnables:
         self.initial_params = MappingProxyType(initial_params)
 
     @staticmethod
-    def _from_compiled(engine: "Engine", plan: "LearnPlan"):
+    def _from_compiled(compiled_params, plan: "LearnPlan"):
         family = FAMILIES[plan.family]
         if isinstance(family, ScalarPrior):
-            return family.from_compiled(engine, plan)
+            return family.from_compiled(compiled_params, plan)
         for tgt in plan.targets:
             if tgt.form == "counts":
                 return np.asarray(
-                    engine.arena.log_params[tgt.key][tgt.index], dtype=float
+                    compiled_params[tgt.key][tgt.index], dtype=float
                 ).copy()
         raise ValueError(
             f"learnable {plan.name!r}: this graph stores only expected parameters, "

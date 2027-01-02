@@ -45,8 +45,8 @@ class ScalarPrior:
             raise ValueError(f"{self.family} prior needs real scalar hyperparameters")
         return {key: np.asarray(value, dtype=float).reshape(()) for key, value in prior.items()}
 
-    def from_compiled(self, engine, plan):
-        rows = [np.asarray(engine.arena.log_params[t.key][t.index]) for t in plan.targets]
+    def from_compiled(self, compiled_params, plan):
+        rows = [np.asarray(compiled_params[t.key][t.index]) for t in plan.targets]
         if not all(np.array_equal(row, rows[0]) for row in rows):
             raise ValueError(f"learnable {plan.name!r} has inconsistent scalar priors")
         return dict(zip(self.roles, self.distribution.from_natural(rows[0])))

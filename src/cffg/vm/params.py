@@ -162,6 +162,22 @@ def _apply_runtime_writes(
     return out
 
 
+def with_log_priors(engine, params, priors):
+    """Install a boundary marginal at each named categorical prior, after learning.
+
+    A filtered belief belongs to this member, even when multiple priors
+    were initialized from the same blob. Keep finite tails in log space.
+    """
+    writes = []
+    for name, logs in priors.items():
+        member = engine.arena.member_of[name]
+        if member.factor_type != "categorical":
+            raise ValueError(f"{name!r} is not a categorical prior")
+        address = member.parameter("statistic")
+        writes.append(_RuntimeWrite(address.key, address.index, logs))
+    return _apply_runtime_writes(params, writes)
+
+
 def set_params(
     engine: "Engine",
     params: Mapping[str, object],

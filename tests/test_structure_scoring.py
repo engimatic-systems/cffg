@@ -219,3 +219,23 @@ def test_collapsed_switching_candidates_cannot_win_on_raw_bfe(grouped, x64, leng
         assert rows["truth"].rank == 1
         assert rows["switch"].rank is None and rows["switch"].total_bfe is None
         assert "prequential" in rows["switch"].error
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_grouped_implicit_priors_belong_to_each_member(x64):
+    from test_ef_engine import beta_bernoulli
+
+    with jax.enable_x64(x64):
+        models = []
+        for a, b in ((1., 7.), (7., 1.)):
+            t, arrays = beta_bernoulli(1, a, b)
+            t.learnables["p"] = LearnableSpec("p", "beta", ("a0", "b0"))
+            models.append(Candidate(str(int(a)), t, arrays))
+        held = Partition("validation", {"run": [{"flip0": 1}]})
+        alone = compare_candidates(models, EMPTY, held, grouped=False)
+        for order in (models, models[::-1]):
+            rows = compare_candidates(order, EMPTY, held)
+            for key in rows:
+                assert rows[key].total_bfe == pytest.approx(-np.log(int(key)/8), abs=5e-6 if not x64 else 1e-12)
+                assert rows[key].total_bfe == pytest.approx(alone[key].total_bfe)
+                assert rows[key].fitted_params_sha256 == alone[key].fitted_params_sha256
