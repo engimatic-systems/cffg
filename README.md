@@ -66,7 +66,7 @@ inference algebra at compilation.
 | **Hard Constraints & MAP** | `"alldifferent"`, `"exactly_k"`, `"table"`, `semiring="max"` | Exact combinatorial DP, certified forest MAP ([D21](docs/derivations/D21-tree-map.md)), & `score_assignment` conflict diagnostics | [hard_constraint.py](examples/hard_constraint.py) | [05 · Constraints & MAP](docs/guides/05-constraints-and-map.md) |
 | **Colony Batching, Kernels & Viz** | `Colony`, `cffg.kernels.FactorKernel`, `cffg.viz.render_svg`, `cffg.vm.estimate.estimate` | `jax.vmap` parameter/observation sweeps, paper-notation SVGs, & XLA buffer sizing | [continuous_control.py](examples/continuous_control.py) | [06 · Colony & Extensions](docs/guides/06-colony-and-extensions.md) |
 
-See [docs/CAPABILITIES.md](docs/CAPABILITIES.md) for the **cross-surface support matrix** (`Engine × RollingAgent × Learnables × Goals × Colony × Studio`), all **29 built-in factors**, and all **20 runnable examples**.
+See [docs/CAPABILITIES.md](docs/CAPABILITIES.md) for the **cross-surface support matrix** (`Engine × RollingAgent × Learnables × Goals × Colony × Studio`), all **31 built-in factors**, and all **20 runnable examples**.
 
 ---
 
@@ -79,7 +79,7 @@ Vision principles live in [docs/NORTH_STAR.md](docs/NORTH_STAR.md); wave details
 | **Wave 0** | Tree MAP traceback, Tier-1 contract/Studio fixes, 1D in-graph Gaussian interval EP, hybrid partial-goal chains | ✅ Complete ([interval-ep.md](notes/benchmarks/interval-ep.md)) |
 | **Wave 1** | **Core Honesty + "Adaptive Robot" Gate** (undamped residuals, mask-honest observations, hidden-regime IMM and nonlinear rolling, `gaussian_affine` motor learning, portable `ScopedAddress` `Learnables`) | ✅ Complete ([adaptive_robot.py](examples/adaptive_robot.py)) |
 | **Wave 1.5** | Logical time, evidence ownership, delayed credit, unified rolling lifecycle, and shared-time exit | ✅ Complete ([schedules-and-colony.md](notes/benchmarks/schedules-and-colony.md#6-shared-time-exit)) |
-| **Wave 2** | Explain, edit and replay a model through public interfaces | Planned |
+| **Wave 2** | Explain, edit and replay a model through public interfaces | ✅ Complete (`v0.2.0`) |
 | **Wave 3** | Contingent planning, batched predictions and inverse inference | Planned |
 | **Wave 4** | Persistent control first, then independent proofs for discovery, strategic interaction and transfer | Planned |
 
@@ -90,7 +90,7 @@ Vision principles live in [docs/NORTH_STAR.md](docs/NORTH_STAR.md); wave details
 | Topic | Documents |
 |---|---|
 | **Vision & Plan** | [North Star](docs/NORTH_STAR.md) · [Wave Roadmap](docs/ROADMAP.md) |
-| **Support & Limits** | [Capabilities & Factor Matrix](docs/CAPABILITIES.md) · [Known Limitations (`H1–H9` & Soft Gaps)](docs/LIMITATIONS.md) |
+| **Support & Limits** | [Capabilities & Factor Matrix](docs/CAPABILITIES.md) · [Composability Matrix & Limitations](docs/LIMITATIONS.md#1-composability-matrix) |
 | **User Guides** | [01 Mental Model](docs/guides/01-mental-model.md) · [02 Discrete AIF](docs/guides/02-discrete-aif.md) · [03 Continuous & Hybrid](docs/guides/03-continuous-and-hybrid.md) · [04 Learning & Bundles](docs/guides/04-learning-and-bundles.md) · [05 Constraints & MAP](docs/guides/05-constraints-and-map.md) · [06 Colony & Extensions](docs/guides/06-colony-and-extensions.md) · [07 CFFG Studio](docs/guides/07-studio.md) |
 | **Math & Benchmarks** | [Derivations (`D1–D21`)](docs/derivations/README.md) · [Recommended Reading](docs/READING.md) · [Benchmark Archive](notes/benchmarks/README.md) |
 | **Engine Internals** | [Architecture & Change-Path Index](docs/architecture/README.md) · [Contributor Rules (`AGENTS.md`)](AGENTS.md) |

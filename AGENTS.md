@@ -140,8 +140,19 @@ This project will span many context windows. The rule that makes that survivable
 - **Keep tickets concise and human-reviewable (~30–60 lines).** Cooper should be
   able to read an entire ticket end-to-end in under a minute and verify that its
   scope matches intent:
-  - **Why / Capability:** State the concrete modeling, mathematical, or runtime
-    workflow unlocked in plain English.
+  - **Why / Capability (4 labeled plain-English bullets; no per-ticket glossaries;
+    linted on open tickets with `created >= 2027-01-01`):**
+    - **User story:** One existing motivating scenario (e.g. rover, poker, NetHack)
+      *plus* one invented science, industry, or business use case showing the same
+      domain-agnostic need and decision unlocked.
+    - **Approach & North Star:** Plain-English mechanism and which North Star aim
+      it advances.
+    - **Before vs. after:** Best existing CFFG option today, why it falls short,
+      and what actually works once closed.
+    - **Not included yet:** Only the 1–2 closest adjacent capabilities a reader
+      could reasonably assume are included—or a binding approximation/cost ceiling—
+      noting whether each is tracked (`<id>`), parked, or unscheduled. Write
+      `None (within H1–H9)` if genuinely complete; never invent contrived limits.
   - **Acceptance Criteria:** List the end-to-end behavioral and invariant
     gates (including the **Numerical robustness contract** below when touching
     rules, solvers, or objectives). Write outcomes around real graph workflows
@@ -151,6 +162,15 @@ This project will span many context windows. The rule that makes that survivable
     generality/anti-shortcut boundaries aligned to `docs/NORTH_STAR.md`, and the
     applicable `docs/architecture/README.md` change-path row plus duplicated
     execution surfaces (`N/A` where checked and inapplicable).
+- **Authoring split & review-queue pricing:** Neon or Carbon drafts human-facing
+  docs (`README`, `CAPABILITIES`, `LIMITATIONS`, `guides/`), roadmap tickets, and
+  PR bodies; Astra audits mathematical/contract fidelity. Every roadmap or
+  working-group topic brief states its **`PR-queue & displacement cost`**
+  (estimated PRs added to Cooper's review queue and what gets delayed).
+- **Pre-1.0 release versioning (`publish.yml`):** Immutable tags matching
+  `pyproject.toml` (`"dev release"`/`"alpha"` → `v0.(Y+1).0aN` or CI `.dev<run_id>`,
+  `"patch"` → `v0.Y.(Z+1)`, `"wave release"`/`"minor"` → `v0.(Y+1).0`,
+  `"1.0"` → `v1.0.0` locking `cff-1xig`).
 - A roadmap-refinement change includes a compact ASCII dependency tree in its
   ticket note or PR description (`prerequisite --> dependent`, e.g.
   `[x] foundation --> [ ] interface (ready) --> [ ] feature --> [ ] epic`),
@@ -176,8 +196,8 @@ Sanctioned documentation layout (enforced by `tools/check_docs.py` and `tests/te
 - **Root & overview files (strict line caps):** `AGENTS.md` (<=300), `README.md` (<=200),
   `docs/NORTH_STAR.md` (<=220, Cooper-owned vision), `docs/ROADMAP.md` (<=250,
   Waves 0–3 & `tk` tracks), `docs/CAPABILITIES.md` (<=260, cross-consumer matrix &
-  factor/facade inventories), `docs/LIMITATIONS.md` (<=260, `H1–H9` & soft-gap
-  tables), `docs/READING.md` (<=160).
+  factor/facade inventories), `docs/LIMITATIONS.md` (<=260, Composability Matrix,
+  `H1–H9` & plain-English gaps), `docs/READING.md` (<=160).
 - **Indexed topic directories:** `docs/guides/*.md` (<=420 lines each, linked from
   `README.md`), `docs/architecture/*.md` (<=750 lines, indexed in
   `docs/architecture/README.md`), `docs/derivations/*.md` (<=600 lines, indexed in
@@ -195,10 +215,11 @@ Sanctioned documentation layout (enforced by `tools/check_docs.py` and `tests/te
      clear closed `🚧` ticket badges in the commit that delivers the capability.
   4. Regenerate `docs/assets/*.svg` via `uv run python tools/render_doc_diagrams.py`
      if a canonical diagram template changes.
-  5. **No changelog barnacles in README:** Never use `README.md` (especially
-     Quickstart) as a per-ticket changelog; edge-case statuses and feature flags
-     belong in `LIMITATIONS.md`, `CAPABILITIES.md`, `docs/guides/`, or
-     `docs/architecture/`.
+  5. **No changelog barnacles in front-door docs:** Never dump per-ticket edge
+     cases into `README.md`, `CAPABILITIES.md`, or `LIMITATIONS.md`; `check_docs.py`
+     caps visible words (excluding URLs) at `<= 12` per `LIMITATIONS.md` §1 cell,
+     `<= 18` per `CAPABILITIES.md` §1 status cell, and `<= 25` per `LIMITATIONS.md`
+     §3 cell. Put rule details in `docs/guides/` or `docs/architecture/`.
   6. **Section hierarchy in architecture & derivations:** Place
      `docs/architecture/*.md` subsections under their owning `##` subsystem
      heading (never above `## 1.` or appended after terminal policy sections),

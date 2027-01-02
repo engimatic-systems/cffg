@@ -456,6 +456,207 @@ def check_svg_assets(repo: Path = REPO) -> list[str]:
     return errors
 
 
+COMPOSABILITY_CELL_MAX_WORDS = 12
+LIMITATIONS_CELL_MAX_WORDS = 25
+CAPABILITIES_STATUS_MAX_WORDS = 18
+COMPOSABILITY_GLYPHS = ("✅", "🌀", "🚧", "❌", "🔮")
+WHY_TEMPLATE_START_DATE = "2027-01-01"
+WHY_REQUIRED_LABELS = (
+    "User story",
+    "Approach & North Star",
+    "Before vs. after",
+    "Not included yet",
+)
+
+
+def _visible_words(cell: str) -> int:
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cell)
+    text = re.sub(r"https?://\S+", " ", text)
+    text = text.replace(r"\|", " ")
+    text = re.sub(r"[`*_~]", "", text)
+    return len(re.findall(r"[A-Za-z0-9][A-Za-z0-9_./+-]*", text))
+
+
+def _strip_fenced_blocks(text: str) -> str:
+    out: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            out.append(line)
+    return "\n".join(out)
+
+
+def _section_body(text: str, heading: str) -> str | None:
+    clean = _strip_fenced_blocks(text)
+    pattern = rf"^{re.escape(heading)}\s*$"
+    match = re.search(pattern, clean, re.MULTILINE)
+    if not match:
+        return None
+    rest = clean[match.end():]
+    next_h2 = re.search(r"^##\s+", rest, re.MULTILINE)
+    return rest[: next_h2.start()] if next_h2 else rest
+
+
+def _split_table_row(line: str) -> list[str]:
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|") and not stripped.endswith(r"\|"):
+        stripped = stripped[:-1]
+    return [cell.strip() for cell in re.split(r"(?<!\\)\|", stripped)]
+
+
+def _table_data_rows(section: str) -> list[tuple[int, list[str]]]:
+    rows: list[tuple[int, list[str]]] = []
+    in_table = False
+    pending_header = False
+    for idx, line in enumerate(section.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or "|" not in stripped:
+            in_table = False
+            pending_header = False
+            continue
+        cells = _split_table_row(stripped)
+        if len(cells) >= 2 and all(re.fullmatch(r":?-{3,}:?", c) for c in cells):
+            in_table = pending_header
+            pending_header = False
+            continue
+        if in_table:
+            rows.append((idx, cells))
+        else:
+            pending_header = len(cells) >= 2
+    return rows
+
+
+def check_composability_and_cell_budgets(repo: Path = REPO) -> list[str]:
+    errors: list[str] = []
+    lim_path = repo / "docs" / "LIMITATIONS.md"
+    if lim_path.is_file():
+        lim_text = lim_path.read_text()
+        comp_sec = _section_body(lim_text, "## 1. Composability Matrix")
+        if comp_sec is None:
+            errors.append("docs/LIMITATIONS.md: missing '## 1. Composability Matrix' section")
+        else:
+            legend_line = next(
+                (ln for ln in comp_sec.splitlines() if ln.strip().lower().startswith("legend:")),
+                None,
+            )
+            if legend_line is None:
+                errors.append("docs/LIMITATIONS.md: Composability Matrix missing 'Legend:' line")
+            else:
+                missing_glyphs = [g for g in COMPOSABILITY_GLYPHS if g not in legend_line]
+                if missing_glyphs:
+                    errors.append(
+                        f"docs/LIMITATIONS.md: Composability Matrix Legend missing glyph(s): {missing_glyphs}"
+                    )
+            if "no transitive" not in comp_sec.lower():
+                errors.append(
+                    "docs/LIMITATIONS.md: Composability Matrix must state 'No transitive claims across cells'"
+                )
+            comp_rows = _table_data_rows(comp_sec)
+            if not comp_rows:
+                errors.append("docs/LIMITATIONS.md: Composability Matrix has no data rows")
+            for row_idx, cells in comp_rows:
+                row_label = cells[0] if cells else f"row {row_idx}"
+                for col_idx, cell in enumerate(cells, start=1):
+                    count = _visible_words(cell)
+                    if count > COMPOSABILITY_CELL_MAX_WORDS:
+                        errors.append(
+                            f"docs/LIMITATIONS.md §1 {row_label} col {col_idx}: "
+                            f"{count} visible words exceeds cap ({COMPOSABILITY_CELL_MAX_WORDS})"
+                        )
+                    if col_idx > 1 and "🌀" in cell and not re.search(r"\]\([^)\s]+\)", cell):
+                        errors.append(
+                            f"docs/LIMITATIONS.md §1 {row_label} col {col_idx}: "
+                            "approximate cell ('🌀') must link to a non-empty derivation or limitation"
+                        )
+
+        prac_sec = _section_body(lim_text, "## 3. Practical Limitations and Workarounds")
+        if prac_sec is None:
+            errors.append("docs/LIMITATIONS.md: missing '## 3. Practical Limitations and Workarounds' section")
+        else:
+            prac_rows = _table_data_rows(prac_sec)
+            if not prac_rows:
+                errors.append("docs/LIMITATIONS.md: §3 Practical Limitations and Workarounds has no data rows")
+            for row_idx, cells in prac_rows:
+                row_label = cells[0] if cells else f"row {row_idx}"
+                for col_idx, cell in enumerate(cells, start=1):
+                    count = _visible_words(cell)
+                    if count > LIMITATIONS_CELL_MAX_WORDS:
+                        errors.append(
+                            f"docs/LIMITATIONS.md §3 {row_label} col {col_idx}: "
+                            f"{count} visible words exceeds cap ({LIMITATIONS_CELL_MAX_WORDS})"
+                        )
+
+    cap_path = repo / "docs" / "CAPABILITIES.md"
+    if cap_path.is_file():
+        cap_text = cap_path.read_text()
+        surf_sec = _section_body(cap_text, "## 1. Support Across Runtime Surfaces")
+        if surf_sec is None:
+            errors.append("docs/CAPABILITIES.md: missing '## 1. Support Across Runtime Surfaces' section")
+        else:
+            surf_rows = _table_data_rows(surf_sec)
+            if not surf_rows:
+                errors.append("docs/CAPABILITIES.md: §1 Support Across Runtime Surfaces has no data rows")
+            for row_idx, cells in surf_rows:
+                row_label = cells[0] if cells else f"row {row_idx}"
+                for col_idx, cell in enumerate(cells[1:7], start=2):
+                    count = _visible_words(cell)
+                    if count > CAPABILITIES_STATUS_MAX_WORDS:
+                        errors.append(
+                            f"docs/CAPABILITIES.md §1 {row_label} col {col_idx}: "
+                            f"{count} visible words exceeds cap ({CAPABILITIES_STATUS_MAX_WORDS})"
+                        )
+    return errors
+
+
+def check_new_ticket_why_template(repo: Path = REPO) -> list[str]:
+    errors: list[str] = []
+    tickets_dir = repo / ".tickets"
+    if not tickets_dir.is_dir():
+        return errors
+
+    for ticket_file in sorted(tickets_dir.glob("*.md")):
+        text = ticket_file.read_text()
+        status_m = re.search(r"^status:\s*(\S+)", text, re.MULTILINE)
+        if not status_m or status_m.group(1) not in {"open", "in_progress"}:
+            continue
+        created_m = re.search(r"^created:\s*(\d{4}-\d{2}-\d{2})", text, re.MULTILINE)
+        if not created_m or created_m.group(1) < WHY_TEMPLATE_START_DATE:
+            continue
+        why_sec = _section_body(text, "## Why / Capability")
+        if why_sec is None:
+            errors.append(f".tickets/{ticket_file.name}: missing '## Why / Capability' section")
+            continue
+        lines = why_sec.splitlines()
+        for label in WHY_REQUIRED_LABELS:
+            pat = re.compile(
+                rf"^\s*[-*+]\s*[*`]*{re.escape(label)}[*`]*\s*:[*`]*(.*)$",
+                re.IGNORECASE,
+            )
+            found = False
+            for i, line in enumerate(lines):
+                m = pat.match(line)
+                if not m:
+                    continue
+                body_parts = [m.group(1)]
+                for cont in lines[i + 1 :]:
+                    if not cont.strip() or re.match(r"^\s*(?:[-*+]\s+|\d+[.)]\s+|#)", cont):
+                        break
+                    body_parts.append(cont)
+                if re.search(r"[A-Za-z0-9]", " ".join(body_parts)):
+                    found = True
+                    break
+            if not found:
+                errors.append(
+                    f".tickets/{ticket_file.name}: Why section missing nonempty bullet '{label}:'"
+                )
+    return errors
+
+
 def run_all_checks(repo: Path = REPO) -> list[str]:
     sys.path.insert(0, str(repo / "tools"))
     errors: list[str] = []
@@ -467,6 +668,8 @@ def run_all_checks(repo: Path = REPO) -> list[str]:
     errors.extend(check_architecture_headings(repo))
     errors.extend(check_open_ticket_badges(repo))
     errors.extend(check_open_ticket_doc_paths(repo))
+    errors.extend(check_composability_and_cell_budgets(repo))
+    errors.extend(check_new_ticket_why_template(repo))
     errors.extend(check_svg_assets(repo))
     return errors
 
