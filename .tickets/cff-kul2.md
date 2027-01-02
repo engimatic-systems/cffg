@@ -2,7 +2,7 @@
 id: cff-kul2
 status: closed
 deps: [cff-ocxl, cff-czdq, cff-f3jz, cff-ulbz]
-links: []
+links: [cff-zqn3]
 created: 2026-09-14T01:11:24Z
 type: feature
 priority: 2

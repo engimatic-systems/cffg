@@ -2,7 +2,7 @@
 id: cap-wy3h
 status: open
 deps: [cap-hn8q]
-links: [cap-d9ci, cap-a5vd, cwp-4tox]
+links: [cap-d9ci, cap-a5vd, cwp-4tox, cff-69qb]
 created: 2026-12-23T20:09:47Z
 type: epic
 priority: 1

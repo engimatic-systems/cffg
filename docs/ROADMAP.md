@@ -13,11 +13,12 @@ flowchart LR
     W0["Wave 0 · Foundation Repairs<br/>Tree MAP · Tier-1 Parity<br/>1D Gaussian Interval EP<br/>Hybrid Partial-Goal Chains"]
     W1["Wave 1 · Core Honesty &<br/>'Adaptive Robot' Milestone<br/>Undamped Residuals · Mask Honesty<br/>Hidden-Regime/Nonlinear Rolling<br/>Port Affine Motor Learning<br/>Portable Scoped Learnables"]
     W15["Wave 1.5 · Time and memory<br/>Logical ticks · Goal coupling<br/>Two-rate learning · Duration gates<br/>Bounded history decision"]
-    W2["Wave 2 · Compositional depth<br/>Multi-parent GFE · Structural edits<br/>Studio · Model explanations<br/>Compiled reuse · Wider clocks"]
+    W2["Wave 2 · Compositional depth ✅<br/>Multi-parent GFE · Structural edits<br/>Studio · Model explanations<br/>Compiled reuse · Wider clocks"]
+    W25["Wave 2.5 · Composable Scaling<br/>CarrySpec · Factored Separators<br/>N-Level Clocks · Switching Engine<br/>Docs & Composability Matrix ✅"]
     W3["Wave 3 · Cognitive substrate<br/>Colony batching · SMC particles<br/>Contingent and inverse inference"]
     W4["Wave 4 · Independent model proofs<br/>Persistent control first<br/>Discovery · Interaction · Transfer"]
 
-    W0 --> W1 --> W15 --> W2 --> W3 --> W4
+    W0 --> W1 --> W15 --> W2 --> W25 --> W3 --> W4
 ```
 
 ## Wave 0 — Foundation Tracks
@@ -87,24 +88,21 @@ Noumenal `5c381da3` reduced mean miss by 12.1 cm in 2,000 trials but the
 and a separate history ablation. Only a favorable review unlocks opt-in
 carry (`cap-zgem`) and planning and learning (`cap-a5vd`). Require both.
 
-## Wave 2 — Build, diagnose and revise a model
+## Wave 2 — Build, diagnose and revise a model (`✅ Complete · v0.2.0`)
 
-Stacked atop Wave 1.5 (`cwp-4tox` → `cap-sflr`), Wave 2 delivers two
-independent exits (`cwp-8nyk` workbench/edits/scoring + `cwp-vsda` hybrid
-switched control) plus Wave 2C (matching, learned-sensor lowering, and
-multi-parent GFE), keeping independent `tk` roots unblocked. Wave 2D
-(`cwp-{9w2u,7sud,wgcm,xbdp}`) is parked `P3` per Cooper (`cap-a2pw` and
-`cwp-v9kp` stay runnable separately as test-only leaves):
+All Base, 2A (`cwp-8nyk`), 2B (`cwp-vsda`), 2C (`cdr-x1ei`, `cwp-dd3u`, `cpi-l6nv`, `cff-dft8`, `cwp-0t4k`, `cff-6hy0`), and test-only leaves (`cap-a2pw`, `cwp-v9kp`) merged into `main` (`v0.2.0`). Wave 2D (`cwp-{9w2u,7sud,wgcm,xbdp}`) remains parked `P3`.
 
-| Work | Start or dependency | Proof |
+## Wave 2.5 — Composable Switching, Factored Separators & Arbitrary `N`-Level Hierarchy
+
+Wave 2.5 eliminates legacy depth-2 and flat-enumeration walls before Wave 3, subtracts host-side hybrid wrappers (`RegimeFilter`, `_GaussianWindows`), and ships the [Composability Matrix](LIMITATIONS.md#1-composability-matrix) (`✅ #417`):
+
+| Topic | Tickets (`tk`) & Order | Proof & Subtraction Gate |
 |---|---|---|
-| **Base:** Explain `cap-sflr` (P1) | Start atop `cwp-4tox`; `<= 0` net LOC | Unify dispatch/eligibility predicates (preserving fallback consent) and explain method loss |
-| **2A:** Diagnose `cwp-a33l`, address `cwp-zxso`, audit `cap-uqt0`, interrupts `cff-464o` | Ready (`cap-uqt0` after `cap-sflr`; `cff-1710` parked `P3`) | Contradiction trace, scoped plate sizing, audit-only invalidation, versioned boundary digest + stale-revision rejection |
-| **2A:** Predict `cwp-wdcz` & edit `cff-m3xj` (3 atomic PRs) → **`cwp-8nyk`** | Independent roots + `cff-464o` | Pre-update NLL, fixed-count `+log(4/3)` BMR, `FactorAxisMap` edits, `Δη` migration, clean-process replay |
-| **2B:** Switched control `cff-831g` (P1), separator `cwp-b6s3` (P1), MI `cdr-d5zu` (P1) | Independent roots (`cwp-b6s3` absorbs `cwp-029k`) | Mode-specific control gains, shared discrete cause across continuous steps, enclosed 2-mode shared-cov MI |
-| **2B:** Hybrid sensing `cwp-h6o0`, learning `cwp-f4cu`, interior `cff-toie` → `cwp-rvqi` → **`cwp-vsda`** | Unified `RollingAgent` (`cwp-723z`) | Probe through rolling window, joint transition+MNIW learning, live-goal hybrid two-rate control |
-| **2C:** Matching `cdr-x1ei` (P1), sensors `cwp-dd3u`, multi-parent `cpi-l6nv` → `cff-dft8`, `cwp-0t4k`, `cff-6hy0` | Ready (`cff-dft8` after `cff-toie`+`cpi-l6nv`) | Narrow-frontier `alldifferent`, learned-sensor lowering, multi-parent GFE, box threshold, LG-tree EIG |
-| **Test-only leaves:** `cap-a2pw` (0-LOC clocks), `cwp-v9kp` (D25 algebra) | Ready (non-blocking; `cwp-{9w2u,7sud,wgcm,xbdp}` parked `P3`) | Large-coprime non-LCM clocks and executable D25 region accounting identities |
+| **Carry & Multi-Parent** | `cff-d8li` (CarrySpec), `cff-zwmp` (arbitrary-arity `gaussian_switched_affine`) | Merge templates with independent rolling carries; generalize `gaussian_switched_affine` to $m \ge 1$ unequal-width parents |
+| **Factored Separators** | `cff-zwmp` → `cff-el72` (`cff-69qb` selective retention parked `P3`) | Exact factored `condition_discrete(..., budget=...)` (`2^41→160` solves), global Boolean support, zero Cartesian allocation |
+| **`N`-Level Hierarchy** | `cff-d8li` → `cff-i60c` + `cff-el72` → `cff-xwu0` | `Component.under`, `EndingOf(child)`, targeted stops, guarded wire hashes; `9:3:1` 3-level & `A XOR B` parity witnesses |
+| **Engine Switching** | `cff-qv2d` (`<10s/shape` hard gate) + `cff-d8li` → `cff-zqn3` → `cff-fqqd` | `lax.scan` pair-Gaussian separator, W1/W2 causal PG/MNIW (`cff-kul2`), W3 shared-$u_0$ planning, delete `RegimeFilter` & `_GaussianWindows` |
+| **Clarity & Workflow** | PR `#417` (`D-25-11`, `D-25-12`) | ✅ Composability Matrix, plain-English `LIMITATIONS.md`, 4-bullet `Why` lint & authoring split |
 
 ## Wave 3 — Choose an experiment and infer another agent’s beliefs
 
@@ -231,4 +229,4 @@ performance experiment under the four-tool rule, including synthetic tasks.
 | **Unrestricted asynchronous callbacks** | Aelfrice may coordinate external workers. CFFG qualifies logical time and deterministic replay through `cap-d9ci` and `cap-a2pw`. |
 | **Automatic structure proposal invention (`0.5`)** | Pure conjugate BMR scoring (`0.3`) is folded into `cff-m3xj` alongside `cwp-wdcz` prequential scoring; FSL/RGM/LLM proposal Scaffolds (`aw-1vj9`) and Scion/Tome discovery (`aw-c8fw`) live downstream in Aelfrice. |
 | **Subexponential signed `#SAT` / weighted 3-CNF** | Impractical constants and exact-arithmetic signed cancellation requirements (`arXiv:2611.00517`); use small-separator elimination for discrete boundary checks. |
-| **Wave 2D time/segmentation (`cwp-{9w2u,7sud,wgcm,xbdp}`) & speculative leaves (`cdr-{9z9j,filg,or4y,091t,k4ny}`, `cwp-{uv2x,7fyc,cqpw}`, `chgr-{jy7r,vm5m}`, `cff-1710`)** | Parked (`P3`) per Cooper (`cwp-4tox`) until a real benchmark hits a witness, path-cap pressure, or settled upstream host APIs (`cap-a2pw` and `cwp-v9kp` stay runnable separately as test-only leaves; Simglucose relocated to FGBench `FGB-vu0t` / Aelfrice `ael-d60q`). |
+| **Wave 2D time/segmentation (`cwp-{9w2u,7sud,wgcm,xbdp}`), selective retention (`cff-69qb`), & speculative leaves (`cdr-{9z9j,filg,or4y,091t,k4ny}`, `cwp-{uv2x,7fyc,cqpw}`, `chgr-{jy7r,vm5m}`, `cff-1710`)** | Parked (`P3`) per Cooper (`cwp-4tox`, `D-25-05`) until a real FGBench witness hits path-cap/separator pressure or settled host APIs (Simglucose relocated to FGBench `FGB-vu0t` / Aelfrice `ael-d60q`). |
