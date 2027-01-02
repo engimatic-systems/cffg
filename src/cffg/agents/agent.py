@@ -555,7 +555,7 @@ class _CategoricalWindows(_CategoricalPolicy):
         self._last_filter_result = result
         self.filter_energy = float(result.free_energies[-1]) if result.free_energies else None
         self._planning.invalidate()
-        return self._belief_result()
+        return self._belief_result(), result, writes
 
     def _reset(self, baseline) -> np.ndarray | dict[str, np.ndarray]:
         """Start a new episode and re-anchor each declared learned boundary."""

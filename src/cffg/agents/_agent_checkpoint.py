@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 import jax.numpy as jnp
 import numpy as np
 
+from cffg.agents import _boundary
 from cffg.agents._rolling import GoalCounts, RollingDecision, _Pending
 from cffg.agents._agent_mu3 import (
     PlanningRuntime,
@@ -236,6 +237,9 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
         record = _checkpoint_json(data.get("rolling:cursor"), "rolling:cursor")
         request, energy = _restore_feedback(agent, data)
     cursor = agent._restore_cursor(staged_tick, staged_episode_tick, record)
+    boundary = (_checkpoint_json(data["rolling:boundary"], "rolling:boundary")
+                if "rolling:boundary" in fields else None)
+    cursor, receipt = _boundary.restore(agent, cursor, boundary)
     if agent._named_feedback and (
         agent._progress.ticks != staged_episode_tick
         or agent._plan_progress.ticks > staged_tick
@@ -292,6 +296,7 @@ def restore_agent(agent: RollingAgent, path: str | Path) -> None:
         ):
             setattr(target, name, getattr(agent, name))
         agent = target
+    agent._receipt, agent._boundary_result = receipt, None
     agent.beliefs = staged_beliefs
     agent._cursor, agent._pending, agent.filter_energy = cursor, proposal, energy
     agent.rng.bit_generator.state = staged_rng
@@ -336,6 +341,7 @@ def _restore_feedback(agent, data):
 
 
 def _seal_proposal(agent, data, *, always=False):
+    data["rolling:boundary"] = np.asarray(json.dumps(_boundary.checkpoint(agent), allow_nan=False))
     if agent._pending is not None:
         data["rolling:proposal"] = _proposal_record(agent._pending)
     if agent._pending is not None or always:
@@ -505,6 +511,8 @@ def _validate_versioned_envelope(
     goal_fields = {f"goal:prior:{name}" for name in agent.goal_priors}
     pending_fields = {f"goal:pending:{name}" for name in agent.goal_priors}
     required = _CORE_FIELDS | belief_fields | learn_fields | goal_fields
+    if "rolling:boundary" in fields:
+        required.add("rolling:boundary")
     if "rolling:proposal" in fields:
         required.update({"rolling:proposal", "rolling:digest"})
     if agent._clock is not None:

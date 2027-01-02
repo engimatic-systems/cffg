@@ -374,6 +374,7 @@ def test_agent_version_1_functional_checkpoint_migrates_runtime(tmp_path):
     for field in (
         "checkpoint_version",
         "checkpoint_fields",
+        "rolling:boundary",
         "plan_structure_hash",
         "filter_structure_hash",
         "plan_parameter_hash",
@@ -700,6 +701,8 @@ def test_failed_checkpoint_replays_and_advances_exactly(tmp_path, factory, reaso
         source.act()
     source_result = failed.value.result
     assert source_result.failure.reason == reason
+    digest = source.boundary()
+    assert digest.failure == source_result.failure
     if reason == "functional_divergence":
         assert source_result.status is RunStatus.DIVERGED
         assert source_result.mu3_statuses == (RunStatus.DIVERGED,)
@@ -712,6 +715,7 @@ def test_failed_checkpoint_replays_and_advances_exactly(tmp_path, factory, reaso
     restored = factory(key=jax.random.PRNGKey(999))
     restored.restore(path)
     assert_restored_result(restored.last_plan_result, source_result)
+    assert restored.boundary() == digest
     np.testing.assert_array_equal(restored.planning_key_cursor, source_key)
     assert restored.planning_epoch == source_epoch
 

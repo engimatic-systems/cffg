@@ -9,6 +9,7 @@ import numpy as np
 from cffg.agents._feedback import _array
 from cffg.agents._rolling import RollingDecision, _Pending
 from cffg.agents.gaussian_agent import _moments
+from cffg.agents import _boundary
 from cffg.kernels.neural_artifacts import array_digest, write_artifact
 from cffg.vm.failure_diagnostics import restore_diagnostic
 from cffg.vm.runtime_types import RunStatus, SolverDispatch
@@ -68,6 +69,7 @@ def save(agent, path):
     if agent._clock is not None:
         meta["cursor"] = agent.cursor.checkpoint(agent._clock)
         meta["filter_energy"] = agent.filter_energy
+    meta["boundary"] = _boundary.checkpoint(agent)
     meta["digest"] = _digest(meta, arrays)
     probe = copy(agent)
     probe._regime = copy(agent._regime)
@@ -131,6 +133,8 @@ def _validate_envelope(agent, meta, arrays):
     if version != current and (version, current) != (4, 7):
         raise ValueError(f"incompatible Gaussian agent checkpoint v{version}, expected v{current}")
     expected, fields = set(_BASE_ARRAYS), set(_BASE_META)
+    if "boundary" in meta:
+        fields.add("boundary")
     if "execution" in meta:
         if meta.get("preview") is None or meta["execution"] is None:
             raise ValueError("invalid pending execution")
@@ -277,6 +281,7 @@ def restore(agent, path):
     applied = (agent._command(applied_array, "previous action", exact=True) if episode
                else _empty(applied_array, dtype, "previous action"))
     cursor = agent._restore_cursor(tick, episode, meta.get("cursor"))
+    cursor, receipt = _boundary.restore(agent, cursor, meta.get("boundary"))
     if cursor.execution is not None and not np.array_equal(
         agent._command(cursor.execution.primitive, "previous primitive"), applied
     ):
@@ -310,3 +315,4 @@ def restore(agent, path):
     agent.learnables, agent._rng = learner, rng
     agent.plan, agent._progress, agent._last_progress = plan, progress, last_progress
     agent._cursor = cursor
+    agent._receipt, agent._boundary_result = receipt, None

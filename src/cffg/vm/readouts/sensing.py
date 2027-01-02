@@ -10,7 +10,7 @@ import numpy as np
 from cffg.compiler.compiled import NEG
 from cffg.core.ir import PortRole
 from cffg.kernels.runtime import discrete_potential, parameters
-from cffg.vm.readouts.discrete import _card
+from cffg.vm.readouts.discrete import _card, missing_category
 from cffg.vm.readouts.views import SensingView
 from cffg.vm.runtime_types import State
 
@@ -222,14 +222,7 @@ def information_gain(arena: SensingView, state: State, query_edge: str,
         if spec.variable == query_edge:
             raise ValueError(f"candidate {port!r} names the query edge {query_edge!r}")
         message = beliefs.message(arena.data_slots[port])
-        if len(message) == 1:
-            # The lifecycle writes -log(1) for missing and +0 for an observed zero.
-            missing = message[0] == 0 and np.signbit(message[0])
-        else:
-            # Damping can shift a uniform boundary by a common rounding offset.
-            missing = (np.isfinite(message[0]) and message[0] != message.dtype.type(NEG)
-                       and np.all(message == message[0]))
-        if not missing:
+        if not missing_category(message):
             raise ValueError(f"query {query_edge!r}, candidate {port!r} needs a missing observation")
         try:
             path = _factor_path(parent, query_edge, spec.variable)
