@@ -14,7 +14,15 @@ def _fold(logs, means, covs):
     return mix_moments(weights, means, covs, float)
 
 
-def _gate(group, pair, exposure, omega, proper):
+def _reported(proper, **fields):
+    """Never expose a failed solve's initial iterate as a measured statistic."""
+    if not proper:
+        fields = {k: v if np.asarray(v).dtype.kind == "b" else np.full_like(v, np.nan)
+                  for k, v in fields.items()}
+    return dict(proper=proper, **fields)
+
+
+def _gate(group, pair, exposure, omega, proper, live):
     logs, mean, covariance = pair
     d = mean.shape[-1] // 2
     weight = np.exp(logs.astype(float))
@@ -33,15 +41,14 @@ def _gate(group, pair, exposure, omega, proper):
             np.add.at(result, np.asarray(group.owner_indices), values)
             return result
         linear, quadratic = pool(linear), pool(quadratic)
-    live = np.isfinite(logs)
     x, v = _fold(logs.ravel(), mean[..., :d].reshape(-1, d), covariance[..., :d, :d].reshape(-1, d, d))
     shared = dict(omega=omega, exposure=exposed, signed_success=sign, proper=proper)
-    beliefs = dict(**shared, pair_probability=weight, pair_support=live,
+    beliefs = _reported(**shared, pair_probability=weight, pair_support=live,
                    source_probability=weight.sum(1), source_support=live.any(1),
                    destination_probability=weight.sum(0), destination_support=live.any(0),
                    drive_mean=x, drive_covariance=v, drive_second=v + np.outer(x, x),
                    pair_log_mass=logs, pair_mean=mean, pair_covariance=covariance)
-    return beliefs, dict(**shared, linear=linear, quadratic=quadratic)
+    return beliefs, _reported(**shared, linear=linear, quadratic=quadratic)
 
 
 def _motion(group, row, source, point, pair, centered):
@@ -82,7 +89,7 @@ def rows(program, state, *, centered=False, centered_mixtures=False):
 
     pairs, stats, nodes, ends = {}, {}, {}, {}
     for batch, values in zip(program.batches, jax.device_get(program.evaluate(state)), strict=True):
-        ok, q, pairs_all, sticks, omega = values
+        ok, q, pairs_all, sticks, omega, support = values
         for i, r in enumerate(batch.regions):
             if r.bank:
                 ends[r.bank] = jax.tree.map(lambda x: x[i, -1], q)
@@ -92,12 +99,18 @@ def rows(program, state, *, centered=False, centered_mixtures=False):
                 if not (centered or centered_mixtures):
                     second = cov + mean.astype(float)[..., :, None] * mean[..., None, :]
                     source = dict(weighted_mean=mass[:, None] * mean, weighted_second=mass[:, None, None] * second)
-                nodes[r.bank] = dict(**source, responsibility=mass, proper=ok[i])
+                nodes[r.bank] = _reported(ok[i], **source, responsibility=mass)
             for j, (g, m, role) in enumerate(zip(r.gates, r.motions, r.sources, strict=True)):
                 pair, exposure = jax.tree.map(lambda x: x[i, j], (pairs_all, sticks))
-                pairs[g], stats[g] = _gate(gates[g], pair, exposure, omega[i, j], ok[i])
+                live = np.isfinite(pair.log_mass)
+                if not ok[i]:
+                    # Ordered logistic sticks have full structural transition support.
+                    # Even if the first Gaussian tilt failed, hard evidence is known.
+                    active = support[i]
+                    live = active[j, :, None] & active[j+1, None, :] & active.any(-1).all()
+                pairs[g], stats[g] = _gate(gates[g], pair, exposure, omega[i, j], ok[i], live)
                 row = _motion(*motions[m], role, point, pair, centered)
-                nodes[m] = dict(**row, proper=ok[i])
+                nodes[m] = _reported(ok[i], **row)
     return pairs, stats, nodes, ends
 
 
@@ -110,5 +123,5 @@ def predictives(program, state, entropy):
         names.extend(r.bank for r in batch.regions if r.bank)
         out.update(predictive_records(names, logs, law, entropy))
         for name, weights in zip(names, np.asarray(logs), strict=True):
-            out[name]["log_weight"] = weights
+            out[name] = _reported(**out[name], log_weight=weights)
     return out

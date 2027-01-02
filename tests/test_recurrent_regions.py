@@ -136,6 +136,39 @@ def test_point_constraints_condition_every_sibling_of_marked_selector():
         np.testing.assert_allclose(cov, [[1. if edge in source else 4.84]], atol=1.e-7)
 
 
+def test_failed_region_preserves_only_literal_support_and_isolates_healthy_neighbor():
+    from cffg.vm.runtime_types import _replace
+
+    t, a = chain(mass=(1., 0.))
+    pair = merge(scoped(t, "bad"), scoped(t, "good"), "pair")
+    arrays = {f"{p}/{k}": v for p in ("bad", "good") for k, v in a.items()}
+    e = Engine.from_template(pair, arrays=arrays)
+    initial = e.bind_data(e.init_state(), {"bad/label0": 1})
+    state = e.run(initial, 64, tol=1.e-7).require_converged()
+    addr = e.arena.member_of["bad/motion0"].parameter("cov")
+    precision = state.params[addr.key].at[addr.index].multiply(-1.)
+    broken = _replace(state, params={**state.params, addr.key: precision})
+    np.testing.assert_array_equal(e.recurrence_pair_beliefs(state)["bad/gate0"]["pair_support"],
+                                  [[False, True], [False, False]])
+    for read in (e.gaussian_node_stats, lambda s: e.gaussian_node_stats(s, centered=True),
+                 e.recurrence_pair_beliefs, e.recurrence_weight_stats, e.gaussian_mixture_predictives):
+        before = read(state)
+        after = read(broken)
+        assert after.keys() == before.keys()
+        for name, fields in before.items():
+            changed = name.startswith("bad/")
+            assert fields["proper"] and bool(after[name]["proper"]) != changed
+            for key, value in fields.items():
+                if key == "proper":
+                    continue
+                actual = after[name][key]
+                assert value.shape == actual.shape and value.dtype == actual.dtype
+                if changed and value.dtype.kind != "b":
+                    assert np.isnan(actual).all(), (name, key)
+                else:
+                    np.testing.assert_array_equal(actual, value, err_msg=f"{name}/{key}")
+
+
 def test_joint_endpoint_ledger():
     t, a = chain()
     e = Engine.from_template(from_json(to_json(t)), arrays=a)

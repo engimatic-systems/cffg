@@ -243,7 +243,7 @@ Use `ConstraintSpec(ConstraintKind.HYBRID, gate_name)` to keep the association b
 | Rolling | Pair a `gaussian_mixture` prior with its unique categorical source and final state edge via a `JOINT` `CarrySpec`. `run_tick` and `RollingAgent.from_engine` carry log masses and conditional moments together. |
 | Credit | Use source-conditioned pair moments for PG and destination-conditioned regression moments for MNIW. Trace actual readings back to their generating transitions. Forecast-only branches and retries earn zero new counts. |
 | Prediction | `gaussian_mixture_predictives` refits a forward cavity with the selector retained and the continuous output withheld. Later readings in that chain cannot set the local PG bound. |
-| Diagnostics | `Engine.objective_contract` discloses `approximate=True` and `evidence_bound=None`. The solver rejects ambiguous cuts and joint EC with adaptive or GFE outer solves. |
+| Diagnostics | `Engine.objective_contract` discloses `approximate=True` and `evidence_bound=None`. Improper regions expose NaN statistics with literal support masks. The solver rejects ambiguous cuts and joint EC with adaptive or GFE outer solves. |
 
 Legacy matrix-transition filters now share the batched Engine member path with `Colony`. `Learnables` pools their weighted records before one commit.
 

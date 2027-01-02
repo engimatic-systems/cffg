@@ -304,10 +304,11 @@ class HybridProgram:
     @cached_property
     def evaluate(self):
         def statistics(answer):
-            solution, _, _, ok = answer
+            solution, cavity, _, ok = answer
             pair = solution.evaluation.regions
             return (ok & (solution.status == 0), solution.evaluation.separators, pair,
-                    jax.vmap(ec.stick_moments)(pair), ec._pg_mean(jnp.sqrt(solution.point.xi)))
+                    jax.vmap(ec.stick_moments)(pair), ec._pg_mean(jnp.sqrt(solution.point.xi)),
+                    jnp.isfinite(cavity.constant))
 
         @jax.jit
         def read(state):
