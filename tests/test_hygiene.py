@@ -305,7 +305,7 @@ def test_composability_matrix_and_table_cell_word_budgets(tmp_path):
         f"{long_13} | ≈ [empty]() | {long_13}\n\n"
         "## 3. Practical Limitations and Workarounds\n\n"
         "ID | Try | Happens | Workaround\n---|---|---|---\n"
-        rf"**L0** | a \| b | https://example.com/bare/url/ignored | {ok_24} [link](https://example.com/a/b)" + "\n"
+        rf"**L0** | a \| b | {long_25} https://example.com/bare/url/ignored | {ok_24} [link](https://example.com/a/b)" + "\n"
         f"**L1** | ok | ok | {long_25} [link](https://example.com/very/long/url)\n"
     )
     (docs_dir / "CAPABILITIES.md").write_text(
@@ -363,6 +363,14 @@ def test_new_ticket_why_template_lint(tmp_path):
         "# Bad new ticket (wholly fenced Why heading)\n\n"
         "```markdown\n## Why / Capability\n- **User story:** Fake.\n```\n"
     )
+    (tdir / "cff-new4.md").write_text(
+        "---\nid: cff-new4\nstatus: open\ncreated: 2027-01-02T00:00:00Z\n---\n"
+        "# Bad new ticket (empty bullets before sibling list items or headings)\n\n## Why / Capability\n\n"
+        "- **User story:**\n+ Other item.\n"
+        "- **Approach & North Star:**\n1. Ordered item.\n"
+        "- **Before vs. after:**\n### Subheading\n"
+        "- **Not included yet:**\n2) Paren ordered item.\n"
+    )
     (tdir / "cff-old1.md").write_text(
         "---\nid: cff-old1\nstatus: open\ncreated: 2026-12-31T23:59:59Z\n---\n"
         "# Pre-2027 open ticket exempt\n\n## Why / Capability\n\nLegacy prose.\n"
@@ -374,4 +382,5 @@ def test_new_ticket_why_template_lint(tmp_path):
     errors = check_docs.check_new_ticket_why_template(tmp_path)
     assert len([e for e in errors if "cff-new2.md" in e]) == 4
     assert any("cff-new3.md" in e and "missing '## Why / Capability'" in e for e in errors)
+    assert len([e for e in errors if "cff-new4.md" in e]) == 4
     assert not any("cff-new1.md" in e or "cff-old1.md" in e or "cff-cls1.md" in e for e in errors)

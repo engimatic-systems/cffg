@@ -634,7 +634,7 @@ def check_new_ticket_why_template(repo: Path = REPO) -> list[str]:
         lines = why_sec.splitlines()
         for label in WHY_REQUIRED_LABELS:
             pat = re.compile(
-                rf"^\s*[-*]\s*[*`]*{re.escape(label)}[*`]*\s*:[*`]*(.*)$",
+                rf"^\s*[-*+]\s*[*`]*{re.escape(label)}[*`]*\s*:[*`]*(.*)$",
                 re.IGNORECASE,
             )
             found = False
@@ -644,7 +644,7 @@ def check_new_ticket_why_template(repo: Path = REPO) -> list[str]:
                     continue
                 body_parts = [m.group(1)]
                 for cont in lines[i + 1 :]:
-                    if not cont.strip() or re.match(r"^\s*(?:[-*]\s+|#)", cont):
+                    if not cont.strip() or re.match(r"^\s*(?:[-*+]\s+|\d+[.)]\s+|#)", cont):
                         break
                     body_parts.append(cont)
                 if re.search(r"[A-Za-z0-9]", " ".join(body_parts)):
