@@ -274,6 +274,7 @@ class _Search(NamedTuple):
     delta: jax.Array
     converged: jax.Array
     failed: jax.Array
+    reference: jax.Array
 
 
 def _advance(point, target, fraction):
@@ -328,7 +329,7 @@ def solve(chain, *, fixed_xi=None, max_iterations=256, max_backtracks=24, tolera
     shape = jax.eval_shape(inspect, initial)
     seed = jax.tree.map(lambda s: jnp.zeros(s.shape, s.dtype), shape)._replace(target=initial)
     start = _Search(initial, seed, 0, 0, 0, jnp.array(jnp.inf, dtype), False,
-                    ~(valid & proper & jnp.all(ok)))
+                    ~(valid & proper & jnp.all(ok)), jnp.array(0., dtype))
 
     def running(s):
         return (~s.converged & ~s.failed & (s.accepted < max_iterations)
@@ -339,13 +340,23 @@ def solve(chain, *, fixed_xi=None, max_iterations=256, max_backtracks=24, tolera
         value = inspect(point)
         first = s.accepted == 0
         small = jnp.maximum(s.value.residual, value.residual) <= tolerance
-        accept = value.proper & (first | (value.residual < s.value.residual) | small)
+        # A backwards message can temporarily raise the largest local
+        # residual as it travels. Backtrack against a decreasing envelope
+        # with one chain traversal as its averaging time.
+        # Prefer strict descent. A damped trial may use the envelope after
+        # the undamped step fails, with no change to either stopping test.
+        ceiling = jnp.where(s.halvings == 0, s.value.residual, s.reference)
+        accept = value.proper & (first | (value.residual < ceiling) | small)
+        transit = chain.bias.shape[0]
+        reference = jnp.where(first, value.residual,
+                              s.reference + (value.residual - s.reference) / transit)
         delta = _relative(s.value.terms.total, value.terms.total)
         done = accept & ~first & (delta <= tolerance) & (value.residual <= tolerance)
         selected = jax.lax.cond(accept, lambda: (point, value), lambda: (s.point, s.value))
         return _Search(*selected, s.accepted + accept, s.rejected + ~accept,
                        jnp.where(accept, 0, s.halvings + 1), jnp.where(accept, delta, s.delta),
-                       done, (first & ~value.proper) | (accept & ~jnp.isfinite(delta)))
+                       done, (first & ~value.proper) | (accept & ~jnp.isfinite(delta)),
+                       jnp.where(accept, reference, s.reference))
 
     result = jax.lax.while_loop(running, trial, start)
     status = jnp.where(result.converged, 0, jnp.where(result.failed, 2, 1))

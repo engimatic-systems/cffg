@@ -286,6 +286,29 @@ def test_large_common_negative_scale_is_charged_without_changing_posteriors():
         np.testing.assert_allclose(tilt.belief.probability, .5)
 
 
+def test_terminal_evidence_crosses_latent_slices_after_a_local_residual_increase():
+    # Only the endpoints supply evidence. The peak residual can move to
+    # another link as the last observation travels toward the source.
+    for dtype in (np.float32, np.float64):
+        with jax.enable_x64(dtype == np.float64):
+            h = 10
+            log_mass = np.zeros((h+1, 2), dtype)
+            log_mass[-1, 0] = -np.inf
+            h0 = np.zeros((h+1, 2, 1), dtype)
+            h0[0, :, 0] = (2, -2)
+            j = np.zeros((*h0.shape, 1), dtype)
+            j[0] = 1
+            sites = Natural(log_mass, h0, j)
+            rows = np.ones((h, 2, 1, 1), dtype)
+            gate = Gate(rows * np.array([.2, -.1], dtype)[None, :, None, None],
+                        rows[..., 0] * np.array([-.1, .1], dtype)[None, :, None])
+            chain = HybridChain(sites, rows, -gate.offsets, rows * .25, np.zeros((h, 2, 2), dtype), gate)
+            sol = solve_hybrid(chain).require_converged()
+            assert sol.backtracks > 0
+            assert sol.evaluation.residual <= 64 * np.finfo(dtype).eps**.75
+            np.testing.assert_array_equal(sol.evaluation.separators.probability[-1], [0., 1.])
+
+
 def test_horizon_does_not_unroll_the_lowered_program():
     small = inventory(compiled.lower(model(8), **budgets))
     assert small == inventory(compiled.lower(model(32), **budgets))
