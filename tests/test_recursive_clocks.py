@@ -279,3 +279,113 @@ def test_prequential_predictions_see_controls_before_current_likelihoods():
     assert rest.terms == run.terms[1:]
     other = score(candidate, [dict(steps[0], execution=applied())], t.clock, grouped=False, adapt=True)
     assert one.terms[0].nll < other.terms[0].nll
+
+
+def parity_graph():
+    from cffg.core.equality_tree import plan_equality_tree
+
+    graph, arrays = Template("three bits"), {}
+    for name in ("old", "next", "copyA", "copyM", "copyB"):
+        graph.variables[name] = VariableSpec(name, 8)
+    graph.variables["op"] = VariableSpec("op", 2)
+    graph.ports["op"] = PortSpec("op", "op", PortRole.DATA)
+    initial, change = np.zeros(8), np.zeros((8, 8))
+    for a, middle, low in np.ndindex(2, 2, 2):
+        index = 4*a + 2*middle + low
+        if middle == low:
+            initial[index] = .25
+        change[4*a + 2*(a ^ middle) + low, index] = 1.
+    factor(graph, arrays, "initial", "categorical", {"out": "old"}, statistic=initial)
+    factor(graph, arrays, "update", "transition_mixture",
+           {"in": "old", "selector": "op", "out": "next"}, matrices=np.stack((change, np.eye(8))))
+    graph.carries["bits"] = CarrySpec("bits", ("A", "M", "B"), "initial", "next")
+    plan_equality_tree("next", ["copyA", "copyM", "copyB"], "fork").install(
+        graph.variables, graph.factors, graph.variables["next"])
+    for bit, name in enumerate("BMA"):
+        graph.variables[name] = VariableSpec(name, 2)
+        graph.ports[name] = PortSpec(name, name, PortRole.DATA)
+        factor(graph, arrays, "read" + name, "matrix_cat", {"in": "copy"+name, "out": name},
+               matrix=np.eye(2)[:, (np.arange(8) >> bit) & 1])
+    graph.clock = ClockSpec(tuple(EventSource(k, k) for k in "AMB"), "op")
+    return graph, arrays
+
+
+@pytest.mark.parametrize("x64,reserve", [(False, True), (True, False)])
+def test_exact_parity_carry_survives_restore_and_refuses_undersized_tables(x64, reserve):
+    with jax.enable_x64(x64):
+        graph, arrays = parity_graph()
+        engine = Engine.from_template(graph, arrays=arrays, reserve=reserve)
+        state, cursor = engine.init_state(), TickCursor()
+        ex = Execution(0, 0)
+        # First advance from (A, B, B) to (A, A xor B, B).
+        size = engine.separator_cost().peak_cells
+        first = engine.run_tick(state, cursor, 24, execution=ex, carry_budget=size)
+        first.result.require_converged()
+        assert first.separator.cost.local_solves == 0
+        assert first.separator.free_energy == pytest.approx(0, abs=1.e-6)
+        belief = np.exp(first.cursor.carries[0][-1]).reshape(2, 2, 2)
+        for axis in range(3):
+            np.testing.assert_allclose(belief.sum(axis=axis), .25)
+        for a, m, b in np.ndindex(2, 2, 2):
+            assert belief[a, m, b] == pytest.approx(.25 if m == a ^ b else 0.)
+        joint = first.separator.joint_query(("A", "M", "B"), budget=size)
+        np.testing.assert_allclose(joint.probabilities, belief)
+
+        record = first.cursor.checkpoint(graph.clock)
+        saved = TickCursor.restore(graph.clock, json.loads(json.dumps(record)))
+        assert saved == first.cursor
+        identity = Execution(1, 1)
+        for m, b in np.ndindex(2, 2):
+            events = [packet("M", 2, m), packet("B", 2, b)]
+            # The second transition is identity. No new XOR is available.
+            refused = engine.run_tick(first.state, saved, 24, execution=identity, events=events,
+                                      carry_budget=size-1)
+            assert refused.result.status == refused.separator.status == RunStatus.BUDGET_EXHAUSTED
+            assert refused.result.iterations == 0 and refused.result.failure.phase == "carry"
+            assert refused.cursor is saved and refused.state is first.state and not refused.events
+            recovered = engine.run_tick(first.state, saved, 24, execution=identity, events=events,
+                                        carry_budget=size)
+            recovered.result.require_converged()
+            answer = np.eye(2)[m ^ b]
+            np.testing.assert_array_equal(engine.marginals(recovered.state)["A"], answer)
+            np.testing.assert_array_equal(recovered.separator.discrete_marginals["A"], answer)
+            assert recovered.separator.free_energy == pytest.approx(np.log(4), abs=1.e-6)
+            retry = engine.run_tick(recovered.state, recovered.cursor, 24, execution=identity,
+                                    events=events, carry_budget=0)
+            assert retry.cursor is recovered.cursor and retry.result is retry.separator is None
+
+        # A product of any pair and the remaining marginal erases the bit.
+        binding = saved.carries[0]
+        flat = tuple(np.full(8, -np.log(8), dtype=binding[3]).tolist())
+        lost = replace(saved, carries=((*binding[:-1], flat),))
+        control = engine.run_tick(first.state, lost, 24, execution=identity, events=events,
+                                  carry_budget=size)
+        np.testing.assert_allclose(control.separator.discrete_marginals["A"], .5)
+        for invalid in (0., -1.e30):
+            fake = replace(saved, carries=((*binding[:-1], (invalid,)*8),))
+            with pytest.raises(ValueError, match="categorical boundary|finite normalizer"):
+                engine.run_tick(first.state, fake, 24, execution=identity, events=events, carry_budget=size)
+        assert first.cursor.checkpoint(graph.clock) == record
+
+
+def test_exact_carry_preserves_an_underflowed_log_tail_until_late_evidence():
+    from test_carry import region
+    from cffg.core import BlobRef
+
+    graph, arrays = region()
+    graph.clock = ClockSpec((EventSource("s", "read"),))
+    graph.blobs["observation"] = BlobRef("observation", "observation.npy")
+    graph.factors["read"].param_blobs["matrix"] = "observation"
+    arrays["observation"] = np.array([[1., 1.e-10], [0., 1.]])
+    with jax.enable_x64(False):
+        engine = Engine.from_template(graph, arrays=arrays)
+        state, cursor = engine.init_state(), TickCursor()
+        for i in range(1, 36):
+            step = engine.run_tick(state, cursor, 8, events=[packet("s", i, 0)], carry_budget=4)
+            step.result.require_converged()
+            state, cursor = step.state, step.cursor
+        assert step.separator.discrete_marginals["u"][1] == 0
+        assert cursor.carries[0][-1][1] == pytest.approx(35*np.log(1.e-10), rel=2.e-6)
+        proof = engine.run_tick(state, cursor, 8, events=[packet("s", 36, 1)], carry_budget=4)
+        np.testing.assert_array_equal(proof.separator.discrete_marginals["u"], [0, 1])
+        np.testing.assert_array_equal(engine.marginals(proof.result.require_converged())["u"], [0, 1])

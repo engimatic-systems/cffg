@@ -116,6 +116,7 @@ class SeparatorResult:
     ledger: energy.FreeEnergyBreakdown | None = None
     _plan: "SeparatorPlan | None" = field(default=None, repr=False)
     _tables: tuple = field(default=(), repr=False)
+    discrete_log_marginals: Mapping[str, np.ndarray] = field(default_factory=dict)
 
     @property
     def free_energy(self):
@@ -370,14 +371,15 @@ def _summarize(plan, tables, rows):
     def marginal(scope):
         return tree.marginal(beliefs, scope)
 
-    discrete = {}
+    discrete, log_masses = {}, {}
     # Equality is already enforced by the class coordinates. Preserve one
     # zero-cost owner per eliminated indicator for signed ledger consumers.
     entries = [_entry("factor", n, 0.) for g in plan.arena.groups if g.type == "equality"
                for n in g.members]
     for i, names in enumerate(plan.cost.axes):
-        probabilities = np.exp(marginal((i,)))
-        discrete.update(dict.fromkeys(names, probabilities))
+        logs = marginal((i,))
+        log_masses.update(dict.fromkeys(names, logs))
+        discrete.update(dict.fromkeys(names, np.exp(logs)))
     for axis, i in tree.rank.items():
         sep = tree.separators[i]
         name = plan.cost.axes[axis][0]
@@ -407,7 +409,7 @@ def _summarize(plan, tables, rows):
     if not np.isfinite(log_z) or not all(np.isfinite(e.total) for e in entries):
         raise FloatingPointError("non-finite partition or signed entry")
     return SeparatorResult(RunStatus.CONVERGED, plan.cost, "exact conditional forests", discrete,
-                           moments, tuple(stats), ledger, plan, inputs)
+                           moments, tuple(stats), ledger, plan, inputs, log_masses)
 
 
 def _blocks(arena):
@@ -500,6 +502,9 @@ class SeparatorPlan:
         names = tuple(self.classes[i][0] for i in tree.largest)
         why = f"clique {names} ({cells} cells)"
         if query is None:
+            # Normalized probabilities and logs per equality class. The
+            # latter preserve finite tails across exact boundary carries.
+            storage += 2 * sum(self.cards)
             max_rows = 0
             slots = sum(e.dim + e.dim**2 for e in self.arena.edges.values() if e.dim)
             for p in self.parts:

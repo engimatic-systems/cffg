@@ -174,6 +174,14 @@ On a keyed clock, each parameter owner accrues on inference, or on a new applica
 
 For eligible interior categorical transitions, one extra prediction with fresh readings withheld uses the same frozen parameters and applied controls. Compare each destination distribution conditional on source and control before and after the readings. Only a changed column contributes its posterior joint mass, using the [existing precision test](../../src/cffg/kernels/changing_learning.py). This is filtered fractional-count credit through the current cutoff. No later reading retroactively revises it. The prediction is never published, and a failed prediction aborts the tick.
 
+### Exact categorical carry
+
+For a joint categorical coordinate use `engine.run_tick(..., carry_budget=limit)` on each advancing call. This explicitly requests [factored conditioning](arenas-and-hybrid.md) on the live parameters and DATA before committing any carry. A single `CarrySpec` may name several blocks encoded together on that coordinate. Distinct coupled marginal bindings require explicit `MEAN_FIELD` declarations and cannot request exact carry.
+
+The same limit as `condition_discrete` bounds the separator. `step.separator` reports the conditional status, cost, ledger and marginals. Its normalized log masses become the next prior. Ordinary graph messages, output marginals, commands and learning keep their own solver and ledger. A refused carry leaves the original triple and receipts untouched, including for a retry with a larger budget.
+
+Three fair bits can have all pairs independent while two jointly determine the third. The [parity test](../../tests/test_recursive_clocks.py) checks this across an identity transition. Grouping into one categorical edge costs the product of the block cardinalities. Prefer separate bindings for independent regions.
+
 ### Gaussian planning options
 
 A `GaussianPlanSpec.options` table binds the active name to a plan DATA row.

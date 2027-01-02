@@ -10,8 +10,8 @@ import json
 import numpy as np
 
 from cffg.core.clock import ClockSpec
-from cffg.vm.carry import install_boundary, stage_boundary
-from cffg.vm.runtime_types import RunStatus, TickResult, _replace
+from cffg.vm.carry import condition_boundary, install_boundary, stage_boundary
+from cffg.vm.runtime_types import FailureDiagnostic, RunResult, RunStatus, TickResult, _replace
 
 
 def factor_components(endpoints):
@@ -185,7 +185,7 @@ def learning_sources(engine, clock, delivery):
     return excluded, transitions - excluded - sensors
 
 
-def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner, options):
+def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner, options, *, carry_budget=None):
     """One staged delivery. Co-firing components share a single signed graph ledger."""
     if elapsed not in (0, 1):
         raise ValueError("bind each transition separately")
@@ -197,7 +197,7 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
         return TickResult(state, cursor, (), None, learner=learner)
     next_cursor, phases = delivery.cursor, delivery.phases
     result, outputs, excluded = None, {}, set()
-    prediction, audit = None, set()
+    prediction, audit, separator = None, set(), None
     if next_cursor.phase.buffered:
         pending = dict(next_cursor.phase.buffered)
         check = {s.port: pending[s.name] for s in clock.sources if s.name in pending}
@@ -216,6 +216,13 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
             candidate = _replace(candidate, params=params)
         if delivery.writes:
             candidate = engine.bind_data(candidate, delivery.writes)
+        rollover = bool(elapsed or delivery.events)
+        if carry_budget is not None and rollover:
+            separator = condition_boundary(engine, candidate, carry_budget)
+            if separator.status is not RunStatus.CONVERGED:
+                failure = FailureDiagnostic(separator.status.value, None, "carry", 0)
+                refusal = RunResult(state, separator.status, 0, (), (), float("inf"), failure=failure)
+                return TickResult(state, cursor, (), refusal, learner=learner, separator=separator)
         result = engine.run(candidate, n_iters, **options)
         if result.status is not RunStatus.CONVERGED:
             return TickResult(state, cursor, (), result, learner=learner)
@@ -230,8 +237,9 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
                     return TickResult(state, cursor, (), prediction, learner=learner)
         # Same-slice evidence can revise a pending boundary without applying
         # the transition a second time. Pure renewals leave it untouched.
-        if engine.arena.carries and (elapsed or delivery.events):
-            next_cursor = replace(next_cursor, carries=stage_boundary(engine, result.state))
+        if engine.arena.carries and rollover:
+            records = stage_boundary(engine, result.state, separator=separator)
+            next_cursor = replace(next_cursor, carries=records)
         state = result.state
         inferring = set(phases.infer)
         edges = {edge for c in clock.components if c.name in inferring for edge in c.outputs}
@@ -249,4 +257,4 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
                                              only=clock.parameters,
                                              exclude_sources=excluded, forecast=prediction,
                                              transitions=audit)
-    return TickResult(state, next_cursor, delivery.events, result, phases, outputs, learner)
+    return TickResult(state, next_cursor, delivery.events, result, phases, outputs, learner, separator)

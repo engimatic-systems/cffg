@@ -14,6 +14,7 @@ from cffg.core.phases import Phases
 
 if TYPE_CHECKING:
     from cffg.vm.learn import Learnables
+    from cffg.vm.separator import SeparatorResult
 
 
 @dataclass(frozen=True)
@@ -149,6 +150,7 @@ class TickResult:
     phases: Phases = Phases()
     outputs: dict = field(default_factory=dict)
     learner: Learnables | None = None
+    separator: SeparatorResult | None = None
 
     @property
     def commands(self):
