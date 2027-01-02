@@ -276,3 +276,44 @@ def test_changing_transition_cache_respects_structural_support():
         reference = compiler.compile_template(source, arrays=arrays)
         plan, = engine.arena.learn_plans
         np.testing.assert_array_equal(plan.transition_support, reference.learn_plans[0].transition_support)
+
+
+def test_cached_spawn_rechecks_schedule_cut_policy_and_reservation():
+    from cffg.compiler import CapacitySpec
+    from test_observed_hubs import shared_sensor
+
+    model, arrays, _ = shared_sensor([[.9, .3], [.1, .7]], [[.8, .4], [.2, .6]])
+    colony = Colony()
+
+    def spawn():
+        iid = colony.spawn(model, arrays, observations={"a/X": 0})
+        return colony.engines[colony.instances[iid].key]
+
+    original = spawn()
+    initial = colony.instances[0].state
+    colony.schedule = "two_pass"
+    for target in (colony, Colony(schedule="two_pass")):
+        with pytest.raises(ValueError, match="two_pass schedule unavailable"):
+            target.spawn(model, arrays)
+    assert len(colony) == len(colony.engines) == 1
+    colony.schedule = "auto"
+    colony.cut_observed_data = False
+    uncut = spawn()
+    assert uncut.schedule_for(initial).kind == "colored"
+    assert original.schedule_for(initial).kind == "two_pass"
+    colony.cut_observed_data = True
+    colony.reserve = CapacitySpec(message_slots=1)
+    with pytest.raises(ValueError, match="smaller"):
+        spawn()
+    colony.reserve = True
+    padded = spawn()
+    assert padded.arena.reservation is not None
+    colony.reserve = CapacitySpec()
+    assert spawn() is padded
+    colony.reserve = False
+    assert spawn() is original and colony.instances[0].state is initial
+    assert len(colony.engines) == 3
+    results = colony.run(100, tol=1e-6)
+    assert all(r.status is RunStatus.CONVERGED for r in results.values())
+    np.testing.assert_allclose([r.free_energies[-1] for r in results.values()],
+                               results[0].free_energies[-1], atol=2e-6)

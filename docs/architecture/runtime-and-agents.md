@@ -270,9 +270,10 @@ preceded by an active D5 measurement selection step.
 ## 3. Batched Multi-Graph Execution (`Colony`)
 
 `Colony` keeps per-member `State`s separate while caching compiled `Engine`s and lowered
-plans across compatible structure hashes, kernel bindings, learning schemas, and JAX
-precision (`PortRole.GLUE` retains domain-neutral composition; per-instance structural
-changes spawn distinct cached engines; `tests/test_colony*.py`):
+plans across compatible structure hashes, kernel bindings, learning schemas, JAX
+precision, requested schedule, observed-data cutting policy and reserve limits.
+Changes to Colony settings apply to future spawns. Existing members keep the
+engines that admitted them. See [reuse and invalidation](../../notes/benchmarks/schedules-and-colony.md#7-reuse-and-invalidation).
 
 | Instance class | `Colony` execution path |
 |---|---|
