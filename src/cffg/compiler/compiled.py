@@ -240,6 +240,20 @@ class RecurrencePlan(ImmutableRecord):
 
 
 @dataclass(frozen=True)
+class HybridRegion(ImmutableRecord):
+    """One oriented chain, with one ordinary message address per endpoint projection."""
+
+    gates: tuple[str, ...]
+    motions: tuple[str, ...]
+    sources: tuple[int, ...]  # Gaussian input role index within each affine
+    slots: tuple[tuple[int, int], ...]  # categorical and Gaussian adapter outputs
+    cavities: tuple[tuple[int, tuple[int, ...]], ...]  # opposite label slot and Gaussian incidences
+    absorbed_edges: tuple[str, ...]
+    bank: str | None
+    mass: str | None
+
+
+@dataclass(frozen=True)
 class RecurrenceComponentPlan(ImmutableRecord):
     """Derived categorical component containing recurrence-link factors.
 
@@ -586,6 +600,7 @@ class Arena(ImmutableRecord):
     reservation: capacity.CapacitySpec | None = None
     clock: _ir.ClockSpec | None = None
     carries: tuple[_ir.CarrySpec, ...] = ()
+    hybrid_regions: tuple[HybridRegion, ...] = ()
 
     @cached_property
     def reserved_layout(self):

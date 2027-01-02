@@ -126,12 +126,16 @@ def resume_learning(learner, cursor):
 
 
 def stage_learning(learner, engine, result, cursor, phases, *, only, exclude_sources,
-                   forecast=None, transitions=()):
+                   forecast=None, transitions=(), validate=None):
     """Accumulate once at inference, publish selected owners at their own boundaries."""
     candidate = resume_learning(learner, cursor)
     if result is not None and (only is None or only):
         candidate.accumulate(engine, result, only=only, exclude_sources=exclude_sources,
                              forecast=forecast, transition_sources=transitions)
+    if validate is not None:
+        validate(candidate)
+    if engine.arena.clock is None:
+        return candidate, cursor
     return publish_learning(learner, candidate, engine.arena.clock, cursor, phases)
 
 
@@ -161,14 +165,22 @@ def learning_sources(engine, clock, delivery):
     if not delivery.elapsed:
         return eligible - seen, set()
     controls = set(clock.control_ports)
+    if engine._hybrid:
+        ports = [s.port for s in clock.sources if s.name in observed and s.port not in controls
+                 and delivery.writes.get(s.port) is not None]
+        current = engine._hybrid.credit(ports)
+        seen.update(current)
+        excluded = engine._hybrid.transitions - current
+    else:
+        excluded = set()
     sensors = {f for port, owners in sources.items() if port not in controls for f in owners}
     if not clock.keyed:
         # A legacy applied command also evidences its connected control model.
         if delivery.cursor.execution is None:
             return eligible - seen, set()
-        return sensors - seen | unobserved(engine, clock, delivery.phases, controlled=True), set()
+        return excluded | sensors - seen | unobserved(engine, clock, delivery.phases, controlled=True), set()
 
-    excluded = sensors - seen | unobserved(engine, clock, delivery.phases)
+    excluded |= sensors - seen | unobserved(engine, clock, delivery.phases)
     infer = set(delivery.phases.infer)
     transitions = set()
     for component in clock.components:

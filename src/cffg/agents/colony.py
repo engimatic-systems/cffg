@@ -18,7 +18,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.vm import run_results
+from cffg.vm.members import run_members
 from cffg.vm.bundle import LoadedBundle, load_bundle, save_bundle
 from cffg.compiler.capacity import reservation
 from cffg.compiler.compile import _CompilationPlan, _IntervalCompilationPlan, _prepare_compilation
@@ -28,7 +28,6 @@ from cffg.core.plates import expanded_blob_refs
 from cffg.core.serialize import structure_hash
 from cffg.vm.engine import Engine, RunResult, State
 from cffg.vm.iteration_tolerance import resolve_hardening, validate_damping
-from cffg.vm.compiled_iteration import controller_for
 from cffg.compiler.interval_plan import IntervalForest
 from cffg.vm.readouts.selection import EdgeSelection
 from cffg.compiler.resolution.contracts import ResolvedCompileData
@@ -305,35 +304,9 @@ class Colony:
                 results = engine.run_batch(states, n_iters, tol=tol, damp=damp, outer_solver=outer_solver)
                 staged.update(zip(iids, results, strict=True))
                 continue
-            hard = resolve_hardening(n_iters, harden_last, len(engine.arena.delta_pairs) > 0)
-            outer = engine.requires_outer
-            exact = engine._can_run_exact(n_iters, damp, hard) or (
-                mask and not hard and engine._observed_hubs.for_mask(mask) is not None)
-            if outer:
-                engine._use_trust_region(outer_solver, damp)
-            if outer and outer_solver == "compiled_trust_region" and not exact:
-                results = engine._run_outer_batch(
-                    states, n_iters, tol=tol, compute_root_gradient=compute_root_gradient,
-                    harden_last=hard,
-                )
-                staged.update(zip(iids, results, strict=True))
-                continue
-            if outer or len(states) == 1 or exact:
-                for iid, state in zip(iids, states, strict=True):
-                    staged[iid] = engine.run(
-                        state, n_iters, tol=tol, damp=damp, harden_last=hard,
-                        outer_solver=outer_solver if outer else "auto",
-                        compute_root_gradient=compute_root_gradient,
-                    )
-                continue
-            states = [engine._prepare_message_support(state, n_iters) for state in states]
-            outcomes = controller_for(engine).run_batch(
-                states, n_iters=n_iters, damp=damp, tol=tol,
-                harden_last=hard,
-            )
-            for iid, outcome in zip(iids, outcomes, strict=True):
-                result = run_results.finalize_iteration(outcome, factor_names=engine._failure_names)
-                staged[iid] = engine._finalize_messages(result, zero_budget=n_iters == 0)
+            results = run_members(engine, states, n_iters, tol=tol, damp=damp, harden_last=harden_last,
+                                  outer_solver=outer_solver, compute_root_gradient=compute_root_gradient, mask=mask)
+            staged.update(zip(iids, results, strict=True))
 
         ordered = {iid: staged[iid] for iid in self.instances}
         for iid, result in ordered.items():

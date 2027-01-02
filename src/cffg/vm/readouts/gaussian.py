@@ -26,6 +26,14 @@ from cffg.vm.readouts.views import (
 from cffg.vm.runtime_types import State
 
 
+def mix_moments(weights, means, covs, dtype):
+    """Accumulate in host precision, centering before multiplying by a soft count."""
+    mean = weights @ means
+    offsets = means - mean
+    covariance = np.einsum("i,ijk->jk", weights, covs) + (offsets.T * weights) @ offsets
+    return mean.astype(dtype), ((covariance + covariance.T) / 2).astype(dtype)
+
+
 def _moments(h, precision):
     correlation, scale, admitted = _resolved_correlation(precision)
     admitted &= np.isfinite(h).all(axis=-1)
@@ -275,20 +283,21 @@ def gaussian_mixture_predictives(
                 state.params[g.name + ":m"],
                 w,
             )
+        out.update(predictive_records(g.members, mu_e, predictive, entropy))
+    return out
+
+
+def predictive_records(names, logs, predictive, entropy):
+    """Share one component and entropy report across ordinary and joint selectors."""
+    if entropy:
+        enclosed, lower, upper = jax.vmap(binary_mixture.predictive_entropy)(
+            logs, predictive.component_mean, predictive.component_covariance, predictive.proper
+        )
+    out = {}
+    fields = jax.device_get(predictive)._asdict()
+    for i, name in enumerate(names):
+        out[name] = {key: np.asarray(values[i]) for key, values in fields.items()}
         if entropy:
-            enclosed, lower, upper = jax.vmap(binary_mixture.predictive_entropy)(
-                mu_e, predictive.component_mean, predictive.component_covariance, predictive.proper
-            )
-        for i, name in enumerate(g.members):
-            out[name] = {
-                "weight": np.asarray(predictive.weight[i]),
-                "component_mean": np.asarray(predictive.component_mean[i]),
-                "component_covariance": np.asarray(predictive.component_covariance[i]),
-                "mean": np.asarray(predictive.mean[i]),
-                "covariance": np.asarray(predictive.covariance[i]),
-                "proper": np.asarray(predictive.proper[i]),
-            }
-            if entropy:
-                out[name].update(entropy_enclosed=np.asarray(enclosed[i]),
-                                 entropy_lower=np.asarray(lower[i]), entropy_upper=np.asarray(upper[i]))
+            out[name].update(entropy_enclosed=np.asarray(enclosed[i]),
+                             entropy_lower=np.asarray(lower[i]), entropy_upper=np.asarray(upper[i]))
     return out

@@ -88,7 +88,7 @@ from cffg.vm.readouts import exponential_family as _exponential_family_readouts
 from cffg.vm.readouts import gaussian as _gaussian_readouts
 from cffg.vm.readouts import hybrid as _hybrid_readouts
 from cffg.vm.readouts import parameters as _parameters_readouts
-from cffg.vm.readouts import recurrence as _recurrence_readouts
+from cffg.vm.readouts import recurrence as _recurrence_readouts, regions as _regions
 from cffg.vm.readouts import registered as _registered_readouts
 from cffg.vm.readouts import sensing as _sensing_readouts
 from cffg.vm.readouts.selection import EdgeSelection
@@ -194,11 +194,20 @@ class Engine:
                 )
             )
         self.tables = ArenaTables.from_arena(arena)
-        self._bfe = jax.tree_util.Partial(belief_energy, self.tables)
+        self._hybrid = None
+        if arena.hybrid_regions:
+            from cffg.vm.hybrid import HybridProgram
+
+            if self.has_adaptive_gaussian or arena.gfe_groups or arena.gfe_tm_groups or arena.hybrid_gfe_groups:
+                raise ValueError(f"{arena.hybrid_regions[0].gates[0]}: no joint EC and outer trust-region solve")
+            self._hybrid = HybridProgram(arena)
+        self._bfe = (eqx.filter_jit(self._hybrid.ledger()) if self._hybrid
+                     else jax.tree_util.Partial(belief_energy, self.tables))
         self._ledger = ObjectiveLedger(arena, self._bfe)
         program = build_schedule_program(
             arena, schedule, SCHEDULED_EXECUTORS,
-            make_sweep=make_sweep, free_energy=self._bfe, tables=self.tables, stage_unroll_limit=stage_unroll_limit,
+            make_sweep=self._hybrid.sweep if self._hybrid else make_sweep, free_energy=self._bfe,
+            tables=self.tables, stage_unroll_limit=stage_unroll_limit,
         )
         self._schedule_program = program
         self.schedule = program.schedule
@@ -708,6 +717,8 @@ class Engine:
     def _prepare_message_support(self, state, n_iters):
         if n_iters:
             state = self._state_lifecycle.refresh_assignments(state)
+            if self._hybrid:
+                state = self._state_lifecycle.refresh_hybrid_support(state)
         if n_iters and self.arena.semiring == "max" and self._has_zero_support(state):
             from cffg.vm.tree_map import refresh_support
 
@@ -730,7 +741,13 @@ class Engine:
 
             result = certify_result(self, result, zero_budget=zero_budget)
         else:
-            result = run_results.check_mixtures(self.arena, result)
+            if self._hybrid:
+                state = result.state
+                view = _replace(state, params=self._hybrid.restrict(state.params))
+                checked = run_results.check_mixtures(self._hybrid.exterior, replace(result, state=view))
+                result = replace(checked, state=state)
+            else:
+                result = run_results.check_mixtures(self.arena, result)
             if result.status is RunStatus.INFEASIBLE and self._variational_collapse(result.state):
                 return run_results.variational_collapse(result)
         if result.status is RunStatus.INFEASIBLE:
@@ -977,9 +994,10 @@ class Engine:
         Improper inputs preserve support but return shape-correct NaNs and
         ``proper=False`` for numeric fields.
         """
-        return _recurrence_readouts.recurrence_pair_beliefs(
-            self.arena, state,
-        )
+        if self._hybrid:
+            rows = _recurrence_readouts.recurrence_pair_beliefs(*_regions.exterior(self._hybrid, state))
+            return rows | _regions.rows(self._hybrid, state)[0]
+        return _recurrence_readouts.recurrence_pair_beliefs(self.arena, state)
 
     def gaussian_node_stats(
         self, state: State, *, centered_mixtures: bool = False, centered: bool = False
@@ -1009,6 +1027,14 @@ class Engine:
         Every record includes ``proper``. Improper beliefs or mutated non-PD
         node precisions return ``proper=False`` with NaN sufficient statistics;
         equality nodes are skipped."""
+        if self._hybrid:
+            pairs, _, nodes, _ = _regions.rows(self._hybrid, state, centered=centered,
+                                               centered_mixtures=centered_mixtures)
+            arena, view = _regions.exterior(self._hybrid, state)
+            pairs.update(_recurrence_readouts.recurrence_pair_beliefs(arena, view))
+            return nodes | _gaussian_readouts.gaussian_node_stats(
+                arena, view, pair_beliefs=lambda _: pairs,
+                centered_mixtures=centered_mixtures, centered=centered)
         return _gaussian_readouts.gaussian_node_stats(
             self.arena, state, pair_beliefs=self.recurrence_pair_beliefs,
             centered_mixtures=centered_mixtures, centered=centered,
@@ -1025,6 +1051,11 @@ class Engine:
         ``[R_il; r_il]``. Scalar predicate and tolerance fields explain an
         improper row.
         """
+        if self._hybrid:
+            arena, view = _regions.exterior(self._hybrid, state)
+            rows = _recurrence_readouts.recurrence_weight_stats(
+                arena, view, pair_beliefs=lambda s: _recurrence_readouts.recurrence_pair_beliefs(arena, s))
+            return rows | _regions.rows(self._hybrid, state)[1]
         return _recurrence_readouts.recurrence_weight_stats(
             self.arena, state, pair_beliefs=self.recurrence_pair_beliefs,
         )
@@ -1041,6 +1072,8 @@ class Engine:
         bounds on the retained modes with ``entropy=True``. Check
         ``entropy_enclosed`` before using the lower and upper endpoints.
         """
+        if self._hybrid:
+            return _regions.predictives(self._hybrid, state, entropy)
         return _gaussian_readouts.gaussian_mixture_predictives(
             self.arena, state, entropy=entropy,
         )
@@ -1074,7 +1107,8 @@ class Engine:
 
     @cached_property
     def _breakdown_kernel(self):
-        return eqx.filter_jit(_make_bfe(self.arena, detailed=True))
+        kernel = self._hybrid.ledger(True) if self._hybrid else _make_bfe(self.arena, detailed=True)
+        return eqx.filter_jit(kernel)
 
     def fe_breakdown(self, state: State) -> _energy_readout.FreeEnergyBreakdown:
         """Signed factor, composite, parameter and interior-edge contributions in nats."""

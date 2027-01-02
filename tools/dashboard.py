@@ -268,7 +268,7 @@ EPIC_FILES = {
         "test_destination_softmax_derivation.py",
         "test_shifted_softmax_derivation.py",
         "test_hybrid_separator_derivation.py",
-        "test_hybrid_chain.py",
+        "test_hybrid_chain.py", "test_recurrent_regions.py",
         "test_history_replay.py",
         "test_history_reduction.py",
         "test_structured_recurrence_engine.py",

@@ -22,7 +22,9 @@ from cffg.kernels.ef import resolved_correlation
 from cffg.vm.carry import initial_belief, posteriors, with_beliefs
 from cffg.vm.engine import Engine
 from cffg.kernels.neural_artifacts import array_digest
-from cffg.vm.params import _condition_transition, set_params, with_log_priors
+from cffg.vm.params import set_params, with_log_priors
+from cffg.vm.conditional import condition_bank
+from cffg.vm.ticks import stage_learning, unobserved
 from cffg.vm.runtime_types import SolverDispatch, fallback, validate_budget_fallback
 from cffg.vm.runtime_types import FailureDiagnostic, InferenceError, RunResult, RunStatus, _replace
 
@@ -441,11 +443,8 @@ class _GaussianWindows(RollingAgent):
             return SolverDispatch("bp", "bp", method, "score live regimes before mixing command means")
         return None
 
-    def _run(self, engine, spec, data, updates, *, conditional=None):
+    def _run(self, engine, spec, data, updates):
         state = self._prepared(engine, spec, data, updates)
-        if conditional is not None:
-            params = _condition_transition(engine, state.params, spec.regime.transition, conditional)
-            state = _replace(state, params=params)
         options = {}
         if spec is self._p:
             if self._damp:
@@ -613,10 +612,22 @@ class _GaussianWindows(RollingAgent):
             updates[self._f.transition] = {"offset": offset}
         self._lock_feedback(payload, cursor)
         if self._regime is not None:
-            belief, learner, energy, cursor, result = self._regime.filter(
-                self, data, updates, observed, missing_sources, cursor, phases
+            state = self._prepared(self.filter, self._f, data, updates)
+            bank = self._regime
+            learner = self.learnables
+            belief, energy, result = condition_bank(
+                self.filter, state, self._filter_carries[0], self._f.regime, bank.current,
+                bank._kernel(learner), learned=bank.owner is not None, n_iters=self._budget, tol=self._tol,
             )
+            belief = bank.validate(bank.project(belief))
             moments = belief.moments()
+            if learner.plans and (observed or self._clock and self._clock.parameters):
+                skip = set(missing_sources)
+                if self._clock:
+                    skip.update(unobserved(self.filter, self._clock, phases))
+                learner, cursor = stage_learning(
+                    learner, self.filter, result, cursor, phases, only=None if observed else (),
+                    exclude_sources=skip, validate=lambda candidate: bank.validate_learning(self, candidate))
             if progress is not None:
                 progress = progress.at_boundary(cursor)
             # Extra boundaries are disconnected from the joint bank (validated

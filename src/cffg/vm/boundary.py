@@ -116,6 +116,7 @@ class ProjectedEvidence:
 
     transition: str
     branches: tuple[tuple[float, float, RunResult], ...]
+    counts: np.ndarray | None = None
 
     def owners(self, engine):
         # -log sum(p exp(-F)) = sum(q F) + KL(q || p) on this input boundary.
@@ -192,6 +193,8 @@ def boundary(engine, state, cursor=None, *, learner=None):
     identity = (arena.template_name, arena.semiring, dict(arena.endpoints),
                 {k: asdict(v) for k, v in arena.ports.items()},
                 {k: asdict(v) for k, v in arena.member_of.items()}, array_digest(arrays))
+    if arena.hybrid_regions:
+        identity += (tuple(asdict(r) for r in arena.hybrid_regions),)
     data = _data(engine, state)
     cutoff = _digest(([asdict(r) for r in cursor.receipts], data))
     edges = {name for component in (arena.clock.components if arena.clock else ())
