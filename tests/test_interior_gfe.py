@@ -306,3 +306,30 @@ def test_all_zero_cavity_is_empty_and_a_zero_preference_column_is_malformed():
     template, arrays = facing(a, c, d, e)
     with pytest.raises(ValueError, match="stochastic"):
         compile_template(template, arrays=arrays)
+
+
+def test_conditional_preference_returns_evidence_beyond_a_sparse_parent():
+    from cffg import Engine, compile_template
+    from cffg.core import BlobRef, FactorSpec, VariableSpec
+
+    with jax.enable_x64(True):
+        a, c, d, e = binary(float)
+        channel = np.array([[.8, .1], [.2, .9], [0., 0.]])
+        t, arrays = facing(a, np.column_stack((c, [1., 0.])), d, e)
+        t.variables.update(w=VariableSpec("w", 3), u=VariableSpec("u", 2))
+        t.factors["prior"].edges["out"] = "u"
+        t.factors["parent"] = FactorSpec("parent", "matrix_cat", {"out": "w", "in": "u"},
+                                          param_blobs={"matrix": "T"})
+        t.blobs["T"] = BlobRef("T", "T.npy")
+        arrays["T"] = channel
+        eng = Engine(compile_template(t, arrays=arrays))
+        state = eng.run(eng.init_state(), 40, tol=1.e-9).require_converged()
+        posterior = eng.marginals(state)
+        # Eliminate u first. Reconstruct its posterior only on positive support.
+        cavity = channel[:2] @ e
+        z, w, value = optimize(a, c, d, cavity)
+        u = e * (channel[:2].T @ (w / cavity))
+        for edge, answer in (("z", z), ("y", a @ z), ("w", np.r_[w, 0.]), ("u", u)):
+            np.testing.assert_allclose(posterior[edge], answer, atol=2.e-7)
+        assert posterior["w"][-1] == 0
+        assert eng.bfe(state) == pytest.approx(value, abs=2.e-8)

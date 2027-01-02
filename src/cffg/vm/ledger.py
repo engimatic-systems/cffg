@@ -115,7 +115,8 @@ class ObjectiveLedger:
                 result[name] = {
                     "objective": "hybrid GFE", "approximate": True,
                     "normalization": "predictive mixture",
-                    "stationarity": "selector at fixed Gaussian moments",
+                    "stationarity": ("selector at fixed Gaussian moments" if group.preference == "fixed"
+                                     else f"selector and {group.preference} parent at matched moments"),
                     "evidence_bound": None,
                 }
         for group in self.arena.gauss_groups:

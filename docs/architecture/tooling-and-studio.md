@@ -60,6 +60,13 @@ that take at least 10 ms to compile. All tests still run on each invocation.
 Direct pytest runs, imported JUnit reports and library consumers keep their
 existing settings. The runner leaves device selection and worker counts alone.
 
+By default, the parallel dashboard groups whole files by a stable
+hash of their repository paths modulo the worker count. This keeps preceding
+traces similar across runs so JAX can reuse nested programs. Each worker
+still attests the entire collection. The controller verifies exactly one
+result for every selected test. A very slow file can limit throughput.
+Passing `--no-jax-cache` restores dynamic whole-file scheduling.
+
 | Setting | Behavior |
 |---|---|
 | macOS | Workers share `~/Library/Caches/cffg/jax-tests`. |

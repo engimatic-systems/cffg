@@ -31,6 +31,7 @@ class HybridParameters(NamedTuple):
     channel: MixtureParameters
     goal_mean: jax.Array
     goal_precision: jax.Array
+    goal_matrix: jax.Array | None = None
 
 
 class RecurrenceParameters(NamedTuple):
@@ -75,6 +76,7 @@ def hybrid_parameters(plan: HybridGfePlan, values: Parameters) -> HybridParamete
         mixture_parameters(plan, values),
         values[plan.name + ":goal_m"],
         values[plan.name + ":goal_W"],
+        values[plan.name + ":goal_A"] if plan.preference != "fixed" else None,
     )
 
 

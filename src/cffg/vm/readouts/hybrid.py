@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 
 from cffg.kernels import hybrid_gfe
+from cffg.vm.execution.composites import hybrid_inputs
+from cffg.vm.execution.parameters import hybrid_parameters
 from cffg.vm.execution.transport import _gauss_rows
 from cffg.vm.readouts.views import (
     HybridGfeView,
@@ -26,27 +28,11 @@ def hybrid_gfe_diagnostics(
             group.g_gather,
             group.dims,
         )
-        common = (
-            state.params[group.name + ":W"],
-            state.params[group.name + ":goal_m"],
-            state.params[group.name + ":goal_W"],
-        )
+        args = hybrid_inputs(group, incoming, inc_eta, inc_lam, hybrid_parameters(group, state.params))
         if group.type == "gaussian_mixture_linear":
-            _, di = group.dims
-            diagnostics = hybrid_gfe.linear_diagnostics(
-                incoming,
-                inc_eta[:, 1, :di],
-                inc_lam[:, 1, :di, :di],
-                state.params[group.name + ":A"],
-                state.params[group.name + ":b"],
-                *common,
-            )
+            diagnostics = hybrid_gfe.linear_diagnostics(*args)
         else:
-            diagnostics = hybrid_gfe.prior_diagnostics(
-                incoming,
-                state.params[group.name + ":m"],
-                *common,
-            )
+            diagnostics = hybrid_gfe.prior_diagnostics(*args)
         for row, member in enumerate(group.members):
             code = int(np.asarray(diagnostics.status[row]))
             output[member] = {
@@ -65,6 +51,8 @@ def hybrid_gfe_diagnostics(
                 "h_regime": float(diagnostics.h_regime[row]),
                 "h_state": float(diagnostics.h_state[row]),
                 "goal_risk": float(diagnostics.goal_risk[row]),
+                "preference": group.preference,
+                "parent_entropy": float(diagnostics.parent_entropy[row]),
                 "local_residual": float(diagnostics.residual[row]),
                 "status": (
                     RunStatus.CONVERGED.value

@@ -147,12 +147,19 @@ factors, and `P_SUBSTITUTION` are rejected).
 
 ### Hybrid GFE (`HybridGfePlan`, `cffg.kernels.hybrid_gfe`, D5)
 
-Placing `P_SUBSTITUTION` on a mixture `out` role facing a fixed Gaussian goal absorbs both
-into `HybridGfePlan`. `cffg.kernels.hybrid_gfe` solves the D5 selector fixed point with the shared
-gauge-reduced/backtracked simplex Newton solver, writes the moment-matched predictive on
-the substituted Gaussian edge, keeps D3 BP/collapse on the state edge, and charges the
-`G-hat` lower-bound energy (`Engine.hybrid_gfe_diagnostics` computes the $O(K^2)$
-Hershey–Olsen sandwich and $H(\rho)$ cap on demand).
+`P_SUBSTITUTION` on a mixture output absorbs its facing `gaussian` or
+`gaussian_linear` preference. `HybridGfePlan` holds the output and optional
+state, then the live parent if present. Its name distinguishes terminal,
+factorized and coupled layouts. A factorized preference reads the previous
+output prediction. All layouts store the moment-matched prediction, return
+a vacuous state site and charge the prediction entropy once.
+
+`Engine.hybrid_gfe_diagnostics` reports the binary shared-covariance enclosure
+or general collapse sandwich, preference risk and conditional parent entropy.
+`Engine.fe_breakdown` separates the signed components of the absorbed owner.
+The parent edge carries the ordinary entropy correction.
+See [D05.1b](../derivations/D05-hybrid-gfe-epistemics.md#d051b-interior-predictions-with-a-live-gaussian-preference)
+for signed Gaussian sites and the limits of moment consistency.
 
 ### Structured Recurrence Links (`RecurrencePlan`, `cffg.kernels.recurrence`, D9)
 

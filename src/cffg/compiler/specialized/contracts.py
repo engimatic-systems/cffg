@@ -78,6 +78,7 @@ class MixtureClaim(ImmutableRecord):
     selector_cardinality: int
     members: tuple[str, ...]
     goals: tuple[str, ...] = ()
+    preference: str = "fixed"
 
 
 @dataclass(frozen=True)

@@ -126,8 +126,7 @@ def linear_evidence(eta_o, precision_o, eta_i, precision_i, matrix, offset, nois
         )
 
     eo, lo, ei, li, a, b, w = inputs(proper_input)
-    covariance_i = gauss._pd_inverse(li)
-    mean_i = gauss._pd_solve(li, ei)
+    mean_i, covariance_i = gauss.GAUSSIAN.from_natural((ei, li))
     means = jnp.einsum("kij,j->ki", a, mean_i)
     noise_covariance = gauss._pd_inverse(w)
     covariances = noise_covariance + a @ covariance_i @ a.swapaxes(-1, -2)

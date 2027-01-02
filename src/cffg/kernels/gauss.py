@@ -249,6 +249,36 @@ def _proper_forward(e, l, a, b, w):
     return jnp.where(ok, eta, 0.), jnp.where(ok, precision, 0.)
 
 
+def _signed(precision):
+    """Distinguish a resolved negative likelihood from a rounded PSD site."""
+    diagonal = jnp.diag(precision)
+    scale = jnp.sqrt(jnp.where(diagonal > 0, diagonal, 1.))
+    return (diagonal < 0).any() | ~_psd_ok(precision / scale[:, None] / scale)
+
+
+def _signed_result(e, l, a, b, w, combined, eta, lam):
+    # Singular sites are allowed, singular conditional integrals are not.
+    ok = (_symmetry_ok(l) & _pd_ok(w) & _pd_ok(combined) & _resolved_precision(combined)
+          & jnp.isfinite(e).all() & jnp.isfinite(a).all() & jnp.isfinite(b).all())
+    return jnp.where(ok, eta, jnp.nan), jnp.where(ok, lam / 2 + lam.T / 2, jnp.nan)
+
+
+def conditional_curvature(a, l, w, gain):
+    """Unshifted Schur complement, retaining weak and signed curvature."""
+    residual = jnp.eye(a.shape[0], dtype=w.dtype) - a @ gain
+    curvature = residual.T @ w @ residual + gain.T @ l @ gain
+    return curvature / 2 + curvature.T / 2
+
+
+def _signed_forward(e, l, a, b, w):
+    cross = a.T @ w
+    combined = l + cross @ a
+    gain = _pd_solve(combined, cross)
+    lam = conditional_curvature(a, l, w, gain)
+    return _signed_result(e, l, a, b, w, combined, gain.T @ e + lam @ b, lam)
+
+
+@jax.jit
 def linear_forward(eta_i, lam_i, a, b, w):
     """gaussian_linear → out. Each member resolves its own source support."""
     def partial(e, l, a, b, w):
@@ -259,17 +289,29 @@ def linear_forward(eta_i, lam_i, a, b, w):
         return tuple(jnp.where(ok, jnp.where(result.valid, x, jnp.nan), 0.)
                      for x in (result.eta, result.precision))
 
+    def unresolved(e, l, a, b, w):
+        return jax.lax.cond(_signed(l), _signed_forward, partial, e, l, a, b, w)
+
     def one(e, l, a, b, w):
-        return jax.lax.cond(_resolved_precision(l), _proper_forward, partial, e, l, a, b, w)
+        return jax.lax.cond(_resolved_precision(l), _proper_forward, unresolved, e, l, a, b, w)
 
     return jax.vmap(one)(eta_i, lam_i, a, b, w)
 
 
-@jax.custom_jvp
-def linear_backward(eta_o, lam_o, a, b, w):
-    """gaussian_linear → in; invalid incoming precisions yield vacuous."""
+def _canonical_backward(e, l, a, b, w):
+    gain = _pd_solve(w + l, w).T
+    return a.T @ (gain @ (e - l @ b)), a.T @ gain @ l @ a
 
-    def one(eo, lo, A, bb, W):
+
+def _signed_backward(e, l, a, b, w):
+    return _signed_result(e, l, a, b, w, w + l, *_canonical_backward(e, l, a, b, w))
+
+
+@jax.custom_jvp
+@jax.jit
+def linear_backward(eta_o, lam_o, a, b, w):
+    """gaussian_linear → in. Integrate signed sites on a proper conditional."""
+    def positive(eo, lo, A, bb, W):
         # Factor Λo = BᵀB in unit-scaled coordinates. A singular likelihood
         # contributes ordinary scalar observations on its supported directions.
         channel, target, flat = jax.lax.cond(
@@ -282,6 +324,9 @@ def linear_backward(eta_o, lam_o, a, b, w):
         ok = _valid_affine(eo, lo, A, bb, W)
         return jnp.where(ok, eta, 0.0), jnp.where(ok, lam, 0.0)
 
+    def one(e, l, a, b, w):
+        return jax.lax.cond(_signed(l), _signed_backward, positive, e, l, a, b, w)
+
     return jax.vmap(one)(eta_o, lam_o, a, b, w)
 
 
@@ -289,12 +334,7 @@ def linear_backward(eta_o, lam_o, a, b, w):
 # likelihood). Differentiate the basis-independent Gaussian integral.
 @linear_backward.defjvp
 def _backward_jvp(primals, tangents):
-    def canonical(e, l, a, b, w):
-        gain = _pd_solve(w + l, w).T
-        precision = gain @ l
-        return a.T @ (gain @ e - precision @ b), a.T @ precision @ a
-
-    return linear_backward(*primals), jax.jvp(jax.vmap(canonical), primals, tangents)[1]
+    return linear_backward(*primals), jax.jvp(jax.vmap(_canonical_backward), primals, tangents)[1]
 
 
 def linear_observed_backward(y, mask, a, b, w):
@@ -318,13 +358,13 @@ def equality_messages(eta, lam):
 # --- Node energies F[q_a] ----------------------------------------------------
 
 
+@jax.jit
 def prior_energy(eta_i, lam_i, mean, w):
     """gaussian node: q ∝ N(m,V)·mu_in with (η_q, Λ_q) = (Wm+η_i, W+Λ_i)."""
 
     def one(ei, li, m, W):
         eta_q, lam_q = GAUSSIAN.product((W @ m, W), (ei, li))
-        m_q = _pd_solve(lam_q, eta_q)
-        sig_q = _pd_inverse(lam_q)
+        m_q, sig_q = GAUSSIAN.from_natural((eta_q, lam_q))
         logdet_w = _pd_logdet(W)
         d = m - m_q
         e_logf = 0.5 * logdet_w - 0.5 * W.shape[0] * _LOG2PI - 0.5 * (
@@ -337,6 +377,7 @@ def prior_energy(eta_i, lam_i, mean, w):
     return jax.vmap(one)(eta_i, lam_i, mean, w)
 
 
+@jax.jit
 def linear_energy(eta_o, lam_o, eta_i, lam_i, a, b, w):
     """gaussian_linear (unobserved): joint belief over (out, in)."""
 
@@ -373,6 +414,7 @@ def linear_energy(eta_o, lam_o, eta_i, lam_i, a, b, w):
     )
 
 
+@jax.jit
 def linear_observed_energy(eta_i, lam_i, y, mask, a, b, w):
     """Observed gaussian_linear: q(x) ∝ N(y*; Ax+b, V)·mu_in(x); the energy is
     the node's likelihood contribution to −log p(y*). When the observation is
@@ -384,8 +426,8 @@ def linear_observed_energy(eta_i, lam_i, y, mask, a, b, w):
     def one(ei, li, yy, mk, A, bb, W):
         do, di = A.shape
         lam_q = mk * (A.T @ W @ A) + li
-        m_q = _pd_solve(lam_q, mk * (A.T @ (W @ (yy - bb))) + ei)
-        sig_q = _pd_inverse(lam_q)
+        eta_q = mk * (A.T @ (W @ (yy - bb))) + ei
+        m_q, sig_q = GAUSSIAN.from_natural((eta_q, lam_q))
         r = yy - A @ m_q - bb
         logdet_w = _pd_logdet(W)
         e_logf = 0.5 * logdet_w - 0.5 * do * _LOG2PI - 0.5 * (

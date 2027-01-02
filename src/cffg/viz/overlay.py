@@ -116,7 +116,9 @@ def _synchronous(arena, groups, *, mixed):
             roles = tuple(
                 role for role in FACTOR_TYPES[g.type].edge_roles if role != "selector"
             )
-            yield from _writes(g.members, roles, g.g_scatter, "gauss", gfe=gfe)
+            if gfe and g.preference != "fixed":
+                yield from _writes(g.goal_members, ("in",), g.g_scatter[:, -1], "gauss", gfe=True)
+            yield from _writes(g.members, roles, g.g_scatter[:, :len(roles)], "gauss", gfe=gfe)
             yield from _writes(g.members, ("selector",), g.s_scatter, "disc", gfe=gfe)
     for g in arena.recurrence_groups:
         yield from _writes(g.members, ("out", "in"), g.d_scatter, "disc")

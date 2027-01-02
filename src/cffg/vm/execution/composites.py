@@ -3,7 +3,7 @@
 import jax
 import jax.numpy as jnp
 
-from cffg.kernels import efrules, hybrid_gfe, interior_gfe, rules
+from cffg.kernels import efrules, gaussian_preference, hybrid_gfe, interior_gfe, rules
 from cffg.compiler.compiled import NEG, DirichletGroupPlan, GfePlan, GfeTmPlan, HybridGfePlan
 from cffg.kernels.contracts import (
     DirichletMessages,
@@ -137,6 +137,24 @@ def execute_transition_gfe(
     )
 
 
+def hybrid_inputs(plan, selector, eta, precision, params):
+    """One shape and role contract for the sweep, ledger and bounds."""
+    def row(index):
+        d = plan.dims[index]
+        return eta[:, index, :d], precision[:, index, :d, :d]
+
+    channel = params.channel
+    if plan.type == "gaussian_mixture_linear":
+        sensor = (*row(1), channel.matrix, channel.offset)
+    else:
+        sensor = (channel.mean,)
+    parent = None
+    if plan.preference != "fixed":
+        previous = row(0) if plan.preference == "factorized" else None
+        parent = gaussian_preference.Parent(params.goal_matrix, *row(-1), previous)
+    return selector, *sensor, channel.precision, params.goal_mean, params.goal_precision, parent
+
+
 def execute_hybrid_gfe(
     plan: HybridGfePlan,
     selector: jax.Array,
@@ -144,29 +162,10 @@ def execute_hybrid_gfe(
     precision: jax.Array,
     params: HybridParameters,
 ) -> ExecutionDelta[HybridMessages]:
-    channel = params.channel
+    args = hybrid_inputs(plan, selector, eta, precision, params)
     if plan.type == "gaussian_mixture_linear":
-        di = plan.dims[1]
-        to_selector, out_eta, out_lam, in_eta, in_lam, residual, status = (
-            hybrid_gfe.linear_update(
-                selector,
-                eta[:, 1, :di],
-                precision[:, 1, :di, :di],
-                channel.matrix,
-                channel.offset,
-                channel.precision,
-                params.goal_mean,
-                params.goal_precision,
-            )
-        )
-        gaussian = (GaussianMessage(out_eta, out_lam), GaussianMessage(in_eta, in_lam))
+        to_selector, *messages, residual, status = hybrid_gfe.linear_update(*args)
     else:
-        to_selector, out_eta, out_lam, residual, status = hybrid_gfe.prior_update(
-            selector,
-            channel.mean,
-            channel.precision,
-            params.goal_mean,
-            params.goal_precision,
-        )
-        gaussian = (GaussianMessage(out_eta, out_lam),)
+        to_selector, *messages, residual, status = hybrid_gfe.prior_update(*args)
+    gaussian = tuple(GaussianMessage(e, l) for e, l in zip(messages[::2], messages[1::2], strict=True))
     return ExecutionDelta(HybridMessages(to_selector, gaussian), residual, status)

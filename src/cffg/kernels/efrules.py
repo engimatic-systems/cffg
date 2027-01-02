@@ -322,6 +322,7 @@ def _symmetry_ok(matrix: jnp.ndarray) -> jnp.ndarray:
     return jnp.isfinite(matrix).all(axis=(-2, -1)) & (error <= tolerance)
 
 
+@jax.jit
 def _pd_ok(matrix: jnp.ndarray) -> jnp.ndarray:
     """Scale-invariant strict-PD predicate, batched and JIT-safe."""
     symmetric = 0.5 * (matrix + matrix.swapaxes(-1, -2))
@@ -346,6 +347,7 @@ def _safe_pd(matrix: jnp.ndarray) -> tuple[jnp.ndarray, jnp.ndarray]:
     return proper, jnp.where(proper[..., None, None], symmetric, fallback)
 
 
+@jax.jit
 def _pd_solve(matrix: jnp.ndarray, rhs: jnp.ndarray) -> jnp.ndarray:
     """Unregularized solve on proper matrices; finite placeholder otherwise."""
     _, safe = _safe_pd(matrix)
@@ -370,6 +372,7 @@ def _pd_inverse(matrix: jnp.ndarray) -> jnp.ndarray:
     return _pd_solve(matrix, jnp.broadcast_to(identity, matrix.shape))
 
 
+@jax.jit
 def _pd_logdet(matrix: jnp.ndarray) -> jnp.ndarray:
     """Unregularized log determinant on the safe PD branch."""
     _, safe = _safe_pd(matrix)

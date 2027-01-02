@@ -57,7 +57,11 @@ Hybrid graphs combine `gaussian_mixture(_linear)` moment collapse ([D3](../deriv
 ### Sensing with a rolling window
 
 Put `P_SUBSTITUTION` on the planned mixture output facing a fixed Gaussian
-preference. Give the filter an ordinary likelihood and bind the **applied**
+preference or the output of a `gaussian_linear` preference with a separate
+parent. Use `MEAN_FIELD` on that preference for independent parent feedback.
+The default conditional rule matches parent moments and can send signed sites.
+
+Give the filter an ordinary likelihood and bind the **applied**
 command to its DATA port. A `matrix_cat` can map that command to a hidden
 selector drawn anew on each use.
 

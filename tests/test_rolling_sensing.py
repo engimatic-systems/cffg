@@ -383,3 +383,32 @@ def test_restore_reads_the_active_goal_layout_not_the_initial_ledger(tmp_path, s
             assert fresh_agent.planning_dispatch == decision.solver_dispatch
             fresh_agent.observe(replay.command, {"signal": None})
             agent = fresh_agent
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("factorized", [False, True])
+def test_live_preference_window_restores_only_actual_feedback(tmp_path, factorized):
+    with jax.enable_x64(False):
+        t, a = window(True)
+        del t.blobs["goal/mean"], a["goal/mean"]
+        t.variables["parent"] = VariableSpec("parent", dim=1)
+        factor(t, a, "context", "gaussian", {"out": "parent"}, mean=[0.], cov=[[1.]])
+        factor(t, a, "goal", "gaussian_linear", {"out": "z", "in": "parent"},
+               matrix=[[1.]], offset=[0.], cov=[[1.]])
+        if factorized:
+            t.constraints.append(ConstraintSpec(ConstraintKind.MEAN_FIELD, "goal"))
+        paths = tmp_path / "plan.cffgz", tmp_path / "filter.cffgz"
+        save_bundle(paths[0], t, a)
+        save_bundle(paths[1], *window(False))
+        agent = RollingAgent.from_bundles(*paths, tol=2.e-5)
+        decision = agent.propose()
+        q, _, total, _ = oracle(.5)
+        np.testing.assert_allclose(decision.probabilities, q, atol=2.e-5)
+        assert decision.free_energy == pytest.approx(total + factorized * 17/64, abs=2.e-5)
+        checkpoint = tmp_path / "pending"
+        agent.checkpoint(checkpoint)
+        restored = RollingAgent.from_bundles(*paths, tol=2.e-5)
+        restored.restore(checkpoint)
+        assert restored.propose().free_energy == decision.free_energy
+        posterior = check_filter(restored, 0, [.75])
+        np.testing.assert_allclose(posterior[0], [.75 * 17/21], atol=2.e-5)

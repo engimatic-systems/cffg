@@ -14,8 +14,9 @@ import jax
 import jax.numpy as jnp
 from jax.scipy.special import logsumexp
 
-from cffg.kernels import binary_mixture, gauss, mixg
+from cffg.kernels import binary_mixture, gauss, gaussian_preference, mixg
 from cffg.kernels.ef import NEG
+from cffg.kernels.gaussian_softplus import gaussian_softplus
 from cffg.kernels.rules import (
     GfeSolveResult,
     _gfe_guard_incoming,
@@ -44,6 +45,7 @@ class HybridGfeDiagnostics(NamedTuple):
     probability_error: jax.Array
     residual: jax.Array
     status: jax.Array
+    parent_entropy: jax.Array
 
 
 def _entropy_covariance(covariance: jax.Array) -> jax.Array:
@@ -327,7 +329,7 @@ class _Choice(NamedTuple):
     status: jax.Array
 
 
-def _selector(incoming, means, covariances, emission_h, state_h, costs, goal_mean, goal_precision):
+def _selector(incoming, means, covariances, emission_h, state_h, costs, goal_mean, goal_precision, tilt):
     ch = binary_mixture.channel(incoming, means, covariances)
 
     def shared_face(_):
@@ -335,7 +337,7 @@ def _selector(incoming, means, covariances, emission_h, state_h, costs, goal_mea
         # Predictive entropy is common. Keep conditional noise entropy
         # separate: equal predictive covariances need not mean equal noise.
         midpoint = means[i]/2 + means[j]/2
-        risk_gap = (means[i]-means[j]) @ goal_precision @ (midpoint-goal_mean)
+        risk_gap = (means[i]-means[j]) @ (goal_precision @ (midpoint-goal_mean) - tilt)
         gap = risk_gap + (emission_h[i]-emission_h[j]) - (state_h[i]-state_h[j])
         root = binary_mixture.solve(gap - (incoming[i]-incoming[j]), ch.squared_distance)
         t = root.log_odds
@@ -359,14 +361,42 @@ def _selector(incoming, means, covariances, emission_h, state_h, costs, goal_mea
     return ch.shared, jax.lax.cond(ch.shared, shared_face, collapsed, operand=None)
 
 
+def _excluded(incoming, live, shared, solved, components, mean, inverse, offset, curvature, tilt):
+    """Recompute the held predictive score for a zero-over-zero selector site."""
+    means, covs, noise, state = components
+    ref = jnp.argmax(live)
+    diff = means - means[ref]
+    mid = means / 2 + means[ref] / 2
+    # Difference of Gaussian cross entropies under each predictive component.
+    def gap(center, matrix):
+        return (jnp.einsum("ki,ij,kj->k", diff, matrix, mid - center)
+                + jnp.einsum("ij,kji->k", matrix, covs - covs[ref]) / 2)
+
+    entropy = gap(mean, inverse)
+    if len(incoming) > 2:
+        # Against two live components the predictive log density is one
+        # Gaussian plus a softplus of an affine log ratio, also off support.
+        other = len(incoming) - 1 - jnp.argmax(live[::-1])
+        direction = gauss._pd_solve(covs[ref], means[other] - means[ref])
+        mu = (means - mid[other]) @ direction
+        mu += (incoming[other] - incoming[ref]) + (solved.potential[other] - solved.potential[ref])
+        variance = jnp.einsum("i,kij,j->k", direction, covs, direction)
+        soft = gaussian_softplus(mu, variance).value
+        binary = gap(means[ref], gauss._pd_inverse(covs[ref])) - (soft - soft[ref])
+        entropy = jnp.where(shared & (ref != other), binary, entropy)
+    cost = gap(offset, curvature) - diff @ tilt
+    delta = entropy - cost - (noise - noise[ref]) + (state - state[ref])
+    return jnp.where(live, solved.potential, solved.potential[ref] + delta)
+
+
 def _terms(
     rho,
     component_means,
     component_covariances,
     emission_entropies,
     state_entropies,
-    goal_mean,
-    goal_precision,
+    goal_risk,
+    parent_entropy,
     *,
     include_bounds, shared, choice,
 ):
@@ -381,17 +411,6 @@ def _terms(
     regime_entropy = _discrete_entropy(rho)
     state_entropy = rho @ state_entropies
     emission_entropy = rho @ emission_entropies
-    goal_costs = _goal_costs(
-        component_means,
-        component_covariances,
-        goal_mean,
-        goal_precision,
-    )
-    dimension = goal_mean.shape[-1]
-    goal_constant = 0.5 * (
-        dimension * _LOG2PI - gauss._pd_logdet(goal_precision)
-    )
-    goal_risk = goal_constant + rho @ goal_costs
     mi_regime = jnp.maximum(collapse_entropy - conditional_entropy, 0.0)
     mi_state = rho @ (component_entropies - emission_entropies)
     if include_bounds:
@@ -404,7 +423,7 @@ def _terms(
     info = choice.information
     mi_lower = jnp.where(shared, info.lower, mi_lower)
     mi_upper = jnp.where(shared, info.upper, jnp.minimum(mi_regime, regime_entropy))
-    base = goal_risk - regime_entropy - state_entropy - mi_state
+    base = goal_risk - parent_entropy - regime_entropy - state_entropy - mi_state
     total = base - jnp.where(shared, info.upper, mi_regime)
     return (
         total,
@@ -460,6 +479,15 @@ def _prior_components(mean, noise_precision):
     return mean, covariance, emission_entropies, state_entropies, proper
 
 
+class _Evaluation(NamedTuple):
+    selector: jax.Array
+    eta: jax.Array
+    precision: jax.Array
+    parent: tuple
+    diagnostics: HybridGfeDiagnostics
+    waiting: jax.Array | bool
+
+
 def _evaluate(
     log_incoming,
     component_means,
@@ -469,36 +497,50 @@ def _evaluate(
     goal_mean,
     goal_precision,
     proper,
+    parent,
     *,
     include_bounds=False,
 ):
-    live, components = mixg._active_components(
-        log_incoming, component_means, component_covariances, emission_entropies, state_entropies
-    )
+    original = component_means, component_covariances, emission_entropies, state_entropies
+    live, components = mixg._active_components(log_incoming, *original)
     log_incoming = jnp.where(live, log_incoming, NEG)
     component_means, component_covariances, emission_entropies, state_entropies = components
-    costs = _goal_costs(
-        component_means,
-        component_covariances,
-        goal_mean,
-        goal_precision,
-    )
-    shared, solved = _selector(log_incoming, *components, costs, goal_mean, goal_precision)
+    curvature, tilt = goal_precision, jnp.zeros_like(goal_mean)
+    if parent is not None:
+        site = gaussian_preference.conditional(parent, goal_mean, goal_precision)
+        proper &= site.proper
+        curvature, tilt = site.curvature, site.tilt
+    costs = _goal_costs(component_means, component_covariances, goal_mean, curvature)
+    if parent is not None:
+        costs -= (component_means - goal_mean) @ tilt
+    shared, solved = _selector(log_incoming, *components, costs, goal_mean, curvature, tilt)
     rho = solved.rho
-    selector = jax.nn.log_softmax(solved.potential)
     out_mean, out_covariance = mixg._collapsed_moments(
         rho, component_means, component_covariances
     )
     out_precision = gauss._pd_inverse(out_covariance)
     out_eta = out_precision @ out_mean
+    potential = jax.lax.cond(
+        jnp.all(live), lambda: solved.potential,
+        lambda: _excluded(log_incoming, live, shared, solved, original, out_mean,
+                          out_precision, goal_mean, curvature, tilt),
+    )
+    selector = jax.nn.log_softmax(potential)
+    feedback = ()
+    waiting = False
+    parent_entropy = jnp.zeros((), dtype=rho.dtype)
+    if parent is None:
+        risk = rho @ costs
+    else:
+        feedback, risk, valid = gaussian_preference.feedback(
+            parent, site, goal_mean, goal_precision, out_mean, out_covariance
+        )
+        proper &= valid
+        parent_entropy = _entropy_covariance(site.covariance)
+        waiting = site.waiting
+    risk += (len(goal_mean) * _LOG2PI - gauss._pd_logdet(goal_precision)) / 2
     terms = _terms(
-        rho,
-        component_means,
-        component_covariances,
-        emission_entropies,
-        state_entropies,
-        goal_mean,
-        goal_precision,
+        rho, *components, risk, parent_entropy,
         include_bounds=include_bounds, shared=shared, choice=solved,
     )
     finite = (
@@ -518,173 +560,68 @@ def _evaluate(
         jnp.where(finite, terms[0], jnp.inf),
         *terms[1:],
     )
-    return selector, out_eta, out_precision, terms, rho, residual, status
+    diagnostics = HybridGfeDiagnostics(rho, *terms, residual, status, parent_entropy)
+    return _Evaluation(selector, out_eta, out_precision, feedback, diagnostics, waiting)
 
 
-def linear_update(
-    log_incoming,
-    eta,
-    precision,
-    matrix,
-    offset,
-    noise_precision,
-    goal_mean,
-    goal_precision,
-):
-    """Batched D5 update for ``gaussian_mixture_linear`` composites."""
-
-    def one(le, e, lam, a, b, w, g, gw):
-        vacuous = jnp.all(e == 0) & jnp.all(lam == 0)
-
-        def transient(_):
-            out_dim = b.shape[-1]
-            return (
-                jax.nn.log_softmax(jnp.zeros_like(le)),
-                jnp.zeros((out_dim,), dtype=e.dtype),
-                jnp.zeros((out_dim, out_dim), dtype=lam.dtype),
-                jnp.zeros_like(e),
-                jnp.zeros_like(lam),
-                jnp.asarray(0.0, dtype=e.dtype),
-                jnp.asarray(0),
-            )
-
-        def evaluate(_):
-            components = _linear_components(e, lam, a, b, w)
-            selector, out_e, out_l, _, _, residual, status = _evaluate(
-                le,
-                *components[:-1],
-                g,
-                gw,
-                components[-1],
-                include_bounds=False,
-            )
-            return (
-                selector,
-                out_e,
-                out_l,
-                # The substituted output cavity is exterior and therefore
-                # vacuous; D3's backward collapse is exactly
-                # (eta, Lambda) = 0.
-                jnp.zeros_like(e),
-                jnp.zeros_like(lam),
-                residual,
-                status,
-            )
-
-        return jax.lax.cond(vacuous, transient, evaluate, operand=None)
-
-    return jax.vmap(one)(
-        log_incoming,
-        eta,
-        precision,
-        matrix,
-        offset,
-        noise_precision,
-        goal_mean,
-        goal_precision,
+def _messages(result, *state):
+    selector, out_e, out_l, parent, diagnostics, waiting = result
+    if state:
+        waiting |= (state[0] == 0).all() & (state[1] == 0).all()
+    # The substituted prediction sends no likelihood back into the state.
+    # A transient vacuous cavity may become proper after the next sweep.
+    # Its ledger remains infinite, so it cannot certify convergence.
+    messages = (out_e, out_l, *map(jnp.zeros_like, state), *parent)
+    return (
+        jnp.where(waiting, jax.nn.log_softmax(jnp.zeros_like(selector)), selector),
+        *(jnp.where(waiting, 0., value) for value in messages),
+        jnp.where(waiting, 0., diagnostics.residual),
+        jnp.where(waiting, 0, diagnostics.status),
     )
 
 
-def prior_update(
-    log_incoming,
-    mean,
-    noise_precision,
-    goal_mean,
-    goal_precision,
-):
-    """Batched D5 update for ``gaussian_mixture`` composites."""
-
-    def one(le, m, w, g, gw):
-        components = _prior_components(m, w)
-        selector, out_e, out_l, _, _, residual, status = _evaluate(
-            le, *components[:-1], g, gw, components[-1], include_bounds=False
-        )
-        return selector, out_e, out_l, residual, status
-
-    return jax.vmap(one)(
-        log_incoming, mean, noise_precision, goal_mean, goal_precision
-    )
-
-
-def _linear_diagnostics(
-    log_incoming,
-    eta,
-    precision,
-    matrix,
-    offset,
-    noise_precision,
-    goal_mean,
-    goal_precision,
-    *,
-    include_bounds,
-) -> HybridGfeDiagnostics:
-    """Batched direct ledger terms and entropy bounds for linear composites."""
-
-    def one(le, e, lam, a, b, w, g, gw):
+def _linear(incoming, eta, precision, matrix, offset, noise, goal, weight, parent=None,
+            *, update=False, bounds=False):
+    def one(le, e, lam, a, b, w, g, gw, p):
         components = _linear_components(e, lam, a, b, w)
-        _, _, _, terms, rho, residual, status = _evaluate(
-            le,
-            *components[:-1],
-            g,
-            gw,
-            components[-1],
-            include_bounds=include_bounds,
-        )
-        return HybridGfeDiagnostics(rho, *terms, residual, status)
+        result = _evaluate(le, *components[:-1], g, gw, components[-1], p, include_bounds=bounds)
+        return _messages(result, e, lam) if update else result.diagnostics
 
-    return jax.vmap(one)(
-        log_incoming,
-        eta,
-        precision,
-        matrix,
-        offset,
-        noise_precision,
-        goal_mean,
-        goal_precision,
-    )
+    return jax.vmap(one)(incoming, eta, precision, matrix, offset, noise, goal, weight, parent)
+
+
+def _prior(incoming, mean, noise, goal, weight, parent=None, *, update=False, bounds=False):
+    def one(le, m, w, g, gw, p):
+        components = _prior_components(m, w)
+        result = _evaluate(le, *components[:-1], g, gw, components[-1], p, include_bounds=bounds)
+        return _messages(result) if update else result.diagnostics
+
+    return jax.vmap(one)(incoming, mean, noise, goal, weight, parent)
+
+
+def linear_update(log_incoming, eta, precision, matrix, offset, noise_precision, goal_mean,
+                  goal_precision, parent=None):
+    """Batched D05 messages with a vacuous return to the continuous state."""
+    return _linear(log_incoming, eta, precision, matrix, offset, noise_precision, goal_mean,
+                   goal_precision, parent, update=True)
+
+
+def prior_update(log_incoming, mean, noise_precision, goal_mean, goal_precision, parent=None):
+    """Batched D05 selector, prediction and optional parent messages."""
+    return _prior(log_incoming, mean, noise_precision, goal_mean, goal_precision, parent, update=True)
 
 
 def linear_diagnostics(*args) -> HybridGfeDiagnostics:
-    """D5 terms with an enclosed binary channel or the general entropy sandwich."""
-    return _linear_diagnostics(*args, include_bounds=True)
-
-
-def _prior_diagnostics(
-    log_incoming,
-    mean,
-    noise_precision,
-    goal_mean,
-    goal_precision,
-    *,
-    include_bounds,
-) -> HybridGfeDiagnostics:
-    """Batched direct ledger terms and entropy bounds for mixture priors."""
-
-    def one(le, m, w, g, gw):
-        components = _prior_components(m, w)
-        _, _, _, terms, rho, residual, status = _evaluate(
-            le,
-            *components[:-1],
-            g,
-            gw,
-            components[-1],
-            include_bounds=include_bounds,
-        )
-        return HybridGfeDiagnostics(rho, *terms, residual, status)
-
-    return jax.vmap(one)(
-        log_incoming, mean, noise_precision, goal_mean, goal_precision
-    )
+    return _linear(*args, bounds=True)
 
 
 def prior_diagnostics(*args) -> HybridGfeDiagnostics:
-    """D5 terms with an enclosed binary channel or the general entropy sandwich."""
-    return _prior_diagnostics(*args, include_bounds=True)
+    return _prior(*args, bounds=True)
 
 
 def linear_energy(*args) -> jax.Array:
-    return _linear_diagnostics(*args, include_bounds=False).total
+    return _linear(*args).total
 
 
 def prior_energy(*args) -> jax.Array:
-    return _prior_diagnostics(*args, include_bounds=False).total
+    return _prior(*args).total
