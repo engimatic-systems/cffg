@@ -12,7 +12,7 @@ from cffg.agents.gaussian_agent import _moments
 from cffg.agents import _boundary
 from cffg.kernels.neural_artifacts import array_digest, write_artifact
 from cffg.vm.failure_diagnostics import restore_diagnostic
-from cffg.vm.runtime_types import RunStatus, SolverDispatch
+from cffg.vm.runtime_types import RunStatus, SolverDispatch, fallback
 
 
 _BASE_ARRAYS = {"mean", "cov", "applied", "proposal"}
@@ -52,14 +52,16 @@ def save(agent, path):
             rng=agent._rng.bit_generator.state,
         )
     if agent.planner != "bp":
+        # v7 records the selected algorithm. The restored horizon supplies the objective.
+        selected = decision.planner if decision else None
         meta.update(limits=_limits(agent), planner=agent.planner, max_paths=agent.max_paths,
                     planning_dispatch=asdict(decision.solver_dispatch) if decision and decision.solver_dispatch else None,
-                    sweeps=agent._budget, selected=decision.planner if decision else None)
+                    sweeps=agent._budget, selected="bp" if selected == "gfe" else selected)
     if agent._regime is not None:
         meta.update(approximation=agent.approximation, filter_energy=agent.filter_energy)
         arrays.update(agent._regime.current.arrays())
     if agent._alternatives:
-        dispatch = agent._dispatch()
+        dispatch = fallback(agent.plan, agent._solver, agent._alternatives)
         meta.update(solver_dispatch=asdict(dispatch) if dispatch else None)
     if agent._progress is not None:
         meta["progress"] = agent._progress.state_dict()
@@ -68,6 +70,7 @@ def save(agent, path):
         )
     if agent._clock is not None:
         meta["cursor"] = agent.cursor.checkpoint(agent._clock)
+    if agent._clock is not None or agent._fixed_gfe:
         meta["filter_energy"] = agent.filter_energy
     meta["boundary"] = _boundary.checkpoint(agent)
     meta["digest"] = _digest(meta, arrays)
@@ -151,7 +154,9 @@ def _validate_envelope(agent, meta, arrays):
     if agent._progress is not None:
         fields.update({"progress", "last_progress"})
     if agent._clock is not None:
-        fields.update({"cursor", "filter_energy"})
+        fields.add("cursor")
+    if agent._clock is not None or agent._fixed_gfe:
+        fields.add("filter_energy")
     if agent._regime is not None:
         fields.update({"approximation", "filter_energy"})
         expected.update(agent._regime.current.arrays())
@@ -159,7 +164,7 @@ def _validate_envelope(agent, meta, arrays):
             raise ValueError("incompatible regime projection")
     if version == 6:
         fields.add("solver_dispatch")
-        dispatch = agent._dispatch()
+        dispatch = fallback(agent.plan, agent._solver, agent._alternatives)
         if meta.get("solver_dispatch") != (asdict(dispatch) if dispatch else None):
             raise ValueError("incompatible solver dispatch")
     if version in (4, 7):
@@ -184,11 +189,11 @@ def _validate_envelope(agent, meta, arrays):
     return compact
 
 
-def _pending_dispatch(agent, meta, held):
+def _pending_dispatch(agent, meta, held, plan):
     """Migrate v4 explicitly. v7 retains the actual exact, paired or BP selection."""
     version, selected = meta["version"], meta.get("selected", "bp")
     allowed = ("exact", "paired") if agent.planner == "auto" and not held else (agent.planner,)
-    dispatch = agent._dispatch()
+    dispatch = agent._dispatch(plan)
     if version == 4 and not held:
         dispatch = SolverDispatch(agent.planner, selected, "exact" if selected == "exact" else "variational",
                                   "restored v4 switching-chain decision")
@@ -205,10 +210,14 @@ def _pending_dispatch(agent, meta, held):
             allowed = (*allowed, "bp")
     if selected not in allowed:
         raise ValueError("invalid pending solver for the configured planner")
+    if plan.has_gfe and not held:
+        if selected != "bp":
+            raise ValueError("a substituted prediction requires message passing")
+        selected = "gfe"
     return selected, dispatch
 
 
-def _stage_pending(agent, meta, arrays, *, legacy, cursor):
+def _stage_pending(agent, meta, arrays, *, legacy, cursor, plan):
     preview, energy = meta["preview"], meta["energy"]
     status = RunStatus.CONVERGED.value if legacy and preview is not None else meta.get("status")
     held, failure, feedback = meta.get("held", False), meta.get("failure"), meta.get("feedback")
@@ -254,7 +263,7 @@ def _stage_pending(agent, meta, arrays, *, legacy, cursor):
             raise ValueError("pending command differs from the categorical mode")
     else:
         q = _empty(probability_array, np.float64, "action probabilities")
-    selected, dispatch = _pending_dispatch(agent, meta, held)
+    selected, dispatch = _pending_dispatch(agent, meta, held, plan)
     decision = RollingDecision(meta["tick"], command, energy, status, q, held, failure, selected, agent.approximation,
                                 dispatch)
     return _Pending(preview, decision, feedback, meta.get("execution"))
@@ -286,11 +295,10 @@ def restore(agent, path):
         agent._command(cursor.execution.primitive, "previous primitive"), applied
     ):
         raise ValueError("previous primitive differs from applied command")
-    pending = _stage_pending(agent, meta, arrays, legacy=legacy, cursor=cursor)
     progress, last_progress = agent._progress, None
     if named:
         progress = progress.restored(meta["progress"], cursor=cursor)
-        if progress.ticks != episode or (progress.closed and pending is not None):
+        if progress.ticks != episode or (progress.closed and meta["preview"] is not None):
             raise ValueError("incompatible Gaussian goal progress cadence")
         if meta["last_progress"] is not None:
             last_progress = progress.restored(meta["last_progress"])
@@ -308,9 +316,11 @@ def restore(agent, path):
         resume_learning(learner, cursor)
     region = agent._regime.restored(arrays, moments) if agent._regime is not None else None
     plan = agent._planning_engine(progress) if named else agent.plan
+    pending = _stage_pending(agent, meta, arrays, legacy=legacy, cursor=cursor, plan=plan)
     if agent._regime is not None:
         agent._regime.current = region
     agent.filter_energy = meta.get("filter_energy")
+    agent._last_plan_result = None
     agent._moments, agent._applied, agent._pending = moments, applied, pending
     agent.learnables, agent._rng = learner, rng
     agent.plan, agent._progress, agent._last_progress = plan, progress, last_progress

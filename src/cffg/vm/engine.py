@@ -292,6 +292,19 @@ class Engine:
         """Whether default inference needs a globalized outer solve."""
         return self.has_gfe or self.has_adaptive_gaussian
 
+    def _solver_options(self, solver, damp, alternatives):
+        """Check solver names and explicit fallback consent before using any state."""
+        from cffg.vm.runtime_types import fallback
+
+        validate_damping(damp)
+        if alternatives:
+            return fallback(self, solver, alternatives)
+        if solver not in ("auto", "trust_region", "compiled_trust_region", "picard"):
+            raise ValueError(
+                "outer_solver must be 'auto', 'trust_region', 'compiled_trust_region', or 'picard'"
+            )
+        return None
+
     def _use_trust_region(self, solver, damp):
         if solver == "compiled_trust_region" and (
                 not self.has_gfe or self.has_adaptive_gaussian or self.arena.mu3_groups):
@@ -606,22 +619,19 @@ class Engine:
         the elementwise dtype-scaled mixed absolute/relative certificate
         (also with ``tol=None`` — the schedule proves the fixed point, so no
         sweep budget applies)."""
-        validate_damping(damp)
-        if fallback_solvers:
+        dispatch = self._solver_options(outer_solver, damp, fallback_solvers)
+        if dispatch is not None:
             import warnings
-            from cffg.vm.runtime_types import fallback
 
-            dispatch = fallback(self, outer_solver, fallback_solvers)
-            if dispatch is not None:
-                warnings.warn(
-                    f"{dispatch.requested_mode} switched to {dispatch.effective_mode} "
-                    f"for {dispatch.approximation} because {dispatch.reason}",
-                    RuntimeWarning, stacklevel=2,
-                )
-                result = self.run(state, n_iters, tol=tol, damp=damp, harden_last=harden_last,
-                                  outer_solver=dispatch.effective_mode, schedule=schedule,
-                                  compute_root_gradient=compute_root_gradient, lint=lint)
-                return replace(result, solver_dispatch=dispatch)
+            warnings.warn(
+                f"{dispatch.requested_mode} switched to {dispatch.effective_mode} "
+                f"for {dispatch.approximation} because {dispatch.reason}",
+                RuntimeWarning, stacklevel=2,
+            )
+            result = self.run(state, n_iters, tol=tol, damp=damp, harden_last=harden_last,
+                              outer_solver=dispatch.effective_mode, schedule=schedule,
+                              compute_root_gradient=compute_root_gradient, lint=lint)
+            return replace(result, solver_dispatch=dispatch)
         selected = self._scheduled(schedule)
         if selected is not self:
             return selected.run(
@@ -632,10 +642,6 @@ class Engine:
         state = self._prepared_state(state)
         if n_iters < 0:
             raise ValueError("n_iters must be non-negative")
-        if outer_solver not in ("auto", "trust_region", "compiled_trust_region", "picard"):
-            raise ValueError(
-                "outer_solver must be 'auto', 'trust_region', 'compiled_trust_region', or 'picard'"
-            )
         self._require_mu3_ready(state)
         harden_last = resolve_hardening(n_iters, harden_last, len(self.arena.delta_pairs) > 0)
         if lint and harden_last == 0 and len(self.arena.delta_pairs):

@@ -158,8 +158,8 @@ member writes:
 
 | Window | Continuous control (`GaussianPlanSpec` / `GaussianFilterSpec`) | Categorical switch control (`HybridPlanSpec` / `HybridFilterSpec`) |
 |---|---|---|
-| Planning | Reads ordered posterior mean indices from one Gaussian edge (e.g., control coordinates of an augmented state). | Reads normalized first-selector marginal via MAP tie-breaking or seeded categorical sampling while preserving exact zero support. |
-| Perception | `control_port` binds the actual affine input directly for joint MNIW learning. Fixed linear models can still use an external control matrix. | Binds executed action index to the filter's selector `DATA` port (known executed switch, enabling component-MNIW learning). |
+| Planning | Reads ordered posterior mean indices from one Gaussian edge (e.g., control coordinates of an augmented state). | Reads the normalized command marginal via MAP tie-breaking or seeded categorical sampling while preserving exact zero support. |
+| Perception | `control_port` binds the actual affine input directly for joint MNIW learning. Fixed linear models can still use an external control matrix. | Binds the applied command to `selector_port`. It can select a mode directly or feed the `matrix_cat` that draws a fresh local mode. |
 
 For affine control ports, the planner defines public command order. The filter names
 commands in its local DATA order. The agent matches these names when binding the
@@ -191,7 +191,28 @@ compose additional slot/reduction snapshots outside `RollingAgent`).
 | `exact` | Exact negative log-evidence $-\log Z$ | `max_paths` (default `4096`) |
 | `paired` | Variational free energy of the structured action-clique law | `n_sweeps` |
 | `bp` | Ordinary message-passing Bethe free energy | `n_sweeps` |
-| `gfe` | Categorical generalized free energy | `n_sweeps` |
+| `gfe` | Categorical or hybrid generalized free energy | `n_sweeps` |
+
+For a substituted Gaussian mixture, `Engine.plan` and the rolling planner
+use message passing with the D05 objective. A request for exact or paired
+chain evidence fails before the first proposal. The local entropy bounds
+apply at fixed predictive moments and give no global evidence bound.
+Only `RegimeSpec` carries dependence on a persistent hidden mode. A
+[command-conditioned local mode](../derivations/D05-hybrid-gfe-epistemics.md#d052c-commanded-sensing-through-a-hidden-mode)
+leaves a projected Gaussian after filtering. A timed preference can change
+the objective when it enters or leaves the horizon. Restore derives that
+objective from the saved progress and selected algorithm.
+
+| Damping option | Effective planning path |
+|---|---|
+| Gaussian window, default | `damp=0`. The engine selects its ordinary schedule or globalized GFE solver. |
+| Gaussian window, nonzero | Passed to the planning solve only. GFE requires explicit `outer_solver="picard"`. Exact, paired and adaptive solvers decline damping. |
+| Categorical builder | The historical `damp` option applies to ordinary BP only. GFE uses the engine default. |
+
+`act` reuses `propose`. Neither introduces a per-call override. Nondefault
+planning damping participates in the checkpoint identity. For a single
+message solve `last_plan_result` exposes the actual signed ledger and
+diagnostics via `agent.plan`. Reset and restore clear this transient result.
 
 Selector-chain windows default to `planner="auto"`, sharing live chain extraction with
 `Engine.plan`: $\le 64$ live paths enumerate exactly, whereas wider horizons run `paired`

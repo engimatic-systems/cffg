@@ -75,7 +75,7 @@ def _validate_learning(plan, filt):
 
 
 class _GaussianWindows(RollingAgent):
-    """Carry a proper Gaussian across affine or known-selector hybrid windows.
+    """Carry a proper Gaussian across affine or commanded hybrid windows.
 
     Selector chains re-evaluate their live path count and shared dynamics
     every tick. Exact and paired proposals carry their own score provenance.
@@ -93,7 +93,7 @@ class _GaussianWindows(RollingAgent):
     def __init__(self, plan, filt, *, n_sweeps=100, tol=1e-7, select="map",
                  seed=0, on_failure="raise", initial_command=None, bindings=None, goals=None,
                  monitors=None, planner=None, max_paths=None, allow_budget_fallback=False,
-                 outer_solver="auto", fallback_solvers=()):
+                 outer_solver="auto", fallback_solvers=(), damp=0.):
         if type(n_sweeps) is not int or n_sweeps < 1 or not np.isfinite(tol) or tol <= 0:
             raise ValueError("positive iteration budget and finite positive tolerance required")
         if select not in ("map", "sample"):
@@ -113,6 +113,10 @@ class _GaussianWindows(RollingAgent):
         if select == "sample" and not self._hybrid:
             raise ValueError("sample selection requires a categorical command")
         hidden = any(getattr(spec, "regime", None) is not None for spec in (self._p, self._f))
+        self._solver = outer_solver
+        self._alternatives = tuple(fallback_solvers)
+        self._damp = float(damp)
+        self._last_plan_result = None
         functions = {}
         for bundle in (plan, filt):
             factors = {"gaussian", "gaussian_linear", "gaussian_affine", "equality",
@@ -126,10 +130,15 @@ class _GaussianWindows(RollingAgent):
                     fn = resolve_mean_function(factor.function)
                     functions[fn.impl_id] = fn.version
             if self._hybrid:
-                factors |= {"categorical", "gaussian_mixture_linear"}
+                factors |= {"categorical", "matrix_cat", "gaussian_mixture_linear"}
+                if bundle is plan:
+                    factors.add("gaussian_mixture")
+            allowed = {ConstraintKind.MOMENT_MATCHING: GAUSSIAN_INTERVAL_TYPES | {"gaussian_nonlinear"}}
+            if bundle is plan:
+                # Compilation checks the substituted role, interior state and facing goal.
+                allowed[ConstraintKind.P_SUBSTITUTION] = {"gaussian_mixture", "gaussian_mixture_linear"}
             invalid_constraint = any(
-                c.kind != ConstraintKind.MOMENT_MATCHING
-                or bundle.template.factors[c.target].type not in GAUSSIAN_INTERVAL_TYPES | {"gaussian_nonlinear"}
+                c.kind not in allowed or bundle.template.factors[c.target].type not in allowed[c.kind]
                 for c in bundle.template.constraints
             )
             if bundle.template.plates or invalid_constraint or any(
@@ -155,9 +164,7 @@ class _GaussianWindows(RollingAgent):
                     for group in (goals, monitors))
                     or set(ports) != {self._f.observation_port}):
                 raise ValueError("named bindings are required for goals or additional observations")
-            self.plan = Engine(compile_template(plan.template, arrays=plan.arrays))
-            # Check family, shapes and target ownership at open, before planning.
-            self.learnables.write(self.plan, self.plan.init_state().params)
+            self.plan = self._compile_plan(plan.template, plan.arrays)
         else:
             from cffg.agents._rolling_goals import RollingGoals
 
@@ -179,14 +186,19 @@ class _GaussianWindows(RollingAgent):
             self._progress = self._goal_program.initial
             self._plans = {}
             self.plan = self._planning_engine(self._progress)
-        if planner == "auto" and (not self._hybrid or self.plan.has_interval_sites):
-            planner = "bp"
-        if planner is None:
-            planner = "auto" if self._hybrid and not self.plan.has_interval_sites else "bp"
+        self._requested_planner = planner or ("auto" if self._hybrid else "bp")
+        self._fixed_gfe = any(c.kind is ConstraintKind.P_SUBSTITUTION for c in plan.template.constraints)
+        chain = self._hybrid and not self.plan.has_interval_sites and not self._fixed_gfe
+        if planner in ("exact", "paired") and (
+            self.plan.has_gfe or (self._bindings is not None and self._goal_program.future_gfe)
+        ):
+            raise ValueError("chain evidence is unavailable for a horizon with substitution")
+        if planner is None or planner == "auto":
+            planner = "auto" if chain else "bp"
         if planner not in ("auto", "bp", "paired", "exact"):
             raise ValueError("planner must be 'auto', 'bp', 'paired' or 'exact'")
-        if planner != "bp" and (not self._hybrid or self.plan.has_interval_sites):
-            raise ValueError("hybrid planning requires a selector chain without interval sites")
+        if planner != "bp" and not chain:
+            raise ValueError("hybrid planning requires a selector chain without interval sites or substitution")
         if max_paths is not None and (
             type(max_paths) is not int or max_paths < 1 or planner not in ("auto", "exact")
         ):
@@ -194,8 +206,8 @@ class _GaussianWindows(RollingAgent):
         validate_budget_fallback(planner, allow_budget_fallback)
         self._allow_budget_fallback = allow_budget_fallback
         self._planner, self._max_paths = planner, max_paths
-        self._solver = outer_solver
-        self._alternatives = tuple(fallback_solvers)
+        if self._damp and planner != "bp":
+            raise ValueError("planning damp requires message passing")
         if (outer_solver != "auto" or self._alternatives) and planner != "bp":
             raise ValueError("changing planner objectives is not an outer solver fallback")
         self._dim = len(self._p.coordinates)
@@ -219,6 +231,12 @@ class _GaussianWindows(RollingAgent):
         }
         if self._solver != "auto" or self._alternatives:
             identity.update(outer_solver=self._solver, fallback_solvers=self._alternatives)
+            self._legacy = False
+        if self._fixed_gfe:
+            identity["requested_planner"] = self._requested_planner
+            self._legacy = False
+        if self._damp:
+            identity["damp"] = self._damp
             self._legacy = False
         if functions:
             identity["functions"] = functions
@@ -268,6 +286,7 @@ class _GaussianWindows(RollingAgent):
         elif baseline is not None:
             raise ValueError("a reset baseline requires named bindings")
         self._moments = self._initial
+        self._last_plan_result = None
         if self._regime is not None:
             self._regime.current = self._regime.initial
         self.filter_energy = None
@@ -297,6 +316,19 @@ class _GaussianWindows(RollingAgent):
         return None if self._regime is None else self._regime.approximation
 
     @property
+    def last_plan_result(self):
+        """Latest single message solve for diagnostics. Cleared by reset or restore."""
+        return self._last_plan_result
+
+    @property
+    @_synchronized
+    def planning_dispatch(self):
+        """Any known solver restriction on the upcoming horizon."""
+        if self._pending is not None:
+            return self._pending.decision.solver_dispatch
+        return self._dispatch(self._planning_engine(self._progress) if self._bindings is not None else self.plan)
+
+    @property
     def planner(self):
         return self._planner
 
@@ -318,13 +350,20 @@ class _GaussianWindows(RollingAgent):
         dtype = np.int64 if self._hybrid else self._dtype
         return np.empty(0, dtype) if value is None else np.asarray(value, dtype=dtype)
 
+    def _compile_plan(self, template, arrays):
+        engine = Engine(compile_template(template, arrays=arrays))
+        self.learnables.write(engine, engine.init_state().params)
+        if engine.has_gfe or self._damp:
+            dispatch = engine._solver_options(self._solver, self._damp, self._alternatives)
+            mode = dispatch.effective_mode if dispatch else self._solver
+            engine._use_trust_region(mode, self._damp)
+        return engine
+
     def _planning_engine(self, progress):
         layout = self._goal_program.layout(progress)
         if layout not in self._plans:
             template, arrays = self._goal_program.lower(progress, layout)
-            plan = Engine(compile_template(template, arrays=arrays))
-            self.learnables.write(plan, plan.init_state().params)
-            self._plans[layout] = plan
+            self._plans[layout] = self._compile_plan(template, arrays)
         return self._plans[layout]
 
     def _prepared(self, engine, spec, data, updates):
@@ -343,11 +382,17 @@ class _GaussianWindows(RollingAgent):
             params = with_log_priors(engine, params, {spec.regime.prior: self._regime.plan_logs()})
         return engine.bind_data(_replace(state, params=params), data)
 
-    def _dispatch(self):
+    def _dispatch(self, plan=None):
+        plan = self.plan if plan is None else plan
         if self._alternatives:
-            return fallback(self.plan, self._solver, self._alternatives)
+            dispatch = fallback(plan, self._solver, self._alternatives)
+            if dispatch is not None:
+                return dispatch
+        if plan.has_gfe:
+            return SolverDispatch(self._requested_planner, "bp", plan.objective_contract["stationarity"],
+                                  "substituted prediction has local entropy bounds only")
         if self._regime is not None and self._regime.switched:
-            method = "Gaussian interval EP" if self.plan.has_interval_sites else "conditional BP"
+            method = "Gaussian interval EP" if plan.has_interval_sites else "conditional BP"
             return SolverDispatch("bp", "bp", method, "score live regimes before mixing command means")
         return None
 
@@ -357,8 +402,11 @@ class _GaussianWindows(RollingAgent):
             params = _condition_transition(engine, state.params, spec.regime.transition, conditional)
             state = _replace(state, params=params)
         options = {}
-        if spec is self._p and (self._solver != "auto" or self._alternatives):
-            options.update(outer_solver=self._solver, fallback_solvers=self._alternatives)
+        if spec is self._p:
+            if self._damp:
+                options["damp"] = self._damp
+            if self._solver != "auto" or self._alternatives:
+                options.update(outer_solver=self._solver, fallback_solvers=self._alternatives)
         result = engine.run(state, self._budget, tol=self._tol, **options)
         result.require_converged()
         return result
@@ -386,23 +434,35 @@ class _GaussianWindows(RollingAgent):
             raise failure(RunStatus.UNSUPPORTED, "unsupported_chain", self.planner) from exc
         if plan.mode == "bp":
             plan.result.require_converged()
+            self._last_plan_result = plan.result
         sweeps = getattr(plan.result, "sweeps", 0)
         if not np.isfinite(plan.free_energy):
             raise failure(RunStatus.DIVERGED, "nonfinite_objective", plan.mode, sweeps)
         if plan.mode == "paired" and plan.status != RunStatus.CONVERGED:
             raise failure(RunStatus.BUDGET_EXHAUSTED, "iteration_budget", plan.mode, sweeps)
-        q = np.asarray(plan.action_marginals.get(self._p.action, ()), dtype=np.float64)
-        mass = q.sum()
-        # The host planner returns normalized double-precision probabilities.
-        if (q.shape != (self._nu,) or not np.all(np.isfinite(q) & (q >= 0))
-                or abs(mass - 1.) > 32 * self._nu * np.finfo(q.dtype).eps):
-            raise failure(RunStatus.DIVERGED, "invalid_action_readout", plan.mode, sweeps)
-        q = q / mass
-        command = int(np.argmax(q) if self._select == "map" else self._rng.choice(self._nu, p=q))
+        values = plan.action_marginals.get(self._p.action, ())
+        try:
+            command, q = self._categorical_action(values)
+        except ValueError as exc:
+            raise failure(RunStatus.DIVERGED, "invalid_action_readout", plan.mode, sweeps) from exc
         return RollingDecision(self.tick, command, float(plan.free_energy),
-                                probabilities=q, planner=plan.mode, solver_dispatch=plan.solver_dispatch)
+                                probabilities=q, planner="gfe" if plan.objective == "gfe" else plan.mode,
+                                solver_dispatch=plan.solver_dispatch)
+
+    def _categorical_action(self, values):
+        values = np.asarray(values)
+        q = values.astype(np.float64)
+        mass = q.sum()
+        # Check normalization at the precision of the supplied marginal.
+        tolerance = 32 * self._nu * np.finfo(np.result_type(values.dtype, np.float32)).eps
+        if (q.shape != (self._nu,) or not np.all(np.isfinite(q) & (q >= 0))
+                or not mass > 0 or abs(mass - 1.) > tolerance):
+            raise ValueError("invalid categorical action probabilities")
+        q = q / mass
+        return int(np.argmax(q) if self._select == "map" else self._rng.choice(self._nu, p=q)), q
 
     def _new_decision(self, data):
+        self._last_plan_result = None
         if self.planner != "bp":
             return self._chain_decision(data)
         if self._regime is not None and self._regime.switched:
@@ -411,19 +471,20 @@ class _GaussianWindows(RollingAgent):
 
     def _message_decision(self, data, updates):
         result = self._run(self.plan, self._p, data, updates)
+        if not updates:
+            self._last_plan_result = result
         energy = result.free_energies[-1] if result.free_energies else np.nan
         if not np.isfinite(energy):
             diagnostic = FailureDiagnostic("nonfinite_objective", None, "ledger", result.iterations)
             raise InferenceError(replace(result, status=RunStatus.DIVERGED, failure=diagnostic))
         q = None
         if self._hybrid:
-            q = np.asarray(self.plan.marginals(result.state, [self._p.action])[self._p.action],
-                           dtype=np.float64)
-            mass = q.sum()
-            valid = q.shape == (self._nu,) and np.all(np.isfinite(q) & (q >= 0)) and np.isfinite(mass) and mass > 0
-            if valid:
-                q = q / mass
-                command = int(np.argmax(q) if self._select == "map" else self._rng.choice(self._nu, p=q))
+            try:
+                marginals = self.plan.marginals(result.state, [self._p.action])
+                command, q = self._categorical_action(marginals[self._p.action])
+                valid = True
+            except ValueError:
+                valid = False
         else:
             if self.plan.has_interval_sites:
                 command = self.plan.interval_command(result, self._p.action, self._p.indices)
@@ -435,7 +496,8 @@ class _GaussianWindows(RollingAgent):
             diagnostic = FailureDiagnostic("invalid_action_readout", None, "readout", result.iterations)
             raise InferenceError(replace(result, status=RunStatus.DIVERGED, failure=diagnostic))
         return RollingDecision(self.tick, command, float(energy), probabilities=q,
-                                solver_dispatch=result.solver_dispatch)
+                                planner="gfe" if self.plan.has_gfe else "bp",
+                                solver_dispatch=result.solver_dispatch or self._dispatch())
 
     def _preview(self, preview):
         if not isinstance(preview, Mapping) or set(preview) != set(self._p.preview_ports):
@@ -448,13 +510,13 @@ class _GaussianWindows(RollingAgent):
         return key, data
 
     def _choose(self, key, data):
+        if self._bindings is not None:
+            self.plan = self._planning_engine(self._progress)
         if not self.decision_due:
             return _Pending(key, RollingDecision(
                 self.tick, _copy(self._applied), None, held=True, planner=self.planner,
                 approximation=self.approximation, solver_dispatch=self._dispatch(),
             ))
-        if self._bindings is not None:
-            self.plan = self._planning_engine(self._progress)
         try:
             decision = self._new_decision(data)
         except InferenceError as error:
@@ -467,7 +529,7 @@ class _GaussianWindows(RollingAgent):
             )
             decision = RollingDecision(
                 self.tick, command, None, result.status, held=True, failure=diagnostic,
-                planner=self.planner, solver_dispatch=result.solver_dispatch,
+                planner=self.planner, solver_dispatch=result.solver_dispatch or self._dispatch(),
             )
         return _Pending(key, replace(decision, approximation=self.approximation))
 
