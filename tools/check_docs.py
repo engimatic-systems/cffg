@@ -459,7 +459,7 @@ def check_svg_assets(repo: Path = REPO) -> list[str]:
 COMPOSABILITY_CELL_MAX_WORDS = 12
 LIMITATIONS_CELL_MAX_WORDS = 25
 CAPABILITIES_STATUS_MAX_WORDS = 18
-COMPOSABILITY_GLYPHS = ("✅", "≈", "🚧", "❌", "❓")
+COMPOSABILITY_GLYPHS = ("✅", "🌀", "🚧", "❌", "🔮")
 WHY_TEMPLATE_START_DATE = "2027-01-01"
 WHY_REQUIRED_LABELS = (
     "User story",
@@ -568,10 +568,10 @@ def check_composability_and_cell_budgets(repo: Path = REPO) -> list[str]:
                             f"docs/LIMITATIONS.md §1 {row_label} col {col_idx}: "
                             f"{count} visible words exceeds cap ({COMPOSABILITY_CELL_MAX_WORDS})"
                         )
-                    if col_idx > 1 and "≈" in cell and not re.search(r"\]\([^)\s]+\)", cell):
+                    if col_idx > 1 and "🌀" in cell and not re.search(r"\]\([^)\s]+\)", cell):
                         errors.append(
                             f"docs/LIMITATIONS.md §1 {row_label} col {col_idx}: "
-                            "approximate cell ('≈') must link to a non-empty derivation or limitation"
+                            "approximate cell ('🌀') must link to a non-empty derivation or limitation"
                         )
 
         prac_sec = _section_body(lim_text, "## 3. Practical Limitations and Workarounds")

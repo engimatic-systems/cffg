@@ -298,11 +298,11 @@ def test_composability_matrix_and_table_cell_word_budgets(tmp_path):
     long_25 = " ".join(f"word{i}" for i in range(25))
     long_19 = " ".join(f"word{i}" for i in range(19))
     long_13 = " ".join(f"m{i}" for i in range(13))
-    # Outer-pipe-free rows, escaped pipes, bare URLs, empty-target ≈ link, >12 words in col 1 & col 3.
+    # Outer-pipe-free rows, escaped pipes, bare URLs, empty-target 🌀 link, >12 words in col 1 & col 3.
     (docs_dir / "LIMITATIONS.md").write_text(
-        "# Limitations\n\n## 1. Composability Matrix\n\nLegend: ✅ ≈ 🚧 ❌\n\n"
+        "# Limitations\n\n## 1. Composability Matrix\n\nLegend: ✅ 🌀 🚧 ❌\n\n"
         "Family | AxisA | AxisB\n---|---|---\n"
-        f"{long_13} | ≈ [empty]() | {long_13}\n\n"
+        f"{long_13} | 🌀 [empty]() | {long_13}\n\n"
         "## 3. Practical Limitations and Workarounds\n\n"
         "ID | Try | Happens | Workaround\n---|---|---|---\n"
         rf"**L0** | a \| b | {long_25} https://example.com/bare/url/ignored | {ok_24} [link](https://example.com/a/b)" + "\n"
@@ -314,7 +314,7 @@ def test_composability_matrix_and_table_cell_word_budgets(tmp_path):
         f"**Test** | ✅ {long_19} | ✅ | ✅ | ✅ | ✅ | ✅ | {long_25} word25\n"
     )
     errors = check_docs.check_composability_and_cell_budgets(tmp_path)
-    assert any("Legend missing glyph" in e and "❓" in e for e in errors)
+    assert any("Legend missing glyph" in e and "🔮" in e for e in errors)
     assert any("No transitive" in e for e in errors)
     assert any("approximate cell" in e for e in errors)
     assert any("LIMITATIONS.md §1" in e and "col 1" in e and "13 visible words" in e for e in errors)
@@ -326,7 +326,7 @@ def test_composability_matrix_and_table_cell_word_budgets(tmp_path):
     # Wholly fenced Legend, missing CAPABILITIES §1, and empty §3 table must fail loudly.
     (docs_dir / "LIMITATIONS.md").write_text(
         "# Limitations\n\n## 1. Composability Matrix\n\n"
-        "```\nLegend: ✅ ≈ 🚧 ❌ ❓\nNo transitive claims.\n```\n\n"
+        "```\nLegend: ✅ 🌀 🚧 ❌ 🔮\nNo transitive claims.\n```\n\n"
         "| F | A |\n|---|---|\n| X | ✅ |\n\n"
         "## 3. Practical Limitations and Workarounds\n\n| ID | Try |\n|---|---|\n"
     )
