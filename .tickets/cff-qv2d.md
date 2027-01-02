@@ -1,6 +1,6 @@
 ---
 id: cff-qv2d
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2027-01-02T07:11:29Z
@@ -30,3 +30,11 @@ tags: [wave25, switching, hybrid, compile-gate]
 - **Pre-code design check:** Record in `tk` the exact scan-batched $2d$ pair-Gaussian state layout inside existing `vm/` / `kernels/` modules and confirm zero new parallel runtime is introduced.
 - **Architecture change-path row:** `Derived component coordinate` and `Runtime numerical or status invariant` (`docs/architecture/README.md`). Check host vs. JIT parity, flooding vs. scheduled (`lax.scan` chain), single `Engine` vs. `Colony` `vmap`, and checkpoints (`N/A` kernel gate).
 - Keep all benchmark/toy dynamics strictly in `tests/`; record measured compile timings in the `tk` handoff.
+
+## Notes
+
+**2027-01-02T11:00:14Z**
+
+Pre-code design check on reviewed #423 d540aa2a. North Star compositional inference with explicit failure. Derived component coordinate + Runtime numerical or status invariant. Keep Phase 0 as a pure JAX transition/port kernel consumed by vm/separator, no new IR or scheduler, no changes to ordinary Engine.run dispatch, exact condition_discrete or agent lifecycles. H+1 sites [K] natural log coefficients, [K,d] information, [K,d,d] precisions, H source-first [K,K,2d] joint [x,y] and [K,K,2d,2d] covariance, destination-indexed affine channels, [H,K,K-1] auxiliaries. Initialize supports and causal messages by scan. Batch local projected tilts and use shared residual-backtracked EC iteration. Carry first-active common gauge and structural log support. Distinct JJ-bound and temporal projection diagnostics. No global covariance or time unrolling.
+Read-only side research, high confidence — D12 §§1–4 and tests/oracles/hybrid_separator.py require between-pair covariance, full-tilt quotients, proper active combinations even with signed cavities, FE and moment consistency, plus exposed squared-logit stationarity. kernels/structured_recurrence._pg_mean takes the square root of xi. Its shared-drive D9 table cannot represent these messages. kernels/mixture_evidence.joint_blocks uses [y,x]. agents/regime_filter.py stores destination first, so retain source-first inside and leave axis conversion to future integration. Keep finite tails through conditional normalization, including for learning. Check against independent enumerations and fixed-JJ EC oracle.
+Exercise eager vs JIT, single vs vmap (Colony primitive), compact active vs padded inputs, support holes, signed/vacuous and improper tilts, both precisions, H=80 d=8 scale, falsifiable budgets, step rejection, stable FE, adapters. Schedule-independent kernel, no checkpoint change. Cold host CPU gate uses the whole scan solve in fresh cache-disabled processes at H=8,32 plus stress, counts lowered operations, absolute stop before A/B on >=10s/shape. No performance claim for generic Engine or a compiled policy.
