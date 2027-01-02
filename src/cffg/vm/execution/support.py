@@ -7,6 +7,7 @@ import numpy as np
 from cffg.compiler.compiled import ConstraintPlan, GroupPlan
 from cffg.kernels.ef import log_support
 from cffg.kernels.interior_gfe import compatible
+from cffg.kernels.predictive_discrete import possible
 from cffg.vm.execution.parameters import ConstraintParameters
 from cffg.vm.matching import has_injection
 from cffg.kernels.runtime import discrete_potential
@@ -49,6 +50,23 @@ def discrete_zero_support(
 
 def gfe_zero_support(arena, plan, messages, params, *, xp=jnp, model_only=False):
     """Distinguish a disjoint joint from failure of the substituted expectation."""
+    if plan.channel_keys:
+        inputs = [log_support(messages[arena.message_indices(plan.gather_z[:, i], k)])
+                  for i, k in enumerate(plan.cards[1:])]
+        channel = {key: xp.asarray(params[f"{plan.name}:{key}"]) for key in plan.channel_keys}
+        if plan.goal_learned:
+            allowed = xp.ones((len(inputs[0]), plan.cards[0], 1), dtype=bool)
+        else:
+            allowed = log_support(xp.asarray(params[plan.name + ":c"]))
+            if plan.parent_card:
+                e = messages[arena.message_indices(plan.gather_w, plan.parent_card)]
+                allowed = allowed & log_support(e)[:, None, :]
+            else:
+                allowed = allowed[..., None]
+        live = possible(inputs, channel, allowed, xp=xp, model_only=model_only)
+        if getattr(plan, "reserved", False):
+            live |= plan.members < 0
+        return ~xp.all(live)
     if not plan.parent_card:
         if plan.goal_learned or not plan.learned or plan.mu3:
             return False

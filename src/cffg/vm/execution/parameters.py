@@ -48,7 +48,7 @@ class GfeParameters(NamedTuple):
     fields describe static plan variants, not missing runtime observations.
     """
 
-    channel: jax.Array | None
+    channel: jax.Array | dict[str, jax.Array] | None
     mean: jax.Array | None
     column_entropy: jax.Array | None
     log_goal: jax.Array | None
@@ -106,8 +106,12 @@ def transition_parameters(plan: GfeTmPlan, values: Parameters) -> jax.Array:
 
 
 def gfe_parameters(plan: GfePlan, values: Parameters) -> GfeParameters:
+    if plan.channel_keys:
+        channel = {key: values[f"{plan.name}:{key}"] for key in plan.channel_keys}
+    else:
+        channel = None if plan.mu3 else values[plan.name + (":counts" if plan.learned else ":A")]
     return GfeParameters(
-        None if plan.mu3 else values[plan.name + (":counts" if plan.learned else ":A")],
+        channel,
         values[plan.name + ":Abar"] if plan.mu3 else None,
         values[plan.name + ":hbar"] if plan.mu3 else None,
         None if plan.goal_learned else values[plan.name + ":c"],

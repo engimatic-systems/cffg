@@ -107,10 +107,6 @@ def lower_gfe(
 ]:
     t = claims.topology
     slot_of, opposite = t.slot_of, t.opposite
-    gfe_buckets = {
-        (*claim.cards, claim.learned, claim.mu3, claim.goal_learned, claim.parent_card): claim.pairs
-        for claim in claims.gfe
-    }
     gfe_goal_dirichlet = {
         claim.layout.likelihood: (claim.prior, claim.variable)
         for claim in claims.parameters
@@ -121,15 +117,27 @@ def lower_gfe(
     # Params keys owned by a GFE composite: write targets for a learnable, but
     # never stat sources (the composite owns its own update path).
     mu3_groups: list[Mu3Plan] = []
-    for (ko, ki, learned, mu3, goal_learned, parent_card), pairs in sorted(gfe_buckets.items()):
+    for claim in claims.gfe:
+        learned, mu3, goal_learned = claim.learned, claim.mu3, claim.goal_learned
+        pairs, parent_card = claim.pairs, claim.parent_card
+        cards = claim.cards
+        ko, ki = cards[:2]
+        channel = claims.registry.bindings[claim.channel] if claim.channel else None
         gname = (
             f"gfe{'L' if learned else ''}{'M' if mu3 else ''}"
-            f"{'C' if goal_learned else ''}:{ko}x{ki}"
+            f"{'C' if goal_learned else ''}{claim.channel}:{'x'.join(map(str, cards))}"
         )
         if parent_card:
             gname += f"_parent{parent_card}"
         obs_names = tuple(o for o, _ in pairs)
-        param_blobs = tuple(t.factors[o].param_blobs["matrix"] for o, _ in pairs)
+        param_blobs = () if channel else tuple(t.factors[o].param_blobs["matrix"] for o, _ in pairs)
+
+        def state_slots(mapping):
+            if channel:
+                return np.array([[mapping[o, f"x{i}"] for i in range(len(cards)-1)]
+                                 for o in obs_names], dtype=np.int64)
+            return np.array([mapping[o, "in"] for o in obs_names], dtype=np.int64)
+
         goal_param_edges = (
             tuple(t.factors[g].param_edges["statistic"] for _, g in pairs)
             if goal_learned
@@ -154,14 +162,11 @@ def lower_gfe(
         gfe_groups.append(
             GfePlan(
                 name=gname,
-                cards=(ko, ki),
+                cards=cards,
+                channel_keys=tuple(channel.param_keys) if channel else (),
                 members=obs_names,
-                gather_z=np.array(
-                    [opposite[(o, "in")] for o, _ in pairs], dtype=np.int64
-                ),
-                scatter_z=np.array(
-                    [slot_of[(o, "in")] for o, _ in pairs], dtype=np.int64
-                ),
+                gather_z=state_slots(opposite),
+                scatter_z=state_slots(slot_of),
                 scatter_x=np.array(
                     [slot_of[(o, "out")] for o, _ in pairs], dtype=np.int64
                 ),
@@ -196,6 +201,15 @@ def lower_gfe(
             )
         )
         a_key = f"{gname}:counts" if learned else f"{gname}:A"
+        inputs = {
+            role: ParameterRuntime(f"{gname}:{spec.key}", spec.transform, spec.probability_axis)
+            for role, spec in channel.binding.parameters.items()
+        } if channel else {
+            "matrix": ParameterRuntime(
+                a_key, "identity" if learned else "probability_to_log",
+                learning_form="counts" if learned else "expected",
+            )
+        }
         c_key = f"{gname}:c_alpha0" if goal_learned else f"{gname}:c"
         goals[gname] = tuple(goal for _, goal in pairs)
         sources = tuple(name for pair in pairs for name in pair) + goal_priors
@@ -205,19 +219,13 @@ def lower_gfe(
                 gname,
                 ArrayRecipe.GFE,
                 sources,
-                (a_key, c_key),
+                (*(item.key for item in inputs.values()), c_key),
+                auxiliary_kernels={"channel": channel} if channel else None,
                 addresses=tuple(
                     intent
                     for pair in zip(
                         member_requirements(
-                            tuple(obs for obs, _ in pairs),
-                            {
-                                "matrix": ParameterRuntime(
-                                    a_key,
-                                    "identity" if learned else "probability_to_log",
-                                    learning_form="counts" if learned else "expected",
-                                )
-                            },
+                            obs_names, inputs,
                             writable=False,
                             statistic_source=False,
                         ),

@@ -131,16 +131,17 @@ def _mode(rule):
     return DiscreteMode(message, energy)
 
 
-def _noisy_supported(incoming, params, cards):
-    import jax.numpy as jnp
+def _noisy_supported(incoming, params, cards, *, xp=None):
+    if xp is None:
+        import jax.numpy as xp
 
     from cffg.kernels.ef import NEG
     live = params["leak"] != NEG
     for support, table in zip(incoming[1:], _split(params["causes"], cards), strict=True):
-        trigger = jnp.any((table != NEG) & support[:, None, :], axis=-1)
+        trigger = xp.any((table != NEG) & support[:, None, :], axis=-1)
         # At level k, at least one of the two sources takes exactly k.
-        live = ((live & (jnp.cumsum(trigger, axis=1) > 0))
-                | (trigger & (jnp.cumsum(live, axis=1) > 0)))
+        live = ((live & (xp.cumsum(trigger, axis=1) > 0))
+                | (trigger & (xp.cumsum(live, axis=1) > 0)))
     return (live & incoming[0]).any(axis=-1)
 
 

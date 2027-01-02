@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from cffg.kernels.packing import CompileError, _expect, _log_of, _stochastic
+from cffg.kernels.packing import CompileError, _expect, _log_of, _stochastic, packed_parameters
 from cffg.core.ir import Template
 from cffg.compiler.registered.packing import pack_gaussian_parameters
 
@@ -66,24 +66,34 @@ def pack_dirichlet(draft, concentrations):
     }
 
 
-def pack_gfe(draft, goals, goal_priors, resolved):
+def pack_gfe(draft, goals, goal_priors, resolved, template):
     group = draft.plan
-    ko, ki = group.cards
+    ko, ki = group.cards[:2]
     sources = {
         (source.factor, source.role): resolved[source.blob]
         for source in draft.arrays.inputs
     }
-    la, lc = [], []
-    for obs_name, goal_name in zip(group.members, goals, strict=True):
-        a = sources[obs_name, "matrix"]
-        _expect(obs_name, a, (ko, ki))
-        if group.learned:
-            if not np.all(a > 0):
-                raise CompileError(f"factor {obs_name!r}: Dirichlet counts must be > 0")
-            la.append(a)
-        else:
-            _stochastic(obs_name, a, role="matrix")
-            la.append(_log_of(a))
+    if group.channel_keys:
+        channel = draft.arrays.auxiliary_kernels["channel"]
+        try:
+            packed = packed_parameters(channel, template, group.members, resolved)
+        except (ValueError, TypeError, KeyError, AttributeError) as error:
+            raise CompileError(f"kernel {channel.impl_id!r}: {error}") from error
+    else:
+        la = []
+        for obs_name in group.members:
+            a = sources[obs_name, "matrix"]
+            _expect(obs_name, a, (ko, ki))
+            if group.learned:
+                if not np.all(a > 0):
+                    raise CompileError(f"factor {obs_name!r}: Dirichlet counts must be > 0")
+                la.append(a)
+            else:
+                _stochastic(obs_name, a, role="matrix")
+                la.append(_log_of(a))
+        packed = {"counts" if group.learned else "A": np.stack(la)}
+    lc = []
+    for goal_name in goals:
         if group.goal_learned:
             c_alpha0 = goal_priors[goal_name]
             _expect(goal_name, c_alpha0, (ko,))
@@ -98,8 +108,8 @@ def pack_gfe(draft, goals, goal_priors, resolved):
             _expect(goal_name, c, (ko,))
             _stochastic(goal_name, c[:, None], role="statistic")
             lc.append(_log_of(c))
-    a_key, c_key = (destination.name for destination in draft.arrays.destinations)
-    return {a_key: np.stack(la), c_key: np.stack(lc)}
+    packed["c_alpha0" if group.goal_learned else "c"] = np.stack(lc)
+    return declared_parameters(draft.arrays, packed)
 
 
 def pack_transition_gfe(draft, resolved, template):

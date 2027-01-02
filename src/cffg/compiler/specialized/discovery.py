@@ -31,6 +31,9 @@ from .contracts import (
 )
 
 
+_COMPACT = ("noisy_max", "additive_logit")
+
+
 def _admission(t, constraints, registry):
     problems = []
     topology = t
@@ -102,7 +105,7 @@ def _admission(t, constraints, registry):
                 mean_field=f.name in mean_field and not parent_coordinate,
                 psub=f.name in psub,
                 delegated_psub=f.name in psub
-                and f.type in {"categorical", "matrix_cat", "transition_mixture"},
+                and f.type in {"categorical", "matrix_cat", "transition_mixture", *_COMPACT},
             )
         )
         if FACTOR_TYPES[f.type].family == "hybrid" and f.name in mean_field:
@@ -187,7 +190,7 @@ def _parameter_claims(t, layouts, psub, trees):
     gfe_goal_names: set[str] = set()
     for obs_name in psub:
         obs = t.factors[obs_name]
-        if obs.type != "matrix_cat" or "out" not in obs.edges:
+        if obs.type not in ("matrix_cat", *_COMPACT) or "out" not in obs.edges:
             continue
         facing = [
             factor_name
@@ -335,9 +338,13 @@ def _composites(t, psub, parameters, mean_field):
             consumed.update((fname, goal.name))
             gfe_x_edges.add(x_var)
             continue
-        if f.type != "matrix_cat" or detail.get("substituted_role") != "out":
+        compact = f.type in _COMPACT
+        if compact and (fname in mean_field or detail.get("parameter_uncertainty") not in (None, "fixed")):
+            problems.append(f"p_substitution on {fname!r}: requires fixed channel weights without mean_field")
+            continue
+        if (not compact and f.type != "matrix_cat") or detail.get("substituted_role") != "out":
             problems.append(
-                f"p_substitution on {fname!r}: supported on matrix_cat, "
+                f"p_substitution on {fname!r}: supported on matrix_cat, noisy_max, additive_logit, "
                 "transition_mixture, gaussian_mixture, and "
                 "gaussian_mixture_linear nodes with substituted_role 'out' only"
             )
@@ -358,7 +365,7 @@ def _composites(t, psub, parameters, mean_field):
         parent_card = 0
         if goal is not None and goal.type == "matrix_cat" and goal.edges["out"] == x_var:
             if (goal.name not in mean_field or goal.name in psub or f.param_edges or goal.param_edges
-                    or goal.edges["in"] == f.edges["in"]
+                    or goal.edges["in"] in f.edges.values()
                     or detail.get("parameter_uncertainty") == "dirichlet"):
                 problems.append(
                     f"p_substitution on {fname!r}: conditional preference requires fixed matrices, "
@@ -392,7 +399,8 @@ def _composites(t, psub, parameters, mean_field):
                 "face one proper Dirichlet prior"
             )
             continue
-        ko, ki = (t.variables[f.edges[r]].cardinality for r in ("out", "in"))
+        roles = FACTOR_TYPES[f.type].resolved_roles(f.edges)
+        cards = tuple(t.variables[f.edges[r]].cardinality for r in roles)
         learned = detail.get("parameter_uncertainty") == "dirichlet"
         parameter_message = detail.get("parameter_message")
         if parameter_message not in (None, "mu3_is_v1"):
@@ -411,15 +419,15 @@ def _composites(t, psub, parameters, mean_field):
         if goal_learned and mu3:
             problems.append(f"p_substitution on {fname!r}: functional mu3 requires a fixed goal")
             continue
-        gfe_buckets.setdefault((ko, ki, learned, mu3, goal_learned, parent_card), []).append(
+        gfe_buckets.setdefault((cards, learned, mu3, goal_learned, parent_card, f.type if compact else ""), []).append(
             (fname, goal.name)
         )
         consumed.update((fname, goal.name))
         gfe_x_edges.add(x_var)
 
     gfe = tuple(
-        GfeClaim((ko, ki), learned, mu3, goal_learned, tuple(pairs), parent_card)
-        for (ko, ki, learned, mu3, goal_learned, parent_card), pairs in sorted(gfe_buckets.items())
+        GfeClaim(cards, learned, mu3, goal_learned, tuple(pairs), parent_card, channel)
+        for (cards, learned, mu3, goal_learned, parent_card, channel), pairs in sorted(gfe_buckets.items())
     )
     transition = tuple(
         TransitionGfeClaim(cards, learned, tuple(members))
@@ -522,6 +530,9 @@ def specialized_initializer_shape(t, factor, role, layouts, *, composite=False):
         declared = {"statistic": (cards["out"],)}
     elif composite and factor.type == "matrix_cat":
         declared = {"matrix": (cards["out"], cards["in"])}
+    elif composite and factor.type in _COMPACT:
+        vector, table = FACTOR_TYPES[factor.type].param_roles
+        declared = {vector: (cards["out"],), table: (cards["out"], sum(cards.values()) - cards["out"])}
     elif composite and factor.type == "transition_mixture":
         declared = {"matrices": (cards["selector"], cards["out"], cards["in"])}
     elif composite and factor.type == "gaussian":

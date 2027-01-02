@@ -70,7 +70,10 @@ class FailureRanks:
             add(out.counts, dtype=discrete_dtype)
             prior_blocks.append((plan.priors, out.prior))
         elif isinstance(out, GfeMessages):
-            add(out.latent[:, :plan.cards[1]], True, discrete_dtype)
+            if plan.channel_keys:
+                categorical(out.latent, plan.cards[1:])
+            else:
+                add(out.latent[:, :plan.cards[1]], True, discrete_dtype)
             add(out.log_prediction[:, :plan.cards[0]], True, discrete_dtype)
             add(out.parent, True, discrete_dtype)
             add(out.goal_prediction, dtype=discrete_dtype)

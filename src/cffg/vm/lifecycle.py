@@ -168,8 +168,8 @@ class StateLifecycle:
     def _initial_messages(self, params):
         """Expose registered unary potentials before the first support-face choice."""
         messages = self.uniform_messages()
-        facing = {int(slot) for plan in self.arena.gfe_groups if plan.parent_card
-                  for slot in (*plan.gather_z, *plan.gather_w)}
+        facing = {int(slot) for plan in self.arena.gfe_groups if plan.parent_card or plan.channel_keys
+                  for slot in (*np.ravel(plan.gather_z), *plan.gather_w)}
         facing.update(int(slot) for c in self.assignments if c.cards[0] > 10 for slot in c.gather)
         return self._seed_unary(messages, params, facing)
 

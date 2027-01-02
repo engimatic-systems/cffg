@@ -56,12 +56,13 @@ class ParameterClaim(ImmutableRecord):
 
 @dataclass(frozen=True)
 class GfeClaim(ImmutableRecord):
-    cards: tuple[int, int]
+    cards: tuple[int, ...]
     learned: bool
     mu3: bool
     goal_learned: bool
     pairs: tuple[tuple[str, str], ...]
     parent_card: int = 0
+    channel: str = ""
 
 
 @dataclass(frozen=True)

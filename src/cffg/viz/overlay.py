@@ -90,7 +90,8 @@ def _synchronous(arena, groups, *, mixed):
                 if write[1] not in pooled_slots:
                     yield write
     for g in arena.gfe_groups:
-        yield from _writes(g.members, ("in",), g.scatter_z, "disc", gfe=True)
+        roles = tuple(f"x{i}" for i in range(len(g.cards)-1)) if g.channel_keys else ("in",)
+        yield from _writes(g.members, roles, g.scatter_z, "disc", gfe=True)
         yield from _writes(g.members, ("out",), g.scatter_x, "disc", gfe=True)
         if g.parent_card:
             yield from _writes(g.goal_members, ("in",), g.scatter_w, "disc", gfe=True)
