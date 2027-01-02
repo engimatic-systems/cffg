@@ -45,3 +45,7 @@ Release tooling lives outside src/cffg with zero core LOC change. The architectu
 **2027-01-02T02:39:17Z**
 
 PR 415 review follow-up. The build command uses a pinned Python version and paths relative to the staged source. Dev versions default to the next patch of the source and reject a regressing override. Local attempts 1 and 2 produced identical wheels and differed only in the manifest attempt. The publisher returned 201, then 200 while retaining the original manifest, and 409 for a changed source. Action lint, docs, diagram checks and 16 focused tests passed. Live dispatch is pending review and merge.
+
+**2027-01-02T03:29:15Z**
+
+The public README documents checkout-based installs. The private release handoff already has the internal index and exact-pin configuration.
