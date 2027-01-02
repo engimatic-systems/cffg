@@ -71,6 +71,15 @@ def _check_clock(t: Template) -> list[str]:
         port = t.ports.get(source.port)
         if port and port.variable in t.variables and t.variables[port.variable].cardinality != 2:
             problems.append("observed completion requires a binary DATA port")
+    if t.plates:
+        from cffg.core.plates import project_declarations
+
+        edges = [v for c in t.clock.components for v in (*c.outputs, c.command) if v]
+        if edges or t.clock.parameters:
+            try:
+                t = project_declarations(t, {"variables": edges, "learnables": t.clock.parameters})
+            except (ValueError, KeyError, TypeError) as exc:
+                return [*problems, f"clock binding: {exc}"]
     for c in t.clock.components:
         for name in (*c.outputs, *((c.command,) if c.command else ())):
             if name not in t.variables or not t.variables[name].cardinality:

@@ -422,6 +422,10 @@ class Engine:
         return bound
 
     @cached_property
+    def _factor_components(self):
+        return ticks.factor_components(self.arena.endpoints)
+
+    @cached_property
     def _observation_sources(self):
         return ticks.observation_sources(self.arena)
 

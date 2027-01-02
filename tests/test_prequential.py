@@ -346,3 +346,33 @@ def test_hundred_fold_trace_and_changed_order(dtype):
         other = score(c, sequence(swapped, commands=cmds), CONTROL, tol=1e-5, grouped=False)
         assert other.total_nll != pytest.approx(r.total_nll)
         assert len(json.dumps(other.checkpoint)) < 2048
+
+
+@pytest.mark.parametrize("grouped", [True, False])
+def test_remote_control_cannot_teach_an_unobserved_hidden_prior(grouped):
+    from cffg import Engine, Learnables
+    from cffg.core import TickCursor
+    from cffg.core.compose import merge, scoped
+
+    local = hidden("local", [.5, .5], [[.8, .2], [.2, .8]])
+    local.template.learnables["p"] = LearnableSpec("p", "dirichlet", ("p",))
+    motor = categorical("motor", [.5, .5], learned=True)
+    t = merge(local.template, scoped(motor.template, "move"), "pair")
+    t.clock = ClockSpec(ONE.sources, "move/x", (Component("read", ("sample",)),
+                        Component("stats", learn=Rate(), parameters=("p", "move/p"))))
+    c = Candidate("both", t, {**local.arrays, "move/p": motor.arrays["p"]},
+                  {k: np.ones(2) for k in t.clock.parameters}, {"x": BIT})
+    tape = list(sequence([None, 1], commands=[1, 1]))
+    engine = Engine.from_template(t, arrays=c.arrays)
+    learner = Learnables(engine, c.priors)
+    before = engine.run_tick(engine.init_state(), TickCursor(), 10, learner=learner, **tape[0])
+    np.testing.assert_array_equal(before.learner.params["p"]["alpha"], [1., 1.])
+    after = engine.run_tick(before.state, before.cursor, 10, learner=before.learner, **tape[1])
+    np.testing.assert_allclose(after.learner.params["p"]["alpha"], [1.2, 1.8])
+    np.testing.assert_array_equal(after.learner.params["move/p"]["alpha"], [1., 3.])
+    prefix = score(c, tape[:1], t.clock, adapt=True, grouped=grouped)
+    suffix = score(c, tape[1:], t.clock, adapt=True, grouped=grouped, resume={"both": prefix.checkpoint})
+    assert losses(suffix) == pytest.approx([math.log(2)])
+    assert suffix.checkpoint["learning"] == {
+        k: [v.dtype.str, v.tolist()] for k, v in after.learner.state_dict().items()
+    }

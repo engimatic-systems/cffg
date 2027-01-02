@@ -235,13 +235,6 @@ def _install_shared(out, plate, spec, frag, per_copy):
 
 
 def agent_declarations(template):
-    """Project just the named copies for compact AgentSpec validation.
-
-    Cross-copy connectivity is checked again on the grounded slot topology
-    before compilation, where all Chain and Broadcast edges are present.
-    """
-    from cffg.core.scoped_address import ScopedAddress, _hubs, port_origin
-
     agent = template.agent
     references = {"variables": [agent.action], "ports": [agent.action_port, agent.observation_port],
                   "factors": [], "learnables": []}
@@ -249,6 +242,16 @@ def agent_declarations(template):
         references["variables"].append(belief.posterior)
         references["factors"].extend([belief.prior, *belief.constraints])
         references["learnables"].append(belief.episode_learnable)
+    return project_declarations(template, references)
+
+
+def project_declarations(template, references):
+    """Resolve only the named copies for compact binding validation.
+
+    The grounded topology is validated again with all cross-copy bonds.
+    """
+    from cffg.core.scoped_address import ScopedAddress, _hubs, port_origin
+
     paths = {ScopedAddress.resolve(template, name, kind)
              for kind, names in references.items() for name in names if name is not None}
 
