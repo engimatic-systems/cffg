@@ -15,6 +15,11 @@ from cffg.vm.schedule_contracts import ExactUnit
 from cffg.vm.execution.clamps import sweep_parameters
 
 
+def structural_tolerance(dtype):
+    """Working-precision allowance for recomputing a two-pass fixed point."""
+    return 64.0 * float(np.finfo(dtype).eps)
+
+
 class ExactReason(IntEnum):
     CERTIFIED = 0
     BUDGET = 1
@@ -104,9 +109,9 @@ class ExactRunStrategy:
                 failure=failure,
             )
 
-        eps = float(np.finfo(np.asarray(st.messages).dtype).eps)
-        structural = rel <= 64.0 * eps
-        by_tol = tol is not None and delta <= max(float(tol), 64.0 * eps)
+        allowance = structural_tolerance(st.messages.dtype)
+        structural = rel <= allowance
+        by_tol = tol is not None and delta <= max(float(tol), allowance)
         certified = structural or by_tol
         reason = ExactReason.CERTIFIED if certified else ExactReason.BUDGET
         if self.semiring == "max":
