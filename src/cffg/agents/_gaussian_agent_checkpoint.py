@@ -61,7 +61,7 @@ def save(agent, path):
                     sweeps=agent._budget, selected="bp" if selected == "gfe" else selected)
     if agent._regime is not None:
         meta.update(approximation=agent.approximation, filter_energy=agent.filter_energy)
-        arrays.update(agent._regime.current.arrays())
+        arrays.update(agent._regime.arrays())
     if agent._alternatives:
         dispatch = fallback(agent.plan, agent._solver, agent._alternatives)
         meta.update(solver_dispatch=asdict(dispatch) if dispatch else None)
@@ -80,7 +80,6 @@ def save(agent, path):
     meta["boundary"] = _boundary.checkpoint(agent)
     meta["digest"] = _digest(meta, arrays)
     probe = copy(agent)
-    probe._regime = copy(agent._regime)
     if agent._progress is not None:
         probe._plans = agent._plans.copy()
     write_artifact(path, meta, arrays, verify=lambda staged: restore(probe, staged))
@@ -167,7 +166,7 @@ def _validate_envelope(agent, meta, arrays):
         fields.add("filter_energy")
     if agent._regime is not None:
         fields.update({"approximation", "filter_energy"})
-        expected.update(agent._regime.current.arrays())
+        expected.update(agent._regime.arrays())
         if meta.get("approximation") != agent.approximation:
             raise ValueError("incompatible regime projection")
     if agent._options is not None:
@@ -328,17 +327,16 @@ def restore(agent, path):
         }, exact=True)
         rng = _rng(meta["rng"])
     if agent._regime is not None:
-        agent._regime.validate_learning(agent, learner)
+        agent._validate_learning(learner)
     if cursor.phase.deferred:
         from cffg.vm.ticks import resume_learning
         candidate = resume_learning(learner, cursor)
         if agent._regime is not None:
-            agent._regime.validate_learning(agent, candidate)
+            agent._validate_learning(candidate)
     region = agent._regime.restored(arrays, moments) if agent._regime is not None else None
     plan = agent._planning_engine(progress) if named else agent.plan
     pending = _stage_pending(agent, meta, arrays, legacy=legacy, cursor=cursor, plan=plan)
-    if agent._regime is not None:
-        agent._regime.current = region
+    agent._regime = region
     agent._other = other
     agent.filter_energy = meta.get("filter_energy")
     agent._clear_plan()

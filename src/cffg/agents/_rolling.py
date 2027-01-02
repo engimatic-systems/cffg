@@ -8,7 +8,7 @@ import numpy as np
 
 from cffg.agents import _boundary
 from cffg.kernels.neural_artifacts import array_digest
-from cffg.vm.boundary import check, outcome
+from cffg.vm.boundary import ProjectedEvidence, check, outcome
 from cffg.vm.runtime_types import FailureDiagnostic, InferenceError, RunStatus, SolverDispatch
 
 from cffg.core.clock import Event, Execution, TickCursor
@@ -157,13 +157,14 @@ class RollingLifecycle:
     def decision_due(self):
         return self.cursor.can_renew(self._clock)
 
-    def _learn(self, cursor, phases, result, *, only, excluded):
-        if self._clock and self.learnables.plans and self._clock.action_port:
-            excluded = set(excluded) | unobserved(self.filter, self._clock, phases, controlled=True)
-        if self._clock and self._clock.parameters:
+    def _learn(self, cursor, phases, result, *, only, excluded, validate=None):
+        projected = isinstance(result, ProjectedEvidence)
+        if self._clock and self.learnables.plans and (self._clock.action_port or projected):
+            excluded = set(excluded) | unobserved(self.filter, self._clock, phases, controlled=not projected)
+        if validate or self._clock and self._clock.parameters:
             self.learnables, cursor = stage_learning(
                 self.learnables, self.filter, result, cursor, phases,
-                only=only, exclude_sources=excluded,
+                only=only, exclude_sources=excluded, validate=validate,
             )
         elif only is None or only:
             selection = {"exclude_sources": excluded} if excluded else {}

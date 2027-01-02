@@ -23,8 +23,8 @@ from cffg.vm.carry import initial_belief, posteriors, with_beliefs
 from cffg.vm.engine import Engine
 from cffg.kernels.neural_artifacts import array_digest
 from cffg.vm.params import set_params, with_log_priors
-from cffg.vm.conditional import condition_bank
-from cffg.vm.ticks import stage_learning, unobserved
+from cffg.vm import conditional
+from cffg.vm.members import scored
 from cffg.vm.runtime_types import SolverDispatch, fallback, validate_budget_fallback
 from cffg.vm.runtime_types import FailureDiagnostic, InferenceError, RunResult, RunStatus, _replace
 
@@ -120,6 +120,7 @@ class PairedWindows(RollingAgent):
         self._solver = outer_solver
         self._alternatives = tuple(fallback_solvers)
         self._damp = float(damp)
+        self._plan_options = dict(damp=self._damp, outer_solver=self._solver, fallback_solvers=self._alternatives)
         self._clear_plan()
         from cffg.core.gaussian_agent import range_ports
         from cffg.core.plates import expand_plates
@@ -250,11 +251,12 @@ class PairedWindows(RollingAgent):
                 identity.update(allow_budget_fallback=True)
         self._identity = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
         prior = plan.template.factors[self._p.prior].param_blobs
-        self._regime = None
+        self._switched = hidden and any(g.type == "gaussian_switched_affine" for g in self.plan.arena.mix_groups)
+        self._regime = self._initial_regime = None
         if hidden:
-            from cffg.agents.regime_filter import RegimeFilter
-            self._regime = RegimeFilter(self, plan, filt)
-            self._initial = self._regime.initial.moments()
+            self._regime, self._transition, self._owner = conditional.initial_regime(plan, filt, self._dtype)
+            self._initial_regime = self._regime
+            self._initial = self._regime.moments()
         else:
             self._initial = _moments(plan.arrays[prior["mean"]], plan.arrays[prior["cov"]],
                                      self._dim, self._dtype)
@@ -294,8 +296,7 @@ class PairedWindows(RollingAgent):
         self._moments = self._initial
         self._other = self._initial_other
         self._clear_plan()
-        if self._regime is not None:
-            self._regime.current = self._regime.initial
+        self._regime = self._initial_regime
         self.filter_energy = None
         self._applied = None
         self._cursor = self.cursor.reset()
@@ -316,7 +317,7 @@ class PairedWindows(RollingAgent):
 
     @property
     def regime_belief(self):
-        return None if self._regime is None else self._regime.current.copy()
+        return None if self._regime is None else self._regime.copy()
 
     @property
     def approximation(self):
@@ -392,7 +393,7 @@ class PairedWindows(RollingAgent):
         beliefs = self._other
         if planning_regime:
             # Conditional means and covariances belong to the full joint bank.
-            q = self._regime.current
+            q = self._regime
             updates = {spec.prior: {"mean": q.means, "cov": q.covariances}, **updates}
             bindings = bindings[1:]
         else:
@@ -414,20 +415,15 @@ class PairedWindows(RollingAgent):
         if plan.has_gfe:
             return SolverDispatch(self._requested_planner, "bp", plan.objective_contract["stationarity"],
                                   "substituted prediction has local entropy bounds only")
-        if self._regime is not None and self._regime.switched:
+        if self._switched:
             method = "Gaussian interval EP" if plan.has_interval_sites else "conditional BP"
             return SolverDispatch("bp", "bp", method, "score live regimes before mixing command means")
         return None
 
     def _run(self, engine, spec, data, updates):
         state = self._prepared(engine, spec, data, updates)
-        options = {}
-        if spec is self._p:
-            if self._damp:
-                options["damp"] = self._damp
-            if self._solver != "auto" or self._alternatives:
-                options.update(outer_solver=self._solver, fallback_solvers=self._alternatives)
-        result = engine.run(state, self._budget, tol=self._tol, **options)
+        options = self._plan_options if spec is self._p else {}
+        result = scored(engine.run(state, self._budget, tol=self._tol, **options))
         result.require_converged()
         return result
 
@@ -484,38 +480,30 @@ class PairedWindows(RollingAgent):
     def _new_decision(self, data):
         if self.planner != "bp":
             return self._chain_decision(data)
-        if self._regime is not None and self._regime.switched:
-            return self._regime.propose(self, data)
-        decision, self._last_plan_result = self._message_decision(data, {})
-        return decision
-
-    def _message_decision(self, data, updates):
-        result = self._run(self.plan, self._p, data, updates)
-        energy = result.free_energies[-1] if result.free_energies else np.nan
-        if not np.isfinite(energy):
-            diagnostic = FailureDiagnostic("nonfinite_objective", None, "ledger", result.iterations)
-            raise InferenceError(replace(result, status=RunStatus.DIVERGED, failure=diagnostic))
-        q = None
-        if self._hybrid:
-            try:
-                marginals = self.plan.marginals(result.state, [self._p.action])
-                command, q = self._categorical_action(marginals[self._p.action])
-                valid = True
-            except ValueError:
-                valid = False
+        if self._switched:
+            state = self._prepared(self.plan, self._p, data, {})
+            command, energy, rows = conditional.posterior_mean(
+                self.plan, state, self._p, self._regime, self._budget, tol=self._tol, **self._plan_options)
+            self._last_conditional_plans = rows
+            result, q = rows[0].result, None
         else:
-            if self.plan.has_interval_sites:
-                command = self.plan.interval_command(result, self._p.action, self._p.indices)
-            else:
-                mean, _ = self.plan.gaussian_marginal(result.state, self._p.action)
-                command = mean[list(self._p.indices)]
-            valid = np.isfinite(command).all()
-        if not valid:
-            diagnostic = FailureDiagnostic("invalid_action_readout", None, "readout", result.iterations)
-            raise InferenceError(replace(result, status=RunStatus.DIVERGED, failure=diagnostic))
+            result = self._run(self.plan, self._p, data, {})
+            energy = result.free_energies[-1]
+            try:
+                if self._hybrid:
+                    law = self.plan.marginals(result.state, [self._p.action])
+                    command, q = self._categorical_action(law[self._p.action])
+                else:
+                    command, q = conditional.control_mean(self.plan, result, self._p), None
+                    if not np.isfinite(command).all():
+                        raise ValueError("nonfinite command")
+            except ValueError as exc:
+                diagnostic = FailureDiagnostic("invalid_action_readout", None, "readout", result.iterations)
+                raise InferenceError(replace(result, status=RunStatus.DIVERGED, failure=diagnostic)) from exc
+            self._last_plan_result = result
         return RollingDecision(self.tick, command, float(energy), probabilities=q,
-                                planner="gfe" if self.plan.has_gfe else "bp",
-                                solver_dispatch=result.solver_dispatch or self._dispatch()), result
+                               planner="gfe" if self.plan.has_gfe else "bp",
+                               solver_dispatch=result.solver_dispatch or self._dispatch())
 
     def _preview(self, preview):
         if not isinstance(preview, Mapping) or set(preview) != set(self._p.preview_ports):
@@ -556,6 +544,11 @@ class PairedWindows(RollingAgent):
                 decision = replace(decision, option=name, option_held=not self.decision_due)
         return _Pending(key, replace(decision, approximation=self.approximation))
 
+    def _validate_learning(self, learner):
+        for engine in (self.filter, self.plan):
+            learner.write(engine, engine.init_state().params)
+        conditional.transition(self._transition, self._owner, learner)
+
     def _condition(self, cursor, applied, observation, phases):
         applied = self._command(applied, "applied action")
         port = self._f.observation_port
@@ -589,38 +582,26 @@ class PairedWindows(RollingAgent):
         self._lock_feedback(payload, cursor)
         if self._regime is not None:
             state = self._prepared(self.filter, self._f, data, updates)
-            bank = self._regime
-            learner = self.learnables
-            belief, energy, result = condition_bank(
-                self.filter, state, self._filter_carries[0], self._f.regime, bank.current,
-                bank._kernel(learner), learned=bank.owner is not None, n_iters=self._budget, tol=self._tol,
-            )
-            belief = bank.validate(bank.project(belief))
+            kernel = conditional.transition(self._transition, self._owner, self.learnables)
+            belief, energy, result = conditional.condition_bank(
+                self.filter, state, self._filter_carries[0], self._f.regime, self._regime,
+                kernel, learned=self._owner is not None, n_iters=self._budget, tol=self._tol)
             moments = belief.moments()
-            if learner.plans and (observed or self._clock and self._clock.parameters):
-                skip = set(missing_sources)
-                if self._clock:
-                    skip.update(unobserved(self.filter, self._clock, phases))
-                learner, cursor = stage_learning(
-                    learner, self.filter, result, cursor, phases, only=None if observed else (),
-                    exclude_sources=skip, validate=lambda candidate: bank.validate_learning(self, candidate))
-            if progress is not None:
-                progress = progress.at_boundary(cursor)
-            # Extra boundaries are disconnected from the joint bank (validated
-            # in core), so their posteriors agree on every live branch.
+            # The extra carries are disconnected and agree on every live branch.
             other = posteriors(self.filter, result.branches[0][2].state, self._filter_carries[1:])
-            self._regime.current, self.learnables = belief, learner
         else:
             result = self._run(self.filter, self._f, data, updates)
             energy = float(result.free_energies[-1])
             other = posteriors(self.filter, result.state, self._filter_carries)
             primary = other.pop(self._filter_carries[0].name)
             moments = _moments(primary[:, 0], primary[:, 1:], self._dim, self._dtype)
-        if self._regime is None and self.learnables.plans:
-            names = None if observed else ()
-            cursor = self._learn(cursor, phases, result, only=names, excluded=missing_sources)
+        if self.learnables.plans:
+            cursor = self._learn(cursor, phases, result, only=None if observed else (),
+                                 excluded=missing_sources, validate=self._validate_learning if self._regime else None)
             if progress is not None:
                 progress = progress.at_boundary(cursor)
+        if self._regime is not None:
+            self._regime = belief
         self.filter_energy = energy
         self._other = other
         self._moments, self._applied = moments, applied
