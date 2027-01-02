@@ -170,7 +170,7 @@ Nesting, multiple gates, targeted stops and named listeners use clock v4, cursor
 
 Bind `Component.option_port` to a categorical DATA input for the option actually applied, including the closing transition. Bind `start_port` to a binary DATA input for the first transition of each interval. Both are known on the left, before any measurement on the right. A transition mixture can use the start bit to select an identity during holds. The model supplies its own conditional tables.
 
-On a keyed clock, each parameter owner accrues on inference, or on a new application when the owner has a start input. Publication follows `learn` independently. A missing reading, a source-only update and a replay earn no new transition count. Legacy clocks retain the existing applied-control learning rule.
+On a keyed clock, each parameter owner accrues on inference, or on a new application when the owner has a start input. Publication follows `learn` independently. A missing reading, a source-only update and a replay earn no new transition count. A zero-time stop without model inputs can renew commands while preserving the previous transition parameters and carry. Legacy clocks retain the existing applied-control learning rule.
 
 For eligible interior categorical transitions, one extra prediction with fresh readings withheld uses the same frozen parameters and applied controls. Compare each destination distribution conditional on source and control before and after the readings. Only a changed column contributes its posterior joint mass, using the [existing precision test](../../src/cffg/kernels/changing_learning.py). This is filtered fractional-count credit through the current cutoff. No later reading retroactively revises it. The prediction is never published, and a failed prediction aborts the tick.
 
@@ -181,6 +181,29 @@ For a joint categorical coordinate use `engine.run_tick(..., carry_budget=limit)
 The same limit as `condition_discrete` bounds the separator. `step.separator` reports the conditional status, cost, ledger and marginals. Its normalized log masses become the next prior. Ordinary graph messages, output marginals, commands and learning keep their own solver and ledger. A refused carry leaves the original triple and receipts untouched, including for a retry with a larger budget.
 
 Three fair bits can have all pairs independent while two jointly determine the third. The [parity test](../../tests/test_recursive_clocks.py) checks this across an identity transition. Grouping into one categorical edge costs the product of the block cardinalities. Prefer separate bindings for independent regions.
+
+### Rolling a composed graph
+
+A composed model can pass live preferences down through `GLUE` ports and send measurement likelihoods up the same links. Each level names a categorical `Component.command` edge. On renewal the decision uses that edge's posterior mode, after one shared solve. The model supplies prospective effects and preferences as ordinary factors.
+
+```python
+agent = RollingAgent.from_engine(engine, command="motor", learner=learner, n_iters=32)
+proposal = agent.propose()
+predicted = agent.forecast(proposal.action)
+accepted = agent.observe(proposal.action, events=events)
+agent.checkpoint(path)
+```
+
+| Call | Contract |
+|---|---|
+| `from_engine` | Own a single clocked graph. Select the physical command edge when multiple components issue commands. Pass a learner if the clock schedules parameters. |
+| `propose` | Name a command per gate. The first proposal reads an initial solve without advancing the clock. Later proposals use the most recent issued commands. Holds use the applied option. |
+| `forecast` | Return an uncommitted one-tick result without sensor readings. The caller may discard it. |
+| `observe` | Supply the actual execution, including overrides. An unknown execution needs reconciliation before further proposals. |
+| `run_tick` | Use explicit graph inputs even without a proposal. The native engine owns evidence, status, carry, learning and rollback. |
+| `checkpoint` and `restore` | Save the solver state, cursor, learner, deferred credit, active intervals and outstanding proposal. Validate the configuration and numeric payload before replacement. |
+
+The [executable examples](../../tests/test_recursive_clocks.py) use independent templates at three and four levels. [Timings](../../notes/benchmarks/schedules-and-colony.md#8-nested-controls) hold the local table width fixed. Paired windows retain their own command selection, including continuous plans, and `Hierarchy` remains the two-level D16 reference.
 
 ### Gaussian planning options
 
@@ -272,7 +295,7 @@ horizon and how the final interval is cut.
 | Ticket wording | Start with this code | Difference to preserve |
 |---|---|---|
 | Logical tick · `cap-toqt` | `TickCursor.tick`, `Engine.run_tick`, `RollingAgent.tick` | Proposal stamps name the left boundary. A committed transition advances the cursor once. |
-| Nested clocks · `cff-i60c`, `cff-xwu0` | `Engine.run_tick`, `Component.under`, `Execution.options` | The engine settles the forest. Recursive rolling planning follows in `cff-xwu0`. |
+| Nested clocks · `cff-i60c`, `cff-xwu0` | `Engine.run_tick`, `Component.under`, `Execution.options` | `RollingAgent.from_engine` owns the same transaction. `start_port` marks new applications and `option_port` carries applied choices. |
 | Clock phase · `cap-ttwq` | `Rate.due`, `TickResult.phases`, `period_complete` | Sensing, inference, learning and renewal are independent. `ScheduleProgram` orders messages within solves. |
 | Held action · `cap-t93p`, `cff-7i74` | `RollingAgent.observe` | A held command can span several feedback commits. A goal's `enter_and_hold` concerns satisfaction. |
 | Decision horizon · `cap-t93p` | `build_rollout(steps=…, past=…)`, `ContingentSearch.depth` | Convert path lengths to elapsed units before comparing durations. |

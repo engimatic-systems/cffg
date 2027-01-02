@@ -453,7 +453,8 @@ class TickCursor:
         phases, phase = schedule(clock, self.phase, self.tick + elapsed, elapsed, fresh, writes, execution)
         if clock.action_port and execution is not None:
             writes[clock.action_port] = execution.primitive
-        if clock.keyed and not self.episode_tick and not elapsed and not self.phase.commands:
+        if (not elapsed and not self.episode_tick and not self.phase.commands
+                and (clock.keyed or any(c.command for c in clock.components))):
             # Initial readout with no application. The first actual start
             # will bind its option and advance the model exactly once.
             due = set(phases.renew)

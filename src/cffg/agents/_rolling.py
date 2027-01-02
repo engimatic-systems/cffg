@@ -61,10 +61,13 @@ class RollingDecision:
     option: str | None = None
     option_held: bool = False
     option_scores: tuple[tuple[str, float], ...] = ()
+    options: tuple[tuple[str, int], ...] = ()
 
     @property
     def action(self):
         """The default execution, before any actuator or option override."""
+        if self.options:
+            return Execution(primitive=self.command, options=self.options)
         if self.option is None:
             return self.command
         return Execution(self.option, self.command)
@@ -117,7 +120,7 @@ class RollingLifecycle:
 
     _cursor = TickCursor()
 
-    def _start_clock(self, ports, action):
+    def _start_clock(self, ports, action, *, graph=False):
         self._lock = RLock()
         self._receipt = _boundary.Receipt()
         self._boundary_result = None
@@ -125,15 +128,18 @@ class RollingLifecycle:
         self._clock = self.filter.arena.clock
         self._input_fields = ports
         if self._clock is not None:
-            if any(c.start_port or c.option_port for c in self._clock.components):
-                raise ValueError("paired windows cannot consume graph-controlled option inputs")
-            self.cursor.can_renew(self._clock)
+            if not graph:
+                if any(c.start_port or c.option_port for c in self._clock.components):
+                    raise ValueError("use RollingAgent.from_engine for graph-controlled options")
+                self.cursor.can_renew(self._clock)
             for component in self._clock.components:
                 component.check_filter()
-                if component.command or component.outputs:
+                if not graph and (component.command or component.outputs):
                     raise ValueError("rolling decisions and readouts belong to the window bindings")
             if self._clock.parameters and set(self._clock.parameters) - self.learnables.plans.keys():
                 raise ValueError("unknown rolling learning parameter")
+            if graph:
+                return
             owners = {source.port for source in self._clock.sources if source.port}
             if self._clock.action_port != action or owners != set(ports):
                 raise ValueError("clock must match the filter action and observation DATA ports")

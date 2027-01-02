@@ -82,6 +82,17 @@ class RollingAgent(RollingLifecycle):
         return object.__new__(_CategoricalWindows if cls is RollingAgent else cls)
 
     @staticmethod
+    def from_engine(engine, *, command=None, learner=None, n_iters=100, tol=1e-6, carry_budget=None):
+        """Own one clocked graph's tick transaction and checkpoint.
+
+        Specify a categorical command edge for act/propose when several
+        components issue commands. Explicit run_tick needs no command edge.
+        """
+        from cffg.agents._graph_window import GraphWindow
+
+        return GraphWindow(engine, command, learner, n_iters, tol, carry_budget)
+
+    @staticmethod
     def from_bundles(plan, filter, **options):
         """Dispatch on both serialized specs, retaining bundle priors and posteriors."""
         from cffg.core.gaussian_agent import GAUSSIAN_WINDOW_SPECS

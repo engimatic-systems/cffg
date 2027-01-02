@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from scipy.special import digamma
 
-from cffg import Engine, Learnables, RunStatus
+from cffg import Engine, Learnables, RollingAgent, RunStatus
 from cffg.core import (
     CarrySpec, ClockSpec, Component, EndingOf, EventSource, Execution, LearnableSpec,
     ModelError, PortRole, PortSpec, Rate, Template, TerminationGate, TickCursor,
@@ -405,3 +405,247 @@ def test_exact_carry_preserves_an_underflowed_log_tail_until_late_evidence():
         proof = engine.run_tick(state, cursor, 8, events=[packet("s", 36, 1)], carry_budget=4)
         np.testing.assert_array_equal(proof.separator.discrete_marginals["u"], [0, 1])
         np.testing.assert_array_equal(engine.marginals(proof.result.require_converged())["u"], [0, 1])
+
+
+def _controller(engine, learner, **options):
+    return RollingAgent.from_engine(engine, command="L1/decision", learner=learner, n_iters=32, **options)
+
+
+def _bits(step):
+    from cffg.kernels.neural_artifacts import array_digest
+
+    arrays = {str(i): v for i, v in enumerate(jax.tree_util.tree_leaves(step.state))}
+    if step.learner is not None:
+        arrays.update(step.learner.state_dict())
+    return (array_digest(arrays), step.cursor, step.phases, step.events, step.result.free_energies)
+
+
+@pytest.mark.parametrize("x64,reserve", [(True, False), (False, True)])
+def test_thin_agent_and_engine_replay_pending_options_and_unpublished_credit(tmp_path, x64, reserve):
+    with jax.enable_x64(x64):
+        dtype = np.float64 if x64 else np.float32
+        engine, original = build(dtype=dtype, publication=3, reserve=reserve)
+        state, cursor, learner = engine.init_state(), TickCursor(), original
+        agent = _controller(engine, learner)
+        manifest = tmp_path/"hold.npz"
+        totals_due = np.zeros(3)
+        for i in range(1, 13):
+            start = agent.boundary()
+            proposal = agent.propose(expected=start)
+            ex = proposal.action
+            assert isinstance(ex, Execution) and agent.act() == ex
+            assert proposal.command == ex.primitive == dict(ex.options)["L1/control"]
+            assert agent.tick == i-1
+            if i == 1:
+                with pytest.raises(ValueError, match="stale"):
+                    agent.observe(ex, events=[], expected=start)
+                before = agent.boundary()
+                possible = agent.forecast(ex, expected=before)
+                assert possible.cursor.tick == 1 and agent.boundary() == before
+                np.testing.assert_array_equal(totals(possible.learner), 0.)
+            if i == 3:
+                # Two transitions are complete. Slow and middle holds, pending
+                # counts and a fresh proposal all have to survive the restart.
+                assert cursor.phase.deferred
+                assert cursor.remaining_for("L2/control") == 1
+                assert cursor.remaining_for("L3/control") == 7
+                agent.checkpoint(manifest)
+                fresh_engine, fresh_priors = build(dtype=dtype, publication=3, reserve=reserve)
+                resumed = _controller(fresh_engine, fresh_priors)
+                resumed.restore(manifest)
+                assert resumed.boundary() == agent.boundary()
+                assert resumed.propose() == proposal
+                assert resumed.cursor == cursor
+            events = [packet("L1/cue", i, int(i % 3 == 1))]
+            if i == 5:
+                events.append(packet("L2/cut", i, True))
+            if i == 7:
+                events.append(packet("L3/cut", i, True))
+            if i == 8:
+                ex = applied(primitive=1, L3=1, L2=1)
+            totals_due += [cursor.can_renew(engine.arena.clock, f"L{j}/control") for j in (3, 2, 1)]
+            direct = engine.run_tick(state, cursor, 32, learner=learner, execution=ex, events=events)
+            direct.result.require_converged()
+            observed = agent.observe(ex, events=events)
+            assert _bits(observed) == _bits(direct)
+            assert agent.boundary().evidence == engine.boundary(direct).evidence
+            if i >= 3:
+                assert resumed.propose() == proposal
+                restored = resumed.observe(ex, events=events)
+                assert _bits(restored) == _bits(direct)
+                assert resumed.boundary() == agent.boundary()
+            if i in (5, 7):
+                assert direct.phases.renew == (("L2/control", "L1/control") if i == 5 else
+                                               ("L3/control", "L2/control", "L1/control"))
+            state, cursor, learner = direct.state, direct.cursor, direct.learner
+            np.testing.assert_allclose(totals(resume_learning(learner, cursor)), totals_due, atol=1.e-4)
+            if i % 3 == 0:
+                np.testing.assert_allclose(totals(learner), totals_due, atol=1.e-4)
+                assert not cursor.phase.deferred
+            if i == 2:
+                new = agent.propose()
+                token = agent.boundary()
+                retry = agent.observe(ex, events=events)
+                assert retry.cursor is agent.cursor and retry.result is None
+                assert agent.propose() == new and agent.boundary() == token
+        np.testing.assert_array_equal(totals(original), 0.)
+
+
+def test_incompatible_or_corrupt_graph_checkpoint_rolls_back_and_failure_keeps_receipts(tmp_path):
+    from cffg.vm.runtime_types import InferenceError
+
+    e, learner = build()
+    agent = _controller(e, learner)
+    path = tmp_path/"clock.npz"
+    agent.observe(applied(), events=[packet("L1/cue", 1, 1)])
+    agent.checkpoint(path)
+    variant = _controller(*build(preference=(.4, .6)))
+    token = variant.boundary()
+    with pytest.raises(ValueError, match="incompatible"):
+        variant.restore(path)
+    assert variant.boundary() == token
+    before = agent.boundary()
+    with np.load(path, allow_pickle=False) as saved:
+        contents = dict(saved)
+    contents["state:0"] = np.zeros_like(contents["state:0"])
+    np.savez(path, **contents)
+    with pytest.raises(ValueError, match="checkpoint"):
+        agent.restore(path)
+    assert agent.boundary() == before
+    failed = RollingAgent.from_engine(e, command="L1/decision", learner=learner, n_iters=0)
+    with pytest.raises(InferenceError):
+        failed.observe(applied(), events=[packet("L1/cue", 1, 1)])
+    assert failed.tick == 0 and failed.cursor == TickCursor()
+    np.testing.assert_array_equal(totals(failed.learnables), 0.)
+
+
+def test_graph_window_exact_parity_and_rollback(tmp_path):
+    graph, arrays = parity_graph()
+    engine = Engine.from_template(graph, arrays=arrays)
+    cost = engine.separator_cost()
+    refused = RollingAgent.from_engine(engine, carry_budget=cost.peak_cells-1)
+    original = refused.boundary()
+    stop = refused.run_tick(execution=Execution(0, 0))
+    assert stop.result.status == RunStatus.BUDGET_EXHAUSTED and refused.boundary() == original
+    agent = RollingAgent.from_engine(engine, carry_budget=cost.peak_cells)
+    first = agent.observe(Execution(0, 0), events=())
+    assert first.separator is not None
+    saved = tmp_path/"joint"
+    agent.checkpoint(saved)
+    copy = RollingAgent.from_engine(engine, carry_budget=cost.peak_cells)
+    copy.restore(saved)
+    cue = [packet("M", 2, 0), packet("B", 2, 1)]
+    second = copy.observe(Execution(1, 1), events=cue)
+    assert _bits(second) == _bits(agent.observe(Execution(1, 1), events=cue))
+    np.testing.assert_array_equal(second.separator.discrete_marginals["A"], [0, 1])
+    assert copy.cursor.tick == 2
+
+
+def test_a_prospective_goal_can_change_all_three_commands_without_training():
+    from cffg.core import fan_out
+
+    # A separate future effect and terminal preference. Only the real sensor
+    # is allowed to provide credit on the realized transition.
+    graph, arrays = hierarchy()
+    graph, (tap,) = fan_out(graph, "L1/decision", 1)
+    effect = Template("future", variables={k: VariableSpec(k, 2) for k in ("action", "outcome")})
+    effect.ports["action"] = PortSpec("action", "action", PortRole.GLUE)
+    factor(effect, arrays, "predict", "matrix_cat", {"in": "action", "out": "outcome"},
+           matrix=channel(2, .99))
+    factor(effect, arrays, "goal", "categorical", {"out": "outcome"}, statistic=[.5, .5])
+    model = bond(merge(graph, effect, "plan"), tap, "action")
+    energies = []
+    for wanted in (0, 1):
+        arrays["goal/statistic"] = channel(2, .99)[wanted]
+        engine = Engine.from_template(model, arrays=arrays)
+        initial = Learnables(engine, {k: arrays[k.split("/")[0]+"/move/matrices"]*100
+                                       for k in model.learnables})
+        agent = _controller(engine, initial)
+        step = agent.observe(applied(), events=[packet("L3/cut", 1, 1)])
+        assert set(step.commands.values()) == {wanted}
+        assert set(dict(agent.propose().action.options).values()) == {wanted}
+        np.testing.assert_array_equal(totals(step.learner), 0)
+        prediction = agent.forecast(agent.propose().action)
+        np.testing.assert_array_equal(totals(prediction.learner), 0)
+        assert agent.tick == 1
+        energies.append(step.result.free_energies[-1])
+    assert energies[0] < energies[1]
+
+
+def test_active_plate_copies_match_untiled_and_colony_with_reserved_capacity():
+    from cffg import Colony
+    from cffg.core import PlateSpec
+
+    template, arrays = hierarchy(learn=False)
+    clock = template.clock
+    copies = []
+    for i in range(3):
+        spec = clock.scoped(lambda name: f"bank/{i}/{name}")
+        if i:
+            # The other replicas receive their own actual options. There is
+            # only one physical primitive writer across the whole template.
+            parts = tuple(replace(c, option_port=spec.action_port)
+                          if c.name.endswith("L1/control") else c for c in spec.components)
+            spec = replace(spec, action_port=None, components=parts)
+        copies.append(spec)
+    joined = copies[0].merged(copies[1]).merged(copies[2])
+    plated = Template("bank", clock=joined, plates={"bank": PlateSpec(replace(template, clock=None), (3,))})
+    graph = Engine.from_template(plated, arrays=arrays, reserve=True)
+    plain = Engine.from_template(template, arrays=arrays)
+    assert graph.arena.reserved_layout and graph.separator_cost().peak_cells == 8
+    execution = Execution(primitive=0, options={k: 0 for k, _ in joined.gates})
+    inputs = [packet(f"bank/{i}/L1/cue", 1, i % 2) for i in range(3)]
+    inputs.append(packet("bank/2/L2/cut", 1, 1))
+    step = graph.run_tick(graph.init_state(), TickCursor(), 24, events=inputs, execution=execution,
+                          carry_budget=8)
+    step.result.require_converged()
+    assert len(step.cursor.carries) == 3
+    assert step.cursor.remaining_for("bank/1/L2/control") == 2
+    assert step.cursor.remaining_for("bank/2/L2/control") == 0
+    colony = Colony(reserve=True)
+    ids = []
+    marginal = graph.marginals(step.state)
+    for i in range(3):
+        observed = [packet("L1/cue", 1, i % 2)]
+        target = plain.run_tick(plain.init_state(), TickCursor(), 24, events=observed,
+                                execution=applied(), carry_budget=8)
+        for key in ("L1/decision", "L2/decision", "L3/decision"):
+            val = plain.marginals(target.state)[key]
+            np.testing.assert_allclose(marginal[f"bank/{i}/{key}"], val)
+            np.testing.assert_allclose(step.separator.discrete_marginals[f"bank/{i}/{key}"], val)
+        writes = TickCursor().stage(clock, observed, execution=applied()).writes
+        ids.append(colony.spawn(template, arrays, observations=writes))
+    results = colony.run(24)
+    for i, key in enumerate(ids):
+        results[key].require_converged()
+        np.testing.assert_allclose(colony.marginals(key)["L3/decision"], marginal[f"bank/{i}/L3/decision"])
+
+
+def measure(depth, steps):
+    start = perf_counter()
+    engine, learner = build(depth)
+    built = perf_counter()
+    state, cursor = engine.init_state(), TickCursor()
+    inputs = applied(depth)
+    for i in range(1, steps+1):
+        cue = packet("L1/cue", i, i % 2)
+        step = engine.run_tick(state, cursor, 24, events=[cue], execution=inputs, learner=learner)
+        state = step.result.require_converged()
+        cursor, learner = step.cursor, step.learner
+        if i == 1:
+            jax.block_until_ready(state)
+            first = perf_counter()
+    jax.block_until_ready(state)
+    end = perf_counter()
+    expected = [1+(steps-1)//3**i for i in reversed(range(depth))]
+    np.testing.assert_allclose(totals(learner, depth), expected, atol=1.e-4)
+    assert cursor.tick == steps and len(cursor.phase.intervals) == depth
+    cost = engine.separator_cost()
+    return cost.max_clique, cost.peak_cells, built-start, first-built, (end-first)/(steps-1)
+
+
+def test_depth_four_has_the_same_separator_width_over_ninety_ticks():
+    for depth in (3, 4):
+        width, cells, build_time, first, warm = measure(depth, 90)
+        assert width == 3 and cells == 8
+        print(f"{depth} levels. Build {build_time:.4f}s, first {first:.4f}s, warm {warm:.5f}s")
