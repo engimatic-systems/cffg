@@ -31,8 +31,10 @@ Set `explicit = true` in the generated index entry to reserve it for CFFG.
 Run `uv lock` and commit the consumer's `uv.lock`.
 
 Maintainers run **Publish private wheel** from `main` in GitHub Actions.
-Leave the tag blank for a development build such as `0.1.1.dev1658821493`,
-or supply a release tag matching the version in the tagged `pyproject.toml`.
+A dev build uses the next patch after the source version unless you supply
+a higher series. For a tagged build, use a release tag matching the version
+in the tagged `pyproject.toml`.
+
 The workflow reads `TS_OAUTH_CLIENT_ID`, `TS_AUDIENCE`, and `CFFG_PYPI_HOST`
 from Actions variables.
 

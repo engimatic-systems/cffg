@@ -10,9 +10,8 @@ on:
         description: "Release tag on main, matching the package version (e.g. v0.1.1)"
         type: string
       dev_series:
-        description: "Target release series for a dev build"
+        description: "Target release series for a dev build (blank uses the next patch)"
         type: string
-        default: "0.1.1"
 
 permissions: {}
 

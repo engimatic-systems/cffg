@@ -12,6 +12,9 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
+TAILNET_HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+ts\.net")
+
+
 def upload_token(audience):
     request_url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
     join = "&" if "?" in request_url else "?"
@@ -21,11 +24,14 @@ def upload_token(audience):
     )
     with urlopen(request, timeout=15) as response:
         token = json.load(response)["value"]
+    print(f"::add-mask::{token}", flush=True)
     # This checks the claim for diagnostics. The publisher verifies the signature.
     payload = token.split(".")[1]
     claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
     if claims.get("job_workflow_ref") != os.environ["GITHUB_WORKFLOW_REF"]:
         raise SystemExit("GitHub's job_workflow_ref does not match this workflow. Check the publisher policy.")
+    if claims.get("aud") != audience:
+        raise SystemExit("GitHub's OIDC audience does not match the publisher endpoint.")
     return token
 
 
@@ -55,11 +61,13 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("host")
     args = parser.parse_args()
-    if not re.fullmatch(r"[a-z0-9][a-z0-9.-]+\.ts\.net", args.host):
+    if len(args.host) > 253 or not TAILNET_HOST.fullmatch(args.host):
         raise SystemExit("CFFG_PYPI_HOST must be the package index's tailnet DNS name.")
     manifest_path = args.directory / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     wheel = args.directory / manifest["wheel_filename"]
+    if wheel.parent != args.directory or not wheel.is_file() or wheel.is_symlink():
+        raise SystemExit("The manifest must name a wheel file in the release directory.")
     audience = f"https://{args.host}:8443"
     status = upload(f"{audience}/v1/publish", upload_token(audience), wheel, manifest_path)
     pin = f"cffg=={manifest['version']}"

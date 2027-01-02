@@ -19,6 +19,7 @@ import tomllib
 COMMIT = re.compile(r"[0-9a-f]{40}")
 NUMBER = r"(?:0|[1-9][0-9]*)"
 RELEASE_SERIES = rf"{NUMBER}\.{NUMBER}\.{NUMBER}"
+RELEASE_VERSION = re.compile(rf"(?P<series>{RELEASE_SERIES})(?:(?:a|b|rc){NUMBER})?")
 
 
 def git(*args):
@@ -31,19 +32,37 @@ def source_commit(args):
     if args.tag and args.source_sha:
         raise SystemExit("Choose either a release tag or a development source SHA.")
     if args.tag:
-        if not re.fullmatch(rf"v{RELEASE_SERIES}(?:(?:a|b|rc){NUMBER})?", args.tag):
+        if not args.tag.startswith("v") or not RELEASE_VERSION.fullmatch(args.tag[1:]):
             raise SystemExit("Expected a release tag such as v0.1.1 or v0.1.1a1.")
-        sha = git("rev-parse", "--verify", f"refs/tags/{args.tag}^{{commit}}")
+        try:
+            sha = git("rev-parse", "--verify", "--quiet", f"refs/tags/{args.tag}^{{commit}}")
+        except subprocess.CalledProcessError:
+            raise SystemExit(f"Release tag {args.tag} does not resolve to a commit.") from None
     else:
         sha = args.source_sha or args.main_sha
         if not COMMIT.fullmatch(sha):
             raise SystemExit("Expected a full, lowercase development source SHA.")
-        if not re.fullmatch(RELEASE_SERIES, args.dev_series):
-            raise SystemExit("Expected a development series such as 0.1.1.")
     ancestry = subprocess.run(["git", "merge-base", "--is-ancestor", sha, args.main_sha])
     if ancestry.returncode:
         raise SystemExit(f"Source {sha} must be on main at the dispatch commit.")
     return sha
+
+
+def development_version(source_version, series, run_id):
+    release = RELEASE_VERSION.fullmatch(source_version)
+    if release is None:
+        raise SystemExit(f"Expected a source release version such as 0.1.0. Got {source_version}.")
+    source_series = release["series"]
+    base = tuple(map(int, source_series.split(".")))
+    if series:
+        if not re.fullmatch(RELEASE_SERIES, series):
+            raise SystemExit("Expected a development series such as 0.1.1.")
+        if tuple(map(int, series.split("."))) <= base:
+            raise SystemExit(f"Development series {series} must be greater than {source_series}.")
+    else:
+        major, minor, patch = base
+        series = f"{major}.{minor}.{patch + 1}"
+    return f"{series}.dev{run_id}"
 
 
 def sha256(path):
@@ -65,16 +84,26 @@ cffg = {{ path = {json.dumps(str(wheel))} }}
 """,
         encoding="utf-8",
     )
-    subprocess.run(["uv", "sync", "--python", sys.executable], cwd=project, check=True)
+    env = {**os.environ, "JAX_PLATFORMS": "cpu", "JAX_ENABLE_X64": "1"}
+    env.pop("PYTHONPATH", None)
+    subprocess.run(["uv", "sync", "--python", sys.executable], cwd=project, env=env, check=True)
     subprocess.run(
         [
             "uv", "run", "--locked", "python", "-c",
-            "from importlib.metadata import version; from runpy import run_path; import sys;"
-            " assert version('cffg') == sys.argv[1]; run_path(sys.argv[2], run_name='__main__')",
+            """from importlib.metadata import version
+from pathlib import Path
+from runpy import run_path
+import sys
+import cffg
+
+assert version("cffg") == sys.argv[1]
+assert Path(cffg.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+run_path(sys.argv[2], run_name="__main__")
+""",
             version, str(example),
         ],
         cwd=project,
-        env={**os.environ, "JAX_PLATFORMS": "cpu", "JAX_ENABLE_X64": "1"},
+        env=env,
         check=True,
     )
 
@@ -88,6 +117,7 @@ def build(args):
 
     uv_version = subprocess.check_output(["uv", "--version"], text=True).split()[1]
     backend = f"uv_build=={uv_version}"
+    python_version = platform.python_version()
     with tempfile.TemporaryDirectory(prefix="cffg-wheel-") as directory:
         work = Path(directory)
         source = work / "source"
@@ -103,12 +133,12 @@ def build(args):
             or project["build-system"]["build-backend"] != "uv_build"
         ):
             raise SystemExit("Expected CFFG with the uv_build backend.")
+        version = project["project"]["version"]
         if args.tag:
-            version = project["project"]["version"]
             if args.tag != f"v{version}":
                 raise SystemExit(f"Tag {args.tag} must match CFFG's version {version}.")
         else:
-            version = f"{args.dev_series}.dev{run_id}"
+            version = development_version(version, args.dev_series, run_id)
             subprocess.run(["uv", "version", "--frozen", version], cwd=source, check=True)
 
         constraint = work / "build-constraints.txt"
@@ -116,8 +146,8 @@ def build(args):
         epoch = git("show", "-s", "--format=%ct", source_sha)
         distribution = work / "dist"
         command = [
-            "uv", "build", "--no-sources", "--wheel", "--python", sys.executable,
-            "--build-constraint", str(constraint), "--out-dir", str(distribution),
+            "uv", "build", "--no-sources", "--wheel", "--python", python_version,
+            "--build-constraint", "../build-constraints.txt", "--out-dir", "../dist",
         ]
         subprocess.run(
             command, cwd=source, env={**os.environ, "SOURCE_DATE_EPOCH": epoch}, check=True,
@@ -134,7 +164,7 @@ def build(args):
             "lock_sha256": sha256(source / "uv.lock"),
             "tag": args.tag or None,
             "build_command": f"SOURCE_DATE_EPOCH={epoch} {shlex.join(command)}",
-            "python_version": platform.python_version(),
+            "python_version": python_version,
             "uv_version": uv_version,
             "build_backend": backend,
             "runner_image": f"{os.getenv('ImageOS', platform.system())}/{os.getenv('ImageVersion', platform.release())}",
@@ -155,7 +185,7 @@ def main():
     parser.add_argument("--main-sha", required=True)
     parser.add_argument("--source-sha", default="")
     parser.add_argument("--tag", default="")
-    parser.add_argument("--dev-series", default="0.1.1")
+    parser.add_argument("--dev-series", default="")
     parser.add_argument("--output", type=Path, required=True)
     build(parser.parse_args())
 

@@ -41,3 +41,7 @@ The tailnet index is live. After the workflow reaches `main`, dispatch a dev bui
 **2027-01-02T02:05:40Z**
 
 Release tooling lives outside src/cffg with zero core LOC change. The architecture change-path index has no packaging row and the four paired execution surfaces are inapplicable. Local checks built and installed dev and tagged wheels, reproduced the dev wheel byte-for-byte on retry, rejected an off-main commit, and exercised the infra publisher over loopback for creation, replay, conflicts, unauthorized workflow and exact pins. Use the PR for review and keep this ticket in progress until the first live dispatch and consumer check.
+
+**2027-01-02T02:39:17Z**
+
+PR 415 review follow-up. The build command uses a pinned Python version and paths relative to the staged source. Dev versions default to the next patch of the source and reject a regressing override. Local attempts 1 and 2 produced identical wheels and differed only in the manifest attempt. The publisher returned 201, then 200 while retaining the original manifest, and 409 for a changed source. Action lint, docs, diagram checks and 16 focused tests passed. Live dispatch is pending review and merge.
