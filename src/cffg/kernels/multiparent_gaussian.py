@@ -5,6 +5,7 @@ import jax.numpy as jnp
 
 from cffg.kernels import gauss
 from cffg.kernels.arithmetic import sum_other_legs
+from cffg.kernels.gaussian_projection import image_channels
 
 
 def _design(params, dims):
@@ -24,38 +25,17 @@ def _design(params, dims):
 
 def _image(eta, precision, design):
     """Mean, finite covariance and flat directions in the residual space."""
-    roots, axes, scale, natural = gauss._likelihood_axes(eta, precision)
-    image = (design / scale) @ axes
-    cutoff = len(eta) * jnp.finfo(eta.dtype).eps * (roots.max() ** 2)
-    active = roots**2 > cutoff
-    # The eigensolve and dot product can leave cancellation noise on a
-    # numerically flat axis even when the corresponding root is positive.
-    error = 8 * len(eta) * jnp.finfo(eta.dtype).eps * (abs(axes.T) @ abs(eta / scale))
-    natural = jnp.where(~active & (abs(natural) <= error), 0, natural)
-    reciprocal = jnp.where(active, 1 / jnp.where(active, roots, 1), 0)
-    finite = image * reciprocal
-    # Suppress dot-product cancellation before normalizing a null direction.
-    error = 8 * len(eta) * jnp.finfo(eta.dtype).eps * (abs(design / scale) @ abs(axes))
-    flat = jnp.where(active | (abs(image) <= error), 0, image)
-    # Only the span of each free direction matters. Normalization prevents
-    # a large transform column from masking an independent small one.
-    norms = abs(flat).max(axis=0)
-    flat = flat / jnp.where(norms > 0, norms, 1)
-    rhs = jnp.where(active, 0, natural) / jnp.where(norms > 0, norms, 1)
-    logdet = 2 * (
-        jnp.log(scale).sum()
-        + jnp.log(jnp.where(active, roots, 1)).sum()
-        + jnp.log(jnp.where((~active) & (norms > 0), norms, 1)).sum()
-    )
+    channels = image_channels(eta, precision, design)
+    finite, flat, rhs = channels.finite, channels.free, channels.tilt
     design_rows = jnp.column_stack((flat.T, rhs))
     slots = design.shape[0] + 1
     augmented = jnp.pad(design_rows, ((0, max(0, slots - len(rhs))), (0, 0)))
     return (
-        jnp.where(gauss._psd_ok(precision), finite @ (reciprocal * natural), jnp.nan),
+        jnp.where(gauss._psd_ok(precision), finite @ channels.target, jnp.nan),
         finite @ finite.T,
         jnp.linalg.qr(augmented, mode="r"),
-        (~active).sum(dtype=jnp.int32),
-        logdet,
+        (~channels.active).sum(dtype=jnp.int32),
+        channels.logdet,
     )
 
 

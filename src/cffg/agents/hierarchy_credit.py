@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 import jax.numpy as jnp
 import numpy as np
 
+from cffg.kernels.changing_learning import informative_counts
 from cffg.vm.learn import Learnables
 
 
@@ -105,12 +106,7 @@ class CreditState:
             endpoint = previous.T if parent else previous
             if frame.pending:
                 m = pair.sum(0) if parent else pair
-                # Test each conditional column before pooling events. Source
-                # evidence alone and deterministic columns have zero score.
-                mass = m.sum(axis=-2, keepdims=True)
-                score = m - frame.kernel * mass
-                changed = np.any(np.abs(score) > 64 * eps * mass, axis=-2, keepdims=True)
-                counts = np.where(changed & (reading >= 0), m, 0.)
+                counts = informative_counts(m, frame.kernel, eps) if reading >= 0 else np.zeros_like(m)
                 pending = record(frame.owner, frame.tick, frame.action, frame.filtered, m, counts, version)
                 frames[i] = replace(frame, pending=pending)
 

@@ -1,5 +1,7 @@
 """Producer-owned rank certificates, without a global precision floor."""
 
+from fractions import Fraction
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -487,3 +489,175 @@ def test_rotated_channel_noise_derivative_uses_the_gaussian_integral():
     expected = (u @ u) / (1 + u @ u)**2 * jnp.concatenate([u, jnp.outer(u, u).ravel()])
     for derivative in (jax.jacfwd, jax.jacrev):
         np.testing.assert_allclose(jax.jit(derivative(projected))(1.), expected, rtol=64 * np.finfo(float).eps)
+
+@pytest.mark.parametrize("dtype", [jnp.float32, pytest.param(jnp.float64, marks=pytest.mark.slow)])
+def test_forward_free_coordinate_mapped_alongside_a_proper_parent(dtype):
+    # One independent incoming coordinate has not yet received a prior. Its
+    # image is unbounded for every nonzero gain, even beside a stiff channel.
+    eta = jnp.zeros(2, dtype)
+    precision = jnp.diag(jnp.array([0., 1.], dtype))
+    noise = jnp.array([[4.083748]], dtype)
+
+    def apply(gain):
+        matrix = jnp.array([[gain, 1.0018137]], dtype)
+        return message("forward", eta, precision, matrix, noise)
+
+    scales = jnp.asarray([.3657404, .01, 100., 0., jnp.inf], dtype)
+    for run in (jax.vmap(apply), jax.jit(jax.vmap(apply))):
+        h, p = run(scales)
+        np.testing.assert_array_equal(h[:4], 0.)
+        np.testing.assert_array_equal(p[:3], 0.)
+        expected = 1 / (1 / 4.083748 + 1.0018137**2)
+        np.testing.assert_allclose(p[3], expected, rtol=64 * np.finfo(dtype).eps)
+        assert np.isnan(h[-1]).all() and np.isnan(p[-1]).all()
+
+
+@pytest.mark.parametrize("dtype", [jnp.float32, jnp.float64])
+def test_forward_rotated_incoming_rank_one_and_nullspace_tilt(dtype):
+    # Rotating both this input and the map cannot change the output.
+    angles = jnp.asarray(np.deg2rad(np.arange(0, 180, 3)), dtype)
+    noise = jnp.array([[4.083748]], dtype)
+    gain = jnp.array([[.3657404, 1.0018137]], dtype)
+
+    def rotate(angle):
+        source = jnp.array([-jnp.sin(angle), jnp.cos(angle)])
+        free = jnp.array([jnp.cos(angle), jnp.sin(angle)])
+        matrix = gain @ jnp.stack((free, source))
+        prior = jnp.outer(source, source)
+        ordinary = message("forward", jnp.zeros(2, dtype), prior, matrix, noise)
+        tilted = forward_component(free, prior, matrix, jnp.zeros(1, dtype), noise)
+        # Mapping only the informed coordinate leaves a proper image.
+        supported = forward_component(2 * source, prior, source[None, :],
+                                      jnp.zeros(1, dtype), noise)
+        return ordinary, tilted, supported
+
+    (eta, precision), tilted, supported = jax.jit(jax.vmap(rotate))(angles)
+    np.testing.assert_array_equal(eta, 0.)
+    np.testing.assert_array_equal(precision, 0.)
+    assert tilted.valid.all() and not tilted.normalizable.any()
+    np.testing.assert_array_equal(tilted.precision, 0.)
+    tol = 128 * np.finfo(dtype).eps
+    np.testing.assert_allclose(tilted.eta, 1 / .3657404, rtol=tol)
+    assert supported.valid.all() and supported.normalizable.all()
+    expected = 1 / (1 + 1 / 4.083748)
+    np.testing.assert_allclose(supported.precision, expected, rtol=tol)
+    np.testing.assert_allclose(supported.eta, 2 * expected, rtol=tol)
+
+
+def test_singular_projection_derivative_and_invisible_tilt():
+    h, p = jnp.array([0., 2.]), jnp.diag(jnp.array([0., 1.]))
+    w = jnp.array([[2.]])
+
+    def image(a):
+        return forward_component(h, p, jnp.array([[0., a]]), jnp.zeros(1), w).eta[0]
+
+    # The first coordinate integrates to a common scale only without a tilt.
+    expected = lambda a: 2 * a / (.5 + a**2)
+    np.testing.assert_allclose(jax.grad(image)(1.5), jax.grad(expected)(1.5), atol=1e-10)
+    tilted = forward_component(h.at[0].set(1.), p, jnp.array([[0., 1.]]), jnp.zeros(1), w)
+    assert not tilted.valid
+
+
+@pytest.mark.parametrize("dtype", [jnp.float32, jnp.float64])
+def test_free_image_rank_is_independent_of_finite_gain_and_noise_scales(dtype):
+    h = jnp.zeros(2, dtype)
+    p = jnp.diag(jnp.array([0., 1.], dtype))
+    eye = jnp.eye(2, dtype=dtype)
+
+    def solve(g, weight):
+        gain = jnp.array([[1., g], [0., 1.]], dtype)
+
+        def image(offset):
+            return forward_component(h, p, gain, offset, eye)
+
+        pair = image(h)
+        prior = p.at[1, 1].set(weight)
+        ones = jnp.ones((1, 2), dtype)
+        scalar = forward_component(h, prior, ones, h[:1], eye[:1, :1])
+        sent = message("forward", h, prior, ones, eye[:1, :1]), message("forward", h, p, gain, eye)
+        free = forward_component(h, jnp.zeros_like(p), jnp.array([[1., 1.], [1., -1.]], dtype),
+                                 h, eye.at[0, 0].set(g**2))
+        slope = jax.jvp(lambda b: image(b).eta, (h,), (eye[1],))[1]
+        return pair, scalar, free, slope, sent
+
+    scales = jnp.array([1., 1e3, 1e6, 1e7, 1e15, 1e17], dtype)
+    weights = (1 / scales**2).at[1].set(1e-13)
+    pair, scalar, free, slope, sent = jax.jit(jax.vmap(solve))(scales, weights)
+    for outgoing in jax.tree.leaves(sent):
+        np.testing.assert_array_equal(outgoing, 0.)
+    for result in (pair, scalar, free):
+        assert result.valid.all() and not result.normalizable.any()
+    np.testing.assert_array_equal(scalar.precision, 0.)
+    np.testing.assert_array_equal(free.precision, 0.)
+    expected = np.broadcast_to(np.diag([0., .5]), pair.precision.shape)
+    np.testing.assert_allclose(pair.precision, expected, atol=64 * np.finfo(dtype).eps)
+    np.testing.assert_allclose(slope, expected[:, 1], atol=64 * np.finfo(dtype).eps)
+
+
+@pytest.mark.parametrize("dtype,scale", [(jnp.float32, 1e7), (jnp.float64, 1e15)])
+def test_nearly_parallel_gain_retains_its_transverse_component(dtype, scale):
+    angles = np.deg2rad(np.arange(0, 180, 3))
+    c, s = np.cos(angles), np.sin(angles)
+    rotations = np.array([[c, -s], [s, c]]).transpose(2, 0, 1)
+    gains = jnp.asarray(rotations @ np.array([[1., scale], [0., 1.]]), dtype)
+    h, p = jnp.zeros(2, dtype), jnp.diag(jnp.array([0., 1.], dtype))
+
+    def solve(gain):
+        return forward_component(h, p, gain, h, jnp.eye(2, dtype=dtype))
+
+    def expected(gain):
+        # The stored coefficients can differ materially from the ideal rotation.
+        a, b, c, d = (Fraction(float(x)) for x in gain.flat)
+        transverse_sq = (a * d - b * c)**2 / (a * a + c * c)
+        return float(1 / (1 + transverse_sq))
+
+    result = jax.jit(jax.vmap(solve))(gains)
+    assert result.valid.all() and not result.normalizable.any()
+    np.testing.assert_allclose(np.trace(result.precision, axis1=1, axis2=2),
+                               list(map(expected, np.asarray(gains))), rtol=64 * np.finfo(dtype).eps)
+
+
+def test_informative_subspace_sees_tilt_shift_in_correlated_noise():
+    gain = jnp.array([[1., .5], [0., 1.]])
+    noise = jnp.linalg.inv(jnp.array([[2., .3], [.3, 1.]]))
+    source = jnp.diag(jnp.array([0., 1.]))
+    h, b = jnp.array([.4, .6]), jnp.array([.7, -.8])
+    result = forward_component(h, source, gain, b, noise)
+    assert result.valid and not result.normalizable
+    np.testing.assert_allclose(result.precision, np.diag([0., .5]), atol=1e-12)
+    np.testing.assert_allclose(result.eta, [.4, (-.8 + .6 - .5 * .4 - .3 * .4) / 2], atol=1e-12)
+
+
+def test_partial_forward_keeps_a_stable_residual_basis_for_a_nearly_axial_gain():
+    # Row balancing the free column is useful for rank but can make two
+    # residual rows nearly parallel if it also chooses their coordinates.
+    args = (
+        jnp.array([.4, -.5, .2]),
+        jnp.diag(jnp.array([0., 1.7, 2.3])),
+        jnp.array([[4.8, .2, .3], [-1.7e-6, 3., -.4], [.51, .7, 4.]]),
+        jnp.array([1., .3, -.7]),
+        jnp.array([[2., .5, -.1], [.5, 1., .3], [-.1, .3, 2.3]]),
+    )
+    direction = (
+        jnp.array([.1, -.7, 1.]),
+        jnp.diag(jnp.array([0., .5, .2])),
+        jnp.eye(3),
+        jnp.ones(3),
+        jnp.eye(3),
+    )
+
+    def dense(h, p, a, b, w):
+        # The conditional precision is well conditioned in this reference.
+        gain = jnp.linalg.solve(a.T @ w @ a + p, a.T @ w).T
+        prec = w - gain @ a.T @ w
+        return gain @ h + prec @ b, prec
+
+    def actual(*inputs):
+        out = forward_component(*inputs)
+        return out.eta, out.precision
+
+    expected = jax.jvp(dense, args, direction)
+    p, v = jax.tree.map(lambda x: x.astype(jnp.float32), (args, direction))
+    result = jax.jvp(actual, p, v)
+    for value, reference in zip(jax.tree.leaves(result), jax.tree.leaves(expected), strict=True):
+        np.testing.assert_allclose(value, reference, rtol=2e-5, atol=2e-6)

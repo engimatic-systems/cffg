@@ -1,25 +1,10 @@
 """Rank and arithmetic certificates for normalized linear-mixture components."""
 
-from typing import NamedTuple
-
 import jax
 import jax.numpy as jnp
 
 from cffg.kernels import gauss
-
-
-class GaussianComponent(NamedTuple):
-    eta: jax.Array
-    precision: jax.Array
-    normalizable: jax.Array
-    valid: jax.Array
-
-
-class RankEvidence(NamedTuple):
-    rank: jax.Array
-    generator: jax.Array
-    resolved: jax.Array
-    valid: jax.Array
+from cffg.kernels.gaussian_projection import GaussianComponent, partial_forward, rank_evidence
 
 
 def _column_evidence(generator, matrix, spectral_error):
@@ -31,22 +16,7 @@ def _column_evidence(generator, matrix, spectral_error):
     # Equilibration must not amplify cancellation in a nullspace projection.
     error = 16 * matrix.shape[0] * jnp.finfo(factor.dtype).eps * product_scale + spectral_error
     factor = jnp.where(jnp.abs(factor) > error, factor, 0.0)
-    return _rank_evidence(factor, finite)
-
-
-def _rank_evidence(factor, finite):
-    scaled = jnp.where(jnp.isfinite(factor), factor, 0.0)
-    for axis in (0, 1):
-        scale = jnp.max(jnp.abs(scaled), axis=axis, keepdims=True)
-        # A zero row/column stays zero; the dummy divisor adds no information.
-        scaled = scaled / jnp.where(scale > 0, scale, 1.0)
-    singular = jnp.linalg.svd(scaled, compute_uv=False, full_matrices=False)
-    # Only numerically independent directions may define a normalized density.
-    tolerance = 16 * max(factor.shape) * jnp.finfo(factor.dtype).eps * singular[0]
-    rank = jnp.sum(singular > tolerance)
-    # A value above roundoff but below the independence threshold is ambiguous.
-    ambiguous = (singular > tolerance / 8) & (singular <= tolerance)
-    return RankEvidence(rank, factor, ~ambiguous.any(), finite & jnp.isfinite(singular).all())
+    return rank_evidence(factor, finite)
 
 
 def _full_column_rank(generator, matrix, spectral_error):
@@ -116,18 +86,17 @@ def backward_evidence(precision, matrix, proper, noise_precision=None):
 
 
 def forward_component(eta_i, precision_i, matrix, offset, noise_precision):
-    """Forward Schur rank remains authoritative after matrix reconstruction."""
-    proper_input = gauss._pd_ok(precision_i)
-    weighted = noise_precision @ matrix
-    system = matrix.T @ weighted + precision_i
-    inverse = gauss._psd_pinv(jnp.where(proper_input, _distinct_diagonal(system), system))
-    projection = _schur_projection(
-        noise_precision - weighted @ inverse @ weighted.T, noise_precision, proper_input,
+    """Forward image rank remains authoritative after matrix reconstruction."""
+    proper_input = gauss._resolved_precision(precision_i)
+    identity = jnp.eye(len(eta_i), dtype=eta_i.dtype)
+    partial = partial_forward(
+        jnp.where(proper_input, 0., eta_i), jnp.where(proper_input, identity, precision_i),
+        jnp.where(proper_input, 0., matrix), jnp.where(proper_input, 0., offset),
+        jnp.where(proper_input, jnp.eye(len(offset), dtype=eta_i.dtype), noise_precision),
     )
-    eta_schur = projection.matrix @ offset + weighted @ (inverse @ eta_i)
-
-    covariance_i = gauss._pd_inverse(precision_i)
-    mean_i = gauss._pd_solve(precision_i, eta_i)
+    source = jnp.where(proper_input, precision_i, identity)
+    covariance_i = gauss._pd_inverse(source)
+    mean_i = gauss._pd_solve(source, eta_i)
     covariance_noise = gauss._pd_inverse(noise_precision)
     covariance = covariance_noise + matrix @ covariance_i @ matrix.T
     precision = gauss._pd_inverse(covariance)
@@ -136,15 +105,15 @@ def forward_component(eta_i, precision_i, matrix, offset, noise_precision):
         gauss._pd_ok(covariance_i) & gauss._pd_ok(covariance_noise)
         & gauss._pd_ok(covariance) & gauss._pd_ok(precision)
     )
-    normalizable = proper_input | projection.full_rank
-    precision = jnp.where(proper_input, precision, projection.matrix)
-    eta = jnp.where(proper_input, eta, eta_schur)
+    normalizable = proper_input | partial.normalizable
+    precision = jnp.where(proper_input, precision, partial.precision)
+    eta = jnp.where(proper_input, eta, partial.eta)
     valid = (
         gauss._pd_ok(noise_precision) & gauss._psd_ok(precision_i)
         & jnp.all(jnp.isfinite(matrix)) & jnp.all(jnp.isfinite(offset))
         & jnp.all(jnp.isfinite(eta_i)) & jnp.all(jnp.isfinite(eta))
         & jnp.all(jnp.isfinite(precision))
-        & jnp.where(proper_input, covariance_valid, projection.valid)
+        & jnp.where(proper_input, covariance_valid, partial.valid)
         & jnp.where(normalizable, gauss._pd_ok(precision), True)
     )
     return GaussianComponent(eta, precision, normalizable, valid)

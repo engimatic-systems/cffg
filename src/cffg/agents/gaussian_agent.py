@@ -20,7 +20,7 @@ from cffg.core.ir import ConstraintKind, GAUSSIAN_INTERVAL_TYPES
 from cffg.kernels.ef import resolved_correlation
 from cffg.vm.engine import Engine
 from cffg.kernels.neural_artifacts import array_digest
-from cffg.vm.params import set_params
+from cffg.vm.params import _condition_transition, set_params, with_log_priors
 from cffg.vm.runtime_types import SolverDispatch, fallback, validate_budget_fallback
 from cffg.vm.runtime_types import FailureDiagnostic, InferenceError, RunResult, RunStatus, _replace
 
@@ -332,11 +332,15 @@ class _GaussianWindows(RollingAgent):
             raise ValueError("execution precision changed since the agent was created")
         state = engine.init_state()
         mean, cov = self._moments
-        if self._regime is not None and spec is self._p:
-            boundary = self._regime.plan_updates(spec, conditioned=spec.regime.prior in updates)
+        planning_regime = self._regime is not None and spec is self._p
+        if planning_regime:
+            q = self._regime.current
+            boundary = {spec.prior: {"mean": q.means, "cov": q.covariances}}
         else:
             boundary = {spec.prior: {"mean": mean, "cov": cov}}
         params = set_params(engine, self.learnables.write(engine, state.params), {**boundary, **updates})
+        if planning_regime and spec.regime.prior not in updates:
+            params = with_log_priors(engine, params, {spec.regime.prior: self._regime.plan_logs()})
         return engine.bind_data(_replace(state, params=params), data)
 
     def _dispatch(self):
@@ -347,8 +351,11 @@ class _GaussianWindows(RollingAgent):
             return SolverDispatch("bp", "bp", method, "score live regimes before mixing command means")
         return None
 
-    def _run(self, engine, spec, data, updates):
+    def _run(self, engine, spec, data, updates, *, conditional=None):
         state = self._prepared(engine, spec, data, updates)
+        if conditional is not None:
+            params = _condition_transition(engine, state.params, spec.regime.transition, conditional)
+            state = _replace(state, params=params)
         options = {}
         if spec is self._p and (self._solver != "auto" or self._alternatives):
             options.update(outer_solver=self._solver, fallback_solvers=self._alternatives)

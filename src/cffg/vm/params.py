@@ -162,6 +162,14 @@ def _apply_runtime_writes(
     return out
 
 
+def _condition_transition(engine, params, name, matrix):
+    """Condition a dedicated matrix_cat for one private branch solve."""
+    member = engine.arena.member_of[name]
+    address = member.parameter("matrix")
+    value = _transform(member.factor_type, address, matrix)
+    return _apply_runtime_writes(params, [_RuntimeWrite(address.key, address.index, value)])
+
+
 def with_log_priors(engine, params, priors):
     """Install a boundary marginal at each named categorical prior, after learning.
 
@@ -201,6 +209,9 @@ def set_params(
         if factor_name not in engine.arena.member_of:
             raise KeyError(f"unknown or parameterless factor {factor_name!r}")
         if factor_name not in engine.arena.writable_members:
+            if any(plan.ftype == "matrix_cat" and factor_name in plan.sources
+                   for plan in engine.arena.learn_plans):
+                raise ValueError(f"factor {factor_name!r} is a learner-owned transition")
             raise ValueError(
                 f"factor {factor_name!r} has only an internal composite address"
             )

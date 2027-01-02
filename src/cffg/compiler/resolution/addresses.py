@@ -67,6 +67,7 @@ def resolve_learnables(
     readers can supply statistics; an explicit source list can narrow that
     selection. GFE composites are write-only in declared learning because they
     own their parameter-message updates separately."""
+    from cffg.core.gaussian_agent import regime_transition_owner
     from cffg.core.recurrence_tree import recurrence_layout
     from cffg.kernels.families import FAMILIES
     from cffg.kernels.learning_schema import persistent_schema
@@ -191,4 +192,6 @@ def resolve_learnables(
         except ValueError as error:
             raise CompileError(str(error)) from error
         plans.append(plan)
+    if regime_transition_owner(t) is not None:
+        addresses.writable_members.discard(t.agent.regime.transition)
     return plans

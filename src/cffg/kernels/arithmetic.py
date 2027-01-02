@@ -1,4 +1,4 @@
-"""Compensated additions and recipient-excluding message sums."""
+"""Compensated arithmetic and recipient-excluding message sums."""
 
 import jax
 import jax.numpy as jnp
@@ -12,6 +12,46 @@ def _two_sum(a, b):
     b_part = rounded(high - a)
     a_part = rounded(high - b_part)
     return high, rounded(a - a_part) + rounded(b - b_part)
+
+
+_round = jax.lax.optimization_barrier
+
+
+def _split_mantissa(x):
+    """Round to the upper half of the significand for Dekker's product residual."""
+    word = jnp.uint32 if x.dtype == jnp.float32 else jnp.uint64
+    bits = 12 if x.dtype == jnp.float32 else 27
+    raw = jax.lax.bitcast_convert_type(x, word)
+    upper = (raw + word(1 << (bits - 1))) & ~word((1 << bits) - 1)
+    high = jax.lax.bitcast_convert_type(upper, x.dtype)
+    return high, _round(x - high)
+
+
+def _two_product(a, b):
+    """Rounded product and its low word when split products are representable."""
+    ah, al = _split_mantissa(a)
+    bh, bl = _split_mantissa(b)
+    # Canonicalize signed zero to force a rounded product before subtraction.
+    # A backend can still contract a multiply through an optimization barrier.
+    prod = _round(a * b)
+    prod = jnp.where(prod == 0, 0., prod)
+    err = _round(_round(ah * bh) - prod)
+    err = _round(err + _round(ah * bl))
+    err = _round(err + _round(al * bh))
+    err = _round(err + _round(al * bl))
+    return prod, err
+
+
+def subtract_product(base, left, right):
+    """Evaluate base - left @ right when almost all significant digits can cancel."""
+    def subtract(i, carry):
+        high, low = carry
+        product, tail = _two_product(left[:, i, None], right[None, i, :])
+        high, error = _two_sum(high, -product)
+        return high, low + (error - tail)
+
+    high, low = jax.lax.fori_loop(0, left.shape[1], subtract, (base, jnp.zeros_like(base)))
+    return high + low
 
 
 def add(high, low, increment, *, count=False):

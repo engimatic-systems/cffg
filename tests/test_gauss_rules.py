@@ -382,3 +382,33 @@ def test_affine_gradient_keeps_independent_coordinate_units(dtype):
             return rule(e, precision, identity, zero, precision)[0]
         _, tangent = jax.jvp(output, (zero,), (np.ones_like(zero),))
         np.testing.assert_allclose(tangent, .5, rtol=8 * np.finfo(dtype).eps)
+
+
+@pytest.mark.parametrize("dtype,gain", [(np.float32, 1e7), (np.float64, 1e15)])
+def test_affine_prediction_is_independent_of_a_singular_batch_neighbor(dtype, gain):
+    import jax
+    import jax.numpy as jnp
+
+    h = np.zeros((2, 2), dtype)
+    p = np.stack([np.diag(np.array([0., 1.], dtype))] * 2)
+    a = np.array([[[1., gain], [0., 1.]], [[0., 0.], [0., 0.]]], dtype)
+    w = np.stack([np.eye(2, dtype=dtype)] * 2)
+    expected = np.stack((np.diag([0., .5]), np.eye(2)))
+
+    def predict(a, b):
+        return gauss.linear_forward(h, p, a, b, w)
+
+    direction = np.ones_like(h)
+    (_, precision), (slope, _) = jax.jit(
+        lambda x: jax.jvp(lambda b: predict(x, b), (h,), (direction,))
+    )(a)
+    for result, reference in ((precision, expected), (slope, expected.sum(axis=2))):
+        np.testing.assert_allclose(result, reference, atol=64 * np.finfo(dtype).eps)
+
+    # Summing a free source with an independent broad source stays flat.
+    broad = p[:1].copy()
+    broad[0, 1, 1] = 1 / gain**2
+    eta, precision = gauss.linear_forward(h[:1], broad, jnp.ones((1, 1, 2), dtype),
+                                          h[:1, :1], w[:1, :1, :1])
+    np.testing.assert_array_equal(eta, 0.)
+    np.testing.assert_array_equal(precision, 0.)

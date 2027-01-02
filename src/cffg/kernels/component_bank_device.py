@@ -34,7 +34,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.kernels.arithmetic import _two_sum
+from cffg.kernels.arithmetic import _two_product, _two_sum
 from cffg.kernels.component_bank import ComponentBank, _snapshot, _validated_merge
 from cffg.kernels.mixed_scoring import validate_bank
 from cffg.kernels.mixed_state import MixedBank, MixedCarry
@@ -177,24 +177,8 @@ def _sub(a, b):
 _round = jax.lax.optimization_barrier
 
 
-def _split_mantissa(x):
-    """Round to the upper half of the significand for Dekker's product residual."""
-    word = jnp.uint32 if x.dtype == jnp.float32 else jnp.uint64
-    bits = 12 if x.dtype == jnp.float32 else 27
-    raw = jax.lax.bitcast_convert_type(x, word)
-    upper = (raw + word(1 << (bits - 1))) & ~word((1 << bits) - 1)
-    high = jax.lax.bitcast_convert_type(upper, x.dtype)
-    return high, _round(x - high)
-
-
 def _mul(a, b):
-    ah, al = _split_mantissa(a.hi)
-    bh, bl = _split_mantissa(b.hi)
-    prod = _round(a.hi * b.hi)
-    err = _round(_round(ah * bh) - prod)
-    err = _round(err + _round(ah * bl))
-    err = _round(err + _round(al * bh))
-    err = _round(err + _round(al * bl))
+    prod, err = _two_product(a.hi, b.hi)
     finfo = jnp.finfo(prod.dtype)
     # Near underflow the split products can lose the residual of the high
     # product. Decline that range instead of treating a flushed zero as exact.
