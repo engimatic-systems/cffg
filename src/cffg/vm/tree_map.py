@@ -9,6 +9,7 @@ import numpy as np
 
 from cffg.vm.execution.parameters import constraint_parameters
 from cffg.vm.execution.support import host_log_support
+from cffg.vm.matching import conditional_assignments, has_injection
 from cffg.kernels.runtime import discrete_potential, parameters
 from cffg.vm.runtime_types import FailureDiagnostic, MapCertificate, RunStatus, SupportWitness, _replace
 
@@ -124,23 +125,18 @@ def _retain(best, key, cost, labels):
 
 
 def _structured(node, terms, parent):
-    """Minimize by used-label mask or running count. Never expand a joint table."""
-    distinct = node.kind == "alldifferent"
-    limit = None if distinct else int(np.asarray(node.payload.threshold))
+    """Minimize by matching or running count without expanding a joint table."""
+    if node.kind == "alldifferent":
+        return conditional_assignments(terms, node.edges.index(parent) if parent is not None else None)
+    limit = int(np.asarray(node.payload.threshold))
     rows = {(0, None): (0, ())}
     for edge, costs in zip(node.edges, terms, strict=True):
         following = {}
         for (used, key), (cost, path) in rows.items():
             for label, extra in costs.items():
-                if distinct:
-                    bit = 1 << label
-                    if used & bit:
-                        continue
-                    updated = used | bit
-                else:
-                    updated = used + label
-                    if updated > limit:
-                        continue
+                updated = used + label
+                if updated > limit:
+                    continue
                 index = updated, label if edge == parent else key
                 _retain(following, index, cost + extra, path + (label,))
         rows = following
@@ -237,6 +233,13 @@ def explain_support(arena, result):
     failure = result.failure
     if witness is not None and witness.kind == "local" and failure.factor is None:
         failure = replace(failure, factor=witness.factors[0])
+    if failure.factor is None:
+        for plan in arena.constraint_groups:
+            if plan.type == "alldifferent":
+                indices = arena.message_indices(plan.gather, plan.cards[0])
+                if not bool(has_injection(host_log_support(np.asarray(result.state.messages)[indices]))):
+                    failure = replace(failure, factor=plan.name)
+                    break
     return replace(result, failure=failure, support_witness=witness)
 
 
@@ -292,7 +295,7 @@ def refresh_support(engine, state):
         for slot in (edge.slot0, edge.slot1) if edge.interior else (edge.slot0,):
             start = engine.arena.message_starts[slot]
             reset[start:start + edge.card] = True
-    uniform = engine._uniform_messages().astype(state.messages.dtype)
+    uniform = engine._state_lifecycle._initial_messages(state.params).astype(state.messages.dtype)
     messages = jnp.where(reset & ~mask, uniform, state.messages)
     return _replace(state, messages=messages)
 

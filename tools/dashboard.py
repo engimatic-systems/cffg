@@ -230,7 +230,7 @@ EPIC_FILES = {
     "M16 · Plates": ["test_plates.py", "test_plate_grid.py", "test_plate_lowering.py",
                      "test_nested_plates.py", "test_nested_plate_bundle.py", "test_plate_storage.py", "test_plate_learning.py",
                      "test_plate_recurrence.py"],
-    "M17 · Constraints": ["test_csp.py"],
+    "M17 · Constraints": ["test_csp.py", "test_assignment_frontier.py"],
     "M14 · Hybrid": [
         "test_mixg.py",
         "test_swkf_reference.py",
@@ -243,7 +243,7 @@ EPIC_FILES = {
         "test_hybrid_epistemics.py",
         "test_gaussian_softplus.py", "test_binary_mixture.py", "test_hybrid_gfe.py",
         "test_gaussian_preference.py", "test_shared_context.py", "test_plan_options.py",
-        "test_switched_options.py",
+        "test_switched_options.py", "test_switched_replay.py",
         "test_recurrence_learning_numerics.py",
         "test_recurrence_checkpoint.py",
         "test_recurrence_link.py",

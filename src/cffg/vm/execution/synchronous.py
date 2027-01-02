@@ -249,14 +249,17 @@ def _constraint_writes(arena: Arena, messages: jax.Array, params, op, failures):
     writes for the discrete arena, folded into damping by the caller."""
     writes = []
     failure = empty_failure()
+    status = jnp.asarray(0)
     for c in arena.constraint_groups:
         inc = _disc_rows(arena, messages, c.gather, c.cards)
         delta = _execute_constraint(
             c, inc, _parameters.constraint_parameters(c, params), op
         )
+        if delta.status is not None:
+            status = jnp.maximum(status, delta.status[0])
         writes.append((c.scatter, c.cards, delta.outgoing))
         failure = simultaneous_failure(failure, failures.delta(c, delta, "disc", discrete_dtype=messages.dtype))
-    return writes, failure
+    return writes, failure, status
 
 
 def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
@@ -327,7 +330,8 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
                 g.param_size,
                 delta.outgoing.counts.reshape((len(g.members), g.param_size)),
             )
-        constraint_writes, constraint_failure = _constraint_writes(arena, messages, params, op, failures)
+        constraint_writes, constraint_failure, status = _constraint_writes(arena, messages, params, op, failures)
+        inner_status = jnp.maximum(inner_status, status)
         failure = simultaneous_failure(failure, constraint_failure)
         for scatter, cards, out in constraint_writes:
             new = _set_disc_rows(arena, new, scatter, cards, out)

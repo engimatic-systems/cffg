@@ -8,6 +8,7 @@ from cffg.compiler.compiled import ConstraintPlan, GroupPlan
 from cffg.kernels.ef import log_support
 from cffg.kernels.interior_gfe import compatible
 from cffg.vm.execution.parameters import ConstraintParameters
+from cffg.vm.matching import has_injection
 from cffg.kernels.runtime import discrete_potential
 
 
@@ -85,21 +86,7 @@ def constraint_zero_support(
             allowed &= (values >= 0) & (values < plan.cards[role]) & support[values]
         return ~allowed.any()
 
-    # Compiler admission bounds the shared cardinality to ten. Reachability
-    # tracks precisely which subsets can be assigned to successive ports.
-    card = plan.cards[0]
-    subsets = jnp.arange(1 << card, dtype=jnp.int32)
-    bits = 1 << jnp.arange(card, dtype=jnp.int32)
-    contains = (bits[:, None] & subsets) != 0
-    previous = bits[:, None] ^ subsets
-
-    def include(reachable, support):
-        assigned = contains & reachable[previous] & support[:, None]
-        return assigned.any(axis=0), None
-
-    empty = subsets == 0
-    reachable, _ = jax.lax.scan(include, empty, jnp.stack(incoming))
-    return ~reachable.any()
+    return ~has_injection(jnp.stack(incoming))
 
 
 def damp_messages(old, proposal, damp):
