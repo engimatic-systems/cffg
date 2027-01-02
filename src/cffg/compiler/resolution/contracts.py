@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from cffg.core.clock import ClockSpec
+from cffg.core.ir import CarrySpec
 from cffg.kernels._immutable import FrozenArray, ImmutableRecord
 from cffg.compiler.compiled import (
     ConstraintPlan,
@@ -42,3 +43,4 @@ class ResolvedCompileData(ImmutableRecord):
     mu3: tuple[Mu3Plan, ...]
     goal_parameters: tuple[GoalParameterPlan, ...]
     clock: ClockSpec | None = None
+    carries: tuple[CarrySpec, ...] = ()

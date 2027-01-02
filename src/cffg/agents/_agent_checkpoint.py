@@ -20,12 +20,11 @@ from cffg.agents._agent_mu3 import (
 )
 from cffg.agents._constraint_checkpoint import legacy_constraint_keys
 from cffg.compiler.resolution.sources import resolve_arrays
-from cffg.kernels.packing import _log_of
+from cffg.vm.carry import check_belief, with_beliefs
 from cffg.kernels.neural_artifacts import array_digest, write_snapshot
 from cffg.core.ir import AgentSpec, Template
 from cffg.vm.engine import _replace
 from cffg.vm.learn import Learnables
-from cffg.vm.params import with_log_priors
 from cffg.vm.ticks import resume_learning
 from cffg.vm.learning_checkpoint import CHECKPOINT_MANIFEST_KEY
 from cffg.kernels.learning_schema import PERSISTENT_MANIFEST_KEY
@@ -474,32 +473,6 @@ def static_parameter_hash(
     return digest.hexdigest()
 
 
-def check_belief(
-    value: np.ndarray,
-    label: str,
-    *,
-    expected_shape: tuple[int, ...] | None = None,
-    normalized: bool = False,
-) -> np.ndarray:
-    """Validate categorical mass while preserving checkpoint bits exactly."""
-    value = np.asarray(value)
-    if value.ndim != 1:
-        raise ValueError(f"{label} must be a 1-D categorical belief, got {value.shape}")
-    if expected_shape is not None and value.shape != expected_shape:
-        raise ValueError(f"{label} shape {value.shape} != {expected_shape}")
-    if not np.all(np.isfinite(value)) or np.any(value < 0):
-        raise ValueError(f"{label} must be finite and non-negative")
-    total = value.sum()
-    if not np.isfinite(total) or total <= 0:
-        raise ValueError(f"{label} must have positive finite mass")
-    if normalized:
-        real_dtype = value.dtype if np.issubdtype(value.dtype, np.floating) else float
-        tolerance = np.finfo(real_dtype).eps * max(8, value.size * 4)
-        if abs(float(total) - 1.0) > tolerance:
-            raise ValueError(f"{label} must sum to one within dtype precision")
-    return value.copy()
-
-
 def _validate_versioned_envelope(
     agent: RollingAgent,
     data: dict[str, np.ndarray],
@@ -850,8 +823,8 @@ def _planning_inputs(
 ):
     state = agent.plan.init_state()
     params = learnables.write(agent.plan, dict(state.params))
-    priors = {b.prior: _log_of(beliefs[k]) for k, b in agent._plan_bindings.items()}
-    state = _replace(state, params=with_log_priors(agent.plan, params, priors))
+    params = with_beliefs(agent.plan, params, agent._plan_bindings.values(), beliefs)
+    state = _replace(state, params=params)
     return agent.plan.with_goal_priors(state, goals) if goals else state
 
 

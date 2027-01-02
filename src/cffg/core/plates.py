@@ -23,7 +23,7 @@ import dataclasses
 
 import numpy as np
 
-from cffg.core.compose import SCOPE_SEP, ComposeError, bond
+from cffg.core.compose import SCOPE_SEP, ComposeError, bond, rebind_variable
 from cffg.core.equality_tree import plan_equality_tree
 from cffg.core.plate_grid import PlateGrid
 from cffg.core.ir import (
@@ -80,7 +80,8 @@ def _prepared_plates(template, prepare, depth):
 
 
 def _owner_template(template, plates):
-    out = dataclasses.replace(template, blobs=dict(template.blobs), learnables=dict(template.learnables))
+    out = dataclasses.replace(template, blobs=dict(template.blobs), learnables=dict(template.learnables),
+                              carries=dict(template.carries))
     for name, spec, fragment, private in plates:
         _install_shared(out, name, spec, fragment, private)
     return out
@@ -236,9 +237,10 @@ def _install_shared(out, plate, spec, frag, per_copy):
 
 def agent_declarations(template):
     agent = template.agent
-    references = {"variables": [agent.action], "ports": [agent.action_port, agent.observation_port],
+    references = {"variables": [agent.action] if agent else [],
+                  "ports": [agent.action_port, agent.observation_port] if agent else [],
                   "factors": [], "learnables": []}
-    for belief in agent.beliefs:
+    for belief in (*getattr(agent, "beliefs", ()), *template.carries.values()):
         references["variables"].append(belief.posterior)
         references["factors"].extend([belief.prior, *belief.constraints])
         references["learnables"].append(belief.episode_learnable)
@@ -280,6 +282,24 @@ def project_declarations(template, references):
     return project(template, paths, 0)
 
 
+def scoped_carries(spec, fragment, prefix, private, aliases=None):
+    """Apply the same copy, tied-owner and physical-edge names as the factors."""
+    def scope(name):
+        return _scoped(prefix, name)
+
+    def owner(name):
+        learnable = fragment.learnables[name]
+        return scope(name) if set(learnable.blobs) <= private else spec.shared_name(name)
+
+    result = {}
+    for carry in fragment.carries.values():
+        bound = carry.scoped(scope, owner=owner)
+        if aliases and bound.posterior in aliases:
+            bound = dataclasses.replace(bound, posterior=aliases[bound.posterior])
+        result[bound.name] = bound
+    return result
+
+
 def _install_copy(out, plate, spec, fragment, per_copy, depth, idx):
     prefix = plate_prefix(plate, idx)
     variables, factors, constraints, ports, pblobs, plearn = _scope_copy(
@@ -291,6 +311,7 @@ def _install_copy(out, plate, spec, fragment, per_copy, depth, idx):
         ("ports", ports),
         ("blobs", pblobs),
         ("learnables", plearn),
+        ("carries", scoped_carries(spec, fragment, prefix, per_copy)),
     ):
         clash = set(getattr(out, kind)) & set(new)
         if clash:
@@ -345,6 +366,7 @@ def _apply_broadcast(out: Template, plate: str, spec: PlateSpec, rule: Broadcast
 
 
 def _rename_variable(out: Template, old: str, new: str, proto: VariableSpec) -> None:
+    rebind_variable(out, old, new)
     out.variables.pop(old, None)
     out.variables[new] = dataclasses.replace(proto, name=new)
     for fname, f in out.factors.items():

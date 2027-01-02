@@ -162,7 +162,8 @@ def _base_prior(template, arrays, prior, size):
         raise ValueError(f"provide the fixed statistic array for prior {prior.name!r}")
     if any(source in s.blobs for s in template.learnables.values()):
         raise ValueError(f"cannot detach learnable prior {prior.name!r}")
-    if any(b.prior == prior.name for b in getattr(template.agent, "beliefs", ())):
+    if any(b.prior == prior.name for b in (*getattr(template.agent, "beliefs", ()),
+                                             *template.carries.values())):
         raise ValueError(f"cannot replace rolling belief prior {prior.name!r}")
     base = np.asarray(arrays[source])
     if base.shape != (size,) or base.dtype.kind not in "biuf":

@@ -11,6 +11,7 @@ from cffg.agents._rolling import RollingDecision, _Pending
 from cffg.agents.gaussian_agent import _moments
 from cffg.agents import _boundary
 from cffg.kernels.neural_artifacts import array_digest, write_artifact
+from cffg.vm.carry import check_belief
 from cffg.vm.failure_diagnostics import restore_diagnostic
 from cffg.vm.runtime_types import RunStatus, SolverDispatch, fallback
 
@@ -32,6 +33,7 @@ def save(agent, path):
         "applied": agent._command_array(agent._applied),
         "proposal": agent._command_array(decision.command if decision else None),
     }
+    arrays.update({f"carry:{k}": v for k, v in agent._other.items()})
     meta = dict(
         version=_format(agent), identity=agent._identity,
         tick=agent.tick, episode_tick=agent.episode_tick,
@@ -141,6 +143,7 @@ def _validate_envelope(agent, meta, arrays):
     if version != current and (version, current) != (4, 7):
         raise ValueError(f"incompatible Gaussian agent checkpoint v{version}, expected v{current}")
     expected, fields = set(_BASE_ARRAYS), set(_BASE_META)
+    expected.update(f"carry:{k}" for k in agent._other)
     if "boundary" in meta:
         fields.add("boundary")
     if "execution" in meta:
@@ -295,6 +298,8 @@ def restore(agent, path):
     tick, episode = meta["tick"], meta["episode_tick"]
     if type(tick) is not int or type(episode) is not int or not 0 <= episode <= tick:
         raise ValueError("invalid Gaussian agent cadence")
+    other = {key: check_belief(arrays[f"carry:{key}"], key, expected_shape=value.shape, normalized=True)
+             for key, value in agent._other.items()}
     moments = _moments(arrays["mean"], arrays["cov"], agent._dim, agent._dtype, exact=True)
     applied_array = arrays["applied"]
     dtype = np.dtype(np.int64) if agent._hybrid else agent._dtype
@@ -334,6 +339,7 @@ def restore(agent, path):
     pending = _stage_pending(agent, meta, arrays, legacy=legacy, cursor=cursor, plan=plan)
     if agent._regime is not None:
         agent._regime.current = region
+    agent._other = other
     agent.filter_energy = meta.get("filter_energy")
     agent._clear_plan()
     agent._moments, agent._applied, agent._pending = moments, applied, pending

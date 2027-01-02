@@ -21,6 +21,9 @@ from cffg.core.ir import (
     EF_EDGE_FAMILIES,
     FACTOR_TYPES,
     HYBRID_EDGE_FAMILIES,
+    AgentSpec,
+    CarrySpec,
+    carry_bindings,
     Broadcast,
     BoundaryFactorization,
     Chain,
@@ -405,19 +408,39 @@ def _check_agent(t: Template) -> list[str]:
     The runtime is intentionally name-agnostic, so every role error must be
     caught here while the message can still use the model's own names.
     """
-    if t.agent is None:
-        return []
-
     spec = t.agent
+    if spec is None and not t.carries:
+        return []
+    if any(not isinstance(b, CarrySpec) or key != b.name for key, b in t.carries.items()):
+        return ["each carry key must match its CarrySpec name"]
     if isinstance(spec, gaussian_agent.GAUSSIAN_WINDOW_SPECS):
-        return gaussian_agent.validate_window(t, spec)
-    if t.plates:
+        problems = gaussian_agent.validate_window(t, spec)
+        if t.carries and not problems:
+            primary, *others = carry_bindings(t)
+            problems.extend(_check_carries(t, others))
+            problems.extend(_coupled_boundaries(t, (primary, *others)))
+            if any(b.name == primary.name or b.prior == primary.prior
+                   or b.posterior == primary.posterior for b in others):
+                problems.append("duplicate carry ownership of a Gaussian window")
+        return problems
+    has_copies = bool(t.plates)
+    if has_copies:
         from cffg.core.plates import agent_declarations
 
         try:
             t = agent_declarations(t)
         except (ValueError, KeyError, TypeError) as exc:
             return [f"agent binding: {exc}"]
+    bindings = carry_bindings(t)
+    problems = _check_carries(t, bindings)
+    if isinstance(spec, AgentSpec):
+        if not bindings and not has_copies:
+            problems.append("agent declares no boundary beliefs")
+        problems.extend(_check_action(t, spec))
+    return problems
+
+
+def _check_action(t, spec):
     problems: list[str] = []
     action = t.variables.get(spec.action)
     if action is None:
@@ -465,18 +488,24 @@ def _check_agent(t: Template) -> list[str]:
     ):
         problems.append("agent action and observation DATA ports must be different")
 
-    if not spec.beliefs:
-        problems.append("agent declares no boundary beliefs")
-        return problems
+    return problems
 
+
+def _check_carries(t, bindings):
+    problems = []
+    seen_prior, seen_posterior = set(), set()
     mean_field = {
         c.target for c in t.constraints if c.kind is ConstraintKind.MEAN_FIELD
     }
     seen_names: set[str] = set()
     seen_blocks: dict[str, str] = {}
-    for belief in spec.beliefs:
+    for belief in bindings:
         label = f"agent belief {belief.name!r}"
-        if not belief.name:
+        if belief.prior in seen_prior or belief.posterior in seen_posterior:
+            problems.append(f"{label}: duplicate carry prior or posterior")
+        seen_prior.add(belief.prior)
+        seen_posterior.add(belief.posterior)
+        if not isinstance(belief.name, str) or not belief.name:
             problems.append("agent belief name must not be empty")
         elif belief.name in seen_names:
             problems.append(f"agent belief name {belief.name!r} is duplicated")
@@ -500,6 +529,10 @@ def _check_agent(t: Template) -> list[str]:
         prior_blob = None
         if prior is None:
             problems.append(f"{label}: unknown prior factor {belief.prior!r}")
+        elif prior.type == "gaussian":
+            prior_var = t.variables.get(prior.edges.get("out"))
+            if not {"mean", "cov"} <= prior.param_blobs.keys() or belief.episode_learnable:
+                problems.append(f"{label}: Gaussian carry needs a fixed mean and covariance prior")
         elif prior.type != "categorical":
             problems.append(
                 f"{label}: prior target {belief.prior!r} must be a categorical "
@@ -520,10 +553,10 @@ def _check_agent(t: Template) -> list[str]:
             problems.append(
                 f"{label}: unknown filter posterior variable {belief.posterior!r}"
             )
-        elif posterior.family != "discrete":
+        elif posterior.family not in ("discrete", "gaussian"):
             problems.append(
                 f"{label}: filter posterior {belief.posterior!r} must be "
-                f"discrete, got {posterior.family}"
+                f"discrete or Gaussian, got {posterior.family}"
             )
         if (
             prior_var is not None
@@ -582,7 +615,7 @@ def _check_agent(t: Template) -> list[str]:
                     f"{label}: episode learnable {belief.episode_learnable!r} "
                     f"does not own prior blob {prior_blob!r}"
                 )
-    problems.extend(_coupled_boundaries(t, spec.beliefs))
+    problems.extend(_coupled_boundaries(t, bindings))
     return problems
 
 

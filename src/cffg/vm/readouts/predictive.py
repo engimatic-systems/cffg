@@ -33,12 +33,12 @@ def validate_log_prior(logs, dtype, size):
         raise ValueError("unnormalized categorical boundary")
 
 
-def log_marginal(engine, state, name):
+def log_marginal(engine, state, name, *, messages=None):
     """Normalized posterior on an active categorical edge, ready for the next prior."""
     arena = engine.arena
     edge = arena.edges[name]
     rows = arena.message_indices([edge.slot0, edge.slot1], edge.card)
-    pair = np.asarray(state.messages)[rows]
+    pair = (np.asarray(state.messages) if messages is None else messages)[rows]
     zero = np.asarray(NEG, dtype=pair.dtype)
     support = (pair != zero).all(axis=0)
     logits = np.where(support, pair.astype(np.float64).sum(axis=0), -np.inf)

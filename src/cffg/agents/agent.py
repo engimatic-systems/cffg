@@ -42,6 +42,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from copy import copy
+from dataclasses import replace
 import inspect
 from pathlib import Path
 from operator import index
@@ -53,7 +54,6 @@ import numpy as np
 from cffg.agents._rolling import GoalCounts, RollingLifecycle, RollingDecision, _Pending, _synchronized
 
 from cffg.agents._agent_checkpoint import (
-    check_belief,
     checkpoint_agent,
     restore_agent,
     static_parameter_hash,
@@ -61,15 +61,14 @@ from cffg.agents._agent_checkpoint import (
 from cffg.agents._agent_mu3 import PlanningRuntime, functional
 from cffg.agents._feedback import Bindings
 from cffg.agents.rollout_planning import choose_map_action
-from cffg.kernels.packing import _log_of
 from cffg.compiler import compile_template
-from cffg.core.ir import AgentSpec, BeliefBinding, Template
+from cffg.core.ir import AgentSpec, Template, carry_bindings
 from cffg.core.plates import expand_plates
 from cffg.core.serialize import legacy_learning_structure_hash, structure_hash
 from cffg.core.validate import validate
 from cffg.vm.engine import Engine, InferenceError, RunResult, RunStatus, State, _replace
 from cffg.vm.learn import Learnables
-from cffg.vm.params import with_log_priors
+from cffg.vm.carry import initial_belief, normalized, posteriors, with_beliefs
 
 
 Builder = Callable[..., tuple]  # build_rollout-style: (past, steps) -> (Template, arrays)
@@ -296,8 +295,6 @@ class _CategoricalWindows(_CategoricalPolicy):
         filt_t, filt_arrays = builder(past=1, steps=1, **filt_kwargs)
         if callable(bindings):
             bindings = bindings(plan_t, filt_t)
-        plan_spec = _require_agent_spec(plan_t, "planning")
-        filter_spec = _require_agent_spec(filt_t, "perception")
         validate(plan_t)
         validate(filt_t)
         self._plan_structure_hash = structure_hash(plan_t)
@@ -306,6 +303,8 @@ class _CategoricalWindows(_CategoricalPolicy):
         self._legacy_filter_structure_hash = legacy_learning_structure_hash(filt_t)
         grounded_plan = expand_plates(plan_t)
         grounded_filter = expand_plates(filt_t)
+        plan_spec = _require_agent_spec(grounded_plan, "planning")
+        filter_spec = _require_agent_spec(grounded_filter, "perception")
         _check_window_compatibility(grounded_plan, plan_spec, grounded_filter, filter_spec)
 
         self._named_feedback = bindings is not None or bool(goals) or bool(monitors)
@@ -377,7 +376,7 @@ class _CategoricalWindows(_CategoricalPolicy):
         if self._goals is not None:
             base = self._goals.base
             self._rolling_base_hash = static_parameter_hash(
-                base, self._goals.arrays, base.agent, goal_priors=goal_priors
+                base, self._goals.arrays, plan_spec, goal_priors=goal_priors
             )
         self._plan_parameter_hash = static_parameter_hash(
             grounded_plan, plan_arrays, _require_agent_spec(grounded_plan, "grounded planning"),
@@ -394,7 +393,7 @@ class _CategoricalWindows(_CategoricalPolicy):
         self._plan_bindings = {b.name: b for b in plan_spec.beliefs}
         self._filter_bindings = {b.name: b for b in filter_spec.beliefs}
         self.beliefs = {
-            binding.name: _initial_belief(grounded_plan, plan_arrays, binding)
+            binding.name: initial_belief(grounded_plan, plan_arrays, binding)
             for binding in plan_spec.beliefs
         }
 
@@ -447,8 +446,7 @@ class _CategoricalWindows(_CategoricalPolicy):
         bindings = (
             self._plan_bindings if engine is self.plan else self._filter_bindings
         )
-        priors = {b.prior: _log_of(np.asarray(self.beliefs[k])) for k, b in bindings.items()}
-        st = _replace(st, params=with_log_priors(engine, params, priors))
+        st = _replace(st, params=with_beliefs(engine, params, bindings.values(), self.beliefs))
         if engine is self.plan and self.goal_priors:
             st = engine.with_goal_priors(st, self.goal_priors)
         return st
@@ -520,14 +518,7 @@ class _CategoricalWindows(_CategoricalPolicy):
             self._lock_feedback(payload, cursor)
         result = self.filter.run(st, 60, tol=1e-12)
         st = result.require_converged()
-        marginals = self.filter.marginals(st)
-        next_beliefs = {
-            name: _normalize(
-                np.asarray(marginals[binding.posterior]),
-                f"filter posterior {binding.posterior!r}",
-            )
-            for name, binding in self._filter_bindings.items()
-        }
+        next_beliefs = posteriors(self.filter, st, self._filter_bindings.values())
         learn = self.tick_learnables + (
             self.episode_learnables if self.episode_tick == 0 else ()
         )
@@ -556,7 +547,7 @@ class _CategoricalWindows(_CategoricalPolicy):
         beliefs = dict(self.beliefs)
         for name, binding in self._plan_bindings.items():
             if binding.episode_learnable is not None:
-                beliefs[name] = _normalize(
+                beliefs[name] = normalized(
                     self.learnables.expected(binding.episode_learnable).copy(),
                     f"episode learnable {binding.episode_learnable!r}",
                 )
@@ -584,6 +575,7 @@ class _CategoricalWindows(_CategoricalPolicy):
         return (
             len(self._plan_spec.beliefs) == 1
             and len(self._plan_spec.beliefs[0].blocks) == 1
+            and next(iter(self.beliefs.values())).ndim == 1
         )
 
     def _belief_result(self) -> np.ndarray | dict[str, np.ndarray]:
@@ -664,7 +656,7 @@ def _require_agent_spec(template: Template, window: str) -> AgentSpec:
         )
     if not isinstance(template.agent, AgentSpec):
         raise ValueError("use RollingAgent.from_bundles for Gaussian agent declarations")
-    return template.agent
+    return replace(template.agent, beliefs=carry_bindings(template))
 
 
 def _accepts_keyword(builder: Builder, name: str) -> bool:
@@ -733,24 +725,3 @@ def _check_window_compatibility(
                 f"{filter_prior.domain_key}, posterior "
                 f"{filter_posterior.domain_key}"
             )
-
-
-def _initial_belief(
-    template: Template, arrays: dict[str, np.ndarray], binding: BeliefBinding
-) -> np.ndarray:
-    prior = template.factors[binding.prior]
-    blob = prior.param_blobs["statistic"]
-    if blob not in arrays:
-        raise KeyError(
-            f"agent belief {binding.name!r}: prior blob {blob!r} has no array"
-        )
-    return _normalize(
-        np.asarray(arrays[blob]).copy(),
-        f"agent belief {binding.name!r} prior {binding.prior!r}",
-    )
-
-
-def _normalize(value: np.ndarray, label: str) -> np.ndarray:
-    """Normalize a categorical boundary without changing exact-zero support."""
-    value = check_belief(value, label)
-    return value / value.sum()

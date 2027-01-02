@@ -128,7 +128,8 @@ def install_gaussian(t, points, edge, rules, peer, prefix, dtype, objective, *, 
         refs = peer.param_blobs
         if (set(refs) != {"mean", "cov"} or not all(name in points for name in refs.values())
                 or any(set(s.blobs).intersection(refs.values()) for s in t.learnables.values())
-                or getattr(t.agent, "prior", None) == peer.name):
+                or getattr(t.agent, "prior", None) == peer.name
+                or any(b.prior == peer.name for b in t.carries.values())):
             raise ValueError("cannot replace a dynamic or unresolved prewired Gaussian preference")
         base = np.asarray(points[refs["mean"]])
         if base.shape != (dim,) or base.dtype.kind not in "fiu" or not np.isfinite(base).all():

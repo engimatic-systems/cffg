@@ -220,6 +220,9 @@ def resolve_compile_data(
     return ResolvedCompileData(
         template_name=template.name,
         clock=template.clock,
+        # Direct Engine callers historically install their own priors. The
+        # outer AgentSpec alone does not transfer ownership to run_tick.
+        carries=tuple(template.carries[name] for name in sorted(template.carries)),
         log_params=parameters,
         groups=groups,
         gauss_groups=gauss_groups,

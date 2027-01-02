@@ -10,6 +10,7 @@ import json
 import numpy as np
 
 from cffg.core.clock import ClockSpec
+from cffg.vm.carry import install_boundary, stage_boundary
 from cffg.vm.runtime_types import RunStatus, TickResult, _replace
 
 
@@ -181,11 +182,18 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
             missing = (port for port, value in delivery.writes.items() if value is None)
             params = learner.write(engine, state.params, only=clock.parameters, missing_ports=missing)
             candidate = _replace(state, params=params)
+        if cursor.carries and elapsed:
+            params = install_boundary(engine, candidate.params, cursor.carries)
+            candidate = _replace(candidate, params=params)
         if delivery.writes:
             candidate = engine.bind_data(candidate, delivery.writes)
         result = engine.run(candidate, n_iters, **options)
         if result.status is not RunStatus.CONVERGED:
             return TickResult(state, cursor, (), result, learner=learner)
+        # Same-slice evidence can revise a pending boundary without applying
+        # the transition a second time. Pure renewals leave it untouched.
+        if engine.arena.carries and (elapsed or delivery.events):
+            next_cursor = replace(next_cursor, carries=stage_boundary(engine, result.state))
         state = result.state
         edges = {edge for c in clock.components if c.name in phases.infer for edge in c.outputs}
         renew = {c.command for c in clock.components if c.command and c.name in phases.renew}

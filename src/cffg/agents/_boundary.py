@@ -107,6 +107,8 @@ def inspect(agent):
     else:
         beliefs = (agent.beliefs if hasattr(agent, "beliefs") else
                    dict(zip(("mean", "covariance"), agent.belief, strict=True)))
+        if getattr(agent, "_other", None):
+            beliefs.update({f"carry:{name}": value for name, value in agent._other.items()})
         params = agent.learnables.state_dict()
     phase = None
     ties = ()

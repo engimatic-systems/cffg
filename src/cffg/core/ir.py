@@ -197,16 +197,16 @@ class BoundaryFactorization(str, Enum):
 
 
 @dataclass(frozen=True)
-class BeliefBinding:
+class CarrySpec:
     """One persistent belief carried from filtering into the next window.
 
     ``blocks`` are stable, model-local names for the state components this
     belief represents. A joint binding may carry several components in one
-    categorical variable. A mean-field binding carries one marginal and names
+    categorical or Gaussian variable. A mean-field binding carries one marginal and names
     the node constraints that make that separation part of the Template's
     variational family rather than an approximation hidden in RollingAgent.
 
-    ``prior`` is the categorical factor whose statistic is replaced at the
+    ``prior`` is the categorical or Gaussian factor replaced at the
     start of every window; ``posterior`` is the filtering variable read back
     after conditioning. ``episode_learnable`` optionally names the conjugate
     posterior whose expectation re-anchors this binding at episode reset.
@@ -220,6 +220,19 @@ class BeliefBinding:
     constraints: tuple[str, ...] = ()
     episode_learnable: str | None = None
 
+    def scoped(self, scope, *, owner=None):
+        from dataclasses import replace
+
+        return replace(self, name=scope(self.name), blocks=tuple(map(scope, self.blocks)),
+                       prior=scope(self.prior), posterior=scope(self.posterior),
+                       constraints=tuple(map(scope, self.constraints)),
+                       episode_learnable=(owner or scope)(self.episode_learnable)
+                       if self.episode_learnable else None)
+
+
+# Legacy model builders declare the same binding inside AgentSpec.
+BeliefBinding = CarrySpec
+
 
 @dataclass(frozen=True)
 class AgentSpec:
@@ -231,9 +244,25 @@ class AgentSpec:
     """
 
     action: str
-    beliefs: tuple[BeliefBinding, ...]
+    beliefs: tuple[CarrySpec, ...] = ()
     action_port: str | None = None
     observation_port: str | None = None
+
+
+def carry_bindings(t):
+    """Resolve the serialized legacy and region spellings before runtime dispatch."""
+    spec = t.agent
+    if isinstance(spec, AgentSpec):
+        legacy = spec.beliefs
+    elif isinstance(spec, (GaussianFilterSpec, HybridFilterSpec, GaussianPlanSpec, HybridPlanSpec)):
+        # The conditional regime bank owns the joint in the switching lifecycle.
+        posterior = getattr(spec, "posterior", None)
+        if posterior is None:
+            posterior = t.factors[spec.prior].edges["out"]
+        legacy = (CarrySpec(spec.prior, spec.coordinates, spec.prior, posterior),)
+    else:
+        legacy = ()
+    return (*legacy, *(t.carries[k] for k in sorted(t.carries)))
 
 
 class RecurrenceDeclaration:
@@ -671,6 +700,7 @@ class Template:
     agent: AgentSpec | GaussianPlanSpec | GaussianFilterSpec | HybridPlanSpec | HybridFilterSpec | None = None
     schema_version: str = "1"
     clock: ClockSpec | None = None
+    carries: dict[str, CarrySpec] = field(default_factory=dict)
 
     def degree(self, variable: str) -> int:
         """Number of factor endpoints attached to an edge (FFG max is 2)."""

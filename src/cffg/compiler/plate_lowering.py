@@ -11,7 +11,7 @@ from cffg.core.compose import ComposeError
 from cffg.core.ir import EDGE_CONSTRAINTS, AgentSpec, GaussianFilterSpec, GaussianPlanSpec
 from cffg.core.equality_tree import equality_wiring
 from cffg.core.plate_grid import PlateGrid
-from cffg.core.plates import _owner_template, plate_prefix, _prepared_plates, _scoped_blob_refs, _scoped_learnables
+from cffg.core.plates import _owner_template, plate_prefix, _prepared_plates, _scoped_blob_refs, _scoped_learnables, scoped_carries
 from cffg.compiler.topology import BoundConstraint, ExteriorPort, FactorDeclaration, TopologyLayout, layout_addresses, validate_slot_addresses
 
 
@@ -24,6 +24,7 @@ class PlateInputs:
     blobs: dict
     learnables: dict
     agent: AgentSpec | GaussianPlanSpec | GaussianFilterSpec | None
+    carries: dict
     clock: ClockSpec | None = None
 
     @property
@@ -71,6 +72,7 @@ class _PlateWiring:
             )
             for name, f in template.factors.items()
         }
+        self.carries = dict(template.carries)
         self.ports = dict(template.ports)
         self.constraints = [_constraint_prototype(c) for c in template.constraints]
         plates = list(_prepared_plates(template, _PlateWiring, depth))
@@ -94,7 +96,8 @@ class _PlateWiring:
                      for name, f in self.factors.items()},
             constraints=[ConstraintSpec(c.kind, c.target, c.detail) for c in self.constraints],
             ports={name: PortSpec(name, p.variable, p.role) for name, p in self.ports.items()},
-            blobs=self.blobs, learnables=self.learnables, agent=source.agent, clock=source.clock, schema_version=source.schema_version,
+            blobs=self.blobs, learnables=self.learnables, agent=source.agent, clock=source.clock,
+            carries=self.carries, schema_version=source.schema_version,
         )
 
     def add(self, plate, spec, fragment, private, depth):
@@ -165,6 +168,8 @@ class _PlateWiring:
 
         constraints = [_constraint_prototype(c) for c in fragment.constraints]
         for prefix in prefixes:
+            carries = scoped_carries(spec, fragment, prefix, private, aliases)
+            _declare(self.carries, carries, plate, "carry")
             for f in fragment.factors.values():
                 name = f"{prefix}/{f.name}"
                 self.factors[name] = FactorDeclaration(
@@ -200,7 +205,8 @@ def lower_plates(template):
         wiring.domains, wiring.factors, tuple(wiring.constraints), wiring.ports, use_edge_domains=True,
     )
     validate_slot_addresses(topology)
-    inputs = PlateInputs(template.name, topology, wiring.blobs, wiring.learnables, template.agent, template.clock)
+    inputs = PlateInputs(template.name, topology, wiring.blobs, wiring.learnables,
+                         template.agent, wiring.carries, template.clock)
     validate(inputs)
     from cffg.kernels.registry import needs_source_template
 

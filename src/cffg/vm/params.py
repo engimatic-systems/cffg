@@ -125,7 +125,7 @@ def _apply_runtime_writes(
     for write in writes:
         if write.key not in params:
             raise KeyError(f"parameter mapping has no runtime array {write.key!r}")
-        destination = np.asarray(params[write.key])
+        destination = params[write.key]
         if destination.ndim == 0 or not 0 <= write.index < destination.shape[0]:
             raise ValueError(
                 f"runtime address {write.key!r}[{write.index}] is outside "
@@ -170,8 +170,8 @@ def _condition_transition(engine, params, name, matrix):
     return _apply_runtime_writes(params, [_RuntimeWrite(address.key, address.index, value)])
 
 
-def with_log_priors(engine, params, priors):
-    """Install a boundary marginal at each named categorical prior, after learning.
+def with_log_priors(engine, params, priors, *, moments=None):
+    """Install categorical log masses and Gaussian moments, after learning.
 
     A filtered belief belongs to this member, even when multiple priors
     were initialized from the same blob. Keep finite tails in log space.
@@ -183,6 +183,22 @@ def with_log_priors(engine, params, priors):
             raise ValueError(f"{name!r} is not a categorical prior")
         address = member.parameter("statistic")
         writes.append(_RuntimeWrite(address.key, address.index, logs))
+    for name, (mean, cov) in (moments or {}).items():
+        member = engine.arena.member_of[name]
+        if member.factor_type != "gaussian":
+            raise ValueError(f"{name!r} is not a Gaussian prior")
+        for role, raw in (("mean", mean), ("cov", cov)):
+            address = member.parameter(role)
+            value = np.asarray(raw, dtype=params[address.key].dtype)
+            if role == "cov":
+                _validate_covariance(value, name)
+            value = _transform(member.factor_type, address, value)
+            if not np.all(np.isfinite(value)):
+                raise ValueError(f"unresolved Gaussian boundary {name!r}")
+            writes.append(_RuntimeWrite(address.key, address.index, value))
+    from cffg.vm.reserved_parameters import ReservedParameters
+    if isinstance(params, ReservedParameters):
+        return ReservedParameters.pack(_apply_runtime_writes(params.host(), writes), params.rows)
     return _apply_runtime_writes(params, writes)
 
 
