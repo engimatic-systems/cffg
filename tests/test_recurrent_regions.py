@@ -439,12 +439,16 @@ def test_forward_prediction_refits_pg_before_the_continuous_reading():
     np.testing.assert_allclose(*forecasts, atol=1e-10)
 
 
-def test_gaussian_exterior_divides_the_full_tilt_and_owns_one_entropy():
-    t, a = chain()
+def attach_sensor(t, a):
     t.variables.update({x: VariableSpec(x, dim=1) for x in ("mix", "extra")})
     t.factors["bank"] = replace(t.factors["bank"], edges={"out": "mix", "selector": "index"})
     equality(t, a, "attach", "x", "extra", "mix")
     factor(t, a, "sensor", "gaussian", {"out": "extra"}, mean=[0.], cov=[[1.]])
+
+
+def test_gaussian_exterior_divides_the_full_tilt_and_owns_one_entropy():
+    t, a = chain()
+    attach_sensor(t, a)
     e = Engine.from_template(t, arrays=a)
     result = e.run(e.init_state(), 96, tol=1e-7)
     state = result.require_converged()

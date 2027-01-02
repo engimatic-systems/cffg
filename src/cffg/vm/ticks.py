@@ -170,6 +170,19 @@ def learning_sources(engine, clock, delivery):
     return excluded, transitions - excluded - sensors
 
 
+def prepare(engine, state, cursor, learner, writes, *, elapsed=1, renewal_only=False):
+    """Install the input boundary without committing a solve or a clock advance."""
+    params = state.params
+    # A pure renewal must not refit the same observation with published counts.
+    if learner is not None and not renewal_only:
+        missing = (port for port, value in writes.items() if value is None)
+        params = learner.write(engine, params, only=engine.arena.clock.parameters, missing_ports=missing)
+    if cursor.carries and elapsed:
+        params = install_boundary(engine, params, cursor.carries)
+    candidate = _replace(state, params=params)
+    return engine.bind_data(candidate, writes) if writes else candidate
+
+
 def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner, options, *, carry_budget=None):
     """One staged delivery. Co-firing components share a single signed graph ledger."""
     if elapsed not in (0, 1):
@@ -192,18 +205,8 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
     if renewal_only:
         solve = bool(phases.infer or phases.renew)
     if solve:
-        candidate = state
-        # A stop with no model input can change which commands are read.
-        # Reinstalling published counts would refit the same observation.
-        if learner is not None and not renewal_only:
-            missing = (port for port, value in delivery.writes.items() if value is None)
-            params = learner.write(engine, state.params, only=clock.parameters, missing_ports=missing)
-            candidate = _replace(state, params=params)
-        if cursor.carries and elapsed:
-            params = install_boundary(engine, candidate.params, cursor.carries)
-            candidate = _replace(candidate, params=params)
-        if delivery.writes:
-            candidate = engine.bind_data(candidate, delivery.writes)
+        candidate = prepare(engine, state, cursor, learner, delivery.writes,
+                            elapsed=elapsed, renewal_only=renewal_only)
         rollover = not renewal_only and bool(elapsed or delivery.events)
         if carry_budget is not None and rollover:
             separator = condition_boundary(engine, candidate, carry_budget)
