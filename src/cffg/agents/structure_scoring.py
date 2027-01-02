@@ -13,7 +13,8 @@ from cffg.agents.colony import Colony
 from cffg.compiler import compile_template
 from cffg.core import ConstraintKind, PortRole, Template, expand_plates
 from cffg.core.clock import ClockSpec, TickCursor, _digest, _value
-from cffg.core.gaussian_agent import FILTER_SPECS, GaussianFilterSpec, range_ports
+from cffg.core.gaussian_agent import GaussianFilterSpec, range_ports
+from cffg.core.ir import carry_bindings
 from cffg.core.serialize import structure_hash
 from cffg.vm import ticks
 from cffg.vm.params import set_params, with_log_priors
@@ -338,13 +339,11 @@ def _bindings(candidate, template):
     spec = template.agent
     if candidate.carry:
         return dict(candidate.carry)
-    if isinstance(spec, FILTER_SPECS):
-        carry = {spec.prior: spec.posterior}
-        regime = getattr(spec, "regime", None)
-        if regime:
-            carry[regime.prior] = template.factors[regime.transition].edges["out"]
-        return carry
-    return {b.prior: b.posterior for b in getattr(spec, "beliefs", ()) if b.posterior}
+    carry = {b.prior: b.posterior for b in carry_bindings(template)}
+    regime = getattr(spec, "regime", None)
+    if regime and regime.transition:
+        carry[regime.prior] = template.factors[regime.transition].edges["out"]
+    return carry
 
 
 def _approximation(template, engine, carry, learner, cyclic):
@@ -380,11 +379,12 @@ class _Branch:
 
     def _install(self, params, updates):
         categorical = {k: v["log"] for k, v in updates.items() if "log" in v}
-        other = {k: v for k, v in updates.items() if k not in categorical}
+        moments = {k: (v["mean"], v["cov"]) for k, v in updates.items() if "mean" in v}
+        other = {k: v for k, v in updates.items() if k not in categorical and k not in moments}
         if other:
             params = set_params(self.engine, params, other)
-        if categorical:
-            params = with_log_priors(self.engine, params, categorical)
+        if categorical or moments:
+            params = with_log_priors(self.engine, params, categorical, moments=moments)
         return params
 
     def start(self, delivery):

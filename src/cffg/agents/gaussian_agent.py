@@ -17,8 +17,9 @@ from cffg.agents._feedback import Bindings, _array, _reading, declarations
 from cffg.compiler import compile_template
 from cffg.core import FactorAxisMap, GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
 from cffg.core.clock import Execution
-from cffg.core.ir import ConstraintKind, GAUSSIAN_INTERVAL_TYPES
+from cffg.core.ir import ConstraintKind, GAUSSIAN_INTERVAL_TYPES, carry_bindings
 from cffg.kernels.ef import resolved_correlation
+from cffg.vm.carry import initial_belief, posteriors, with_beliefs
 from cffg.vm.engine import Engine
 from cffg.kernels.neural_artifacts import array_digest
 from cffg.vm.params import _condition_transition, set_params, with_log_priors
@@ -235,7 +236,7 @@ class _GaussianWindows(RollingAgent):
             initial_command, "initial held action"
         )
         self._legacy = (
-            self._bindings is None and not self._hybrid and not self.learnables.plans
+            self._bindings is None and not self._hybrid and not self.learnables.plans and not filt.template.carries
             and on_failure == "raise" and not hidden and not functions and filt.template.clock is None
         )
         identity = {
@@ -290,6 +291,19 @@ class _GaussianWindows(RollingAgent):
         if self._hybrid and self._clock and self._clock.gate and len(self._clock.gate.durations) != self._nu:
             raise ValueError("the selector needs one duration per categorical action")
         self._moments, self._applied = self._initial, None
+        self._plan_carries = carry_bindings(plan.template)
+        self._filter_carries = carry_bindings(filt.template)
+        self._other = {}
+        if plan.template.carries.keys() != filt.template.carries.keys():
+            raise ValueError("planning and filtering carry names differ")
+        for name, carry in plan.template.carries.items():
+            other = filt.template.carries[name]
+            if (carry.blocks != other.blocks or carry.factorization != other.factorization
+                    or plan.template.variables[carry.posterior].domain_key
+                    != filt.template.variables[other.posterior].domain_key):
+                raise ValueError(f"carry {name!r} differs between windows")
+            self._other[name] = initial_belief(plan.template, plan.arrays, carry)
+        self._initial_other = self._other
 
     def _reset(self, baseline):
         if self._bindings is not None:
@@ -300,6 +314,7 @@ class _GaussianWindows(RollingAgent):
         elif baseline is not None:
             raise ValueError("a reset baseline requires named bindings")
         self._moments = self._initial
+        self._other = self._initial_other
         self._clear_plan()
         if self._regime is not None:
             self._regime.current = self._regime.initial
@@ -393,14 +408,21 @@ class _GaussianWindows(RollingAgent):
         if bool(jax.config.jax_enable_x64) != self._x64:
             raise ValueError("execution precision changed since the agent was created")
         state = engine.init_state()
-        mean, cov = self._moments
+        bindings = self._plan_carries if spec is self._p else self._filter_carries
         planning_regime = self._regime is not None and spec is self._p
+        params = self.learnables.write(engine, state.params)
+        beliefs = self._other
         if planning_regime:
+            # Conditional means and covariances belong to the full joint bank.
             q = self._regime.current
-            boundary = {spec.prior: {"mean": q.means, "cov": q.covariances}}
+            updates = {spec.prior: {"mean": q.means, "cov": q.covariances}, **updates}
+            bindings = bindings[1:]
         else:
-            boundary = {spec.prior: {"mean": mean, "cov": cov}}
-        params = set_params(engine, self.learnables.write(engine, state.params), {**boundary, **updates})
+            beliefs = {**beliefs, bindings[0].name: np.column_stack(self._moments)}
+        if bindings:
+            params = with_beliefs(engine, params, bindings, beliefs)
+        if updates:
+            params = set_params(engine, params, updates)
         if planning_regime and spec.regime.prior not in updates:
             params = with_log_priors(engine, params, {spec.regime.prior: self._regime.plan_logs()})
         return engine.bind_data(_replace(state, params=params), data)
@@ -597,18 +619,23 @@ class _GaussianWindows(RollingAgent):
             moments = belief.moments()
             if progress is not None:
                 progress = progress.at_boundary(cursor)
+            # Extra boundaries are disconnected from the joint bank (validated
+            # in core), so their posteriors agree on every live branch.
+            other = posteriors(self.filter, result.branches[0][2].state, self._filter_carries[1:])
             self._regime.current, self.learnables = belief, learner
         else:
             result = self._run(self.filter, self._f, data, updates)
             energy = float(result.free_energies[-1])
-            moments = _moments(*self.filter.gaussian_marginal(result.state, self._f.posterior),
-                               self._dim, self._dtype)
+            other = posteriors(self.filter, result.state, self._filter_carries)
+            primary = other.pop(self._filter_carries[0].name)
+            moments = _moments(primary[:, 0], primary[:, 1:], self._dim, self._dtype)
         if self._regime is None and self.learnables.plans:
             names = None if observed else ()
             cursor = self._learn(cursor, phases, result, only=names, excluded=missing_sources)
             if progress is not None:
                 progress = progress.at_boundary(cursor)
         self.filter_energy = energy
+        self._other = other
         self._moments, self._applied = moments, applied
         self._progress = progress
         self._cursor = cursor

@@ -571,6 +571,7 @@ class Arena(ImmutableRecord):
 
     reservation: capacity.CapacitySpec | None = None
     clock: _ir.ClockSpec | None = None
+    carries: tuple[_ir.CarrySpec, ...] = ()
 
     @cached_property
     def reserved_layout(self):

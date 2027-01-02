@@ -22,7 +22,7 @@ from cffg.core import gaussian_agent, metadata
 from cffg.core.clock import ClockSpec
 from cffg.core.ir import (
     AgentSpec,
-    BeliefBinding,
+    CarrySpec,
     BlobRef,
     BoundaryFactorization,
     Broadcast,
@@ -200,38 +200,16 @@ def _template_to_dict(t: Template, ancestors: frozenset[int]) -> dict[str, Any]:
     # Additive (cff-nhxf): the serialized model/runtime interface. These are
     # structural names and variational-family declarations, so changing any
     # binding changes the structure hash.
+    if t.carries:
+        if any(key != b.name for key, b in t.carries.items()):
+            raise ValueError("carry key must match its name")
+        d["carries"] = _dump_carries(t.carries.values())
     if t.clock is not None:
         d["clock"] = t.clock.document()
     if isinstance(t.agent, gaussian_agent.GAUSSIAN_WINDOW_SPECS):
         d["agent"] = gaussian_agent.to_document(t.agent)
     elif t.agent is not None:
-        belief_names = [belief.name for belief in t.agent.beliefs]
-        if len(set(belief_names)) != len(belief_names):
-            raise ValueError(
-                f"agent has duplicate belief names {sorted(belief_names)!r}"
-            )
-        agent: dict[str, Any] = {
-            "action": t.agent.action,
-            "beliefs": {
-                belief.name: {
-                    "blocks": list(belief.blocks),
-                    "prior": belief.prior,
-                    "posterior": belief.posterior,
-                    "factorization": belief.factorization.value,
-                    **(
-                        {"constraints": list(belief.constraints)}
-                        if belief.constraints
-                        else {}
-                    ),
-                    **(
-                        {"episode_learnable": belief.episode_learnable}
-                        if belief.episode_learnable is not None
-                        else {}
-                    ),
-                }
-                for belief in sorted(t.agent.beliefs, key=lambda b: b.name)
-            },
-        }
+        agent = {"action": t.agent.action, "beliefs": _dump_carries(t.agent.beliefs)}
         if t.agent.action_port is not None:
             agent["action_port"] = t.agent.action_port
         if t.agent.observation_port is not None:
@@ -247,6 +225,34 @@ def _template_to_dict(t: Template, ancestors: frozenset[int]) -> dict[str, Any]:
     return d
 
 
+def _dump_carries(bindings):
+    records = {}
+    for b in sorted(bindings, key=lambda b: b.name):
+        if b.name in records:
+            raise ValueError(f"agent has duplicate belief names {b.name!r}")
+        records[b.name] = {
+            "blocks": list(b.blocks),
+            "prior": b.prior,
+            "posterior": b.posterior,
+            "factorization": b.factorization.value,
+            **({"constraints": list(b.constraints)} if b.constraints else {}),
+            **({"episode_learnable": b.episode_learnable} if b.episode_learnable is not None else {}),
+        }
+    return records
+
+
+def _load_carries(records):
+    return {
+        name: CarrySpec(
+            name=name, blocks=tuple(spec["blocks"]), prior=spec["prior"], posterior=spec["posterior"],
+            factorization=BoundaryFactorization(spec["factorization"]),
+            constraints=tuple(spec.get("constraints", ())),
+            episode_learnable=spec.get("episode_learnable"),
+        )
+        for name, spec in sorted(records.items())
+    }
+
+
 def _load_agent(record):
     if record is None:
         return None
@@ -254,18 +260,7 @@ def _load_agent(record):
         return gaussian_agent.from_document(record)
     return AgentSpec(
         action=record["action"],
-        beliefs=tuple(
-            BeliefBinding(
-                name=name,
-                blocks=tuple(spec["blocks"]),
-                prior=spec["prior"],
-                posterior=spec["posterior"],
-                factorization=BoundaryFactorization(spec["factorization"]),
-                constraints=tuple(spec.get("constraints", ())),
-                episode_learnable=spec.get("episode_learnable"),
-            )
-            for name, spec in sorted(record["beliefs"].items())
-        ),
+        beliefs=tuple(_load_carries(record["beliefs"]).values()),
         action_port=record.get("action_port"),
         observation_port=record.get("observation_port"),
     )
@@ -368,6 +363,7 @@ def from_dict(d: dict[str, Any]) -> Template:
             for name, spec in d.get("learnables", {}).items()
         },
         agent=_load_agent(d.get("agent")),
+        carries=_load_carries(d.get("carries", {})),
         clock=ClockSpec.from_document(d["clock"]) if "clock" in d else None,
     )
 

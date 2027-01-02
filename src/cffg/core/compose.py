@@ -19,7 +19,6 @@ from cffg.core import gaussian_agent
 from cffg.core.ir import (
     EDGE_CONSTRAINTS,
     AgentSpec,
-    BeliefBinding,
     BlobRef,
     ConstraintSpec,
     LearnableSpec,
@@ -55,22 +54,7 @@ def _scope_agent(spec, s):
             if spec.observation_port is not None
             else None
         ),
-        beliefs=tuple(
-            BeliefBinding(
-                name=s(belief.name),
-                blocks=tuple(s(block) for block in belief.blocks),
-                prior=s(belief.prior),
-                posterior=s(belief.posterior),
-                factorization=belief.factorization,
-                constraints=tuple(s(c) for c in belief.constraints),
-                episode_learnable=(
-                    s(belief.episode_learnable)
-                    if belief.episode_learnable is not None
-                    else None
-                ),
-            )
-            for belief in spec.beliefs
-        ),
+        beliefs=tuple(b.scoped(s) for b in spec.beliefs),
     )
 
 
@@ -122,6 +106,7 @@ def scoped(template: Template, prefix: str) -> Template:
             for ln in template.learnables.values()
         },
         agent=_scope_agent(template.agent, s),
+        carries={s(k): b.scoped(s) for k, b in template.carries.items()},
         clock=template.clock.scoped(s) if template.clock else None,
         schema_version=template.schema_version,
     )
@@ -137,7 +122,7 @@ def _check_union(a: Template, b: Template) -> bool:
                 validate(template)
         a, b = _with_shared_owners(a), _with_shared_owners(b)
     left, right = set(), set()
-    for kind in ("variables", "factors", "ports", "blobs", "learnables", "plates"):
+    for kind in ("variables", "factors", "ports", "blobs", "learnables", "plates", "carries"):
         a_names, b_names = getattr(a, kind).keys(), getattr(b, kind).keys()
         clash = a_names & b_names
         if clash:
@@ -174,6 +159,7 @@ def merge(a: Template, b: Template, name: str) -> Template:
         learnables={**a.learnables, **b.learnables},
         agent=a.agent if a.agent is not None else b.agent,
         clock=a.clock or b.clock,
+        carries={**a.carries, **b.carries},
     )
     if out.plates:
         validate(out)
@@ -184,6 +170,20 @@ def merge(a: Template, b: Template, name: str) -> Template:
 
         expand_plates(out)
     return out
+
+
+def rebind_variable(t: Template, old: str, new: str) -> None:
+    """Keep boundary references on the surviving Forney edge."""
+    def rebind(b):
+        return dataclasses.replace(b, posterior=new) if b.posterior == old else b
+
+    if t.carries:
+        t.carries = {k: rebind(b) for k, b in t.carries.items()}
+    if t.agent is not None:
+        fields = {k: new for k in ("action", "posterior") if getattr(t.agent, k, None) == old}
+        if isinstance(t.agent, AgentSpec):
+            fields["beliefs"] = tuple(map(rebind, t.agent.beliefs))
+        t.agent = dataclasses.replace(t.agent, **fields)
 
 
 def bond(t: Template, port_a: str, port_b: str) -> Template:
@@ -209,6 +209,18 @@ def bond(t: Template, port_a: str, port_b: str) -> Template:
     if va.name == vb.name:
         raise ComposeError(f"bond {port_a!r}~{port_b!r}: ports share variable {va.name!r}")
 
+    if t.carries or t.agent is not None:
+        lifecycle = {getattr(t.agent, key, None) for key in
+                     ("action_port", "observation_port", "control_port", "selector_port")}
+        lifecycle.update(getattr(t.agent, "preview_ports", ()))
+        if lifecycle.intersection((port_a, port_b)):
+            raise ComposeError("cannot consume a declared agent port")
+        owned = {b.posterior for b in (*t.carries.values(), *getattr(t.agent, "beliefs", ()))}
+        if getattr(t.agent, "posterior", None):
+            owned.add(t.agent.posterior)
+        if {va.name, vb.name} <= owned:
+            raise ComposeError("cannot bond two independently carried posterior variables")
+
     # Keep a's variable; rewire every reference to b's variable onto it.
     for fname, f in t.factors.items():
         t.factors[fname] = dataclasses.replace(
@@ -221,6 +233,7 @@ def bond(t: Template, port_a: str, port_b: str) -> Template:
         dataclasses.replace(c, target=va.name) if c.kind in EDGE_CONSTRAINTS and c.target == vb.name else c
         for c in t.constraints
     ]
+    rebind_variable(t, vb.name, va.name)
     del t.variables[vb.name]
     del t.ports[port_a]
     del t.ports[port_b]

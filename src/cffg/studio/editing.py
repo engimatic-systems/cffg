@@ -16,9 +16,8 @@ from cffg.core.factor_axes import FactorAxisMap, permute_metadata, remap_gaussia
 from cffg.core.plate_grid import PlateGrid
 from cffg.core.plates import plate_prefix
 from cffg.core.scoped_address import ScopedAddress
-from cffg.core.gaussian_agent import GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
+from cffg.core.compose import rebind_variable
 from cffg.core.ir import (
-    AgentSpec,
     BlobRef,
     EDGE_CONSTRAINTS,
     FactorSpec,
@@ -60,22 +59,7 @@ def rename_refs(t, old, name):
         replace(c, target=name) if c.kind in EDGE_CONSTRAINTS and c.target == old else c
         for c in t.constraints
     ]
-    if isinstance(t.agent, (GaussianPlanSpec, HybridPlanSpec)):
-        if t.agent.action == old:
-            t.agent = replace(t.agent, action=name)
-    elif isinstance(t.agent, (GaussianFilterSpec, HybridFilterSpec)):
-        if t.agent.posterior == old:
-            t.agent = replace(t.agent, posterior=name)
-    elif isinstance(t.agent, AgentSpec):
-        bindings = tuple(
-            replace(b, posterior=name) if b.posterior == old else b
-            for b in t.agent.beliefs
-        )
-        t.agent = replace(
-            t.agent,
-            action=name if t.agent.action == old else t.agent.action,
-            beliefs=bindings,
-        )
+    rebind_variable(t, old, name)
 
 
 def add_channel(d, cmd):

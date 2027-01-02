@@ -224,6 +224,8 @@ class TickCursor:
     execution: Execution | None = None
     clock_id: str | None = None
     phase: PhaseState = PhaseState()
+    # Name, prior, posterior, dtype and normalized log mass or [mean | covariance].
+    carries: tuple[tuple[str, str, str, str, tuple], ...] = ()
 
     def __post_init__(self):
         for key in ("tick", "episode_tick", "episode"):
@@ -236,6 +238,14 @@ class TickCursor:
             raise ValueError("invalid clock receipts")
         if self.execution is not None and not isinstance(self.execution, Execution):
             raise ValueError("invalid execution")
+        if self.carries:
+            names = set()
+            for name, prior, posterior, dtype, values in self.carries:
+                if name in names or not all(isinstance(s, str) and s for s in (name, prior, posterior, dtype)):
+                    raise ValueError("invalid carry declaration")
+                names.add(name)
+                if not isinstance(values, tuple) or not values:
+                    raise ValueError("invalid boundary belief")
 
     def reset(self):
         if self.phase.buffered:
@@ -341,6 +351,8 @@ class TickCursor:
         if self.clock_id not in (None, identity):
             raise ValueError("cursor belongs to a different clock")
         data = dict(version=1, clock=identity, **asdict(self))
+        if not self.carries:
+            del data["carries"]
         if self.phase == PhaseState():
             del data["phase"]
         else:
@@ -369,6 +381,7 @@ class TickCursor:
                 phase = PhaseState(interval=ActionInterval(**interval) if interval is not None else None,
                                    **{name: _value(value) for name, value in carry.items()})
                 phase.validate(clock.components)
+            carries = _value(data.pop("carries", ()))
             if set(data) != {"tick", "episode_tick", "episode", "execution", "receipts", "clock_id"}:
                 raise ValueError("invalid clock checkpoint fields")
             if data["clock_id"] not in (None, clock.identity) or (
@@ -393,7 +406,7 @@ class TickCursor:
                     raise ValueError("invalid clock checkpoint receipt")
                 receipts.append(receipt)
             execution = data.pop("execution")
-            cursor = cls(**data, phase=phase, receipts=tuple(receipts),
+            cursor = cls(**data, phase=phase, receipts=tuple(receipts), carries=carries,
                          execution=Execution(**execution) if execution is not None else None)
             interval = phase.interval
             if interval:

@@ -1,6 +1,6 @@
 ---
 id: cff-d8li
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2027-01-02T07:11:29Z
@@ -30,3 +30,10 @@ tags: [wave25, carry, compose, agents]
 - **Pre-code design check:** Record in `tk` the smallest extension to `Template` / `AgentSpec` / `compose.py` that passes the oracle and what existing single-agent dispatch glue gets unified or deleted.
 - **Architecture change-path row:** `New IR field` and `Learnable or checkpoint feature` (`docs/architecture/README.md`). Check all four duplicated surfaces: host vs. JIT boundary carry, flooding vs. scheduled execution, single `Engine` vs. `Colony` batched state, and current vs. legacy checkpoints.
 - Keep `src/cffg/` domain-agnostic; preserve `cap-d9ci` and `cwp-vsda` parity with zero Wave 2 regressions.
+
+## Notes
+
+**2027-01-02T07:24:45Z**
+
+Pre-code design check, 8d7b5629 + #418. North Star compositional, serializable graph boundaries. Change paths New IR field and Learnable or checkpoint feature. Extend BeliefBinding into CarrySpec, scope declarations through both plate paths and bond aliases, resolve legacy agent bindings into one inventory at the execution boundary, reuse the existing grouped prior writes, posterior reads and lifecycle. Preserve absent-field wire hashes and existing checkpoint formats. Remove duplicated binding conversion and prior handling. No extra inference loop.
+Research check — how do compact copies stay independent? core/plates.py, compiler/plate_lowering.py and vm/params.py show tied blobs can broadcast writes, so target active factor members directly (high confidence). How does restart avoid double credit? vm/ticks.py and agents/_rolling.py stage one delivery and checkpoint only committed boundaries, with regime-specific joint conditionals retained (high confidence). Check host/JIT numerical equivalence, flooding/scheduled, Engine/Colony state and current/legacy checkpoints. Require sparse support, improper refusal, both dtypes, 20+ regions and padded replay.

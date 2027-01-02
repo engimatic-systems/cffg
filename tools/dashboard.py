@@ -142,7 +142,7 @@ EPIC_FILES = {
         "test_agent.py", "test_clock_agents.py", "test_boundary.py", "test_rolling_lifecycle.py",
         "test_action_selection.py",
         "test_agent_mu3.py",
-        "test_agent_spec.py",
+        "test_agent_spec.py", "test_carry.py",
         "test_gaussian_agent.py",
         "test_hybrid_rolling_agent.py", "test_rolling_sensing.py", "test_regime_control.py", "test_adaptive_robot.py",
         "test_constraint_flip.py",
