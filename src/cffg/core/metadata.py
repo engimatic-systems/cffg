@@ -22,6 +22,7 @@ BUILTIN_KERNELS = {
     )
     for name in names
 }
+BUILTIN_KERNELS["additive_logit"] = Identity("cffg.discrete.additive_logit", "2.0.0")
 BUILTIN_KERNELS["gaussian_nonlinear"] = Identity("cffg.gaussian.nonlinear", "1.0.0")
 BUILTIN_MEANS = {
     name: Identity(f"cffg.mean.{name}", "1.0.0") for name in ("affine", "cubic", "mlp")

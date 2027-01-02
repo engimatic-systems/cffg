@@ -81,6 +81,9 @@ class ObjectiveLedger:
         hybrid = bool(self.arena.hybrid_gfe_groups)
         if hybrid:
             suffix += (" and" if mixture else " with") + " local hybrid GFE entropy bounds"
+        variational = any(g.mode == "variational" for g in self.arena.groups)
+        if variational:
+            suffix += " with local discrete variational bounds"
         if "interval EP" in objectives:
             return {
                 "objective": "interval_moment_constrained_bethe_energy",
@@ -92,7 +95,7 @@ class ObjectiveLedger:
         adaptive = bool(objectives)
         return {
             "objective": "energy_with_adaptive_gaussian_surrogates" if adaptive else "declared_bethe_or_generalised_energy",
-            "approximate": True if adaptive or mixture or hybrid else None,
+            "approximate": True if adaptive or mixture or hybrid or variational else None,
             "evidence_bound": None,
             "stationarity": ("frozen Gaussian coefficients only" if adaptive else "declared factor contract") + suffix,
         }
@@ -308,7 +311,9 @@ def make_belief_energy(arena: Arena, *, detailed=False, discrete_energy=None):
                 inc = _disc_both(arena, messages, g.gather_both, g.cards)
             else:
                 inc = _disc_rows(arena, messages, g.gather, g.cards)
-            total = total + sum_nodes(g, local_discrete(g, inc, _kernel_params(g, params)), report)
+            values = local_discrete(g, inc, _kernel_params(g, params))
+            direction = "reported_bfe_upper_bounds_local" if g.mode == "variational" else ""
+            total = total + sum_nodes(g, values, report, direction=direction)
         total = terms.add_constraint_terms(total, arena, messages, params, report)
         total = terms.add_gfe_terms(total, arena, messages, params, report)
         total = terms.add_transition_gfe_terms(total, arena, messages, params, report)

@@ -140,6 +140,13 @@ and [rolling_interval.py](../../examples/rolling_interval.py)):
 | State & `mu3` lifecycles | `vm/lifecycle.py:StateLifecycle`, `vm/mu3_lifecycle.py:Mu3Lifecycle` | `StateLifecycle` handles active-precision `State` init, precomputed-slice atomic `bind_data`, and `with_goal_priors`. `Mu3Lifecycle` owns functional particle defaults, preparation, ESS checks, moment installation, and epoch scoring (`tests/test_lifecycle.py`). |
 | Objective ledger | `vm/ledger.py:ObjectiveLedger`, `make_belief_energy`, `vm/ledger_terms.py` | Separates `free_energy` (sum-product BFE/GFE with empty-support $+\infty$ short-circuit; aliased by `engine._make_bfe`) from max-product `assignment_energy`, and traces per-member nats in `Engine.fe_breakdown`. |
 
+### Variational discrete messages
+
+`DiscreteBinding.variational_log_joint` selects the iterative mode for a registered rule with its own fitted belief.
+`additive_logit` shares one conditional tilt solve across BP, the local upper bound, pairwise sensing and explicit joint readout
+([D19](../derivations/D19-multiparent-categorical.md)). Both transport paths propagate its `ExecutionDelta`.
+A tree schedule alone cannot certify this solve. Point assignments use physical logits.
+
 ### Discrete Assignment Ledger (`Engine.score_assignment`, `Engine.objective`)
 
 `Engine.score_assignment(state, labels)` scores any complete integer assignment (rejecting

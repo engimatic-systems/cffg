@@ -21,9 +21,7 @@ def execute_discrete(
     params: Parameters,
     reduction: Callable[..., jax.Array],
 ) -> ExecutionDelta[jax.Array]:
-    return ExecutionDelta(
-        kernel_runtime.discrete_message(plan, incoming, params, reduction)
-    )
+    return kernel_runtime.discrete_update(plan, incoming, params, reduction)
 
 
 def execute_gaussian(

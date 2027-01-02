@@ -87,6 +87,12 @@ class DiscreteBinding(ImmutableRecord):
     indexing the joint potential, without building that table. Exact zeros use
     the arena's NEG sentinel (literal -inf is also accepted as input support).
     Discrete DATA ports retain structural edge clamping, not node absorption.
+
+    A variational_log_joint callback declares an adaptive upper bound on the
+    local Bethe term. It returns the log belief on all roles,
+    or the specified pair in request order for an information readout.
+    The cavity-shaped bp callback then iterates outside exact islands and
+    can return ExecutionDelta including per-member solver diagnostics.
     """
 
     roles: tuple[str, ...]
@@ -105,7 +111,13 @@ class DiscreteBinding(ImmutableRecord):
     # Packed log potential whose axes follow the structural roles.
     dense_log_parameter: str | None = None
     assignment: Callable | None = None
+    variational_log_joint: Callable | None = None
     arena: str = field(default="discrete", init=False)
+
+    def mode(self, mean_field):
+        if mean_field:
+            return "vmp"
+        return "variational" if self.variational_log_joint is not None else "bp"
 
     @property
     def message_roles(self) -> tuple[str, ...]:

@@ -460,7 +460,7 @@ def test_float32_batched_candidates_certify_each_member():
 
 
 @pytest.mark.parametrize("family", ["noisy_max", "additive_logit", "gaussian_affine"])
-def test_multi_parent_planning_root_uses_binding_certificate(family):
+def test_multi_parent_planning_root_checks_binding_certificate(family):
     from cffg.core.ir import ConstraintKind, ConstraintSpec
     from cffg.models.factored import _Graph
 
@@ -499,4 +499,8 @@ def test_multi_parent_planning_root_uses_binding_certificate(family):
         state = engine.bind_data(state, {"data": np.array([.2, .7])})
     root = engine.run(state, 128, tol=1e-8)
     assert root.status is RunStatus.CONVERGED
-    assert root.outer_gradient_norm is None and root.solver_compilations == 0
+    if family == "additive_logit":
+        # Adaptive conditional tilts cannot use the fixed BP sensitivity certificate.
+        assert np.isfinite(root.outer_gradient_norm) and root.solver_compilations > 0
+    else:
+        assert root.outer_gradient_norm is None and root.solver_compilations == 0

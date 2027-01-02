@@ -171,7 +171,7 @@ def _factor_rows(factor, fragment, n, data, mean_field, arenas, leaves):
     shape_id = "x".join(map(str, dims))
     bank = None
     if kernel.arena == "discrete":
-        mode = "vmp" if factor.name in mean_field else "bp"
+        mode = binding.mode(factor.name in mean_field)
         groups = {f"{mode}:{factor.type}:{shape_id}": n}
         if leaves.reserve and binding.dense_log_parameter is not None:
             padded = tuple(map(leaves.reserve.domain, dims))

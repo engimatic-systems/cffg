@@ -140,7 +140,9 @@ def _group_keys(t, claims, gauss_data_ports, registry):
             ef_buckets.setdefault((f.type, kern.family), []).append(fname)
         else:
             cards = tuple(t.variables[f.edges[r]].cardinality for r in roles)
-            mode = "vmp" if fname in claims.mean_field else "bp"
+            kernel = registry.bindings.get(f.type)
+            mode = (kernel.binding.mode(fname in claims.mean_field)
+                    if kernel and kernel.arena == "discrete" else "bp")
             buckets.setdefault((f.type, cards, mode), []).append(fname)
     return buckets, gauss_buckets, ef_buckets, problem
 

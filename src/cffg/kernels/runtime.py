@@ -25,7 +25,7 @@ def parameters(group, values, rows=None):
 
 
 def discrete_input(group, incoming):
-    if group.mode == "bp":
+    if group.mode != "vmp":
         return incoming
     return tuple(
         efrules.CATEGORICAL.moments(
@@ -37,7 +37,7 @@ def discrete_input(group, incoming):
     )
 
 
-def discrete_message(group, incoming, params, reduction):
+def discrete_update(group, incoming, params, reduction):
     width = max(group.cards)
     if group.kernel is None:
         out = bp_equality(incoming, None, group.cards, width, reduction)
@@ -48,12 +48,16 @@ def discrete_message(group, incoming, params, reduction):
             out = binding.vmp.message(inputs, params, group.cards, width)
         else:
             out = binding.bp.message(inputs, params, group.cards, width, reduction)
+    delta = out if isinstance(out, ExecutionDelta) else ExecutionDelta(out)
     expected = (incoming.shape[0], len(group.cards), width)
-    if out.shape != expected:
+    if delta.outgoing.shape != expected:
         raise ValueError(
-            f"group {group.name!r}: outgoing message shape {out.shape} != {expected}"
+            f"group {group.name!r}: outgoing message shape {delta.outgoing.shape} != {expected}"
         )
-    return out
+    for fact in delta[1:]:
+        if fact is not None and fact.shape != (incoming.shape[0],):
+            raise ValueError(f"group {group.name!r}: expected one solver fact per member")
+    return delta
 
 
 def discrete_energy(group, incoming, params):
@@ -172,7 +176,7 @@ def _check_discrete_shapes(group, parameters, semiring, dtype):
         reductions = group.kernel.binding.semirings if mode == "bp" else (semiring,)
         for reduction in reductions:
             op = jnp.max if reduction == "max" else logsumexp
-            jax.eval_shape(partial(discrete_message, plan, reduction=op), inc, params)
+            jax.eval_shape(partial(discrete_update, plan, reduction=op), inc, params)
         jax.eval_shape(partial(discrete_energy, plan), inc, params)
         callbacks = plan.kernel.binding.vmp if mode == "vmp" else plan.kernel.binding.bp
         if callbacks.readout is not None:

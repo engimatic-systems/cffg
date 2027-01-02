@@ -82,34 +82,19 @@ def _noisy(inputs, params, cards):
                      for i, table in enumerate(contributions))]
 
 
-def _log_component(weights, bias, count):
-    import jax
-
-    centered = weights - weights.max(axis=1, keepdims=True)
-    logits = count * centered + bias[:, :, None]
-    return jax.nn.log_softmax(logits, axis=1) / count
+def _additive(incoming, params, cards, width, reduction):
+    from cffg.kernels.logit_tilt import update
+    return update(incoming, params, cards, width, reduction)
 
 
-def _components(params, cards):
-    for weights in _split(params["weights"], cards):
-        yield _log_component(weights, params["bias"], len(cards) - 1)
+def _additive_energy(incoming, params, cards):
+    from cffg.kernels.logit_tilt import energy
+    return energy(incoming, params, cards)
 
 
-def _additive(inputs, params, cards):
-    import jax.numpy as jnp
-
-    components = tuple(_components(params, cards))
-    summaries = [_sum_logs(h + d[:, None, :], axis=-1) for h, d in zip(components, inputs[1:], strict=True)]
-    prefix = [jnp.zeros_like(inputs[0])]
-    for term in summaries:
-        prefix.append(prefix[-1] + term)
-    results = [prefix[-1]]
-    suffix = inputs[0]
-    backwards = []
-    for i in reversed(range(len(components))):
-        backwards.append(_sum_logs(components[i] + (prefix[i] + suffix)[:, :, None], axis=1))
-        suffix = suffix + summaries[i]
-    return results + backwards[::-1]
+def _additive_joint(incoming, params, cards, roles=None):
+    from cffg.kernels.logit_tilt import log_joint
+    return log_joint(incoming, params, cards, roles)
 
 
 def _mode(rule):
@@ -184,12 +169,17 @@ def _noisy_assignment(params, cards, labels):
     return child[jnp.arange(len(labels)), labels[:, 0]]
 
 
+def _center(value):
+    return value - value.max(axis=1, keepdims=True)
+
+
 def _additive_assignment(params, cards, labels):
     import jax.numpy as jnp
+    from jax.nn import log_softmax
 
-    weights = _selected_columns(params["weights"], cards, labels)
-    components = _log_component(weights, params["bias"], len(cards) - 1)
-    return components[jnp.arange(len(labels)), labels[:, 0]].sum(axis=-1)
+    columns = _selected_columns(params["weights"], cards, labels)
+    logits = _center(params["bias"]) + _center(columns).sum(axis=-1)
+    return log_softmax(logits, axis=1)[jnp.arange(len(labels)), labels[:, 0]]
 
 
 def _dense_noisy(params, cards):
@@ -205,11 +195,13 @@ def _dense_noisy(params, cards):
 
 
 def _dense_additive(params, cards):
-    total = 0.
-    for i, h in enumerate(_components(params, cards)):
+    from jax.nn import log_softmax
+
+    total = _center(params["bias"]).reshape((*params["bias"].shape, *(1,)*(len(cards)-1)))
+    for i, h in enumerate(_split(params["weights"], cards)):
         dims = (1,) * i + (cards[i+1],) + (1,) * (len(cards)-2-i)
-        total = total + h.reshape(h.shape[:2] + dims)
-    return total
+        total = total + _center(h).reshape(h.shape[:2] + dims)
+    return log_softmax(total, axis=1)
 
 
 def _fixed_support_gain(cards):
@@ -220,7 +212,8 @@ def _fixed_support_gain(cards):
 
 def install(register, kernel, hostile):
     from cffg.core.ir import FACTOR_TYPES
-    from cffg.kernels.bindings import DiscreteBinding, FixedSupportBound, ParameterSpec
+    from cffg.core.metadata import BUILTIN_KERNELS
+    from cffg.kernels.bindings import DiscreteBinding, DiscreteMode, FixedSupportBound, ParameterSpec
 
     def child(sizes):
         return (sizes["out"],)
@@ -252,9 +245,11 @@ def install(register, kernel, hostile):
                     values[role].append(value)
             return {role: np.stack(rows) for role, rows in values.items()}
 
-        bp = _mode(rule)
-        bound = FixedSupportBound(bp.message, _fixed_support_gain)
-        register(kernel(FACTOR_TYPES[name], f"cffg.discrete.{name}", "1.0.0", hostile=hostile,
+        ordinal = name == "noisy_max"
+        bp = _mode(rule) if ordinal else DiscreteMode(rule, _additive_energy)
+        bound = FixedSupportBound(bp.message, _fixed_support_gain) if ordinal else None
+        register(kernel(FACTOR_TYPES[name], *BUILTIN_KERNELS[name], hostile=hostile,
                         binding=DiscreteBinding(("out",), specs, names, pack, potential,
                                                 bp, semirings=frozenset({"sum"}), supported=supported,
-                                                fixed_support_bound=bound, assignment=assignment)))
+                                                fixed_support_bound=bound, assignment=assignment,
+                                                variational_log_joint=None if ordinal else _additive_joint)))
