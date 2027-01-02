@@ -68,24 +68,37 @@ def initial_count_errors(arena):
     return tuple(errors)
 
 
+def _changed_columns(actual, predicted, resolution):
+    # Ignore roundoff independently of the source's prior probability.
+    return np.any(np.abs(actual - predicted) > 64 * resolution, axis=-2, keepdims=True)
+
+
 def informative_counts(joint, kernel, eps):
     """Test each destination|source score before pooling realized transitions."""
     mass = joint.sum(axis=-2, keepdims=True)
-    # Ignore arithmetic drift in a predicted column, even for a rare source.
-    changed = np.any(np.abs(joint - kernel * mass) > 64 * eps * mass, axis=-2, keepdims=True)
+    changed = _changed_columns(joint, kernel * mass, eps * mass)
     return np.where(changed, joint, 0.)
 
 
-def observed_counts(joint, predicted, eps):
-    """Keep columns where evidence changed P(destination | source, control)."""
-    if (joint.shape != predicted.shape
-            or not np.isfinite(predicted).all() or not np.isfinite(joint).all()
-            or np.any(predicted < 0) or np.any(joint < 0)
-            or np.any((predicted == 0) & (joint > 0))):
+def observed_counts(joint, measured, predicted, eps):
+    """Compare conditional laws before weighting by posterior source mass."""
+    if (joint.shape != predicted.shape or joint.shape != measured.shape
+            or not np.isfinite(joint).all() or np.any(joint < 0)
+            or np.any(np.isneginf(predicted) & (joint > 0))):
         raise ValueError("invalid transition forecast support")
-    mass = predicted.sum(axis=-2, keepdims=True)
-    kernel = np.divide(predicted, mass, out=np.zeros_like(predicted), where=mass > 0)
-    return informative_counts(joint, kernel, eps)
+
+    def conditional(scores):
+        if np.any(np.isnan(scores) | np.isposinf(scores)):
+            raise ValueError("invalid transition scores")
+        # A structurally absent column has no count. Subtract a finite
+        # offset there so its all-minus-infinity rows remain exact zeros.
+        peak = scores.max(axis=-2, keepdims=True)
+        active = np.isfinite(peak)
+        weights = np.exp(scores - np.where(active, peak, 0.))
+        return weights / np.where(active, weights.sum(axis=-2, keepdims=True), 1.)
+
+    changed = _changed_columns(conditional(measured), conditional(predicted), eps)
+    return np.where(changed, joint, 0.)
 
 
 def projected(plan, initial, committed, counts):

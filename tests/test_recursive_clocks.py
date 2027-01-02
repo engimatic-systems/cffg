@@ -407,6 +407,66 @@ def test_exact_carry_preserves_an_underflowed_log_tail_until_late_evidence():
         np.testing.assert_array_equal(engine.marginals(proof.result.require_converged())["u"], [0, 1])
 
 
+@pytest.mark.parametrize("x64,steps", [(False, 5), (True, 35)])
+@pytest.mark.parametrize("mixture,hazard", [
+    (False, None), (True, None), (False, 0.), (True, 0.), (False, .1)
+])
+def test_transition_credit_preserves_underflowed_source_conditionals(x64, steps, mixture, hazard):
+    from cffg.core import observe_interior
+
+    t, arrays = Template("tail"), {}
+    for v in ("x", "u", "y"):
+        t.variables[v] = VariableSpec(v, 2)
+    factor(t, arrays, "prior", "categorical", {"out": "x"}, statistic=[.5, .5])
+    law = np.array([[1 - 1e-6, .2], [1e-6, .8]])
+    if mixture:
+        t.variables["act"] = VariableSpec("act", 2)
+        t.ports["action"] = PortSpec("action", "act", PortRole.DATA)
+        factor(t, arrays, "move", "transition_mixture", {"in": "x", "selector": "act", "out": "u"},
+               matrices=np.stack((law, law[::-1])))
+    else:
+        factor(t, arrays, "move", "matrix_cat", {"in": "x", "out": "u"}, matrix=law)
+    factor(t, arrays, "emit", "matrix_cat", {"in": "u", "out": "y"},
+           matrix=[[1., 1e-10], [0., 1 - 1e-10]])
+    t.ports["read"] = PortSpec("read", "y", PortRole.DATA)
+    t.carries["next"] = CarrySpec("next", ("state",), "prior", "u")
+    key = "move/matrices" if mixture else "move/matrix"
+    t.learnables["dyn"] = LearnableSpec("dyn", "dirichlet", (key,), change_hazard=hazard)
+    t, tap = observe_interior(t, "x")
+    t.clock = ClockSpec((EventSource("source", tap), EventSource("dest", "read")),
+                        "action" if mixture else None,
+                        (Component("owner", ("dest", "source"), learn=Rate(), parameters=("dyn",),
+                                   under="gate"), Component("gate", gate=TerminationGate((("go", 1),)))))
+    with jax.enable_x64(x64):
+        engine = Engine.from_template(t, arrays=arrays, schedule="auto" if mixture else "flood")
+        learner = Learnables(engine, {"dyn": arrays[key]})
+        state, cursor = engine.init_state(), TickCursor()
+
+        def advance(source, i, value):
+            step = engine.run_tick(state, cursor, 32, events=[packet(source, i, value)],
+                                   execution=Execution(primitive=0, options={"gate": 0}), learner=learner)
+            step.result.require_converged()
+            return step
+
+        for i in range(1, steps + 1):
+            step = advance("dest", i, 0)
+            state, cursor, learner = step.state, step.cursor, step.learner
+        tail = cursor.carries[0][-1][1]
+        assert np.isfinite(tail) and np.exp(state.messages.dtype.type(tail)) == 0.
+        before = learner.predicted_transition_counts("dyn")
+        revived = advance("dest", steps + 1, 1)
+        expected = before.copy()
+        if hazard:
+            from test_transition_change_derivation import update
+            carry = learner.params["dyn"]["alpha"][:, 1]
+            expected[:, 1] = update(law[:, 1], carry, [0., 1.], hazard)
+        else:
+            expected.reshape(-1, 2, 2)[0, 1, 1] += 1
+        np.testing.assert_allclose(revived.learner.params["dyn"]["alpha"], expected, atol=1e-6)
+        upstream = advance("source", steps + 1, 1)
+        np.testing.assert_array_equal(upstream.learner.params["dyn"]["alpha"], before)
+
+
 def _controller(engine, learner, **options):
     return RollingAgent.from_engine(engine, command="L1/decision", learner=learner, n_iters=32, **options)
 

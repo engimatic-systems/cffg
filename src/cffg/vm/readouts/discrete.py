@@ -6,6 +6,7 @@ import numpy as np
 
 from cffg.kernels import ef
 from cffg.compiler.compiled import NEG
+from cffg.vm.execution.support import host_log_support
 from cffg.vm.execution.transport import _disc_both, _disc_rows
 from cffg.kernels.runtime import discrete_potential as _disc_potential
 from cffg.kernels.runtime import parameters as _kernel_params
@@ -104,6 +105,39 @@ def node_beliefs(view: NodeView, state: State) -> dict[str, np.ndarray]:
             q = edge_q if q is None else q[..., None] * edge_q
         for i, name in enumerate(g.members):
             out[name] = q[i]
+    return out
+
+
+def transition_scores(view: NodeView, state: State, sources):
+    """Destination logits in node order, retaining support on every axis.
+
+    For BP the source and selector messages are common log shifts within
+    each column. Mask their structural zeros, but never add their magnitudes.
+    Under mean field the destination marginal is already the conditional.
+    """
+    def logs(values):
+        return np.where(host_log_support(values), np.asarray(values, float), -np.inf)
+
+    out = {}
+    for g in (*view.groups, *view.dirichlet_groups):
+        if sources.isdisjoint(g.members):
+            continue
+        if getattr(g, "mode", "vmp") == "bp":
+            scores = logs(_disc_potential(g, _kernel_params(g, state.params)))
+            inputs = logs(_disc_rows(view, state.messages, g.gather, g.cards))
+        else:
+            both = logs(_disc_both(view, state.messages, g.gather_both, g.cards))
+            inputs = both.sum(axis=2)
+            scores = np.zeros((len(g.members), *g.cards))
+        for role, k in enumerate(g.cards):
+            shape = [len(g.members)] + [1] * len(g.cards)
+            shape[role + 1] = k
+            values = inputs[:, role, :k].reshape(shape)
+            if role == 0:
+                scores += values
+            else:
+                scores = np.where(np.isneginf(values), -np.inf, scores)
+        out.update((name, scores[i]) for i, name in enumerate(g.members) if name in sources)
     return out
 
 

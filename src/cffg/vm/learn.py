@@ -313,7 +313,10 @@ class Learnables:
                         and p.ftype in ("matrix_cat", "transition_mixture") for s in p.sources}
             if not transitions <= eligible:
                 raise ValueError("unknown categorical transition sources")
-            predicted = engine.node_beliefs(forecast.require_converged())
+            from cffg.vm.readouts.discrete import transition_scores
+
+            predicted = transition_scores(engine.arena, forecast.require_converged(), transitions)
+            measured = transition_scores(engine.arena, state, transitions)
         readouts: dict[str, dict] = {}
         pending: dict[str, dict[str, np.ndarray]] = {}
         for plan in plans:
@@ -338,9 +341,10 @@ class Learnables:
                     try:
                         record = family.stats(plan.ftype, per_node[source])
                         if source in transitions:
-                            reference = family.stats(plan.ftype, predicted[source])["n"]
                             record["n"] = observed_counts(
-                                record["n"], reference, np.finfo(state.messages.dtype).eps
+                                record["n"], family.stats(plan.ftype, measured[source])["n"],
+                                family.stats(plan.ftype, predicted[source])["n"],
+                                np.finfo(state.messages.dtype).eps,
                             )
                         records.append(record)
                     except ValueError as exc:
