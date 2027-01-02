@@ -1,6 +1,6 @@
 ---
 id: cff-zqn3
-status: in_progress
+status: closed
 deps: [cff-qv2d, cff-d8li]
 links: [cff-kul2]
 created: 2027-01-02T07:11:29Z
@@ -44,3 +44,11 @@ Predeclared W2. x ~ N(0,1), P(i=0) .6/.55, source logit lines (.2x−.1,−.1x+.
 **2027-01-02T11:35:52Z**
 
 Scale probe before integration sign-off. 10 replicated 10-link chains with shared coefficients and opposite terminal readings compile in 1.81 s (f32) but expose a stalled max-residual line search, residual 0.07051 on one terminal label in f32 and f64. Keep the original FE, incidence and auxiliary tests. Test a nonmonotone reference across one message transit time, retaining strict backtracking against a decreasing envelope and the existing rejection witness. A compile pass alone does not qualify the scale case.
+
+**2027-01-02T12:13:56Z**
+
+Delivered joint recurrence, PG/MNIW credit and rolling replay on c99e523f. W1 reverses slopes ±0.5 at the same pair counts. W2 matches independent 16-path Hermite integration in the connected and disconnected models, including regression and gate increments. Forecast-only components and retries get zero new learning. Added directional predictive readouts with withheld outputs, exact-zero face reopening, two simultaneous applied inputs, signed cavities, owner tying, padded plates and Colony parity. Default D9 is intact. The joint path is approximate, without a global evidence bound.
+
+Subtraction/modularity — retired the legacy filter and pooling loop. Conditional filtering uses VM member dispatch, shared centered moments, Learnables and existing checkpoints. Custom Engine.run methods retain their per-member checks. Remaining RegimeFilter proposal and window admission belong to cff-fqqd. Added +955/−226 net +729 src/cffg lines, no bulk moves, 84,639 tracked (79,152 Python).
+
+Validation — all 12 cold compiles and solves passed in fresh JAX processes. XLA 0.571–0.764 s kernel, 1.586–1.721 s Engine including ten parallel 80-link chains, equal H=8/32 StableHLO counts at fixed width. See notes/benchmarks/schedules-and-colony.md §10. First dashboard caught a missing compiler export and bypass of custom run on rollback. Fixed both, reused lowerings across independent trials and preserved coverage. Full uv run python tools/dashboard.py --run-suite passed 4,681 with 3 skips in 565.535 s. Documentation, graph and diff checks passed.
