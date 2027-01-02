@@ -534,6 +534,32 @@ def test_ten_plated_chains_match_single_and_colony_members_on_active_coordinates
                                        atol=3.e-5)
 
 
+def test_plated_joint_banks_roll_and_restore_with_distinct_support(tmp_path):
+    from test_clock import packet
+
+    t, a = replicated(1, 3)
+    t.clock = ClockSpec(tuple(EventSource(f"r{i}", f"unit/{i}/label0") for i in range(3)))
+    engine = Engine.from_template(t, arrays=a, reserve=True)
+    agent, resumed = (RollingAgent.from_engine(engine, n_iters=64) for _ in range(2))
+    def observations(tick):
+        return [packet(f"r{i}", tick, (i + tick) % 2) for i in range(3)]
+
+    first = agent.run_tick(events=observations(1))
+    first.result.require_converged()
+    assert len(first.cursor.carries) == 3
+    path = tmp_path/"plated.npz"
+    agent.checkpoint(path)
+    resumed.restore(path)
+    for model in (agent, resumed):
+        step = model.run_tick(events=observations(2))
+        beliefs = engine.recurrence_pair_beliefs(step.result.require_converged())
+        for i in range(3):
+            active = np.zeros((2, 2), bool)
+            active[(i+1) % 2, i % 2] = True
+            np.testing.assert_array_equal(beliefs[f"unit/{i}/gate0"]["pair_support"], active)
+    assert resumed.boundary() == agent.boundary()
+
+
 def cold_compile(length, copies, dtype):
     """Time one whole Engine iteration controller in a fresh cache-disabled process."""
     import json

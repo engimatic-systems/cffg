@@ -237,9 +237,14 @@ def _install_shared(out, plate, spec, frag, per_copy):
 
 def agent_declarations(template):
     agent = template.agent
-    references = {"variables": [agent.action] if agent else [],
-                  "ports": [agent.action_port, agent.observation_port] if agent else [],
-                  "factors": [], "learnables": []}
+    regime = getattr(agent, "regime", None)
+    references = {
+        "variables": [getattr(agent, key, None) for key in ("action", "posterior")],
+        "ports": [*getattr(agent, "preview_ports", ()), *(getattr(agent, k, None) for k in
+                    ("action_port", "observation_port", "selector_port", "control_port"))],
+        "factors": [getattr(owner, key, None) for owner in (agent, regime) for key in ("prior", "transition")],
+        "learnables": [],
+    }
     for belief in (*getattr(agent, "beliefs", ()), *template.carries.values()):
         references["variables"].append(belief.posterior)
         references["factors"].extend([belief.prior, *belief.constraints])

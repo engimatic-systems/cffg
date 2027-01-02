@@ -327,7 +327,7 @@ def validate_window(t: Template, spec) -> list[str]:
                 errors.append("Gaussian agent action indices must select distinct Gaussian coordinates")
         else:
             selectors = [f.edges["selector"] for f in t.factors.values()
-                         if f.type == "gaussian_mixture_linear" and "selector" in f.edges]
+                         if "selector" in f.edges and any(key in f.edges for key in ("in", "x0"))]
             if (getattr(edge, "dim", None) != 0 or edge.cardinality != len(spec.commands)
                     or not any(_drives_selector(t, same, spec.action, slot) for slot in selectors)):
                 errors.append("hybrid plan action must drive a categorical mixture selector matching the commands")
@@ -407,10 +407,10 @@ def validate_window(t: Template, spec) -> list[str]:
 def _selector_filter_errors(t, same, spec, prior, transition):
     from cffg.core.ir import PortRole
 
-    if transition is None or transition.type != "gaussian_mixture_linear":
+    if transition is None or "selector" not in transition.edges:
         return ["hybrid filter requires a declared switching Gaussian transition"]
-    selector = transition.edges.get("selector")
-    source = transition.edges.get("in")
+    selector = transition.edges["selector"]
+    source = transition.edges.get("in", transition.edges.get("x0"))
     observation = t.ports.get(spec.selector_port)
     command = observation.variable if observation else None
     choice = t.variables.get(command)
@@ -422,7 +422,7 @@ def _selector_filter_errors(t, same, spec, prior, transition):
             or not same(prior.edges["out"], source)):
         return ["the commanded transition must connect the Gaussian prior to the posterior"]
     # A local selector driven only by DATA needs no categorical carry.
-    if (any(var.dim == 0 for name, var in t.variables.items() if name not in (selector, command))
-            or sum(f.type == "gaussian_mixture_linear" for f in t.factors.values()) != 1):
+    if any(var.dim == 0 and not _drives_selector(t, same, command, name)
+           for name, var in t.variables.items()):
         return ["a hybrid filter cannot carry a hidden regime with a Gaussian marginal"]
     return []

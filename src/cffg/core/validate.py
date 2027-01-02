@@ -420,6 +420,14 @@ def _check_agent(t: Template) -> list[str]:
         return []
     if any(not isinstance(b, CarrySpec) or key != b.name for key, b in t.carries.items()):
         return ["each carry key must match its CarrySpec name"]
+    has_copies = bool(t.plates)
+    if has_copies:
+        from cffg.core.plates import agent_declarations
+
+        try:
+            t = agent_declarations(t)
+        except (ValueError, KeyError, TypeError) as exc:
+            return [f"agent binding: {exc}"]
     if isinstance(spec, gaussian_agent.GAUSSIAN_WINDOW_SPECS):
         problems = gaussian_agent.validate_window(t, spec)
         if t.carries and not problems:
@@ -430,14 +438,6 @@ def _check_agent(t: Template) -> list[str]:
                    or b.posterior == primary.posterior for b in others):
                 problems.append("duplicate carry ownership of a Gaussian window")
         return problems
-    has_copies = bool(t.plates)
-    if has_copies:
-        from cffg.core.plates import agent_declarations
-
-        try:
-            t = agent_declarations(t)
-        except (ValueError, KeyError, TypeError) as exc:
-            return [f"agent binding: {exc}"]
     bindings = carry_bindings(t)
     problems = _check_carries(t, bindings)
     if isinstance(spec, AgentSpec):

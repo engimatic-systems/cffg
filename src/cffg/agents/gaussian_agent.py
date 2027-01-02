@@ -17,7 +17,7 @@ from cffg.agents._feedback import Bindings, _array, _reading, declarations
 from cffg.compiler import compile_template
 from cffg.core import FactorAxisMap, GaussianFilterSpec, GaussianPlanSpec, HybridFilterSpec, HybridPlanSpec
 from cffg.core.clock import Execution
-from cffg.core.ir import ConstraintKind, GAUSSIAN_INTERVAL_TYPES, carry_bindings
+from cffg.core.ir import ConstraintKind, carry_bindings
 from cffg.kernels.ef import resolved_correlation
 from cffg.vm.carry import initial_belief, posteriors, with_beliefs
 from cffg.vm.engine import Engine
@@ -78,7 +78,7 @@ def _validate_learning(plan, filt):
         raise ValueError("each filter learnable requires an observation-source factor")
 
 
-class _GaussianWindows(RollingAgent):
+class PairedWindows(RollingAgent):
     """Carry a proper Gaussian across affine or commanded hybrid windows.
 
     Selector chains re-evaluate their live path count and shared dynamics
@@ -121,37 +121,13 @@ class _GaussianWindows(RollingAgent):
         self._alternatives = tuple(fallback_solvers)
         self._damp = float(damp)
         self._clear_plan()
-        functions = {}
-        for bundle in (plan, filt):
-            factors = {"gaussian", "gaussian_linear", "gaussian_affine", "equality",
-                       "gaussian_nonlinear"} | GAUSSIAN_INTERVAL_TYPES
-            if hidden:
-                factors |= {"categorical", "matrix_cat", "gaussian_mixture", "gaussian_mixture_linear",
-                            "gaussian_switched_affine"}
-            for factor in bundle.template.factors.values():
-                if factor.function is not None:
-                    from cffg.kernels.mean_functions import resolve_mean_function
-                    fn = resolve_mean_function(factor.function)
-                    functions[fn.impl_id] = fn.version
-            if self._hybrid:
-                factors |= {"categorical", "matrix_cat", "gaussian_mixture_linear"}
-                if bundle is plan:
-                    factors.add("gaussian_mixture")
-            allowed = {ConstraintKind.MOMENT_MATCHING: GAUSSIAN_INTERVAL_TYPES | {"gaussian_nonlinear"}}
-            if bundle is plan:
-                # Compilation checks the substituted role, interior state and facing goal.
-                allowed[ConstraintKind.P_SUBSTITUTION] = {"gaussian_mixture", "gaussian_mixture_linear"}
-                allowed[ConstraintKind.MEAN_FIELD] = {"gaussian_linear"}
-            invalid_constraint = any(
-                c.kind not in allowed or bundle.template.factors[c.target].type not in allowed[c.kind]
-                for c in bundle.template.constraints
-            )
-            if bundle.template.plates or invalid_constraint or any(
-                factor.type not in factors for factor in bundle.template.factors.values()
-            ):
-                raise ValueError("Gaussian control requires flat affine, nonlinear or declared selector windows")
         from cffg.core.gaussian_agent import range_ports
+        from cffg.core.plates import expand_plates
+        from cffg.kernels.mean_functions import resolve_mean_function
 
+        plan, filt = (replace(b, template=expand_plates(b.template)) for b in (plan, filt))
+        calls = (f.function for b in (plan, filt) for f in b.template.factors.values() if f.function is not None)
+        functions = {fn.impl_id: fn.version for fn in map(resolve_mean_function, calls)}
         self._preview_ranges = range_ports(plan.template)
         self._observation_ranges = range_ports(filt.template)
         _validate_learning(plan, filt)
