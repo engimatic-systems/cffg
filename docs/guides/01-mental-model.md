@@ -112,20 +112,27 @@ gains = engine.eig(state, query_edge="zm1", ports=["obs1"])
 
 ### Conditioning a hybrid model
 
-A discrete label can feed several Gaussian factors through equality.
-Call `engine.separator_cost()` to see the equality classes and their joint size.
-For an ordinary sum-product model with Gaussian trees after conditioning, ask for exact evidence explicitly.
+A shared label can influence many sensors whose local modes are conditionally independent.
+Use `engine.separator_cost()` to compare the number of local Gaussian solves with the product of all label counts.
+Exact conditioning works on ordinary discrete graphs and on hybrids whose continuous components are Gaussian forests after conditioning.
 
 ```python
-result = engine.condition_discrete(state, max_assignments=64)
+cost = engine.separator_cost()
+result = engine.condition_discrete(state, budget=160)
 if result.status.value == "converged":
     print(result.free_energy, result.discrete_marginals, result.gaussian_marginals)
+    print(result.conditional_stats)
 else:
-    print(result.status, result.cost.assignments, result.reason)
+    print(result.status, cost.local_solves, cost.table_work, result.reason)
 ```
 
-`result.assignments` follows `result.cost.axes`. A zero-mass row has log weight $-\infty$ and no conditional.
-The [signed ledger](../derivations/D03-gaussian-mixtures.md#d037-bounded-discrete-conditioning) describes the joint evidence, while `engine.bfe(state)` continues to describe the original messages.
+An integer `budget` caps local Gaussian solves and the cell count of the largest discrete table separately.
+The [signed ledger](../derivations/D03-gaussian-mixtures.md#d037-bounded-discrete-conditioning) describes the joint evidence.
+`engine.run` and `engine.bfe(state)` keep their original schedules and objectives.
+
+Request joint readouts on demand using your model's edge names.
+For example, `result.joint_query(("s", "l1"), budget=4)` returns discrete `probabilities`, and `result.joint_query(("x1", "x2"), budget=8)` gives Gaussian `mean` and `covariance` in the requested order.
+Check `status` on each query because its [table requirements](../architecture/arenas-and-hybrid.md#exact-conditional-forests) can exceed those for individual marginals.
 
 ## Compose Fragments, Compact Plates & Safe Edits
 

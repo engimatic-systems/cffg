@@ -80,10 +80,11 @@ def _eliminate(y, n=4):
 def _assert_exact(result, y, tol, n=4):
     likelihood, q, fe, means, cov = _eliminate(y, n)
     assert result.status is RunStatus.CONVERGED, result.reason
-    assert result.assignments == ((0,), (1,))
-    np.testing.assert_allclose(result.weights, q, atol=tol)
-    np.testing.assert_allclose(result.log_prior, np.log([.8, .2]), atol=tol)
-    np.testing.assert_allclose([c.log_evidence for c in result.conditionals], likelihood, atol=tol)
+    table, = result.conditional_stats
+    assert tuple(table.rows) == ((0,), (1,))
+    np.testing.assert_allclose(result.discrete_marginals["s"], q, atol=tol)
+    np.testing.assert_allclose(table.log_weights - fe - likelihood, np.log([.8, .2]), atol=tol)
+    np.testing.assert_allclose([c.log_evidence for c in table.rows.values()], likelihood, atol=tol)
     for key in ("s", "s1", "s3", f"s{n}"):
         np.testing.assert_allclose(result.discrete_marginals[key], q, atol=tol)
     assert result.free_energy == pytest.approx(fe, abs=tol)
@@ -92,15 +93,21 @@ def _assert_exact(result, y, tol, n=4):
     assert [e.total for e in entries if e.owner_kind == "negative_entropy"] == pytest.approx(
         [q @ np.log(q)], abs=tol)
     assert len([e for e in entries if e.owner_name == "p"]) == 1
-    assert q @ (-likelihood + np.log(q) - result.log_prior) == pytest.approx(fe)
+    assert q @ (-likelihood + np.log(q) - np.log([.8, .2])) == pytest.approx(fe)
     for i in (0, 3, n):
         m, v = result.gaussian_marginals[f"x{i}"]
         mean = q @ means[:, i]
         np.testing.assert_allclose(m, mean, atol=tol)
         np.testing.assert_allclose(v, cov[i, i] + q @ (means[:, i] - mean)**2, atol=tol)
-    for j, c in enumerate(result.conditionals):
+    # The unique path spans the entire chain, including the equality fan.
+    ends = result.joint_query(("x0", f"x{n}"), budget=2)
+    offsets = means - q @ means
+    assert ends.covariance[0, 1] == pytest.approx(
+        cov[0, n] + q @ (offsets[:, 0] * offsets[:, n]), abs=tol)
+    for j, c in enumerate(table.rows.values()):
         assert c.relative_residual <= 64 * np.finfo(c.marginals["x0"][0].dtype).eps
-        cross = c.node_stats[f"u{n}"]["Syx"][0, 0]
+        stats = c.node_stats[f"u{n}"]
+        cross = stats["cov_yx"][0, 0] + np.prod(stats["mean"])
         assert cross == pytest.approx(means[j, -2] * means[j, -1] + cov[-2, -1], rel=tol, abs=tol)
         np.testing.assert_array_equal(c.marginals["y3"][1], 0.)
         np.testing.assert_allclose(c.marginals[f"y{n}"][1], cov[-1, -1] + .04, atol=tol)
@@ -112,25 +119,25 @@ def test_shared_cause_identified_once_through_a_decision_reversal(x64):
         t, arrays = _shared()
         engine = Engine.from_template(t, arrays=arrays, schedule="auto" if x64 else "flood")
         cost = engine.separator_cost()
-        assert cost.cardinalities == (2,) and cost.assignments == 2
+        assert cost.cardinalities == (2,) and cost.flat_assignments == 2
         for y in (.85, 1.5, 1.85, 2.2):
             start = engine.bind_data(engine.init_state(), {"y3": [y], "y4": None})
-            result = engine.condition_discrete(start, max_assignments=2)
+            result = engine.condition_discrete(start, budget=2)
             _assert_exact(result, y, 2e-10 if x64 else 6e-5)
             if y == 1.85 and x64:
                 projected = engine.run(start, 300, damp=.5, tol=1e-9).require_converged()
                 q = engine.marginals(projected)["s"][1]
                 assert q == pytest.approx(.465420, abs=2e-6)
-                assert result.weights[1] == pytest.approx(.26672662)
-                assert result.weights[1] < .35 < q
+                assert result.discrete_marginals["s"][1] == pytest.approx(.26672662)
+                assert result.discrete_marginals["s"][1] < .35 < q
                 assert engine.bfe(projected) != pytest.approx(result.free_energy)
-                again = engine.condition_discrete(projected, max_assignments=2)
-                np.testing.assert_array_equal(again.weights, result.weights)
+                again = engine.condition_discrete(projected, budget=2)
+                np.testing.assert_array_equal(again.discrete_marginals["s"], result.discrete_marginals["s"])
 
 
 def _given(engine, **data):
     state = engine.bind_data(engine.init_state(), data)
-    return engine.condition_discrete(state, max_assignments=engine.separator_cost().assignments)
+    return engine.condition_discrete(state, budget=engine.separator_cost().flat_assignments)
 
 
 def test_two_causes_partial_measurement_and_correlation():
@@ -151,7 +158,7 @@ def test_two_causes_partial_measurement_and_correlation():
     entries = result.ledger.entries
     assert fsum(e.total for e in entries) == pytest.approx(result.free_energy, abs=1e-10)
     independent = np.outer(*oracle.regime_marginals)
-    assert not np.allclose(result.weights.reshape(2, 2), independent)
+    assert not np.allclose(result.joint_query(("s1", "s2"), budget=4).probabilities, independent)
 
 
 @pytest.mark.parametrize("linear", [True, False])
@@ -165,45 +172,45 @@ def test_direct_data_sparse_clamps_invalid_conditionals_and_permutation(linear):
     prior = _given(engine, yout=None)
     assert prior.status is RunStatus.CONVERGED, prior.reason
     assert prior.free_energy == pytest.approx(0., abs=1e-12)
-    np.testing.assert_allclose(prior.weights, a["c"], atol=1e-12)
-    assert prior.conditionals[1] is None and prior.log_weights[1] == -np.inf
+    np.testing.assert_allclose(prior.discrete_marginals["s"], a["c"], atol=1e-12)
+    assert (1,) not in prior.conditional_stats[0].rows and prior.conditional_stats[0].log_weights[1] == -np.inf
     state = engine.bind_data(engine.init_state(), {"yout": [.6]})
-    observed = engine.condition_discrete(state, max_assignments=3)
+    observed = engine.condition_discrete(state, budget=3)
     assert observed.status is RunStatus.CONVERGED
     density = norm.pdf(.6, a["b"][:, 0], np.sqrt(a["V"][:, 0, 0]))
     p = a["c"] * density
-    np.testing.assert_allclose(observed.weights, p / p.sum(), atol=1e-11)
+    np.testing.assert_allclose(observed.discrete_marginals["s"], p / p.sum(), atol=1e-11)
     assert observed.free_energy == pytest.approx(-np.log(p.sum()))
     np.testing.assert_array_equal(observed.gaussian_marginals["y"][1], 0.)
     certain = csp.clamp_edge(engine, state, "s", 0)
-    clamped = engine.condition_discrete(certain, max_assignments=3)
-    np.testing.assert_array_equal(clamped.weights, [1., 0., 0.])
+    clamped = engine.condition_discrete(certain, budget=3)
+    np.testing.assert_array_equal(clamped.discrete_marginals["s"], [1., 0., 0.])
     assert clamped.free_energy == pytest.approx(-np.log(p[0]))
     impossible = csp.clamp_edge(engine, state, "s", 1)
-    failed = engine.condition_discrete(impossible, max_assignments=3)
+    failed = engine.condition_discrete(impossible, budget=3)
     assert failed.status is RunStatus.INFEASIBLE and failed.free_energy == np.inf
-    assert not failed.conditionals and not failed.log_weights
+    assert not failed.conditional_stats and not failed.discrete_marginals
 
     key = engine.arena.mix_groups[0].name + ":W"
     for label, expected in [(1, RunStatus.CONVERGED), (2, RunStatus.DIVERGED)]:
         params = {**state.params, key: state.params[key].at[0, label].set(-1.)}
-        result = engine.condition_discrete(_replace(state, params=params), max_assignments=3)
+        result = engine.condition_discrete(_replace(state, params=params), budget=3)
         assert result.status is expected
         if label == 2:
-            assert not result.log_weights and result.ledger is None
+            assert not result.discrete_marginals and result.ledger is None
     order = [2, 0, 1]
     for name in ("c", "b", "V", "A"):
         if name in a:
             a[name] = a[name][order]
     permuted = _given(Engine.from_template(t, arrays=a), yout=[.6])
-    np.testing.assert_allclose(permuted.weights, observed.weights[order], atol=1e-11)
+    np.testing.assert_allclose(permuted.discrete_marginals["s"], observed.discrete_marginals["s"][order], atol=1e-11)
 
 
 def test_live_rows_cold_rebuild_and_bundle(tmp_path):
     t, a = _shared()
     engine = Engine.from_template(t, arrays=a)
     state = engine.bind_data(engine.init_state(), {"y3": [1.85], "y4": None})
-    start = engine.condition_discrete(state, max_assignments=2)
+    start = engine.condition_discrete(state, budget=2)
     g = engine.arena.mix_groups[0]
     key = g.name + ":b"
     a["d"] = np.array([[.25], [1.]])
@@ -211,16 +218,16 @@ def test_live_rows_cold_rebuild_and_bundle(tmp_path):
     key_p = next(g.name for g in engine.arena.groups if g.type == "categorical")
     params = {**state.params, key_p: jnp.log(a["pi"])[None]}
     params[key] = params[key].at[[g.members.index(f"u{i}") for i in range(1, 4)], :, :].set(a["d"])
-    live = engine.condition_discrete(_replace(state, params=params), max_assignments=2)
+    live = engine.condition_discrete(_replace(state, params=params), budget=2)
     path = tmp_path / "shared.cffgz"
     save_bundle(path, t, a)
     restored = load_bundle(path)
     cold = Engine.from_template(restored.template, arrays=restored.arrays, reserve=True)
     replay = _given(cold, y3=[1.85], y4=None)
     joint = _eliminate(1.85)[0][::-1] + np.log(a["pi"])
-    np.testing.assert_allclose(live.weights, np.exp(joint - logsumexp(joint)), atol=2e-11)
-    assert not np.allclose(live.weights, start.weights)
-    np.testing.assert_allclose(live.weights, replay.weights, atol=2e-11)
+    np.testing.assert_allclose(live.discrete_marginals["s"], np.exp(joint - logsumexp(joint)), atol=2e-11)
+    assert not np.allclose(live.discrete_marginals["s"], start.discrete_marginals["s"])
+    np.testing.assert_allclose(live.discrete_marginals["s"], replay.discrete_marginals["s"], atol=2e-11)
     assert live.free_energy == pytest.approx(replay.free_energy, abs=1e-10)
     for name, (mean, cov) in live.gaussian_marginals.items():
         cold_mean, cold_cov = replay.gaussian_marginals[name]
@@ -234,22 +241,22 @@ def test_budget_precedes_cartesian_product_and_gaussian_program(monkeypatch):
     t, arrays = _swkf_template(case_1d_model(), 80)
     engine = Engine.from_template(t, arrays=arrays)
     state = engine.init_state()
-    assert engine.separator_cost().assignments == 2**80
-    for key in ("product", "_forest"):
+    assert engine.separator_cost().flat_assignments == 2**80
+    for key in ("_discrete", "_forest"):
         monkeypatch.setattr(separator, key, lambda *_: pytest.fail("expanded past the cap"))
     for limit in (0, 1000, 2**80 - 1):
-        result = engine.condition_discrete(state, max_assignments=limit)
+        result = engine.condition_discrete(state, budget=limit)
         assert result.status is RunStatus.BUDGET_EXHAUSTED
-        assert result.ledger is None and not result.assignments
+        assert result.ledger is None and not result.conditional_stats
     for cap in (-1, 2.5, None, True):
         with pytest.raises(ValueError, match="nonnegative integer"):
-            engine.condition_discrete(state, max_assignments=cap)
+            engine.condition_discrete(state, budget=cap)
 
 
 def test_linear_growth_at_fixed_separator():
     t, arrays = _shared(n=40)
     engine = Engine.from_template(t, arrays=arrays)
-    assert engine.separator_cost().assignments == 2
+    assert engine.separator_cost().flat_assignments == 2
     result = _given(engine, y3=[1.85], y40=None)
     _assert_exact(result, 1.85, 3e-9, n=40)
 
@@ -308,7 +315,7 @@ def test_interior_data_and_missing_final_reading():
     result = _given(engine, **{port: [1.25], "end": None})
     assert result.status is RunStatus.CONVERGED, result.reason
     p = a["c"] * norm.pdf(1.25, a["b"][:, 0], np.sqrt(.1 + a["V"][:, 0, 0]))
-    np.testing.assert_allclose(result.weights, p / sum(p), atol=1e-10)
+    np.testing.assert_allclose(result.discrete_marginals["s"], p / sum(p), atol=1e-10)
     assert result.free_energy == pytest.approx(-np.log(p.sum()))
     np.testing.assert_allclose(result.gaussian_marginals["last"][0], 1.25)
     np.testing.assert_allclose(result.gaussian_marginals["last"][1], .1)
@@ -324,11 +331,11 @@ def test_vacuous_input_exact_jacobian_and_live_singular_branch():
     with jax.enable_x64(False):
         engine = Engine.from_template(t, arrays=arrays)
         state = engine.bind_data(engine.init_state(), {"yout": [.75]})
-        result = engine.condition_discrete(state, max_assignments=3)
+        result = engine.condition_discrete(state, budget=3)
         assert result.status is RunStatus.CONVERGED, result.reason
-        np.testing.assert_allclose(result.weights, [5/7, 2/7, 0.], atol=2e-6)
+        np.testing.assert_allclose(result.discrete_marginals["s"], [5/7, 2/7, 0.], atol=2e-6)
         assert result.free_energy == pytest.approx(-np.log(.35), abs=2e-6)
         key = next(g.name for g in engine.arena.groups if g.type == "categorical")
         params = {**state.params, key: jnp.log(jnp.array([[.25, .5, .25]]))}
-        bad = engine.condition_discrete(_replace(state, params=params), max_assignments=3)
+        bad = engine.condition_discrete(_replace(state, params=params), budget=3)
         assert bad.status is RunStatus.DIVERGED and bad.ledger is None
