@@ -1,6 +1,6 @@
 ---
 id: cff-zqn3
-status: open
+status: in_progress
 deps: [cff-qv2d, cff-d8li]
 links: [cff-kul2]
 created: 2027-01-02T07:11:29Z
@@ -30,3 +30,13 @@ tags: [wave25, switching, hybrid, learning]
 - **Pre-code design check:** Record in `tk` the exact `RegimeFilter` filtering/pooling lines deleted (`src/cffg/agents/regime_filter.py`) and how `Engine` + `CarrySpec` absorb them with net negative or minimal LOC delta.
 - **Architecture change-path row:** `Derived component coordinate` and `Learnable or checkpoint feature` (`docs/architecture/README.md`). Check all four duplicated surfaces: host vs. JIT, flooding vs. scheduled, `Engine` vs. `Colony`, and current vs. legacy checkpoints.
 - Update `docs/LIMITATIONS.md` (`L8`) and `docs/CAPABILITIES.md` in the delivering commit; keep `src/cffg/` domain-agnostic.
+
+## Notes
+
+**2027-01-02T11:24:20Z**
+
+Pre-code design check. North Star and architecture rows Derived component coordinate, Learnable or checkpoint feature. Remove agents/regime_filter.py:209–291 (filter and _stage), move 59–72 evidence normalization to its VM owner. Keep only proposal and legacy lifecycle/validation through cff-fqqd. Use one explicitly selected Engine EC coordinate on recurrence_link plus the associated switched affine star. Compile from scoped equality classes. Keep unselected D9 intact. Use shape-batched D12, ordinary exterior kernels, full-tilt cavity division, and one entropy ledger. A JOINT CarrySpec with a switched Gaussian prior owns the conditional bank and its categorical mass. No extra solver in RollingAgent. Reuse Learnables pooling and rollback across current/legacy checkpoints, host/JIT, scheduled/flooding and Engine/Colony. Reject ambiguous cuts. Prefer this to duplicating a whole-model solver or running an Engine per recurrent label.
+
+Research handoff (high confidence from source and independent quadrature). How do we retain conditional credit? D11 §5, D12 §3 and kernels/hybrid_chain.py call for source-first joint moments per pair, exposure-conditioned PG, destination-conditional centered MNIW. Legacy test_regime_learning.py:226–257 needs float64 host scatter even when learned log weights use device float32. Keep inactive slots, exact log zeros, signed/vacuous cavities and explicit failure on improper tilts. Check both dtypes, padding and 10× cold scale.
+
+Predeclared W2. x ~ N(0,1), P(i=0) .6/.55, source logit lines (.2x−.1,−.1x+.1) and (.25x+.2,−.15x−.1). y=x+(-1)^j b+N(0,.25), b=.1/.8. Readings y+N(0,.25) at ±1.5 and 0. Independent 96-point logistic quadrature gives B destination-zero .87227/.14250 vs .51624 disconnected and .93830/.06930 if A counted twice. Require absolute error ≤.005 probability, ≤.01 B pair moments and natural increments, exact decode for .9/.1 action child. W1 slopes ±.5 with fixed counts. Check command, feedback, retry, missing evidence and replay.
