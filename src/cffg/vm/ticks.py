@@ -39,7 +39,8 @@ def factor_components(endpoints):
 def unobserved(engine, clock, phases, *, controlled=False):
     """Keep an unrelated reading or control from charging a disconnected learner."""
     components = engine._factor_components[1]
-    ports = {s.port for s in clock.sources if s.port and s.name in phases.observed}
+    observed = set(phases.observed)
+    ports = {s.port for s in clock.sources if s.port and s.name in observed}
     if controlled and clock.action_port:
         ports.add(clock.action_port)
     live = {components[f] for port in ports
@@ -135,9 +136,10 @@ def stage_learning(learner, engine, result, cursor, phases, *, only, exclude_sou
 def publish_learning(learner, candidate, clock, cursor, phases):
     """Install due owners and carry the rest relative to their frozen versions."""
     pending = {}
+    due = set(phases.learn)
     for c in clock.components:
         for name in c.parameters:
-            if c.name in phases.learn:
+            if c.name in due:
                 continue
             base, updated = learner.params[name], candidate.params[name]
             if _identity(base) != _identity(updated):
@@ -151,7 +153,8 @@ def _excluded(engine, clock, delivery):
     sources = engine._observation_sources
     eligible = {s for p in engine.arena.learn_plans for s in p.sources}
     sensors = set().union(*(f for port, f in sources.items() if port != clock.action_port))
-    seen = set().union(*(sources[s.port] for s in clock.sources if s.name in delivery.phases.observed))
+    observed = set(delivery.phases.observed)
+    seen = set().union(*(sources[s.port] for s in clock.sources if s.name in observed))
     if not delivery.elapsed or delivery.cursor.execution is None:
         return eligible - seen
     return sensors - seen | unobserved(engine, clock, delivery.phases, controlled=True)
@@ -175,7 +178,7 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
         engine.bind_data(state, check)  # Reject invalid samples before consuming their identities.
     solve = not clock.components or phases.infer or phases.renew or clock.action_port
     if not elapsed and not delivery.writes:
-        solve = bool(phases.renew)
+        solve = bool(phases.infer or phases.renew)
     if solve:
         candidate = state
         if learner is not None:
@@ -195,10 +198,12 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
         if engine.arena.carries and (elapsed or delivery.events):
             next_cursor = replace(next_cursor, carries=stage_boundary(engine, result.state))
         state = result.state
-        edges = {edge for c in clock.components if c.name in phases.infer for edge in c.outputs}
-        renew = {c.command for c in clock.components if c.command and c.name in phases.renew}
+        inferring = set(phases.infer)
+        edges = {edge for c in clock.components if c.name in inferring for edge in c.outputs}
+        commands = {c.name: c.command for c in clock.components if c.command}
+        renew = tuple(commands[k] for k in phases.renew if k in commands)
         if edges or renew:
-            beliefs = engine.marginals(state, edges=sorted(edges | renew))
+            beliefs = engine.marginals(state, edges=sorted(edges.union(renew)))
             outputs = {key: beliefs[key] for key in sorted(edges)}
             commands = dict(next_cursor.phase.commands)
             commands.update((key, int(np.argmax(beliefs[key]))) for key in renew)

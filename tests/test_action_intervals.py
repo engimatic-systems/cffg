@@ -40,8 +40,9 @@ def test_gate_structure_validation_and_overflow():
         TerminationGate((("a", 1), ("a", 2)))
     with pytest.raises(ValueError):
         Component("a", renew=Rate(), gate=TerminationGate(CHOICES))
-    with pytest.raises(ValueError):
-        ClockSpec(components=tuple(Component(s, gate=TerminationGate(CHOICES)) for s in "ab"))
+    pair = ClockSpec(components=tuple(Component(s, gate=TerminationGate(CHOICES)) for s in "ab"))
+    with pytest.raises(ValueError, match="keyed"):
+        TickCursor().stage(pair, execution=Execution("short", 1))
     clock = declaration()
     model, _ = _windows(1)(past=1, steps=1)
     model.clock = clock

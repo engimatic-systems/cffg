@@ -1,6 +1,6 @@
 ---
 id: cff-i60c
-status: open
+status: in_progress
 deps: [cff-d8li]
 links: []
 created: 2027-01-02T07:11:29Z
@@ -32,3 +32,11 @@ tags: [wave25, time, hierarchy, clocks]
 - **Pre-code design check:** Record in `tk` how all 8 audited depth-2 walls (`compose.py`, `clock.py`, `phases.py`, `Execution`, `TickCursor`, `BoundaryDigest`, `run_tick`, checkpoints) are generalized cleanly atop `cff-d8li` (`CarrySpec`) with zero parallel clock runtime.
 - **Architecture change-path row:** `New IR field` and `Learnable or checkpoint feature` (`docs/architecture/README.md`). Check host vs. JIT (`N/A` clock orchestration), flooding vs. scheduled, `Engine` vs. `Colony` (caller-owned cursor), and current vs. legacy checkpoints (`v1–v3` `ClockSpec` & `v1–v2` `TickCursor` exact byte/hash tests).
 - Preserve all `cap-d9ci`, `cap-a2pw`, and `cwp-vsda` clock tests unchanged.
+
+## Notes
+
+**2027-01-02T09:22:31Z**
+
+Pre-code design check on #421. North Star reusable time declarations, New IR field + Learnable or checkpoint feature. Extend the existing ClockSpec/TickCursor host transaction. Scope every internal ID and reference, compose disjoint clocks, reject competing physical action ports and guard DATA bonds. Validate an acyclic under forest, explicit source-free EndingOf listeners, one owner per reading, stop targets and keyed Execution. Stage packet lineage once, determine ancestor preemption top-down, settle keyed intervals bottom-up (local observation beats interruption beats deadline), emit renewals top-down from the frozen boundary. Keep run_tick on one write, solve, carry and learning commit or rollback. D16 Hierarchy and PeriodFilter remain frozen. Recursive planning and joint credit belong to cff-xwu0.
+Research — which singleton consumers and implicit asdict sites threaten compatibility? High confidence from core/{clock,phases,compose,validate}, vm/{ticks,boundary}, agents/{structure_scoring,_rolling,option_planning,_agent_checkpoint,_gaussian_agent_checkpoint}. Share guarded Execution documents for stage/scoring/checkpoints. Omit inactive component/source fields and use clock v4, cursor v3 and boundary v2 only for new features. Preserve legacy scalar reads and reject ambiguous reads. Matched independent pre-change byte hashes for v1–v3 clocks, v1/v2 cursor, execution receipt and identical retries. Pin these as literals. No second runtime or domain logic.
+Check host (JIT numerical kernels unchanged), scheduled/flooded and caller-owned Colony states, current/legacy serializations, 10 levels/50 components, invalid deadlines/parents, sparse reports, action/stop ties, rollback, retries and f32/f64 where applicable. Keep cap-d9ci, cap-a2pw and cwp-vsda coverage unchanged.

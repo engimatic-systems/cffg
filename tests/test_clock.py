@@ -39,8 +39,10 @@ def test_clock_declaration_scopes_hashes_and_round_trips(tmp_path):
     assert compile_template(loaded.template, arrays=loaded.arrays).clock == clock
     other = scoped(model, "replica")
     assert set(other.clock.ports) == set(other.ports)
-    with pytest.raises(ComposeError, match="joint clock"):
-        merge(model, other, "merged")
+    joint = merge(model, other, "merged")
+    assert {s.name for s in joint.clock.sources} == {"first", "second", "replica/first", "replica/second"}
+    assert {s.name: s.after for s in joint.clock.sources}["replica/second"] == ("replica/first",)
+    validate(joint)
     with pytest.raises(ComposeError, match="clock port"):
         bond(model, "a", "b")
     with pytest.raises(ModelError, match="DATA"):
