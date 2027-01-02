@@ -29,7 +29,7 @@ class _Node:
     payload: object
 
 
-def _graph(arena, state):
+def discrete_graph(arena, state):
     slots = {s: name for name, edge in arena.edges.items() for s in (edge.slot0, edge.slot1)}
     return slots, list(_nodes(arena, state, slots))
 
@@ -53,7 +53,7 @@ def _nodes(arena, state, slots):
         yield _Node(group.members[0], edges, group.type, values)
 
 
-def _support(arena, state, slots, nodes):
+def allowed_labels(arena, state, slots, nodes):
     """Cut known labels, including observations broadcast by equality trees."""
     mask, evidence = np.asarray(state.clamp_mask), np.asarray(state.clamp_evidence)
     allowed = {}
@@ -178,12 +178,12 @@ def _support_witness(arena, state):
             or any(g.mode != "bp" or (g.kernel and g.kernel.binding.supported is not None)
                    for g in arena.groups)):
         return None
-    slots, nodes = _graph(arena, state)
+    slots, nodes = discrete_graph(arena, state)
     forest = _forest(nodes)
     if forest is None:
         return None
     order, parent = forest
-    allowed = _support(arena, state, slots, ())
+    allowed = allowed_labels(arena, state, slots, ())
     observations = {}
     for port, slot in arena.data_slots.items():
         edge = slots[slot]
@@ -252,8 +252,8 @@ def traceback(arena, state) -> Trace | None:
     """
     if arena.semiring != "max" or len(arena.delta_pairs):
         return None
-    slots, nodes = _graph(arena, state)
-    allowed = _support(arena, state, slots, nodes)
+    slots, nodes = discrete_graph(arena, state)
+    allowed = allowed_labels(arena, state, slots, nodes)
     forest = _forest(nodes, allowed)
     if forest is None:
         return None
