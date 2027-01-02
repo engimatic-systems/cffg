@@ -1,4 +1,4 @@
-"""Host-side declarations for single-arena executable factors.
+"""Host-side declarations for registered executable factors.
 
 Role sizes come from the template, in the binding's role order. Parameter
 shapes describe serialized blobs, not the possibly transformed runtime pack.
@@ -156,9 +156,13 @@ class GaussianBinding(ImmutableRecord):
     Incoming blocks are [M,R,Dlocal] and [M,R,Dlocal,Dlocal]; dimensions and
     the optional observed-role index are static. Observation arrays are
     [M,d_observed] and [M], or None for unobserved groups. Messages return
-    one exact-sized ``(eta [M,d], precision [M,d,d])`` pair per role,
+    one exact-sized ``(eta [M,d], precision [M,d,d])`` pair per Gaussian role,
     including the cavity predictive on a conditioned role. Energy returns
     [M]. Optional readout/statistics callbacks return named [M,...] arrays.
+
+    A declared ``selector_support`` adds a binary selector after the Gaussian
+    roles. Its log cavity is ``params["selector"]``. The update returns
+    ``HybridMessages`` containing the selector log weights and Gaussian pairs.
 
     ``statistics`` feeds gaussian_node_stats (conjugate sufficient statistics);
     ``readout`` feeds kernel_readouts (extension-specific summaries). They
@@ -200,6 +204,9 @@ class GaussianBinding(ImmutableRecord):
     point_trainable: bool | None = None
     # Exact forest elimination removes this factor's coordinates from a categorical root.
     exact_elimination_message: Callable | None = None
+    # A binary selector is read from params["selector"]. Its structural
+    # support is evaluated from packed parameters before the first tilt.
+    selector_support: Callable | None = None
     arena: str = field(default="gaussian", init=False)
 
     @property

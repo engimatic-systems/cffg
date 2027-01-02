@@ -68,6 +68,8 @@ def _synchronous(arena, groups, *, mixed):
                 ):
                     continue
             yield from _writes(g.members, g.roles, g.scatter, kind)
+            if kind == "gauss" and g.s_scatter is not None:
+                yield from _writes(g.members, ("selector",), g.s_scatter, "disc")
     for g in arena.constraint_groups:
         roles = tuple(f"x{i}" for i in range(len(g.cards)))
         yield from _writes(g.members, roles, g.scatter, "disc")

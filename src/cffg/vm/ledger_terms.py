@@ -11,14 +11,13 @@ from cffg.vm.execution.parameters import recurrence_parameters
 from cffg.vm.execution.composites import dirichlet_statistics, gfe_inputs, hybrid_inputs, joint_prediction
 from cffg.vm import csp
 from cffg.kernels import efrules, gauss, hybrid_gfe, registry as kernels, mixg, observed_mixture, recurrence, switched_affine
-from cffg.vm.execution.transport import gaussian_tap_parameters as _tap_parameters
+from cffg.vm.execution.transport import gaussian_inputs
 from cffg.compiler.compiled import Arena
 from cffg.vm.execution import parameters as _parameters
 from cffg.vm.execution.support import log_support as _jax_log_support
 from cffg.vm.execution.transport import _disc_both, _disc_rows, _gauss_rows, _obs_rows
 from cffg.compiler.goal_parameters import shared_goal_energy
 from cffg.kernels.runtime import gaussian_energy as _gauss_energy
-from cffg.kernels.runtime import parameters as _kernel_params
 from cffg.vm.readouts.energy import node_total, sum_edges, sum_nodes
 from cffg.kernels.rules import (
     dirichlet_expected_log,
@@ -31,10 +30,8 @@ from cffg.kernels.rules import (
 from cffg.vm.schedule_contracts import Parameters
 
 
-def gaussian_energy(arena, g_eta, g_lam, g_obs, g_mask, params, report=None):
-    """Gaussian node energies + interior-edge differential entropies. Exact
-    closed forms (cffg.kernels.gauss docstring); with conditioned observations the
-    tree identity BFE = −log p(y) holds to fixed-point/ridge precision."""
+def gaussian_energy(arena, messages, g_eta, g_lam, g_obs, g_mask, params, report=None):
+    """Gaussian node energies, including local EP, plus edge entropies."""
     total = jnp.asarray(0.0, dtype=g_eta.dtype)
     for g in arena.gauss_groups:
         inc_e, inc_l = _gauss_rows(arena, g_eta, g_lam, g.gather, g.dims)
@@ -42,7 +39,7 @@ def gaussian_energy(arena, g_eta, g_lam, g_obs, g_mask, params, report=None):
         if g.obs_rows is not None:
             y = _obs_rows(arena, g_obs, g.obs_rows, g.observed_dim)
             mk = g_mask[jnp.asarray(g.obs_rows)]
-        parameters = _tap_parameters(g, _kernel_params(g, params), g_obs, g_mask)
+        parameters = gaussian_inputs(arena, g, params, messages, g_obs, g_mask)
         values = _gauss_energy(g, inc_e, inc_l, parameters, y, mk)
         total = total + sum_nodes(g, values, report)
     for pair_group, rows in zip(arena.gauss_interior, arena.gaussian_entropy_rows, strict=True):

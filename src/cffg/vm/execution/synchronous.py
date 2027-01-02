@@ -11,7 +11,7 @@ from jax.scipy.special import logsumexp
 
 from cffg.vm.execution.clamps import project_messages
 from cffg.vm.execution.support import damp_messages
-from cffg.vm.execution.transport import gaussian_tap_parameters as _tap_parameters
+from cffg.vm.execution.transport import gaussian_inputs
 from cffg.compiler.compiled import NEG, Arena
 from cffg.vm.execution import (
     composites as _composites,
@@ -182,7 +182,7 @@ def _row_max(group, values):
     return jnp.max(values)
 
 
-def _gauss_sweep(arena, g_eta, g_lam, g_obs, g_mask, params, failures, *, only_iterative=False,
+def _gauss_sweep(arena, messages, new, g_eta, g_lam, g_obs, g_mask, params, failures, *, only_iterative=False,
                  execute=_execute_gaussian):
     """One synchronous flooding sweep over the Gaussian groups; returns the
     fully rewritten flat (eta, Lambda) arrays. Dims are static per group, so
@@ -201,19 +201,23 @@ def _gauss_sweep(arena, g_eta, g_lam, g_obs, g_mask, params, failures, *, only_i
                 g_mask[jnp.asarray(g.obs_rows)],
             )
         delta = execute(
-            g, inc_e, inc_l, _tap_parameters(g, _kernel_params(g, params), g_obs, g_mask), y, mk
+            g, inc_e, inc_l, gaussian_inputs(arena, g, params, messages, g_obs, g_mask), y, mk
         )
         if delta.residual is not None:
             residual = jnp.maximum(residual, _row_max(g, delta.residual))
         if delta.status is not None:
             status = jnp.maximum(status, _row_max(g, delta.status))
         failure = simultaneous_failure(failure, failures.delta(
-            g, delta, "gauss", gaussian_dtypes=(g_eta.dtype, g_lam.dtype)))
-        for r, (oe, ol) in enumerate(delta.outgoing):
+            g, delta, "gauss", discrete_dtype=messages.dtype, gaussian_dtypes=(g_eta.dtype, g_lam.dtype)))
+        outgoing = delta.outgoing
+        if g.s_scatter is not None:
+            new = _set_disc_block(arena, new, g.s_scatter, 2, outgoing.selector)
+            outgoing = outgoing.gaussian
+        for r, (oe, ol) in enumerate(outgoing):
             new_eta, new_lam = _set_gauss_block(
                 arena, new_eta, new_lam, g.scatter[:, r], g.dims[r], oe, ol
             )
-    return new_eta, new_lam, residual, status, failure
+    return new, new_eta, new_lam, residual, status, failure
 
 
 def _ef_group_out(g, inc, params, rows=None, obs=None, mask=None):
@@ -436,8 +440,8 @@ def make_sweep(arena: Arena, skip_scheduled: bool = False, *,
         # Lambda) quadratic), so one damp knob covers both arenas.
         new_eta, new_lam = g_eta, g_lam
         if arena.gauss_groups:
-            new_eta, new_lam, gaussian_residual, gaussian_status, gaussian_failure = _gauss_sweep(
-                arena, g_eta, g_lam, g_obs, g_mask, params, failures,
+            new, new_eta, new_lam, gaussian_residual, gaussian_status, gaussian_failure = _gauss_sweep(
+                arena, messages, new, g_eta, g_lam, g_obs, g_mask, params, failures,
                 only_iterative=skip_scheduled,
                 execute=_gaussian_executor,
             )

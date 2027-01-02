@@ -418,6 +418,7 @@ register_factor_type(FactorType("matrix_cat", edge_roles=("out", "in"), param_ro
 register_factor_type(
     FactorType("transition_mixture", edge_roles=("out", "in", "selector"), param_roles=("matrices",))
 )
+register_factor_type(FactorType("gaussian_box_event", ("in", "selector"), ("bounds",), family="hybrid"))
 GAUSSIAN_INTERVAL_TYPES = frozenset(("gaussian_interval", "gaussian_box", "gaussian_range"))
 register_factor_type(FactorType("gaussian_interval", ("in",), ("bounds",), family="gaussian"))
 register_factor_type(FactorType("gaussian_box", ("in",), ("bounds",), family="gaussian"))
@@ -573,6 +574,7 @@ register_factor_type(
 # (which pins the `ef` tag), each structural edge here must carry a whole
 # VariableSpec.family (validated in cffg.core.validate).
 HYBRID_EDGE_FAMILIES: dict[str, dict[str, str]] = {
+    "gaussian_box_event": {"in": "gaussian", "selector": "discrete"},
     "gaussian_mixture": {"out": "gaussian", "selector": "discrete"},
     "gaussian_mixture_linear": {"out": "gaussian", "in": "gaussian", "selector": "discrete"},
     "gaussian_switched_affine": {"out": "gaussian", "x0": "gaussian", "x1": "gaussian",

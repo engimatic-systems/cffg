@@ -6,7 +6,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from cffg.kernels import registry as kernels
-from cffg.vm.execution.transport import _disc_both, _disc_rows, _gauss_rows, _obs_rows
+from cffg.vm.execution.transport import _disc_both, _disc_rows, _gauss_rows, _obs_rows, gaussian_inputs
 from cffg.kernels.runtime import discrete_readout as _disc_readout
 from cffg.kernels.runtime import gaussian_readout as _gauss_readout
 from cffg.kernels.runtime import parameters as _kernel_params
@@ -44,7 +44,8 @@ def kernel_readouts(view: KernelView, state: State) -> dict[str, dict[str, np.nd
         if g.obs_rows is not None:
             y = _obs_rows(view, state.g_obs, g.obs_rows, g.observed_dim)
             mk = state.g_mask[jnp.asarray(g.obs_rows)]
-        vals = _gauss_readout(g, inc_e, inc_l, _kernel_params(g, state.params), y, mk)
+        parameters = gaussian_inputs(view, g, state.params, state.messages, state.g_obs, state.g_mask)
+        vals = _gauss_readout(g, inc_e, inc_l, parameters, y, mk)
         for i, member in enumerate(g.members):
             out[member] = {key: np.asarray(v)[i] for key, v in vals.items()}
     for g in view.ef_groups:

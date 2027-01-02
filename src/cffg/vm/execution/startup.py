@@ -11,7 +11,7 @@ from jax.tree_util import Partial
 import jax.numpy as jnp
 from jax.custom_batching import sequential_vmap
 
-from cffg.kernels.contracts import ExecutionDelta, GaussianMessage
+from cffg.kernels.contracts import ExecutionDelta, GaussianMessage, HybridMessages
 from cffg.vm.execution.failures import FailureIndex, FailureRanks, simultaneous_failure
 from cffg.vm.execution.registered import execute_gaussian
 from cffg.vm.execution.transport import _gauss_rows, _obs_rows
@@ -95,12 +95,15 @@ def _startup(arena, make_sweep, skip_scheduled, propagate, failures):
             mask = g_mask[jnp.asarray(group.obs_rows)]
         return eta, precision, kernel_parameters(group, params), observation, mask
 
-    def eligibility(g_eta, g_lam):
+    def eligibility(g_eta, g_lam, messages=None):
         rows = []
         for group in groups:
             eta, precision = _gauss_rows(arena, g_eta, g_lam, group.scatter, group.dims)
             rows.append(jnp.all(eta == 0, axis=(1, 2)) & jnp.all(precision == 0, axis=(1, 2, 3)))
             rows[-1] &= ~jax.vmap(_has_subnormal)(eta) & ~jax.vmap(_has_subnormal)(precision)
+            if group.s_scatter is not None:
+                selector = messages[arena.message_indices(group.s_scatter, 2)]
+                rows[-1] &= selector[:, 0] == selector[:, 1]
         return tuple(rows)
 
     def inspect(g_eta, g_lam, g_obs, g_mask, params, eligible, admitted, *, nonfinite_only=False):
@@ -137,11 +140,13 @@ def _startup(arena, make_sweep, skip_scheduled, propagate, failures):
             reasons = jnp.where((reasons == 0) & (r != InputReadiness.READY) & ~defer,
                                 FailureReason.IMPROPER_CAVITY, reasons)
             owned_eta, owned_precision = _gauss_rows(arena, g_eta, g_lam, group.scatter, group.dims)
+            owned_selector = (None if group.s_scatter is None else
+                              messages[arena.message_indices(group.s_scatter, 2)])
             y = jnp.zeros((eta.shape[0], group.dims[0]), eta.dtype) if observation is None else observation
             present = jnp.zeros(eta.shape[0], eta.dtype) if mask is None else mask
 
             def one(values):
-                e, p, par, obs, mk, old_e, old_p, wait, reason = values
+                e, p, par, obs, mk, old_e, old_p, old_s, wait, reason = values
 
                 def execute(_):
                     delta = execute_gaussian(
@@ -160,6 +165,8 @@ def _startup(arena, make_sweep, skip_scheduled, propagate, failures):
                 def retain(_):
                     outgoing = tuple(GaussianMessage(old_e[i, :d], old_p[i, :d, :d])
                                      for i, d in enumerate(group.dims))
+                    if old_s is not None:
+                        outgoing = HybridMessages(old_s, outgoing)
                     failed = reason != 0
                     return ExecutionDelta(outgoing, jnp.where(failed, jnp.inf, 0.).astype(eta.dtype),
                                           jnp.where(failed, 2, 0).astype(jnp.int32), reason)
@@ -168,7 +175,7 @@ def _startup(arena, make_sweep, skip_scheduled, propagate, failures):
 
             # Scalar predicates remain real guards even when an outer caller vmaps step.
             return jax.lax.map(one, (eta, precision, parameters, y, present,
-                                     owned_eta, owned_precision, defer, reasons))
+                                     owned_eta, owned_precision, owned_selector, defer, reasons))
 
         raw = make_sweep(arena, skip_scheduled, _gaussian_executor=guarded, failures=failures)
         sweep = raw(messages, g_eta, g_lam, g_obs, g_mask, ef_eta, ef_obs, ef_mask, params, 0., False)

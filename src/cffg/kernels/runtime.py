@@ -13,7 +13,7 @@ import numpy as np
 from jax.scipy.special import logsumexp
 
 from cffg.kernels import efrules
-from cffg.kernels.contracts import ExecutionDelta
+from cffg.kernels.contracts import ExecutionDelta, HybridMessages
 from cffg.kernels.rules import bp_equality, energy_equality
 
 
@@ -205,6 +205,13 @@ def gaussian_update(group, eta, precision, params, observation=None, mask=None):
         from cffg.kernels.gaussian_taps import messages
         delta = ExecutionDelta(messages(group, delta.outgoing, params))
     outputs = delta.outgoing
+    hybrid = group.kernel is not None and group.kernel.binding.selector_support is not None
+    if hybrid != isinstance(outputs, HybridMessages):
+        raise ValueError(f"group {group.name!r}: inconsistent binary selector declaration")
+    if hybrid:
+        if outputs.selector.shape != (len(eta), 2):
+            raise ValueError(f"group {group.name!r}: selector message must be [M,2]")
+        outputs = outputs.gaussian
     if len(outputs) != len(group.roles):
         raise ValueError(
             f"group {group.name!r}: outgoing message needs one pair per role"
@@ -281,6 +288,8 @@ def validate_gaussian_shapes(group, packed, *, row_count=None):
 def _check_gaussian_shapes(group, parameters, dtype):
     params = dict(parameters)
     m, r, width = len(group.members), len(group.roles), max(group.dims)
+    if group.kernel.binding.selector_support is not None:
+        params["selector"] = jax.ShapeDtypeStruct((m, 2), dtype)
     eta = jax.ShapeDtypeStruct((m, r, width), dtype)
     precision = jax.ShapeDtypeStruct((m, r, width, width), dtype)
     observation = mask = None

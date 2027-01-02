@@ -97,13 +97,18 @@ def moment_matching_problems(template: Template) -> list[str]:
     data = {port.variable for port in template.ports.values() if port.role is PortRole.DATA}
     for factor in template.factors.values():
         coordinate = factor.interval_coordinate
+        prefix = f"factor {factor.name!r}: "
+        event = factor.type == "gaussian_box_event"
+        if (event or factor.type in GAUSSIAN_INTERVAL_TYPES) and endpoints.get(factor.name) != ["in"]:
+            problems.append(prefix + "requires exactly one MOMENT_MATCHING declaration on 'in'")
+        if event:
+            selector = template.variables.get(factor.edges.get("selector"))
+            if selector is None or selector.cardinality != 2:
+                problems.append(prefix + "box membership requires a binary selector (outside, inside)")
         if factor.type not in GAUSSIAN_INTERVAL_TYPES:
             if coordinate is not None:
                 problems.append(f"factor {factor.name!r} does not accept interval_coordinate")
             continue
-        prefix = f"factor {factor.name!r}: "
-        if endpoints.get(factor.name) != ["in"]:
-            problems.append(prefix + "requires exactly one MOMENT_MATCHING declaration on 'in'")
         variable = template.variables.get(factor.edges.get("in"))
         if type(coordinate) is not int or variable is None or not 0 <= coordinate < variable.dim:
             problems.append(prefix + "interval_coordinate must index the Gaussian input")

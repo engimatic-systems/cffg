@@ -11,10 +11,9 @@ import numpy as np
 from cffg.core.numeric import _cholesky, _resolved_correlation
 from cffg.kernels import binary_mixture, mixg, observed_mixture, switched_affine
 from cffg.vm.execution.parameters import mixture_parameters
-from cffg.vm.execution.transport import gaussian_tap_parameters as _tap_parameters
+from cffg.vm.execution.transport import gaussian_inputs
 from cffg.vm.execution.transport import _gauss_rows, _obs_rows
 from cffg.kernels.runtime import gaussian_readout as _gauss_readout
-from cffg.kernels.runtime import parameters as _kernel_params
 from cffg.vm.readouts.selection import EdgeSelection, grouped_edges, selected_edges
 from cffg.vm.readouts.types import (
     PairBeliefs,
@@ -144,7 +143,7 @@ def gaussian_node_stats(
             g,
             inc_e,
             inc_l,
-            _tap_parameters(g, _kernel_params(g, state.params), state.g_obs, state.g_mask),
+            gaussian_inputs(view, g, state.params, state.messages, state.g_obs, state.g_mask),
             y,
             mk,
             statistics=True, centered=centered,

@@ -18,7 +18,7 @@ BUILTIN_KERNELS = {
         ("ef", (*EF_FAMILIES, "poisson_obs", "bernoulli_obs")),
         ("discrete", ("categorical", "matrix_cat", "transition_mixture", "noisy_max", "additive_logit")),
         ("gaussian", ("gaussian", "gaussian_linear", "gaussian_affine",
-                      "gaussian_interval", "gaussian_box", "gaussian_range")),
+                      "gaussian_interval", "gaussian_box", "gaussian_range", "gaussian_box_event")),
     )
     for name in names
 }

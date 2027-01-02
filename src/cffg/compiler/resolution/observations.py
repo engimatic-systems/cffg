@@ -40,6 +40,8 @@ class ObservationBuilder:
             draft.kernel,
             draft.parameter_paths,
             observed_role,
+            s_gather=draft.s_gather,
+            s_scatter=draft.s_scatter,
         )
 
     def ef_rows(self, draft):

@@ -45,6 +45,8 @@ def fallback(engine, requested, alternatives):
               if requested == "compiled_trust_region" else
               "Picard iteration cannot certify adaptive Gaussian sites")
     approximation = "Gaussian interval EP" if engine.has_interval_sites else "local Gaussian surrogate"
+    if any(g.s_gather is not None for g in engine.arena.gauss_groups):
+        approximation = "Gaussian box event EP"
     return SolverDispatch(requested, "trust_region", approximation, reason)
 
 

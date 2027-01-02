@@ -105,11 +105,13 @@ def _group_keys(t, claims, gauss_data_ports, registry):
         f = t.factors[fname]
         ft = FACTOR_TYPES[f.type]
         roles = ft.resolved_roles(f.edges)
-        if ft.family == "gaussian" or (
+        kern = registry.for_factor(f)
+        if ft.family == "hybrid" and kern is not None and kern.arena == "gaussian":
+            roles = kern.binding.roles
+        if ft.family in ("gaussian", "hybrid") or (
             ft.family == "any" and t.variables[f.edges[roles[0]]].dim > 0
         ):
             dims = tuple(t.variables[f.edges[r]].dim for r in roles)
-            kern = registry.for_factor(f)
             if kern is None or kern.arena != "gaussian":
                 problem = (
                     problem or f"factor type {f.type!r} has no Gaussian kernel binding"
@@ -276,6 +278,10 @@ def lower_registered(
         kind, dims, base, observed, configuration = key
         kernel = registry.for_factor(template.factors[members[0]])
         roles = FACTOR_TYPES[base].resolved_roles(template.factors[members[0]].edges)
+        s_gather = s_scatter = None
+        if kernel.binding.selector_support is not None:
+            roles = kernel.binding.roles
+            s_gather, s_scatter = (a[:, 0] for a in _addresses(topology, members, ("selector",)))
         name = f"gauss:{kind}:{'x'.join(map(str, dims))}"
         if configuration:
             import hashlib
@@ -311,6 +317,8 @@ def lower_registered(
                     rejected=bool(path_problem),
                 ),
                 path_problem,
+                s_gather,
+                s_scatter,
             )
         )
     for key, members in sorted(ef_keys.items()):

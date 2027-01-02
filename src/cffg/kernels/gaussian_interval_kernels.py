@@ -170,7 +170,61 @@ def energy(*args):
     return results(*args)["energy"]
 
 
+def selector_support(params, xp):
+    """Structural support on the outside and inside, before reading the selector."""
+    bounds = params["bounds"]
+    limit = xp.finfo(bounds.dtype).max
+    lo, hi = bounds[..., 0], bounds[..., 1]
+    outside = ((lo != -limit) | (hi != limit)).any(axis=-1)
+    return xp.stack((outside, (lo < hi).all(axis=-1)), axis=-1)
+
+
+def _pack_boxes(template, members, resolved):
+    import jax.numpy as jnp
+
+    dtype = jnp.asarray(0.).dtype
+    boxes = (resolved[template.factors[name].param_blobs["bounds"]] for name in members)
+    return dict(bounds=np.stack([np.stack([_bounds(pair, dtype) for pair in box]) for box in boxes]))
+
+
+@_compiled_statistics
+def event_results(eta, precision, params, dims, observed_role, observation, mask):
+    import jax
+    from cffg.kernels.box_event import statistics
+
+    return jax.vmap(statistics)(*_cavity(eta, precision, dims), params["bounds"], params["selector"])
+
+
+def event_message(*args):
+    import jax.numpy as jnp
+    from cffg.kernels.contracts import ExecutionDelta, GaussianMessage, HybridMessages
+    from cffg.kernels.failure_facts import FailureReason
+
+    result = event_results(*args)
+    # A disjoint label is an exact support failure. The outgoing event
+    # masses still carry its structural zero to the categorical neighbour.
+    ok = result["proper"] | ~result["feasible"]
+    site = GaussianMessage(result["site_eta"], result["site_precision"])
+    outgoing = HybridMessages(jnp.where(ok[:, None], result["log_mass"], 0.), (site,))
+    reason = jnp.where(result["cavity_proper"], FailureReason.IMPROPER_TILT, FailureReason.IMPROPER_CAVITY)
+    return ExecutionDelta(outgoing, jnp.where(ok, 0., jnp.inf).astype(site.eta.dtype),
+                          jnp.where(ok, 0, 2).astype(jnp.int32), jnp.where(ok, 0, reason).astype(jnp.int32))
+
+
+def event_energy(*args):
+    return event_results(*args)["energy"]
+
+
 def install(register, kernel, hostile):
+    kind = "gaussian_box_event"
+    register(kernel(FACTOR_TYPES[kind], *BUILTIN_KERNELS[kind], hostile=hostile,
+                    binding=GaussianBinding(
+                        ("in",), {"bounds": ParameterSpec(lambda sizes: (sizes["in"], 2))},
+                        ("bounds",), _pack_boxes, event_message, event_energy,
+                        statistics=event_results, readout=event_results, selector_support=selector_support,
+                        moment_projections=frozenset({"gaussian_first_second"}),
+                        iterative=True, objective="box event EP", admission=admission,
+                        work={"box_event_tilts": 1})))
     for kind in ("gaussian_interval", "gaussian_box", "gaussian_range"):
         observed = kind == "gaussian_range"
         parameters = {} if observed else {"bounds": ParameterSpec(lambda sizes: (2,))}

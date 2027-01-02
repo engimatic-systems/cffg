@@ -84,6 +84,16 @@ class ObjectiveLedger:
         variational = any(g.mode == "variational" for g in self.arena.groups)
         if variational:
             suffix += " with local discrete variational bounds"
+        if "box event EP" in objectives:
+            conditions = "matched Gaussian moments and binary event marginals"
+            if "interval EP" in objectives:
+                conditions += " and matched interval moments"
+            if objectives - {"box event EP", "interval EP"}:
+                conditions += " and frozen Gaussian coefficients"
+            return {
+                "objective": "box_event_moment_constrained_bethe_energy",
+                "approximate": True, "evidence_bound": None, "stationarity": conditions + suffix,
+            }
         if "interval EP" in objectives:
             return {
                 "objective": "interval_moment_constrained_bethe_energy",
@@ -126,6 +136,16 @@ class ObjectiveLedger:
             binding = group.kernel.binding if group.kernel is not None else None
             adaptive = binding is not None and binding.iterative
             for name in group.members:
+                if binding is not None and binding.objective == "box event EP":
+                    method = {1: "scalar truncation", 2: "conditional quadrature"}.get(
+                        group.dims[0], "successive Gaussian projection in coordinate order")
+                    result[name] = {
+                        "objective": binding.objective, "approximate": True,
+                        "normalization": "binary indicator via " + method,
+                        "stationarity": "matched Gaussian moments and binary event marginal",
+                        "evidence_bound": None,
+                    }
+                    continue
                 if binding is not None and binding.objective == "interval EP":
                     result[name] = {
                         "objective": binding.objective, "approximate": True,
@@ -287,7 +307,7 @@ def make_belief_energy(arena: Arena, *, detailed=False, discrete_energy=None):
         # terms.ef_energy owns ef_interior (the prec edges), both EdgeInfo-driven.
         if arena.gauss_groups or arena.prec_groups or arena.recurrence_groups or arena.mix_groups:
             total = total + terms.gaussian_energy(
-                arena, g_eta, g_lam, g_obs, g_mask, params, report
+                arena, messages, g_eta, g_lam, g_obs, g_mask, params, report
             )
         if arena.mix_groups:
             total = total + terms.mixture_energy(

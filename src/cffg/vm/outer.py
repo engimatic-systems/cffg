@@ -100,6 +100,12 @@ def _coordinate_distance(coordinates, mapped):
     return residual, distance
 
 
+def _frozen_scale(chart, initial_residual, adaptive_gaussian):
+    # Whitening already sets the adaptive chart's units. Scaling a large
+    # site twice can suppress every useful step below roundoff in the merit.
+    return jnp.ones_like(initial_residual) if adaptive_gaussian else chart.residual_scale(initial_residual)
+
+
 def solve_outer(*args, stage_kernel=None, **kwargs):
     """Return phase requests when batching, otherwise run the host controller."""
     phases = outer_phases(*args, stage_kernel=stage_kernel, **kwargs)
@@ -251,23 +257,9 @@ def outer_phases(
         break
 
     residual_fn = lambda value: evaluate(value)[0] - value
-    initial_residual, initial_norm, coordinate_norm = _initial_distances(coordinates, mapped_coordinates)
-    residual_scale = chart.residual_scale(initial_residual)
-    if adaptive_gaussian:
-        # Gaussian whitening already fixes units; initial residuals must not reweight equations.
-        residual_scale = jnp.ones_like(initial_residual)
+    initial_residual, initial_norm, _ = _initial_distances(coordinates, mapped_coordinates)
+    residual_scale = _frozen_scale(chart, initial_residual, adaptive_gaussian)
     radius = max(float(initial_norm), 1.0)
-    radius_ceiling = (
-        max(
-            float(coordinate_norm),
-            radius,
-            np.sqrt(max(chart.active_size, 1)),
-        )
-        / np.sqrt(eps)
-    )
-    shadow_coordinates = np.asarray(coordinates).copy()
-    shadow_history_coordinates: list[np.ndarray] = []
-    shadow_history_residuals: list[np.ndarray] = []
 
     # A damped fixed-point sequence is a cheap candidate generator for the
     # common benign case. It advances the arena arrays directly, avoiding
@@ -471,10 +463,7 @@ def outer_phases(
     inner_residual = float(local_residual)
     inner_code = int(local_code)
     initial_residual, initial_norm, coordinate_norm = _initial_distances(coordinates, mapped_coordinates)
-    residual_scale = chart.residual_scale(initial_residual)
-    if adaptive_gaussian:
-        # Whitened coordinates are dimensionless; initially exact rows retain unit weight.
-        residual_scale = jnp.maximum(residual_scale, 1.0)
+    residual_scale = _frozen_scale(chart, initial_residual, adaptive_gaussian)
     radius = max(float(initial_norm), 1.0)
     radius_ceiling = (
         max(

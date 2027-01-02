@@ -673,3 +673,34 @@ def test_bounded_mixture_chart_tracks_each_output_mask(x64, schedule):
             np.testing.assert_array_equal(c, 0.)
         mean, cov = engine.gaussian_marginal(results[1].state, "y")
         assert abs(mean[0]) < 1e-5 and cov[0, 0] > 0
+
+
+@pytest.mark.parametrize("x64,schedule", [
+    (False, "auto"), pytest.param(True, "flood", marks=pytest.mark.slow),
+])
+def test_narrow_interval_keeps_whitened_trust_predictions_resolvable(x64, schedule):
+    from scipy.special import ndtr
+    from cffg.compiler import CapacitySpec
+    from cffg.core import MomentProjection, moment_matching
+
+    t = Template("narrow")
+    t.variables = {"x": VariableSpec("x", dim=1), "s": VariableSpec("s", cardinality=2)}
+    t.factors["prior"] = FactorSpec("prior", "gaussian_mixture", {"out": "x", "selector": "s"},
+                                    param_blobs={"mean": "m", "cov": "P"})
+    t.factors["mode"] = FactorSpec("mode", "categorical", {"out": "s"}, param_blobs={"statistic": "c"})
+    t.factors["limit"] = FactorSpec("limit", "gaussian_interval", {"in": "x"},
+                                    param_blobs={"bounds": "bounds"}, interval_coordinate=0)
+    t.constraints.append(moment_matching("limit", "in", MomentProjection.GAUSSIAN))
+    arrays = dict(m=np.array([[0.], [1.]]), P=np.ones((2, 1, 1)), c=np.array([.55, .45]),
+                  bounds=np.array([.99, 1.01]))
+    t.blobs = _blobs(*arrays)
+    mass = np.diff(ndtr(arrays["bounds"] - arrays["m"]), axis=1).ravel() * arrays["c"]
+    with jax.enable_x64(x64):
+        tol = 1e-8 if x64 else 2e-5
+        for reserve in (False, CapacitySpec(outer_coordinates=32)):
+            e = Engine(compile_template(t, arrays=arrays, reserve=reserve), schedule=schedule)
+            run = e.run(e.init_state(), 20, tol=tol)
+            state = run.require_converged()
+            assert run.outer_residual <= tol
+            np.testing.assert_allclose(e.marginals(state)["s"], mass / mass.sum(), atol=tol)
+            np.testing.assert_allclose(e.bfe(state), -np.log(mass.sum()), atol=max(tol, 1e-6))

@@ -83,7 +83,7 @@ class FailureRanks:
             for value, card in zip(out, plan.cards, strict=True):
                 add(value[:, :card], True, discrete_dtype)
         elif isinstance(out, HybridMessages):
-            add(out.selector[:, :plan.k_sel], True, discrete_dtype)
+            add(out.selector[:, :getattr(plan, "k_sel", out.selector.shape[1])], True, discrete_dtype)
             gaussian(out.gaussian)
         elif isinstance(out, RecurrenceMessages):
             add(out.destination[:, :plan.cards[0]], True, discrete_dtype)

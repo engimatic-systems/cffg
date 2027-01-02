@@ -110,11 +110,14 @@ def interval_moments(mean, variance, lower, upper):
                         (IntervalStatus.INVALID, IntervalStatus.EMPTY, IntervalStatus.IMPROPER,
                          IntervalStatus.NUMERICAL), default=IntervalStatus.OK).astype(jnp.int32)
     uniform = (status == IntervalStatus.IMPROPER) & jnp.isfinite(upper - lower)
+    # Keep absent limits out of the unused uniform branch in reverse mode.
+    width = jnp.where(uniform, upper - lower, 1.)
+    midpoint = jnp.where(uniform, lower, 0.) + width / 2
     ready = status == IntervalStatus.OK
     return IntervalMoments(
-        jnp.where(ready, tilted, jnp.where(uniform, lower + (upper - lower) / 2, jnp.nan)),
-        jnp.where(ready, var, jnp.where(uniform, (upper - lower)**2 / 12, jnp.nan)),
+        jnp.where(ready, tilted, jnp.where(uniform, midpoint, jnp.nan)),
+        jnp.where(ready, var, jnp.where(uniform, width**2 / 12, jnp.nan)),
         jnp.where(ready, mass, jnp.where(status == IntervalStatus.EMPTY, -jnp.inf, jnp.nan)),
-        jnp.where(ready, entropy, jnp.where(uniform, jnp.log(upper - lower), jnp.nan)),
+        jnp.where(ready, entropy, jnp.where(uniform, jnp.log(width), jnp.nan)),
         status,
     )

@@ -41,7 +41,7 @@ _GROUP_TYPES = {
     for cls, operands in (
         (compiled.GroupPlan, "members gather scatter gather_both"),
         (compiled.GaussianTapRole, "rows indices"),
-        (compiled.GaussGroupPlan, "members gather scatter obs_rows taps"),
+        (compiled.GaussGroupPlan, "members gather scatter obs_rows taps s_gather s_scatter"),
         (compiled.EfGroupPlan, "members gather scatter obs_rows"),
         (
             compiled.DirichletGroupPlan,
@@ -101,6 +101,7 @@ _MESSAGE_SLOTS = {
         "count_scatter",
     ),
     compiled.ConstraintPlan: ("gather", "scatter"),
+    compiled.GaussGroupPlan: ("s_gather", "s_scatter"),
     compiled.MixGroupPlan: ("s_gather", "s_scatter"),
     compiled.HybridGfePlan: ("s_gather", "s_scatter"),
     compiled.GfePlan: (
