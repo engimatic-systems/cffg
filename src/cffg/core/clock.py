@@ -95,7 +95,8 @@ class ClockSpec:
         ):
             raise ValueError("invalid clock sources")
         names = {s.name: s for s in self.sources}
-        if len(names) != len(self.sources):
+        inputs = self._sensor_ports
+        if len(names) != len(self.sources) or len(set(inputs)) != len(inputs):
             raise ValueError("conflicting source names or simultaneous DATA writers")
         pending = {}
         for s in self.sources:
@@ -118,7 +119,7 @@ class ClockSpec:
             order = self.components
         object.__setattr__(self, "lineage", order)
         if len(set(self.ports)) != len(self.ports):
-            raise ValueError("conflicting source names or simultaneous DATA writers")
+            raise ValueError("conflicting control or sensor DATA writers")
 
     @cached_property
     def identity(self):
@@ -155,8 +156,12 @@ class ClockSpec:
         return (self.action_port, *gates) if self.action_port else gates
 
     @property
+    def _sensor_ports(self):
+        return tuple(s.port for s in self.sources if s.port)
+
+    @property
     def ports(self):
-        return self.control_ports + tuple(s.port for s in self.sources if s.port)
+        return self.control_ports + self._sensor_ports
 
     def scoped(self, scope):
         return replace(self, sources=tuple(s.scoped(scope) for s in self.sources),
