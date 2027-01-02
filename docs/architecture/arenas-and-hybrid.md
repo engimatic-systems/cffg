@@ -240,12 +240,29 @@ Use `ConstraintSpec(ConstraintKind.HYBRID, gate_name)` to keep the association b
 | Transition | Mark each ordered-stick `recurrence_link` on the chain. Its destination selects a unique `gaussian_mixture_linear` or `gaussian_switched_affine` driven by the same latent state through equality. Bind extra inputs through `DATA`. |
 | Evidence | Read the opposing categorical message at each boundary. A clamp or DELTA constraint on any equality sibling conditions the same regime. Gaussian equalities sum exterior natural parameters directly to include priors on the first flooding sweep. |
 | Neighbors | Ordinary factors may share the continuous state. Each region projects the full tilt before dividing out its incoming cavity. A signed quotient is valid when the active combinations are proper. |
-| Rolling | Pair a `gaussian_mixture` prior with its unique categorical source and final state edge via a `JOINT` `CarrySpec`. `run_tick` and `RollingAgent.from_engine` carry log masses and conditional moments together. |
+| Rolling | Pair a `gaussian_mixture` prior with its unique categorical source and final state edge via a `JOINT` `CarrySpec`. `run_tick` and `RollingAgent.from_engine` carry log masses and conditional moments together per plate member. Paired bundles resolve their named copies before validating posterior and command bindings. |
 | Credit | Use source-conditioned pair moments for PG and destination-conditioned regression moments for MNIW. Trace actual readings back to their generating transitions. Forecast-only branches and retries earn zero new counts. |
 | Prediction | `gaussian_mixture_predictives` refits a forward cavity with the selector retained and the continuous output withheld. Later readings in that chain cannot set the local PG bound. |
 | Diagnostics | `Engine.objective_contract` discloses `approximate=True` and `evidence_bound=None`. Improper regions expose NaN statistics with literal support masks. The solver rejects ambiguous cuts and joint EC with adaptive or GFE outer solves. |
 
-Legacy matrix-transition filters now share the batched Engine member path with `Colony`. `Learnables` pools their weighted records before one commit.
+Matrix-transition filters and switched posterior readouts share the Engine member path with `Colony`. `Learnables` pools weighted records before one commit.
+
+### Planning a shared command
+
+Use `Engine.plan` when a single physical input must work across uncertain regimes. For each row of `candidates` (shape `[choices, coordinates]`), the engine binds that same vector to every named Gaussian `DATA` input edge before inference. The comparison uses the complete converged free energy, including terminal preferences once.
+
+```python
+decision = engine.plan(state, action_edges="u", candidates=[[-1.], [0.], [1.]])
+decision.result.require_converged()
+command, scores = decision.command, decision.scores
+```
+
+| Question | Contract |
+|---|---|
+| What wins? | Lowest score in the supplied grid. Within `64 * eps * max(1, abs(minimum))` of it, choose the lexicographically smallest physical vector. Scores stay in input order. D12 uses approximate inference. There is no claim about controls between rows. |
+| What if a solve fails? | A proven impossibility scores `+inf`. A failed live solve or no feasible row yields no command. Check `status` before acting. |
+| How do I replan? | Pass the current `cursor`, any scheduled `learner` and keyed `options` to score the next clocked primitive at the declared action port. Trials install the carried prior and consume no tick or reading. Commit the actual execution via `run_tick`. |
+| What happens without candidates? | Ordinary Gaussian planning returns posterior moments. Switched paired control preserves its conditional posterior mean, which can differ from the [best common action](../../tests/test_preventive_actions.py). |
 
 ## 3. rSLDS Composition and Coordinate Fitting (`cffg.models.rslds`)
 

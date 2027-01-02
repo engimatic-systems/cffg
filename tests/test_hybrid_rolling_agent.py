@@ -596,3 +596,36 @@ def test_branching_hybrid_uses_message_passing_and_retains_dispatch(tmp_path):
     other = RollingAgent.from_bundles(*paths, planner="auto")
     other.restore(checkpoint)
     assert other.propose(data).solver_dispatch == decision.solver_dispatch
+
+
+def test_plated_hybrid_bundles_resolve_scoped_actions_and_replay_override(tmp_path):
+    from cffg.core import PlateSpec
+    from cffg.core.gaussian_agent import scoped as scope_bindings
+
+    paths = tmp_path/"plan.cffgz", tmp_path/"filter.cffgz"
+    for planning, target in zip((True, False), paths):
+        t, arrays = window(planning, learning=False)
+        spec = scope_bindings(t.agent, lambda name: f"unit/0/{name}")
+        if planning:
+            spec = replace(spec, preview_ports=("unit/0/goal", "unit/1/goal"))
+        copies = 2 if planning else 1
+        plate = PlateSpec(replace(t, agent=None), (copies,), per_copy_blobs=("m", "P"))
+        for name in plate.per_copy_blobs:
+            value = arrays.pop(name)
+            arrays.update({f"unit/{i}/{name}": value for i in range(copies)})
+        save_bundle(target, Template("paired", agent=spec, plates={"unit": plate}), arrays)
+
+    agent, resumed = (RollingAgent.from_bundles(*paths) for _ in range(2))
+    preview = {"unit/0/goal": [1.], "unit/1/goal": [0.]}
+    proposal = agent.propose(preview)
+    assert proposal.command == 0
+    path = tmp_path/"pending.npz"
+    agent.checkpoint(path)
+    resumed.restore(path)
+    assert resumed.propose(preview).free_energy == proposal.free_energy
+    mean, cov = analytic_update(np.zeros(2), INITIAL_COV, 1, .25)
+    for model in (agent, resumed):
+        m, v = model.observe(1, [.25], tick=0)
+        np.testing.assert_allclose(m, mean[:2], atol=1e-7)
+        np.testing.assert_allclose(v, cov[:2, :2], atol=1e-7)
+    assert resumed.boundary() == agent.boundary()

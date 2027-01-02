@@ -439,12 +439,16 @@ def test_forward_prediction_refits_pg_before_the_continuous_reading():
     np.testing.assert_allclose(*forecasts, atol=1e-10)
 
 
-def test_gaussian_exterior_divides_the_full_tilt_and_owns_one_entropy():
-    t, a = chain()
+def attach_sensor(t, a):
     t.variables.update({x: VariableSpec(x, dim=1) for x in ("mix", "extra")})
     t.factors["bank"] = replace(t.factors["bank"], edges={"out": "mix", "selector": "index"})
     equality(t, a, "attach", "x", "extra", "mix")
     factor(t, a, "sensor", "gaussian", {"out": "extra"}, mean=[0.], cov=[[1.]])
+
+
+def test_gaussian_exterior_divides_the_full_tilt_and_owns_one_entropy():
+    t, a = chain()
+    attach_sensor(t, a)
     e = Engine.from_template(t, arrays=a)
     result = e.run(e.init_state(), 96, tol=1e-7)
     state = result.require_converged()
@@ -532,6 +536,32 @@ def test_ten_plated_chains_match_single_and_colony_members_on_active_coordinates
         for i in range(10):
             np.testing.assert_allclose(marginal[f"unit/{i}/dest5"], group.marginals(ids[i % 2])["dest5"],
                                        atol=3.e-5)
+
+
+def test_plated_joint_banks_roll_and_restore_with_distinct_support(tmp_path):
+    from test_clock import packet
+
+    t, a = replicated(1, 3)
+    t.clock = ClockSpec(tuple(EventSource(f"r{i}", f"unit/{i}/label0") for i in range(3)))
+    engine = Engine.from_template(t, arrays=a, reserve=True)
+    agent, resumed = (RollingAgent.from_engine(engine, n_iters=64) for _ in range(2))
+    def observations(tick):
+        return [packet(f"r{i}", tick, (i + tick) % 2) for i in range(3)]
+
+    first = agent.run_tick(events=observations(1))
+    first.result.require_converged()
+    assert len(first.cursor.carries) == 3
+    path = tmp_path/"plated.npz"
+    agent.checkpoint(path)
+    resumed.restore(path)
+    for model in (agent, resumed):
+        step = model.run_tick(events=observations(2))
+        beliefs = engine.recurrence_pair_beliefs(step.result.require_converged())
+        for i in range(3):
+            active = np.zeros((2, 2), bool)
+            active[(i+1) % 2, i % 2] = True
+            np.testing.assert_array_equal(beliefs[f"unit/{i}/gate0"]["pair_support"], active)
+    assert resumed.boundary() == agent.boundary()
 
 
 def cold_compile(length, copies, dtype):

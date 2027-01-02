@@ -1,6 +1,6 @@
 ---
 id: cff-fqqd
-status: open
+status: closed
 deps: [cff-zqn3]
 links: []
 created: 2027-01-02T07:11:29Z
@@ -30,3 +30,33 @@ tags: [wave25, switching, hybrid, planning]
 - **Pre-code design check:** Record in `tk` the exact deletion inventory (`regime_filter.py`, `_GaussianWindows`, whitelist predicates) and verify net-negative `src/cffg/` LOC against `cff-zqn3`.
 - **Architecture change-path row:** `Derived component coordinate`, `Runtime numerical or status invariant`, and `Learnable or checkpoint feature` (`docs/architecture/README.md`). Check all four duplicated surfaces: host vs. JIT, flooding vs. scheduled, `Engine` vs. `Colony`, and current vs. legacy checkpoints.
 - Update `docs/CAPABILITIES.md` and `docs/LIMITATIONS.md` (`L8`, `L12`, Row 5/6 matrix cells) on delivery; zero domain-specific fixtures in `src/cffg/`.
+
+## Notes
+
+**2027-01-02T12:15:47Z**
+
+Pre-code design check on 6881b9ed. North Star and architecture rows Derived component coordinate, Runtime numerical or status invariant and Learnable or checkpoint feature. Give Engine.plan explicit finite candidate vectors on one or more Gaussian DATA actions. Bind a single vector across all declared edges and modes before the complete inference run. Compare the final signed ledger including terminal preferences once. Enumerate the whole grid, retain scores and deterministic lexicographic ties within a dtype-scaled roundoff bound. No continuous or exact-evidence optimality claim. Exhaustion or a failed active solve cannot publish a winner. Preserve existing posterior mean calls and checkpoint formats. Use existing Engine and member execution in both schedules, host/JIT, Colony, active and padded layouts. Keep RollingAgent lifecycle thin.
+
+Deletion inventory vs 6881b9ed. Delete agents/regime_filter.py:1–152 including propose:120–145 and both _GaussianWindows references at agents/agent.py:105–107. Remove agents/gaussian_agent.py:126–130 and 136–152 factor, bead and plate lists, replace constructor 279–281, consolidate dispatch/readout 432–543 and staging 614–651. Keep function-version identity 131–135,240–260. Replace redundant core/gaussian_agent.py:194–213 equality traversal and hardcoded selector filter admission in 424–447 with topology and binding checks. Share graph validation across compilation and rolling. Count moved validation separately, require net negative src/cffg vs 6881b9ed.
+
+Side research (high confidence, sources D12 §§1–3, tests/test_recurrent_regions.py, test_switched_control.py, test_shared_context.py, vm/planning.py, vm/conditional.py, _gaussian_agent_checkpoint.py). Finite commands use the complete FE, not an additional expected terminal cost. Preserve source-specific conditional means, exact-zero log mass, posterior tilt, status, sparse frozen/learned checkpoint dtypes and custom Engine.run hooks. Reject undeclared hidden state and inconsistent selectors. Use actual plated rolling with restart.
+
+Predeclare W3. x1=x0+u+b_i+noise, x0 and noise independent N(0,1/16), fair i, hazard sigmoid(s_i x1), terminal categorical [.1,.9]. W3a b=(0,0), s=(1,1), flat if s=0. W3b b=(1,−1), s=(1,−1). Grid −2 to 2, equal direct costs. Compare whole curve to 64-node logistic quadrature within .006 on this fixture, endpoint tie in either grid order, conditional mean control loses. Check f32/f64, sparse, signed/vacuous, improper active channel, invalid goals, 10× actions/horizon and budget rollback.
+
+**2027-01-02T12:57:27Z**
+
+Delivered the shared command comparison over finite Gaussian DATA vectors. Engine.plan scores the complete signed ledger for a single command across modes, supports clocked replay with the actual carried prior and publishes no command on unresolved solves. Existing posterior means stay separate. D12 is approximate, with no continuous optimality or global evidence claim. See tests/test_preventive_actions.py and docs/architecture/arenas-and-hybrid.md.
+
+W3a and W3b used anchored labels and a 64-node independent sigmoid-normal integral. Maximum f64 errors under .005172 and .002953 (budget .006). Flat gate tied at log(2). The bimodal conditional optima average to zero, hazard probability .72561. Either endpoint reduces this to .612187. Lexicographic −2 in either order. Checked both dtypes, sparse and signed support, failed tilts, bad goals, exhaustion, hostile nonfinite ledgers, 51×20 extrapolation, simultaneous plate actions vs Colony, forecast parity after override and restart, and ordinary current/legacy checkpoints.
+
+Subtraction vs 6881b9ed, +418/−431 net −13 under src/cffg (84,626 lines, 79,139 Python). No file moves. RegimeFilter deletion −152 includes conditional receipt and state validation replaced in vm/conditional.py (+133/−6). Unified graph connectivity and clock preparation, removed _GaussianWindows lists and host-side proposal iteration. VM owns inference and proposals. Agents retain lifecycle. The pre-code change paths and surfaces above were exercised.
+
+`uv run pytest` passed 92 focused checks and a separate `-m slow` run passed 14, including 2,400 applied ticks. `uv run python tools/dashboard.py --run-suite` passed 4,693 with 3 skips in 577.194 s. Documentation, ticket graph and diff checks passed. Next step is stacked zipper review. Merges wait for Cooper.
+
+**2027-01-02T13:45:13Z**
+
+Rebased #426 on the approved #425 revision `0bdcf467`. The only conflict was the generated dashboard timing history. I kept the reviewed base’s history and refreshed it from the new full run.
+
+On the symmetric preventive model, I compared `csp.clamp_edge` on each of `label0`, `branch`, `dest0`, `sel0` and `seen` to the corresponding `seen` DATA observation. Both labels × five placements × two precisions gave identical five-score curves, with max absolute difference zero. The conditional choices remained −2 and +2.
+
+61 focused checks passed after the rebase. The full dashboard passed 4,695 tests with 3 skips in 578.716 s. Core change against `0bdcf467` remains +418 / −431, net −13 with zero file moves (84,632 tracked lines, 79,145 Python).

@@ -9,6 +9,7 @@ report the complete damage, not the first symptom.
 
 from __future__ import annotations
 
+from cffg.core.connectivity import components as connected_components
 from cffg.core.constraint_details import p_substitution_conflicts
 from cffg.core.moment_matching import moment_matching_problems
 from cffg.core.functions import FunctionSpec
@@ -387,27 +388,15 @@ def _coupled_boundaries(t, beliefs):
     """Group bindings whose priors or posteriors share a connected component."""
     if len(beliefs) < 2:
         return []
-    parent = {}
-
-    def root(edge):
-        parent.setdefault(edge, edge)
-        while parent[edge] != edge:
-            parent[edge] = parent[parent[edge]]
-            edge = parent[edge]
-        return edge
-
-    for factor in t.factors.values():
-        edges = iter(factor.all_edges().values())
-        first = next(edges, None)
-        for edge in edges:
-            parent[root(edge)] = root(first)
+    links = [f.all_edges().values() for f in t.factors.values()]
     for belief in beliefs:
         prior = t.factors.get(belief.prior)
         if prior and "out" in prior.edges:
-            parent[root(belief.posterior)] = root(prior.edges["out"])
+            links.append((prior.edges["out"], belief.posterior))
+    _, roots = connected_components(links)
     components = {}
     for belief in beliefs:
-        components.setdefault(root(belief.posterior), []).append(belief)
+        components.setdefault(roots.get(belief.posterior, belief.posterior), []).append(belief)
     return [
         f"coupled boundary blocks {sorted(block for b in group for block in b.blocks)} "
         "require one multi-block JOINT variable or explicit MEAN_FIELD bindings "
@@ -431,6 +420,14 @@ def _check_agent(t: Template) -> list[str]:
         return []
     if any(not isinstance(b, CarrySpec) or key != b.name for key, b in t.carries.items()):
         return ["each carry key must match its CarrySpec name"]
+    has_copies = bool(t.plates)
+    if has_copies:
+        from cffg.core.plates import agent_declarations
+
+        try:
+            t = agent_declarations(t)
+        except (ValueError, KeyError, TypeError) as exc:
+            return [f"agent binding: {exc}"]
     if isinstance(spec, gaussian_agent.GAUSSIAN_WINDOW_SPECS):
         problems = gaussian_agent.validate_window(t, spec)
         if t.carries and not problems:
@@ -441,14 +438,6 @@ def _check_agent(t: Template) -> list[str]:
                    or b.posterior == primary.posterior for b in others):
                 problems.append("duplicate carry ownership of a Gaussian window")
         return problems
-    has_copies = bool(t.plates)
-    if has_copies:
-        from cffg.core.plates import agent_declarations
-
-        try:
-            t = agent_declarations(t)
-        except (ValueError, KeyError, TypeError) as exc:
-            return [f"agent binding: {exc}"]
     bindings = carry_bindings(t)
     problems = _check_carries(t, bindings)
     if isinstance(spec, AgentSpec):

@@ -3,25 +3,9 @@
 from collections import defaultdict
 
 from cffg.compiler.compiled import HybridRegion
+from cffg.core.connectivity import equality_classes
 from cffg.core.ir import ConstraintKind, FACTOR_TYPES
 from cffg.kernels.packing import CompileError
-
-
-def _classes(t):
-    parent = {edge: edge for edge in t.edges}
-
-    def root(edge):
-        while edge != parent[edge]:
-            parent[edge] = parent[parent[edge]]
-            edge = parent[edge]
-        return edge
-
-    for f in t.factors.values():
-        if f.type == "equality":
-            first, *rest = f.edges.values()
-            for edge in rest:
-                parent[root(edge)] = root(first)
-    return {edge: root(edge) for edge in parent}
 
 
 def hybrid_regions(t, data):
@@ -30,7 +14,8 @@ def hybrid_regions(t, data):
         return ()
     if len(set(selected)) != len(selected):
         raise CompileError(f"duplicate hybrid separator in {selected}")
-    roots = _classes(t)
+    links = equality_classes(t.factors)
+    roots = {e: links.get(e, e) for e in t.edges}
     axis = {(name, r): roots[e] for name, f in t.factors.items() for r, e in f.edges.items()}
     incidence, inputs = defaultdict(list), defaultdict(list)
     for (name, role), x in axis.items():

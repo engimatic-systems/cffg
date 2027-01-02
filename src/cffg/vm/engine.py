@@ -339,7 +339,7 @@ class Engine:
         return self._ledger.contract
 
     def plan(
-        self, state: State, *, action_edges, mode="auto", max_paths=None,
+        self, state: State, *, action_edges, candidates=None, mode="auto", max_paths=None,
         max_sweeps=None, clique_width=2, n_iters=100, tol=1e-7,
         allow_budget_fallback=False, **run_options,
     ):
@@ -347,12 +347,17 @@ class Engine:
 
         Auto chooses BP for non-chain models. Exceeding the live path budget
         raises PathLimitExceeded unless allow_budget_fallback is explicitly set.
-        Run options apply only to BP. Gaussian actions return (mean, covariance).
+        Gaussian marginals return (mean, covariance). To optimize a shared
+        command instead, supply finite candidates [choice, coordinate] on
+        Gaussian DATA input edges. Each row binds all these actions before
+        inference. Supply cursor, optional keyed options and scheduled learner
+        to preview the next clocked action with its carried prior. Check status
+        before using the winning command and scores.
         """
         from cffg.vm.planning import plan
 
         return plan(self, state, action_edges, mode, max_paths, max_sweeps,
-                    clique_width, n_iters, tol, allow_budget_fallback, run_options)
+                    clique_width, n_iters, tol, allow_budget_fallback, run_options, candidates)
 
     @cached_property
     def _separator(self):

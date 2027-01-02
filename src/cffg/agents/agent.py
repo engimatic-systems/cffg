@@ -102,9 +102,9 @@ class RollingAgent(RollingLifecycle):
         if any(k in options for k in ("priors", "initial_counts", "initial_b_counts")):
             raise ValueError("bundle owners supply their own priors")
         if any(isinstance(b.template.agent, GAUSSIAN_WINDOW_SPECS) for b in (planning, perception)):
-            from cffg.agents.gaussian_agent import _GaussianWindows
+            from cffg.agents.gaussian_agent import PairedWindows
 
-            return _GaussianWindows(planning, perception, **options)
+            return PairedWindows(planning, perception, **options)
         return RollingAgent.from_templates(
             plan=(planning.template, planning.arrays),
             filter=(perception.template, perception.arrays),

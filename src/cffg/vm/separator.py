@@ -21,6 +21,7 @@ from cffg.vm.junction import Junction
 from cffg.vm.ledger import constraint_satisfied
 from cffg.vm.readouts import energy
 from cffg.vm.runtime_types import FailureDiagnostic, InferenceError, RunStatus, _replace
+from cffg.core.connectivity import components
 from cffg.vm.ticks import factor_components
 
 
@@ -132,10 +133,8 @@ class SeparatorResult:
 
 def _classes(edges, groups):
     by_slot = {slot: name for name, e in edges.items() for slot in (e.slot0, e.slot1)}
-    junctions = {name: tuple((by_slot[int(s)], role) for s, role in zip(row, g.roles, strict=True))
-                 for g in groups if g.type == "equality"
-                 for name, row in zip(g.members, g.scatter, strict=True)}
-    _, roots = factor_components(junctions)
+    _, roots = components((by_slot[int(s)] for s in row)
+                          for g in groups if g.type == "equality" for row in g.scatter)
     classes = defaultdict(list)
     for name in sorted(edges):
         classes[roots.get(name, name)].append(name)

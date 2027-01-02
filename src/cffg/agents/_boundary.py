@@ -85,7 +85,7 @@ def _identity(agent):
     progress = agent._progress.state_dict()["sha256"] if agent._progress is not None else None
     if hasattr(agent, "_identity"):
         rng = None if agent._legacy else agent._rng.bit_generator.state
-        regime = array_digest(agent._regime.current.arrays()) if agent._regime is not None else None
+        regime = array_digest(agent._regime.arrays()) if agent._regime is not None else None
         return agent._identity, rng, regime, progress, _value(agent._applied)
     goals = agent._goal_counts
     common = (agent.select, agent.n_sweeps, agent.rng.bit_generator.state, progress,

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
 from dataclasses import dataclass, fields, replace
-from itertools import pairwise
 from typing import TYPE_CHECKING
+
+from cffg.core.connectivity import equality_classes
 
 if TYPE_CHECKING:
     from cffg.core.ir import BoundaryFactorization, Template
@@ -191,33 +191,11 @@ def scoped(spec, name):
                    **control)
 
 
-def _same_equality_class(t: Template, left: str, right: str) -> bool:
-    """A bound Gaussian tap fixes every variable connected through equalities."""
-    neighbors = defaultdict(list)
-    for factor in t.factors.values():
-        if factor.type == "equality":
-            for a, b in pairwise(factor.edges.values()):
-                neighbors[a].append(b)
-                neighbors[b].append(a)
-
-    pending = [left]
-    seen = {left}
-    while pending:
-        edge = pending.pop()
-        if edge == right:
-            return True
-        for neighbor in neighbors.get(edge, ()):
-            if neighbor not in seen:
-                seen.add(neighbor)
-                pending.append(neighbor)
-    return False
-
-
-def _drives_selector(t, command, selector):
+def _drives_selector(t, same, command, selector):
     """A known command either sets the selector or specifies its distribution."""
-    return _same_equality_class(t, command, selector) or any(
-        f.type == "matrix_cat" and _same_equality_class(t, command, f.edges.get("in"))
-        and _same_equality_class(t, selector, f.edges.get("out"))
+    return same(command, selector) or any(
+        f.type == "matrix_cat" and same(command, f.edges.get("in"))
+        and same(selector, f.edges.get("out"))
         for f in t.factors.values()
     )
 
@@ -228,23 +206,23 @@ def range_ports(t: Template) -> frozenset[str]:
     return frozenset(name for name, port in t.ports.items() if port.variable in outputs)
 
 
-def _state_path(t, prior, parent):
+def _state_path(t, same, prior, parent):
     """Allow a chain of registered means before the applied affine input."""
     seen = set()
     while parent not in seen:
-        if _same_equality_class(t, prior, parent):
+        if same(prior, parent):
             return True
         seen.add(parent)
         upstream = [f.edges.get("in") for f in t.factors.values()
                     if f.type in ("gaussian_nonlinear", "gaussian_linear")
-                    and _same_equality_class(t, f.edges.get("out"), parent)]
+                    and same(f.edges.get("out"), parent)]
         if len(upstream) != 1:
             break
         parent = upstream[0]
     return False
 
 
-def _regime_parameters(t, spec, prior):
+def _regime_parameters(t, same, spec, prior):
     from cffg.core.ir import BoundaryFactorization
 
     r = spec.regime
@@ -257,10 +235,10 @@ def _regime_parameters(t, spec, prior):
     edge = categorical.edges.get("out")
     dynamic = list(categorical.param_blobs.values())
     if isinstance(spec, GaussianPlanSpec):
-        if r.transition is not None or not _same_equality_class(t, prior.edges.get("selector"), edge):
+        if r.transition is not None or not same(prior.edges.get("selector"), edge):
             raise ValueError("hidden regime prior must select the planning boundary mixture")
         if any(f.type == "gaussian_switched_affine"
-               and not _same_equality_class(t, f.edges.get("selector"), edge) for f in t.factors.values()):
+               and not same(f.edges.get("selector"), edge) for f in t.factors.values()):
             raise ValueError("switched affine plan requires the shared boundary selector")
     else:
         tr = t.factors.get(r.transition) if isinstance(r.transition, str) else None
@@ -268,12 +246,12 @@ def _regime_parameters(t, spec, prior):
                 or t.variables.get(edge) is None or t.variables.get(tr.edges.get("out")) is None
                 or t.variables[edge].cardinality != t.variables[tr.edges["out"]].cardinality
                 or not any(f.type in ("gaussian_mixture_linear", "gaussian_switched_affine")
-                           and _same_equality_class(t, f.edges.get("selector"), tr.edges["out"])
+                           and same(f.edges.get("selector"), tr.edges["out"])
                            for f in t.factors.values())):
             raise ValueError("hidden regime needs a square matrix_cat driving a mixture selector")
         motor = t.factors.get(spec.transition)
         if (motor is not None and motor.type == "gaussian_switched_affine"
-                and not _same_equality_class(t, motor.edges.get("selector"), tr.edges["out"])):
+                and not same(motor.edges.get("selector"), tr.edges["out"])):
             raise ValueError("switched affine filter requires the destination selector")
         dynamic.extend(tr.param_blobs.values())
     return dynamic
@@ -300,6 +278,11 @@ def regime_transition_owner(t: Template) -> str | None:
 
 def validate_window(t: Template, spec) -> list[str]:
     from cffg.core.ir import PortRole
+
+    roots = equality_classes(t.factors)
+
+    def same(a, b):
+        return roots.get(a, a) == roots.get(b, b)
 
     errors = []
 
@@ -329,7 +312,7 @@ def validate_window(t: Template, spec) -> list[str]:
     dynamic = list(prior.param_blobs.values())
     if regime is not None:
         try:
-            dynamic.extend(_regime_parameters(t, spec, prior))
+            dynamic.extend(_regime_parameters(t, same, spec, prior))
         except ValueError as error:
             errors.append(str(error))
     planning = isinstance(spec, PLAN_SPECS)
@@ -344,9 +327,9 @@ def validate_window(t: Template, spec) -> list[str]:
                 errors.append("Gaussian agent action indices must select distinct Gaussian coordinates")
         else:
             selectors = [f.edges["selector"] for f in t.factors.values()
-                         if f.type == "gaussian_mixture_linear" and "selector" in f.edges]
+                         if "selector" in f.edges and any(key in f.edges for key in ("in", "x0"))]
             if (getattr(edge, "dim", None) != 0 or edge.cardinality != len(spec.commands)
-                    or not any(_drives_selector(t, spec.action, slot) for slot in selectors)):
+                    or not any(_drives_selector(t, same, spec.action, slot) for slot in selectors)):
                 errors.append("hybrid plan action must drive a categorical mixture selector matching the commands")
         if not isinstance(spec.preview_ports, tuple) or (spec.preview_ports and not names(spec.preview_ports)):
             return ["Gaussian agent requires distinct named preview ports"]
@@ -375,7 +358,7 @@ def validate_window(t: Template, spec) -> list[str]:
                         or not {"out", "x0", "x1"} <= transition.edges.keys()
                         or transition.edges["x1"] != control.variable
                         or getattr(t.variables.get(control.variable), "dim", None) != len(spec.commands)
-                        or not _state_path(t, prior.edges["out"], transition.edges["x0"])):
+                        or not _state_path(t, same, prior.edges["out"], transition.edges["x0"])):
                     errors.append("controlled affine transition requires state x0 and applied DATA x1")
             elif (transition is None or transition.type != "gaussian_linear"
                     or "offset" not in transition.param_blobs or spec.control_matrix not in t.blobs):
@@ -387,7 +370,7 @@ def validate_window(t: Template, spec) -> list[str]:
                     errors.append("the controlled state transition must produce the declared posterior edge")
         else:
             categorical_ports.add(spec.selector_port)
-            errors.extend(_selector_filter_errors(t, spec, prior, transition))
+            errors.extend(_selector_filter_errors(t, same, spec, prior, transition))
         ports = {spec.observation_port, *categorical_ports}
 
     data_ports = {name for name, port in t.ports.items() if port.role is PortRole.DATA}
@@ -406,7 +389,7 @@ def validate_window(t: Template, spec) -> list[str]:
         errors.append("Gaussian agent readout cannot be a DATA edge with a cavity predictive")
     elif not planning:
         for port in sorted(data_ports - categorical_ports):
-            if _same_equality_class(t, t.ports[port].variable, spec.posterior):
+            if same(t.ports[port].variable, spec.posterior):
                 errors.append(f"Gaussian filter observation {port!r} clamps posterior "
                               f"{spec.posterior!r} through equality and gives it zero carry covariance")
     readers = [blob for factor in t.factors.values() for blob in factor.param_blobs.values()]
@@ -421,25 +404,25 @@ def validate_window(t: Template, spec) -> list[str]:
     return errors
 
 
-def _selector_filter_errors(t, spec, prior, transition):
+def _selector_filter_errors(t, same, spec, prior, transition):
     from cffg.core.ir import PortRole
 
-    if transition is None or transition.type != "gaussian_mixture_linear":
+    if transition is None or "selector" not in transition.edges:
         return ["hybrid filter requires a declared switching Gaussian transition"]
-    selector = transition.edges.get("selector")
-    source = transition.edges.get("in")
+    selector = transition.edges["selector"]
+    source = transition.edges.get("in", transition.edges.get("x0"))
     observation = t.ports.get(spec.selector_port)
     command = observation.variable if observation else None
     choice = t.variables.get(command)
     if (choice is None or observation.role != PortRole.DATA or choice.dim
-            or choice.cardinality != len(spec.commands) or not _drives_selector(t, command, selector)
+            or choice.cardinality != len(spec.commands) or not _drives_selector(t, same, command, selector)
             or spec.selector_port == spec.observation_port):
         return ["hybrid filter must observe the executed command as categorical DATA"]
     if (transition.edges.get("out") != spec.posterior or source is None
-            or not _same_equality_class(t, prior.edges["out"], source)):
+            or not same(prior.edges["out"], source)):
         return ["the commanded transition must connect the Gaussian prior to the posterior"]
     # A local selector driven only by DATA needs no categorical carry.
-    if (any(var.dim == 0 for name, var in t.variables.items() if name not in (selector, command))
-            or sum(f.type == "gaussian_mixture_linear" for f in t.factors.values()) != 1):
+    if any(var.dim == 0 and not _drives_selector(t, same, command, name)
+           for name, var in t.variables.items()):
         return ["a hybrid filter cannot carry a hidden regime with a Gaussian marginal"]
     return []

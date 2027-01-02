@@ -10,30 +10,14 @@ import json
 import numpy as np
 
 from cffg.core.clock import ClockSpec
+from cffg.core.connectivity import components
 from cffg.vm.carry import condition_boundary, install_boundary, stage_boundary
 from cffg.vm.runtime_types import FailureDiagnostic, RunResult, RunStatus, TickResult, _replace
 
 
 def factor_components(endpoints):
     """A repeat within a connected component closes a cycle, including parallel edges."""
-    parents, cyclic = {}, False
-
-    def root(key):
-        while key in parents:
-            parent = parents[key]
-            parents[key] = parents.get(parent, parent)
-            key = parents[key]
-        return key
-
-    for edge, ends in endpoints.items():
-        for name, _ in ends:
-            factor_root = root(("factor", name))
-            edge_root = root(("edge", edge))
-            if edge_root == factor_root:
-                cyclic = True
-                continue
-            parents[edge_root] = factor_root
-    return cyclic, {k: root(("factor", k)) for ends in endpoints.values() for k, _ in ends}
+    return components((name for name, _ in ends) for ends in endpoints.values())
 
 
 def unobserved(engine, clock, phases, *, controlled=False):
@@ -67,23 +51,12 @@ def observation_sources(model):
         for name, _ in ends:
             if name in equality:
                 branches[name].append(edge)
-
-    def owners(edge):
-        pending, seen, sources = [edge], set(), set()
-        while pending:
-            current = pending.pop()
-            if current in seen:
-                continue
-            seen.add(current)
-            for name, role in endpoints[current]:
-                if name in equality:
-                    pending.extend(branches[name])
-                elif role == "out":
-                    sources.add(name)
-        return frozenset(sources)
-
-    return {key: owners(port.variable) for key, port in model.ports.items()
-            if port.role == PortRole.DATA}
+    _, roots = components(branches.values())
+    sources = defaultdict(set)
+    for edge, ends in endpoints.items():
+        sources[roots.get(edge, edge)].update(n for n, r in ends if n not in equality and r == "out")
+    return {key: frozenset(sources[roots.get(p.variable, p.variable)])
+            for key, p in model.ports.items() if p.role == PortRole.DATA}
 
 
 def _identity(params):
@@ -197,6 +170,19 @@ def learning_sources(engine, clock, delivery):
     return excluded, transitions - excluded - sensors
 
 
+def prepare(engine, state, cursor, learner, writes, *, elapsed=1, renewal_only=False):
+    """Install the input boundary without committing a solve or a clock advance."""
+    params = state.params
+    # A pure renewal must not refit the same observation with published counts.
+    if learner is not None and not renewal_only:
+        missing = (port for port, value in writes.items() if value is None)
+        params = learner.write(engine, params, only=engine.arena.clock.parameters, missing_ports=missing)
+    if cursor.carries and elapsed:
+        params = install_boundary(engine, params, cursor.carries)
+    candidate = _replace(state, params=params)
+    return engine.bind_data(candidate, writes) if writes else candidate
+
+
 def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner, options, *, carry_budget=None):
     """One staged delivery. Co-firing components share a single signed graph ledger."""
     if elapsed not in (0, 1):
@@ -219,18 +205,8 @@ def run_tick(engine, state, cursor, n_iters, events, execution, elapsed, learner
     if renewal_only:
         solve = bool(phases.infer or phases.renew)
     if solve:
-        candidate = state
-        # A stop with no model input can change which commands are read.
-        # Reinstalling published counts would refit the same observation.
-        if learner is not None and not renewal_only:
-            missing = (port for port, value in delivery.writes.items() if value is None)
-            params = learner.write(engine, state.params, only=clock.parameters, missing_ports=missing)
-            candidate = _replace(state, params=params)
-        if cursor.carries and elapsed:
-            params = install_boundary(engine, candidate.params, cursor.carries)
-            candidate = _replace(candidate, params=params)
-        if delivery.writes:
-            candidate = engine.bind_data(candidate, delivery.writes)
+        candidate = prepare(engine, state, cursor, learner, delivery.writes,
+                            elapsed=elapsed, renewal_only=renewal_only)
         rollover = not renewal_only and bool(elapsed or delivery.events)
         if carry_budget is not None and rollover:
             separator = condition_boundary(engine, candidate, carry_budget)
