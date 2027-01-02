@@ -1,6 +1,6 @@
 ---
 id: cff-fqqd
-status: in_progress
+status: closed
 deps: [cff-zqn3]
 links: []
 created: 2027-01-02T07:11:29Z
@@ -42,3 +42,13 @@ Deletion inventory vs 6881b9ed. Delete agents/regime_filter.py:1–152 including
 Side research (high confidence, sources D12 §§1–3, tests/test_recurrent_regions.py, test_switched_control.py, test_shared_context.py, vm/planning.py, vm/conditional.py, _gaussian_agent_checkpoint.py). Finite commands use the complete FE, not an additional expected terminal cost. Preserve source-specific conditional means, exact-zero log mass, posterior tilt, status, sparse frozen/learned checkpoint dtypes and custom Engine.run hooks. Reject undeclared hidden state and inconsistent selectors. Use actual plated rolling with restart.
 
 Predeclare W3. x1=x0+u+b_i+noise, x0 and noise independent N(0,1/16), fair i, hazard sigmoid(s_i x1), terminal categorical [.1,.9]. W3a b=(0,0), s=(1,1), flat if s=0. W3b b=(1,−1), s=(1,−1). Grid −2 to 2, equal direct costs. Compare whole curve to 64-node logistic quadrature within .006 on this fixture, endpoint tie in either grid order, conditional mean control loses. Check f32/f64, sparse, signed/vacuous, improper active channel, invalid goals, 10× actions/horizon and budget rollback.
+
+**2027-01-02T12:57:27Z**
+
+Delivered the shared command comparison over finite Gaussian DATA vectors. Engine.plan scores the complete signed ledger for a single command across modes, supports clocked replay with the actual carried prior and publishes no command on unresolved solves. Existing posterior means stay separate. D12 is approximate, with no continuous optimality or global evidence claim. See tests/test_preventive_actions.py and docs/architecture/arenas-and-hybrid.md.
+
+W3a and W3b used anchored labels and a 64-node independent sigmoid-normal integral. Maximum f64 errors under .005172 and .002953 (budget .006). Flat gate tied at log(2). The bimodal conditional optima average to zero, hazard probability .72561. Either endpoint reduces this to .612187. Lexicographic −2 in either order. Checked both dtypes, sparse and signed support, failed tilts, bad goals, exhaustion, hostile nonfinite ledgers, 51×20 extrapolation, simultaneous plate actions vs Colony, forecast parity after override and restart, and ordinary current/legacy checkpoints.
+
+Subtraction vs 6881b9ed, +418/−431 net −13 under src/cffg (84,626 lines, 79,139 Python). No file moves. RegimeFilter deletion −152 includes conditional receipt and state validation replaced in vm/conditional.py (+133/−6). Unified graph connectivity and clock preparation, removed _GaussianWindows lists and host-side proposal iteration. VM owns inference and proposals. Agents retain lifecycle. The pre-code change paths and surfaces above were exercised.
+
+`uv run pytest` passed 92 focused checks and a separate `-m slow` run passed 14, including 2,400 applied ticks. `uv run python tools/dashboard.py --run-suite` passed 4,693 with 3 skips in 577.194 s. Documentation, ticket graph and diff checks passed. Next step is stacked zipper review. Merges wait for Cooper.
