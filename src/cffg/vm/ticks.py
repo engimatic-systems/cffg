@@ -10,30 +10,14 @@ import json
 import numpy as np
 
 from cffg.core.clock import ClockSpec
+from cffg.core.connectivity import components
 from cffg.vm.carry import condition_boundary, install_boundary, stage_boundary
 from cffg.vm.runtime_types import FailureDiagnostic, RunResult, RunStatus, TickResult, _replace
 
 
 def factor_components(endpoints):
     """A repeat within a connected component closes a cycle, including parallel edges."""
-    parents, cyclic = {}, False
-
-    def root(key):
-        while key in parents:
-            parent = parents[key]
-            parents[key] = parents.get(parent, parent)
-            key = parents[key]
-        return key
-
-    for edge, ends in endpoints.items():
-        for name, _ in ends:
-            factor_root = root(("factor", name))
-            edge_root = root(("edge", edge))
-            if edge_root == factor_root:
-                cyclic = True
-                continue
-            parents[edge_root] = factor_root
-    return cyclic, {k: root(("factor", k)) for ends in endpoints.values() for k, _ in ends}
+    return components((name for name, _ in ends) for ends in endpoints.values())
 
 
 def unobserved(engine, clock, phases, *, controlled=False):
@@ -67,23 +51,12 @@ def observation_sources(model):
         for name, _ in ends:
             if name in equality:
                 branches[name].append(edge)
-
-    def owners(edge):
-        pending, seen, sources = [edge], set(), set()
-        while pending:
-            current = pending.pop()
-            if current in seen:
-                continue
-            seen.add(current)
-            for name, role in endpoints[current]:
-                if name in equality:
-                    pending.extend(branches[name])
-                elif role == "out":
-                    sources.add(name)
-        return frozenset(sources)
-
-    return {key: owners(port.variable) for key, port in model.ports.items()
-            if port.role == PortRole.DATA}
+    _, roots = components(branches.values())
+    sources = defaultdict(set)
+    for edge, ends in endpoints.items():
+        sources[roots.get(edge, edge)].update(n for n, r in ends if n not in equality and r == "out")
+    return {key: frozenset(sources[roots.get(p.variable, p.variable)])
+            for key, p in model.ports.items() if p.role == PortRole.DATA}
 
 
 def _identity(params):

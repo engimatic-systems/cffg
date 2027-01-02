@@ -9,6 +9,7 @@ report the complete damage, not the first symptom.
 
 from __future__ import annotations
 
+from cffg.core.connectivity import components as connected_components
 from cffg.core.constraint_details import p_substitution_conflicts
 from cffg.core.moment_matching import moment_matching_problems
 from cffg.core.functions import FunctionSpec
@@ -387,27 +388,15 @@ def _coupled_boundaries(t, beliefs):
     """Group bindings whose priors or posteriors share a connected component."""
     if len(beliefs) < 2:
         return []
-    parent = {}
-
-    def root(edge):
-        parent.setdefault(edge, edge)
-        while parent[edge] != edge:
-            parent[edge] = parent[parent[edge]]
-            edge = parent[edge]
-        return edge
-
-    for factor in t.factors.values():
-        edges = iter(factor.all_edges().values())
-        first = next(edges, None)
-        for edge in edges:
-            parent[root(edge)] = root(first)
+    links = [f.all_edges().values() for f in t.factors.values()]
     for belief in beliefs:
         prior = t.factors.get(belief.prior)
         if prior and "out" in prior.edges:
-            parent[root(belief.posterior)] = root(prior.edges["out"])
+            links.append((prior.edges["out"], belief.posterior))
+    _, roots = connected_components(links)
     components = {}
     for belief in beliefs:
-        components.setdefault(root(belief.posterior), []).append(belief)
+        components.setdefault(roots.get(belief.posterior, belief.posterior), []).append(belief)
     return [
         f"coupled boundary blocks {sorted(block for b in group for block in b.blocks)} "
         "require one multi-block JOINT variable or explicit MEAN_FIELD bindings "

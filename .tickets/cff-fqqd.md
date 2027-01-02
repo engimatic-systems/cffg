@@ -1,6 +1,6 @@
 ---
 id: cff-fqqd
-status: open
+status: in_progress
 deps: [cff-zqn3]
 links: []
 created: 2027-01-02T07:11:29Z
@@ -30,3 +30,15 @@ tags: [wave25, switching, hybrid, planning]
 - **Pre-code design check:** Record in `tk` the exact deletion inventory (`regime_filter.py`, `_GaussianWindows`, whitelist predicates) and verify net-negative `src/cffg/` LOC against `cff-zqn3`.
 - **Architecture change-path row:** `Derived component coordinate`, `Runtime numerical or status invariant`, and `Learnable or checkpoint feature` (`docs/architecture/README.md`). Check all four duplicated surfaces: host vs. JIT, flooding vs. scheduled, `Engine` vs. `Colony`, and current vs. legacy checkpoints.
 - Update `docs/CAPABILITIES.md` and `docs/LIMITATIONS.md` (`L8`, `L12`, Row 5/6 matrix cells) on delivery; zero domain-specific fixtures in `src/cffg/`.
+
+## Notes
+
+**2027-01-02T12:15:47Z**
+
+Pre-code design check on 6881b9ed. North Star and architecture rows Derived component coordinate, Runtime numerical or status invariant and Learnable or checkpoint feature. Give Engine.plan explicit finite candidate vectors on one or more Gaussian DATA actions. Bind a single vector across all declared edges and modes before the complete inference run. Compare the final signed ledger including terminal preferences once. Enumerate the whole grid, retain scores and deterministic lexicographic ties within a dtype-scaled roundoff bound. No continuous or exact-evidence optimality claim. Exhaustion or a failed active solve cannot publish a winner. Preserve existing posterior mean calls and checkpoint formats. Use existing Engine and member execution in both schedules, host/JIT, Colony, active and padded layouts. Keep RollingAgent lifecycle thin.
+
+Deletion inventory vs 6881b9ed. Delete agents/regime_filter.py:1–152 including propose:120–145 and both _GaussianWindows references at agents/agent.py:105–107. Remove agents/gaussian_agent.py:126–130 and 136–152 factor, bead and plate lists, replace constructor 279–281, consolidate dispatch/readout 432–543 and staging 614–651. Keep function-version identity 131–135,240–260. Replace redundant core/gaussian_agent.py:194–213 equality traversal and hardcoded selector filter admission in 424–447 with topology and binding checks. Share graph validation across compilation and rolling. Count moved validation separately, require net negative src/cffg vs 6881b9ed.
+
+Side research (high confidence, sources D12 §§1–3, tests/test_recurrent_regions.py, test_switched_control.py, test_shared_context.py, vm/planning.py, vm/conditional.py, _gaussian_agent_checkpoint.py). Finite commands use the complete FE, not an additional expected terminal cost. Preserve source-specific conditional means, exact-zero log mass, posterior tilt, status, sparse frozen/learned checkpoint dtypes and custom Engine.run hooks. Reject undeclared hidden state and inconsistent selectors. Use actual plated rolling with restart.
+
+Predeclare W3. x1=x0+u+b_i+noise, x0 and noise independent N(0,1/16), fair i, hazard sigmoid(s_i x1), terminal categorical [.1,.9]. W3a b=(0,0), s=(1,1), flat if s=0. W3b b=(1,−1), s=(1,−1). Grid −2 to 2, equal direct costs. Compare whole curve to 64-node logistic quadrature within .006 on this fixture, endpoint tie in either grid order, conditional mean control loses. Check f32/f64, sparse, signed/vacuous, improper active channel, invalid goals, 10× actions/horizon and budget rollback.
