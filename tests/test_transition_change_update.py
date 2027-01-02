@@ -156,6 +156,25 @@ def test_changed_observations_after_measured_saturation():
     )
 
 
+@pytest.mark.parametrize("dtype", (np.float32, np.float64))
+def test_supported_subnormal_count_requires_a_resolved_concentration(dtype):
+    with jax.enable_x64(dtype == np.float64):
+        tiny = np.finfo(dtype).tiny
+        counts = np.asarray([tiny / 2, .25], dtype)
+        support = np.ones(2, bool)
+        staged = jax.jit(update_column)
+        for a, valid in ((1., True), (tiny, False)):
+            prior = np.asarray([a, 1.], dtype)
+            carry = np.asarray([a, 2.], dtype)
+            for evidence, accept in ((counts, valid), (counts * [-1, 1], False)):
+                evidence = evidence.astype(dtype)
+                host = host_columns(prior, carry, evidence, support, .2)
+                device = staged(prior, carry, evidence, support, .2)
+                assert bool(host.valid) == bool(device.valid) == accept
+                np.testing.assert_allclose(device.concentration, host.concentration,
+                                           rtol=64 * np.finfo(dtype).eps)
+
+
 def test_excluded_subnormal_is_never_an_empty_event():
     with jax.enable_x64(False):
         a = np.asarray([1, 0], np.float32)

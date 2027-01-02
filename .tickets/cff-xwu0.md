@@ -1,6 +1,6 @@
 ---
 id: cff-xwu0
-status: closed
+status: in_progress
 deps: [cff-i60c, cff-el72]
 links: []
 created: 2027-01-02T07:11:29Z
@@ -45,3 +45,7 @@ Delivered the composed graph path using Component.option_port and start_port wit
 Checks cover 9/3/1 direct and rolling against enumerated joints, 1/3/9 credit, preemption, reversal, prospective goals, mid-hold replay, fair XOR, sparse support, f32/f64, plating, Colony, and 90 steps. Three CPU processes per depth, fixed-width depth 3/4 median cold first tick 565.48/719.67 ms, warm 4.56/4.65 ms, notes/benchmarks/schedules-and-colony.md §8. No scaling extrapolation.
 Subtraction/modularity — reused the shared receipt, proposals, cursor, conditional solver and staged publication. No per-level engine, second scheduler, or level-specific controller. Core +496/−70, net +426 with no moves. 83,211 tracked lines, 77,724 Python.
 The dashboard caught a duplicate-writer diagnostic regression. Restored validation order, 72 targeted cases then uv run python tools/dashboard.py --run-suite passed 4,635 with 3 skips in 519.567s. Docs, dependency cycle and diff checks pass. Next is Batch 1 review before Phase 0.
+
+**2027-01-02T10:38:02Z**
+
+#423 review follow-up pre-code check, Derived component coordinate and Learnable or checkpoint feature. The matched forecast was exponentiated before removing the source/selector masses. That loses supported rare columns and can fail on a later revived tail or grant credit to source evidence. Reproduce on positive matrix_cat and transition_mixture, both hazard modes and dtypes, before changing the readout. Keep native log support before summing. Derive destination-only scores from the existing BP role rows or VMP marginal, compare conditional columns, use the actual posterior joint for counts. Reuse the host readout over live JIT slots. No second inference or checkpoint format. Exercise source-only and destination evidence, sparse support, flooding and scheduled. Colony retains caller-owned clocks.
