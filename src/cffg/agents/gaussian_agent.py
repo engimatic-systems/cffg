@@ -21,7 +21,7 @@ from cffg.kernels.ef import resolved_correlation
 from cffg.vm.engine import Engine
 from cffg.kernels.neural_artifacts import array_digest
 from cffg.vm.params import set_params
-from cffg.vm.runtime_types import fallback, validate_budget_fallback
+from cffg.vm.runtime_types import SolverDispatch, fallback, validate_budget_fallback
 from cffg.vm.runtime_types import FailureDiagnostic, InferenceError, RunResult, RunStatus, _replace
 
 
@@ -118,7 +118,8 @@ class _GaussianWindows(RollingAgent):
             factors = {"gaussian", "gaussian_linear", "gaussian_affine", "equality",
                        "gaussian_nonlinear"} | GAUSSIAN_INTERVAL_TYPES
             if hidden:
-                factors |= {"categorical", "matrix_cat", "gaussian_mixture", "gaussian_mixture_linear"}
+                factors |= {"categorical", "matrix_cat", "gaussian_mixture", "gaussian_mixture_linear",
+                            "gaussian_switched_affine"}
             for factor in bundle.template.factors.values():
                 if factor.function is not None:
                     from cffg.kernels.mean_functions import resolve_mean_function
@@ -331,13 +332,20 @@ class _GaussianWindows(RollingAgent):
             raise ValueError("execution precision changed since the agent was created")
         state = engine.init_state()
         mean, cov = self._moments
-        boundary = (self._regime.plan_updates(spec) if self._regime is not None and spec is self._p
-                    else {spec.prior: {"mean": mean, "cov": cov}})
+        if self._regime is not None and spec is self._p:
+            boundary = self._regime.plan_updates(spec, conditioned=spec.regime.prior in updates)
+        else:
+            boundary = {spec.prior: {"mean": mean, "cov": cov}}
         params = set_params(engine, self.learnables.write(engine, state.params), {**boundary, **updates})
         return engine.bind_data(_replace(state, params=params), data)
 
     def _dispatch(self):
-        return fallback(self.plan, self._solver, self._alternatives) if self._alternatives else None
+        if self._alternatives:
+            return fallback(self.plan, self._solver, self._alternatives)
+        if self._regime is not None and self._regime.switched:
+            method = "Gaussian interval EP" if self.plan.has_interval_sites else "conditional BP"
+            return SolverDispatch("bp", "bp", method, "score live regimes before mixing command means")
+        return None
 
     def _run(self, engine, spec, data, updates):
         state = self._prepared(engine, spec, data, updates)
@@ -390,7 +398,12 @@ class _GaussianWindows(RollingAgent):
     def _new_decision(self, data):
         if self.planner != "bp":
             return self._chain_decision(data)
-        result = self._run(self.plan, self._p, data, {})
+        if self._regime is not None and self._regime.switched:
+            return self._regime.propose(self, data)
+        return self._message_decision(data, {})
+
+    def _message_decision(self, data, updates):
+        result = self._run(self.plan, self._p, data, updates)
         energy = result.free_energies[-1] if result.free_energies else np.nan
         if not np.isfinite(energy):
             diagnostic = FailureDiagnostic("nonfinite_objective", None, "ledger", result.iterations)

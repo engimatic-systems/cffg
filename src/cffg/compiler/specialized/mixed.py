@@ -10,6 +10,7 @@ from cffg.compiler.compiled import (
     RecurrencePlan,
 )
 from cffg.core.ir import FACTOR_TYPES
+from cffg.kernels.packing import CompileError
 from cffg.compiler.recurrence_topology import classify_recurrence_components
 
 from .contracts import OrdinaryMembership, PlanDraft, SpecializedClaims
@@ -19,11 +20,18 @@ from .requirements import array_requirement, member_requirements
 def lower_mixtures(claims: SpecializedClaims) -> tuple[PlanDraft[MixGroupPlan], ...]:
     t = claims.topology
     slot_of, opposite = t.slot_of, t.opposite
-    outputs = {c.endpoint[0] for c in t.data_candidates if c.endpoint[1] == "out"}
+    observed_roles = {}
+    for candidate in t.data_candidates:
+        member, role = candidate.endpoint
+        if t.variables[candidate.variable].dim:
+            observed_roles.setdefault(member, []).append(role)
     mix_buckets = {}
     for claim in claims.mixtures:
         for member in claim.members:
-            key = (claim.type, claim.dims, claim.selector_cardinality, member in outputs)
+            roles = observed_roles.get(member, ())
+            if len(roles) > 1:
+                raise CompileError(f"mixture {member!r} requires at most one Gaussian DATA role")
+            key = (claim.type, claim.dims, claim.selector_cardinality, roles[0] if roles else "")
             mix_buckets.setdefault(key, []).append(member)
     requirements = []
     mix_groups: list[MixGroupPlan] = []
@@ -34,7 +42,7 @@ def lower_mixtures(claims: SpecializedClaims) -> tuple[PlanDraft[MixGroupPlan], 
         )
         gname = f"mix:{mtype}:{'x'.join(map(str, dims))}:{k_sel}"
         if observed:
-            gname += ":observed"
+            gname += ":observed" if observed == "out" else f":observed:{observed}"
         g_gather = np.array(
             [[opposite[(m, r)] for r in gauss_roles] for m in members], dtype=np.int64
         )
@@ -58,6 +66,7 @@ def lower_mixtures(claims: SpecializedClaims) -> tuple[PlanDraft[MixGroupPlan], 
                 g_scatter,
                 s_gather,
                 s_scatter,
+                observed_role=gauss_roles.index(observed) if observed else None,
             )
         )
         keys = ("m", "W") if mtype == "gaussian_mixture" else ("A", "b", "W")

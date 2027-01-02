@@ -77,7 +77,7 @@ and managed at runtime by `cffg.vm.learn.Learnables` (`tests/test_learnables.py`
 | `dirichlet` (`cffg.learning.dirichlet/1.0.0`) | `categorical` `[K]`, `matrix_cat` `[K_out, K_in]`, `transition_mixture` `[U, K', K]` (`Engine.node_beliefs`) | Accumulates posterior counts (exact on tree BP; factorized on VMP). Rollover writes mean-field-consistent $\mathbb{E}[\log \theta]$, never $\log \mathbb{E}[\theta]$. |
 | `gamma`, `beta` | Natural messages entering each prior, excluding the prior itself | Both roles share one packed row. Update the two positive hyperparameters once per source and write the corresponding natural pair. |
 | `niw` (`cffg.learning.niw/1.0.0`) & `mniw` (`cffg.learning.mniw/1.0.0`) | `gaussian`, `gaussian_affine` including applied input DATA, `gaussian_linear` including conditioned outputs (`Engine.gaussian_node_stats(centered=True)`) | QR coefficient increment + squared residuals relative to prior (D4.2). Rollover writes inverse expected precision $\Psi / \nu$. Host `cffg.NIW` / `cffg.MNIW` also draw joint parameters via JAX-key-seeded NumPy PCG64. |
-| `component_mniw` (`cffg.learning.component-mniw/1.0.0`) & `component_niw` | `gaussian_mixture_linear`, `gaussian_mixture` (`Engine.gaussian_node_stats`) | Responsibility-weighted conditional/centered moments. Float32 arrays keep float32 iff directional increment rounding error $\le \sqrt{\varepsilon_{\text{f32}}}$ and positive definiteness holds; otherwise promoted to float64. |
+| `component_mniw` (`cffg.learning.component-mniw/1.0.0`) & `component_niw` | `gaussian_mixture_linear`, `gaussian_switched_affine`, `gaussian_mixture` (`Engine.gaussian_node_stats`) | Responsibility-weighted conditional/centered moments. Float32 arrays keep float32 iff directional increment rounding error $\le \sqrt{\varepsilon_{\text{f32}}}$ and positive definiteness holds; otherwise promoted to float64. |
 | `sqrt_mniw` & `component_sqrt_mniw` | Same Gaussian linear / mixture factors | Stores equilibrated upper QR root `lam_root` (float64 centered fold; correlation-unit Gram/Cholesky check within $\sqrt{\varepsilon}$; root-based joint sampling). |
 | `pg_weights` (`cffg.recurrence.d9-structured-pair/1.0.0`) | `recurrence_link` (`Engine.recurrence_weight_stats`) | Pools additive `[R; r]` `linear` and `quadratic` Pólya–Gamma statistics into `conj.PGWeights` and rolls posterior means into point weights and offsets. |
 
@@ -212,9 +212,9 @@ Older categorical requests without a score retain only the command and clock.
 
 ### Hidden Regimes and Nonlinear Transitions (`RegimeSpec`)
 
-`RegimeSpec(prior, factorization, transition)` carries a discrete sensor-regime belief
+`RegimeSpec(prior, factorization, transition)` carries a discrete regime belief
 alongside continuous control windows (`gaussian_mixture` prior carrying $q(s)q(x \mid s)$ in
-planning; square `matrix_cat` transition feeding a switching Gaussian sensor in filtering,
+planning and a square `matrix_cat` transition feeding a switched affine law or Gaussian sensor in filtering,
 with optional `gaussian_nonlinear` Taylor/sigma-point state transforms preceding the known
 affine control input). For each supported regime pair $(i \to j)$, conditioned filter solves
 supply free energy $F_{ji}$ and posterior moments, normalizing $q_i T_{ji} \exp(-F_{ji})$ in
@@ -222,6 +222,19 @@ log space ($O(K^2)$ filter evaluations, $O(K)$ boundary storage) and weighting c
 updates once per observed tick. `JOINT` merges histories ending in regime $j$ via
 total-covariance IMM, whereas `MEAN_FIELD` collapses all regime conditionals to global
 moments (persisted with log weights and pending proposals in v5 checkpoints).
+
+For a `gaussian_switched_affine` planner, the declared regime selects both
+the boundary mixture and the gain through equality. The agent conditions the
+existing BP solve once per live regime before averaging command means with
+normalized evidence weights. A declared interval participates in every solve.
+The score has no general evidence bound. Each proposal reports its dispatch.
+
+The filter uses the destination regime for the switched law. `control_port`
+supplies `x1` in physical command order. The actual value enters its centered
+joint record as a known coordinate with zero variance. Each path contributes
+its posterior mass once, and a missing sensor reading contributes no count.
+The plan receives the filter's updated `component_mniw` parameters at its next
+solve. See [D3](../derivations/D03-gaussian-mixtures.md#d038-two-input-switched-affine-factors).
 
 ### Bounded Adaptive Control and Solver Dispatch
 

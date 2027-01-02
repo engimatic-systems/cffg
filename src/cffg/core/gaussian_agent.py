@@ -216,17 +216,24 @@ def _regime_parameters(t, spec, prior):
     edge = categorical.edges.get("out")
     dynamic = list(categorical.param_blobs.values())
     if isinstance(spec, GaussianPlanSpec):
-        if r.transition is not None or prior.edges.get("selector") != edge:
+        if r.transition is not None or not _same_equality_class(t, prior.edges.get("selector"), edge):
             raise ValueError("hidden regime prior must select the planning boundary mixture")
+        if any(f.type == "gaussian_switched_affine"
+               and not _same_equality_class(t, f.edges.get("selector"), edge) for f in t.factors.values()):
+            raise ValueError("switched affine plan requires the shared boundary selector")
     else:
         tr = t.factors.get(r.transition) if isinstance(r.transition, str) else None
         if (tr is None or tr.type != "matrix_cat" or tr.edges.get("in") != edge
                 or t.variables.get(edge) is None or t.variables.get(tr.edges.get("out")) is None
                 or t.variables[edge].cardinality != t.variables[tr.edges["out"]].cardinality
-                or not any(f.type == "gaussian_mixture_linear"
-                           and f.edges.get("selector") == tr.edges["out"]
+                or not any(f.type in ("gaussian_mixture_linear", "gaussian_switched_affine")
+                           and _same_equality_class(t, f.edges.get("selector"), tr.edges["out"])
                            for f in t.factors.values())):
             raise ValueError("hidden regime needs a square matrix_cat driving a mixture selector")
+        motor = t.factors.get(spec.transition)
+        if (motor is not None and motor.type == "gaussian_switched_affine"
+                and not _same_equality_class(t, motor.edges.get("selector"), tr.edges["out"])):
+            raise ValueError("switched affine filter requires the destination selector")
         dynamic.extend(tr.param_blobs.values())
     return dynamic
 
@@ -292,11 +299,13 @@ def validate_window(t: Template, spec) -> list[str]:
         if isinstance(spec, GaussianFilterSpec):
             if spec.control_port is not None:
                 control = t.ports.get(spec.control_port)
-                if (transition is None or transition.type != "gaussian_affine"
+                switched = transition is not None and transition.type == "gaussian_switched_affine"
+                if (transition is None or transition.type not in ("gaussian_affine", "gaussian_switched_affine")
+                        or (switched and regime is None)
                         or control is None or control.role != PortRole.DATA
                         or spec.control_port == spec.observation_port
                         or transition.edges.get("out") != spec.posterior
-                        or set(transition.edges) != {"out", "x0", "x1"}
+                        or set(transition.edges) - ({"selector"} if switched else set()) != {"out", "x0", "x1"}
                         or transition.edges["x1"] != control.variable
                         or getattr(t.variables.get(control.variable), "dim", None) != len(spec.commands)
                         or not _state_path(t, prior.edges["out"], transition.edges["x0"])):

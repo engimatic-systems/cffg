@@ -6,8 +6,9 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from cffg.kernels import gauss, mixg
-from cffg.vm.execution.transport import _gauss_rows
+from cffg.kernels import gauss, mixg, switched_affine
+from cffg.vm.execution.parameters import mixture_parameters
+from cffg.vm.execution.transport import _gauss_rows, _obs_rows
 from cffg.kernels.gaussian_components import _rank_evidence, backward_projection
 from cffg.kernels.mixture_subspace import common_subspace
 
@@ -74,16 +75,32 @@ _classify_rows = jax.jit(jax.vmap(classify, (0, 0, 0, None, 0, 0, 0)))
 def backward_statuses(arena, state):
     """Use the same opposing Gaussian and selector slots as the local rule."""
     for group in arena.mix_groups:
-        if group.type != "gaussian_mixture_linear":
+        if group.type not in ("gaussian_mixture_linear", "gaussian_switched_affine"):
             continue
         eta, precision = _gauss_rows(arena, state.g_eta, state.g_lam, group.g_gather, group.dims)
         width = group.dims[0]
-        observed = group.obs_rows is not None
+        observed = group.observed_role == 0
         active = (state.g_mask[jnp.asarray(group.obs_rows)] != 0 if observed
                   else jnp.ones(len(group.members), dtype=bool))
         selector = state.messages[arena.message_indices(group.s_gather, group.k_sel)]
-        codes = _classify_rows(precision[:, 0, :width, :width], selector,
-                               state.params[group.name + ":A"], observed, active,
-                               state.params[group.name + ":W"], eta[:, 0, :width])
+        params = mixture_parameters(group, state.params)
+        py, y = precision[:, 0, :width, :width], eta[:, 0, :width]
+        if group.type == "gaussian_mixture_linear":
+            codes = _classify_rows(py, selector, params.matrix, observed, active, params.precision, y)
+        else:
+            point = mask = None
+            if group.obs_rows is not None:
+                point = _obs_rows(arena, state.g_obs, group.obs_rows, group.observed_dim)
+                mask = state.g_mask[jnp.asarray(group.obs_rows)]
+            h, p, joint = switched_affine.inputs(group.dims, group.observed_role, eta, precision,
+                                                 params, point, mask)
+            codes = jnp.zeros(len(group.members), dtype=jnp.int32)
+            for target in (1, 2):
+                a, _, w, ready, valid = switched_affine.to_parent(
+                    group.dims, target, h, p, selector, joint
+                )
+                status = _classify_rows(py, selector, a, observed, active, w, y)
+                status = jnp.where(ready, status, BackwardStatus.DROPPED_INFORMATION)
+                codes = jnp.maximum(codes, jnp.where(valid, status, BackwardStatus.INVALID_RANK))
         for name, code in zip(group.members, np.asarray(codes), strict=True):
             yield name, BackwardStatus(int(code))

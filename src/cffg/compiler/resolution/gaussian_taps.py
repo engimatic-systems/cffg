@@ -9,19 +9,19 @@ from cffg.kernels.packing import CompileError
 from cffg.compiler.topology import prefix_offsets
 
 
-def resolve_mixture_outputs(topology, drafts, observations, tap_edges):
+def resolve_mixture_observations(topology, drafts, observations, tap_edges):
     """Allocate point observations after registered groups and equality classes."""
-    outputs = {c.endpoint[0]: c for c in topology.data_candidates if c.endpoint[1] == "out"}
+    ports = {c.endpoint[0]: c for c in topology.data_candidates if topology.variables[c.variable].dim}
     for draft in drafts:
         plan = draft.plan
-        if plan.members[0] not in outputs:
+        if plan.observed_role is None:
             yield plan
             continue
         rows = []
         for member in plan.members:
-            sensor = outputs[member]
+            sensor = ports[member]
             row = observations.n_obs_rows
-            observations.gauss_data[sensor.port] = (row, plan.dims[0])
+            observations.gauss_data[sensor.port] = (row, plan.observed_dim)
             tap_edges[sensor.variable] = row
             observations.n_obs_rows += 1
             rows.append(row)

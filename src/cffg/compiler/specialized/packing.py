@@ -244,8 +244,8 @@ def _stack_mix_params(
             _expect(m, blobs["mean"], (k_sel, d))
             _expect(m, cov, (k_sel, d, d))
             out.setdefault("m", []).append(blobs["mean"])
-        else:  # gaussian_mixture_linear
-            do, di = dims
+        else:
+            do, di = dims[0], sum(dims[1:])
             _expect(m, blobs["matrix"], (k_sel, do, di))
             _expect(m, blobs["offset"], (k_sel, do))
             _expect(m, cov, (k_sel, do, do))

@@ -30,13 +30,13 @@ class OuterStructure(ImmutableRecord):
             and group.observed_role is not None
             for slot in group.scatter[:, group.observed_role]
         }
-        # A conditioned mixture emits no density on the observed output.
+        # A conditioned mixture emits no density on the observed coordinate.
         # Missing readings retain the predictive edge and its residual.
         if mask is not None:
             rows = np.asarray(mask)
             for group in arena.mix_groups:
                 if group.obs_rows is not None:
-                    ranges.update(int(slot) for slot, row in zip(group.g_scatter[:, 0], group.obs_rows)
+                    ranges.update(int(slot) for slot, row in zip(group.g_scatter[:, group.observed_role], group.obs_rows)
                                   if rows[row])
         edges = arena.edges
         if ranges:
