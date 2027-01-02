@@ -142,14 +142,14 @@ This project will span many context windows. The rule that makes that survivable
   scope matches intent:
   - **Why / Capability (4 labeled plain-English bullets; no per-ticket glossaries;
     linted on open tickets with `created >= 2027-01-01`):**
-    - **`User story`:** One existing motivating scenario (e.g. rover, poker, NetHack)
+    - **User story:** One existing motivating scenario (e.g. rover, poker, NetHack)
       *plus* one invented science, industry, or business use case showing the same
       domain-agnostic need and decision unlocked.
-    - **`Approach & North Star`:** Plain-English mechanism and which North Star aim
+    - **Approach & North Star:** Plain-English mechanism and which North Star aim
       it advances.
-    - **`Before vs. after`:** Best existing CFFG option today, why it falls short,
+    - **Before vs. after:** Best existing CFFG option today, why it falls short,
       and what actually works once closed.
-    - **`Not included yet`:** Only the 1–2 closest adjacent capabilities a reader
+    - **Not included yet:** Only the 1–2 closest adjacent capabilities a reader
       could reasonably assume are included—or a binding approximation/cost ceiling—
       noting whether each is tracked (`<id>`), parked, or unscheduled. Write
       `None (within H1–H9)` if genuinely complete; never invent contrived limits.
@@ -217,9 +217,9 @@ Sanctioned documentation layout (enforced by `tools/check_docs.py` and `tests/te
      if a canonical diagram template changes.
   5. **No changelog barnacles in front-door docs:** Never dump per-ticket edge
      cases into `README.md`, `CAPABILITIES.md`, or `LIMITATIONS.md`; `check_docs.py`
-     caps visible words (excluding URLs) at `<= 18` per `CAPABILITIES.md` §1 status
-     cell and `<= 25` per `LIMITATIONS.md` §3 cell. Put rule details in `docs/guides/`
-     or `docs/architecture/`.
+     caps visible words (excluding URLs) at `<= 12` per `LIMITATIONS.md` §1 cell,
+     `<= 18` per `CAPABILITIES.md` §1 status cell, and `<= 25` per `LIMITATIONS.md`
+     §3 cell. Put rule details in `docs/guides/` or `docs/architecture/`.
   6. **Section hierarchy in architecture & derivations:** Place
      `docs/architecture/*.md` subsections under their owning `##` subsystem
      heading (never above `## 1.` or appended after terminal policy sections),

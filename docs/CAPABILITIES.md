@@ -9,9 +9,9 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 
 | Capability / Domain | `Engine` | `RollingAgent` | `Learnables` | `Goals` (BFE / GFE) | `Colony` | `Studio` | Free-Energy Semantics |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|---|
-| **Discrete tabular & factored** | ✅ [Composed forests](../notes/benchmarks/schedules-and-colony.md#4-composed-binary-sensors), shared Dirichlet VMP | ✅ [Held decisions](../notes/benchmarks/schedules-and-colony.md#5-held-decisions-across-components), coupled boundaries, `mu3` replay | ✅ Dirichlet, live reset-prior rewind | ✅ Learned `matrix_cat` BFE/GFE, [live preferences](derivations/D05-hybrid-gfe-epistemics.md#d051a-categorical-prediction-with-a-live-preference-parent) | ✅ BP & Dirichlet VMP / 〰️ [GFE trust](derivations/D07-mixed-gfe-stationarity.md#d074-route-b-matrix-free-trust-region-solve-and-implicit-derivatives) | ✅ [Bound schedule](guides/01-mental-model.md#explaining-a-decision), DELTA & witnesses | Exact $-\log p(y)$ on trees, Bethe / GFE on loops. Distinguishes mean-field collapse and traces contradictory evidence on tabular forests. |
+| **Discrete tabular & factored** | ✅ [Composed forests](../notes/benchmarks/schedules-and-colony.md#4-composed-binary-sensors), shared Dirichlet VMP | ✅ [Held decisions](../notes/benchmarks/schedules-and-colony.md#5-held-decisions-across-components), coupled boundaries, `mu3` replay | ✅ Dirichlet, live reset-prior rewind | ✅ Learned `matrix_cat` BFE/GFE, [live preferences](derivations/D05-hybrid-gfe-epistemics.md#d051a-categorical-prediction-with-a-live-preference-parent) | ✅ BP & Dirichlet VMP / 〰️ [GFE trust](derivations/D07-mixed-gfe-stationarity.md#d074-route-b-matrix-free-trust-region-solve-and-implicit-derivatives) | ✅ [Bound schedule](guides/01-mental-model.md#explaining-a-decision), DELTA & witnesses | Exact $-\log p(y)$ on sum-product trees; VMP, GFE, and loops approximate. Distinguishes collapse and traces contradictions on tabular forests. |
 | **Multi-parent discrete (`noisy_max`, `additive_logit`)** | ✅ | ✅ | 🚧 Fixed blobs | ✅ BFE / [joint obs GFE](derivations/D05-hybrid-gfe-epistemics.md#joint-categorical-inputs) | ✅ | ✅ | Exact `noisy_max` and adaptive local upper bound for `additive_logit` ([D19](derivations/D19-multiparent-categorical.md)). |
-| **Discrete CSP & MAP (`semiring="max"`)** | ✅ [Live assignment frontiers](derivations/D21-tree-map.md#3-assignment-messages-across-a-row-cut) | ⛔ | ⛔ | ✅ BFE / MAP | ✅ Sum-product | ✅ Sum-product | Exact tree $-\log Z$, certified joint max-product forest assignments, persistent CSP evidence. |
+| **Discrete CSP & MAP (`semiring="max"`)** | ✅ [Live assignment frontiers](derivations/D21-tree-map.md#3-assignment-messages-across-a-row-cut) | ⛔ | ⛔ | ✅ BFE / MAP | ✅ Sum-product | ✅ Sum-product | Exact sum-product tree $-\log Z$; `max` reports `objective` (no BFE) with certified forest assignments and persistent CSP evidence. |
 | **Contingent policy trees** | ✅ `ContingentPlanner` (🚧 `cpi-wew1`) | 〰️ Lookup / replan | ⛔ | ✅ Expected loss | ⛔ | 🚧 (`cff-1710`) | Exact causal policy-tree preference loss ([D17](derivations/D17-contingent-policy-trees.md)). |
 | **[Logical time](architecture/time.md)** | ✅ `run_tick`, guarded boundary | ✅ [Revision checks](architecture/time.md#delayed-decisions), [restart](architecture/runtime-and-agents.md#receding-horizon-rollingagent-cffgagentsagent), [endings](derivations/D26-action-intervals.md) | ✅ Staged owner updates | ✅ Relative windows | ⛔ Caller-owned cursor | ⛔ | One likelihood per owner; solver retries never consume time ([exit traces](../notes/benchmarks/schedules-and-colony.md#6-shared-time-exit)). |
 | **Two-clock discrete** | ✅ Native level kernels | ✅ Scheduled joint boundary, rollover | ✅ D16 bounded credit | ✅ [Conditional GFE](derivations/D16-two-timescale-filtering.md#7-one-step-conditional-planning) | ⛔ | ⛔ | `Hierarchy` is the frozen [D16 reference](architecture/runtime-and-agents.md#controlled-planning-on-a-scheduled-pair) ([delayed credit](derivations/D16-two-timescale-filtering.md#4-bounded-conditional-statistics)). |
@@ -28,38 +28,38 @@ A feature is end-to-end complete when it composes across `Engine`, `RollingAgent
 
 ---
 
-## 2. Built-In Factor Vocabulary (29 Factors)
+## 2. Built-In Factor Vocabulary (31 Factors)
 
 | Family | Factor Type | Glyph | Roles & Parameters | Notes |
 |---|---|:---:|---|---|
 | **Discrete** | `categorical` | `Cat` | `out`; `statistic` | Unary discrete prior or preference potential |
-| **Discrete** | `matrix_cat` | `T` | `in, out`; `matrix` (edge or blob) | Conditional CPT with Dirichlet VMP, analytic sensor novelty with [learned terminal preferences](derivations/D06c-learned-goal-mu1.md) and factorized preference feedback |
-| **Discrete** | `transition_mixture` | `TM` | `in, ctrl, out`; `matrices` | Action-selected state transition; supports `epistemic_b` ([D1](derivations/D01-dynamics-curiosity.md)) |
+| **Discrete** | `matrix_cat` | `T` | `out, in`; `matrix` (edge or blob) | Conditional CPT with Dirichlet VMP, analytic sensor novelty with [learned terminal preferences](derivations/D06c-learned-goal-mu1.md) and factorized preference feedback |
+| **Discrete** | `transition_mixture` | `TM` | `out, in, selector`; `matrices` | Action-selected state transition; supports `epistemic_b` ([D1](derivations/D01-dynamics-curiosity.md)) |
 | **Discrete** | `noisy_max` | `Max` | `out, x0..xn`; `leak, causes` | Independent ordinal causes / Noisy-OR; exact on trees ([D19](derivations/D19-multiparent-categorical.md)) |
 | **Discrete** | `additive_logit` | `Σℓ` | `out, x0..xn`; `bias, weights` | Multi-parent softmax with coupled conditional tilts ([D19](derivations/D19-multiparent-categorical.md)) |
 | **Discrete** | `dirichlet` | `Dir` | `out`; `counts` | One prior for a tree of compatible mean-field likelihoods, or a direct prior for learned goals ([D6a](derivations/D06a-vmp-dirichlet-edges.md), [D6c](derivations/D06c-learned-goal-mu1.md)) |
-| **Any** | `equality` | `=` | `x0, x1, x2` | Copies a discrete, Gaussian, or interval variable across branches |
+| **Any** | `equality` | `=` | `a, b, c` | Copies a discrete, Gaussian, or interval variable across branches |
 | **Constraint** | `alldifferent` | `!=` | `x0..` with $n\le K$ | Exact sum and max minors through live cut width 12. Zero-weight entries retain their outgoing cofactors (🚧 approximate permanent `cff-cupz`) |
 | **Constraint** | `exactly_k` | `Σk` | `x0..xn`; `k` | Exact cardinality indicator ($k$ active inputs) |
 | **Constraint** | `at_most_k` | `≤k` | `x0..xn`; `k` | Exact upper-bound count indicator ($\le k$ active inputs) |
-| **Constraint** | `table` | `tab` | `x0..xn`; `tuples` | Allowed-tuple indicator (also masks `gaussian_mixture*` selectors) |
+| **Constraint** | `table` | `tab` | `x0..xn`; `table` | Allowed-tuple indicator (also masks `gaussian_mixture*` selectors) |
 | **Gaussian** | `gaussian` | `𝒩` | `out`; `mean, cov` | Multivariate Gaussian prior/target in information form |
-| **Gaussian** | `gaussian_linear` | `𝒩A` | `in, out`; `matrix, offset, cov` | Single-parent affine conditional $y = Ax + b + \epsilon$ |
+| **Gaussian** | `gaussian_linear` | `𝒩A` | `out, in`; `matrix, offset, cov` | Single-parent affine conditional $y = Ax + b + \epsilon$ |
 | **Gaussian** | `gaussian_affine` | `𝒩Σ` | `out, x0..xn`; `matrix, offset, cov` | Multi-parent affine conditional $y = b + \sum_j A_j x_j + \epsilon$ ([D20](derivations/D20-multiparent-gaussian-affine.md)) |
 | **Gaussian** | `gaussian_interval` | `𝟙I` | `in`; `bounds` | Scalar coordinate restriction, unit height ([D15a](derivations/D15a-gaussian-interval-ep.md)) |
 | **Gaussian** | `gaussian_box` | `𝒰` | `in`; `bounds` | Normalized box preference, including the width term |
-| **Gaussian** | `gaussian_range` | `𝟙R` | `in, out` (`DATA`) | Range observation on one coordinate, neutral when missing |
-| **Gaussian** | `gaussian_nonlinear` | `𝒩g` | `in, out`; `cov` + `FunctionSpec` | Taylor or sigma-point positive-noise conditional ([D13](derivations/D13-adaptive-nonlinear-gaussian.md)) |
+| **Gaussian** | `gaussian_range` | `𝟙R` | `out, in` (`DATA`) | Range observation on one coordinate, neutral when missing |
+| **Gaussian** | `gaussian_nonlinear` | `𝒩g` | `out, in`; `parameters, cov` + `FunctionSpec` | Taylor or sigma-point positive-noise conditional ([D13](derivations/D13-adaptive-nonlinear-gaussian.md)) |
 | **Exp. Family** | `gamma` | `Γ` | `out`; `shape, rate` | Scalar positive-rate prior ([D2](derivations/D02-exponential-family-contract.md)) |
-| **Exp. Family** | `beta` | `β` | `out`; `alpha, beta` | Scalar $[0, 1]$ probability prior ([D2](derivations/D02-exponential-family-contract.md)) |
-| **Exp. Family** | `poisson_obs` | `Poi` | `rate, obs` (`DATA` leaf) | Conjugate Gamma–Poisson observation factor |
-| **Exp. Family** | `bernoulli_obs` | `Ber` | `prob, obs` (`DATA` leaf) | Conjugate Beta–Bernoulli observation factor |
-| **Hybrid** | `gaussian_mixture` | `𝒩M` | `selector, out`; `means, covs` | Discrete-selected Gaussian emission/prior ([D3](derivations/D03-gaussian-mixtures.md), [D5](derivations/D05-hybrid-gfe-epistemics.md)) |
-| **Hybrid** | `gaussian_mixture_linear` | `𝒩MA` | `in, selector, out`; `matrices, offsets, covs` | Switching linear dynamics $x_t \sim \mathcal{N}(A_s x_{t-1} + b_s, Q_s)$ ([D3](derivations/D03-gaussian-mixtures.md)) |
-| **Hybrid** | `gaussian_switched_affine` | `𝒩SA` | `out`, `x0`, `x1`, `selector` and `matrix`, `offset`, `cov` | Per-mode matrices $[A_s,B_s]$ over ordered inputs. One Gaussian role may carry `DATA` ([D3](derivations/D03-gaussian-mixtures.md#d038-two-input-switched-affine-factors)). |
-| **Hybrid** | `gaussian_affine_mixture` | `𝒩MΣ` | `out, x0.., s0..`; transforms & component moments | Multi-parent affine Gaussian with discrete selector offsets. MNIW owns the central `matrix`, `offset` and `cov` ([D20](derivations/D20-multiparent-gaussian-affine.md)) |
-| **Hybrid** | `gaussian_box_event` | `𝟙B` | `in, selector`, `bounds` | Binary outside/inside event with explicit Gaussian moment matching |
-| **Hybrid** | `recurrence_link` | `Rσ` | `in, drive, out`; `weights, offsets` (+ `RecurrenceTree`) | Stick-breaking logistic regime transition driven by Gaussian state ([D8](derivations/D08-polya-gamma-recurrence.md), [D9](derivations/D09-structured-categorical-recurrence.md)) |
+| **Exp. Family** | `beta` | `β` | `out`; `a, b` | Scalar $[0, 1]$ probability prior ([D2](derivations/D02-exponential-family-contract.md)) |
+| **Exp. Family** | `poisson_obs` | `Poi` | `out, rate` (`DATA` leaf) | Conjugate Gamma–Poisson observation factor |
+| **Exp. Family** | `bernoulli_obs` | `Ber` | `out, prob` (`DATA` leaf) | Conjugate Beta–Bernoulli observation factor |
+| **Hybrid** | `gaussian_mixture` | `𝒩M` | `out, selector`; `mean, cov` | Discrete-selected Gaussian emission/prior ([D3](derivations/D03-gaussian-mixtures.md), [D5](derivations/D05-hybrid-gfe-epistemics.md)) |
+| **Hybrid** | `gaussian_mixture_linear` | `𝒩MA` | `out, in, selector`; `matrix, offset, cov` | Switching linear dynamics $x_t \sim \mathcal{N}(A_s x_{t-1} + b_s, Q_s)$ ([D3](derivations/D03-gaussian-mixtures.md)) |
+| **Hybrid** | `gaussian_switched_affine` | `𝒩SA` | `out, x0, x1, selector`; `matrix, offset, cov` | Per-mode matrices $[A_s,B_s]$ over ordered inputs. One Gaussian role may carry `DATA` ([D3](derivations/D03-gaussian-mixtures.md#d038-two-input-switched-affine-factors)). |
+| **Hybrid** | `gaussian_affine_mixture` | `𝒩MΣ` | `out, x0.., s0..`; `matrix, offset, cov`, `component_{mean,cov}` | Multi-parent affine Gaussian with discrete selector offsets. MNIW owns central `matrix`, `offset`, and `cov` ([D20](derivations/D20-multiparent-gaussian-affine.md)) |
+| **Hybrid** | `gaussian_box_event` | `𝟙B` | `in, selector`; `bounds` | Binary outside/inside event with explicit Gaussian moment matching |
+| **Hybrid** | `recurrence_link` | `Rσ` | `out, in, drive`; `weights, offsets` (+ `RecurrenceTree`) | Stick-breaking logistic regime transition driven by Gaussian state ([D8](derivations/D08-polya-gamma-recurrence.md), [D9](derivations/D09-structured-categorical-recurrence.md)) |
 | **Hybrid** | `gaussian_prec` | `𝒩τ` | `out, prec`; `mean` | Univariate Gaussian with Gamma precision VMP edge ([D4](derivations/D04-gaussian-conjugate-learning.md)) |
 | **Interval** | `interval_potential` | `φ` | `out`; `lower, upper, log_height, count, tails` | Piecewise-constant disjoint cell potential ([D13a](derivations/D13a-exact-interval-activations.md)) |
 | **Interval** | `interval_activation` | `f` | `in, out`; `knot, offset, left, right` | Exact zero-noise invertible two-slope coordinatewise map ([D13a](derivations/D13a-exact-interval-activations.md)) |

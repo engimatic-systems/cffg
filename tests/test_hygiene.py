@@ -297,25 +297,42 @@ def test_composability_matrix_and_table_cell_word_budgets(tmp_path):
     ok_24 = " ".join(f"word{i}" for i in range(24))
     long_25 = " ".join(f"word{i}" for i in range(25))
     long_19 = " ".join(f"word{i}" for i in range(19))
+    long_13 = " ".join(f"m{i}" for i in range(13))
+    # Table rows without outer pipes, escaped pipes, missing Legend glyph, unlinked ≈, and >12 matrix words.
     (docs_dir / "LIMITATIONS.md").write_text(
         "# Limitations\n\n## 1. Composability Matrix\n\nLegend: ✅ ≈ 🚧 ❌\n\n"
-        "| Family | Axis |\n|---|---|\n| A | ✅ |\n\n"
+        "Family | AxisA | AxisB\n---|---|---\n"
+        rf"A | ≈ unlinked | {long_13}" + "\n\n"
         "## 3. Practical Limitations and Workarounds\n\n"
-        "| ID | Try | Happens | Workaround |\n|---|---|---|---|\n"
-        f"| **L0** | ok | ok | {ok_24} [link](https://example.com/a/b/c/d/e/f) |\n"
-        f"| **L1** | ok | ok | {long_25} [link](https://example.com/very/long/url) |\n"
+        "ID | Try | Happens | Workaround\n---|---|---|---\n"
+        rf"**L0** | a \| b | ok | {ok_24} [link](https://example.com/a/b/c/d/e/f)" + "\n"
+        f"**L1** | ok | ok | {long_25} [link](https://example.com/very/long/url)\n"
     )
     (docs_dir / "CAPABILITIES.md").write_text(
         "# Capabilities\n\n## 1. Support Across Runtime Surfaces\n\n"
-        "| Domain | E | R | L | G | C | S | Sem |\n|---|---|---|---|---|---|---|---|\n"
-        f"| **Test** | ✅ {long_19} | ✅ | ✅ | ✅ | ✅ | ✅ | {long_25} word25 |\n"
+        "Domain | E | R | L | G | C | S | Sem\n---|---|---|---|---|---|---|---\n"
+        f"**Test** | ✅ {long_19} | ✅ | ✅ | ✅ | ✅ | ✅ | {long_25} word25\n"
     )
     errors = check_docs.check_composability_and_cell_budgets(tmp_path)
-    assert any("missing legend glyph" in e and "❓" in e for e in errors)
+    assert any("Legend missing glyph" in e and "❓" in e for e in errors)
     assert any("No transitive" in e for e in errors)
+    assert any("approximate cell" in e for e in errors)
+    assert any("LIMITATIONS.md §1" in e and "13 visible words" in e for e in errors)
     assert not any("**L0**" in e for e in errors)
     assert any("**L1**" in e and "26 visible words" in e for e in errors)
     assert any("CAPABILITIES.md §1" in e and "19 visible words" in e for e in errors)
+
+    # Missing Legend line, missing CAPABILITIES §1, and empty §3 table must fail loudly.
+    (docs_dir / "LIMITATIONS.md").write_text(
+        "# Limitations\n\n## 1. Composability Matrix\n\nNo transitive claims.\n\n"
+        "| F | A |\n|---|---|\n| X | ✅ |\n\n"
+        "## 3. Practical Limitations and Workarounds\n\n| ID | Try |\n|---|---|\n"
+    )
+    (docs_dir / "CAPABILITIES.md").write_text("# Capabilities\n\n## 2. Factors\n")
+    missing_errors = check_docs.check_composability_and_cell_budgets(tmp_path)
+    assert any("missing 'Legend:' line" in e for e in missing_errors)
+    assert any("§3 Practical Limitations and Workarounds has no data rows" in e for e in missing_errors)
+    assert any("missing '## 1. Support Across Runtime Surfaces'" in e for e in missing_errors)
 
 
 def test_new_ticket_why_template_lint(tmp_path):
@@ -325,15 +342,18 @@ def test_new_ticket_why_template_lint(tmp_path):
     tdir.mkdir()
     (tdir / "cff-new1.md").write_text(
         "---\nid: cff-new1\nstatus: open\ncreated: 2027-01-01T12:00:00Z\n---\n"
-        "# Good new ticket\n\n## Why / Capability\n\n"
+        "# Good new ticket (plain + backticked labels)\n\n## Why / Capability\n\n"
         "- **User story:** Rover + industrial pump.\n"
-        "- **Approach & North Star:** Composable factor.\n"
+        "- **`Approach & North Star`:** Composable factor.\n"
         "- **Before vs. after:** Replaces loop.\n"
-        "- **Not included yet:** None (within H1–H9).\n"
+        "- **`Not included yet`:** None (within H1–H9).\n"
     )
     (tdir / "cff-new2.md").write_text(
         "---\nid: cff-new2\nstatus: open\ncreated: 2027-01-02T00:00:00Z\n---\n"
-        "# Bad new ticket\n\n## Why / Capability\n\nJust prose.\n"
+        "# Bad new ticket (fenced fake labels + empty bullet)\n\n## Why / Capability\n\n"
+        "- **User story:**   \n"
+        "```markdown\n- **Approach & North Star:** Inside fence.\n"
+        "- **Before vs. after:** Inside fence.\n- **Not included yet:** Inside fence.\n```\n"
     )
     (tdir / "cff-old1.md").write_text(
         "---\nid: cff-old1\nstatus: open\ncreated: 2026-12-31T23:59:59Z\n---\n"

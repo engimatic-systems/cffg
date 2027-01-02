@@ -66,7 +66,7 @@ inference algebra at compilation.
 | **Hard Constraints & MAP** | `"alldifferent"`, `"exactly_k"`, `"table"`, `semiring="max"` | Exact combinatorial DP, certified forest MAP ([D21](docs/derivations/D21-tree-map.md)), & `score_assignment` conflict diagnostics | [hard_constraint.py](examples/hard_constraint.py) | [05 · Constraints & MAP](docs/guides/05-constraints-and-map.md) |
 | **Colony Batching, Kernels & Viz** | `Colony`, `cffg.kernels.FactorKernel`, `cffg.viz.render_svg`, `cffg.vm.estimate.estimate` | `jax.vmap` parameter/observation sweeps, paper-notation SVGs, & XLA buffer sizing | [continuous_control.py](examples/continuous_control.py) | [06 · Colony & Extensions](docs/guides/06-colony-and-extensions.md) |
 
-See [docs/CAPABILITIES.md](docs/CAPABILITIES.md) for the **cross-surface support matrix** (`Engine × RollingAgent × Learnables × Goals × Colony × Studio`), all **29 built-in factors**, and all **20 runnable examples**.
+See [docs/CAPABILITIES.md](docs/CAPABILITIES.md) for the **cross-surface support matrix** (`Engine × RollingAgent × Learnables × Goals × Colony × Studio`), all **31 built-in factors**, and all **20 runnable examples**.
 
 ---
 
