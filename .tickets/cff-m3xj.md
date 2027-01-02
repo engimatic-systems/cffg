@@ -1,6 +1,6 @@
 ---
 id: cff-m3xj
-status: open
+status: in_progress
 deps: [cff-czln, cff-zndo, cff-mlah]
 links: [cwp-wdcz]
 created: 2026-12-14T21:52:30Z
@@ -57,3 +57,31 @@ reject or discard active `Learnables` counts (`0.2`) and cannot promote online
   **Learnable or checkpoint feature** (`vm/learn.py`, `kernels/component_bank.py`),
   and **Runtime numerical or status invariant** (`AGENTS.md` standing surfaces).
   FSL/RGM/LLM proposal invention lives downstream in Aelfrice (`aw-1vj9`).
+
+## Notes
+
+**2026-12-30T14:19:08Z**
+
+Pre-code design check — 0.3 fixed-count BMR. Runtime numerical or status invariant. Extract the existing gamma-ratio arithmetic from kernels/transition_change.py and share one Dirichlet evidence difference over independent simplex columns. Public host function validates fixed integral counts on equal sparse faces, returns reduced minus full log evidence and its NLE sign, and accumulates in float64 for both source precisions. No solver, arena, IR, learner or checkpoint change. Exercise the existing JAX and NumPy kernels, float32 and float64, singleton faces, zeros, vacuity, large and nearly equal priors, input reversal, 100× counts, rational refit oracle and the requested log(4/3). No fractional latent counts or topology comparisons here.
+
+**2026-12-30T14:19:08Z**
+
+What avoids cancellation for fixed-count BMR? kernels/transition_change.py already uses _log_ratio and _log_rising with log1p and shifted differences. Reuse that kernel and check support and integral counts at the new boundary. Use an independent exact rational predictive product (tests/test_transition_change_derivation.py), the +log(4/3) witness at common large scale and donor reversal. High confidence from source audit.
+
+**2026-12-30T14:20:05Z**
+
+A cancellation probe used a=(m,m), b=(m+1,m), n=(m,0). The ratio is always 4/3 by conjugacy, yet the previous large-count branch returned 0.296875 nats at m=10^12 and 1.0 at 10^14. Subtract the shorter increments based on the prior difference versus the count. The independent JIT/vmap reversal witness and all 35 transition checks passed.
+
+**2026-12-30T14:27:36Z**
+
+`cffg.kernels.bmr.fixed_count_bmr` returns reduced minus full log evidence and the opposite NLE change. The (1,1) → (2,1) witness with n=(1,0) gives +log(4/3). Fixed assignments on equal sparse faces are required. Topology edits and fractional latent counts use the predictive path in #394.
+
+Extract the transition filter’s gamma-ratio arithmetic and use it once for both evidence surfaces. Cancel the shorter increments before subtracting large log values. The full scorer fits in 98 physical lines, including the shared primitives. No IR, arena, model policy, or domain code added.
+
+Against `wave2/06-cwp-wdcz`, `src/cffg/` has +101 / −48 lines (net +53). No file moves. Core totals 58908 nonblank, non-comment Python lines excluding Studio, within the 68,000-line limit through 2B.
+
+Runtime numerical or status invariant. Public structural scoring is a validated float64 host reduction of float32 or float64 inputs. The shared column formula runs eagerly, under JIT and under vmap. No solver schedule, learning or restart schema changes.
+
+Validation — 57 focused BMR and transition checks passed. Exact rational refits cover sparse transition tables, a singleton and an empty column. The scale-invariant reversal holds at 10^14. A separate deterministic 600-column probe over prior exponents from −20 to 20 agreed with direct log accumulation within 9.1e-11 nats. `uv run python tools/dashboard.py --run-suite` passed with 4,269 passed and 3 skipped in 380 s. Documentation, hygiene, README, dependency and whitespace checks passed.
+
+Keep cff-m3xj in progress for the incident-star edits and natural-coordinate migration PRs.

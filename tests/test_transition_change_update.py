@@ -7,6 +7,7 @@ import pytest
 from scipy.integrate import quad
 from scipy.special import digamma
 
+from cffg.kernels.bmr import _column_log_bf
 from cffg.kernels.transition_change import host_columns, update_column
 from test_transition_change_derivation import update
 
@@ -163,3 +164,17 @@ def test_excluded_subnormal_is_never_an_empty_event():
         host = host_columns(a, a, c, a > 0, 0.2)
         assert not staged.valid and not host.valid
         np.testing.assert_array_equal(staged.concentration, a)
+
+
+@pytest.mark.parametrize("dtype,scale", [(np.float32, 10**6), (np.float64, 10**14)])
+def test_one_prior_count_survives_a_large_common_history(dtype, scale):
+    with jax.enable_x64(dtype == np.float64):
+        a = jnp.asarray([scale, scale], dtype)
+        b = jnp.asarray([scale+1, scale], dtype)
+        n = jnp.asarray([scale, 0], dtype)
+
+        def score(left, right):
+            return _column_log_bf(left, right, n, a > 0, jnp, jax.scipy.special)
+
+        both = jax.jit(jax.vmap(score))(jnp.stack([a, b]), jnp.stack([b, a]))
+        np.testing.assert_allclose(both, [np.log(4/3), -np.log(4/3)], atol=64*np.finfo(dtype).eps)
